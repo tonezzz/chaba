@@ -1,0 +1,190 @@
+id: lab-cataloged-events-batch
+title: 'Pipeline batch: 4 cataloged-not-studied event classes (rights_issue, shareholder_meeting, political_protest,
+  political_event)'
+column: done
+updated: 2026-12-19 20:19
+brief: 'OPS-2705 framework landed — these 4 classes are already in the event store but never scored. Pure pipeline-config
+  runs: prereg -> CAR -> era-split -> placebo -> verdict. Near-zero harvest cost.'
+priority: high
+tags:
+- lab,trading,event-study,pipeline
+spec: 'Tony-approved (chat 2026-12-19). Run research/event_pipeline.py on the 4 cataloged-not-studied classes from
+  docs/ssot/generated/event-coverage.yml: rights_issue, shareholder_meeting, political_protest, political_event.
+
+
+  Data already in experiments/event-store/ (imported from prior catalogs) — verify slice counts first; if a class
+  has <30 events report thin-n honestly rather than forcing stats.
+
+
+  Per class: prereg yml -> CAR [-1,+1]/[-1,+5]/[-1,+21] vs matched placebo (same-sector same-era) -> era-split ->
+  verdict {NULL,MONITOR,KILL,PROMOTE}. Update docs/ssot/event-taxonomy.yml rows + regenerate coverage matrix (scripts/event-coverage.py)
+  in the same commit.
+
+
+  Classes are independent — if one class''s slice is empty/malformed, skip it and report why; don''t block the other
+  three.
+
+
+  Done-when: per-class verdicts in docs/reports/event-batch-cataloged-<date>.md; taxonomy rows updated; coverage
+  matrix regenerated; all NULLs reported as honestly as survivors.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797679035
+  lane: devin
+  lane_source: kw
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-194517-tony-approved-chat-2026-12-19-
+  result: 'exit=0 .local/share/devin-dispatch/tasks/20261219-194517-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261219-194517-tony-approved-chat-2026-12-19-.service: Consumed 18min 32.784s CPU time, 1002.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-19 18:17
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-19 18:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.90 > 0.7)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.34 > 0.7)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~189s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~145s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~223s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~51s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 19:44
+  from: idc02
+  text: claimed
+- at: 2026-12-19 19:45
+  from: chaba
+  text: started devin-task-20261219-194517-tony-approved-chat-2026-12-19- on idc02 (dispatch)
+- at: 2026-12-19 19:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/event-research-framework.md: Event research framework — runbook
+    ; [trading-verdicts-weaviate] primer injected 8 lesson(s): `docs/reports/` IS trac; docs/ssot/generated/ files
+    tripped the SSOT bloat + data-isolation gates; the va; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] attempt-1
+    re-verify: work was ; Dispatch worktrees for this program need NO data copy when the task is a verdict; docs/ssot/generated/jobs.<host>.yml
+    must be regenerated via s'
+- at: 2026-12-19 19:48
+  from: devin
+  text: 'started: slice counts verified (rights_issue=93, shareholder_meeting=1582, political_protest=15 thin, political_event=24
+    thin). prereg x4 + config rows written; added m1p1/m1p5/m1p21 windows to event_study.WINDOWS; data via $DATA_DIR
+    symlinks; running pipeline next'
+- at: 2026-12-19 20:01
+  from: devin
+  text: '3/4 done: political_protest=NULL (thin-n15), political_event=PROMOTE mechanical (+3.71% 21d, caveats documented),
+    rights_issue=MONITOR (underpowered per-ticker, n<=4). shareholder_meeting (1582 ev/244 tickers) still scoring
+    — placebo pass is the slow part'
+- at: 2026-12-19 20:10
+  from: devin
+  text: 'DONE — all 4 classes scored + committed (ae538a5 + outcome 4559935). Verdicts: rights_issue=MONITOR (underpowered
+    per-ticker, dilution-consistent hints), shareholder_meeting=NULL (mechanical PROMOTE discounted: chance-level
+    survivors + 32.6% anchor contamination w/ dividend XD), political_protest=NULL (thin-n15), political_event=PROMOTE
+    mechanical (+3.71% 21d p=0.010, caveats documented). Taxonomy updated, coverage regenerated (cataloged backlog
+    empty), report docs/reports/event-batch-cataloged-'
+- at: 2026-12-19 20:17
+  from: idc02
+  text: 'finished (ok): exit=0 .local/share/devin-dispatch/tasks/20261219-194517-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-202'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 20:17
+  from: chaba
+  text: pushed dispatch/20261219-194517-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: auto-merged 88e634d6 (dispatch/20261219-194517-tony-approved-chat-2026-12-19-) → origin/master
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-194517-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261219-194517-tony-approved-chat-2026-12-19-'
+- at: 2026-12-19 20:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2720
+claim:
+  since: 2026-12-19 19:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 20:19
+  note: verified — evidence checks green, closing itself

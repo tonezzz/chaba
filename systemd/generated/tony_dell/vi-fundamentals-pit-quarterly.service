@@ -1,0 +1,10 @@
+[Unit]
+Description=VI fundamentals PIT snapshot — quarterly archive of vi-score caches (job:vi-fundamentals-pit-quarterly, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-fundamentals-pit-snapshot.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-fundamentals-pit-snapshot.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job vi-fundamentals-pit-quarterly --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

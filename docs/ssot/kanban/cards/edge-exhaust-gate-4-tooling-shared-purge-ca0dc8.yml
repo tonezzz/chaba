@@ -1,0 +1,785 @@
+id: edge-exhaust-gate-4-tooling-shared-purge-ca0dc8
+title: 'Edge-exhaust gate-4 tooling: shared purged/embargoed walk-forward harness'
+column: done
+updated: 2026-12-20 10:11
+brief: Gate 4 of the edge-exhaust order requires purged/embargoed walk-forward + deflated-Sharpe for every candidate.
+  DSR half is done and encoded in strategy-registry.json (register-before-score, trials counter, DSR>=0.95 bar).
+  The walk-forward half exists only as copy-pasted research code inside experiments/gold-thb-usd-causality/research/mai_dual_mom_edge_exhaust.py
+  and mom6_pit_stress.py — every future candidate (sector-mom12-ls is next) re-implements it, and TRL stage-5 STRESS
+  artifacts need a walk_forward metric from a canonical implementation.
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- research
+- backtest
+- tooling
+spec: 'Repo: chaba. Build a shared purged/embargoed walk-forward utility for book-level strategy sims (candidate
+  home: experiments/trading-strategy-eval/walkforward_purged.py or scripts/). Requirements: (1) configurable train/test
+  windows with purge gap >= max label horizon and embargo; (2) parameter-selection callback so each study plugs
+  its own grid (reference impls: trailing-5y select -> next-1y test roll in mai_dual_mom_edge_exhaust.py, trailing-3y
+  -> next-1y in mom6_pit_stress.py); (3) emits a standard metrics block compatible with TRL stage-5 artifact schema
+  (docs/ssot/trading-lifecycle.yml, metric path walk_forward) AND a JSON artifact under docs/reports/<study>/; (4)
+  retrofit-proof: refactor is NOT required — new code may import/copy the proven logic; (5) unit test on synthetic
+  data proving no train/test label overlap. Report docs/reports/edge-exhaust/walkforward-harness-<date>.md. Do NOT
+  touch live ~/set-eval or ~/gold-eval paper ledgers.'
+ref: OPS-0108
+comms:
+- at: 2026-12-18 15:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:45
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:51
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 14:53
+  from: chaba
+  text: started devin-task-20261219-145252-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 14:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art; gold-paper-trade writes ledgers
+    under ~/gold-eval/paper on tony-dell (runtime, n; [strategy-scoreboard-unified-benchmark-re-f75fd8] done: scripts/vi-scoreboard.py;
+    [trading-verdicts-weaviate] primer injected 8 lesson(s): `docs/reports/` IS trac; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer inje'
+- at: 2026-12-19 14:55
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-145252-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 14:55
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 15:25'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:26
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 15:27
+  from: chaba
+  text: started devin-task-20261219-152742-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 15:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; [strategy-scoreboard-unified-benchmark-re-f75fd8]
+    done: scrip'
+- at: 2026-12-19 15:29
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-152742-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 15:29
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 16:29'
+- at: 2026-12-19 15:48
+  from: tony
+  text: retry requested
+- at: 2026-12-19 15:48
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 15:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-152742-repo-chaba-build-a-shared-purg no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 15:49
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no (column -> backlog)'
+- at: 2026-12-19 15:50
+  from: chaba
+  text: started devin-task-20261219-154954-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 15:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; [strategy-scoreboard-unified-benchmark-re-f75fd8]
+    done: scrip'
+- at: 2026-12-19 15:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:50
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:20'
+- at: 2026-12-19 15:54
+  from: tony
+  text: retry requested
+- at: 2026-12-19 15:54
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 15:55
+  from: chaba
+  text: started devin-task-20261219-155545-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 15:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; [strategy-scoreboard-unified-benchmark-re-f75fd8]
+    done: scrip'
+- at: 2026-12-19 15:57
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-155545-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 15:57
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:27'
+- at: 2026-12-19 15:58
+  from: tony
+  text: retry requested
+- at: 2026-12-19 15:59
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:00
+  from: chaba
+  text: started devin-task-20261219-160045-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; [strategy-scoreboard-unified-benchmark-re-f75fd8]
+    done: scrip'
+- at: 2026-12-19 16:03
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-160045-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 16:03
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:33'
+- at: 2026-12-19 16:34
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:35
+  from: chaba
+  text: started devin-task-20261219-163519-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; `docs/reports/` IS tracked
+    in chaba (unlike root `reports/`);'
+- at: 2026-12-19 16:37
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 16:38
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 17:38'
+- at: 2026-12-19 17:06
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:06
+  from: idc02
+  text: claimed
+- at: 2026-12-19 17:06
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 17:07
+  from: chaba
+  text: started devin-task-20261219-170726-repo-chaba-build-a-shared-purg on idc02 (dispatch executor=claude)
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261219-163519-repo-chaba-build-a-shared-purg on
+    idc02 — if the work was never pushed it may be gone'
+- at: 2026-12-19 17:09
+  from: devin
+  text: 'attempt on idc02: prior fails were provider/session exit=1 (zero commits), not task failures. Building
+    shared harness at experiments/trading-strategy-eval/walkforward_purged.py + tests/test_walkforward_purged.py
+    + report docs/reports/edge-exhaust/walkforward-harness-2026-12-19.md'
+- at: 2026-12-19 17:12
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:12
+  from: idc02
+  text: claimed
+- at: 2026-12-19 17:12
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 17:13
+  from: chaba
+  text: started devin-task-20261219-171327-repo-chaba-build-a-shared-purg on idc02 (dispatch executor=claude)
+- at: 2026-12-19 17:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 17:14
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:14
+  from: idc02
+  text: claimed
+- at: 2026-12-19 17:16
+  from: devin
+  text: 'DONE on dispatch/20261219-170726 (idc02, commits 86ff5bfc3b3 + 176e0a8631c). Delivered experiments/trading-strategy-eval/walkforward_purged.py
+    — stdlib-only shared purged/embargoed walk-forward harness: configurable obs/calendar train/test/step spans,
+    purge+embargo separation verified per-fold vs declared label_horizon (PurgeViolation on insufficiency, mixed
+    units handled), de Prado post-test embargo zones carved from later folds train sets, select_params/run_test
+    callbacks for each study grid+b'
+- at: 2026-12-19 17:16
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:16
+  from: devin
+  text: 'attempt on idc02 (retry): prior fails were provider/session exit=1 with zero commits — not task failures.
+    Building shared harness now: experiments/trading-strategy-eval/walkforward_purged.py (stdlib-only core so repo
+    pytest runs without pandas) + tests/test_walkforward_purged.py + docs/reports/edge-exhaust/walkforward-harness-2026-12-19.{md,json}'
+- at: 2026-12-19 17:16
+  from: devin
+  text: 'attempt on idc02 (this run): recovered prior session''s staged-but-uncommitted work (provider exit=1 killed
+    it pre-commit), verified it end-to-end: 18/18 pytest pass, demo emits valid walk_forward block, TRL stage-5
+    walk_forward path confirmed against trl_stage.py. Regenerated demo JSON via write_json, committing now.'
+- at: 2026-12-19 17:16
+  from: chaba
+  text: started devin-task-20261219-171529-repo-chaba-build-a-shared-purg on idc02 (dispatch executor=claude)
+- at: 2026-12-19 17:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 17:18
+  from: devin
+  text: 'DONE (idc02, branch dispatch/20261219-171529-repo-chaba-build-a-shared-purg, commits f3e6bdb + f70106c).
+    Recovered prior session''s staged work, verified, committed. Deliverables: experiments/trading-strategy-eval/walkforward_purged.py
+    (stdlib harness: configurable spans, purge>=label_horizon verified per-fold in index space, embargo both sides,
+    select_params/run_test callbacks, stage5_metrics()->metrics.walk_forward + write_json artifact), tests/test_walkforward_purged.py
+    (18 tests, label-overla'
+- at: 2026-12-19 17:18
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:19
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
+    isn''t auto-merged; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 17:20
+  from: chaba
+  text: started devin-task-20261219-171957-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 17:20
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
+    isn''t auto-merged; auto-retry queued (attempt 2/2)'
+- at: 2026-12-19 17:20
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 17:50'
+- at: 2026-12-19 17:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 17:26
+  from: chaba
+  text: pushed dispatch/20261219-171529-repo-chaba-build-a-shared-purg to origin
+- at: 2026-12-19 17:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 17:26
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 17:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 17:26
+  from: chaba
+  text: auto-merged 6a3d6c83 (dispatch/20261219-171529-repo-chaba-build-a-shared-purg) → origin/master
+- at: 2026-12-19 17:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-171529-repo-chaba-build-a-shared-purg,
+    branch dispatch/20261219-171529-repo-chaba-build-a-shared-purg'
+- at: 2026-12-19 17:31
+  from: devin
+  text: 'DONE-verification (idc02, dispatch/20261219-171327, commit 523cfd5): the deliverable ALREADY merged to
+    master at 17:26 via sibling dispatch 171529 (merge 6a3d6c83: walkforward_purged.py + 18-test suite + report
+    + demo JSON — all 5 spec requirements covered). This session had built a parallel impl before discovering the
+    merge; discarded it (no conflict surface) and instead verified the merged suite in-place (18/18 pytest pass,
+    stdlib-only) and added the missing jobs-trail record docs/ssot/jobs/tr'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:51
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed: con01,
+    tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: started devin-task-20261219-175238-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 18:53'
+- at: 2026-12-19 18:08
+  from: tony
+  text: retry requested
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:10
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:12
+  from: tony
+  text: retry requested
+- at: 2026-12-19 18:12
+  from: chaba
+  text: started devin-task-20261219-181209-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 18:42'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: tony
+  text: retry requested
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:23
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:24
+  from: chaba
+  text: started devin-task-20261219-182434-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 18:24
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-182434-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 18:25
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 18:55'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~147s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~224s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~59s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:00
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:01
+  from: chaba
+  text: started devin-task-20261219-190110-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 19:04
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-190110-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:04
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 20:04'
+- at: 2026-12-19 19:04
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen'
+- at: 2026-12-19 19:48
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:49
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:50
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:50
+  from: chaba
+  text: started devin-task-20261219-195046-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 19:53
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:23'
+- at: 2026-12-19 19:53
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:54
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:55
+  from: chaba
+  text: started devin-task-20261219-195543-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 19:56
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-195543-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 19:56
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:26'
+- at: 2026-12-19 19:59
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:00
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:00
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:02
+  from: chaba
+  text: started devin-task-20261219-200200-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 20:02
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-200200-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 20:02
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:32'
+- at: 2026-12-19 20:34
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:35
+  from: tony
+  text: moved doing -> review
+- at: 2026-12-19 20:35
+  from: chaba
+  text: started devin-task-20261219-203543-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 20:36
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-203543-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 20:36
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 21:36'
+- at: 2026-12-19 20:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-203543-repo-chaba-build-a-shared-purg failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/20261219-203543-repo-chaba-build-a-shared-purg by
+    hand.'
+- at: 2026-12-19 20:52
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-19 20:54
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 21:00
+  from: tony
+  text: retry requested
+- at: 2026-12-19 21:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:20
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 23:21
+  from: chaba
+  text: started devin-task-20261219-232144-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 23:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-19 23:22
+  from: chaba
+  text: 'merge-sweep: zero-commit x3 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 23:24
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 23:54'
+- at: 2026-12-20 08:37
+  from: tony
+  text: retry requested
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.05 > 0.7)'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:38
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 08:39
+  from: chaba
+  text: started devin-task-20261220-083939-repo-chaba-build-a-shared-purg on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 08:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-20 08:41
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-083939-repo-chaba-build-a-shared-purg.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 08:41
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-20 09:11'
+- at: 2026-12-20 08:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-20 08:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-20 09:04
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 09:04
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-20 09:05
+  from: chaba
+  text: started devin-task-25691220-090507-repo-chaba-build-a-shared-purg on tony-dell (dispatch executor=claude)
+- at: 2026-12-20 09:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] primer injected 8 lesson(s):
+    D; Dispatch worktrees for this program need NO data copy when the task is a verdict; [prod-rerank-adoption-decision]
+    possible duplicate/overlap: live card ''edge-exha; gold-paper-trade writes ledgers under ~/gold-eval/paper on
+    tony-dell (runtime, n; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-20 09:06
+  from: devin
+  text: 'no-op: deliverable already merged to master 2026-12-19 (f3e6bdb997a harness + f70106c2177 outcome); ~15
+    post-merge dispatch attempts all died on provider exit=1 flakes with zero commits. This run verified spec coverage
+    and re-ran tests — no source changes needed.'
+- at: 2026-12-20 09:06
+  from: devin
+  text: 'verify pass on tony-dell: pytest tests/test_walkforward_purged.py 18/18 pass; demo emits valid walk_forward
+    block (5 folds); trading-lifecycle.yml stage-5 any_of_metric_paths [[walk_forward]] confirmed; reference impls
+    re-checked (mai_dual_mom 5y->1y, mom6_pit_stress 3y->1y). Deliverables on master: experiments/trading-strategy-eval/walkforward_purged.py,
+    tests/test_walkforward_purged.py, docs/reports/edge-exhaust/walkforward-harness-2026-12-19.md + demo JSON. This
+    run committed only dispatch-ou'
+- at: 2026-12-20 09:08
+  from: chaba
+  text: 'merge-sweep: merged 9bcd0690 (dispatch/25691220-090507-repo-chaba-build-a-shared-purg from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691220-090507-repo-chaba-build-a-shared-purg.md)
+    — auto-closed'
+- at: 2026-12-20 09:08
+  from: local
+  text: 'pub milestone: card verified: edge-exhaust-gate-4-tooling-shared-purge-ca0dc8 on idc03 — merged 9bcd0690
+    (dispatch/25691220-090507-repo-chaba-build-a-shared-purg from tony-dell) -> origin/master — verified — a — merged
+    9bcd0690 (dispatch/25691220-090507-repo-chaba-build-a-shared-purg from tony-dell) -> origin/master — verified
+    — auto-closed [evt-3157dfe315ccc065]'
+- at: 2026-12-20 09:09
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-090507-repo-chaba-build-a-shared-purg,
+    branch dispatch/25691220-090507-repo-chaba-build-a-shared-purg on tony-dell'
+- at: 2026-12-20 09:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 09:15
+  from: chaba
+  text: pushed dispatch/25691220-090507-repo-chaba-build-a-shared-purg to origin
+- at: 2026-12-20 09:15
+  from: chaba
+  text: dispatch/25691220-090507-repo-chaba-build-a-shared-purg already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 10:11
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261219-171327-repo-chaba-build-a-shared-purg ended 17h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261219-171327-repo-chaba-build-a-shared-purg
+    transcript if the work matters.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797730891
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1 evin-task-20261220-083939-repo-chaba-build-a-shared-purg.service: Failed with result ''exit-code''.
+    | devin-task-20261220-083939-repo-chaba-build-a-shared-purg.service: Consumed 4.177s CPU time over 4.463s wall
+    clock time, 198.4M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 15:49
+    zero_commit: 2026-12-19 23:22
+    session_gone: 2026-12-19 17:07
+    failed_noted: 2026-12-19 20:37
+  result: 'exit=1 evin-task-20261220-083939-repo-chaba-build-a-shared-purg.service: Failed with result ''exit-code''.
+    | devin-task-20261220-083939-repo-chaba-build-a-shared-purg.service: Consumed 4.177s CPU time over 4.463s wall
+    clock time, 198.4M memory peak.'
+  runner: tony-dell
+  task_id: 25691220-090507-repo-chaba-build-a-shared-purg
+  verified: true
+claim:
+  since: 2026-12-20 09:04
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 09:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691220-090507-repo-chaba-build-a-shared-purg.md

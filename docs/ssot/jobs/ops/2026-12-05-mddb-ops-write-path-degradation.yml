@@ -1,0 +1,121 @@
+job: mddb-ops-write-path-degradation-20261205
+title: mddb-ops write-path degradation — delete-batch/deleteWhere diagnosis (idc03 :11026)
+date: 2026-12-05
+domain: ops
+card: mddb-ops-write-path-degradation-reads-fa-27ac71
+ref: MEM-1840
+summary: >-
+  Reads on mddb-ops (idc03 :11026) are healthy while DELETE-class writes
+  degrade to ~0.25-1.9s/doc. Root cause is structural, not a wedge:
+  HTTP /v1/delete-batch loops deleteDocumentInternal per doc (one bbolt
+  write tx + freelist sync + FTS/vector/geo/SSE cleanup each), on an
+  18.7G DB with MDDB_FREELIST_SYNC=true and a 330k-doc host-logs
+  collection carrying 1.66M meta indices. A manual 475k-key host-logs
+  drain (~/mddb-ops-drain-out-20261204, chunk=200) has been running
+  ~23h and is the proximal write load; retention jobs collide with it
+  on the single bbolt writer.
+
+symptom: >-
+  device-telemetry-prune /delete-batch -> RemoteDisconnected then
+  timeouts (04:20 run, overlapping the 04:30 daily restart); prune-
+  old-docs host-logs leg finished then hung ~4h on a deleteWhere leg
+  (killed ~13:52). Reads stayed fast throughout.
+
+live_state_2026-12-05_19:10_ict: >-
+  - mddb-ops container up 15h (daily restart 04:30), image
+    localhost/mddb:2.18.10-merge, MDDB_HTTP_WRITE_TIMEOUT=300s,
+    MDDB_FREELIST_SYNC=true, GOMEMLIMIT=2000MiB, MemoryMax=2GiB
+    (peak 1.5G). systemd CPUWeight=2000 IOWeight=2000 verified live —
+    governance weights ARE applied.
+  - mddb.db = 18.7G and still growing; PLUS a stale 62G
+    mddb.db.precompact-20261204 backup sitting in the data dir
+    (disk 77% used). host-logs: 330,448 docs / 1,664,921 meta indices;
+    device-telemetry: 34,237 docs / 232,423 meta indices.
+  - host-logs drain RUNNING: pid 2299498 on idc03, 320,000/475,745
+    keys sent, deleted=318,888 notFound=1,100 failed=12, throughput
+    decayed 23/s -> 4/s over 81,144s elapsed. ETA at ~4/s: ~11h for
+    the remaining ~156k keys.
+  - iostat during drain: sda ~25-29% util, ~200MB/s writes, 2-3.5k
+    read IOPS at ~30KB (bbolt page-fault pattern); CPU ~54% user /
+    ~40% sys; iowait <1%. Load ~7. Not IO-bound — CPU/syscall bound.
+
+probe_results_throwaway_collection_31_docs: >-
+  bank            ingest   add      delete-batch-31
+  :11026 mddb-ops  1.01s    1.25s    57.4s   (~1.85s/doc, contended)
+  :11023 leader    0.15s    0.06s     9.8s   (~0.32s/doc)
+  :11027 cms       0.08s    0.02s     0.82s  (~0.03s/doc)
+  :11025 idc02     0.07s    0.01s     0.16s  (~0.005s/doc)
+  Reads on :11026 stayed ~5ms throughout — degradation is write-path
+  only and specific to the big fragmented ops DB, not host load
+  (leader shares idc03's load and is 6x faster).
+
+code_findings_mddb_fork_upgrade_2.18.10: >-
+  - services/mddbd/http_handlers_delete.go handleDeleteBatch DOES call
+    liftWriteDeadline (line 48) — the 300s HTTP fix IS in the deployed
+    branch; server will not drop the response at 300s. Client timeouts
+    are the only bound.
+  - BUT the handler loops s.deleteDocumentInternal per document: each
+    doc = its own bolt.Update tx (docs/bykey/rev/idxmeta buckets +
+    binlog ops) then dropDocumentSummary/Image, VectorStore.Delete +
+    per-searcher Remove with a CollectionSize probe loop up to 100
+    chunk keys, TTL remove, cache+search-cache invalidation, FTS
+    remove, geo removes, webhook, SSE broadcast. N docs = N commits;
+    with FREELIST_SYNC=true each commit rewrites the freelist.
+  - batchdelete.go BatchDeleter.ProcessBatchDelete does ALL deletes in
+    ONE bolt tx — but it is gRPC-only (grpc_search.go:194,
+    mcp_direct_client.go) and skips payload/FTS/vector/geo cleanup,
+    which is why HTTP does not use it. MDDB_GRPC_ENABLED=false on
+    mddb-ops anyway. Fast path exists but is not HTTP-reachable and
+    would leave index residue.
+  - where_ops.go RunWhere: allowedDocIDs re-scans the whole
+    collection's meta index EVERY call, then deleteDocumentInternal
+    per matched doc up to limit (default 1000, max 10000). handleWhere
+    uses guardWrite WITHOUT liftWriteDeadline — a call exceeding
+    MDDB_HTTP_WRITE_TIMEOUT=300s loses its response ("response not
+    delivered" warn). On host-logs (330k docs / 1.6M meta indices) a
+    single call can exceed 300s; the 09:30-13:52 prune-old-docs hang
+    matches this. No such warns in podman logs since 08:00 — calls
+    were each <300s but the script-level leg ran for hours.
+
+root_cause: >-
+  DELETE amplification on a large fragmented bbolt DB: per-doc write
+  txs (freelist sync each commit) + per-doc index cleanup, serialized
+  on the single bbolt writer, while a 475k-doc drain keeps the writer
+  ~100% busy. Reads use MVCC snapshots and are unaffected. The 04:20
+  prune failure additionally overlaps the 04:30 daily restart
+  (in-flight delete-batch killed mid-write).
+
+recommended_fixes_in_order: >-
+  1. Let the running drain finish (~11h at current rate) — it IS the
+     remediation for the 475k expired host-logs docs; do not kill it.
+     Consider pausing it (SIGSTOP pid) during the 04:20 prune and
+     09:30 prune-old-docs windows if timer alerts recur.
+  2. After the drain: run the offline compact lane
+     (ansible/playbooks/mddb-ops-maintenance.yml --tags compact,
+     mddbd -compact-db) to shrink 18.7G and rebuild the freelist —
+     expect per-doc delete cost to drop sharply. Then delete the stale
+     62G mddb.db.precompact-20261204 (verify backup policy first;
+     disk is 77% full).
+  3. mddb-fork (upgrade/2.18.10 -> merge image): make HTTP
+     /v1/delete-batch use a batched commit — single bolt tx for the
+     docs/bykey/rev/idxmeta deletes (BatchDeleter.commitDelete shape)
+     with the payload/FTS/vector/geo/SSE cleanup still run per doc
+     post-commit. This is the real fix; N->1 commits removes the
+     freelist-sync amplification.
+  4. Retention scripts: prune.py already uses chunk=100/timeout=120s
+     — during drain windows ANY delete-batch is slow; add inter-chunk
+     sleep + longer timeout (server lifts the deadline, so client can
+     wait) OR schedule around drains. prune-old-docs must NOT use
+     deleteWhere on host-logs-scale collections (meta re-scan per call
+     + no deadline lift) — route it through /v1/export +
+     /v1/delete-batch exact keys like the bulk path already does.
+  5. Optional: MDDB_FREELIST_SYNC=false trades slower crash-recovery
+     opens for cheaper commits — NOT recommended while DB >4G
+     (auto-threshold exists for this); revisit after compaction.
+
+verification: >-
+  - Re-run the 31-doc throwaway probe on :11026 post-compact; target
+    <5s (leader parity ~0.3s/doc).
+  - Watch ~/mddb-ops-drain-out-20261204/drain.log rate recovery.
+  - timer-alert-idc03-device-telemetry-prune / prune-old-docs next
+    runs (04:20 / 09:30) should pass once drain completes + compact.

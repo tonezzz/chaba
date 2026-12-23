@@ -1,0 +1,132 @@
+id: lab-investor-type-harvest
+title: 'Harvest recon: SET daily investor-type flow history (backfill for calendar-mechanism + flow-signal tests)'
+column: done
+updated: 2026-12-19 20:36
+brief: 'Two live questions are blocked on daily investor-type flow data: (1) calendar-anomaly mechanism — Monday
+  weakness is intraday/Thai-session, points at foreign/institutional selling; (2) foreign-flow signal retest needs
+  daily resolution (OPS-0128 monthly showed cross-sectional signal). Forward collector accrues from ~Nov 2026; recon
+  whether history is harvestable now.'
+priority: high
+tags:
+- lab,data,harvest,set,flow
+spec: 'Tony-approved (chat 2026-12-19). Recon-then-collect, same shape as OPS-2670 data-expansion probe.
+
+
+  CONTEXT: docs/reports/chirp-matched-filter-pilot-2026-12-19.md Addendum 3 — Monday effect decomposes as mostly
+  INTRADAY (-19.1bps vs -5.6 others, t=-4.07) pointing at local-session/foreign selling, but ''no daily flow data
+  locally to test''. set-investor-type-wayback-net.csv has only 29 rows; set-foreign-trade.csv is monthly. Forward
+  collector research/fetch_set_investor_type.py is armed but only accrues forward.
+
+
+  RECON TARGETS (timebox ~2h, document negatives honestly):
+
+  1. set.or.th investor-type statistics pages — check if historical daily/weekly tables are queryable (the site
+  403s non-browser agents per lessons — try weblib/newsarchive paths, Wayback CDX for set.or.th statistics URLs).
+
+  2. SET daily market statistics files — set.or.th publishes daily market stats (investor type buy/sell/value) as
+  files or API; probe dataapi.moc.go.th-style endpoints and settrade/membership portals.
+
+  3. Wayback Machine CDX for set.or.th ''market statistics'' / ''investor'' pages — estimate coverage depth achievable.
+
+  4. Existing partials: what does the forward collector already have locally (~/set-eval or experiments data dirs)?
+  Count rows/date range.
+
+  5. NVDR/foreign-room daily files if they carry investor-type breakdowns.
+
+
+  DELIVER: if a harvestable source exists -> build collector backfill script + run it (or card the run if it''s
+  long); write docs/reports/investor-type-harvest-<date>.md with source inventory, coverage estimate (dates x fields),
+  and the collector. If nothing exists -> document the negative with what was tried (that IS the finding — the forward
+  collector becomes the only path and its accrual ETA should be stated).
+
+
+  Done-when: report + either a backfilled CSV (date,foreign_net,inst_net,local_net,value) or a documented negative;
+  update data-assets.yml if a new store lands.
+
+
+  Constraints: pandas .venv; respect set.or.th 403s (browser-UA headers, throttling); no paid data; this is recon-first
+  — do not burn >half the budget on one stubborn endpoint.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797686122
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  result: exit=0 in-session recon complete; report on dispatch/session-investor-type-harvest pushed to origin; CSV
+    harvested to data tier
+  verified: true
+comms:
+- at: 2026-12-19 20:15
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-19 20:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:15
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:15
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:16
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.07 > 0.7)'
+- at: 2026-12-19 20:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:16
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:19
+  from: devin
+  text: 'Priority bumped medium->high (Devin, Tony-directed): this is now the critical path for two live threads
+    — (1) chirp-matched-filter Addendum 3: Monday effect is mostly INTRADAY (-19.1bps, t=-4.07) pointing at Thai-session/foreign
+    selling, needs daily flow to test; (2) OPS-2684 follow-up: SET foreign flow was the flagged higher-value feature
+    but only monthly resolution exists (setflow_* in jump_hazard --thai-macro showed no lift at monthly). If backfill
+    lands, the natural Phase-2 is a small analys'
+- at: 2026-12-19 20:31
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 20:33
+  from: devin
+  text: 'DONE in-session (claimed on tony-dell, bypassed dispatch queue). Report: docs/reports/investor-type-harvest-2026-12-19.md
+    on branch dispatch/session-investor-type-harvest (pushed, awaiting merge-sweep). FINDINGS: (1) daily investor-type
+    history confirmed nonexistent free — trailing ~5d only everywhere; (2) NEW free harvest: set.or.th TRS-break
+    page -> set-investor-type-monthly-trs.csv, 88 rows Jan-2025..Nov-2026, 4 types x dual classification, verified
+    vs independent render; (3) PAID path exists'
+- at: 2026-12-19 20:34
+  from: tony-dell
+  text: 'finished (ok): exit=0 in-session recon complete; report on dispatch/session-investor-type-harvest pushed
+    to origin; CSV harvested to da'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-19 21:04'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: zombie claim released — task restart failed
+- at: 2026-12-19 20:36
+  from: chaba
+  text: 'merge-sweep: merged 5afcc406 (dispatch/session-investor-type-harvest from tony-dell) -> origin/master —
+    marked verified (finish report exit=0; 1 file(s) changed vs base) — auto-closed'
+- at: 2026-12-19 20:36
+  from: local
+  text: 'pub milestone: card verified: lab-investor-type-harvest on idc03 — merged 5afcc406 (dispatch/session-investor-type-harvest
+    from tony-dell) -> origin/master — verified — auto-closed — merged 5afcc406 (dispatch/session-investor-type-harvest
+    from tony-dell) -> origin/master — verified — auto-closed [evt-12146e944977c12e]'
+ref: OPS-2752
+claim:
+  since: 2026-12-19 20:31
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 20:36
+  note: verified — finish report exit=0; 1 file(s) changed vs base

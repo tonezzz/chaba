@@ -1,0 +1,45 @@
+# PRE-REGISTRATION — shareholder_meeting pipeline run
+# (card lab-cataloged-events-batch, OPS-2705 framework)
+#
+# Written BEFORE the scoring run.
+
+class: shareholder_meeting
+registered_at: "2026-12-19"
+card: lab-cataloged-events-batch
+
+spec:
+  hypothesis: >-
+    Routine SET shareholder meetings (AGM/EGM, kind=meeting) carry
+    no predictable price drift — governance-calendar events are
+    anticipated and non-informational on average. Any survivor is
+    a governance-calendar anomaly worth a MONITOR/PROMOTE look.
+  events: >-
+    experiments/event-store/events/shareholder_meeting.jsonl (1582
+    rows, stock_corpaction import, OPS-2609). anchor=effective_date
+    — ann_date NULL by design (meeting/ex date only; notice precedes
+    it — PIT rule, same as dividend_declaration).
+  entities: >-
+    Per-ticker: record.entity -> pit_th panel (set_pit_stocks_tr
+    tr_close vs SET bench, market model). 244 distinct tickers,
+    median 6 events/ticker (max 12).
+  stat: "market-model CAR per (ticker, window); est [-60,-11] min 30"
+  windows: [m1p1, m1p5, m1p21]   # CAR [-1,+1] / [-1,+5] / [-1,+21]
+  era_split: "median event date per cell"
+  placebo: >-
+    anchor_shift B=200 exclusion_td=30 span_pad_td=120 pool_cap=400
+    seed=7 — per-ticker meetings are sparse (~2/yr) so era-matched
+    random anchors minus +-30td around real events.
+  verdict_rule: >-
+    per cell: PROMOTE iff n>=min_n AND p_placebo<=0.05 AND
+    era-stable AND |mean|>=0.005; MONITOR iff p<=0.20, underpowered
+    with hint, era-unstable survivor, or sub-cost survivor; KILL iff
+    powered opposite-sign (expect unset -> KILL unreachable);
+    else NULL. class verdict = best cell.
+  power_note: >-
+    1582 events but cells are per-ticker: median n=6, 41 tickers
+    reach n>=8. Verdicts are best-cell over ~700 cells — a
+    MONITOR-grade survivor is plausible by construction; PROMOTE
+    requires n>=8 AND p<=0.05 AND era-stable AND |mean|>=0.5%.
+    Multiple-comparison caveat reported in the batch report.
+  verdict_config: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+                   min_effect: 0.005, side: two}

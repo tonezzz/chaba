@@ -1,0 +1,91 @@
+job: priority-door-and-dedupe
+title: >-
+  board-api /card-set admits 'priority' (validated, audited) and /card
+  create emits advisory 'possible duplicate/overlap' comms against
+  event-taxonomy + live-card corpus — fixes the 2026-12-19 event-study
+  auto-filer collisions with OPS-2704 lab-corporate-political-events
+  scope
+date: 2026-12-19
+domain: board
+card: ops-priority-door-and-dedupe
+ref: OPS-2730
+summary: >-
+  Two related efficiency fixes on the board write door. FIX 1 (backlog
+  card board-api-priority-edit-door): priority was create-only — humans
+  and bots hand-edited served-checkout YAML to bump five lab cards on
+  2026-12-19. do_card_set now admits 'priority' alongside spec_verified
+  (both card-level, exempt from the routing gate); validated against
+  PRIORITIES = {high,medium,low}, case-normalized, '' clears. No
+  per-actor auth exists on board-api (from/frm is self-asserted;
+  KNOWN_PITFALLS: caller_identity()/actor() only), so the control is
+  audit: every set emits 'priority=<v>' / 'priority cleared by <frm>'
+  in comms. FIX 2: positions 17-19 of the event-study batch were
+  auto-filed on top of in-flight OPS-2704 scope because nobody checked
+  docs/ssot/event-taxonomy.yml. do_create now runs an inline advisory
+  check (never blocks — surface, don't gate): taxonomy rows whose class
+  status is cataloged/studied/verdict or which own live cards, plus a
+  cached token-overlap scan of the live card corpus. Hits append
+  'possible duplicate/overlap: <refs>' comms (class hits first, then
+  ranked live cards). Board-cli gained the missing queue/retry action
+  verbs and a --priority flag per the card's scope-addition comm.
+changes:
+  - >-
+    scripts/board/board-api.py — do_card_set whitelist += 'priority'
+    with PRIORITIES validation + changed-comms entry; new dedupe block
+    before do_create (constants _DEDUPE_DF_MAX=15, _DEDUPE_SINGLE_DF=4,
+    _DEDUPE_MAX_REFS=8; helpers _dedupe_stem/_dedupe_tokens/
+    _taxonomy_rows/_dedupe_scan/_dedupe_refs/_coverage_overlap_notes);
+    taxonomy loaded via _TAX_CACHE (mtime-keyed), live corpus via
+    _DEDUPE_CACHE (path -> (sig,column,status,cid,tokens), sig =
+    mtime_ns+size so repeat creates only rescan changed cards).
+  - >-
+    scripts/board/board-cli.py — 'queue'/'retry' added to action do
+    choices; card-set gains --priority {high,medium,low,clear}
+    (clear -> '' matching API semantics).
+  - >-
+    docs/kb/board-api-write-door.md — /card-set row lists priority?,
+    note explains card-level exceptions + validation + audit-as-control,
+    new bullet documents create-time dedupe comms (two signals,
+    thresholds, ~1-2 advisory refs typical, fail-open).
+decision:
+  - >-
+    Inline advisory at /card create, NOT a nightly sweep: the collision
+    window is create-time (the filer never revisits), comms at create
+    reach the same readers as comms at sweep time with zero new
+    infrastructure; sweep remains possible later as a backstop.
+  - >-
+    Advisory comms, never a block: false positives exist (taxonomy
+    keyword overlap is fuzzy); spec says 'surface, don't gate'.
+  - >-
+    Priority admitted for ANY actor (no human-only gate): board-api has
+    no trustworthy per-actor auth — from/frm is self-asserted — so a
+    'human-ish' check would be security theater; the comms 'by <frm>'
+    line is the audit trail, matching how every other field behaves.
+  - >-
+    Matching thresholds calibrated on the real ~1050-card corpus:
+    token df <= 15 to count as a signal; >=2 shared rare tokens OR
+    id-prefix containment OR 1 token with df <= 4; hits ranked by
+    (rare-count, shared-count, id) with cap 8. Typical create emits
+    0-3 refs; the event-study incident shape emits ~8 including the
+    OPS-2704 hit.
+verification:
+  - >-
+    python3 scripts/board/board-api.py --selftest -> 'selftest ok'
+    (new asserts: priority=HIGH normalizes to high with 'by tony:'
+    audit comm, works on running card, rejects 'urgent', mixed
+    {priority,lane} on non-dispatch card still hits the routing gate,
+    '' clears; dedupe selftest writes a fake event-taxonomy.yml row +
+    tmp live-dupe card and asserts the overlap comms land while a
+    clean card gets none).
+  - >-
+    pytest tests/board/ -x -q — full board suite green.
+  - >-
+    Real-corpus sanity: importing the module and calling
+    _coverage_overlap_notes on the incident titles reproduces the
+    OPS-2704 + taxonomy-class hits (fdi_boi_news, political_protest,
+    political_event); unrelated titles return zero refs.
+rollback: >-
+  Revert the three files (board-api.py, board-cli.py,
+  board-api-write-door.md) — no schema/data changes, caches are
+  in-memory only, no deploy step (kanban-commit picks up board-api.py
+  on merge and try-restarts chaba-board-api.service).

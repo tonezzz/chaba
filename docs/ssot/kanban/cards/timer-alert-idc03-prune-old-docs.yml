@@ -1,7 +1,7 @@
 id: timer-alert-idc03-prune-old-docs
 title: Timer prune-old-docs on idc03 failing
-column: done
-updated: 2026-12-03 13:48
+column: backlog
+updated: 2026-12-22 21:10
 priority: high
 tags:
 - timer-alert
@@ -27,9 +27,275 @@ comms:
 - at: 2026-12-03 13:48
   from: tony
   text: closed by tony
+- at: 2026-12-05 14:17
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-05 14:17
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-05 13:52) of `prune-old-docs.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 14:27
+  from: devin
+  text: '[still suspicious] Last run (12-05 13:52) of `prune-old-docs.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 14:36
+  from: devin
+  text: 'Checked 14:36: 2026-12-05 run started 09:30, killed by start timeout at 13:52 (~4h20m). Same MDDB slowness
+    cluster as OPS-1150 device-telemetry-prune (/delete-batch timeouts on idc03 MDDB). Dec-04 run finished clean.
+    Retried by timer; no code change indicated — watch whether MDDB recovers.'
+- at: 2026-12-05 16:04
+  from: devin
+  text: 'DIAGNOSIS 2026-12-05: host-logs leg completed clean (expired 0, 1 call, 0s) then the run hung on a later
+    deleteWhere leg and was timeout-killed. Same mddb write/delete-path degradation class as device-telemetry-prune
+    (:11026 mddb-ops). Reads stay fast; deletes hang.'
+- at: 2026-12-05 18:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-05 13:52 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 18:38
+  from: tony
+  text: closed by tony
+- at: 2026-12-06 09:48
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-06 09:48
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-06 09:35) of `prune-old-docs.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 09:58
+  from: devin
+  text: '[still suspicious] Last run (12-06 09:35) of `prune-old-docs.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 18:32
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 09:35 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 18:32
+  from: tony
+  text: closed by tony
+- at: 2026-12-07 13:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 13:13
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 09:35) of `prune-old-docs.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-07 13:23
+  from: devin
+  text: '[still suspicious] Last run (12-07 09:35) of `prune-old-docs.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-08 10:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-08 09:35 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-08 10:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 12:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 12:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 12:34) of `prune-old-docs.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 12:56
+  from: devin
+  text: '[still suspicious] Last run (12-13 12:34) of `prune-old-docs.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:15
+  from: devin
+  text: 'diagnosis (2026-12-13 batch triage): NOT slow — the job hangs on IO. CPU-seconds consumed vs wall timeout
+    show near-zero CPU (e.g. prune-old-docs 9s CPU in 3h wall, fleet-jobs-report 11s in 5min). Pattern: a network/ssh/mddb
+    call without a timeout — likely ssh to an unreachable host (idc01 is offline) or a stalled HTTP endpoint. FIX
+    PATTERN: add timeouts to the network calls (ssh ConnectTimeout, urllib timeout) and/or drop dead hosts from
+    the fan-out.'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-13 17:15
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.88 > 0.7)'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.25 > 0.75)'
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:19
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 17:19
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 17:19
+  from: chaba
+  text: started devin-task-25691213-171937-investigate-the-failure-of-pru on tony-dell (dispatch executor=devin)
+- at: 2026-12-13 17:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
+    20:31); [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-nag (Chab; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure
+    on idc03: chaba-report-wa; [timer-alert-idc03-chaba-education-report] VERIFIED-HEALED 2026-12-05 13:51 ICT:;
+    `action.result` is outcome text (`exit=0 <journal tail>`), NO'
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'dispatch picked up: checking journal on idc03 for latest timeout run'
+- at: 2026-12-13 18:03
+  from: devin
+  text: 'SWEEP diagnosis 2026-12-13 ~18:1x ICT: last run 09:34 killed by TimeoutSec (SIGTERM), zero stderr — the
+    job itself is slow/hung, not crashing. Likely mddb retention sweep over a growing store. Next run 09:30 tomorrow.
+    Dispatch: find where it stalls (unbounded query? delete loop?), batch the deletes or raise timeout only if legitimately
+    slow.'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP addendum: this card is already running a dispatch — diagnosis above stands; the dispatch can pick
+    it up directly.'
+- at: 2026-12-13 18:13
+  from: devin
+  text: 'root cause found: host-logs /v1/export on mddb-ops :11026 (543k docs) exceeds the 300s server write timeout
+    — every attempt dropped+retried, ~30min/run wasted, backlog self-reinforces. Fixes committed on dispatch branch:
+    per-doc TTL on shipper writes (mddb TTLManager reaps natively), sweep budget 9000s < 3h unit timeout, mddb-ops
+    WRITE_TIMEOUT->900s (next daily restart), export client timeout->1000s. Deploying shipper via ansible next.'
+- at: 2026-12-13 18:17
+  from: tony-dell
+  text: 'finished (failed): exit=1 ate-the-failure-of-pru.service: Failed with result ''exit-code''. | devin-task-25691213-171937-investigate-the-fail
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: provider rate-limit signature on devin-task-25691213-171937-investigate-the-failure-of-pru (rate limit)
+    — tony-dell holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 18:47'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-171937-investigate-the-failure-of-pru no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (exit_code=1) — unmerged partial work isn''t auto-merged;
+    auto-retry queued (attempt 2/2)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:19
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 18:49
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:49
+  from: chaba
+  text: started devin-task-20261213-184952-investigate-the-failure-of-pru on idc02 (dispatch executor=devin)
+- at: 2026-12-13 18:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
+    20:31); [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure
+    on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-report-wa;
+    [timer-alert-idc02-embed-lane-banks] [batch B 19:30 +07] Aler'
+- at: 2026-12-13 18:51
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-184952-investigate-the-failure-of-pru.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:51
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-184952-investigate-the-failure-of-pru (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:51
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 19:21'
+- at: 2026-12-14 10:47
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-14 10:40 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-14 10:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-14 10:47
+  from: chaba
+  text: session heathered-br… hidden on idc02
+- at: 2026-12-16 21:17
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-25691213-171937-investigate-the-failure-of-pru
+    head bfe57a3f → origin refs/heads/wip/dispatch/25691213-171937-investigate-the-failure-of-pru'
+- at: 2026-12-19 13:51
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-19 13:51
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-19 12:30) of `prune-old-docs.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 14:01
+  from: devin
+  text: '[still suspicious] Last run (12-19 12:30) of `prune-old-docs.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 21:10
+  from: devin
+  text: '[still suspicious] Last run (12-22 20:42) of `prune-old-docs.service` on `idc03` result=signal — investigate
+    journal: `journalctl --user -u prune-old-docs.service` on the host. See CMS `timer-timeline-idc03`.'
 spec: Investigate the failure of `prune-old-docs.service` on host `idc03` by checking the user journal using `journalctl
   --user -u prune-old-docs.service` as referenced in CMS `timer-timeline-idc03`. Fix the underlying issue causing
   the exit-code failure. The done-condition is verified when `systemctl --user status prune-old-docs.service` reports
   a successful execution without errors and a subsequent manual trigger completes with exit code 0.
 action:
   status: done
+  type: dispatch
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-184952-investigate-the-failure-of-pru.service:
+    Failed with result ''exit-code''. | devin-task-20261213-184952-investigate-the-failure-of-pru.service: Consumed
+    9.233s CPU time.'
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-184952-investigate-the-failure-of-pru.service:
+    Failed with result ''exit-code''. | devin-task-20261213-184952-investigate-the-failure-of-pru.service: Consumed
+    9.233s CPU time.'
+  sweep:
+    stale_running: 2026-12-13 18:18
+  verified: false
+  runner: idc02
+claim:
+  since: 2026-12-13 18:49
+spec_verified: '2026-12-19'

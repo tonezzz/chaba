@@ -1,0 +1,188 @@
+id: idc03-zram-swap-dead-kernel-6-8-0-155
+title: 'idc03: zram-swap.service crash-looping since 09:40 reboot — kernel 6.8.0-155 lacks zram module, swap down
+  ~12GB->4GB'
+column: done
+updated: 2026-12-22 14:28
+brief: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
+  counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
+  zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
+  reports swap total 4095MiB vs 12287MiB pre-reboot — ~8GB swap capacity lost on a host that already wedges under
+  memory/CPU pressure. Declared unit dead = host-hygiene violation; also a wedge-risk regression for mddb-cms.'
+priority: high
+tags:
+- ops
+- idc03
+- host-hygiene
+- swap
+- kernel
+spec: 'Goal: restore zram swap on idc03 under kernel 6.8.0-155. Verified live 2026-12-22 ~13:55 ICT: modinfo zram
+  -> not found; zramctl empty; only /swapfile 4GB active; systemctl status zram-swap -> activating(auto-restart)
+  status=1/FAILURE counter ~2947. The unit is ansible-deployed (playbooks/zram-swap-deploy.yml per /usr/local/bin/zram-swap-setup.sh
+  header — playbook installs kernel extras on hosts where modinfo zram is missing). Likely fix: run the ansible
+  zram-swap playbook (or install the linux-modules-extra / zram-providing package for 6.8.0-155) then systemctl
+  restart zram-swap; verify zramctl shows /dev/zram0 8G zstd prio 100 and /proc/swaps lists it. Check whether other
+  idc03 kernel-dependent modules are also missing post-upgrade. Follow docs/kb/host-hygiene-rules.md; verify with
+  scripts/audit-hosts.py --host idc03 after fix. Done-when: zram-swap.service active, zram0 present in /proc/swaps,
+  restart counter stops climbing, swap total back to ~12GB.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797922489
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-140754-goal-restore-zram-swap-on-idc0
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-140754-goal-restore-zram-swap-on-idc0/transcript.json
+    | devin-task-20261222-140754-goal-restore-zram-swap-on-idc0.service: Consumed 3min 53.458s CPU time, 418.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-22 13:54
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-22 13:54
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 13:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 13:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares installed, reboot, rebooted, restore)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares back, present)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares reboot,
+    systemctl)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin,
+    local)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares restore)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares module)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 13:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-22 13:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.68 > 1.5)'
+- at: 2026-12-22 14:04
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:07
+  from: idc02
+  text: claimed
+- at: 2026-12-22 14:08
+  from: chaba
+  text: started devin-task-20261222-140754-goal-restore-zram-swap-on-idc0 on idc02 (dispatch executor=devin)
+- at: 2026-12-22 14:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): systemd oneshot services don''t re-run ExecStart on a playbook converge when
+    alre; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; Ubuntu generic kernels
+    ship zram.ko in linux-modules-extra-<kver>, NOT linux-mod; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27
+    16:50 +07 (read-only, c; "Spec-gap ''scheduled or executed'' items verify cheaply: check the follow-up card;
+    A quadlet fix can be DOA on a second missing file: envfile-dr'
+- at: 2026-12-22 14:08
+  from: devin
+  text: dispatch picked up on idc02 — verifying live state then running playbooks/zram-swap-deploy.yml --limit idc03
+- at: 2026-12-22 14:17
+  from: devin
+  text: 'DONE+verified live: re-converged playbooks/zram-swap-deploy.yml --limit idc03 — installed linux-modules-extra-6.8.0-155-generic
+    (only missing piece; unit/scripts already matched). zram-swap.service active ExecMainStatus=0, zramctl /dev/zram0
+    zstd 8G prio 100, /proc/swaps lists it, NRestarts flat at 3124, swap total 12287MiB (~12GB). Other kernel modules:
+    0 lsmod entries unresolved under 155, systemctl --failed=0. audit-hosts --host idc03 run — zram-swap enabled,
+    no delta (remaining deltas pre-ex'
+- at: 2026-12-22 14:24
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-140754-goal-restore-zram-swap-on-idc0/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 14:24
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 14:24
+  from: chaba
+  text: pushed dispatch/20261222-140754-goal-restore-zram-swap-on-idc0 to origin
+- at: 2026-12-22 14:24
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 14:24
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 14:24
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 14:24
+  from: chaba
+  text: auto-merged 52b2c0c7 (dispatch/20261222-140754-goal-restore-zram-swap-on-idc0) → origin/master
+- at: 2026-12-22 14:24
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-140754-goal-restore-zram-swap-on-idc0,
+    branch dispatch/20261222-140754-goal-restore-zram-swap-on-idc0'
+- at: 2026-12-22 14:28
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3018
+claim:
+  since: 2026-12-22 14:07
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 14:28
+  note: verified — evidence checks green, closing itself

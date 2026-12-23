@@ -1,0 +1,135 @@
+id: gdrive-s2g-mirror-copies-only-latest-sna-ab6210
+title: gdrive s2g mirror copies only latest snapshot — home tier (65G) never leaves sdb
+column: done
+updated: 2026-12-18 17:03
+brief: 'Found during backup-second-copy-sdb (OPS-2402): restic-gdrive-mirror leg S2G runs `restic copy latest` per
+  repo — latest always resolves to the DAILY critical snapshot (03:30), so the weekly home snapshot (Sun 02:00,
+  ~65GiB = all of $HOME minus excludes) is NEVER mirrored to rclone:gdrive:chaba-restic/tony-dell. Same reason dell-restic-offsite-copy
+  only tag=critical. Lab data now covered via new lab tier -> idc03, but the rest of home tier remains single-copy
+  on aging sdb.'
+priority: high
+tags:
+- backup
+- tony-dell
+- gdrive
+spec: 'VERIFY: on tony-dell, `restic -r rclone:gdrive:chaba-restic/tony-dell snapshots` shows only critical-tagged
+  snaps (confirmed 2026-12-14 — 1 snapshot, 870MiB).
+
+
+  OPTIONS: (a) gdrive: change RESTIC_GDRIVE_COPY_SPEC or add per-tag copy legs so home snapshots also mirror — needs
+  gdrive storage headroom check + weekly 65G egress; (b) idc03: extend dell-restic-offsite-copy.sh to copy --tag
+  home latest-N — idc03 has ~105G free, one home snapshot ~66G fits but leaves little headroom; (c) hybrid: home
+  tier stays sdb-only accepted-risk, rely on lab-tier pattern for other critical subsets. Recommend (a) if gdrive
+  quota allows — infrastructure already exists, just needs copy-spec/tag coverage.'
+ref: OPS-2410
+comms:
+- at: 2026-12-14 13:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 16:26
+  from: chaba
+  text: classified as devin (fallback conf 0.28)
+- at: 2026-12-18 16:26
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.74 > 0.7)'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-18 16:31
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.28 > 0.75)'
+- at: 2026-12-18 16:35
+  from: mn01
+  text: claimed
+- at: 2026-12-18 16:36
+  from: chaba
+  text: started devin-task-20261218-163557-verify-on-tony-dell-restic-r-r on mn01 (dispatch)
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gdrive-dr-backup-tier] FOLLOW-UP FIX (found during idc02-disk card probe
+    ~20:10; [backup-second-copy-sdb] primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [backup-second-copy-sdb]
+    primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [gdrive-dr-backup-tier] Night-1 verification + fixes:
+    mirror completed 08:25 fai; [gdrive-dr-backup-tier] SCOPE ADDITION (2026-12-12, Tony): mirror EVERYTHING to
+    ; [gdrive-mirror-staging-orphan-accumulation] primer injected 8'
+- at: 2026-12-18 16:50
+  from: devin
+  text: 'VERIFY done + option (a) implemented. Findings: gdrive repo has 5 snaps — 1 critical (12-13, STALE) + 4
+    lab; NO home (card confirmed). NEW regression found: since lab tier went live 12-15, plain `copy latest` resolves
+    to lab@04:30 > critical@03:30, so daily critical mirroring silently stopped. Also verified untagged forget keeps
+    only newest snap/day-bucket — would evict critical AND home same-night, so per-tag forget is required, not optional.
+    gdrive quota: 3.5TiB free, repo only 1.3GiB — headro'
+- at: 2026-12-18 16:50
+  from: devin
+  text: 'DONE — option (a) implemented + verified end-to-end. Commits 8d46b289ffe (script+jobs.yml+runbook) and
+    516855b19c6 (outcome doc) on dispatch/20261218-163557-verify-on-tony-dell-restic-r-r. tony-dell s2g leg now
+    copy_tags=critical,lab,home: per-tag copy --tag t latest + per-tag forget + single prune. Verified live on tony-dell
+    via throwaway rt-test gdrive repo (3 tags mirrored, idempotent re-run, purged). Deploys via exec-checkout sync
+    post-merge; first run tonight 06:45 uploads ~66GiB home snap '
+- at: 2026-12-18 16:56
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261218-163557-verify-on-tony-dell-restic-r-r/transcript.json
+    | devin-task-20261218-1'
+- at: 2026-12-18 16:56
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 16:56
+  from: chaba
+  text: pushed dispatch/20261218-163557-verify-on-tony-dell-restic-r-r to origin
+- at: 2026-12-18 16:56
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 16:56
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 16:56
+  from: chaba
+  text: auto-merged 35d0dd72 (dispatch/20261218-163557-verify-on-tony-dell-restic-r-r) → origin/master
+- at: 2026-12-18 16:56
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-163557-verify-on-tony-dell-restic-r-r,
+    branch dispatch/20261218-163557-verify-on-tony-dell-restic-r-r'
+- at: 2026-12-18 17:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797585998
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-163557-verify-on-tony-dell-restic-r-r
+  result: 'exit=0 share/devin-dispatch/tasks/20261218-163557-verify-on-tony-dell-restic-r-r/transcript.json | devin-task-20261218-163557-verify-on-tony-dell-restic-r-r.service:
+    Consumed 58.229s CPU time over 14min 59.610s wall clock time, 728.3M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 16:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:03
+  note: verified — evidence checks green, closing itself

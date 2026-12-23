@@ -1,0 +1,38 @@
+title: KAsset daily NAV harvest for held funds
+subtitle: Dispatch 2026-12-13 (card kasset-daily-nav-harvest / OPS-2255)
+icon: chart
+
+context:
+  card: kasset-daily-nav-harvest
+  ref: OPS-2255
+  files:
+    - experiments/kasset-fund-recon/harvest/kasset-nav-harvest.py
+    - experiments/kasset-fund-recon/kasset-recon.py
+    - experiments/kasset-fund-recon/live/my_funds.py
+    - experiments/kasset-fund-recon/inputs/kasset-nav/
+    - docs/ssot/infrastructure/ssot.jobs.yml
+
+report:
+  status: done
+  completed_at: "2026-12-13"
+  summary: |
+    kasset-recon used monthly-statement NAV for every unit estimate.    KAsset publishes full daily NAV history (nav/offer/bid) as JSON in    public fund profile pages — no auth, no K-My Funds API needed.
+    What landed:    1. harvest/kasset-nav-harvest.py — stdlib scraper for the 4 era-B       funds (K-TREASURY, K-WPBALANCED, K-FIXED-A, K-FIXEDPRO); writes       ~/bank-harvest/kasset-nav/<FUND>.csv (date,nav,offer,bid,       nav_total_thb), idempotent upsert. Bootstrap snapshot committed at       inputs/kasset-nav/ (14,524 rows).    2. kasset-recon.py consumes the series when present (absent ->       statement NAV, unchanged): order-ack units at trade-date       offer/bid (~0.5% -> ~0.05% error), switch legs at settle-date       offer/bid, STM redemption credits at bid on the estimated trade       date (credit date - settle_lag; verified against the 23-Dec WP       case), plus era_b.mark {date,nav,value,unrealized} and a       "daily mark" report section.    3. live/my_funds.py renders a "Daily mark" wikitable on       Education:My-Funds-Portfolio when mark data exists.    4. ssot.jobs.yml: kasset-nav-harvest (tony_dell, every 12h, 10m       timeout) + rendered units; thai-assets.json covers all 4 funds.
+    Deploy: units land on tony-dell via the normal jobs-units converge;    the committed inputs/ snapshot already feeds recon everywhere.
+verification: |
+  python3 -m py_compile on all touched .py — clean.
+  python3 scripts/render-jobs.py --host tony_dell -> only the 2 new
+    unit files; --check: OK 487 jobs, 8 hosts.
+  BANK_HARVEST_DIR=/tmp/kh-nav-test python3 kasset-recon.py -> era A
+    realized -390,084.61 (unchanged); inputs.nav_series lists all 4
+    funds loaded from committed snapshot.
+  Synthetic era_b_recon (tests/test_kasset_recon_nav.py, 7 tests —
+    pytest absent on tony-macbook, verified via shim): switch legs
+    100000/14.09 bid and /10.05 offer at settle dates vs /14.0 and
+    /10.0 statement NAV; redemption units at trade-date bid; order
+    units offer/bid; statement-NAV fallback identical without series.
+  merge_file idempotency: re-run adds only new dates, existing rows
+    frozen (verified on temp CSV).
+  Full era-B verification needs ~/bank-harvest/pdf-index.db on
+    tony-dell — absent in this worktree (known pitfall); recon there
+    picks up the live kasset-nav/ dir once the job first runs.

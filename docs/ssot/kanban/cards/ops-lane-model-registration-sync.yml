@@ -1,0 +1,171 @@
+id: ops-lane-model-registration-sync
+title: 'opencode lane: model registration is 3-place manual sync, no preflight check'
+column: done
+updated: 2026-12-20 06:00
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- infra
+spec: 'Adding a model for lane use requires editing THREE independent registries, all hand-maintained: (1) litellm
+  gateway model_list deployments in ~/.config/litellm/config.yaml on idc02 (live file, NOT the repo stacks/idc02/litellm/config.yaml),
+  (2) per-virtual-key model allowlists via /key/update (BENCH key silently 403d on gemini-*-free 2026-12-19 because
+  allowlist lacked them — /v1/models check cannot detect this), (3) opencode provider map providers.litellm.models
+  in ~/.config/opencode/opencode.json on the exec host (missing or-claude-haiku-5.5 caused provider.no-route inside
+  arm worktrees 2026-12-19 epoch-14). Two separate multi-epoch debugging sessions traced to (2) and (3). Done: a
+  lane_gate doctor/preflight subcommand (or s0-run pre-check) that resolves every model: in evals/opencode-lane/jobs/*.yaml
+  through all three hops and reports the first broken leg; optionally a test asserting job models ⊆ opencode.json
+  litellm.models ∩ gateway deployments ∩ bench-key allowlist.'
+ref: OPS-1745
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 11:14
+  from: devin
+  text: '2026-12-19: two more registration-path bugs fixed — (a) render_bundle emitted MCP_ALLOWFILE as basename;
+    proxy resolves vs session cwd so mcp-kornia tools silently never appeared (s2-pilot-gscap burned quota on impossible
+    task) — now absolute run-dir path, 7e294343f59; (b) litellm_key() file-order fallback returned budget-dead ADA
+    key for every profile run — now var-major BENCH>CHABA>LITELLM_KEY>ADA, 7c95921b543. Remaining gap for this card:
+    a preflight that verifies every model:/mcp tool a job '
+- at: 2026-12-19 13:55
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2026-12-19 13:55
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 13:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-19 13:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:55
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 13:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.51 > 1.5)'
+- at: 2026-12-19 13:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:56
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 13:56
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:03
+  from: devin
+  text: 'preflight gap CLOSED in 8f9a447d5f7 (2026-12-19): opencode_profiles.py gained model_route_probe — after
+    admit, before observer prompt, cmd_run probes providers.litellm.models map -> litellm gateway /chat/completions
+    (max_tokens=1) -> upstream. Failures record a wall_s=0 denial metric (routing evidence, never stage evidence)
+    and refuse the run. Catches all three observed dead-ends: provider.no-route, virtual-key 403, dead-key 422.
+    New preflight subcommand for manual checks; verified live on idc02'
+- at: 2026-12-19 14:14
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 14:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:15
+  from: chaba
+  text: started devin-task-20261219-141513-adding-a-model-for-lane-use-re on tony-omen (dispatch)
+- at: 2026-12-19 14:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): LiteLLM virtual keys return per-key-filtered /v1/models — config.yaml model_list;
+    `litellm/gemini-3.5-flash` works via raw chat-completions but opencode v2.4.1 re; LiteLLM per-key model allowlists
+    differ: LITELLM_KEY_BENCH is alias-restricted (; opencode v2.4.1 removed `--dir` from `run`; workspace is now
+    a positional arg — ; verify-litellm-gateway.yml is stale post-litellm-migration: it asserts idc03 + s; [ops-lane-model-registration-sync]
+    2026-12-19: two more regis'
+- at: 2026-12-19 14:19
+  from: devin
+  text: 'picked up: implementing lane_gate doctor (3-hop model route check across jobs/*.yaml) + s0-run pre-check
+    + tests'
+- at: 2026-12-19 14:24
+  from: devin
+  text: 'done: lane_gate.py doctor subcommand + s0-run 3-hop pre-check shipped on dispatch branch (3 commits, not
+    pushed). Every litellm/* job model now resolves through opencode_map -> gateway_route -> key_allowlist in call-path
+    order with first_broken_leg; s0-run probe=True denies wall_s=0 before arms burn. Doctor found real drift: p5-branch-code-disabled
+    envelope fixed (claude-fable-5.1 -> or-claude-fable-5.1), or-claude-haiku-5.5 missing from tony-omen opencode
+    map (expected — jobs target idc02), or-'
+- at: 2026-12-19 14:31
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261219-141513-adding-a-model-for-lane-use-re/transcript.json
+    | devin-task-20261219-141'
+- at: 2026-12-19 14:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 14:31
+  from: chaba
+  text: pushed dispatch/20261219-141513-adding-a-model-for-lane-use-re to origin
+- at: 2026-12-19 14:31
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 14:31
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 14:31
+  from: chaba
+  text: auto-merged 8328a3b8 (dispatch/20261219-141513-adding-a-model-for-lane-use-re) → origin/master
+- at: 2026-12-19 14:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-141513-adding-a-model-for-lane-use-re,
+    branch dispatch/20261219-141513-adding-a-model-for-lane-use-re'
+- at: 2026-12-19 14:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 15:08
+  from: devin
+  text: 'DONE 2026-12-19 — all three hops now verified mechanically. (1) model_route_probe in cmd_run (8f9a447d5f7):
+    per-run fail-fast after admit. (2) models-sweep subcommand (e9a0d80d76b): resolves every model: in jobs/*.yaml
+    through opencode providers map + canonical gateway config (stacks/idc02/litellm/config.yaml post-SYS-1746) +
+    live max_tokens=1 probe PER lane key (BENCH+CHABA) — first broken leg reported. (3) First live sweep immediately
+    caught two real allowlist gaps and they are FIXED: bench ke'
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-141513-adding-a-model-for-lane-use-re — nothing to
+    verify'
+- at: 2026-12-19 15:08
+  from: devin
+  text: closed by devin
+- at: 2026-12-19 15:08
+  from: chaba
+  text: session gratis-sense… hidden on tony-omen
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (0d44155) [2026-12-19T08:10]
+    — maps to OPS-1745'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (0d44155) [2026-12-19T08:09]
+    — maps to OPS-1745'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (e9a0d80) [2026-12-19T08:07]
+    — maps to OPS-1745'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (8f9a447) [2026-12-19T07:03]
+    — maps to OPS-1745'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797663308
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-141513-adding-a-model-for-lane-use-re
+  result: 'exit=0 are/devin-dispatch/tasks/20261219-141513-adding-a-model-for-lane-use-re/transcript.json | devin-task-20261219-141513-adding-a-model-for-lane-use-re.service:
+    Consumed 1min 51.259s CPU time over 9min 26.673s wall clock time, 1.2G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-19 14:14
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 14:34
+  note: verified — evidence checks green, closing itself

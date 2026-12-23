@@ -1,0 +1,147 @@
+id: news-sentiment-thai-coverage
+title: 'News sentiment: Thai-language coverage for thb/set assets'
+column: done
+updated: 2026-12-21 04:21
+brief: thb/set sentiment assets query Google News ceid=TH:en (English-only) and the lexicon strips non-[a-z- ] chars
+  so Thai titles score 0 — the actual SET/BOT discourse (kaohoon, Thansettakij) never enters the series. Add TH:th
+  queries + Thai-capable scoring.
+priority: high
+tags:
+- gold
+- set
+- news
+- sentiment
+spec: 'Problem (verified 2026-12-13 in news_sentiment.py @ origin/master): ASSETS[''thb''] and ASSETS[''set''] use
+  gl=TH&ceid=TH:en — English news about Thailand only. The lexicon norm_title() reduces titles to [a-z- ] so Thai-script
+  titles score 0 even if fetched. gn-fin-th-th (hl=th&gl=TH&ceid=TH:th: ราคาทอง OR ค่าเงินบาท OR หุ้นไทย) already
+  exists in scripts/ada/news-feeds.json — reuse that query shape.
+
+
+  Goal: thb/set sentiment series reflect Thai-language market coverage.
+
+
+  Design (dispatch chooses, document choice):
+
+  a) RECOMMENDED — add TH:th queries per asset (thb: ค่าเงินบาท OR บาท OR แบงก์ชาติ OR ดอกเบี้ย; set: หุ้นไทย OR
+  SET50 OR ดัชนีหุ้น OR ตลาดหุ้น) merged into the SAME asset headline pool — sentiment is about the asset, not the
+  language. Scoring must then handle Thai: route non-ASCII titles to the LLM scorer when available, else a compact
+  Thai finance lexicon (thb: แข็งค่า/อ่อนค่า, ขึ้น/ลง/ร่วง/ทะลุ, แบงก์ชาติ, ดอกเบี้ย, นโยบายการเงิน; set: หุ้น,
+  ดัชนี, ต่างชาติซื้อ/ขาย, แบงก์ชาติ, เศรษฐกิจ, ลง/ขึ้น). Mixed-script pool means lexicon-only mode would score
+  Thai as 0 — either require llm scorer for thb/set once Thai feeds land, or implement the Thai lexicon; pick one
+  and document.
+
+  b) Alternative — separate thb_th/set_th assets -> separate CSVs; keeps en series clean but doubles files and complicates
+  consumers.
+
+
+  SEAM DISCIPLINE (same as scorer flip): adding sources mid-window changes the series construct — record the seam
+  date in the outcome doc and card comms; the ~2027-01-04 eval must be able to split pre/post-seam.
+
+
+  Also: keep require_any/drop_title_re filtering per language (Thai fuzzy-match spam differs); persist pub timestamps
+  if card news-sentiment-jsonl-pub-ts has landed (coordinate — same file).
+
+
+  Done-when: thb/set CSVs show Thai-source days; Thai headlines score non-zero in JSONL; --dry-run evidence on card;
+  seam documented; news_sentiment.py still never stalls (lexicon fallback intact).'
+ref: OPS-2291
+comms:
+- at: 2026-12-13 13:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 13:10
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-13 13:10
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 13:10
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 13:11
+  from: chaba
+  text: started devin-task-20261213-131131-problem-verified-2026-12-13-in on tony-macbook (dispatch)
+- at: 2026-12-13 13:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lessons-mddb-mirror-thin] no-op: attempt 2 already landed + verified (fix
+    c5deb; Broad globs when carrying evidence (`dispatch-outcome-2026112*.md`) sweep in hun; Dispatch branches for
+    blocked sessions stay LOCAL-ONLY (never pushed); a later a; The carry-forward chain is now 6 branches deep with
+    zero merges to master; until; news_sentiment.csv coverage started 2026-12-05; only ~3 OOS prediction days exis;
+    [lessons-mddb-mirror-thin] merge-sweep: dispatch/20261206-201'
+- at: 2026-12-13 13:15
+  from: devin
+  text: 'picked design (a): TH:th feeds merged into same thb/set headline pool + compact Thai finance lexicon in
+    lexicon scorer (LLM path already multilingual). pub-ts card still doing on tony-dell — leaving pub field to
+    it, will note seam. implementing now.'
+- at: 2026-12-13 13:23
+  from: devin
+  text: 'DONE (commit 2a73e4f116b, rebased onto master incl pub-ts 970234c0a43). Design (a): thb/set each merge
+    en+th Google News feeds (hl=th&gl=TH&ceid=TH:th) into one pool; Thai finance lexicons in lexicon scorer (no
+    LLM required — never stalls); thb BOT rate phrases context-gated via th_rules so Fed/HK news cant score inverted;
+    set-th require_re demands Thailand anchor w/ foreign-region lookahead. JSONL now {date,asset,title,source,score,pub,lang}
+    — merged cleanly with pub-ts card. DRY-RUN EVIDENCE: '
+- at: 2026-12-13 13:31
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261213-131131-problem-verified-2026-12-13-in/transcript.json
+    | devin-task-20261213-13113'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 13:31
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 13:31
+  from: chaba
+  text: pushed dispatch/20261213-131131-problem-verified-2026-12-13-in to origin
+- at: 2026-12-13 13:31
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because a p — close will block until merged"
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-131131-problem-verified-2026-12-13-in,
+    branch dispatch/20261213-131131-problem-verified-2026-12-13-in'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-131131-problem-verified-2026-12-13-in on
+    tony-macbook — if the work was never pushed it may be gone'
+- at: 2026-12-13 15:25
+  from: devin
+  text: 'MERGE-READY but unmerged: dispatch exit=0, work is complete on origin branch dispatch/20261213-131131-problem-verified-2026-12-13-in
+    (2 commits, +440 lines). Verified content: thb/set each merge TWO Google News feeds (en TH:en + th TH:th hl=th),
+    per-language bull_th/bear_th lexicons, lang recorded per headline, seam documented. Auto-merge was rejected
+    non-fast-forward and merge-sweep found no session — needs a manual/serviced merge of that branch onto master,
+    then this card can close. news_senti'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'merge-sweep: dispatch/20261213-131131-problem-verified-2026-12-13-in already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261213-131131-problem-verified-2026-12-13-in.md) — auto-closed'
+- at: 2026-12-13 17:50
+  from: local
+  text: 'pub milestone: card verified: news-sentiment-thai-coverage on idc03 — dispatch/20261213-131131-problem-verified-2026-12-13-in
+    already in origin/master — verified — auto-closed — dispatch/20261213-131131-problem-verified-2026-12-13-in
+    already in origin/master — verified — auto-closed [evt-ddac932aa9496386]'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261213-131131-problem-verified-2026-12-13-in/transcript.json | devin-task-20261213-131131-problem-verified-2026-12-13-in.service:
+    Consumed 1min 3.229s CPU time over 11min 53.740s wall clock time, 646.3M memory peak.'
+  sweep:
+    session_gone: 2026-12-13 13:32
+  verified: true
+claim:
+  since: 2026-12-13 13:10
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-131131-problem-verified-2026-12-13-in.md

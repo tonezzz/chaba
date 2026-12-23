@@ -5,4 +5,5 @@ Description=Ada Nest heartbeat — tony-dell (job:ada-nest-heartbeat-tony-dell, 
 Type=oneshot
 TimeoutStartSec=30
 ExecStart=/bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-nest-heartbeat-tony-dell --host tony_dell --unit %n
 Environment="NEST_ROLE=job-runner"

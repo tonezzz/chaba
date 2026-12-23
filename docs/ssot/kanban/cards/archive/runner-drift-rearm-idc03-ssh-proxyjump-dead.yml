@@ -1,0 +1,124 @@
+id: runner-drift-rearm-idc03-ssh-proxyjump-dead
+title: runner-drift-rearm board writes silently dead on tony-dell (ssh idc03 ProxyJump refused)
+column: done
+updated: 2026-12-05 04:21
+priority: medium
+tags:
+- infra
+- board-api
+- ssh
+spec: 'Found during runner-tools-converge-local-scope-fix (OPS-1478). scripts/board/runner-drift-rearm.py defaults
+  --ssh-host idc03; from tony-dell `ssh idc03` resolves via ~/.ssh/config ProxyJump tony-omen which refuses forwarding
+  (channel 0: open failed: administratively prohibited) while direct `ssh tony@100.102.134.91` works. Every board_call
+  raises RuntimeError; callers || true it so drift re-arm + verify comments silently no-op on the controller. Same
+  ProxyJump likely makes timer-sentinel _live_verify inconclusive for idc03 cards. Fix options: repair the ProxyJump
+  path (check tony-omen AllowTcpForwarding/PermitOpen or ssh-config-generate.yml), or point rearm at a working route.
+  Evidence: docs/ssot/jobs/infrastructure/2026-11-27-runner-tools-converge-local-scope.yml residuals.'
+ref: SYS-1487
+comms:
+- at: 2026-11-27 10:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-27 10:01
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-11-27 10:01
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 10:01
+  from: chaba
+  text: '[auto-dispatch] wave 28 (2026-11-27 10:01): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 10:01
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 10:03
+  from: mn01
+  text: claimed
+- at: 2026-11-27 10:04
+  from: chaba
+  text: started devin-task-20261127-100423-found-during-runner-tools-conv on mn01 (dispatch)
+- at: 2026-11-27 10:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): `ssh idc03` from tony-dell: the configured `ProxyJump tony-omen` is administrati;
+    idc03 SSH needs double-hop `ssh tony-omen ''ssh tony@100.102.134.91 ...''` — ~/.ss; [chaba-jobs-dispatcher-dead-fleet-wide-di-765e5b]
+    [verify] OPS-0790 close-out (T; When board-api is unresponsive, verify lesson writes via direct MediaWiki API
+    (b; gcloud/ADC for project gen-lang-client-0694401188 exists only on idc02; ssh -o P; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-11-27 10:20
+  from: devin
+  text: 'investigating: reproduced on tony-dell (ssh idc03 rc=255 administratively prohibited; ProxyJump=none rc=0).
+    Root cause = stale hand-managed ProxyJump tony-omen line in dell ~/.ssh/config (no SYS-0032 managed block).
+    omen/mn01/idc02 configs clean — sentinel+timeline co-located on omen are NOT affected today, but same latent
+    fragility. Plan: shared scripts/lib/ssh_route.py (direct-first, config fallback — mcp-health pattern) wired
+    into board-cli --ssh, runner-drift-rearm, timer-sentinel _live_veri'
+- at: 2026-11-27 10:30
+  from: devin
+  text: 'DONE (commit 2e53e08368 on dispatch branch). Root cause repaired live: removed stale ProxyJump tony-omen
+    from tony-dell ~/.ssh/config Host idc03 (backup ~/.ssh/config.bak-20261127-sshproxyjump) — ssh idc03 + full
+    board-cli __api path verified rc=0. Code fix: new scripts/lib/ssh_route.py (direct-tailnet-first, config fallback
+    — mcp-health pattern) wired into board-cli --ssh, runner-drift-rearm board_call, timer-sentinel _live_verify,
+    timer-timeline-update collect_host; 8 new unit tests pass. Corr'
+- at: 2026-11-27 10:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-100423-found-during-runner-tools-conv no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 10:34
+  from: chaba
+  text: 'merge-sweep: merged 7aaff711 (dispatch/20261127-100423-found-during-runner-tools-conv from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261127-100423-found-during-runner-tools-conv.md)
+    — auto-closed'
+- at: 2026-11-27 10:34
+  from: local
+  text: 'pub milestone: card verified: runner-drift-rearm-idc03-ssh-proxyjump-dead on idc03 — merged 7aaff711 (dispatch/20261127-100423-found-during-runner-tools-conv
+    from mn01) -> origin/master — verified — auto-c — merged 7aaff711 (dispatch/20261127-100423-found-during-runner-tools-conv
+    from mn01) -> origin/master — verified — auto-closed [evt-84997596a8e0a038]'
+- at: 2026-11-27 10:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-100423-found-during-runner-tools-conv,
+    branch dispatch/20261127-100423-found-during-runner-tools-conv on mn01'
+- at: 2026-11-27 10:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 10:38
+  from: chaba
+  text: banked 946 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 10:38
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261127-100423-found-during-runner-tools-conv'':
+    No such file or directory'
+- at: 2026-11-27 10:38
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-11-27 10:38
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 7aaff711a2)
+
+    Updating files:  44% (7830/17727)
+
+    Updating files:  45% (7978/17727)
+
+    Updating files:  46% (8155/17727)
+
+    Updating files:  47% (8332/17727)
+
+    Updating files:  4 — close will block until merged'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 10:34
+  verified: true
+claim:
+  since: 2026-11-27 10:03
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 10:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261127-100423-found-during-runner-tools-conv.md

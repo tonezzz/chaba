@@ -1,0 +1,132 @@
+id: edge-exhaust-vi-th-pit-book
+title: 'Edge-exhaustion: VI-TH book-level PIT backtest (gate rule, costs, turnover, survivorship bound)'
+column: done
+updated: 2026-12-20 02:30
+brief: vi-backtest.py proved score->return IC is PIT-clean but only tested rank-IC, not the tradable book, on a
+  survivorship-biased top-80 universe. Simulate the ACTUAL vi-paper.py selector (score>=60 & px<=0.77*IV, top-quintile
+  fallback, EW, quarterly, 0.4% RT) on a true PIT TH universe built from set_pit_stocks + set_constituents_pit.csv.
+priority: high
+program: edge-exhaust-program
+tags:
+- vi
+- set
+- research
+- backtest
+- pit
+- survivorship
+spec: 'On tony-dell, repo experiments/gold-thb-usd-causality + scripts/vi-*.py. CONTEXT: live book rule in scripts/vi-paper.py
+  (score>=60 AND price<=0.77*IV MOS_RATIO, top-quintile fallback if <5 gated, equal-weight, quarterly rebalance
+  near quarter-ends, COST_RT=0.004 round-trip charged on max(buys,sells) notional). Backtest precedent: scripts/vi-backtest.py
+  (PIT fundamentals +150d lag, Yahoo adjclose TR, quarter-ends 2022-06->2026-09, rank-scored IC vs EW universe)
+  - report docs/reports/vi-backtest-2026-12-13.md showed top-quintile +7pp/yr gross at 12m but edge decayed 2025
+  and lives in valuation/balance-sheet/dividends. TASKS: (1) Build TH PIT universe: per score-date, candidates =
+  set_pit_stocks symbols that are members_on(SET50,d) or members_on(SET100,d) OR top-80 by trailing-252d median
+  turnover computed PIT-style from pit prices (choose and document); require >=4/6 score components as vi-backtest
+  does. (2) Batch-simulate the book rule quarterly 2022-06->latest on BOTH universes (current top-80 vs PIT) - same
+  scorer code path (vi-score.py ranking semantics vs vi-backtest rank semantics - document which, ideally run both).
+  (3) Report per window: total_ret, CAGR, Sharpe, maxDD, turnover, cost drag, excess vs EW bench, hit rate by year
+  (2022/23/24/25/26) - the 2025 decay must be visible. (4) Survivorship bound = insample-current-universe minus
+  PIT-universe excess return. (5) Parameter audit: were score>=60 / 0.77 chosen in-sample? Grid {55,60,65,70} x
+  {0.70,0.77,0.85,none} on the PIT universe only, report surface - flag if canonical is a spike. (6) Verdict vs
+  the live book''s kill/promotion bars. Write docs/reports/edge-exhaust/vi-th-pit-book-<date>.md + .json; comment
+  on card. Read-only on docs/reports/vi-paper-ledger.json and ~/set-eval.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691215-155007-on-tony-dell-repo-experiments-
+  sweep:
+    stale_running: 2026-12-15 16:21
+  result: 'exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-155007-on-tony-dell-repo-experiments-.service:
+    Consumed 3min 55.926s CPU time over 29min 38.763s wall clock time, 1.2G memory peak, 690.4M memory swap peak.'
+  verified: true
+ref: OPS-2543
+comms:
+- at: 2026-12-15 14:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-15 15:49
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 15:50
+  from: chaba
+  text: started devin-task-25691215-155007-on-tony-dell-repo-experiments- on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 15:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-program] VI expansion armed 2026-12-15 (Tony directive). Three
+    lay; `vi-us-score.py --asof` filters EDGAR facts by `filed` but still prices at today; A same-day second `lane_gate.py
+    review` overwrites `<date>-promotion-review.json; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; [edge-exhaust-vi-cohort-decay] primer injected 8 lesson(s): [vi-mid-cap-universe; [neglect-pit-universe-rescore]
+    primer injected 8 lesson(s): T'
+- at: 2026-12-15 15:57
+  from: devin
+  text: 'dispatch started on tony-dell: recon done — live rule = score>=60 & px<=0.77*IV, <5 gated -> top-quintile,
+    EW, COST_RT=0.004 on max(buys,sells). PIT data located: set_pit_stocks (295 syms raw closes) + set_constituents_pit.csv
+    + vi-backtest Yahoo cache (80 names). Building PIT universe + book sim next.'
+- at: 2026-12-15 16:19
+  from: devin
+  text: 'DONE — book-level PIT backtest complete. Deliverables: scripts/vi-th-pit-book.py + docs/reports/edge-exhaust/vi-th-pit-book-2026-12-15.{md,json}
+    (commit 5f63071 on dispatch branch). Headline: PIT universe bench -25.6% vs current80 bench +7.6% (survivorship
+    inflates the benchmark too). Canonical PIT excess: v1abs +3.4pp (abs -22.2%, Sharpe -0.21, maxDD -55%) / rank
+    +32.8pp. Survivorship bound on excess: v1abs +16.2pp, rank -19.4pp; abs-return gap v1abs 49.4pp / rank 13.8pp.
+    Param audit: canonical'
+- at: 2026-12-15 16:21
+  from: chaba
+  text: 'merge-sweep: devin-task-25691215-155007-on-tony-dell-repo-experiments- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 16:22
+  from: tony-dell
+  text: 'finished (ok): exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-155007-on-tony-dell-repo-expe'
+- at: 2026-12-15 16:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 16:22
+  from: chaba
+  text: pushed dispatch/25691215-155007-on-tony-dell-repo-experiments- to origin
+- at: 2026-12-15 16:22
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 91.2s)
+- at: 2026-12-15 16:22
+  from: chaba
+  text: auto-merged 02b9b18c (dispatch/25691215-155007-on-tony-dell-repo-experiments-) → origin/master
+- at: 2026-12-15 16:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-155007-on-tony-dell-repo-experiments-,
+    branch dispatch/25691215-155007-on-tony-dell-repo-experiments-'
+- at: 2026-12-15 16:24
+  from: chaba
+  text: 'merge-sweep: dispatch/25691215-155007-on-tony-dell-repo-experiments- already in origin/master (ancestor
+    re-check after merge failure) — marked verified (exit_code=0; outcome doc dispatch-outcome-25691215-155007-on-tony-dell-repo-experiments-.md)
+    — auto-closed'
+- at: 2026-12-15 16:24
+  from: local
+  text: 'pub milestone: card verified: edge-exhaust-vi-th-pit-book on idc03 — dispatch/25691215-155007-on-tony-dell-repo-experiments-
+    already in origin/master (ancestor re-check after merge failure) — dispatch/25691215-155007-on-tony-dell-repo-experiments-
+    already in origin/master (ancestor re-check after merge failure) — verified — auto-closed [evt-d348d068f31ddfa3]'
+- at: 2026-12-20 02:30
+  from: devin
+  text: 'data-refresh flag (from trading-donchian-overlay-book-extensions re-land, 2026-12-20): the pit:v1abs artifact
+    (book -0.2% vs bench -10.6%) was scored on the pre-refresh set_pit_stocks panel. On the refreshed tier panel
+    (files touched 2026-12-19) the same verbatim selections mark control nav-end -9.35% (cumprod -8.98%) — the book
+    looks materially worse under fresh data. If the refresh was a correction, this artifact may warrant a re-score
+    note. Evidence: docs/reports/trading-strategy-eval/donchia'
+claim:
+  since: 2026-12-15 15:49
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 16:24
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691215-155007-on-tony-dell-repo-experiments-.md

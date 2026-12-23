@@ -1,0 +1,201 @@
+id: xau-fx-weekday-coverage-guard
+title: 'collect.py: weekday-coverage guard for FX series (weekly-hole class)'
+column: done
+updated: 2026-12-18 23:19
+brief: 'OPS-2336 follow-up. The 2026-08-28..10-23 Yahoo FX hole (every Friday missing from THB=X + EURUSD=X, self-healed)
+  was invisible to all existing guards: rows kept appending Mon-Thu so the file never looked stale, the >15% print
+  guard only catches bad values not absent days, and first_gap_start only triggers on >10-day holes. Repaired 9
+  Fridays from FRED fixings 2026-12-14 (see data/SEAM.md).'
+priority: medium
+spec: 'Goal: detect repeating weekly-pattern holes, not just long gaps.
+
+
+  Spec (implementer choice, keep simple):
+
+
+  1. After merge_series writes, for daily series compare the file''s weekday coverage over the last ~30 calendar
+  days against an expected trading-week pattern: count distinct ISO weeks represented; if any week in the window
+  has bars on fewer weekdays than the series'' own median week (e.g. FX normally 5d/wk, hole weeks had 4), WARN
+  with the missing weekday(s).
+
+
+  2. Cheaper alternative if (1) is fiddly: for each series keep a per-weekday presence bitmask over the trailing
+  8 weeks; a weekday absent in >=4 consecutive weeks while siblings present -> WARN ''weekly hole suspect: <weekday>''.
+
+
+  3. On WARN: stderr line is enough (same channel as REJECT/WARN guards); no auto-repair — repair stays a human/FRED-backfill
+  decision like 2026-12-14.
+
+
+  Done-when: synthetic test with a weekly hole prints the WARN; live collect stays quiet on normal data (FX weeks
+  have legit holiday gaps — threshold must tolerate e.g. Thanksgiving week).'
+ref: OPS-2366
+comms:
+- at: 2026-12-14 09:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 10:06
+  from: devin
+  text: 'Implemented differently than spec''d — auto-repair instead of detect-only, landed master 6f6667ace27 (collect.py).
+
+
+    For usd_thb/usd_eur (the two series that actually hole), merge_series now: (1) FILLS any weekday missing in
+    the trailing 120d from FRED fixings (DEXTHUS / 1-DEXUSEU via convert(), flat OHLC for thb) — the Aug-Oct hole
+    class self-heals next run instead of needing manual repair; (2) RECONs every file row vs the fixing, WARN >1%
+    div (catches frozen bad prints too); (3) WARNs on stderr '
+- at: 2026-12-18 21:44
+  from: chaba
+  text: classified as devin (fallback conf 0.25)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:47
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:17
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.81 > 0.75)'
+- at: 2026-12-18 22:33
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-18 22:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 22:33
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 22:34
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 22:34
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 22:34
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 22:34
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 23:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:03
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~271s left)'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'mn01 defers: staggered release window (~41s left)'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~159s left)'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'con01 defers: staggered release window (~61s left)'
+- at: 2026-12-18 23:05
+  from: mn01
+  text: claimed
+- at: 2026-12-18 23:05
+  from: chaba
+  text: started devin-task-20261218-230546-goal-detect-repeating-weekly-p on mn01 (dispatch)
+- at: 2026-12-18 23:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified live 2026-12-13
+    — ; Regressions over sparse event activity must iterate the full catalog window (cov; ansible `lookup(''file'')`
+    rstrips trailing whitespace by default — never compare ; collect.py always exits 0 and prints per-series errors
+    to stderr — job success r; The daily audit only surfaced live-vs-canonical DRIFT (and never inbox-noted it);
+    [deploy-map-conformance-report] dispatch-dirty-worktree-guard'
+- at: 2026-12-18 23:10
+  from: devin
+  text: 'implemented spec option 2 (per-weekday ISO-week presence) in collect.py merge_series: learns each series
+    Mon-Fri weekday set from ~26 older ISO weeks, WARNs on stderr when an expected weekday is absent >=4 consecutive
+    of trailing 8 complete weeks while siblings present. Weekend bars excluded (GC=F Sat/Sun bars are sporadic artifacts
+    — xau_usd.csv has 1400+, OHLC twin zero). Synthetic tests pass (5/5); live dry-run over all 15 Yahoo + 8 FRED
+    series quiet.'
+- at: 2026-12-18 23:11
+  from: devin
+  text: 'done on dispatch branch (commits 1b1401462d7 + f78c434d685, not pushed). collect.py merge_series now runs
+    weekly_hole_check after write: learns each series Mon-Fri weekday set from ~26 older ISO weeks, WARNs on stderr
+    when an expected weekday is absent >=4 consecutive of the trailing 8 complete ISO weeks while siblings present
+    (current partial week excluded; wholly-empty weeks left to gap/stale guards). Mon-Fri only — GC=F Sat/Sun bars
+    are sporadic artifacts (verified: xau_usd.csv 1400+ weekend '
+- at: 2026-12-18 23:16
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261218-230546-goal-detect-repeating-weekly-p/transcript.json
+    | devin-task-20261218-'
+- at: 2026-12-18 23:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 23:16
+  from: chaba
+  text: pushed dispatch/20261218-230546-goal-detect-repeating-weekly-p to origin
+- at: 2026-12-18 23:16
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 23:16
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 23:16
+  from: chaba
+  text: auto-merged 64d6d61e (dispatch/20261218-230546-goal-detect-repeating-weekly-p) → origin/master
+- at: 2026-12-18 23:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-230546-goal-detect-repeating-weekly-p,
+    branch dispatch/20261218-230546-goal-detect-repeating-weekly-p'
+- at: 2026-12-18 23:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605050
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-230546-goal-detect-repeating-weekly-p
+  result: 'exit=0 /share/devin-dispatch/tasks/20261218-230546-goal-detect-repeating-weekly-p/transcript.json | devin-task-20261218-230546-goal-detect-repeating-weekly-p.service:
+    Consumed 22.414s CPU time over 5min 24.434s wall clock time, 386.1M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 23:05
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 23:19
+  note: verified — evidence checks green, closing itself

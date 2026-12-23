@@ -1,0 +1,152 @@
+id: lab-news-event-feeds-review
+title: 'News-event feeds: review surface + per-stock feeds + timer (OPS-2596 increment)'
+column: done
+updated: 2026-12-23 04:24
+brief: 'Grow the news-event pipeline: candidates JSONL is write-only until there''s a review surface; sector feeds
+  miss stock-specific news; nothing runs on a schedule.'
+priority: medium
+tags:
+- lab,trading,news
+spec: 'Follow-on to OPS-2596 (news_event_study.py + news_event_feeds.py merged on master).
+
+
+  Deliverables:
+
+  1. REVIEW SURFACE for data/news_candidates.jsonl — candidates need a promotion path. Options: (a) board-api card/report
+  listing unreviewed candidates with one-click promote-to-catalog, (b) CMS page via ada-cms-pages, (c) daily digest
+  comms on a card. Pick cheapest that Tony will actually use; default = board-api endpoint + card comms digest.
+
+  2. PER-STOCK FEEDS — extend news_event_feeds.py with Google News RSS queries per set50_stocks ticker (61 names
+  on tony-dell) and per us sector ETF/holding; tag candidates with ticker hints so promotion can set baskets directly.
+
+  3. PROMOTE helper — script/endpoint that takes a candidate id and appends a catalog/news_events_{market}.jsonl
+  row (fields: id,date=headline-date or fetched date,direction placeholder for review,baskets from ticker hints,source,note=title).
+  Direction/baskets still human-confirmed at promote time.
+
+  4. TIMER — once review surface exists, declare a systemd timer (ssot.jobs.yml) running news_event_feeds.py daily
+  on the job host; host-hygiene rules apply (declared unit, secrets none needed).
+
+  5. After next fetch_us_prices.py run, verify the RBA event (us-news-20261215-rba-gold-sale) populates GLD/AUDUSD=X
+  CARs in data/news_event_study_us.csv.
+
+
+  Done-when: a candidate can go RSS -> review -> catalog -> CAR row without manual file editing.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261215-203844-follow-on-to-ops-2596-news-eve
+  result: 'exit=0 0261215-203844-follow-on-to-ops-2596-news-eve/transcript.json | devin-task-20261215-203844-follow-on-to-ops-2596-news-eve.service:
+    Consumed 3min 16.263s CPU time over 28min 14.905s wall clock time, 1.1G memory peak, 803.2M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-15 19:58
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-15 19:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.12 > 1.5)'
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 19:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.48 > 0.7)'
+- at: 2026-12-15 20:01
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.77 > 0.75)'
+- at: 2026-12-15 20:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — status=queued — claimable work is not in-flight'
+- at: 2026-12-15 20:06
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:11
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:36
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 20:38
+  from: chaba
+  text: started devin-task-20261215-203844-follow-on-to-ops-2596-news-eve on tony-omen (dispatch)
+- at: 2026-12-15 20:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): Cherry-pick `origin/fix/fleet-jobs-report-accuracy` before editing — Tony''s
+    corr; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; chaba `scripts/ada/report-distill.py`
+    and ada-voice `scripts/report-distill.py` ; [market-news-feeds-collect] primer injected 8 lesson(s): market-report
+    page can ; [news-feed-registry-single-source] primer injected 8 lesson(s): [market-news-fee; [timer-alert-tony-dell-lab-news-headlines-archive]
+    primer inj'
+- at: 2026-12-15 20:50
+  from: devin
+  text: 'started: design settled — feeds+store+promote CLI in experiments/fdi-sector-impact, board-api GET /news-candidates
+    + POST /news-event on idc03 served checkout, 2 timers (feeds digest + study refresh). Per-stock feeds reuse
+    fetch_set50_stocks.TICKERS via importlib (single source).'
+- at: 2026-12-15 21:05
+  from: devin
+  text: 'OPS-2607 done on dispatch branch: review surface = board-api GET /news-candidates + POST /news-event (promote/dismiss
+    via shared news_event_store.py) + feeds --digest card comms; per-stock feeds live (~80 RSS: SET50+held TH via
+    fetch_set50_stocks import + 14 US instruments, cid+ticker_hint on every candidate); promote CLI news_event_promote.py
+    shares the same store; ssot.jobs.yml declares news-event-feeds (06:05) + news-event-study (06:35) on idc03 with
+    rendered units committed. Verified: feeds '
+- at: 2026-12-15 21:09
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261215-203844-follow-on-to-ops-2596-news-eve/transcript.json | devin-task-20261215-203844-follow-on-to-ops-2596-'
+- at: 2026-12-15 21:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 21:09
+  from: chaba
+  text: pushed dispatch/20261215-203844-follow-on-to-ops-2596-news-eve to origin
+- at: 2026-12-15 21:09
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 95.6s)
+- at: 2026-12-15 21:09
+  from: chaba
+  text: auto-merged ecb2c902 (dispatch/20261215-203844-follow-on-to-ops-2596-news-eve) → origin/master
+- at: 2026-12-15 21:09
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-203844-follow-on-to-ops-2596-news-eve,
+    branch dispatch/20261215-203844-follow-on-to-ops-2596-news-eve'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+ref: OPS-2607
+claim:
+  since: 2026-12-15 20:36
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 21:20
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,159 @@
+id: timer-alert-tony-omen-superseded-branch-audit-history
+title: History archive for card timer-alert-tony-omen-superseded-branch-audit
+kind: card-history-archive
+comms:
+- at: 2026-12-13 07:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 07:26
+  from: devin
+  text: '[still suspicious] Last run (12-13 07:01) of `superseded-branch-audit.service` on `tony-omen` result=timeout
+    — investigate journal: `journalctl --user -u superseded-branch-audit.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-13 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 17:15
+  from: devin
+  text: 'diagnosis (2026-12-13 batch triage): NOT slow — the job hangs on IO. CPU-seconds consumed vs wall timeout
+    show near-zero CPU (e.g. prune-old-docs 9s CPU in 3h wall, fleet-jobs-report 11s in 5min). Pattern: a network/ssh/mddb
+    call without a timeout — likely ssh to an unreachable host (idc01 is offline) or a stalled HTTP endpoint. FIX
+    PATTERN: add timeouts to the network calls (ssh ConnectTimeout, urllib timeout) and/or drop dead hosts from
+    the fan-out.'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-13 17:15
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-13 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:38
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:38
+  from: chaba
+  text: started devin-task-timer-alert-tony-omen-superseded-branch-audit-1797158 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 17:39
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:39
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 17:39
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:09'
+- at: 2026-12-13 17:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: killed by timeout — 30min wall on omen. Same root cause as idc02 (AUD-2246): audit outgrew
+    its timeout scanning all branches vs master. Fix once in the shared script/ssot.jobs.yml — applies to both hosts.'
+- at: 2026-12-13 18:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:14
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:14
+  from: chaba
+  text: started devin-task-timer-alert-tony-omen-superseded-branch-audit-1797160 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 18:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:15'
+- at: 2026-12-14 19:34
+  from: tony
+  text: retry requested
+- at: 2026-12-14 19:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.65 > 1.5)'
+- at: 2026-12-14 19:39
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 19:41
+  from: idc02
+  text: claimed
+- at: 2026-12-14 19:41
+  from: chaba
+  text: started devin-task-timer-alert-tony-omen-superseded-branch-audit-1797252 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-14 19:42
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:42
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 19:42
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 20:12'
+- at: 2026-12-14 20:12
+  from: idc02
+  text: claimed
+- at: 2026-12-14 20:12
+  from: chaba
+  text: started devin-task-timer-alert-tony-omen-superseded-branch-audit-1797253 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-14 20:13
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 20:13
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 20:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 21:13'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:05
+  from: idc02
+  text: claimed
+- at: 2026-12-15 11:05
+  from: chaba
+  text: started devin-task-timer-alert-tony-omen-superseded-branch-audit-1797307 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 11:06
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-timer-alert-tony-omen-superseded-bra
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 11:06
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 11:06
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-15 11:10
+  from: chaba
+  text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'

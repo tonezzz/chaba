@@ -1,0 +1,237 @@
+id: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456
+title: 'ada-ocb-eval flake: ssot cases fail while mddb-cms :11027 wedges (idc03)'
+column: done
+updated: 2026-12-23 07:58
+priority: medium
+tags:
+- ada-voice
+- eval
+- mddb-cms
+- flake
+spec: 'Repo: ada-voice (idc02 ~/CascadeProjects/ada-voice). Goal: make the eval resilient to transient MDDB CMS
+  wedges instead of failing the whole run. Options: (a) retry _ssot_get_doc / _mddb_post in opencode/ada_mcp.py
+  with short backoff (e.g. 3 tries, 2s/5s) scoped to connection errors; (b) mark the case degraded (not failed)
+  when the tool returns ok:false with a connection/timeout error, matching the existing degraded-not-failed contract
+  for live-mode infra failures; (c) both. Done-when: a simulated :11027 refusal during a run yields PASS or DEGRADED,
+  never FAIL, and a healthy run still scores 10/10. Related: mddb-cms-wedge-alert (root cause on idc03), timer-alert-idc02-ada-ocb-eval
+  (symptom card).'
+note: 'Found via timer-alert-idc02-ada-ocb-eval investigation 2026-12-18. ada-ocb-eval.service on idc02 fails 9/10
+  every 6h run: case ssot-host-spec-tony-macbook gets an ok:false error JSON in ~0.03s because MDDB CMS http://100.102.134.91:11027
+  (idc03) refuses/times out during wedge episodes. mddb-cms-wedge-watchdog restarted mddb-cms 3x on 2026-12-18 alone
+  (card mddb-cms-wedge-alert, review). Manual ocb-eval --dry-run at 09:48 passed 10/10. The eval has no retry/backoff
+  for transient CMS unavailabilit'
+ref: ADA-0064
+comms:
+- at: 2026-12-18 09:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 host=idc02 executor=opencode)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:14
+  from: chaba
+  text: started devin-task-ada-ocb-eval-flake-ssot-cases-fail-while-b7b456-17976 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-19 10:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: supervised_required:stage admits supervised runs
+    only (unattended:false) | exit=2 d — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:15
+  from: chaba
+  text: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)'
+- at: 2026-12-19 10:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 10:45'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall: envelope ada-ocb-eval-flake-ssot-cases-fail-while-b7b456 unserved — queued >30m targeting idc02
+    executor=opencode'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.38 > 0.7)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~65s left)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:15
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 12:19
+  from: local
+  text: 'pub alert: card stalled: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456 on idc03 — lane stall: fallback
+    route unserved — parked — lane stall: fallback route unserved — parked [evt-9176145af42a7ba3]'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:10
+  from: con01
+  text: claimed
+- at: 2026-12-19 13:11
+  from: chaba
+  text: started devin-task-20261219-131111-repo-ada-voice-idc02-cascadepr on con01 (dispatch executor=devin)
+- at: 2026-12-19 13:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the
+    real ; [ada-ocb-eval-flake-ssot-cases-fail-while-b7b456] finished (failed): profile adm; [mddb-cms-wedge-alert]
+    [2026-12-18 08:38] AUTO-RESTART — 3 consecutive /health f; [mddb-cms-wedge-alert] [2026-12-18 10:35] AUTO-RESTART
+    — 3 consecutive /health f; A ~0.03s case failure in ocb-eval means connection-refused, not a content/assert;
+    `ssot-host-spec-tony-macbook` eval case fails on missing answ'
+- at: 2026-12-19 13:12
+  from: devin
+  text: 'attempt 2 running on con01: prior fail was profile admission (opencode lane), not the code. Setting up
+    nested ada-voice worktree at ./ada-voice-wt per precedent; will implement retry+degraded (option c) in opencode/ada_mcp.py
+    + ocb-eval.'
+- at: 2026-12-19 13:19
+  from: devin
+  text: 'DONE (option c, both layers). ada-voice branch dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr
+    @ 5055f33 PUSHED to origin (merge-sweep reconcile path). Changes: (1) opencode/ada_mcp.py _mddb_post/_memory_mddb_post
+    retry transport errors 3x @2s/5s backoff, HTTP/non-transient raise immediately — all call sites are reads; (2)
+    scripts/ocb-eval.py _infra_error() marks cases DEGRADED on conn/timeout ok:false AND graceful errors[] entries
+    incl :deadline markers; live mode degrades on infra exit'
+- at: 2026-12-19 13:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-131111-repo-ada-voice-idc02-cascadepr no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 13:23
+  from: chaba
+  text: 'merge-sweep: merged a4bf0bae (dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-131111-repo-ada-voice-idc02-cascadepr.md)
+    — auto-closed'
+- at: 2026-12-19 13:23
+  from: local
+  text: 'pub milestone: card verified: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456 on idc03 — merged a4bf0bae
+    (dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr from con01) -> origin/master — verified — auto- — merged
+    a4bf0bae (dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr from con01) -> origin/master — verified —
+    auto-closed [evt-20413e3ed3879ad7]'
+- at: 2026-12-19 13:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 13:27
+  from: chaba
+  text: pushed dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr to origin
+- at: 2026-12-19 13:27
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 13:27
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 13:27
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 13:27
+  from: chaba
+  text: auto-merged a4bf0bae (dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr) → origin/master
+- at: 2026-12-19 13:27
+  from: chaba
+  text: 'worktree kept: worktree remove: fatal: working trees containing submodules cannot be moved or removed'
+- at: 2026-12-19 13:51
+  from: chaba
+  text: dispatched 20261219-135101-repo-ada-voice-idc02-cascadepr on chaba (executor=devin)
+- at: 2026-12-19 13:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the
+    real ; [ada-ocb-eval-flake-ssot-cases-fail-while-b7b456] finished (failed): profile adm; [mddb-cms-wedge-alert]
+    [2026-12-18 08:38] AUTO-RESTART — 3 consecutive /health f; [mddb-cms-wedge-alert] [2026-12-18 10:35] AUTO-RESTART
+    — 3 consecutive /health f; A ~0.03s case failure in ocb-eval means connection-refused, not a content/assert;
+    `ssot-host-spec-tony-macbook` eval case fails on missing answ'
+- at: 2026-12-19 13:52
+  from: devin
+  text: 'attempt-3 dispatch (20261219-135101): no-op — card already done/verified at 13:23 via dispatch 20261219-131111.
+    Verified origin state: ada-voice branch dispatch/20261219-131111-... at 5055f33 pushed to origin (gitlink in
+    chaba master = 5055f33); ada-voice main is at 435ef40 and does NOT yet contain 5055f33 — merge-sweep dispatch-branch
+    reconcile is the pending delivery step. See dispatch-outcome-20261219-135101-*.md in this worktree.'
+- at: 2026-12-19 13:53
+  from: devin
+  text: 'no-op: attempt-3 verified prior delivery (5055f33 on ada-voice origin dispatch branch; 14 tests pass, healthy
+    10/10, simulated wedge 0 FAIL/3 DEGRADED). Awaiting merge-sweep origin-reconcile into ada-voice main. Deliverable:
+    dispatch-outcome-20261219-135101-repo-ada-voice-idc02-cascadepr.md'
+- at: 2026-12-20 09:44
+  from: chaba
+  text: '[strand-err:5055f33eead5] merge-sweep: landing verified strand dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr
+    on ada-voice failed: push: fatal: could not read Username for ''https://github.com'': No such device or address
+    — 1 commit(s) not in origin/main: work still stranded'
+- at: 2026-12-23 07:58
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261219-135101-repo-ada-voice-idc02-cascadepr
+    head 9f70224c → origin refs/heads/wip/dispatch/20261219-135101-repo-ada-voice-idc02-cascadepr'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797650118
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)
+    | exit=2 devin-task-ada-ocb-eval-flake-ssot-cases-fail-while-b7b456-17976.service: Main process exited, code=exited,
+    status=2/INVALIDARGUMENT | devin-task-ada-ocb-eval-flake-ssot-cases-fail-'
+  last_failure: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)
+    | exit=2 devin-task-ada-ocb-eval-flake-ssot-cases-fail-while-b7b456-17976.service: Main process exited, code=exited,
+    status=2/INVALIDARGUMENT | devin-task-ada-ocb-eval-fl'
+  lane_stall:
+    qts: 1797650118
+    fb_at: 1797655760
+    parked: true
+  runner: con01
+  task_id: 20261219-131111-repo-ada-voice-idc02-cascadepr
+  sweep:
+    stale_running: 2026-12-19 13:22
+  verified: true
+claim:
+  since: 2026-12-19 13:10
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 13:23
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-131111-repo-ada-voice-idc02-cascadepr.md

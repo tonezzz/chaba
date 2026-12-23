@@ -1,0 +1,42 @@
+# Ollama fleet tune targets — card ollama-fleet-tune-bench-ansible.
+# Benchmarked before/after the gated ansible/playbooks/ollama-tune.yml
+# apply. provider=ollama hits /api/generate directly (precise
+# eval_count/eval_duration); `ssh` pipes through remote curl for
+# loopback-only ollama (tony-dell); `rss_ssh` probes runner VmHWM on the
+# owning host (containerized ollama on idc02/idc03 isn't visible to a
+# local ss/pgrep from the controller).
+#
+#   python3 scripts/bench/model-speed.py \
+#       --targets scripts/bench/targets.ollama-tune.yml --runs 3 \
+#       --label before   # or --label after
+#
+# tony-omen qwen3:8b is optional (19-model zoo, all-CPU since OPS-1572 —
+# slow); uncomment for a heavier decode probe.
+- host_tag: tony-dell
+  provider: ollama
+  ssh: tony-dell
+  base_url: http://127.0.0.1:11434
+  rss_ssh: tony-dell
+  remote_proc: "llama-server"  # actual runner proc name (was "ollama runner" — matched nothing)
+  model: qwen2.5:7b-instruct      # chat-local lane model
+- host_tag: idc03
+  provider: ollama
+  base_url: http://100.102.134.91:11434
+  rss_ssh: idc03
+  remote_proc: "llama-server"  # actual runner proc name (was "ollama runner" — matched nothing)
+  model: llama3.2:3b
+# idc02 is embed-only (bge-m3 + nomic) — /api/generate returns
+# "does not support generate", so its before/after signal comes from
+# ollama-parallel-probe.py --embed (+ --embed-sweep), not this file.
+- host_tag: tony-omen
+  provider: ollama
+  base_url: http://100.75.102.88:11434
+  rss_ssh: tony-omen
+  remote_proc: "llama-server"  # actual runner proc name (was "ollama runner" — matched nothing)
+  model: llama3.2:3b
+# - host_tag: tony-omen
+#   provider: ollama
+#   base_url: http://100.75.102.88:11434
+#   rss_ssh: tony-omen
+#   remote_proc: "llama-server"  # actual runner proc name (was "ollama runner" — matched nothing)
+#   model: qwen3:8b               # optional heavy cell

@@ -1,0 +1,287 @@
+id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
+title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
+column: doing
+updated: 2026-12-23 13:31
+priority: high
+spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
+  tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
+  — rsync app/src from dell checkout, never commit secrets). Install: scp APK -> idc03 /tmp, adb -s 100.92.65.6:5555
+  install -r. Parent: honor-phone-native-app.
+
+
+  FEATURES:
+
+  1. Battery-optimization exemption: manifest REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; first-run card in UI -> ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+  (fallback ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS list); status via PowerManager.isIgnoringBatteryOptimizations
+  shown in UI.
+
+  2. HONOR auto-launch (ROOT-CAUSE CANDIDATE): ChabaService FGS dies ~4min after start even while phone AWAKE (observed
+  15:29-15:33, 15:4x — onDestroy kills WS, no crash in logcat). HONOR MagicOS kills non-whitelisted apps. Add UI
+  prompt deep-linking to Honor app-launch settings (Settings.ACTION_... or manufacturer component — verify exact
+  intent on NAA-LX2 empirically; candidates: com.hihonor.systemmanager/.optimize.process.ProtectActivity or Settings.ACTION_APPLICATION_DETAILS_USAGE_ACCESS).
+  Document what worked.
+
+  3. Watchdog heartbeat: coroutine in ChabaService POSTs {device, version, ws_state, battery_pct, net} every 5min
+  to board-api — needs a tiny ingest endpoint on idc03 board-api (dispatch may add /heartbeat or reuse /report session-log;
+  constraint: tailnet-only, no new creds in app). idc03 phone-watchdog consumes it to stop adb GUARD pokes when
+  fresh (<10min).
+
+  4. Board-api request inbox: service-side poll (reuse service coroutine scope) for cards with unanswered requests/to:tony
+  -> local notification (POST_NOTIFICATIONS already granted); tap -> inbox UI listing asks; approve/deny -> POST
+  /respond. Read via narrow board-api read door, never the 5MB /cards dump.
+
+
+  CONSTRAINTS: keep VoiceSession audio path untouched; secrets only via BuildConfig gradle-property pattern; minSdk
+  28; verify each feature on-device via adb logcat/dumpsys before claiming done. DONE WHEN: heartbeat visible idc03-side,
+  test request answered from phone notification, battery exemption + auto-launch status shown, service survives
+  >=2h including screen-off.'
+ref: OPS-3032
+comms:
+- at: 2026-12-22 15:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares 5555, adb, app, com, dumpsy, even)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, endpoint,
+    honor, native)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares even, feature, private, tmp)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    private, secret)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares die,
+    door, respond, survive)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, github, request)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares exact, whitelisted)'
+- at: 2026-12-22 19:49
+  from: devin
+  text: 'Chaba App integration contract prepared in PR #406: GET /phone-status on board-api returns narrow watchdog
+    state for chaba-phone (no active probe/card dump): watchdog_version, updated_at/age_s/stale, mode, locked, adb_endpoint,
+    ssh, ssh_fail_since/age_s, tailnet_up, outage_active/alerted/after_s, phoneapp_post_recovery. Watchdog writes
+    ~/.local/state/phone-watchdog-status.json atomically at start + ~30s. Future app heartbeat can fill reserved
+    app{} section.'
+- at: 2026-12-22 20:02
+  from: devin
+  text: '2026-12-22 Devin: integration backend is prepared in chaba PR #406. Consume GET https://idc03.taila0626a.ts.net:10000/phone-status:
+    top-level ok/device/now; watchdog object has updated_at/age_s/stale/mode/locked/ssh/ssh_fail_age_s/tailnet_up/outage_active/outage_alerted/phoneapp_post_recovery;
+    app.available=false until the v0.2 heartbeat ingest exists. Endpoint is read-only and performs no adb/ssh probing.
+    PR remains draft pending Tony decision.'
+- at: 2026-12-22 20:20
+  from: devin
+  text: '2026-12-22 backend integration is now deployed: GET https://idc03.taila0626a.ts.net:10000/phone-status
+    returns ok=true with watchdog_version=v3.10, fresh age_s/stale, mode/locked/adb_endpoint/ssh/ssh_fail_age_s/tailnet_up/outage_active/outage_alerted
+    and post-recovery phoneapp proof. Current app section remains available=false until Chaba App heartbeat ingest
+    is implemented. Endpoint is read-only and does no adb/ssh probing.'
+- at: 2026-12-23 08:57
+  from: chaba
+  text: spec host pin — target_host=tony-omen
+- at: 2026-12-23 08:57
+  from: chaba
+  text: classified as devin (kw:feature* conf 1.00)
+- at: 2026-12-23 08:57
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 08:57
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 08:59
+  from: chaba
+  text: started devin-task-20261223-085916-chaba-app-v0-2-for-chaba-phone on tony-omen (dispatch)
+- at: 2026-12-23 08:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v34-termux-flash-regression] fresh evidence for the answered
+    req; [phone-watchdog-v36-exemption-final-verify] no-op: read-only Honor exemption ver; [phone-remote-screen-icon]
+    spec-gap-of-spec-gap cards can see the state change m; [honor-phone-native-app] dispatch 21:09 progress: parent-eval
+    state check done —; [phone-node-chaba] dispatch 2026-12-19 ~24:00: (1) tailscale rename VERIFIED don; tony-macbook
+    runner-agent.service PATH lacks ~/.local/bin → t'
+- at: 2026-12-23 09:10
+  from: devin
+  text: 'progress: app v0.7.0 (vc8) built; HeartbeatAgent+InboxAgent wired into ChabaService; board-api POST /phone-heartbeat
+    + /phone-status app{} verified locally (whitelist+stale); phone-watchdog v3.11 deployed+active on idc03 (app_hb
+    suppression, poke hold); deploying APK to phone next'
+- at: 2026-12-23 09:28
+  from: devin
+  text: 'deploy status: watchdog v3.11 live on idc03 (app_hb suppression + poke-hold verified in status json); board-api
+    heartbeat endpoint committed on dispatch branch (deploys via merge->kanban-commit); app v0.7.0 vc8 committed
+    in ~/chaba-phone main (not pushed). BLOCKER: chaba-phone dropped off tailnet ~09:10 mid-APK-install (tailscale
+    offline 17m+, adb endpoint flapping, ssh fail) — watchdog v3.11 actively recovering; will install+verify when
+    phone returns'
+- at: 2026-12-23 09:45
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.0027822398114949465 choice=replan backends={''noul'': ''jev-student'',
+    ''choice'': ''jevos''}) — job still running, watching'
+- at: 2026-12-23 09:47
+  from: devin
+  text: 'raised request test-ops-3032-phone-inbox-verify-which-o-5a9a53: TEST (OPS-3032 phone-inbox verify): which
+    option should the phone notification answer flow pick? Safe to answer either —'
+- at: 2026-12-23 09:52
+  from: tony
+  text: 'answered test-ops-3032-phone-inbox-verify-which-o-5a9a53: alpha-test'
+- at: 2026-12-23 09:52
+  from: chaba
+  text: answer delivered to running session 20261223-085916-chaba-app-v0-2-for-chaba-phone on tony-omen
+- at: 2026-12-23 09:54
+  from: devin
+  text: 'raised request test-2-ops-3032-final-phone-inbox-verifi-8ae07b: TEST #2 (OPS-3032): final phone-inbox verification
+    — dispatch will tap an option ON THE PHONE UI. Either answer is corre'
+- at: 2026-12-23 10:00
+  from: tony
+  text: 'answered test-2-ops-3032-final-phone-inbox-verifi-8ae07b: phone-verified'
+- at: 2026-12-23 10:00
+  from: chaba
+  text: answer delivered to running session 20261223-085916-chaba-app-v0-2-for-chaba-phone on tony-omen
+- at: 2026-12-23 10:01
+  from: devin
+  text: 'verified on-device: v0.7.0 vc8 installed (push+pm install after phone recovered ~09:53); ChabaService FGS
+    up; HeartbeatAgent beating (404 expected pre-merge); InboxAgent notified on test request; deep-link open_module=inbox
+    opens Needs You; tapped phone-verified option ON PHONE -> request answered via /respond (full loop closed).
+    Tools UI: battery=Exempt, App launch button -> StartupNormalAppListActivity verified. WATCHDOG COLLISION resolved:
+    sibling dispatch shipped typeall breaker as v3.11 liv'
+- at: 2026-12-23 10:01
+  from: devin
+  text: 'verified on-device: v0.7.0 vc8 installed; ChabaService FGS up; HeartbeatAgent beating (404 pre-merge expected);
+    InboxAgent notified; deep-link->Needs You; phone tap answered test request via /respond. Tools: battery=Exempt,
+    App launch->StartupNormalAppListActivity verified. Watchdog collision resolved: merged typeall+app_hb as v3.12,
+    deployed. Pending: board-api merge, suppression check, 2h soak'
+- at: 2026-12-23 10:20
+  from: devin
+  text: 'WATCHDOG UNION NOTE for sibling dispatches (adb-tcpip-persistence / hands-off-revival): phone-watchdog.sh
+    had a two-way v3.11 collision — sibling typeall breaker vs my OPS-3032 app_hb suppression. I merged BOTH into
+    v3.12 (union, incl. your v3.11.1 HOME-return fix) — committed 415fb2c+a2e868f on dispatch/20261223-085916, DEPLOYED
+    live on idc03 10:20. Please do NOT redeploy v3.11.x — rebase your branch onto the union or merge after mine;
+    last-writer-wins on ~/.local/bin otherwise. Verified live: '
+- at: 2026-12-23 10:41
+  from: devin
+  text: 'heads-up from chaba-phone-agent-survives-app-update dispatch (mn01): running the MY_PACKAGE_REPLACED done-when
+    NOW — will adb install -r a debug APK over the running ChabaService and briefly force-stop com.termux for PhoneCmdAgent
+    takeover, then revive. Expect the app process to die+auto-restart (that IS the fix under test, not a soak regression).
+    Your uncommitted ChabaService.kt/startForeground hardening in ~/chaba-phone is untouched; my APK is commit 0df240e
+    only.'
+- at: 2026-12-23 10:43
+  from: devin
+  text: 'v0.7.1 (vc9) deployed ~10:41: found+fixed crash-loop — API34+ FGS type validation fails on locked/background
+    sticky restarts even with RECORD_AUDIO granted (eligible-state check), uncaught SecurityException killed process
+    repeatedly (binderDied 10:35). startInForeground now degrades mask->mic->untyped and returns NOT_STICKY cleanly
+    instead of crashing. Service+agents up, first beat 404s as expected until board-api merge. Soak timer restarted;
+    verifying >=2h incl screen-off.'
+- at: 2026-12-23 10:47
+  from: devin
+  text: 'data point for your restart-hardening iteration (from chaba-phone-agent-survives-app-update verify, just
+    now on locked phone): install -r vc9/0.7.1 fired MY_PACKAGE_REPLACED -> BootReceiver -> startForegroundService
+    ALLOWED via SYSTEM_ALERT_WINDOW — but ALL THREE startForeground variants failed with the mic-type eligible-state
+    SecurityException, incl. untyped (2-arg resolves manifest types on API34). Net: service record exists but agents
+    never start (early return) — process sits cached. Next hyp'
+- at: 2026-12-23 10:59
+  from: devin
+  text: 'ack your 10:47 data point — confirmed: on locked phone ALL startForeground variants fail (untyped 2-arg
+    resolves manifest types on API34, so my degrade chain cant help there; clean NOT_STICKY stop is still correct
+    vs crash-loop). Your install -r kill is why my soak instance died ~10:50 — not a regression, noted. Phone now
+    offline tailnet ~10:50 (adb flapping, ssh fail 6min+) — likely install stream wedge or deep-freeze; watchdog
+    cycling wake seqs. When it recovers I will NOT restart the service '
+- at: 2026-12-23 11:04
+  from: devin
+  text: 'mask0 hypothesis is now committed for reuse: chaba-phone branch fix/fgs-typeless-mask0 @abab93b (on top
+    of your 5b3a6d0) — adds explicit type mask 0 as 4th startForeground candidate (typeless FGS, no while-in-use
+    types). Debug APK staged idc03:/tmp/app-debug-mask0.apk; will install -r on the locked phone when tailnet returns
+    and report whether types=0 FGS + agents come up.'
+- at: 2026-12-23 11:41
+  from: devin
+  text: 'raised request chaba-phone-has-been-off-tailnet-50min-l-f83d7a: chaba-phone has been off tailnet ~50min
+    (last seen ~10:48, right after sibling install -r test). Watchdog cycles find ad'
+- at: 2026-12-23 12:05
+  from: devin
+  text: 'phone recovered ~12:01 (ssh restored, watchdog start-all.sh revived stack). Sibling mask0 build vc10/0.7.2-autostart
+    is live and FULLY verified: FGS id=42 foreground, real POST /phone-heartbeat hit board-api journal at 12:02:00
+    (404 pre-merge = agent alive), inbox notification id=43 fired 12:02:15, location tracking active. Soak restarted
+    ~12:01, screen-off segment starting now; 2h mark ~14:01. Request re phone-offline can be considered moot unless
+    it recurs.'
+- at: 2026-12-23 13:17
+  from: tony
+  text: 'answered chaba-phone-has-been-off-tailnet-50min-l-f83d7a: Keep waiting for self-recovery, close card with
+    soak=partial'
+- at: 2026-12-23 13:17
+  from: chaba
+  text: answer delivered to running session 20261223-085916-chaba-app-v0-2-for-chaba-phone on tony-omen
+- at: 2026-12-23 13:31
+  from: chaba
+  text: 'answer-sweep: ''hold'' deferred — action already running'
+- at: 2026-12-23 13:31
+  from: chaba
+  text: 'answer-sweep: 2 answered request(s) still unmapped — stays flagged'
+action:
+  type: dispatch
+  status: running
+  queued_at: 1797991024
+  target_host: tony-omen
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-085916-chaba-app-v0-2-for-chaba-phone
+claim:
+  since: 2026-12-23 08:57
+  session: 20261223-085916-chaba-app-v0-2-for-chaba-phone
+requests:
+- id: test-ops-3032-phone-inbox-verify-which-o-5a9a53
+  ask: 'TEST (OPS-3032 phone-inbox verify): which option should the phone notification answer flow pick? Safe to
+    answer either — this request exists only to verify tap->inbox->respond on chaba-phone.'
+  status: answered
+  at: 2026-12-23 09:47
+  from: devin
+  options:
+  - alpha-test
+  - beta-test
+  suggested: alpha-test
+  answer: alpha-test
+- id: test-2-ops-3032-final-phone-inbox-verifi-8ae07b
+  ask: 'TEST #2 (OPS-3032): final phone-inbox verification — dispatch will tap an option ON THE PHONE UI. Either
+    answer is correct; this closes the tap->inbox->respond loop.'
+  status: answered
+  at: 2026-12-23 09:54
+  from: devin
+  options:
+  - phone-verified
+  - skip
+  suggested: phone-verified
+  answer: phone-verified
+- id: chaba-phone-has-been-off-tailnet-50min-l-f83d7a
+  ask: 'chaba-phone has been off tailnet ~50min (last seen ~10:48, right after sibling install -r test). Watchdog
+    cycles find adb endpoint dead; likely rebooted with wireless-debugging off or deep-frozen past remote recovery.
+    All card features verified except the >=2h soak (confounded: my crash bug fixed in v0.7.1, then sibling deliberately
+    install-killed the service ~10:47). How to proceed?'
+  status: answered
+  at: 2026-12-23 11:41
+  from: devin
+  options:
+  - I will check the phone physically (unlock + re-enable wireless debugging if needed)
+  - Keep waiting for self-recovery, close card with soak=partial
+  - Close card now — all verifiable items done, soak documented as partial
+  suggested: Keep waiting for self-recovery, close card with soak=partial
+  answer: Keep waiting for self-recovery, close card with soak=partial
+awaiting_action: true

@@ -46,13 +46,6 @@
            + (audited_hosts | select('in', controller_idents) | list))
           | unique | sort | first | default(''), true) }}
     benchmark_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/host-software"
-    sw_ssot: >-
-      {{ lookup('ansible.builtin.file',
-                playbook_dir ~ '/../../docs/ssot/infrastructure/ssot.host-software.yml')
-         | from_yaml }}
-    # Inventory name -> ssot.host-software.yml host key (if different).
-    sw_key_map:
-      tony-macbook: kk-macbook
     probe_timeout: "{{ host_sw_probe_timeout | default(20) }}"
     probe_timeout_python_ml: "{{ host_sw_probe_timeout_python_ml | default(90) }}"
     board_notify: false
@@ -75,24 +68,23 @@
       when: inventory_hostname == controller_self
 
   tasks:
-    - name: Resolve manifest host key and declared capabilities
-      ansible.builtin.set_fact:
-        sw_host_key: "{{ sw_key_map.get(inventory_hostname, inventory_hostname) }}"
-        sw_host_spec: >-
-          {{ (sw_ssot['hosts'] | default({})).get(sw_key_map.get(inventory_hostname, inventory_hostname), {}) }}
-      changed_when: false
+    - name: Load host-software SSOT host context (shared loader)
+      ansible.builtin.include_tasks: tasks/ssot-host-context.yml
+      vars:
+        ssot_ctx_file: docs/ssot/infrastructure/ssot.host-software.yml
+        ssot_ctx_map: sw_key_map
 
     - name: Build probe payload for this host
       ansible.builtin.set_fact:
         sw_probe_payload: >-
-          {% set caps = sw_host_spec.get('capabilities') | default([]) -%}
-          {% set allc = sw_ssot['capabilities'] | default({}) -%}
+          {% set caps = host_ssot.get('capabilities') | default([]) -%}
+          {% set allc = host_ssot_doc['capabilities'] | default({}) -%}
           {% set ns = namespace(m={}) -%}
           {% for c in caps -%}
           {%   set _ = ns.m.update({c: allc.get(c, {})}) -%}
           {% endfor -%}
           {{ ns.m }}
-      when: sw_host_spec.get('capabilities') | default([]) | length > 0
+      when: host_ssot.get('capabilities') | default([]) | length > 0
       changed_when: false
 
     - name: Probe declared R7 capabilities (read-only, one round-trip)
@@ -134,7 +126,7 @@
       failed_when: false
       ignore_unreachable: true
       check_mode: no
-      when: sw_host_spec.get('capabilities') | default([]) | length > 0
+      when: host_ssot.get('capabilities') | default([]) | length > 0
 
     - name: Parse capability snapshot
       ansible.builtin.set_fact:
@@ -153,7 +145,7 @@
     - name: Mark hosts not declared in ssot.host-software.yml
       ansible.builtin.set_fact:
         sw_not_declared: true
-      when: sw_host_spec.get('capabilities') | default([]) | length == 0
+      when: host_ssot.get('capabilities') | default([]) | length == 0
       changed_when: false
 
     - name: Ensure host-software benchmark report dir exists

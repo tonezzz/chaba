@@ -1,0 +1,246 @@
+id: sector-mom12-ls-paper-ledger
+title: sector-mom12-ls forward paper ledger — OOS evidence for LS candidate
+column: done
+updated: 2026-12-18 17:40
+tags:
+- trading
+- sector-mom12
+- paper-ledger
+spec: 'Wire a forward-only paper ledger for the sector-mom12-ls candidate now that short-leg expression is decided.
+
+
+  Context: registry candidate sector-mom12-ls (experiments/trading-strategy-eval/strategy-registry.json). In-sample
+  evidence: gated LS +405.8% total, CAGR 8.53%, Sharpe 0.75, maxDD -25.8% vs LO gated +358.3%/0.55/-44.1% (docs/reports/set-sector-ls-2026-12-15.md).
+  Feasibility resolved 2026-12-18: expression = domestic SBL borrow basket + SSF/ETF fill-ins, same-sector next-best-name
+  substitution for the ~30% unborrowed residual (docs/reports/set-short-leg-feasibility-2026-12-18.md).
+
+
+  Frozen rules (from registry exact_rules + set_sector_ls.py): mom12 score over trailing-12m monthly fine-sector
+  returns (~27 groups, EW members, >=2), top tercile LONG / bottom tercile SHORT dollar-neutral, monthly rebalance,
+  flat when SET trailing-6m <= 0. Costs: per-leg 0.15% x |dw| base + short-leg borrow financing ~3.5%/yr on short
+  notional (SBL snapshot convention from the feasibility memo) + sensitivity tiers.
+
+
+  Work:
+
+  1. Follow the set-sector-paper pattern (ssot.jobs.yml job that writes the sector-mom12-oos ledger on the 2nd monthly)
+  — add a sibling ledger tag e.g. sector-mom12-ls-oos OR extend the existing job to emit both ledgers in one run.
+  Prefer extending the existing monthly job if the code path allows; otherwise a sibling job on the same schedule.
+
+  2. Ledger rows must be forward-only from first run; record rules-hash, holdings (long/short legs with weights),
+  costs applied, NAV, and benchmark columns (sector-mom12 LO gated ledger, SET buy-hold).
+
+  3. Borrow-coverage realism: mark short-leg names borrowable/unborrowable per the latest SBL+SSF snapshot used
+  in the feasibility study; unborrowed names get substituted same-sector next-best or dropped with the substitution
+  recorded — the ledger must reflect the DECIDED expression, not idealized 100% borrow.
+
+  4. Declare in ssot.jobs.yml + ssot.audit.hosts.yml expected_services if a new unit is needed; update registry
+  execution_notes when the ledger is live.
+
+
+  Done when: first ledger rows exist (or job verified scheduled with a dry-run row), rules hash recorded, cost model
+  incl. borrow financing documented in the ledger schema, and card comms note the ledger path + first expected run
+  date.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  queued_at: 1797585127
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-18 15:49
+    conflict_sig: c75efdff6a9c|experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py, experiments/trading-strategy-eval/strategy-registry.json,
+      systemd/generated/tony_dell/set-sector-paper.service
+  result: 'exit=0 0261218-153045-wire-a-forward-only-paper-ledg/transcript.json | devin-task-20261218-153045-wire-a-forward-only-paper-ledg.service:
+    Consumed 2min 31.216s CPU time over 13min 18.032s wall clock time, 1.5G memory peak, 671.5M memory swap peak.'
+  runner: con01
+  task_id: 20261218-171131-wire-a-forward-only-paper-ledg
+  verified: true
+ref: OPS-0100
+comms:
+- at: 2026-12-18 15:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 15:08
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 15:09
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.63 > 0.7)'
+- at: 2026-12-18 15:09
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 15:09
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:09
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-18 15:10
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.32 > 0.75)'
+- at: 2026-12-18 15:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:20
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:20
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 15:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:23
+  from: chaba
+  text: 'idc02 defers: disk headroom 583MB < 2048MB floor'
+- at: 2026-12-18 15:29
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 15:30
+  from: chaba
+  text: started devin-task-20261218-153045-wire-a-forward-only-paper-ledg on tony-omen (dispatch executor=devin)
+- at: 2026-12-18 15:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): Registry `wave_1` now only contains mai-dual-momentum (+paper_summary sector-mom;
+    [set-sector-momentum-dollar-neutral-long-0bda5d] primer injected 8 lesson(s): Re; VI survivorship/PIT audit
+    was already done by same-day sibling cards (edge-exhau; sector-mom12 ungated monthly ledger regenerates via
+    `live/set_sector_paper.py` w; no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host;
+    [corporate-group-linkage-wave-3-do-listed-fefd7e] primer inje'
+- at: 2026-12-18 15:35
+  from: devin
+  text: 'progress: explored set-sector-paper pattern + set_sector_ls.py eval + feasibility memo. Plan: new live/set_sector_ls_paper.py
+    (stock-level borrow-aware short leg: SBL 2026-12-04 + SSF snapshot, same-sector substitution, 3.5%/yr borrow
+    carry), extend set-sector-paper job exec (no new unit), regenerate rendered units, update registry notes. SSF
+    list re-fetched from kasikornsecurities.com (124 underlyings) since feasibility session did not persist it.'
+- at: 2026-12-18 15:43
+  from: devin
+  text: 'DONE: forward-only LS paper ledger wired. Extended set-sector-paper job (same timer, no new unit) with
+    live/set_sector_ls_paper.py --tag sector-mom12-ls-oos — borrow-aware short leg per decided expression (SET100-PIT
+    floor + SBL 2026-12-04 + SSF snapshot research/set_ssf_kasikorn_2026-12-18.txt, 124 names; same-sector substitution,
+    zero-coverage groups -> uncovered_notional). Costs: 0.15%/leg turnover + 3.5%/yr borrow carry + asym/borrow5/flat50
+    sensitivity nets; benchmarks SET buy-hold + EW + s'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-153045-wire-a-forward-only-paper-ledg no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261218-153045-wire-a-forward-only-paper-ledg conflicts with origin/master: experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py,
+    experiments/trading-strategy-eval/strategy-registry.json, systemd/generated/tony_dell/set-sector-paper.service
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261218-153045-wire-a-forward-only-paper-ledg:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-18 15:52
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261218-153045-wire-a-forward-only-paper-ledg/transcript.json | devin-task-20261218-153045-wire-a-forward-only-pa'
+- at: 2026-12-18 15:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 15:52
+  from: chaba
+  text: pushed dispatch/20261218-153045-wire-a-forward-only-paper-ledg to origin
+- at: 2026-12-18 15:52
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-18 15:52
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 16:11
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-18 16:11
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 16:12
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 16:24
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 17:10
+  from: con01
+  text: claimed
+- at: 2026-12-18 17:11
+  from: chaba
+  text: started devin-task-20261218-171131-wire-a-forward-only-paper-ledg on con01 (dispatch executor=devin)
+- at: 2026-12-18 17:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): Registry `wave_1` now only contains mai-dual-momentum (+paper_summary sector-mom;
+    [set-daily-gainer-follow-through-eval-do-bc89a5] primer injected 8 lesson(s): se; [set-sector-momentum-dollar-neutral-long-0bda5d]
+    primer injected 8 lesson(s): Re; Parent/program cards whose spec is a standing directive produce best as a dated
+    ; VI survivorship/PIT audit was already done by same-day sibling cards (edge-exhau; sector-mom12 ungated monthly
+    ledger regenerates via `live/set'
+- at: 2026-12-18 17:27
+  from: devin
+  text: 'DONE (attempt 2 — merge resolved per Tony''s answer): semantic merge of attempt-1 borrow-aware spec + OPS-2621
+    v2 engine that landed mid-flight. v2 engine gained optional borrow overlay (cfg borrow={sym:route}, gated —
+    research path byte-identical); live/set_sector_ls_paper.py is now the v3 ledger: v2 rules + SBL 2026-12-04/SSF
+    2026-12-18 coverage, rules_hash+snapshot sha256 per row, holdings, substitutions/uncovered_names/dropped_groups,
+    uncovered_notional, cost components + asym/borrow5/flat50 '
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'merge-sweep: merged f75443ab (dispatch/20261218-171131-wire-a-forward-only-paper-ledg from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-171131-wire-a-forward-only-paper-ledg.md)
+    — auto-closed'
+- at: 2026-12-18 17:35
+  from: local
+  text: 'pub milestone: card verified: sector-mom12-ls-paper-ledger on idc03 — merged f75443ab (dispatch/20261218-171131-wire-a-forward-only-paper-ledg
+    from con01) -> origin/master — verified — auto- — merged f75443ab (dispatch/20261218-171131-wire-a-forward-only-paper-ledg
+    from con01) -> origin/master — verified — auto-closed [evt-68d729f0bcd9453c]'
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-171131-wire-a-forward-only-paper-ledg,
+    branch dispatch/20261218-171131-wire-a-forward-only-paper-ledg on con01'
+- at: 2026-12-18 17:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 17:40
+  from: chaba
+  text: pushed dispatch/20261218-171131-wire-a-forward-only-paper-ledg to origin
+- at: 2026-12-18 17:40
+  from: chaba
+  text: dispatch/20261218-171131-wire-a-forward-only-paper-ledg already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-18 17:10
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261218-153045-wire-a-forward-only-paper-ledg: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/gold-thb-usd-causality/live/set_sector_ls_paper.py, experiments/trading-strategy-eval/strategy-registry.json,
+    systemd/generated/tony_dell/set-sector-paper.service. Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261218-153045-wire-a-forward-only-paper-ledg
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-18 15:49
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-18 queue (already queued)
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-171131-wire-a-forward-only-paper-ledg.md

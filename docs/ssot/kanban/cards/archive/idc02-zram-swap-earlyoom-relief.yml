@@ -1,0 +1,116 @@
+id: idc02-zram-swap-earlyoom-relief
+title: idc02 zram swap — disarm earlyoom permanently-true swap arm (root cause of 15 kills/14d)
+column: done
+updated: 2026-12-10 04:24
+priority: medium
+tags:
+- infrastructure
+spec: 'idc02 (16 GiB, ZERO swap) hits mem<10% excursions chronically — earlyoom journal shows 15 SIGTERMs in 14
+  days incl. a 7-event storm 2026-11-27 20:34-20:49 that killed mddbd x4, chrome x4, jev, and two ~4.3 GiB python
+  procs; openjev killed twice (Nov 25, Nov 27 17:59). With swap=0 earlyooms swap arm is permanently true so every
+  excursion kills the worst-badness process. Per-process exemptions just relocate kills (mn01 precedent, docs/ssot/jobs/infrastructure/2026-11-25-mn01-mn-ha-dev-earlyoom-kills.yml;
+  idc02 openjev decision docs/ssot/jobs/infrastructure/2026-11-27-idc02-openjev-earlyoom-decision.yml). FIX: install
+  fleet-standard zram swap on idc02 — /etc/systemd/system/zram-swap.service pattern already exists (ansible/playbooks/zram-swap.yml
+  is hosts:tony-omen hardcoded, needs an idc02-sized variant ~8 GiB device for 16 GiB host, zstd). This disarms
+  the permanently-true swap arm AND absorbs job/dispatch spikes for ALL services. Verify: swapon --show, free -m,
+  earlyoom journal quiet over 7d, audit-hosts compliance. Alternative if zram rejected: earlyoom -m 5 in /etc/default/earlyoom
+  (halves kill frequency, does not fix pressure) or workload reduction/migration off idc02.'
+ref: OPS-1519
+comms:
+- at: 2026-11-27 22:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-27 22:02
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-11-27 22:02
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 22:02
+  from: chaba
+  text: '[auto-dispatch] wave 37 (2026-11-27 22:02): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 22:02
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-27 22:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.11 > 0.7)'
+- at: 2026-11-27 22:02
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 22:02
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-27 22:03
+  from: mn01
+  text: claimed
+- at: 2026-11-27 22:05
+  from: chaba
+  text: started devin-task-20261127-220401-idc02-16-gib-zero-swap-hits-me on mn01 (dispatch)
+- at: 2026-11-27 22:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-mddb-embed-probe] RESOLVED 2026-11-27: root cause = ansible-c;
+    Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; no chaba-audit.service/chaba-audit-full.service
+    entries exist in ssot.audit.host; [ansible-mcp-verify-alert] TRIAGE 2026-11-27 13:11-13:14 re-run (idc02 controlle;
+    [render-jobs-selective-install-ops0790-tonydell] 2026-11-07 tony-omen in-session; [runner-auto-con01] ANSIBLE
+    SYSTEMWIDE VERIFY 2026-11-27 16:5'
+- at: 2026-11-27 22:15
+  from: devin
+  text: 'picked up. Verified on idc02: swap=0, earlyoom active, zram.ko missing (linux-modules-extra-6.8.0-151-generic
+    not installed). Building fleet-standard zram-swap deploy playbook (8G zstd) in worktree, will --check then converge
+    via ansible on idc02 controller.'
+- at: 2026-11-27 22:29
+  from: devin
+  text: 'DONE: zram swap live on idc02 — /dev/zram0 8G zstd prio100, zram-swap.service enabled+active (verified
+    via zramctl + service restart). earlyoom swap arm disarmed. New ansible/playbooks/zram-swap-deploy.yml (opt-in
+    via zram_size host var; idc02=8G) + hosts.yml var + audit census entry; job doc docs/ssot/jobs/infrastructure/2026-11-27-idc02-zram-swap.yml;
+    outcome dispatch-outcome-20261127-220401-*.md. Note: required linux-modules-extra-6.8.0-151-generic install
+    (zram.ko not in linux-modules). 7d e'
+- at: 2026-11-27 22:32
+  from: mn01
+  text: 'finished (ok): exit=0 this week; rollback is `swapoff /dev/zram0 && systemctl disable --now zram-swap.service`.
+    | devin-task-20261127-2'
+- at: 2026-11-27 22:32
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-27 22:32
+  from: chaba
+  text: 'session-end checkpoint d190ddd7: 2 leftover file(s) committed'
+- at: 2026-11-27 22:32
+  from: chaba
+  text: pushed dispatch/20261127-220401-idc02-16-gib-zero-swap-hits-me to origin
+- at: 2026-11-27 22:32
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-11-27 22:32
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-27 22:40
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261127-220401-idc02-16-gib-zero-swap-hits-me on mn01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-01 18:57
+  from: tony
+  text: closed by tony
+- at: 2026-12-10 04:24
+  from: tony
+  text: archived (8d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
+  result: 'exit=0 this week; rollback is `swapoff /dev/zram0 && systemctl disable --now zram-swap.service`. | devin-task-20261127-220401-idc02-16-gib-zero-swap-hits-me.service:
+    Consumed 40.441s CPU time over 25min 55.916s wall clock time, 475.7M memory peak.'
+  verified: false
+  sweep:
+    dirty: 1
+claim:
+  since: 2026-11-27 22:03
+review_kind: verify

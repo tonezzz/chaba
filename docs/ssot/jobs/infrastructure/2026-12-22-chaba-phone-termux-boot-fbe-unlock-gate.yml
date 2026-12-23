@@ -1,0 +1,127 @@
+id: 2026-12-22-chaba-phone-termux-boot-fbe-unlock-gate
+title: chaba-phone — Termux:Boot "failure" after 2026-12-22 reboot = Android FBE withholds BOOT_COMPLETED until first unlock (verified, not a Termux:Boot defect)
+card: chaba-phone-termux-boot-did-not-restore-9494a6
+ref: OPS-2995
+date: 2026-12-22
+dispatch: 20261222-171954-the-goal-of-this-task-is-to-di
+status: diagnosed — root cause verified on-device; automated boot chain proven working post-unlock
+
+source: |
+  Card brief asked why Termux:Boot did not restore services after the
+  ~06:50 +07 reboot (tailnet up, zero Termux TCP services, ~5h dark
+  until USB-adb recovery via tony-macbook). Investigation ran live
+  against the phone via idc03 -> ssh -i ~/.ssh/id_ed25519_phone -p 8022
+  tony@100.92.65.6, plus process-start-time forensics from /proc.
+
+verified_timeline: |
+  All +07 unless noted.
+  - 2026-12-21 20:58:02 UTC (03:58:02 +07) — LAST telemetry.jsonl entry
+    before the gap: batt_pct=2 DISCHARGING on TONY-WIFI_5G. Termux was
+    still alive but the phone was at 2% battery.
+  - 03:59:37-04:15:32 — idc03 phone-watchdog.log: adb transport flaps
+    (~50-70s dead/up cycles), ssh ok->fail 04:00:48, last adb contact
+    04:15:32. Consistent with the phone dying/throttling at 2% battery,
+    NOT a freezer event (adbd is a system process and kept working
+    through prior freezes).
+  - ~04:15-06:50 — phone OFF (or deeply suspended); no telemetry, no
+    adb, no tailscale.
+  - ~06:50 — phone powered back on (battery recovery on charger) and
+    BOOTED while still LOCKED. Card title's "~06:50 reboot" matches the
+    uptime the earlier session saw before its deliberate 11:52 adb
+    reboot. Tailscale (system always-on VPN) came up -> tailnet pong at
+    07:00 probe, but zero Termux listeners.
+  - 07:00 — full 1-65535 TCP scan from idc03: zero open ports; adb
+    connect refused; phoneapp/sshd dead. Phone OS+net alive, all
+    user-space Termux services dead.
+  - 11:52:01 — deliberate `adb reboot` via tony-macbook (Tony chose
+    option 3). uptime -s on device confirms boot epoch 11:52:01.
+  - 11:54:36 — Tony unlocks the phone. Per the earlier session's
+    logcat forensics (card comms 14:19): BOOT_COMPLETED was NOT
+    delivered at boot — Android 15 FBE/direct-boot withholds it until
+    first unlock (deviceLocked=1). It was sent at 11:54:36, ~1min
+    after unlock.
+  - 11:55:01 — bash -l login session (pts/28) starts — Termux-side
+    execution environment for the boot chain.
+  - 11:55:14-15 — FOUR concurrent `bash ~/start-all.sh` processes
+    (PPid 1) spawn the full supervisor tree: svc.sh x4
+    (telemetry/board-watch/nest-agent/dcim-sync) + sshd -p 8022.
+    pgrep guards deduplicated per-service so exactly one supervisor
+    per service survived; each of the 4 start-all.sh parents one svc.
+  - 11:55:23-11:56:42 — com.termux.boot/.BootReceiver spawn->exit per
+    logcat (comms forensics); its 00-start.sh pgrep found start-all.sh
+    already running, so it appended nothing to ~/start-all.log
+    (mtime still Dec 19 — corroborates the boot chain ran, just not
+    via the 00-start.sh redirect path).
+  - 11:55:17 — nest-agent "start" (x2 log lines = double-logging in
+    nest-agent.py, not two agents; only one python3 nest-agent.py in
+    ps). It immediately began heartbeating to board-api /job.
+  - 11:55:30 — first post-gap telemetry.jsonl entry
+    (2026-12-22T04:55:30Z), batt 70% CHARGING — full service recovery
+    ~3min after boot, ~40s after unlock/BOOT_COMPLETED.
+  - 14:31:12 — phoneapp svc.sh supervisor restarted once (normal
+    svc.sh respawn; python3 phoneapp.py current).
+
+root_cause: |
+  NOT a Termux:Boot defect. Chain verified end-to-end:
+  ~/.termux/boot/00-start.sh (only boot script, executable, correct
+  shebang) -> bash ~/start-all.sh -> termux-wake-lock + svc.sh
+  supervisors + sshd :8022. com.termux.boot package installed
+  (cmd package list packages shows com.termux/.boot/.api/.widget).
+  The overnight failure was: reboot at ~06:50 while the device was
+  LOCKED -> Android FBE/direct-boot mode withholds BOOT_COMPLETED
+  until first user unlock -> com.termux.boot never ran -> zero Termux
+  services. The phone sat locked ~5h (nobody unlocked it), so it
+  stayed dark. Tailscale survived because it is a system-level
+  always-on VPN, which is why tailnet was alive while every Termux
+  TCP port was dead — the exact signature that looked like "Termux:Boot
+  failed".
+  Contributing trigger: battery hit 2% at 03:58 +07 (last telemetry
+  entry) — the phone died/throttled ~04:00-04:15 (watchdog adb flaps,
+  last contact 04:15:32), then rebooted ~06:50 on charger.
+
+proof_automated_startup_works: |
+  The 11:52 controlled reboot is the positive control: boot 11:52:01,
+  still locked -> dark; unlock 11:54:36 -> BOOT_COMPLETED delivered ->
+  ALL services (sshd:8022, phoneapp:8000, telemetry, board-watch,
+  dcim-sync, nest-agent) running by 11:55:15 WITHOUT anyone opening
+  the Termux app or running start-all.sh manually. Automated service
+  startup on reboot is functional — gated only by first-unlock.
+
+unresolved_minor: |
+  - Exactly which launcher spawned the 4 concurrent start-all.sh at
+    11:55:14 (vs the single shot 00-start.sh would produce) is not
+    fully proven — candidates: Termux:Boot re-delivery, the bash -l
+    pts/28 session, or a simultaneous manual/watchdog trigger. All
+    produced the same idempotent result; svc.sh pgrep dedup kept it
+    clean. No action needed.
+  - Whether the ~06:50 boot was a full reboot vs Honor scheduled
+    power on/off vs battery-recovery power-on cannot be distinguished
+    remotely post-facto; bootreason props returned empty to the
+    Termux uid. If it recurs, check Honor Settings -> Battery ->
+    Scheduled power on/off.
+
+residual_risk: |
+  Any reboot while the phone stays locked = dark until someone
+  unlocks it. This is an Android FBE platform constraint, not fixable
+  in Termux. Mitigations, in order of value:
+  1. DETECTION (biggest gap): phone-watchdog on idc03 logged
+     ssh=fail for ~7h but has NO alert path — nobody was paged. Add a
+     prolonged-outage alert (tailnet-pong-OK + ssh-fail > ~30min ->
+     board-api comment / ntfy) — filed as follow-up card.
+  2. Keep the phone on charger with battery never near 0% (the 2%
+     event is what killed Termux ~04:00 and likely triggered the
+     overnight reboot chain).
+  3. Honor Settings -> Battery -> App launch -> Termux -> Manage
+     manually — still the pending durable freezer fix (does NOT
+     affect the BOOT_COMPLETED gate; separate issue).
+  4. Optionally reduce lock friction (Smart Lock / longer display
+     timeout) so post-reboot unlocks happen sooner — Tony's call.
+
+verification: |
+  On-device (via idc03 ssh): uptime -s -> 2026-12-22 11:52:01;
+  /proc/<pid>/stat starttimes -> all service supervisors 11:55:14-15;
+  telemetry.jsonl gap 2026-12-21T20:58:02Z -> 2026-12-22T04:55:30Z;
+  ~/.termux/boot/00-start.sh contents; cmd package list packages ->
+  com.termux.boot present; ps tree -> one supervisor per service.
+  Prior-session logcat forensics (card comms 14:19) -> BOOT_COMPLETED
+  withheld until unlock, delivered 11:54:36.

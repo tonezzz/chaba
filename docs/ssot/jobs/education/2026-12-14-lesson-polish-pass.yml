@@ -1,0 +1,122 @@
+title: lesson-polish pass 2026-12-14 — 38 overdue re-files + 19 R3 pointer fixes
+subtitle: standing lesson-polish-run dispatch; 12-13 staggered cohort coming
+  due plus a fresh vi-quant/trade R3 cluster filed 2026-12-12/13
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-14
+dispatch: 20261214-074205-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-14 run; flagged list refreshed
+  in-session via op:list content=1 — 325 lessons, up from 297)
+
+summary: |
+  Re-audited 325 lessons via POST /lesson {op:list, content:1} — 57
+  polish flags, ALL actionable: 38x R1:overdue (the 2026-12-13
+  next_review cohort surfacing one day late) + 19x R3:no-pointer
+  (verdict-shaped lessons filed 2026-12-12/13 — the vi-quant/trade
+  cluster plus exec-checkout, backup-alerting, devjev-encoder,
+  predictive-maintenance). 0 R4/orphan, 0 level-invalid,
+  0 no-next-review. R2 thin x5 and R5 consider-thai x82 left
+  untouched per scope.
+
+  Actions: 38x R1 re-filed verbatim wikitext, next_review staggered
+  2026-12-21..27 via sha1(slug)%7 off today+7 (anti-mass-alignment,
+  same rule as 12-03/12-08/12-10/12-11/12-12/12-13). 19x R3 fixed
+  with additive '''SSOT/KB pointer:''' lines placed BEFORE the
+  ---- / === ไทย === tail (tail-appended pointers drop on re-file);
+  next_review=2026-12-20 preserved on all 19 (no override passed).
+
+  no_th handling identical to prior passes: True on 46
+  Thai-bearing lessons (verbatim bodies, no re-translate); OMITTED
+  on 10 Thai-free non-exempt so the door's LiteLLM leg could run —
+  6 translated clean (R5 82->76 as a bonus), 4 degraded soft
+  (lesson-722f5d1724d3, lesson-ded440378159, lesson-e3ad34a4f969,
+  lesson-a45b8a2cc105) and stay Thai-free non-exempt. speed-probe
+  junk lesson bumped like prior passes; R2 deletion stays
+  human-gated.
+
+  Write-path note: POST /lesson showed a ~75s upstream ceiling this
+  run — 31/56 batch writes returned HTTP 503 at ~75.1-75.4s under
+  4-way parallelism (verified NOT landed: op:get showed unchanged
+  state). Retry at 2 workers cleared 22, final serial pass cleared
+  the last 9. Serial/dual-worker cadence is the reliable shape when
+  the mddb mirror leg is slow; upserts are idempotent so retries
+  are safe (full-body replace, Thai append never doubles).
+
+r3_pointer_fixes:
+- lesson-0240c87356f6 vi-score-backtest-v0 -> phase0 dossier
+  docs/ssot/jobs/analysis/2026-12-12-vi-score-phase0.yml +
+  docs/reports/2026-12-12-vi-score-phase0.md
+- lesson-16c2f20990c7 Vi-Quant-System-Map -> score/paper/refresh
+  job docs trio + docs/reports/vi-backtest-2026-12-13.md
+- lesson-1d506feb57ae vi-flags-backtest-verdict ->
+  docs/reports/vi-flags-backtest-2026-12-13.md +
+  scripts/vi-flags-backtest.py + vi-forensic-flags job doc
+- lesson-3650b42e0598 exec-checkout-commit-verification ->
+  docs/ssot/ssot.learning.exec-checkout-commit-traps-2026-12-12.yml
+- lesson-60d310cb399c RCL worked example -> RCL.BK assessment +
+  scorer-v2 cyclical fix doc + phase0 dossier
+- lesson-75a4ddd97f3c thai-broker-foreign-stock-rails ->
+  docs/reports/vi-us-expansion-research-2026-12-13.md +
+  vi-us-expansion-research job doc + vi-us-expansion /
+  settrade-email-ingestion cards
+- lesson-78d24afdfcde Vi-Verdict-How-To -> assessments index +
+  vi-assess-drafter job doc
+- lesson-8bc9909159ae Vi-Sector-Decangle -> docs/reports/
+  vi-sector-decay-2026-12-13.md + scripts/vi-sector-decay.py
+- lesson-a45b8a2cc105 predictive-maintenance -> gold-lab-jump-hazard
+  + gold-jump-hazard-thb-leg cards + gold-jump-hazard-daily job doc
+- lesson-b6ec783d361e BANPU worked example -> phase0 dossier +
+  phase-0 card
+- lesson-c651996fa263 prove-alerting-by-firing-it -> backup
+  file-tier-restore-proof + backup-alerting-blind-spots job docs
+- lesson-c80eed5c7f03 M worked example -> phase0 dossier +
+  vi-assess-drafter job doc
+- lesson-c8f82d1aa297 encoder-vs-tokens -> ncm-code-blocks/devjev/
+  devjev.spec.yml + preregistration-p0-p1.md
+- lesson-c9d25c8428cf edge-decomposition -> vi-div-decomp +
+  vi-mom-interact reports/scripts
+- lesson-ce930cae6672 divstudy verdict -> vi-flags-divstudy report/
+  script (+ returns-study cross-ref)
+- lesson-d255a08f789f pros-cons -> vi-backtest report + phase3 +
+  refresh job docs
+- lesson-db7a89c35dfb full-arc-verdict -> phase0/phase2-card/
+  phase3/refresh arc + vi-backtest report
+- lesson-e00f5188f1fd TOA deepread -> TOA.BK-2026-12-13.md
+  assessment + assessments index
+- lesson-f3ddd6810afb Vi-Quant-Assessment index -> vi-backtest
+  report + phase3 job doc + assessments index
+
+verification: |
+  Fresh op:list content=1 after all writes (325 lessons, 0 dup
+  slugs): 0 R1/R3/R4 polish flags (signature ''); 80 flagged rows =
+  R5 x76 + R2 thin x5 (both out of scope; R5 82->76 because 6
+  Thai-free non-exempt lessons gained === ไทย === sections).
+  Structural checks on all 57: 38/38 next_review = staggered
+  2026-12-21..27; 19/19 pointer lines present exactly once and
+  positioned before === ไทย ===; learned_at/source/level/status
+  unchanged on all 57; Thai-section counts preserved; 32 R1 bodies
+  byte-identical, 6 gained Thai tails, 4 stayed Thai-free
+  (degraded), 19 R3 gained exactly the pointer line (+Thai tail
+  untouched). Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-14.json.
+  Runner: .dispatch-scratch/polish-20261214{,-retry,-retry2}.py,
+  responses .dispatch-scratch/run-results-20261214{,-retry,-retry2}.json.
+
+notes: |
+  The 75s 503 ceiling is the run's main operational finding: under
+  4-way parallel POST /lesson the door returns HTTP 503 at
+  ~75.1-75.4s (upstream leg — likely the mddb mirror or LiteLLM
+  Thai call — exceeding a proxy/server timeout), and the write does
+  NOT land (verified by op:get on samples). Successful writes ranged
+  34.7-104s, so the ceiling is not a fixed request timeout — it
+  looks like a specific slow upstream leg tripping a ~75s bound.
+  Mitigation that worked: retry serially/2-workers; upsert
+  idempotency makes retries safe. Worth a card if it recurs —
+  either the door needs a longer upstream timeout for the mirror
+  leg or the polish runner should default to <=2 workers.
+  Also: 8 new lessons were filed since yesterday's 297 (325 now) —
+  the R3 cluster is the same first-day-filing pattern (verdict
+  content without SSOT pointer); expect recurrence as the
+  vi-quant/trade lesson family keeps growing.

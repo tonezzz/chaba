@@ -3,8 +3,9 @@ Description=Device telemetry -> tony-ha sensor mirror (job:telemetry-ha-push, re
 
 [Service]
 Type=oneshot
-TimeoutStartSec=60
+TimeoutStartSec=120
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/home-assistant/telemetry-ha-push.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job telemetry-ha-push --host tony_omen --unit %n
 EnvironmentFile=%h/.config/secrets/telemetry-ha-push.env
 Environment="TELEMETRY_DEVICES=tony-dell,tony-omen,tony-macbook,kk-mac,idc02,idc03,mn01,con01"
 Environment="TELEMETRY_MDBB=http://100.102.134.91:11026/v1"

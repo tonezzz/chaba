@@ -77,6 +77,14 @@ DEFAULT_ROUTES = {
 
 TITLE_MAX = 240
 BODY_MAX = 20000
+# lesson/report/news carry page-sized document payloads (lesson HTML,
+# report dossier, news article) — the silent 20k cut lost lesson tails
+# on re-file (card lesson-body-max-20000-silent-truncation-190549).
+# They get the /wiki/page door's 200KB bound and a loud PubError past
+# it; the notification kinds keep the quiet truncate — their bodies are
+# advisory comms lines, never the payload.
+DOC_KINDS = ("lesson", "report", "news")
+DOC_BODY_MAX = 200000
 LIST_MAX = 20
 LINK_MAX = 500
 
@@ -208,9 +216,15 @@ def validate_event(body: dict) -> dict:
         raise PubError("title required")
     ev["title"] = title[:TITLE_MAX]
     body_text = str(body.get("body") or "").strip()
-    if kind in ("lesson", "report", "news") and not body_text:
-        raise PubError(f"body required for kind {kind}")
-    ev["body"] = body_text[:BODY_MAX]
+    if kind in DOC_KINDS:
+        if not body_text:
+            raise PubError(f"body required for kind {kind}")
+        if len(body_text) > DOC_BODY_MAX:
+            raise PubError(
+                f"body exceeds {DOC_BODY_MAX} chars for kind {kind}")
+        ev["body"] = body_text
+    else:
+        ev["body"] = body_text[:BODY_MAX]
     source = str(body.get("source") or body.get("from") or "").strip()
     if not SOURCE_RE.match(source):
         raise PubError("source required (producer name, "
@@ -340,6 +354,19 @@ class _HtmlToWikitext(HTMLParser):
         elif tag == "blockquote":
             self._break(1)
             self.out.append(": ")
+        elif tag == "img":
+            # Off-wiki images can't be File:-registered — emit a labeled
+            # link on its own line so the media stays reachable from the
+            # Education: page instead of being silently dropped.
+            ad = dict(attrs)
+            src = (ad.get("src") or "").strip()
+            if src:
+                label = (ad.get("alt") or "").strip() or \
+                    src.rsplit("/", 1)[-1]
+                label = label.replace("[", "(").replace("]", ")")
+                self._break(1)
+                self.out.append(f"[{src} {label}]")
+                self._break(1)
 
     def handle_endtag(self, tag):
         if self._skip:
@@ -380,6 +407,16 @@ class _HtmlToWikitext(HTMLParser):
             self._break(2)
             self.out.append("----")
             self._break(2)
+        elif tag == "img":
+            ad = dict(attrs)
+            src = (ad.get("src") or "").strip()
+            if src:
+                label = (ad.get("alt") or "").strip() or \
+                    src.rsplit("/", 1)[-1]
+                label = label.replace("[", "(").replace("]", ")")
+                self._break(1)
+                self.out.append(f"[{src} {label}]")
+                self._break(1)
 
     def handle_data(self, data):
         if not self._skip:
@@ -413,6 +450,16 @@ def lesson_wiki_title(topic: str, prefix: str = "Education:") -> str:
                          for seg in w.split("-"))
         words.append(w)
     return prefix + " ".join(words)
+
+
+_DESK_BAD = re.compile(r"[^A-Za-z0-9 _-]+")
+
+
+def _desk_category(meta: dict) -> str:
+    """Category-safe desk name for News/Desks/<Desk> — meta.desk wins,
+    DevNest stays the default so pre-desk events keep their category."""
+    desk = _DESK_BAD.sub("", str((meta or {}).get("desk") or "")).strip()
+    return desk or "DevNest"
 
 
 def _topic_slug(topic: str) -> str:
@@ -577,6 +624,82 @@ class TelegramSink(Sink):
                        if isinstance(r, dict) else "tg"}
 
 
+class WikiReadbackError(DeliveryError):
+    """Post-write readback verification failed — the edit API said
+    Success but the stored revision is empty, missing, or doesn't
+    carry what was sent (card wiki-page-write-readback-verification,
+    OPS-2450: Reports:Trading-Strategy-Evaluation-Program was blanked
+    three times by writes that reported success)."""
+
+
+def verify_wiki_readback(api_call, title: str | None = None,
+                         revid=None, markers=(), expect_text: str | None = None,
+                         min_chars: int = 1) -> dict:
+    """Fetch a wiki page back after a write and prove the stored
+    revision actually landed — the standard non-empty readback every
+    wiki write path must run (OPS-2450).
+
+    `api_call` is the caller's MediaWiki Action-API callable:
+    ``api_call(params: dict, post: bool = False) -> dict`` (the sinks'
+    ``self._api``; board-api adapts ``_wiki_api_call``). Pass `revid`
+    (the edit's newrevid) to pin the check to OUR revision, or `title`
+    to check the page's latest revision. Hard failures raise
+    WikiReadbackError: missing page/revision, size<=0 or blank
+    wikitext, a missing marker substring, or an `expect_text` mismatch
+    (compared with trailing whitespace stripped — MediaWiki stores
+    wikitext verbatim, so a real divergence means the write didn't
+    land as sent). Returns {"title", "pageid", "revid", "size"}.
+    """
+    params = {"action": "query", "prop": "revisions",
+              "rvprop": "content|size", "rvslots": "main",
+              "format": "json"}
+    if revid:
+        params["revids"] = str(revid)
+    else:
+        if not title:
+            raise WikiReadbackError("verify_wiki_readback needs "
+                                    "title or revid")
+        params["titles"] = title
+        params["rvlimit"] = "1"
+    r = api_call(params)
+    pages = (r.get("query") or {}).get("pages") or {}
+    page = next(iter(pages.values()), None)
+    if page is None or "missing" in page:
+        raise WikiReadbackError(
+            f"readback: page {title or revid} missing after write")
+    rev = (page.get("revisions") or [None])[0]
+    if rev is None:
+        raise WikiReadbackError(
+            f"readback: no revision returned for {title or revid}")
+    content = str((rev.get("slots") or {}).get("main", {})
+                  .get("*", "") or "")
+    size = int(rev.get("size") or len(content.encode("utf-8")))
+    got_revid = rev.get("revid", revid)
+    problems = []
+    if size <= 0 or not content.strip():
+        problems.append(f"readback content EMPTY (size={size})")
+    elif len(content) < min_chars:
+        problems.append(
+            f"readback content {len(content)} chars < min {min_chars}")
+    for m in markers:
+        m = str(m)
+        if m and m not in content:
+            problems.append(f"readback marker missing: {m[:80]!r}")
+    if expect_text is not None \
+            and content.rstrip() != str(expect_text).rstrip():
+        problems.append(
+            f"readback wikitext differs from submitted "
+            f"({len(content)} vs {len(str(expect_text))} chars)")
+    if problems:
+        raise WikiReadbackError(
+            f"wiki readback verification failed for "
+            f"{page.get('title') or title or revid}: "
+            + "; ".join(problems))
+    return {"title": page.get("title") or title,
+            "pageid": page.get("pageid"), "revid": got_revid,
+            "size": size}
+
+
 class MediaWikiSink(Sink):
     """Verified-public news adapter for a MediaWiki Action API.
 
@@ -653,7 +776,7 @@ class MediaWikiSink(Sink):
             f"|status={meta.get('status', 'review' if ev['visibility'] == 'private' else 'published')}",
             f"|visibility={ev['visibility']}",
             f"|confidence={ev['confidence']}",
-            f"|desk={meta.get('desk', 'DevNest')}",
+            f"|desk={_desk_category(meta)}",
             f"|geo_scope={meta.get('geo_scope', '')}",
             f"|country={meta.get('country', '')}",
             f"|region={meta.get('region', '')}",
@@ -668,7 +791,7 @@ class MediaWikiSink(Sink):
         ]
         lines.extend(f"* [{url} {url}]" for url in ev["evidence"])
         categories = [] if ev["visibility"] == "private" else [
-            "News", "News/Desks/DevNest"]
+            "News", f"News/Desks/{_desk_category(meta)}"]
         geo_scope = str(meta.get("geo_scope") or "").strip()
         if categories and geo_scope == "world":
             categories.append("News/Geography/World")
@@ -705,15 +828,23 @@ class MediaWikiSink(Sink):
             "action": "query", "meta": "tokens", "format": "json"
         })["query"]["tokens"]["csrftoken"]
         ev = self._prepare_event(ev, title)
+        wikitext = self._wikitext(ev)
         edited = self._api({
-            "action": "edit", "title": title, "text": self._wikitext(ev),
+            "action": "edit", "title": title, "text": wikitext,
             "summary": f"{self.edit_label} {ev['event_id']}",
             "token": csrf, "format": "json"}, post=True).get("edit", {})
         if edited.get("result") not in ("Success", "Nochange"):
             raise DeliveryError("mediawiki edit failed")
+        # OPS-2450: 'edit: Success' is not evidence the page landed —
+        # fetch the revision back and prove it is non-empty and carries
+        # what was sent before reporting delivered.
+        readback = verify_wiki_readback(
+            self._api, title=title, revid=edited.get("newrevid"),
+            markers=[str(ev["event_id"])], expect_text=wikitext)
         return {"ref": f"wiki:{title}",
                 "pageid": edited.get("pageid"),
                 "revid": edited.get("newrevid"),
+                "readback": readback,
                 "action": edited.get("result", "").lower()}
 
 
@@ -734,12 +865,38 @@ class WikiLessonSink(MediaWikiSink):
     def __init__(self, api_url: str, username: str, password: str,
                  template: str = "แม่แบบ:Education", api=None,
                  name: str = "wiki-education", surface: str = "private",
-                 namespace_prefix: str = "Education:"):
+                 namespace_prefix: str = "Education:",
+                 on_delivered=None):
         super().__init__(api_url, username, password, template=template,
                          api=api, name=name, surface=surface,
                          namespace_prefix=namespace_prefix)
         self.kinds = frozenset(("lesson",))
         self.evidence_required = False
+        # Optional post-delivery hook ev -> receipt-dict|None. board-api
+        # uses it to mirror /publish lesson events into the MDDB
+        # chaba-lessons collection — events routed straight to this sink
+        # (wiki-lesson-migrate, explicit sinks=["wiki-education"]) never
+        # pass through do_lesson, so without the hook they land in
+        # Education: but stay invisible to agent retrieval
+        # (card lessons-mddb-mirror-thin). The door's own lesson writes
+        # build this sink via _wiki_lesson_sink WITHOUT the hook — they
+        # already mirror through _lesson_mddb_write.
+        self.on_delivered = on_delivered
+
+    def publish(self, ev: dict) -> dict:
+        # _prepare_event (meta merge) runs inside super().publish and its
+        # result is what _wikitext stored — hand the SAME event to the
+        # mirror hook so sparse re-files keep preserved provenance.
+        self._last_prepared = ev
+        r = super().publish(ev)
+        if self.on_delivered is not None:
+            try:
+                extra = self.on_delivered(self._last_prepared)
+            except Exception as e:
+                extra = {"status": "failed", "reason": str(e)[:300]}
+            if extra:
+                r["mddb"] = extra
+        return r
 
     def _title(self, ev: dict) -> str:
         meta = ev.get("meta") or {}
@@ -756,18 +913,26 @@ class WikiLessonSink(MediaWikiSink):
         body = ev["body"]
         if str(meta.get("format") or "").strip().lower() != "wikitext":
             body = html_to_wikitext(body)
+        source = (meta.get('lesson_source')
+                  or meta.get('source', ev['source']))
         lines = [
             f"{{{{{self.template}",
             f"|topic={meta.get('topic', ev['title'])}",
             f"|level={meta.get('level', '')}",
-            f"|source={meta.get('lesson_source')
-                          or meta.get('source', ev['source'])}",
+            f"|source={source}",
             f"|learned_at={meta.get('learned_at', '')}",
             f"|next_review={meta.get('next_review', '')}",
             f"|status={meta.get('status', 'open')}",
             f"|updated={meta.get('updated', ev['occurred_at'][:10])}",
             f"|no_th={'1' if meta.get('no_th') else ''}",
             f"|event_id={ev['event_id']}",
+            # Optional rich-docs slots (card
+            # wiki-rich-docs-standard-charts-media): meta.diagram /
+            # meta.chart carry wikitext (e.g. {{#mermaid:…}},
+            # [[File:Chart-….svg]]) rendered by Template:Education when
+            # present. Empty params emit nothing — old events unchanged.
+            f"|diagram={meta.get('diagram') or ''}",
+            f"|chart={meta.get('chart') or ''}",
             "}}", "",
             body, "",
         ]
@@ -824,16 +989,20 @@ class WikiLessonSink(MediaWikiSink):
         if all(str(meta.get(k) or "").strip()
                for k in self._MERGE_KEYS) \
                 and (meta.get("no_th") or not thai_free):
+            self._last_prepared = ev
             return ev
         old = self._existing_params(title)
         if not old:
+            self._last_prepared = ev
             return ev
         for mk, pk in self._MERGE_KEYS.items():
             if not str(meta.get(mk) or "").strip() and old.get(pk):
                 meta[mk] = str(old[pk])
         if thai_free and not meta.get("no_th") and old.get("no_th"):
             meta["no_th"] = True
-        return {**ev, "meta": meta}
+        prepared = {**ev, "meta": meta}
+        self._last_prepared = prepared
+        return prepared
 
 
 class WikiReportSink(MediaWikiSink):
@@ -1134,6 +1303,13 @@ class Outbox:
 
     def pending_count(self) -> int:
         return len(self._pending())
+
+    def due_count(self) -> int:
+        """Pending entries whose next_at backoff has elapsed — the real
+        wedge signal (not-yet-due retries are normal)."""
+        now_e = time.time()
+        return sum(1 for e in self._pending()
+                   if float(e.get("next_at") or 0) <= now_e)
 
 
 # --- orchestration ----------------------------------------------------------

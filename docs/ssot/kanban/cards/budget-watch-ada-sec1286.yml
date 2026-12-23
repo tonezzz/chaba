@@ -1,29 +1,39 @@
 id: budget-watch-ada-sec1286
-title: 'budget-watch: ada-sec1286 at cap — ada-sec1286: $30.004/$30 (100%), reset ? — AT/OVER'
+title: 'budget-watch: ada-sec1286 at cap — ada-sec1286: $30.371/$30 (101%), reset 2027-01-01'
 column: done
-updated: 2026-11-30 17:20
-brief: 'LiteLLM virtual key ada-sec1286 hit its budget cap: ada-sec1286: $30.004/$30 (100%), reset ? — AT/OVER cap,
-  calls are being 422''d'
+updated: 2026-12-22 07:22
+brief: 'LiteLLM virtual key ada-sec1286 hit its budget cap: ada-sec1286: $30.371/$30 (101%), reset 2027-01-01 00:00:00
+  — AT/OVER cap, calls are being 422''d'
 priority: high
 review_kind: triage
 tags:
 - litellm
 - spend
-note: Auto-filed by budget-watch. Raise the cap (/key/update) or wait for reset None, then close the card.
-ref: ADA-1542
+note: Auto-filed by budget-watch. Raise the cap (/key/update) or wait for reset 2027-01-01 00:00:00, then close
+  the card.
+ref: ADA-2630
 comms:
-- at: 2026-11-30 12:14
+- at: 2026-12-16 00:24
   from: chaba
   text: card captured via board-api
-- at: 2026-11-30 17:20
+- at: 2026-12-18 09:02
   from: tony
-  text: '[resolved] Root cause was a missing budget_duration, not the cap: the key had max_budget=$30 with no reset
-    window, so $30.004 locked it out for good. Set budget_duration=30d and reset spend via POST /key/update on idc03
-    (key_alias only, no key value); budget_reset_at now 2026-12-01T00:00:00Z like the other keys. Verified via
-    budget-watch --dry-run: $0.12/$30, level OK, alerts 0. Contract now gates durations in verify-litellm-gateway.yml
-    (PR #267 / f1f5f101), so this class is caught before it locks out.'
-- at: 2026-11-30 17:20
+  text: verified
+- at: 2026-12-21 08:14
   from: tony
-  text: closed by tony
+  text: Approved resetting ada-sec1286 LiteLLM spend budget to $0; queued OPS-2901 via board-api.
+- at: 2026-12-21 08:29
+  from: devin
+  text: 'Resolved via OPS-2901: /key/update spend=0.0 on ada-sec1286 (max_budget=30, 30d, models allowlist {} preserved,
+    reset 2027-01-01 unchanged). Post-change psql: spend=0. litellm journal since 08:29 +07: 41x200, 0 budget_exceeded
+    422s (was 96 in the prior 9min). /api/health errors block is stale pre-reset state (ts 00:45 UTC). Safe to close.'
+- at: 2026-12-22 07:22
+  from: devin
+  text: 'verified closeout sweep: OPS-2901 reset ada-sec1286 spend to 0.0 while preserving budget/reset policy;
+    post-change evidence showed 41x200 and zero budget_exceeded 422s, and the card itself records “Safe to close”.
+    Closing.'
+- at: 2026-12-22 07:22
+  from: devin
+  text: closed by devin
 action:
   status: done

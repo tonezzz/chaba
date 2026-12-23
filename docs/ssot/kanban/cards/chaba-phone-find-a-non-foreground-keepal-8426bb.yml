@@ -1,0 +1,351 @@
+id: chaba-phone-find-a-non-foreground-keepal-8426bb
+title: 'chaba-phone: find a non-foreground keepalive — PowerGenius ignores am unfreeze --sticky'
+column: done
+updated: 2026-12-23 10:03
+priority: high
+tags:
+- phone-node
+- watchdog
+- powergenius
+spec: 'Live verification 2026-12-20 (card phone-watchdog-v33-live-verify-deploy, job record docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v33-live-verify-negative.yml)
+  proved watchdog v3.3''s core mechanism does NOT work on the Honor NAA-LX2 (MagicOS 9 / Android 15): `am unfreeze
+  --sticky com.termux` is accepted (sticky=true) but PowerGenius still froze pid_5347 ~18s after KEYCODE_HOME, sshd
+  (same cgroup 0::/uid_10218/pid_5347) froze with it, ssh :8022 dropped. `am unfreeze` variants never thaw an already-frozen
+  process on this build — only TermuxActivity foregrounding does. com.termux is already on the deviceidle whitelist
+  + standby bucket 5; `cmd powergenius` has no shell interface.
+
+
+  Remaining paths to investigate:
+
+  1. TONY-ONLY UI (primary): Honor Settings → Battery → App launch → com.termux → Manage manually (background activity
+  allowed). Verify on-device whether it actually prevents PowerGenius CachedFreezer — HwStartupManager and PowerGenius
+  may be different subsystems; the 30-min immunity test in phone-watchdog is the detector.
+
+  2. Enumerate com.termux exported components via `adb shell dumpsys package com.termux` — is there ANY non-UI exported
+  service/activity that unfrozen-cached-process state (e.g. TermuxJobService, RunCommandService) that could serve
+  as a poke target without focus steal?
+
+  3. Alternative keepalive topologies that never foreground Termux: e.g. a second sshd/listener under a different
+  package+uid not sharing the com.termux cgroup, or moving the watchdog''s liveness dependency off Termux entirely.
+
+  4. If none work: accept v3.2 foreground-poke loop but tune it (FG cadence, or suppress the visible switch by timing
+  pokes to locked-screen windows only).
+
+
+  Done when: either (a) a verified non-UI thaw path exists and is wired into phone-watchdog, or (b) Tony''s app-launch-manual
+  setting is verified to stop freezes, or (c) a documented decision accepts the v3.2 focus-steal trade-off.'
+ref: OPS-2867
+comms:
+- at: 2026-12-20 19:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa, node, phone)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v33-live-verify-deploy'' (doing/running shares focu,
+    node, non, phone, unfreeze, v33)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, background,
+    honor, phone)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-devnest-edge-eval'' (backlog/idle shares honor, interface,
+    phone)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares min, switch)'
+- at: 2026-12-20 19:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba'' (review/done shares honor, node, phone)'
+- at: 2026-12-20 19:45
+  from: devin
+  text: 'candidate exhaustion evidence (dispatch 25691220-192619, live on MagicOS9/Android15): every non-UI path
+    to com.termux is permission-walled for adb shell uid2000 — RunCommandService + both ContentProviders (com.termux.documents,
+    com.termux.files) all require com.termux.permission.RUN_COMMAND; direct cgroup.freeze write = Permission denied
+    (system-owned); com.termux has NO exported static receivers; com.termux.api is a separate pid-cgroup (cannot
+    thaw main proc where sshd lives); cmd powergenius h'
+- at: 2026-12-23 08:57
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-23 08:57
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 08:57
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 08:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-23 08:57
+  from: mn01
+  text: claimed
+- at: 2026-12-23 08:58
+  from: chaba
+  text: started devin-task-20261223-085829-live-verification-2026-12-20-c on mn01 (dispatch executor=devin)
+- at: 2026-12-23 08:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v33-live-verify-deploy] DONE — verdict NEGATIVE, v3.3 NOT
+    deploy; [phone-watchdog-v33-live-verify-deploy] Follow-up while you are still live: stic; [phone-watchdog-foreground-broadcast-experiment]
+    primer injected 8 lesson(s): [p; Honor MagicOS freezes the whole Termux UID cgroup on lock+sleep regardless
+    of FG; The last "maybe" surface (exported TermuxFileReceiverActivity + no-op termux-url; [honor-app-launch-exemption-not-reaching-2322db]
+    primer injec'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-085829-live-verification-2026-12-20-c no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session le (column -> backlog)'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.21 > 1.5)'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.97 > 0.7)'
+- at: 2026-12-23 09:00
+  from: con01
+  text: claimed
+- at: 2026-12-23 09:00
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-23 09:00
+  from: devin
+  text: 'investigation consolidation: done-when (a) already satisfied in production — v3.9/v3.10 routine_thaw=widget-helper
+    (Termux:Widget NoDisplay shortcut, verified invisible OPS-2919) with v3.8 FileReceiver fallback; app-launch-manual
+    reaches mNeverOptimizeApps but mExemptPkgList is a dead end (disabled Google freezer). Phone recovered 08:59
+    +07 after ~10h locked-reboot/FBE dark; adb :5555 still down post-reboot (no persist.adb.tcp.port) — filing gap
+    card. Writing decision record now.'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: started devin-task-20261223-090129-live-verification-2026-12-20-c on con01 (dispatch executor=devin)
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v33-live-verify-deploy] DONE — verdict NEGATIVE, v3.3 NOT
+    deploy; [phone-watchdog-v33-live-verify-deploy] Follow-up while you are still live: stic; [phone-watchdog-foreground-broadcast-experiment]
+    primer injected 8 lesson(s): [p; Honor MagicOS freezes the whole Termux UID cgroup on lock+sleep regardless
+    of FG; The last "maybe" surface (exported TermuxFileReceiverActivity + no-op termux-url; [honor-app-launch-exemption-not-reaching-2322db]
+    primer injec'
+- at: 2026-12-23 09:01
+  from: devin
+  text: 'DONE — done-when (a) satisfied: verified non-UI thaw = Termux:Widget NoDisplay shortcut, live as routine_thaw=widget-helper
+    in phone-watchdog v3.10 on idc03 (v3.8 FileReceiver fallback, TermuxActivity only on sustained ssh fail). App-launch-manual
+    disproven as freezer fix (reaches mNeverOptimizeApps; mExemptPkgList is dead-end Google-freezer config, disabled
+    anyway). Decision record: docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml.
+    Outcome: dispatch-outcome-20'
+- at: 2026-12-23 09:03
+  from: devin
+  text: 'attempt-2 (con01): prior run filed OPS-3120 gap card + comms but committed nothing. Reconstructed evidence
+    from job records; writing decision doc docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml
+    now — done-when (a) satisfied in production via v3.9/v3.10 widget-helper routine_thaw (OPS-2919 verified invisible).'
+- at: 2026-12-23 09:03
+  from: devin
+  text: 'DONE (attempt 2, con01): landed the missing decision record — docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml
+    (commit ecfbc498ace), the exact path OPS-3120 already cites. Verdict: done-when (a) satisfied in production
+    — v3.9/v3.10 routine_thaw=widget-helper (Termux:Widget NoDisplay shortcut → TermuxService APP_SHELL, verified
+    invisible 34/34 OPS-2919 + natural-lock 48/48) is the non-UI keepalive; app-launch-manual disproven (mExemptPkgList
+    never populated); ex'
+- at: 2026-12-23 09:07
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 09:07
+  from: chaba
+  text: pushed dispatch/20261223-085829-live-verification-2026-12-20-c to origin
+- at: 2026-12-23 09:07
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 09:07
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 09:07
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 09:07
+  from: chaba
+  text: auto-merged 082902c6 (dispatch/20261223-085829-live-verification-2026-12-20-c) → origin/master
+- at: 2026-12-23 09:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-085829-live-verification-2026-12-20-c,
+    branch dispatch/20261223-085829-live-verification-2026-12-20-c'
+- at: 2026-12-23 09:13
+  from: con01
+  text: 'finished (ok): exit=0 filed OPS-3120 card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261223-090129-live-verificati'
+- at: 2026-12-23 09:13
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 09:13
+  from: chaba
+  text: 'session-end checkpoint 028f48c3: 1 leftover file(s) committed'
+- at: 2026-12-23 09:13
+  from: chaba
+  text: pushed dispatch/20261223-090129-live-verification-2026-12-20-c to origin
+- at: 2026-12-23 09:13
+  from: chaba
+  text: "auto-merge not done: push rejected after 5 attempt(s) — left for merge-sweep: remote: error: GH013: Repository
+    rule violations found for refs/heads/master.        \nremote: Review all repository rules at https://github.com/tonezzz/chaba/rules?ref=refs%2Fheads%2Fmaster
+    \       \nre — 2 commit(s) not in origin/master: work is STRANDED, not merged — merge-sweep picks up pushed
+    dispatch branches; rescue by hand if it stays"
+- at: 2026-12-23 09:13
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-090129-live-verification-2026-12-20-c,
+    branch dispatch/20261223-090129-live-verification-2026-12-20-c'
+- at: 2026-12-23 09:13
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-23T07:38: 8 host(s) reported, stressed:
+    tony-macbook (column -> backlog)'
+- at: 2026-12-23 09:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-090129-live-verification-2026-12-20-c conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-23 09:14
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261223-090129-live-verification-2026-12-20-c:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-23 09:40
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-23 09:40
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 09:40
+  from: tony
+  text: retry requested
+- at: 2026-12-23 09:41
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:41
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:41
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:45
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-23 09:50
+  from: con01
+  text: claimed
+- at: 2026-12-23 09:52
+  from: chaba
+  text: started devin-task-20261223-095207-live-verification-2026-12-20-c on con01 (dispatch executor=devin)
+- at: 2026-12-23 09:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v33-live-verify-deploy] DONE — verdict NEGATIVE, v3.3 NOT
+    deploy; [phone-watchdog-v33-live-verify-deploy] Follow-up while you are still live: stic; [chaba-phone-find-a-non-foreground-keepal-8426bb]
+    primer injected 8 lesson(s): [; [phone-watchdog-foreground-broadcast-experiment] primer injected 8 lesson(s):
+    [p; Honor MagicOS freezes the whole Termux UID cgroup on lock+sleep regardless of FG; The last "maybe" surface
+    (exported TermuxFileReceiverActivity'
+- at: 2026-12-23 09:53
+  from: devin
+  text: 'attempt 3 (con01): resolving the stranded dispatch/20261223-090129 branch per Tony''s merge-conflict answer
+    — merging its fuller decision record + outcome doc onto current master (which already has the condensed ce509db3
+    version). Producing a union doc, then landing.'
+- at: 2026-12-23 09:54
+  from: devin
+  text: 'DONE (attempt 3, con01): merge-conflict resolved per Tony''s answer — merged stranded dispatch/20261223-090129
+    (2 commits) into this branch; the keepalive-decision yml add/add conflict was union-resolved (stranded fuller
+    structure + master''s parent_cards/deployed_state_verified/commands_used; residual_gaps folded into residual_risks).
+    Both commits now reachable via merge 1af16798e15 + outcome doc ba9a9973f12. Deliverables: dispatch-outcome-20261223-095207-live-verification-2026-12-20-c.md
+    + lande'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'merge-sweep: merged b3b4496a (dispatch/20261223-095207-live-verification-2026-12-20-c from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-095207-live-verification-2026-12-20-c.md)
+    — auto-closed'
+- at: 2026-12-23 09:59
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-find-a-non-foreground-keepal-8426bb on idc03 — merged b3b4496a
+    (dispatch/20261223-095207-live-verification-2026-12-20-c from con01) -> origin/master — verified — auto- — merged
+    b3b4496a (dispatch/20261223-095207-live-verification-2026-12-20-c from con01) -> origin/master — verified —
+    auto-closed [evt-574bc3f8005ba6eb]'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-095207-live-verification-2026-12-20-c already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-095207-live-verification-2026-12-20-c.md)
+    — auto-closed'
+- at: 2026-12-23 09:59
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-find-a-non-foreground-keepal-8426bb on idc03 — dispatch/20261223-095207-live-verification-2026-12-20-c
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261223-095207-live-verification-2026-12-20-c
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-257ca315858921b6]'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-095207-live-verification-2026-12-20-c,
+    branch dispatch/20261223-095207-live-verification-2026-12-20-c on con01'
+- at: 2026-12-23 10:03
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 10:03
+  from: chaba
+  text: pushed dispatch/20261223-095207-live-verification-2026-12-20-c to origin
+- at: 2026-12-23 10:03
+  from: chaba
+  text: dispatch/20261223-095207-live-verification-2026-12-20-c already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797993649
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-23 08:59
+    zero_commit: 2026-12-23 09:13
+    conflict_sig: 028f48c3dc40|docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: con01
+  task_id: 20261223-095207-live-verification-2026-12-20-c
+  verified: true
+claim:
+  since: 2026-12-23 09:50
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261223-090129-live-verification-2026-12-20-c: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml.
+    Merge con01: by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-23 09:14
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-23 queue (already queued)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 09:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-095207-live-verification-2026-12-20-c.md

@@ -1,0 +1,228 @@
+id: lab-fx-intervention-gold-politics
+title: 'Event study: BOT FX-intervention episodes + central-bank gold-buying regime'
+column: done
+updated: 2026-12-22 07:18
+brief: 'Two thesis-relevant untested classes: (1) BOT baht-intervention episodes -> USDTHB dislocation/drift; (2)
+  central-bank gold accumulation regime -> XAU structure. Both feed the live 51BG book''s two legs (THB cost-basis
+  + XAU price).'
+priority: high
+tags:
+- lab,trading,event-study,fx,gold
+spec: 'Tony-approved (chat 2026-12-19). Two related untested event classes from the coverage matrix, both tied to
+  the live gold book:
+
+
+  LEG A — FX INTERVENTION: harvest BOT intervention episodes (BOT publishes FX intervention data; check apigw.bot.or.th
+  + BOT press releases for stated intervention dates/amounts). Event study on USDTHB: CAR-equivalent = forward USDTHB
+  drift post-intervention at 1d/5d/21d vs non-intervention matched windows; also SET index reaction on intervention
+  days (risk-sentiment channel). Honest n likely small (~dozens of episodes in sample) — report n plainly. Pre-2014
+  USDTHB history is thinner — note coverage.
+
+
+  LEG B — GOLD POLITICS: central-bank gold buying regime. WGC quarterly CB demand data (OPS-2670 probed gold.org
+  — public). Build CB-net-demand series; test whether XAU returns/vol differ in strong-CB-demand quarters vs weak
+  (regime-conditioning, not event CAR — quarterly n is tiny so frame as regime split). Cross-check vs our XAU USD/THB
+  legs.
+
+
+  METHOD: same prereg -> era-split -> placebo discipline; reuse research/event_pipeline.py where it fits (fx_intervention
+  is event-shaped; gold_politics is regime-shaped — adapt honestly, don''t force the template).
+
+
+  Book relevance section REQUIRED in report: what each finding implies for the 51BG position''s USDTHB leg and XAU
+  leg respectively — draft advisory text only, no position changes.
+
+
+  Done-when: docs/reports/fx-intervention-gold-politics-<date>.md with both legs'' verdicts + book-relevance section;
+  taxonomy rows updated; coverage regenerated; negative results (no public intervention data etc.) documented as
+  findings.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797679103
+  lane: free_lane
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-201843-tony-approved-chat-2026-12-19-
+  sweep:
+    stale_running: 2026-12-19 20:34
+    close_held: 2026-12-19 20:37
+  verified: true
+comms:
+- at: 2026-12-19 18:17
+  from: chaba
+  text: classified as manual (kw:buy conf 1.00)
+- at: 2026-12-19 18:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:17
+  from: chaba
+  text: classified as manual (kw:buy conf 1.00)
+- at: 2026-12-19 18:17
+  from: devin
+  text: 'routing edited: executor=devin by devin: classifier false-positive: ''gold-buying'' keyword tripped manual
+    lane (buy conf 1.00); research event-study, pin devin executor'
+- at: 2026-12-19 18:17
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 18:18
+  from: devin
+  text: queue skipped — action.lane=manual — Tony's hands, not runner-dispatchable
+- at: 2026-12-19 18:18
+  from: chaba
+  text: action.lane=manual — Tony's hands, not runner-dispatchable
+- at: 2026-12-19 18:18
+  from: devin
+  text: 'routing edited: lane=free_lane by devin: clear classifier-stamped lane=manual (kw false-positive on ''gold-buying'');
+    author-set lane wins over re-classification'
+- at: 2026-12-19 18:18
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.08 > 0.7)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~188s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~145s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~223s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~49s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:17
+  from: idc02
+  text: claimed
+- at: 2026-12-19 20:18
+  from: chaba
+  text: started devin-task-20261219-201843-tony-approved-chat-2026-12-19- on idc02 (dispatch executor=devin)
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    Google News Thai retail-price reports follow a template (ราคาทองวันนี้ <date> เป; set_pit_stocks (chaba-data
+    gold-thb-usd-causality) is NOT split-adjusted — alway; [market-calls-auto-score] primer injected 8 lesson(s):
+    [trading-session-intraday; Dense scheduled event classes (monthly/quarterly/clustered) leave zero clean pla;
+    Event-study "signals" can be 100% price-feed artifacts: the r'
+- at: 2026-12-19 20:19
+  from: devin
+  text: claimed — exploring. Prior OPS-2670 probe found apigw.bot.or.th dead + WGC xlsx auth-gated; checking alternate
+    doors (BOT BTWS_STAT/press, gold.org page/API, IMF mirrors) before falling back to detection-based harvest +
+    regime framing.
+- at: 2026-12-19 20:33
+  from: devin
+  text: 'DONE (d5d423c08c3). LEG A fx_intervention: BOT publishes no intervention dates (apigw dead, WPFXI key-gated)
+    — harvest = DXY-residual detector + 6 press-confirmed windows -> 40 episodes; USDTHB m1p21 -0.66% p=0.047 PROMOTE
+    is detection-selection mean reversion, stated_confirmed n=5 shows no reliable drift -> taxonomy MONITOR. LEG
+    B gold_politics: found gold.org xlsx gated but fsapi.gold.org dashboard API is OPEN (123 countries, quarterly
+    tonnes 2000-2025); reserves-diff proxy misses unreported b'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-201843-tony-approved-chat-2026-12-19- no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 20:35
+  from: chaba
+  text: 'merge-sweep: merged 68d693b1 (dispatch/20261219-201843-tony-approved-chat-2026-12-19- from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-201843-tony-approved-chat-2026-12-19-.md)
+    — held in review (multi-item spec but dispatch-outcome-20261219-201843-tony-approved-chat-2026-12-19-.md has
+    no spec_coverage declaration — coverage unverified: "LEG A — FX INTERVENTION", "LEG B — GOLD POLITICS", "METHOD",
+    "Book relevance section REQUIRED in report", "Done'
+- at: 2026-12-19 20:35
+  from: local
+  text: 'pub milestone: card verified: lab-fx-intervention-gold-politics on idc03 — merged 68d693b1 (dispatch/20261219-201843-tony-approved-chat-2026-12-19-
+    from idc02) -> origin/master — verified — held — merged 68d693b1 (dispatch/20261219-201843-tony-approved-chat-2026-12-19-
+    from idc02) -> origin/master — verified — held in review (multi-item spec but dispatch- [evt-aec98e1ee4d83867]'
+- at: 2026-12-19 20:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-201843-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261219-201843-tony-approved-chat-2026-12-19- on idc02'
+- at: 2026-12-19 20:37
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-20261219-201843-tony-approved-chat-2026-12-19-.md
+    has no spec_coverage declaration — coverage unverified: "LEG A — FX INTERVENTION", "LEG B — GOLD POLITICS",
+    "METHOD", "Book relevance section REQUIRED in report", "Done-when")'
+- at: 2026-12-19 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 20:41
+  from: chaba
+  text: 'session-end checkpoint 22d43011: 1 leftover file(s) committed'
+- at: 2026-12-19 20:41
+  from: chaba
+  text: pushed dispatch/20261219-201843-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-19 20:41
+  from: chaba
+  text: dispatch/20261219-201843-tony-approved-chat-2026-12-19- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 07:18
+  from: devin
+  text: 'verified closeout sweep: outcome doc dispatch-outcome-20261219-201843-tony-approved-chat-2026-12-19-.md
+    is merged and declares all 8 spec items done — both preregistered legs completed, report/taxonomy/coverage artifacts
+    committed, and negative results documented. Closing as research complete.'
+- at: 2026-12-22 07:18
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-201843-tony-approved-chat-2026-12-19- — nothing to
+    verify'
+- at: 2026-12-22 07:18
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 07:18
+  from: chaba
+  text: session western-wall… hidden on idc02
+ref: OPS-2721
+claim:
+  since: 2026-12-19 20:17
+review_kind: verify

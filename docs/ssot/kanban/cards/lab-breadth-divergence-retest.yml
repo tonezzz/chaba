@@ -1,0 +1,154 @@
+id: lab-breadth-divergence-retest
+title: 'Breadth-divergence survivors: episode-level re-test + incremental value vs distance-from-high'
+priority: high
+column: done
+updated: 2026-12-19 21:25
+brief: 'OPS-2703 B2a/B2b survived screening but with an honesty caveat: daily-state p-values are downward-biased
+  by within-episode autocorrelation (episode-level p=0.38/0.068). Re-test at episode level + check whether the signal
+  adds anything over mechanical distance-from-52w-high correlation before any promotion talk.'
+tags:
+- lab,trading,anomaly,breadth,event-study
+spec: 'Tony-approved follow-up (chat 2026-12-19) to docs/reports/breadth-sweep-2026-12-19.md B2 survivors.
+
+
+  CONTEXT: B2a divergence-top (index within 5% of 52w high AND 10d mean net breadth <0) -> fwd-21d excess -0.74%,
+  t=-5.27, p=0.005 daily-state BUT episode-start robustness weak (n=110 episodes: -0.38%, p=0.38). B2b catch-up
+  mirror +0.93%, p=0.0005 daily BUT episodes n=77: +0.53%, p=0.068. Signal days cluster into episodes — the daily
+  placebo pool doesn''t reproduce clustering.
+
+
+  TASKS:
+
+  1. EPISODE-LEVEL re-test: collapse signal days to episode-starts (first day of each cluster, e.g. 21d separation),
+  recompute forward-21d excess vs matched placebo OF EPISODE STARTS. Report n, mean, p, era-split. This is the honest
+  significance test.
+
+  2. INCREMENTAL VALUE: B2a is mechanically correlated with distance-from-high (index near high + breadth poor).
+  Regress/control: does breadth divergence predict fwd returns CONDITIONAL on distance-from-52w-high decile? If
+  the signal is fully explained by the distance variable, verdict downgrades to ''redundant with known factor''.
+
+  3. NON-OVERLAPPING DAYS variant: score only every-21st signal day to kill autocorrelation, compare.
+
+  4. If episode-level survives: test whether divergence-top predicts BAD MONTHS for the 52w-high momentum sim (regime-overlay
+  question the sweep flagged) — cheap add-on, reuse anomaly_survivor_gauntlet.py sim.
+
+
+  Pre-register the episode definition + tests in research/breadth_divergence_retest.yml BEFORE scoring. Report ALL
+  incl NULL — a NULL here correctly closes the thread.
+
+
+  Done-when: docs/reports/breadth-divergence-retest-<date>.md with episode-level verdicts; taxonomy/idea-register
+  updated; explicit PROMOTE-TO-OVERLAY-STUDY / MONITOR / KILL verdict per signal.
+
+
+  Constraints: pandas .venv; reuse breadth_sweep.py machinery + set_breadth_daily.csv; no new data needed.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797685798
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-205941-tony-approved-follow-up-chat-2
+  sweep:
+    stale_running: 2026-12-19 21:19
+  verified: true
+comms:
+- at: 2026-12-19 20:10
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-19 20:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:10
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:10
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:10
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.09 > 0.7)'
+- at: 2026-12-19 20:11
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:14
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 20:58
+  from: idc02
+  text: claimed
+- at: 2026-12-19 20:59
+  from: chaba
+  text: started devin-task-20261219-205941-tony-approved-follow-up-chat-2 on idc02 (dispatch)
+- at: 2026-12-19 20:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): Daily-state event studies on persistent regimes badly overstate significance
+    — a; Sibling dispatches may already cover part of an "unused data asset" card — check; `resample("ME").last().index`
+    yields *calendar* month-end labels, not last tradi; [lab-breadth-factor-sweep] primer injected 8 lesson(s):
+    Dispatch worktrees on co; Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    For serially-correlated signals, episode-first scoring (first'
+- at: 2026-12-19 21:12
+  from: devin
+  text: 'scored: B2a+B2b both KILL at episode level — gap-21 onsets wrong-sign (p=0.64/0.34), all circular-shift
+    placebos NULL (0.18-0.63). B2b anchor p=0.0025 was autocorrelation artifact (circ p=0.18). T2: distance gate
+    irrelevant, nb10 sign carries effect -> new card lab-breadth-momentum-nb10. T4 gated out. report docs/reports/breadth-divergence-retest-2026-12-19.md'
+- at: 2026-12-19 21:16
+  from: devin
+  text: 'DONE — verdicts: B2a KILL, B2b KILL (as specified), T4 gated-out. Both daily-state survivors were autocorrelation
+    artifacts: episode onsets wrong-sign, all circular-shift placebos NULL. Deliverables: docs/reports/breadth-divergence-retest-2026-12-19.md,
+    prereg research/breadth_divergence_retest.yml, script experiments/fdi-sector-impact/research/breadth_divergence_retest.py,
+    idea-register verdict-dead + new set-breadth-momentum-nb10 (OPS-2766 backlog) for the nb10-sign residue. Commits
+    on dispatc'
+- at: 2026-12-19 21:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-205941-tony-approved-follow-up-chat-2 no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 21:20
+  from: chaba
+  text: 'merge-sweep: merged 0b42716b (dispatch/20261219-205941-tony-approved-follow-up-chat-2 from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-205941-tony-approved-follow-up-chat-2.md)
+    — auto-closed'
+- at: 2026-12-19 21:20
+  from: local
+  text: 'pub milestone: card verified: lab-breadth-divergence-retest on idc03 — merged 0b42716b (dispatch/20261219-205941-tony-approved-follow-up-chat-2
+    from idc02) -> origin/master — verified — auto- — merged 0b42716b (dispatch/20261219-205941-tony-approved-follow-up-chat-2
+    from idc02) -> origin/master — verified — auto-closed [evt-2f583d7b2a3ababe]'
+- at: 2026-12-19 21:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-205941-tony-approved-follow-up-chat-2,
+    branch dispatch/20261219-205941-tony-approved-follow-up-chat-2 on idc02'
+- at: 2026-12-19 21:25
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 21:25
+  from: chaba
+  text: pushed dispatch/20261219-205941-tony-approved-follow-up-chat-2 to origin
+- at: 2026-12-19 21:25
+  from: chaba
+  text: dispatch/20261219-205941-tony-approved-follow-up-chat-2 already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-2750
+claim:
+  since: 2026-12-19 20:58
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 21:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-205941-tony-approved-follow-up-chat-2.md

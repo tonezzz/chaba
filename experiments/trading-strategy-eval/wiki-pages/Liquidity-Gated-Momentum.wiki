@@ -1,0 +1,151 @@
+= Liquidity-Gated Momentum God — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: retired 2026-12-14 (card liq-momentum-demote-or-respec, Tony: respec-then-decide)''' — horizon H3 months · asset class thai-equities. Registry id <code>liquidity-gated-momentum</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+At each month-end, keep SET100 stocks whose trailing 252-day median daily turnover ≥ 50M THB, rank survivors by 126-day momentum (mom6) descending, hold top 10 equal weight. 0.15% cost on turnover.
+
+== 2. Edge hypothesis — why it should work ==
+
+Momentum selection may work only after removing names too illiquid to trade honestly; raw momentum otherwise becomes a neglected-small-name proxy.
+
+== 3. When it fails ==
+
+If the momentum factor itself has no positive expectancy after costs, gating liquidity cannot rescue it — which is exactly what the re-spec pass found.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5. Equity curve (SET100 (current constituents)) ==
+
+<graph-mermaid>
+xychart-beta
+    title "Liquidity-Gated Momentum God equity vs benchmark"
+    x-axis [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 1.7
+    line [1.06, 1.25, 0.87, 1.08, 1.11, 1.51, 1.42, 1.19, 1.32, 0.88, 1.16]
+    line [1.22, 1.43, 1.29, 1.32, 1.14, 1.27, 1.27, 1.09, 1.10, 1.00, 1.18]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2016 || +5.5% || +22.3% || 1.06x
+|-
+| 2017 || +17.4% || +14.9% || 1.25x
+|-
+| 2018 || -31.4% || -11.4% || 0.87x
+|-
+| 2019 || +24.0% || +2.0% || 1.08x
+|-
+| 2020 || +3.0% || -14.0% || 1.11x
+|-
+| 2021 || +32.8% || +9.5% || 1.51x
+|-
+| 2022 || -6.7% || -1.1% || 1.42x
+|-
+| 2023 || -17.8% || -14.8% || 1.19x
+|-
+| 2024 || +11.8% || -0.1% || 1.32x
+|-
+| 2025 || -32.1% || -7.3% || 0.88x
+|-
+| 2026 || +31.2% || +16.0% || 1.16x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-50.1%</b> (2016-01-04 → 2026-12-11, 2658 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/ledger_liquidity-gated-momentum_set100_stocks.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 98.5% of trading days (2658-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2016 || +5.5% || +22.3%
+|-
+| 2017 || +17.4% || +14.9%
+|-
+| 2018 || -31.4% || -11.4%
+|-
+| 2019 || +24.0% || +2.0%
+|-
+| 2020 || +3.0% || -14.0%
+|-
+| 2021 || +32.8% || +9.5%
+|-
+| 2022 || -6.7% || -1.1%
+|-
+| 2023 || -17.8% || -14.8%
+|-
+| 2024 || +11.8% || -0.1%
+|-
+| 2025 || -32.1% || -7.3%
+|-
+| 2026 || +31.2% || +16.0%
+|}
+
+== 10. Signal timeline ==
+
+Monthly rebalance basket; SET50 sensitivity lane also scored (+117.7% / Sharpe 0.46 in the slice-1 baseline — universe-sensitive even before retirement).
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+Re-spec pass docs/reports/trading-strategy-eval/respec-liqgate/: ungated mom6 +371.6% equity but Oracle capture -13.4%; floors 10M/20M/50M/100M/200M and relative q25 gate ALL kept negative median capture (-11.6% to -20.7%). The gate was not the cause — mom6 anti-predicts per-position hindsight on this machinery. Ungated mom6's equity curve is the known survivorship-inflated momentum premium (PIT mom6 +28.9%/Sharpe 0.22; stock-mom6 marked dead).
+
+== 13. Oracle comparison ==
+
+Canonical SET100 basket-Oracle: 363 closed episodes — actual median -2.39%, pure-Oracle median +13.05%, pure capture -20.66%, constrained capture 61.27%. Re-spec pass: every gate variant (ungated, 10M/20M/50M/100M/200M floors, q25) kept negative capture (-11.6% to -20.7% median) — the momentum factor itself anti-predicted hindsight on this machinery.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Liquidity floor is a real-world constraint worth testing
+* Full artifact trail retained for provenance
+
+'''Cons'''
+* Negative Oracle capture in every variant
+* Survivorship-inflated universe
+* Momentum factor anti-predicts hindsight on this machinery
+
+== 15. Known failure modes ==
+
+* Momentum premium is a survivorship artifact (confirmed family)
+* Per-position hindsight anti-correlation — selection picks losers
+* Universe sensitivity (SET50 vs SET100 disagree)
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: RETIRED — not because the gate failed but because the underlying factor has negative evidence under the canonical Oracle.'''
+
+Momentum family stays dead on current-constituent data; any revival needs true-PIT universe + a different selection horizon. See [[Reports:Trading-Gods/Stock-Mom6]].
+
+== Sources ==
+
+* <code>docs/reports/trading-strategy-eval/respec-liqgate/respec-scorecards.json</code>
+* <code>docs/reports/trading-strategy-eval/ledger_liquidity-gated-momentum_set100_stocks.csv</code>
+* <code>docs/reports/trading-strategy-eval/wave1-scorecards.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

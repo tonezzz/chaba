@@ -1,0 +1,149 @@
+id: phone-watchdog-immunity-path-inspect
+title: Inspect watchdog immunity path and current mode
+column: done
+updated: 2026-12-21 08:11
+priority: high
+spec: 'Follow-up to OPS-2897. Tony correctly enabled all 3 Honor App-launch toggles, but CachedFreezerManager.mExemptPkgList
+  still lacks com.termux; only doze/battery whitelists changed. v3.6 also has an independent immunity-test path
+  that can enter probe mode when ssh survives a real Asleep+locked window, even if mExemptPkgList never changes.
+
+
+  Read-only verification task; no host mutation, no repo commit/push:
+
+  1. On idc03 inspect ~/.local/state/phone-watchdog.log since the v3.6 restart (2026-12-20 22:51 +07) and report
+  the current/latest mode plus every `immunity test`, `IMMUNE`, `test inconclusive`, `probe-mode`, `exempt:`, `ssh
+  ...` transition line.
+
+  2. Determine whether watchdog is currently mode=probe or guard. If probe, verify ssh and phoneapp reachability
+  and report when it flipped.
+
+  3. If guard, determine from the log whether immunity tests ran overnight and whether they were inconclusive because
+  the phone did not reach Asleep+locked, or aborted because ssh dropped.
+
+  4. Sample current phone state read-only via adb: mWakefulness, mDreamingLockscreen, uid_10218 cgroup.freeze if
+  readily available, plus battery/doze whitelist presence. Do not wake, lock, unlock, start, stop, or foreground
+  anything.
+
+  5. Post a comm beginning exactly `no-op: watchdog immunity-path inspection completed;` with concise evidence so
+  zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797814522
+  runner: con01
+  attempts: 1
+  task_id: 20261221-080121-follow-up-to-ops-2897-tony-cor
+ref: OPS-2898
+comms:
+- at: 2026-12-21 07:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-app-launch-exemption-not-reaching-2322db'' (backlog/queued
+    shares app, cachedfreezermanager, honor, launch, mexemptpkglist, verification)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    mutation, push, survive, transition)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, reach, ssh)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares latest, local, survive)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    independent, verification)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available, mode)'
+- at: 2026-12-21 07:55
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-21 by devin: OPS-2897 verified exemption absent but did not inspect
+    independent immunity-test mode; all paths are existing live identifiers'
+- at: 2026-12-21 08:00
+  from: con01
+  text: claimed
+- at: 2026-12-21 08:03
+  from: chaba
+  text: started devin-task-20261221-080121-follow-up-to-ops-2897-tony-cor on con01 (dispatch executor=devin)
+- at: 2026-12-21 08:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v35-recovery-bypass-livefix-con01] Dispatcher guidance for
+    the l; [phone-node-chaba] dispatch 2026-12-20 ~10:55: phone dark since ~10:24 — tailnet; [phone-watchdog-v34-deploy-verify]
+    URGENT follow-up 2026-12-20 20:35 +07: Tony r; [phone-watchdog-v35-recovery-bypass-livefix-con01] primer injected
+    8 lesson(s): ; tony-macbook runner-agent.service PATH lacks ~/.local/bin → the dispatch_repos u; [lab-database-catalog]
+    primer injected 8 lesson(s): `ssot-hos'
+- at: 2026-12-21 08:03
+  from: devin
+  text: 'no-op: watchdog immunity-path inspection completed; read-only, no host mutation/commits. Since v3.6 restart
+    2026-12-20 22:51+07 (idc03 ~/.local/state/phone-watchdog.log): 4 immunity tests ran — 22:56 inconclusive (asleep=0
+    locked=0, phone awake, retest+10m); 23:09, 02:46, 03:51 all IMMUNE (ssh survived Asleep+locked) -> probe mode
+    each time. Probe self-corrected to guard on transient ssh flaps 02:16:33 (~56s) and 03:20:41 (~56s), and on
+    a real outage 04:37:41->07:44:21 (~3h07m, adb ep dead + ep='
+- at: 2026-12-21 08:03
+  from: devin
+  text: 'inspection complete — read-only, zero commits. Watchdog currently mode=guard (ssh ok, phone awake/unlocked).
+    Immunity path reached probe 3x overnight via real Asleep+locked ssh survival, self-corrected to guard on flaps
+    + one ~3h outage; 4 tests ran (1 inconclusive-awake, 3 IMMUNE, 0 aborted). com.termux still absent from mExemptPkgList
+    (exempt_now rc=1) but IS in deviceidle doze whitelist — sibling card honor-app-launch-exemption-not-reaching-2322db
+    tracks the CachedFreezer gap. Outcome doc: di'
+- at: 2026-12-21 08:04
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261221-080121-follow-up-to-ops-2897-tony-cor — nothing to
+    verify'
+- at: 2026-12-21 08:04
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 08:04
+  from: chaba
+  text: session gentle-gram… hidden on con01
+- at: 2026-12-21 08:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 08:11
+  from: chaba
+  text: 'session-end checkpoint 66ea84bd: 1 leftover file(s) committed'
+- at: 2026-12-21 08:11
+  from: chaba
+  text: pushed dispatch/20261221-080121-follow-up-to-ops-2897-tony-cor to origin
+- at: 2026-12-21 08:11
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-21 08:11
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-21 08:11
+  from: chaba
+  text: auto-merged df1aa95f (dispatch/20261221-080121-follow-up-to-ops-2897-tony-cor) → origin/master
+- at: 2026-12-21 08:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-080121-follow-up-to-ops-2897-tony-cor,
+    branch dispatch/20261221-080121-follow-up-to-ops-2897-tony-cor'
+spec_verified: '2026-12-21'
+claim:
+  since: 2026-12-21 08:00
+  session: 20261221-080121-follow-up-to-ops-2897-tony-cor

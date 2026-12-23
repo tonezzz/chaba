@@ -1,0 +1,102 @@
+title: ada-ocb OpenCode sessions on idc02 get a working playlive MCP
+subtitle: >-
+  Host-local playlive MCP wiring for the ada-ocb opencode-serve lane on
+  idc02 — allowlist wrapper + host PLAYLIVE_HOSTS_FILE override.
+icon: plug
+date: "2026-12-15"
+card: docs/ssot/kanban/cards/give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0.yml
+host: idc02
+lane: ada-ocb (opencode-serve / OpenChamber)
+status: done
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: |
+    ada-ocb OpenCode sessions on idc02 now get a working playlive MCP:
+    the shared allowlist.playlive.json hardcoded a PLAYLIVE_HOSTS_FILE
+    path that does not carry the registry on idc02, so a host override
+    plus an opencode-serve config entry route the 14 allowlisted
+    playlive tools through mcp-allowlist.py on the ada-mcp venv python.
+    Verified end-to-end through the running opencode-serve (14 tools
+    connected, playlive_list_sessions answered).
+
+changes:
+  - >-
+    ansible/playbooks/deploy-mcp-scripts.yml — idc02 `mcp_scripts_matrix`
+    gained `playlive-hosts-loader.py` + `allowlist.playlive.json`;
+    subset comment updated.
+  - >-
+    ansible/files/idc02/mcp-scripts/allowlist.playlive.json — NEW host
+    override. Identical 14-tool allow list to the shared
+    `ansible/files/mcp-scripts/allowlist.playlive.json`, but
+    `env.PLAYLIVE_HOSTS_FILE` points at
+    `/home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/playlive-hosts.yml`
+    (the shared file hardcodes `~/CascadeProjects/chaba-tony-dell/...`,
+    which does not carry the registry on idc02).
+  - >-
+    idc02 `~/.config/opencode-serve/opencode.json` — added `mcp.playlive`
+    (local, enabled, timeout 120000) routed through
+    `mcp-allowlist.py --allowfile allowlist.playlive.json --
+    playlive-hosts-loader.py`, both under the ada-mcp venv python
+    (system python3 lacks the `mcp` package the exec'd
+    `mcp-servers/mcp-playlive/playlive-server.py` needs). Backup:
+    `~/.config/opencode-serve/opencode.json.bak-playlive-20261215`.
+  - >-
+    docs/ssot/infrastructure/ssot.mcp.yml + ssot.tools.yml — playlive
+    notes record the ada-ocb/idc02 wiring (notes-only; deliberately no
+    `opencode:` registry row — see decisions).
+
+decisions:
+  - >-
+    Allowlist wrapper, not bare loader. Matches the declared "both
+    agent lanes route playlive through mcp-allowlist.py" contract
+    (ssot.mcp.yml) and keeps `playlive_self_heal`/`reload_hosts`/
+    `upload`/`stash`/`drop` filtered out. Used the 14-tool
+    `allowlist.playlive.json` set (eval retained — idc02 has no Chrome
+    CDP/logged-in profile, so the SEC-2125 eval concern doesn't apply;
+    the unattended 13-tool variant remains the devin-dispatch shadow).
+  - >-
+    Legacy `~/.config/opencode/opencode.json` playlive entry left
+    disabled. Verified live that OPENCODE_CONFIG is an *additive*
+    config source over the global file and the serve entry wins the
+    `playlive` key (14 tools connected, not the disabled dead-path
+    entry). The disabled entry stays as documented stopgap; removing
+    it is cosmetic.
+  - >-
+    No `opencode:` row in ssot.tools.yml. `gen-tool-surfaces.py`'s
+    `ada-ocb/opencode.mcp.json` artifact models ada-voice's canonical
+    `opencode/opencode.json` (repo-relative commands); a host-absolute
+    idc02 entry there would fail the drift gate. Host-local wiring is
+    covered by the suppressed `mcp-idc02-undeclared-configured`
+    finding.
+
+evidence:
+  - >-
+    Ansible: `--check --diff` clean (exactly the 2 new files), real run
+    `ok=18 changed=2 failed=0` on idc02 only.
+  - >-
+    Direct stdio probe on idc02: initialize + `tools/list` → exactly
+    the 14 allowlisted playlive tools; `tools/call
+    playlive_list_sessions` → `{"ok": true, "sessions": []}`.
+  - >-
+    Consumer proof through the RUNNING serve:
+    `opencode run --server http://100.123.163.11:4096` session called
+    `tools.playlive.playlive_list_sessions` → `{"ok": true,
+    "sessions": []}`; `~/.local/share/opencode/log/opencode.log` shows
+    `mcp connected server=playlive tools=14` (run=6f763979) with no
+    transport error. No service restart needed — config hot-reloads
+    and MCP connects per session.
+  - >-
+    `gen-tool-surfaces.py --check --repo-only` passes for tony_omen
+    and tony_dell (the CI-checked hosts).
+
+rollback:
+  - >-
+    Host config: restore
+    `~/.config/opencode-serve/opencode.json.bak-playlive-20261215`
+    (or delete the `mcp.playlive` key).
+  - >-
+    Deployed files: remove the two names from the idc02 matrix and
+    delete
+    `~/.config/devin/mcp-scripts/{playlive-hosts-loader.py,allowlist.playlive.json}`.

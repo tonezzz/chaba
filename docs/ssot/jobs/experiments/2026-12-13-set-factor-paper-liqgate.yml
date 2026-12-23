@@ -1,0 +1,74 @@
+title: SET factor paper — liquidity-gated OOS ledger (point-in-time turnover floor)
+subtitle: Dispatch 2026-12-13 (card set-factor-paper-liqgate / OPS-2284, parent OPS-2222 / set-trading-strategy)
+icon: chart
+
+context:
+  card: set-factor-paper-liqgate
+  ref: OPS-2284
+  files:
+    - experiments/gold-thb-usd-causality/live/set_factor_paper.py
+    - docs/ssot/infrastructure/ssot.jobs.yml
+    - systemd/generated/tony_dell/set-factor-paper.service
+    - experiments/gold-thb-usd-causality/research/liquidity_premium_test.py
+    - docs/reports/2026-12-13-liquidity-premium-disentangle.md
+    - docs/reports/2026-12-13-set100-momentum-survivorship.md
+
+report:
+  status: done
+  completed_at: "2026-12-13"
+  summary: >-
+    Added --min-turnover THB/day to live/set_factor_paper.py and wired a
+    third daily invocation into the existing set-factor-paper job (no new
+    timer): same mom6/top10/monthly/0.15%-cost rules, gate applied at
+    selection time only. Turnover convention matches
+    research/liquidity_premium_test.py exactly: daily turnover =
+    close*volume (CSV schema is date,open,high,low,close,volume — no
+    turnover column; volume is shares), L = rolling(252,
+    min_periods=126).median() per stock on native trading days, ffilled
+    to the bench calendar — the window ends at the rebalance date
+    (point-in-time, no lookahead); NaN-history names are ineligible.
+    Job now also emits ledger_oos-liqgate_mom6.csv +
+    summary_oos-liqgate_mom6.json under ~/set-eval/paper/ on tony-dell.
+
+    Verified on the live exec checkout (script copied to /tmp, run with
+    the checkout's .venv + data/, outputs to /tmp — live ledgers
+    untouched): ungated insample reproduces +183.28%/sharpe 0.58 exactly;
+    gated insample (>=50M THB/day) = +117.69%/sharpe 0.46/maxdd -39.42%
+    — between ungated and the OPS-2277 static-floor bound (+56.4%), as
+    expected since a PIT gate re-admits names once trailing turnover
+    recovers. OOS gated run correctly reports "no rows >= --from yet"
+    (data ends 2026-12-11; first rows Monday 2026-12-14; first month-end
+    rebalance that is a trading day decides first holdings).
+
+    Current gate state (2026-12-12 data): ALL 51 SET50 names have
+    trailing-12m median turnover >= 76.5M THB/day (min), so the 50M floor
+    does not bind today — top-10 mom6 picks sit at 118M-941M. The gate is
+    forward insurance against liquidity decay, and would matter for the
+    SET100 universe (thin names) if --stocks set100_stocks is ever run.
+
+verification: |
+  Ungated regression: /tmp/set_factor_paper.py --from 2016-01-01 --tag
+  verify-ungated -> +183.28%/0.58/-39.42% = published number exactly.
+  Gated: --min-turnover 50000000 -> +117.69%/0.46/-39.42%, final
+  holdings differ from ungated only where the gate bound.
+  PIT spot-check: KBANK L @2020-02-28 = 1195.5M THB/day, identical to
+  manual trailing-252d median of close*volume on native days.
+  render-jobs.py --host tony_dell regenerated
+  systemd/generated/tony_dell/set-factor-paper.service (new ExecStart
+  third invocation); render-jobs-catalog outputs unchanged (schedule
+  untouched). Live unit on tony-dell still carries the OLD ExecStart —
+  activation needs post-merge unit install.
+
+followups:
+  - >-
+    Post-merge activation on tony-dell: after chaba-repo-sync pulls the
+    merge, run scripts/render-jobs.py --host tony_dell --ids
+    set-factor-paper --install ON tony-dell (or jobs-units-converge
+    playbook). Until then the daily 07:30 job runs ungated only — no
+    failure, just no gated ledger yet.
+  - First gated-ledger evidence lands after the first month-end
+    rebalance that is a trading day (Dec-31-2026 is not one; watch the
+    ledger from Mon 2026-12-14 onward).
+  - If the gate never binds on SET50 (all names >50M), the honest
+    conclusion is the illiquidity edge was historical — the ledger
+    itself is the test.

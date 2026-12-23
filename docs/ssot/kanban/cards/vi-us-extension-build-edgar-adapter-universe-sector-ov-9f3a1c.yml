@@ -1,0 +1,141 @@
+id: vi-us-extension-build-edgar-adapter-universe-sector-ov-9f3a1c
+title: 'VI-US extension build: EDGAR adapter + US universe + sector overrides'
+column: done
+updated: 2026-12-19 04:42
+priority: medium
+tags:
+- vi-quant
+- us-equities
+spec: 'Follow-on to vi-us-extension-design-pilot-scoring-for-761d8c (GO recommendation in docs/reports/vi-us-extension-2026-12-14.md).
+  Scope: (1) vi-edgar.py fundamentals adapter — companyfacts fetch+cache, concept-fallback extraction (pilot CONCEPTS
+  map in scripts/vi-us-edgar-pilot.py is ~80% done), CIK-resolution guard (verify 10-K/10-Q filing entity via submissions
+  API — XOM holdco trap), fp==FY instant filter, filed-date PIT option; (2) US liquidity universe — index constituents
+  + median daily $ volume filter via candle-backtest fetch_bars; (3) sector-aware overrides — Financials: NI-based
+  IV + neutral BS/moat legs; REITs: FFO variant or exclusion; Utilities: accept degraded FCF leg; (4) shares-source
+  fallback for tag-gap filers (Yahoo quoteSummary sharesOutstanding/insider% also closes owner-alignment gap); (5)
+  validation vs run-2/Yahoo overlap (~85 names) BEFORE any gate change. First decide canonical scorer (master v1/v2
+  vs run-2 variant). ADVISORY: no live gate/selection changes; US names stay out of paper book until separate promotion
+  decision. Cost est ~3-4 dispatch units.'
+ref: OPS-2275
+comms:
+- at: 2026-12-14 14:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 01:29
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-19 01:29
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 01:29
+  from: chaba
+  text: '[auto-dispatch] wave 56 (2026-12-19 01:29): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 01:29
+  from: idc03
+  text: claimed
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale) — running the next lane'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: idc03
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'idc03 retry backoff: fail 1/3 — next claim not before 12-19 02:00'
+- at: 2026-12-19 01:30
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 01:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:31
+  from: tony-omen
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-19 01:31
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 02:01'
+- at: 2026-12-19 04:33
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-19 04:34
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 04:34
+  from: chaba
+  text: kk_mac_local not servable on this host — running the next lane
+- at: 2026-12-19 04:34
+  from: chaba
+  text: started devin-task-25691219-043434-follow-on-to-vi-us-extension-d on tony-dell (dispatch executor=kk_mac_local)
+- at: 2026-12-19 04:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ops-kanban-commit-guard] [auto-dispatch] paused after 3 consecutive waves:
+    new ; [vi-paper-shadow-variants-cap-n-6-sector-1da1b5] done: cap6 + cap6+sector shadow; [vi-us-extension-build-edgar-adapter-universe-sector-ov-9f3a1c]
+    finished (failed; [vi-us-extension-build-edgar-adapter-universe-sector-ov-9f3a1c] finished (failed; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer injected 8 lesson(s): i; [vi-us-extension-design-pilot-scoring-for-761d8c] primer inje'
+- at: 2026-12-19 04:35
+  from: devin
+  text: 'no-op: duplicate of vi-us-build-edgar-adapter-universe-secto-3c0d75 (OPS-2425, done+verified 2026-12-14).
+    All 5 scope items already delivered: scripts/vi-us-edgar.py (companyfacts cache, CONCEPTS fallback, CIK guard
+    w/ XOM->34088 override, fp==FY filter, filed-date PIT), scripts/vi-us-universe.py (S&P500+NDX100 + median $vol
+    filter, 518 names), sector overrides in vi-us-score.py (Financials NI-IV+neutral legs, REITs excluded, Utilities
+    degraded FCF), Yahoo quoteSummary shares/insider secondary f'
+- at: 2026-12-19 04:36
+  from: devin
+  text: 'dispatch done: outcome doc committed on dispatch/25691219-043434-follow-on-to-vi-us-extension-d (dispatch-outcome-25691219-043434-follow-on-to-vi-us-extension-d.md).
+    No code changes needed — scope fully covered by merged OPS-2425 work; recommend close as duplicate.'
+- at: 2026-12-19 04:38
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-043434-follow-on-to-vi-us-extension-d no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 04:39
+  from: chaba
+  text: 'merge-sweep: merged 6256c04d (dispatch/25691219-043434-follow-on-to-vi-us-extension-d from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-043434-follow-on-to-vi-us-extension-d.md)
+    — auto-closed'
+- at: 2026-12-19 04:39
+  from: local
+  text: 'pub milestone: card verified: vi-us-extension-build-edgar-adapter-universe-sector-ov-9f3a1c on idc03 —
+    merged 6256c04d (dispatch/25691219-043434-follow-on-to-vi-us-extension-d from tony-dell) -> origin/master —
+    verified — a — merged 6256c04d (dispatch/25691219-043434-follow-on-to-vi-us-extension-d from tony-dell) -> origin/master
+    — verified — auto-closed [evt-4c4a86c5aad7f5b4]'
+- at: 2026-12-19 04:39
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-043434-follow-on-to-vi-us-extension-d,
+    branch dispatch/25691219-043434-follow-on-to-vi-us-extension-d on tony-dell'
+- at: 2026-12-19 04:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 04:42
+  from: chaba
+  text: pushed dispatch/25691219-043434-follow-on-to-vi-us-extension-d to origin
+- at: 2026-12-19 04:42
+  from: chaba
+  text: dispatch/25691219-043434-follow-on-to-vi-us-extension-d already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797629628
+  task_class: summary
+  executor: kk_mac_local
+  repo: chaba
+  attempts: 1
+  last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
+    the slot'
+  runner: tony-dell
+  task_id: 25691219-043434-follow-on-to-vi-us-extension-d
+  sweep:
+    stale_running: 2026-12-19 04:38
+  verified: true
+claim:
+  since: 2026-12-19 04:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 04:39
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-043434-follow-on-to-vi-us-extension-d.md

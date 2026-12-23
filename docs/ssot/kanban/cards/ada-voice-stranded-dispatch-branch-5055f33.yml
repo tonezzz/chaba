@@ -1,0 +1,164 @@
+id: ada-voice-stranded-dispatch-branch-5055f33
+title: ada-voice dispatch branch 5055f33 stranded — card closed before merge-sweep merged it
+column: done
+updated: 2026-12-21 21:44
+priority: medium
+tags:
+- ada-voice
+- merge-sweep
+- stranded
+spec: 'Origin branch ada-voice dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr @ 5055f33 (ocb-eval mddb-wedge
+  resilience: _post_with_retry + _infra_error degraded verdict, card ada-ocb-eval-flake-ssot-cases-fail-while-b7b456)
+  is still unmerged ~27h after its card auto-closed done+verified. merge-sweep sweep_stranded_branches only maps
+  origin dispatch/* refs to cards in doing/review — the card is terminal so the branch is an orphan and will never
+  auto-merge. Work: merge 5055f33 into ada-voice main (it is verified, 14 tests + dry-run evidence in its outcome
+  doc dispatch-outcome-20261219-131111-*.md), or extend sweep_stranded_branches to also reconcile branches whose
+  card is done+verified with an unmerged head. Until merged, idc02 ocb-eval lacks the degraded-not-fail layer that
+  would have absorbed this card''s board-api timeout flake differently.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797731785
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261220-091548-origin-branch-ada-voice-dispat
+  result: 'exit=0 e/devin-dispatch/tasks/20261220-091548-origin-branch-ada-voice-dispat/transcript.json | devin-task-20261220-091548-origin-branch-ada-voice-dispat.service:
+    Consumed 1min 26.404s CPU time over 6min 42.208s wall clock time, 550.2M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-20 09:34
+    spec_cov_carded: ada-voice-stranded-dispatch-branch-5055f33-spec-gap
+comms:
+- at: 2026-12-20 08:56
+  from: chaba
+  text: classified as devin (fallback conf 0.41)
+- at: 2026-12-20 08:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    resilience)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares 20261219,
+    branch, origin, stranded)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ocb-eval-boardapi-timeout-flake'' (doing/running shares flake,
+    timeout)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-wedge-alert'' (review/idle shares degraded, wedge)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares merged, stranded)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jev-promotion-gate-dryrun'' (backlog/queued shares dry)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, extend)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-20 08:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:15
+  from: mn01
+  text: claimed
+- at: 2026-12-20 09:15
+  from: chaba
+  text: started devin-task-20261220-091548-origin-branch-ada-voice-dispat on mn01 (dispatch)
+- at: 2026-12-20 09:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-board-janitor] diagnosed via idc03-uncarded-failed-units:
+    mer; Attempt 3 of a card can still be dispatched after merge-sweep already auto-close; [lab-corporate-political-events]
+    auto-merge not done: merge: commit after confli; [lab-set-52w-high-paper] auto-merge not done: merge: commit
+    after conflict resol; [nesttools-gmail-gdrive-door-for-non-ada-bb4c2c] auto-merge not done: merge: com; [netdata-mail-digest-lane]
+    auto-merge not done: merge: commit'
+- at: 2026-12-20 09:22
+  from: devin
+  text: 'DONE — chose the extend-sweep_stranded_branches option. done+verified dispatch cards now ride the origin
+    dispatch/* reconcile through a merge-only lane (_merge_verified_strand): merge_strict directly, no re-gate,
+    no workflow writes on closed cards, deduped comms for conflicts. action.repo pin skipped (nested-repo strands).
+    Verified end-to-end on live board data: 5055f33 maps to ada-ocb-eval-flake card; first post-deploy sweep lands
+    it on ada-voice main automatically. 4 new tests, 89/89 pass. Com'
+- at: 2026-12-20 09:26
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261220-091548-origin-branch-ada-voice-dispat/transcript.json
+    | devin-task-20261220-09154'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 09:26
+  from: chaba
+  text: pushed dispatch/20261220-091548-origin-branch-ada-voice-dispat to origin
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: auto-merged a20fe689 (dispatch/20261220-091548-origin-branch-ada-voice-dispat) → origin/master
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-091548-origin-branch-ada-voice-dispat,
+    branch dispatch/20261220-091548-origin-branch-ada-voice-dispat'
+- at: 2026-12-20 09:34
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261220-091548-origin-branch-ada-voice-dispat.md
+    declares not-done/partial: "merge 5055f33 into ada-voice main")'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-stranded-dispatch-branch-5055f33-spec-gap
+    (1 item(s): merge 5055f33 into ada-voice main)'
+- at: 2026-12-21 21:44
+  from: devin
+  text: 'verified closeout sweep: terminal remainder ada-voice-stranded-dispatch-branch-5055f33-spec-gap is done/verified;
+    remainder dispatch b4ef4387 auto-merged to origin/master; stranded branch merge remainder completed. Closing
+    this card because the spec-gap chain has no remaining actionable item.'
+- at: 2026-12-21 21:44
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261220-091548-origin-branch-ada-voice-dispat — nothing to
+    verify'
+- at: 2026-12-21 21:44
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 21:44
+  from: chaba
+  text: session confirmed-ja… hidden on mn01
+ref: ADA-2830
+claim:
+  since: 2026-12-20 09:15
+review_kind: verify

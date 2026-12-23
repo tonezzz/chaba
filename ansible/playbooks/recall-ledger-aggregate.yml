@@ -1,0 +1,72 @@
+---
+# recall-ledger-aggregate.yml -- fleet-wide recall-ledger aggregation.
+#
+# Every session_capture host writes its own recall ledger
+# (~/.local/share/chaba/recall/recall-events.jsonl: inject/query/cite
+# events from render-memory.py and capture-event.py mirrors). This
+# playbook FETCHES those ledgers read-only into an inbox on the
+# controller and rolls them up into fleet metrics with
+# scripts/chaba/recall-fleet-rollup.py (dedup by event_id, per-host +
+# fleet-wide citation rates).
+#
+# Writes only on the controller: ~/.local/share/chaba/recall/fleet/*.
+# Remote hosts are read-only (stat + fetch).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/recall-ledger-aggregate.yml
+#   ansible-playbook playbooks/recall-ledger-aggregate.yml --limit idc03
+#   ansible-playbook playbooks/recall-ledger-aggregate.yml -e recall_days=30
+
+- name: Fetch recall ledgers (read-only on hosts)
+  hosts: session_capture
+  gather_facts: true
+  gather_subset: ["!all", "min"]
+  become: false
+  vars:
+    recall_fleet_dir: "{{ lookup('env', 'HOME') }}/.local/share/chaba/recall/fleet"
+    recall_ledger: "{{ ansible_env.HOME }}/.local/share/chaba/recall/recall-events.jsonl"
+
+  tasks:
+    - name: Stat the recall ledger
+      ansible.builtin.stat:
+        path: "{{ recall_ledger }}"
+      register: recall_stat
+
+    - name: Ensure the controller inbox exists
+      ansible.builtin.file:
+        path: "{{ recall_fleet_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+
+    - name: Fetch the ledger
+      ansible.builtin.fetch:
+        src: "{{ recall_ledger }}"
+        dest: "{{ recall_fleet_dir }}/{{ inventory_hostname }}.jsonl"
+        flat: true
+      when: recall_stat.stat.exists
+
+- name: Roll the fleet metrics up (controller)
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    recall_repo: "{{ playbook_dir }}/../.."
+    recall_fleet_dir: "{{ lookup('env', 'HOME') }}/.local/share/chaba/recall/fleet"
+    recall_days: ""
+
+  tasks:
+    - name: Merge ledgers and write fleet metrics
+      ansible.builtin.command:
+        cmd: >-
+          /usr/bin/python3 {{ recall_repo }}/scripts/chaba/recall-fleet-rollup.py
+          --inbox {{ recall_fleet_dir }}
+          --out {{ recall_fleet_dir }}/fleet-metrics.md
+          --json-out {{ recall_fleet_dir }}/fleet-metrics.json
+          {{ ('--days ' ~ recall_days) if recall_days else '' }}
+      register: recall_rollup
+      changed_when: false
+
+    - name: Show the fleet metrics
+      ansible.builtin.debug:
+        msg: "{{ recall_rollup.stdout_lines | default([]) }}"

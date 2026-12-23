@@ -1,0 +1,722 @@
+id: review-heap-tranche-2-machine-alert-producers-spec-gap
+title: 'review-heap-tranche-2-machine-alert-producers: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-23 13:52
+brief: 'Auto-carded by merge-sweep: dispatch 25691220-093908-context-verified-2026-12-20-re covered only part of
+  review-heap-tranche-2-machine-alert-producers''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of review-heap-tranche-2-machine-alert-producers — spec_coverage gap declared by dispatch 25691220-093908-context-verified-2026-12-20-re
+  (outcome doc dispatch-outcome-25691220-093908-context-verified-2026-12-20-re.md).
+
+  Parent card: docs/ssot/kanban/cards/review-heap-tranche-2-machine-alert-producers.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - review column contains only cards needing human judgment
+
+
+  --- parent spec (context) ---
+
+  Context (verified 2026-12-20): review column = 130 cards; job-health cluster (26) now self-closes via job_green/auto_done_when
+  and digests batch into converge-digest-fleet, but these producers still file plain review cards that never close
+  themselves: (1) cms-auto-*-digest / cms-auto-*-error (~35 cards, CMS automation staleness watcher — many currently
+  stale because mddb-cms :11027 is wedged; they need a recovery check, e.g. auto_done_when on the automation''s
+  next successful run or a ''staleness resolved'' producer close), (2) timer-alert-<host>-<timer> (timer-sentinel
+  failure cards — candidates for auto_done_when on the timer''s next green run envelope via job_green:<timer-job>@<host>
+  where the timer is a declared ssot.jobs.yml job), (3) runner-auto-<host> bootstrap-check failures (6 hosts — need
+  per-check auto-clear or a dedicated runner-health lane), (4) watchdog alert cards board-api-wedge-alert, mddb-cms-wedge-alert,
+  openchamber-wedge-alert, backup-auto-freshness, config-drift-audit, ops-kanban-commit-guard, ops-local-conflict-guard
+  (alert LOG cards — consider auto_done_when on the watchdog''s recovery signal or batching into one ops-alerts
+  digest card). Pattern to reuse: autonomy:t2 + auto_done_when bounded check exprs (job_green:<job>@<host>[:N] now
+  exists in kanban-act; add new check kinds only if a producer''s recovery signal isn''t expressible). DONE WHEN:
+  each named producer either stamps a working auto_done_when (or equivalent producer-side close) or its cards route
+  to a dedicated non-review lane; review column contains only cards needing human judgment.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798002208
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261223-120313-remainder-of-review-heap-tranc.service: Failed with result ''exit-code''.
+    | devin-task-20261223-120313-remainder-of-review-heap-tranc.service: Consumed 3.547s CPU time over 3.717s wall
+    clock time, 215.6M memory peak.'
+  sweep:
+    stale_running: 2026-12-22 20:29
+    zero_commit: 2026-12-23 07:00
+    zero_commit_streak: 2
+  result: 'exit=1 evin-task-20261223-120313-remainder-of-review-heap-tranc.service: Failed with result ''exit-code''.
+    | devin-task-20261223-120313-remainder-of-review-heap-tranc.service: Consumed 3.547s CPU time over 3.717s wall
+    clock time, 215.6M memory peak.'
+comms:
+- at: 2026-12-20 10:06
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-20 10:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (backlog/queued shares
+    11027, act, autonomy, stamp, wedge, wedged)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''review-heap-tranche-2-machine-alert-producers'' (review/done shares
+    bootstrap, conflict, heap, machine, openchamber, producer)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-review-heap-auto-triage'' (review/done shares heap, machine,
+    producer, self, themselve)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, side)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jev-promotion-gate-dryrun'' (backlog/queued shares judgment)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares many)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: auto-carded from review-heap-tranche-2-machine-alert-producers's spec_coverage gap — dispatch 25691220-093908-context-verified-2026-12-20-re
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691220-093908-context-verified-2026-12-20-re.md)
+    carry the context
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 10:07
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 10:07
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 10:09
+  from: chaba
+  text: started devin-task-20261220-100857-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 10:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-20 10:09
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-100857-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 10:09
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-20 10:39'
+- at: 2026-12-20 10:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.95 > 0.7)'
+- at: 2026-12-20 10:11
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 10:40
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 10:41
+  from: chaba
+  text: started devin-task-20261220-104124-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 10:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-20 10:41
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-104124-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-20 10:42
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-20 11:42'
+- at: 2026-12-20 13:43
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-20 13:44
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-20 14:23
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 14:24
+  from: chaba
+  text: started devin-task-20261220-142418-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 14:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-20 14:24
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-142418-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 14:25
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-20 14:25
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-20 16:07
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 16:07
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 16:07
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 16:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.13 > 0.7)'
+- at: 2026-12-20 16:11
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 17:25
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-20 17:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 17:26
+  from: chaba
+  text: started devin-task-20261220-172619-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 17:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-20 17:26
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-172619-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-20 17:27
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-20 17:57'
+- at: 2026-12-20 20:27
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-20 20:27
+  from: local
+  text: 'pub alert: card fail: review-heap-tranche-2-machine-alert-producers-spec-gap on idc03 — retry-cap auto
+    re-arms exhausted (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-960ea5e49a2b3531]'
+- at: 2026-12-22 16:38
+  from: tony
+  text: retry requested
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 16:39
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:39
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 16:40
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 16:49
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 16:51
+  from: chaba
+  text: started devin-task-20261222-165102-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 16:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 16:53
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-165102-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 16:55
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 17:25'
+- at: 2026-12-22 16:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-22 17:01
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 17:05
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 3.52 > 1.6)'
+- at: 2026-12-22 17:10
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-22 17:15
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.59 > 1.2)'
+- at: 2026-12-22 17:20
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.76 > 1.5)'
+- at: 2026-12-22 17:53
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 17:55
+  from: chaba
+  text: started devin-task-20261222-175509-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 17:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 17:56
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-175509-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-22 17:56
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-22 18:56'
+- at: 2026-12-22 18:50
+  from: tony
+  text: retry requested
+- at: 2026-12-22 18:52
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 18:53
+  from: chaba
+  text: started devin-task-20261222-185335-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 18:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 18:53
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-185335-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 18:53
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 19:23'
+- at: 2026-12-22 19:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 19:39
+  from: chaba
+  text: started devin-task-20261222-193946-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 19:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 19:40
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-193946-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-22 19:40
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-22 20:40'
+- at: 2026-12-22 19:44
+  from: tony
+  text: retry requested
+- at: 2026-12-22 19:47
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 19:48
+  from: chaba
+  text: started devin-task-20261222-194838-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 19:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 19:49
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-194838-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 19:49
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 20:19'
+- at: 2026-12-22 20:23
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 20:24
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 20:27
+  from: chaba
+  text: started devin-task-20261222-202701-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 20:27
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-202701-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-22 21:27'
+- at: 2026-12-22 20:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-202701-remainder-of-review-heap-tranc no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 20:29
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — branch head == base tip — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when;
+    likely provider/session error, needs investigation; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
+    con01, tony-dell'
+- at: 2026-12-22 23:30
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-22 23:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-22 23:30
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 23:30
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 23:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 23:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-22 23:31
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 23:32
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 23:33
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 23:35
+  from: chaba
+  text: started devin-task-20261222-233503-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 23:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-22 23:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-233503-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 23:35
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-22 23:35
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 23:36
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.15 > 0.7)'
+- at: 2026-12-23 00:02
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.10 > 1.6)'
+- at: 2026-12-23 00:09
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-23 00:22
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-23 01:36
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 01:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~119m left)'
+- at: 2026-12-23 01:53
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc03 expires=2026-12-22T19:22:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 01:54
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=idc03 expires=2026-12-22T19:22:34Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 03:49
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-23 03:49
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 03:50
+  from: chaba
+  text: started devin-task-20261223-035027-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 03:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s):
+    [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping job_green be; timer-alert
+    cards for ada-ocb-eval re-queue a stale runner-ag'
+- at: 2026-12-23 03:50
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-035027-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-23 03:50
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 04:20'
+- at: 2026-12-23 06:33
+  from: tony
+  text: retry requested
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.71 > 0.7)'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 06:35
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-23 06:55
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 06:57
+  from: chaba
+  text: started devin-task-20261223-065714-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 06:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [board-api-wedge-watchdog-v2] primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping
+    job_green be; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert
+    cards re-queue stale specs even after merge-sweep'
+- at: 2026-12-23 06:57
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-065714-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 06:57
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 07:27'
+- at: 2026-12-23 07:00
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
+    con01, tony-dell'
+- at: 2026-12-23 08:47
+  from: tony
+  text: retry requested
+- at: 2026-12-23 08:48
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 08:52
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-23 08:59
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 09:00
+  from: chaba
+  text: started devin-task-20261223-090043-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 09:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [board-api-wedge-watchdog-v2] primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping
+    job_green be; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert
+    cards re-queue stale specs even after merge-sweep'
+- at: 2026-12-23 09:00
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-090043-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 09:00
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 09:30'
+- at: 2026-12-23 09:21
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:26
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 09:31
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 09:33
+  from: chaba
+  text: started devin-task-20261223-093316-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 09:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [board-api-wedge-watchdog-v2] primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping
+    job_green be; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert
+    cards re-queue stale specs even after merge-sweep'
+- at: 2026-12-23 09:34
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-093316-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-23 09:34
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-23 10:34'
+- at: 2026-12-23 09:41
+  from: tony
+  text: retry requested
+- at: 2026-12-23 10:07
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.64 > 1.6)'
+- at: 2026-12-23 12:01
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 12:03
+  from: chaba
+  text: started devin-task-20261223-120313-remainder-of-review-heap-tranc on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 12:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [review-heap-tranche-2-machine-alert-producers] primer injected 8 lesson(s):
+    "ka; [board-api-wedge-watchdog-v2] primer injected 8 lesson(s): ssot.jobs.yml `name:`; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; "kanban-act fails closed on unknown auto_done_when kinds — stamping
+    job_green be; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert
+    cards re-queue stale specs even after merge-sweep'
+- at: 2026-12-23 12:03
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-120313-remainder-of-review-heap-tranc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 12:03
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 12:33'
+- at: 2026-12-23 12:19
+  from: chaba
+  text: restarted zombie claim as devin-task-20261223-121845-remainder-of-review-heap-tranc on tony-omen — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-23 12:19
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-23 13:19'
+- at: 2026-12-23 12:35
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 12:35
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 12:35
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:35
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 12:35
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 12:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.19 > 0.7)'
+- at: 2026-12-23 12:36
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-23 13:00
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-23 13:52
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+ref: OPS-2845
+claim:
+  since: 2026-12-23 12:01

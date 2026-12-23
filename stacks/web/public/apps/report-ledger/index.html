@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Ledger · Data Assets</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8;
+            --open: #f59e0b; --produced: #38bdf8; --delivered: #34d399;
+            --stale: #f87171; --ok: #34d399; --warn: #fbbf24; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: var(--bg);
+           color: var(--text); margin: 0; padding: 1rem; }
+    h1 { margin: 0 0 .25rem; font-size: 1.3rem; }
+    .muted { color: var(--muted); font-size: .85rem; }
+    .tiles { display: flex; gap: .75rem; flex-wrap: wrap; margin: .9rem 0; }
+    .tile { background: var(--card); border-radius: .75rem; padding: .8rem 1.1rem;
+            min-width: 9rem; }
+    .tile .n { font-size: 1.6rem; font-weight: 700; }
+    .tile .l { font-size: .75rem; color: var(--muted); text-transform: uppercase;
+               letter-spacing: .04em; }
+    .tile.open .n { color: var(--open); }
+    .tile.produced .n { color: var(--produced); }
+    .tile.delivered .n { color: var(--delivered); }
+    .tile.stale .n { color: var(--stale); }
+    table { width: 100%; border-collapse: collapse; background: var(--card);
+            border-radius: .75rem; overflow: hidden; font-size: .85rem; }
+    th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid #334155;
+             vertical-align: top; }
+    th { color: var(--muted); font-size: .72rem; text-transform: uppercase;
+         letter-spacing: .04em; }
+    tr:last-child td { border-bottom: none; }
+    .pill { display: inline-block; padding: .1rem .55rem; border-radius: 1rem;
+            font-size: .72rem; font-weight: 600; white-space: nowrap; }
+    .pill.open { background: #78350f; color: var(--open); }
+    .pill.produced { background: #0c4a6e; color: var(--produced); }
+    .pill.delivered { background: #064e3b; color: var(--delivered); }
+    .pill.ok { background: #064e3b; color: var(--ok); }
+    .pill.stale, .pill.missing, .pill.unreachable { background: #7f1d1d; color: var(--stale); }
+    .pill.untracked, .pill.declared, .pill.unprobed { background: #78350f; color: var(--warn); }
+    .ask { max-width: 34rem; }
+    .mono { font-family: ui-monospace, monospace; font-size: .78rem;
+            color: var(--muted); word-break: break-all; }
+    a { color: #60a5fa; }
+    .err { background: #7f1d1d; padding: .8rem 1rem; border-radius: .75rem; }
+    .bar { display: flex; gap: .6rem; align-items: center; margin: .6rem 0; }
+    .bar a.btn { background: var(--card); border: 1px solid #334155;
+                 border-radius: .5rem; padding: .3rem .8rem; font-size: .8rem;
+                 color: var(--text); text-decoration: none; }
+    .bar a.btn:hover { border-color: #60a5fa; }
+    .tabs { display: flex; gap: .4rem; margin: .8rem 0 .2rem; }
+    .tab { background: var(--card); border: 1px solid #334155; border-radius: .5rem;
+           padding: .35rem .9rem; font-size: .8rem; color: var(--muted);
+           cursor: pointer; }
+    .tab.active { color: var(--text); border-color: #60a5fa; }
+    .tab:hover { border-color: #60a5fa; }
+    .hidden { display: none; }
+    .qbar { display: flex; gap: .5rem; margin: .6rem 0; }
+    .qbar input, .qbar select { background: var(--card); border: 1px solid #334155;
+           border-radius: .5rem; padding: .3rem .6rem; color: var(--text);
+           font-size: .8rem; }
+    .qbar input { flex: 1; max-width: 26rem; }
+  </style>
+</head>
+<body>
+  <h1>Report Ledger · Data Assets</h1>
+  <div class="muted" id="gen">loading…</div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="reports">Report requests</button>
+    <button class="tab" data-tab="assets">Data assets</button>
+  </div>
+
+  <div id="pane-reports">
+    <div class="tiles">
+      <div class="tile open"><div class="n" id="t-open">–</div><div class="l">open</div></div>
+      <div class="tile produced"><div class="n" id="t-prod">–</div><div class="l">produced · awaiting delivery</div></div>
+      <div class="tile delivered"><div class="n" id="t-done">–</div><div class="l">delivered</div></div>
+      <div class="tile"><div class="n" id="t-oldest">–</div><div class="l">oldest open age (days)</div></div>
+    </div>
+
+    <div class="bar">
+      <a class="btn" href="/apps/board-api/report-ledger">raw JSON</a>
+      <a class="btn" href="https://idc03.taila0626a.ts.net:10000/report-ledger">board-api</a>
+      <span class="muted">sorted by age · produced+open first</span>
+    </div>
+
+    <table>
+      <thead><tr>
+        <th>status</th><th>request</th><th>age</th><th>artifact</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="4" class="muted">loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div id="pane-assets" class="hidden">
+    <div class="tiles">
+      <div class="tile"><div class="n" id="a-total">–</div><div class="l">stores</div></div>
+      <div class="tile stale"><div class="n" id="a-stale">–</div><div class="l">stale</div></div>
+      <div class="tile"><div class="n" id="a-missing">–</div><div class="l">missing</div></div>
+      <div class="tile"><div class="n" id="a-untracked">–</div><div class="l">freshness untracked</div></div>
+    </div>
+
+    <div class="bar">
+      <a class="btn" href="/apps/board-api/data-assets">raw JSON</a>
+      <a class="btn" href="https://idc03.taila0626a.ts.net:10000/data-assets">board-api</a>
+      <span class="muted" id="a-gen"></span>
+    </div>
+
+    <div class="qbar">
+      <input id="aq" placeholder="where is X — search id/path/schema/consumers…" />
+      <select id="akind"><option value="">all kinds</option>
+        <option>file</option><option>dir</option><option>db</option>
+        <option>api</option><option>feed</option></select>
+      <select id="ahost"><option value="">all hosts</option></select>
+      <select id="astatus"><option value="">all statuses</option>
+        <option>ok</option><option>stale</option><option>missing</option>
+        <option>untracked</option><option>unreachable</option>
+        <option>declared</option></select>
+    </div>
+
+    <table>
+      <thead><tr>
+        <th>store</th><th>host · path</th><th>updates</th>
+        <th>last write</th><th>status</th>
+      </tr></thead>
+      <tbody id="arows"><tr><td colspan="5" class="muted">loading…</td></tr></tbody>
+    </table>
+  </div>
+
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------- tab switching ----------
+let assetsLoaded = false, assetsData = null;
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
+  document.getElementById("pane-reports").classList.toggle("hidden", b.dataset.tab !== "reports");
+  document.getElementById("pane-assets").classList.toggle("hidden", b.dataset.tab !== "assets");
+  if (b.dataset.tab === "assets" && !assetsLoaded) { assetsLoaded = true; loadAssets(); }
+}));
+
+// ---------- report ledger ----------
+fetch("/apps/board-api/report-ledger?limit=300").then(r => {
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}).then(d => {
+  const sum = d.summary || {};
+  const by = sum.by_status || {};
+  document.getElementById("gen").textContent =
+    "generated " + (d.generated_at || "?") + " · " + (d.count ?? "?") + " requests";
+  document.getElementById("t-open").textContent = by.open ?? 0;
+  document.getElementById("t-prod").textContent = by.produced ?? 0;
+  document.getElementById("t-done").textContent = by.delivered ?? 0;
+
+  const reqs = d.requests || [];
+  const actionable = reqs.filter(r => r.status !== "delivered");
+  const oldest = actionable.reduce((m, r) =>
+    Math.max(m, r.age_days ?? 0), 0);
+  document.getElementById("t-oldest").textContent = oldest;
+
+  actionable.sort((a, b) => (b.age_days ?? 0) - (a.age_days ?? 0));
+  const tb = document.getElementById("rows");
+  tb.innerHTML = "";
+  for (const r of actionable.slice(0, 200)) {
+    const tr = document.createElement("tr");
+    const ask = esc((r.ask || r.request_id || "").slice(0, 140));
+    const art = r.artifact_link
+      ? `<span class="mono">${esc(r.artifact_link)}</span>` : "–";
+    tr.innerHTML =
+      `<td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td>` +
+      `<td class="ask">${ask}<br><span class="mono">${esc(r.request_id)}</span></td>` +
+      `<td>${r.age_days ?? "–"}d</td><td>${art}</td>`;
+    tb.appendChild(tr);
+  }
+  if (!actionable.length)
+    tb.innerHTML = `<tr><td colspan="4" class="muted">nothing awaiting — all delivered</td></tr>`;
+}).catch(e => {
+  document.getElementById("gen").innerHTML =
+    `<span class="err">failed to load ledger: ${esc(e.message)}</span>`;
+  document.getElementById("rows").innerHTML =
+    `<tr><td colspan="4" class="muted">unavailable</td></tr>`;
+});
+
+// ---------- data assets ----------
+function loadAssets() {
+  fetch("/apps/board-api/data-assets?limit=500").then(r => {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(d => {
+    assetsData = d;
+    const bs = (d.summary || {}).by_status || {};
+    document.getElementById("a-total").textContent = (d.summary || {}).stores ?? d.count ?? "?";
+    document.getElementById("a-stale").textContent = (d.summary || {}).stale ?? 0;
+    document.getElementById("a-missing").textContent = bs.missing ?? 0;
+    document.getElementById("a-untracked").textContent =
+      (d.summary || {}).untracked_freshness ?? bs.untracked ?? 0;
+    document.getElementById("a-gen").textContent =
+      "generated " + (d.generated_at || "?") + " · regenerate: scripts/data-asset-catalog.py";
+    const hosts = [...new Set((d.stores || []).map(s => s.host))].sort();
+    const hs = document.getElementById("ahost");
+    for (const h of hosts) {
+      const o = document.createElement("option"); o.value = h; o.textContent = h; hs.appendChild(o);
+    }
+    renderAssets();
+  }).catch(e => {
+    document.getElementById("arows").innerHTML =
+      `<tr><td colspan="5" class="err">failed to load catalog: ${esc(e.message)}</td></tr>`;
+  });
+}
+
+function renderAssets() {
+  if (!assetsData) return;
+  const q = document.getElementById("aq").value.trim().toLowerCase();
+  const kind = document.getElementById("akind").value;
+  const host = document.getElementById("ahost").value;
+  const status = document.getElementById("astatus").value;
+  let rows = (assetsData.stores || []).filter(s => {
+    if (kind && s.kind !== kind) return false;
+    if (host && s.host !== host) return false;
+    if (status && s.status !== status) return false;
+    if (q) {
+      const blob = [s.id, s.path, s.endpoint, s.schema_hint, s.notes,
+                    ...(s.consumers || [])].join(" ").toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  });
+  // stale + missing first, then oldest last_write
+  rows.sort((a, b) => {
+    const ra = (a.stale || a.status === "missing" || a.status === "unreachable") ? 0 : 1;
+    const rb = (b.stale || b.status === "missing" || b.status === "unreachable") ? 0 : 1;
+    if (ra !== rb) return ra - rb;
+    return (b.last_write?.age_hours ?? 1e9) - (a.last_write?.age_hours ?? 1e9);
+  });
+  const tb = document.getElementById("arows");
+  tb.innerHTML = "";
+  for (const s of rows.slice(0, 300)) {
+    const tr = document.createElement("tr");
+    const upd = s.update || {};
+    const cadence = upd.cadence ? esc(upd.cadence) :
+      (upd.jobs || []).length ? esc((upd.jobs || []).join(", ")) : "–";
+    const age = s.last_write?.age_hours != null
+      ? (s.last_write.age_hours < 1
+          ? Math.round(s.last_write.age_hours * 60) + "m"
+          : s.last_write.age_hours < 48
+            ? s.last_write.age_hours.toFixed(1) + "h"
+            : Math.round(s.last_write.age_hours / 24) + "d")
+      : "–";
+    const where = [s.host, s.path || s.endpoint].filter(Boolean).join(" · ");
+    tr.innerHTML =
+      `<td><b>${esc(s.id)}</b><br><span class="mono">${esc((s.schema_hint || "").slice(0, 90))}</span></td>` +
+      `<td class="mono">${esc(where).slice(0, 160)}</td>` +
+      `<td class="mono">${cadence}</td>` +
+      `<td>${age}<br><span class="mono">${esc(s.last_write?.at || "")}</span></td>` +
+      `<td><span class="pill ${esc(s.status)}">${esc(s.status)}</span></td>`;
+    tb.appendChild(tr);
+  }
+  if (!rows.length)
+    tb.innerHTML = `<tr><td colspan="5" class="muted">no stores match</td></tr>`;
+}
+for (const id of ["aq", "akind", "ahost", "astatus"])
+  document.getElementById(id).addEventListener("input", renderAssets);
+</script>
+</body>
+</html>

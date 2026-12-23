@@ -1,0 +1,146 @@
+id: lab-set-pead-study
+title: 'SET post-earnings-announcement drift (PEAD): does earnings surprise predict 5-60d drift? First robust-anomaly
+  test on SET'
+column: done
+updated: 2026-12-18 20:19
+brief: 'PEAD is the most robust anomaly in finance (50y, dozens of markets) and untested on SET. TH''s weak analyst
+  coverage implies stronger drift. All machinery exists: earnings dates via SET newswire, prices in set_stocks,
+  backtest.py+placebo proven tonight.'
+priority: high
+tags:
+- lab,trading,pead,anomaly
+spec: 'Tony-approved direction (chat 2026-12-18): after 4 NULLs on events/news/flow, test anomalies with structural
+  causes. PEAD prior is strongest in literature; SET untested; infra complete.
+
+
+  PHASE 0 — earnings calendar + surprise (the hard part, timebox honestly):
+
+  1. Earnings announcement dates for SET stocks: sources in order — (a) SET newswire/TDAX filings collector already
+  running (OPS-2616 primary-source-boi + SET newswire every 15min — check what it captures; may already have filing
+  events), (b) set.or.th API company financials/earnings calendar endpoints (probe ~30min), (c) Yahoo Finance earnings_dates
+  for SET tickers (.BK suffix — free, quarterly, includes EPS actual+estimate where available).
+
+  2. Surprise definition (pre-register, pick ONE primary): EPS actual vs Yahoo estimate if coverage adequate; else
+  actual vs trailing-4Q YoY growth; document coverage % — if <30% of tickers have estimates, use YoY surprise.
+
+  3. Universe: start with set50_stocks tickers (~61 with price history); expand to set100 if time.
+
+
+  PHASE 1 — event study + backtest:
+
+  4. Event = earnings announcement date (use after-close vs before-open if timestamp available; else next trading
+  day t0).
+
+  5. CARs via existing market-model engine (experiments/fdi-sector-impact/event_study.py machinery or news_event_study.py
+  pattern) over [0,5]/[0,20]/[0,60] vs SET bench; split by surprise sign+magnitude terciles.
+
+  6. Tradeable version via backtest.py: LONG top-surprise-tercile basket / SHORT bottom (or LONG/FLAT if short infeasible
+  — check BCAP inverse ETFs noted in OPS-0111 for index-level; single stocks can''t short, so likely LONG/FLAT top-tercile
+  vs SET50 BH). Hold 20-60d, monthly/quarterly entries staggered.
+
+  7. Placebo: era-matched random earnings-free windows + shifted-announcement placebo; autocorr-preserving where
+  applicable. Costs 0.70% RT model.
+
+
+  Done-when: earnings calendar covers >=40 tickers x >=8 quarters; surprise split scored with CARs; >=2 trade variants
+  vs placebo; report states whether PEAD survives on SET net of costs. NULL is a verdict.
+
+
+  Constraints: pandas .venv; quarterly events => n is inherently limited (~8-12 quarters x ~40 tickers = ~400 obs
+  max, pooled cross-sectionally is fine); document lookahead traps (announcement time vs date); do NOT use restated
+  earnings.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797597600
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-194129-tony-approved-direction-chat-2
+  sweep:
+    stale_running: 2026-12-18 20:19
+  verified: true
+comms:
+- at: 2026-12-18 19:40
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-18 19:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-18 19:40
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 19:41
+  from: chaba
+  text: started devin-task-25691218-194129-tony-approved-direction-chat-2 on tony-dell (dispatch)
+- at: 2026-12-18 19:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-event-window-fade-study] primer injected 8 lesson(s): Placebo anchors
+    must ; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; [technology-shock-event-study-catalog-pro-28b3f5]
+    DONE attempt 2 (con01): 96-eve; Dispatch worktrees lack `experiments/fdi-sector-impact/data/` — set_stocks lives;
+    [lab-event-news-window-study] primer injected 8 lesson(s): [news-sentiment-thai-; [lab-set-foreign-flow-signal]
+    primer injected 8 lesson(s): [l'
+- at: 2026-12-18 19:42
+  from: devin
+  text: 'dispatch started on tony-dell. Phase 0: probing earnings-calendar sources (SET newswire collector, set.or.th,
+    Yahoo .BK).'
+- at: 2026-12-18 20:09
+  from: devin
+  text: 'DONE — verdict NULL for tradeable PEAD on SET. Built full pipeline: SET newswire F45 earnings calendar
+    (1,003 events, 50 tickers, 19 cohorts 2022Q1-2026Q2) + xlsx panel (as-reported, no restatements) + Yahoo .BK
+    estimate surprise (746 events, 74% coverage = primary). Event study: T3-T1 CAR spread +2.51% d0 / +3.58% p5
+    / +2.75% p20, perm-clean — but front-loaded: post-entry d1-5 +1.07% n.s., d1-20 +0.25% n.s., d1-60 -2.67%, d21-60
+    -2.92% significant reversal (after-close events worse, -4.11%). Ba'
+- at: 2026-12-18 20:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-194129-tony-approved-direction-chat-2 no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 20:19
+  from: chaba
+  text: 'merge-sweep: merged 9f8cc821 (dispatch/25691218-194129-tony-approved-direction-chat-2 from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-194129-tony-approved-direction-chat-2.md)
+    — auto-closed'
+- at: 2026-12-18 20:19
+  from: local
+  text: 'pub milestone: card verified: lab-set-pead-study on idc03 — merged 9f8cc821 (dispatch/25691218-194129-tony-approved-direction-chat-2
+    from tony-dell) -> origin/master — verified — a — merged 9f8cc821 (dispatch/25691218-194129-tony-approved-direction-chat-2
+    from tony-dell) -> origin/master — verified — auto-closed [evt-d1cc8057227bb43d]'
+- at: 2026-12-18 20:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:19
+  from: chaba
+  text: pushed dispatch/25691218-194129-tony-approved-direction-chat-2 to origin
+- at: 2026-12-18 20:19
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 20:19
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 20:19
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 20:19
+  from: chaba
+  text: auto-merged 9f8cc821 (dispatch/25691218-194129-tony-approved-direction-chat-2) → origin/master
+- at: 2026-12-18 20:19
+  from: chaba
+  text: 'worktree kept: worktree remove: fatal: ''/home/tony/CascadeProjects/dispatch-wt-25691218-194129-tony-approved-direction-chat-2''
+    contains modified or untracked files, use --force to delete it'
+- at: 2026-12-18 20:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-194129-tony-approved-direction-chat-2,
+    branch dispatch/25691218-194129-tony-approved-direction-chat-2 on tony-dell'
+ref: OPS-0137
+claim:
+  since: 2026-12-18 19:40
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 20:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-194129-tony-approved-direction-chat-2.md

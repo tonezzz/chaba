@@ -1,0 +1,85 @@
+id: 2026-12-20-phone-watchdog-v33-deploy-gate-final
+title: "chaba-phone — v3.3 deploy gate final adjudication — verification negative, v3.3 NOT deployed, v3.2 confirmed live"
+card: phone-watchdog-v33-live-verify-deploy-spec-gap-spec-gap (OPS-2869)
+dispatch: 20261220-201140-remainder-of-phone-watchdog-v3
+parent_card: phone-watchdog-v33-live-verify-deploy (OPS-2866)
+status: resolved-negative; deploy gate closed, no rollback required
+
+context: |
+  Final spec-gap remainder for the v3.3 live-verify/deploy card. Two
+  dispatch attempts on the parent card plus the first spec-gap pass
+  (2026-12-20-phone-watchdog-filereceiver-thaw.yml) exhaustively
+  live-verified on chaba-phone that v3.3's non-UI thaw cannot work on
+  Honor MagicOS 9 / Android 15 (SDK35, NAA-LX2):
+
+  - `am unfreeze --sticky com.termux` is ACCEPTED (sticky=true) but
+    Honor PowerGenius CachedFreezer still sets
+    /sys/fs/cgroup/uid_10218/pid_*/cgroup.freeze=1 ~18 s after
+    backgrounding; `am unfreeze` never thaws an already-frozen process
+    on this build and sticky does not prevent re-freeze (4-min
+    NONFOCUS_THAW@5s simulation: freeze stayed 1 across ~9 applications).
+  - `am startservice -n com.termux/.app.TermuxService` fails harmlessly
+    (non-exported); RunCommandService + both Termux ContentProviders
+    are permission-denied (adb shell lacks com.termux.permission.RUN_COMMAND);
+    direct cgroup.freeze write denied; no exported receivers except
+    TermuxFileReceiverActivity which thaws but holds TermuxActivity
+    focus ≥20 s (persistent focus steal = v3.2's failure mode).
+  - Tony's 19:38 directive on the parent card: "sticky-unfreeze
+    negative is accepted — do NOT deploy v3.3 as-is."
+
+  This session's scope was ONLY the two remaining spec items:
+  deploy v3.3 (conditional on verification passing) and rollback if
+  verification/post-deploy fails. Sibling card
+  phone-watchdog-nonfocus-thaw-probes (tony-omen, running) continues
+  the search for a viable non-UI mechanism (run-as, FileShareReceiver
+  variants, wake-lock, deviceidle/appops/standby surfaces) — any win
+  there feeds a future v3.4, not this deploy.
+
+live_state_2026_12_20_2015_ict: |
+  Read-only re-verification from idc02 → ssh idc03 (no active phone
+  probes — the tony-omen probes session was live on the same adb
+  transport):
+
+  - idc03: phone-watchdog.service + .timer `active`, Result=success;
+    deployed ~/.local/bin/phone-watchdog.sh sha256
+    1e2ecb8dccd259fcdd335251bc8320e6d26950a6ce2c8e49fd81505975323a26
+    — byte-identical to repo scripts/host/idc03/phone-watchdog.sh on
+    master = v3.2. PR #392 head script sha256
+    7685a62ef6c6a25fa410d2da85c9ddc36e6fed35fb2b912893ef3ae22f436108
+    (v3.3, NONFOCUS_THAW path) confirmed never installed.
+  - Watchdog log healthy: heartbeat ticks ~5 min cadence, ssh=ok,
+    ep=100.92.65.6:5555; real outage self-recovered 19:58:46
+    (ssh fail->ok + start-all.sh on phone). v3.2 protection intact
+    and doing its job.
+  - Phone via idc03 adb (~/platform-tools/adb, endpoint cache
+    100.92.65.6:5555): Android 15 / SDK35 / NAA-LX2; com.termux
+    pid 5347 cgroup.freeze=0 at snapshot; mFocusedApp =
+    com.termux/.app.TermuxActivity (the known focus-steal state,
+    consistent with a recent watchdog recovery or active use);
+    ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 → SSH_OK
+    (tailnet-only; LAN 192.168.2.78:8022 unreachable per prior
+    sessions).
+
+decision: |
+  - Deploy v3.3: NO — deploy gate ("ssh OK without mFocusedApp=Termux"
+    / working non-UI thaw) is disproven on-device by three independent
+    sessions; spec explicitly forbids deploy-as-success on negative
+    and Tony directed not to deploy as-is. Deploying would ship a
+    routine guard path that cannot thaw on this build.
+  - Rollback: NOT REQUIRED — nothing was installed or modified on
+    idc03; deployed script hash unchanged (v3.2), service continuously
+    active across all sessions.
+  - Spec items resolved as conditional-complete: the deploy
+    requirement's condition was evaluated to false and the spec's
+    mandated negative branch (report + keep protection) executed.
+    Remaining thaw research lives on
+    chaba-phone-find-a-non-foreground-keepalive-8426bb and
+    phone-watchdog-nonfocus-thaw-probes — a future v3.4 deploy would
+    be new work, not this card's remainder.
+
+rollback: |
+  No host/service/repo changes were made by this session. Read-only
+  evidence gathering only: ssh to idc03, adb connect/getprop/shell
+  reads, dumpsys window read, ssh :8022 banner check. The phone was
+  left as found (TermuxActivity focused, freeze=0 — same state the
+  watchdog's own recovery produces).

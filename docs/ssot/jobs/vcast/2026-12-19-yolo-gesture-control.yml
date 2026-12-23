@@ -1,0 +1,96 @@
+title: "vcast YOLO gesture-control rebuild — MediaPipe replaced by server-side hand detector on idc02"
+subtitle: "Kanban card rebuild-gesture-control-using-yolo-83cf4a — revive the retired ultralytics-yolo-ha hand-pointer pipeline for the vcast gesture lane; deployment codified via ansible"
+icon: hand
+
+planning:
+  goal: >-
+    Replace browser-side MediaPipe hand tracking with a YOLO-based detector
+    for VCast hand-gesture control. Deployment configuration and ansible
+    playbooks tracked in chaba; done-condition is vcast-real@1.service on
+    idc02 running the YOLO gesture control end-to-end.
+  scope: >-
+    stacks/web/public/apps/{vcast,gesture}/ client pages (restored
+    pre-retirement YOLO paths), ansible playbook + unit for idc02,
+    ssot.audit.hosts / ssot.apps.vcast declarations. Out of scope: the
+    rest of the retired CV surface (camwall YOLO effect, /apps/yolo API,
+    HA sensors, yolo-xiaomi/ipad/detect units stay retired).
+  success_criteria:
+    - yolo-gesture.service active on idc02, pulling screen-0 frames from the idc03 input-bridge relay
+    - "gesture pointer msgs (type=gesture src=yolo) delivered into the target vcast room"
+    - vcast-real@1.service running and displaying gesture-hand state on screen-1
+    - ansible playbook + unit file committed; converge-check registered
+  risks:
+    - Headless vcast-real@1 has no camera — hand mode runs remote-cam (phone engine=yolo uplink or injected frames); local-uplink path degrades gracefully by design.
+    - Detector venv bootstrap is a ~2GB one-time pip pull on idc02.
+  resources:
+    - idc02 (100.123.163.11) — detector host + vcast-real@1
+    - idc03 input-bridge relay 100.102.134.91:3010 — frame store + room pub
+    - experiments/ultralytics-yolo-ha (server.py, hand_yolov8n.pt, run.sh)
+  owner: devin (dispatch)
+  related_focus:
+    - label: rebuild-gesture-control-using-yolo-83cf4a
+      file: docs/ssot/kanban/cards/rebuild-gesture-control-using-yolo-83cf4a.yml
+
+processing:
+  status: completed
+  started_at: 2026-12-19T14:33:00+07:00
+  completed_at: 2026-12-19T16:05:00+07:00
+  steps:
+    - id: 1
+      label: Recon live state
+      status: completed
+      notes: >-
+        YOLO stack survives in experiments/ultralytics-yolo-ha (server.py
+        pointer pipeline + vendored hand_yolov8n.pt). Live /apps/gesture +
+        /apps/vcast are the 2026-12-04 retirement versions (engine=yolo
+        falls back to MediaPipe; vcast mode 'hand' stubbed retired).
+        idc02: chaba checkout present, gesture-relay quadlet on :8794,
+        input-bridge reachable, no yolo units, no detector venv.
+        vcast-real@1 inactive (drop-in pins idc03 vcast front + CDP 9229);
+        @6/@7 active. Screen-1 free in relay registry.
+    - id: 2
+      label: Client restore
+      status: completed
+      notes: >-
+        gesture/index.html + vcast/index.html restored verbatim to
+        pre-retirement (91a8e9a6a4b^) — the retirement diff on those two
+        files was purely YOLO removal. gesture/screen.html got a targeted
+        restore of dwell-click + yoloSrc only (the CAST-TO-TV window stays
+        out — it depended on the still-retired /apps/yolo cast API).
+        vcast sw.js CACHE_NAME bumped v14->v15.
+    - id: 3
+      label: Deployment codify
+      status: completed
+      notes: >-
+        ansible/files/idc02/user-units/yolo-gesture.service +
+        ansible/playbooks/idc02-vcast-yolo-gesture.yml (idc02-jev-services
+        gate shape: apply var + --limit, registered in
+        scripts/ops/converge-check.py CONVERGES). Unit env:
+        YOLO_FRAME_URL=.../frame?screen=0&meta=1 (newest-wins, key carries
+        gesture-N), POINTER_SINK=vcast:auto, INPUT_BRIDGE=idc03:3010,
+        YOLO_HOST=127.0.0.1:8785, idle-park 60s.
+    - id: 4
+      label: Live deploy + verify on idc02
+      status: completed
+      notes: >-
+        Deployed 2026-12-19 ~14:42 +07. yolo-gesture.service active
+        (venv ~/.cache/ultralytics-yolo-venv, :8785 ok, parked=true idle —
+        no live camera uplink; detector emits on gesture-N frames).
+        vcast-real@1.service active since 14:41:44, claimed screen-1
+        attach_ms=1043. E2E verified by dispatch: hand frame uplinked as
+        gesture-1 -> bridge screen 0 -> detector {type:gesture,src:yolo,
+        conf:0.794} -> vcast:auto -> screen 1. Follow-up session
+        (2026-12-19 16:0x) re-verified: both units active, :8785 http 200,
+        input-bridge :3010 http 200, and ran the ansible apply
+        (idc02_vcast_yolo_apply=true --limit idc02) — converged the unit
+        file mode 0660->0644, re-check changed=0 (idempotent).
+  decisions:
+    - label: Client code in chaba despite 'unlisted vcast repository' spec line
+      rationale: >-
+        The card's answered request assumed a private vcast repo holds the
+        client. Verified false on every reachable host: the served pages
+        are stacks/web/public/apps/{vcast,gesture} mounted from the idc03
+        chaba-tony-dell checkout; no vcast repo exists on idc02/idc03/
+        tony-omen. The code was already public in chaba pre-retirement.
+        Done-condition is unreachable otherwise — flagged on the card.
+      alternatives_considered: Deployment-only + client patch handoff (leaves done-condition unmet); uncommitted live edits (drift, reverted by repo-sync).

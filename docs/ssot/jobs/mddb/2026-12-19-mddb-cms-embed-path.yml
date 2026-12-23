@@ -1,0 +1,124 @@
+---
+title: "mddb-cms embed path — corrected diagnosis: embed is healthy, host CPU + restart cost are the wedge"
+subtitle: >
+  2026-12-19 17:30-21:40+ ICT: mddb-cms :11027 wedged repeatedly despite
+  six watchdog auto-restarts (cap exhausted 18:12) and a manual restart
+  20:40. Live probing shows the embed path itself is healthy — the card
+  spec's premise (CPU-only ollama can't drain the queue) is outdated:
+  mddb-cms already embeds via embed-pool-shim :11436 (gemini-ollama-proxy,
+  bge-m3 @ ~880ms). The real mechanism is host CPU saturation on idc03
+  (4 cores, 0% idle, mddbd ~165%) over a 39GB DB dominated by job-runs
+  telemetry (553k docs / 5.2M meta-index entries), plus a restart cost of
+  ~73s bbolt startup + ~3min full vector-index rebuild + ~5-6min stats
+  walk + write catch-up storm that re-saturates the box each cycle.
+icon: database-check
+date: 2026-12-19
+card: mddb-embed-throughput-idc03
+status: investigated-remediation-landed
+
+problem: >
+  Card spec asked to make the mddb-cms embed path keep up: point the
+  provider at gemini-ollama-proxy/Gemini, reduce ollama contention,
+  persist/backpressure the embed queue, and assess re-embedding for
+  wedge-window writes. Verify: /v1/add p95 < 5s over 24h, queue depth
+  < 100, zero watchdog restarts.
+
+findings:
+  - "SPEC ITEM (1) — ALREADY DONE. mddb-cms.container sets
+    MDDB_EMBEDDING_PROVIDER=ollama + MDDB_EMBEDDING_API_URL=
+    http://100.102.134.91:11436 — that IS gemini-ollama-proxy's
+    embed-pool-shim (model bge-m3, dimensions 1024). No config change
+    needed; a faster backend is not the lever. Live /health on the shim
+    showed tony-omen upstream winning (31k+ wins, last_ms ~880ms)."
+  - "SPEC ITEM (2) — contention is HOST CPU, not ollama-vs-mddbd.
+    idc03 (4 cores) sits at 0% idle, load ~10-12: mddbd ~165% CPU,
+    jev-serve, llama-server/ollama, doc-archive, board-api, dozens of
+    timers. iostat: sda w_await ~2ms, %util ~6% — disk is NOT the
+    bottleneck; it is pure CPU starvation. nice/CPUQuota on mddbd would
+    make writes slower, not faster."
+  - "WHY WRITES TAKE ~9min: every /v1/add serializes through the single
+    bbolt writer plus an FTS commit tx and meta-index writes; under CPU
+    starvation each commit+index cycle stretches until handlers hit the
+    120s MDDB_HTTP_WRITE_TIMEOUT (journal: 'response not delivered: the
+    handler finished after the HTTP write timeout ... /v1/add
+    elapsed=8m50s'). The embed enqueue itself caps at MDDB_EMBEDDING_
+    QUEUE_WAIT=2s then parks — embed wait is NOT what blocks writes."
+  - "RESTART COST is the amplifier. Every restart: ~73s bbolt open +
+    vector-index rebuild of 354,248 stored vectors (~3m7s,
+    reason='no checkpoint') + hourly stats walk ~5-6min (TTL=3600 caps
+    duty but not latency) + catch-up write storm. Checkpoints only
+    persist for QUANTIZED collections — inside the container only
+    chaba-glossary.ann exists because chaba-glossary is the only
+    collection with quantization=int8 configured; the flat index is not
+    persistable, so all 20 collections rebuild from the vectors bucket
+    on every start."
+  - "EMBED QUEUE is in-memory (embedding_queue.go PerKey buffer,
+    size 4000, wait 2s, then park). Restart wipes pending embeddings —
+    docs written during wedge windows keep their doc but lose the
+    queued embed until re-embed. /v1/add has NO admission backpressure:
+    handlers block unboundedly instead of fast-failing (spec item 3 —
+    fork work, carded)."
+  - "SPEC ITEM (4) — measured gaps via /v1/stats documentCount vs
+    /v1/vector-stats embedded_documents on :11027: job-runs 221,423
+    unembedded of 553,143 (INTENTIONAL — MDDB_EMBEDDING_SKIP_COLLECTIONS
+    =job-runs on the quadlet; 331k embedded are pre-skip legacy),
+    infrastructure-ssot 1,239 of 20,347, and ~80 scattered across
+    ada-cms-pages/chaba-archive/chaba-docs/chaba-glossary/chaba-lessons/
+    devin-kb/kb-features/kb-system. The content-collection gaps are real
+    wedge-window losses; job-runs must NOT be reindexed (221k embeds =
+    the 2026-12-18 storm profile)."
+  - "COVERAGE GAP found: the daily mddb-vector-reindex job targets the
+    leader :11023 only — the cms plane :11027 had NO reindex coverage,
+    so cms embedding gaps could never self-heal. Fixed in this change."
+  - "DB mass: 39.0GB, job-runs alone = 553k docs + 563k revisions +
+    5.2M metaIndex entries — the dominant driver of stats-walk cost,
+    bbolt commit latency, and restart vector rebuild. Capacity decision
+    (retention/compaction/host) is beyond this card; evidence filed on
+    the fork-policy card."
+
+applied:
+  - "scripts/mddb/vector-reindex.py: new MDDB_REINDEX_SKIP_COLLECTIONS
+    env (comma-separated collection names excluded from launch, recorded
+    as policy-skipped in the summary ops event). Needed so a cms-plane
+    sweep can never touch job-runs."
+  - "docs/ssot/infrastructure/ssot.jobs.yml: new job
+    mddb-cms-vector-reindex (con01, daily 06:30, 45m) — cms-plane twin of
+    mddb-vector-reindex targeting MDDB_BASE_URL=
+    http://100.102.134.91:11027 with MDDB_REINDEX_SKIP_COLLECTIONS=
+    job-runs; same embed-pool gate, queue backpressure, degrade abort.
+    Staggered 50min after the 05:40 leader sweep."
+  - "systemd/generated/con01/mddb-cms-vector-reindex.{service,timer}
+    rendered via scripts/render-jobs.py --host con01 (--check: 555 jobs
+    OK). Install on con01 still required (jobs-units-converge playbook) —
+    declared-or-dead until then."
+
+verification:
+  - "vector-reindex.py py_compile OK; SKIP_COLLECTIONS parsing verified
+    ('job-runs, foo ,' -> {'job-runs','foo'})."
+  - "render-jobs.py --check: OK 555 jobs, 8 hosts; generated units carry
+    the skip env + OnCalendar 06:30 + Persistent + start limits."
+  - "Live (read-only) evidence gathered 21:20-21:40 ICT: /v1/stats +
+    /v1/vector-stats gap table above; embed-pool-shim /health upstream
+    table; iostat sda w_await ~2ms; top -H mddbd ~165% CPU; journal
+    'elapsed=8m50s writeTimeout=2m0s' write-timeout flood; wedge-alert
+    card comms showing 6/6 restarts exhausted 18:12 and probes still
+    failing 21:21."
+  - "NOT verified (cannot be from a dispatch worktree): p95 < 5s / queue
+    < 100 / zero restarts — service still wedging at time of writing;
+    requires the fork backpressure work + capacity decision."
+
+followups:
+  - "CARDed (this dispatch): mddb-fork write-path saturation controls —
+    bounded writer queue / 429 fast-fail on /v1/add, durable embed queue
+    (restart loses pending embeds), vector checkpoint coverage for
+    non-quantized collections (only chaba-glossary persists .ann today)."
+  - "Existing card mddb-fork-collection-embed-policy-scalab-45de73
+    covers collection embed policy + scalable stats walk — commented
+    with the 39GB/5.2M-meta job-runs evidence."
+  - "Install mddb-cms-vector-reindex units on con01 (jobs-units-converge)
+    after merge; first run will drain the infrastructure-ssot 1,239-doc
+    gap + scattered small gaps. job-runs stays untouched by policy."
+  - "Capacity decision for Tony: idc03 is 4-core/16GB already saturated
+    by mddb-cms + jev + llama + doc-archive + timers; options are
+    job-runs retention/compaction, host upgrade, or moving telemetry
+    writes off :11027. Not decided here."

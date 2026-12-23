@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/fleet-health.yml",
+  "purpose": "Read-only host OS-layer invariant audit (failed system units, / disk %, zram swap presence, MemAvailable %) emitting one DRIFT-AUDIT line per host for config-drift-audit.py; complements job-health-sweep which owns declared ssot.jobs.yml unit health.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Correctly scoped as report-only: every task is command/stat/set_fact/debug with changed_when:false/check_mode:false — no apply path exists to gate, matching its read-only purpose",
+    "Wired into the governed consumer: config-drift-audit.py runs it for all 7 hosts (tony-macbook, tony-dell, tony-omen, mn01, idc02, idc03, con01) and parses DRIFT-AUDIT lines; converge-check comment confirms 'fleet-health has no apply var (read-only)'",
+    "Per-host exceptions are declared where they belong: health_expect_zram:false in inventory/host_vars/{mn01,con01}/vars.yml with comments — mn01/con01 have no swap by design",
+    "Deliberate exclusions documented in header (user-scope units unreliable over ansible SSH, timers/load covered elsewhere) — prevents duplicate/conflicting signal",
+    "Thresholds parameterized with sane defaults (disk 85%, memavail 10%) and overridable per host",
+    "hosts: workstations:servers covers the full fleet via inventory group tree; ansible-playbook --syntax-check clean; yaml.safe_load OK"
+  ],
+  "drift_or_risk": [
+    "Not in playbook_registry — acceptable (curated, non-exhaustive; this is an audit feed not a converge target)",
+    "health_zram awk probe assumes Linux /proc/swaps — fine for current fleet (all targets are Linux); would silently report 'zram missing' on a hypothetical non-Linux host in scope, but macos/disabled groups are excluded by the workstations:servers target"
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read (96 lines); ansible-playbook --syntax-check OK; yaml.safe_load OK; config-drift-audit.py:66-72 invocation verified; host_vars zram overrides verified; converge-check.py:115 comment verified"
+}

@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily deploy-map conformance audit (read-only -> deploymap-auto cards + system-report section) (job:deploy-map-audit, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/deploy/deploy-map-audit.py --cards
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job deploy-map-audit --host con01 --unit %n

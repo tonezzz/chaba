@@ -1,0 +1,215 @@
+---
+# deploy-doc-archive.yml — converge the doc-archive service on idc03
+# (card ansible-doc-archive-deploy-playbook / OPS-0113, DEV-0109 folded in).
+#
+# Replaces stacks/idc01/doc-archive/deploy.sh (manual scp+ssh — the script
+# that let ADA-2590's gmail_client.py sit undeployed for 3 days while the
+# card read done). This playbook is the declared, idempotent actuator:
+#
+#   1. copies the service sources from stacks/idc01/doc-archive/ to
+#      ~/.local/share/doc-archive/ on the target (file list is explicit —
+#      gmail_client.py MUST be here or doc_archive.py ImportErrors, the
+#      exact DEV-0109 regression)
+#   2. ensures the venv exists and requirements are installed
+#   3. installs the user unit + daemon-reload
+#   4. restarts doc-archive.service ONLY when sources/unit changed AND
+#      doc_archive_apply=true (default run is report-only; the restart is
+#      the gated step — same apply-var shape as tony-omen-user-services)
+#   5. verifies by surface, not by unit state: /health ok AND
+#      /v1/gmail/profile + /v1/drive/search return 401 (auth-enforced).
+#      A 404 means stale code deployed — today's failure mode.
+#
+# Prereqs on the host (NOT managed here — secrets stay out of ansible):
+#   ~/.config/secrets/doc-archive.env   (API key + bind/port; 0600)
+#   ~/.config/rclone/rclone.conf        ([gdrive] OAuth refresh token)
+#   ~/.config/secrets/ada-gmail-token.json (gmail door; /v1/gmail/* 503s
+#     without it — minted by scripts/ada/gmail-auth.py)
+#
+# Usage:
+#   ansible-playbook playbooks/deploy-doc-archive.yml --limit idc03 --check --diff
+#   ansible-playbook playbooks/deploy-doc-archive.yml --limit idc03 \
+#     -e doc_archive_apply=true
+#
+# Registered in scripts/ops/converge-check.py CONVERGES — daily drift
+# detection runs --check; auto-apply only fires if the restart task
+# classifies safe (it won't — service restarts stay human/dispatch-gated).
+
+- name: doc-archive service — converge sources + unit on idc03
+  hosts: idc03
+  gather_facts: true
+  become: false
+
+  vars:
+    da_src_dir: "{{ playbook_dir | dirname | dirname }}/stacks/idc01/doc-archive"
+    da_app_dir: "{{ ansible_facts.user_dir }}/.local/share/doc-archive"
+    da_unit_dir: "{{ ansible_facts.user_dir }}/.config/systemd/user"
+    # Explicit list — do NOT glob. gmail_client.py backs /v1/gmail/*
+    # (ADA-2590); doc_archive.py imports it unconditionally.
+    da_files:
+      - doc_archive.py
+      - drive_client.py
+      - gmail_client.py
+      - mirror-to-ha-www.sh
+      - requirements.txt
+    da_unit_files:
+      - doc-archive.service
+    da_apply: "{{ doc_archive_apply | default(false) | bool }}"
+
+  tasks:
+    - name: Assert canonical sources exist on the controller
+      ansible.builtin.stat:
+        path: "{{ da_src_dir }}/{{ item }}"
+      loop: "{{ da_files + da_unit_files }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      become: false
+      register: da_src_stat
+      changed_when: false
+
+    - name: Fail if any canonical source is missing
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+        fail_msg: >-
+          missing canonical source {{ da_src_dir }}/{{ item.item }} —
+          the playbook deploys an explicit file list; add the file to the
+          repo stack dir or drop it from da_files/da_unit_files.
+      loop: "{{ da_src_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Ensure app dir exists
+      ansible.builtin.file:
+        path: "{{ da_app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Deploy service sources
+      ansible.builtin.copy:
+        src: "{{ da_src_dir }}/{{ item }}"
+        dest: "{{ da_app_dir }}/{{ item }}"
+        mode: "0644"
+      loop: "{{ da_files }}"
+      loop_control:
+        label: "{{ item }}"
+      register: da_copy
+
+    - name: Ensure venv exists
+      ansible.builtin.command: >-
+        python3 -m venv {{ da_app_dir }}/venv
+      args:
+        creates: "{{ da_app_dir }}/venv/bin/python"
+      register: da_venv
+      # `creates` makes this a no-op once the venv exists; when it does
+      # run, default changed detection (rc==0) is correct — venv creation
+      # is a real change worth restarting for.
+
+    - name: Install python requirements (pinned; idempotent no-op when satisfied)
+      ansible.builtin.command: >-
+        {{ da_app_dir }}/venv/bin/pip install --quiet -r {{ da_app_dir }}/requirements.txt
+      register: da_pip
+      changed_when: false
+      # pip output isn't a reliable change signal; file drift is detected
+      # by the copy tasks above. requirements.txt changes land via copy.
+
+    - name: Deploy systemd user unit
+      ansible.builtin.copy:
+        src: "{{ da_src_dir }}/{{ item }}"
+        dest: "{{ da_unit_dir }}/{{ item }}"
+        mode: "0644"
+      loop: "{{ da_unit_files }}"
+      loop_control:
+        label: "{{ item }}"
+      register: da_unit_copy
+
+    - name: Read bind/port from the live env file (defaults per env.example)
+      ansible.builtin.shell: >-
+        bash -c '. .config/secrets/doc-archive.env 2>/dev/null; echo "${DOC_ARCHIVE_BIND:-100.102.134.91} ${DOC_ARCHIVE_PORT:-11025}"'
+      args:
+        executable: /bin/bash
+        chdir: "{{ ansible_facts.user_dir }}"
+      register: da_endpoint
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Set endpoint fact
+      ansible.builtin.set_fact:
+        da_bind: "{{ (da_endpoint.stdout | default('100.102.134.91 11025')).split()[0] }}"
+        da_port: "{{ (da_endpoint.stdout | default('100.102.134.91 11025')).split()[1] }}"
+
+    - name: "Pre-flight — secrets prereqs present (warn, don't fail: /v1/gmail 503s without token by design)"
+      ansible.builtin.shell: |
+        for f in .config/secrets/doc-archive.env .config/rclone/rclone.conf; do
+          [ -f "$f" ] && echo "OK $f" || echo "MISSING $f"
+        done
+      args:
+        executable: /bin/bash
+        chdir: "{{ ansible_facts.user_dir }}"
+      register: da_prereq
+      changed_when: false
+      check_mode: false
+
+    - name: Report prereq state
+      ansible.builtin.debug:
+        msg: "{{ da_prereq.stdout_lines }}"
+
+    - name: daemon-reload + enable unit
+      ansible.builtin.shell: |
+        systemctl --user daemon-reload
+        systemctl --user enable doc-archive.service
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Restart doc-archive when sources or unit changed (apply-gated)
+      ansible.builtin.shell: systemctl --user restart doc-archive.service
+      args:
+        executable: /bin/bash
+      when:
+        - da_apply | bool
+        - (da_copy is changed) or (da_unit_copy is changed) or (da_venv is changed)
+      register: da_restart
+
+    - name: Report pending restart (apply not set)
+      ansible.builtin.debug:
+        msg: >-
+          sources/unit changed but doc_archive_apply is not true —
+          service NOT restarted. Apply with:
+          ansible-playbook playbooks/deploy-doc-archive.yml --limit idc03 -e doc_archive_apply=true
+      when:
+        - not (da_apply | bool)
+        - (da_copy is changed) or (da_unit_copy is changed) or (da_venv is changed)
+
+    - name: Wait for /health (on-host — service binds the tailnet IP, not loopback)
+      ansible.builtin.shell: >-
+        bash -c 'for i in $(seq 1 15); do
+          curl -sf -m 5 "http://{{ da_bind }}:{{ da_port }}/health" && exit 0;
+          sleep 2; done; exit 1'
+      args:
+        executable: /bin/bash
+      register: da_health
+      changed_when: false
+      retries: 3
+      delay: 5
+      until: da_health.rc == 0
+      when: da_apply | bool
+
+    - name: Verify gmail + drive doors are live (401 = deployed + auth-enforced; 404 = stale code)
+      ansible.builtin.shell: |
+        for p in /v1/gmail/profile /v1/drive/search; do
+          code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://{{ da_bind }}:{{ da_port }}$p")
+          echo "$p -> $code"
+          [ "$code" = "401" ] || exit 1
+        done
+      args:
+        executable: /bin/bash
+      register: da_verify
+      changed_when: false
+      failed_when: da_verify.rc != 0
+      when: da_apply | bool
+
+    - name: Show verify output
+      ansible.builtin.debug:
+        msg: "{{ da_verify.stdout_lines | default(['verify skipped — apply not set']) }}"

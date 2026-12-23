@@ -1,0 +1,178 @@
+id: opencode-lane-generalize-staged-dispatch-91f093
+title: 'opencode-lane: generalize staged-dispatch window from idc02-only to a host pool'
+column: done
+updated: 2026-12-21 21:45
+priority: high
+tags:
+- kanban
+- opencode
+- lane
+- dispatch
+- rate-limit
+spec: 'Why: card opencode-lane-enable-opencode-lanes-1-on-16be2f (KNB-2727) deployed OPENCODE_LANES=1 on con01 (2026-12-19,
+  playbooks/runner-lane.yml) but con01 cannot claim executor=opencode cards — the staged window is hard-pinned to
+  idc02 at four layers. Until this lands, free_lane capacity stays single-runner and the devin-lane rate-limit serialization
+  continues.
+
+
+  Pin map (verified 2026-12-19, job docs/ssot/jobs/ops/2026-12-19-opencode-lane-con01-enable.yml):
+
+  1. scripts/board/dispatch_repos.py — STAGED_LANE_HOST="idc02": _lane_envelope_plan writes action.target_host +
+  lane_envelope.target_host=idc02; lane_envelope_queue_staged signature requires both; foreign pins refuse staging.
+  Make it a pool (e.g. STAGED_LANE_HOSTS={"idc02","con01"} or env-driven); decide whether queue staging drops action.target_host
+  entirely (any capable host claims; per-host admit probe gates) or keeps a pool sentinel. lane_envelope_fallback/unsatisfiable_reasons
+  pin checks must follow.
+
+  2. scripts/board/runner-agent.py _claimable — action.target_host/host/runner canon pins vs _host_key() stay correct
+  once the queue pin is relaxed; _staged_lane_defer must treat env.target_host in the pool as claimable-by-this-host
+  (rebind env2.target_host=_host_key() before lg.admit probe).
+
+  3. prepare_profile_dispatch — replace `HOST != "idc02"` with pool membership + rebind env.target_host=HOST before
+  the expected-fields check so lane-envelope.json records the serving host.
+
+  4. LATENT BUG to fix in the same change: _staged_lane_defer is only consulted inside executor_defer_reason (board-note
+  path that runs only when claimable()==""). claimable() never probes lane admission, so an unadmittable staged
+  envelope IS claimed and burns an attempt (attempts++ at /action claim). Move/wire the transient-admit probe into
+  _claimable''s ex==opencode branch so wrong_stage/quota_exceeded/supervised_required/weak_verifier/kill_switch
+  defer WITHOUT claim; contract denials still fail loudly.
+
+  5. evals/opencode-lane/profiles/paid-frontier-report/profile.yml — target_host.allowed: [idc02] must become the
+  pool (or empty) if paid_frontier should serve con01; ops-readonly/ssot-research/storage-dryrun already allowed:[].
+
+  6. Tests: tests/board/test_lane_envelope_staging.py, test_executor_contract.py, test_queue_starvation.py, test_lane_routing_consistency.py,
+  test_runner_agent_lane.py, tests/devnest/test_lane_gate.py, test_opencode_profiles.py — update pin assertions
+  (a["target_host"]=="idc02" etc.) to the pool semantics.
+
+
+  Done-condition: a host in the pool with OPENCODE_LANES=1 + opencode binary + lane stage admitting the envelope
+  claims a queued staged card without manual routing; hosts outside the pool or below stage still defer cleanly
+  (no attempt burned). Con01 reaches S3 via the sibling promotion card before end-to-end proof is possible there
+  — idc02 remains the live proof host throughout.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797699211
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691220-000003-why-card-opencode-lane-enable-
+  result: 'exit=0 opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691220-000003-why-card-opencode-lane-enable-.service:
+    Consumed 11min 14.633s CPU time over 23min 54.949s wall clock time, 1.7G memory peak, 954M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-20 00:35
+    spec_cov_carded: opencode-lane-generalize-staged-dispatch-91f093-spec-gap
+comms:
+- at: 2026-12-19 23:53
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-19 23:53
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 23:53
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 23:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 23:53
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:53
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-19 23:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:54
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:54
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:54
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:59
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 00:00
+  from: chaba
+  text: started devin-task-25691220-000003-why-card-opencode-lane-enable- on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 00:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): free_lane/opencode staged dispatch is idc02-only by construction (STAGED_LANE_HO;
+    Drift-defer cards are often already healed by the time a dispatch lands — sha256; Free_lane-classified cards
+    without action.lane_envelope are HELD at claim (no at; lane_envelope stage/lane mismatch (S3 envelope staged
+    on an S2 free_lane card) m; [timer-alert-idc02-superseded-branch-audit] finished (failed): profile admission;
+    [timer-alert-idc03-chaba-host-ready-check] finished (failed):'
+- at: 2026-12-20 00:05
+  from: devin
+  text: dispatch started — recon done, implementing pool semantics (STAGED_LANE_HOSTS={idc02,con01} + env override,
+    action.target_host dropped from queue staging, claim-time admit probe)
+- at: 2026-12-20 00:23
+  from: devin
+  text: 'done: staged opencode window generalized idc02 -> pool {idc02,con01} (pool sentinel; OPENCODE_STAGED_LANE_HOSTS
+    env override for rollback). Also fixed latent bug — claimable() now probes lane_gate.admit so unadmittable envelopes
+    defer without burning attempts. paid-frontier-report profile allows both hosts. Lane/envelope tests green (80);
+    remaining suite failures are pre-existing live devin-lane semaphore, verified on clean HEAD. con01 end-to-end
+    proof awaits its S3 promotion (sibling card). Com'
+- at: 2026-12-20 00:30
+  from: tony-dell
+  text: 'finished (ok): exit=0 opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691220-000003-why-card-opencode-lan'
+- at: 2026-12-20 00:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 00:30
+  from: chaba
+  text: pushed dispatch/25691220-000003-why-card-opencode-lane-enable- to origin
+- at: 2026-12-20 00:30
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 00:30
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 00:30
+  from: chaba
+  text: auto-merged 6ea229af (dispatch/25691220-000003-why-card-opencode-lane-enable-) → origin/master
+- at: 2026-12-20 00:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-000003-why-card-opencode-lane-enable-,
+    branch dispatch/25691220-000003-why-card-opencode-lane-enable-'
+- at: 2026-12-20 00:35
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691220-000003-why-card-opencode-lane-enable-.md
+    declares not-done/partial: "Done-condition: pool host with OPENCODE_LANES=1 + opencode +")'
+- at: 2026-12-20 00:35
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as opencode-lane-generalize-staged-dispatch-91f093-spec-gap
+    (1 item(s): Done-condition: pool host with OPENCODE_LANES=1 + opencode + admitting stage claims staged card;
+    non-pool/below-stage defer cleanly)'
+- at: 2026-12-21 21:45
+  from: devin
+  text: 'verified closeout sweep: terminal remainder opencode-lane-generalize-staged-dispatch-91f093-spec-gap is
+    done/verified; live proof: idc02 auto-claimed staged opencode cards and con01 deferred below-stage cleanly;
+    evidence in dispatch-outcome-20261220-023937. Closing this card because the spec-gap chain has no remaining
+    actionable item.'
+- at: 2026-12-21 21:45
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-000003-why-card-opencode-lane-enable- — nothing to
+    verify'
+- at: 2026-12-21 21:45
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 21:45
+  from: chaba
+  text: session earthy-bobbl… hidden on tony-dell
+ref: KNB-2779
+claim:
+  since: 2026-12-19 23:59
+review_kind: verify

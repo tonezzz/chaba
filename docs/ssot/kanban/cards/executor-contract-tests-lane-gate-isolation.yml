@@ -1,0 +1,159 @@
+id: executor-contract-tests-lane-gate-isolation
+title: executor-contract tests leak live fleet lane-gate state — stub it in fixtures
+column: done
+updated: 2026-12-20 00:34
+brief: 'Verified 2026-12-19: tests/board/test_executor_contract.py fails whenever the REAL fleet devin rate-limit
+  hold is active — the lane gate reads live state instead of a fixture. Suite goes red exactly when fleet is degraded.'
+priority: medium
+program: chaba-ci
+tags:
+- tests
+- board-api
+- flaky
+spec: 'Reproduced 2026-12-19 on chaba-wt-spec-verified: python3 -m unittest tests.board.test_executor_contract.ClaudeExecutorContractTest.test_devin_path_unchanged
+  KkMacExecutorContractTest.test_start_ineligible_falls_back_in_claim KkMacExecutorContractTest.test_start_unservable_goes_next_lane
+  — all FAIL with ''devin-lane gate: fleet devin rate-limit hold active (~17m left)'' while a real fleet hold was
+  in effect. The tests exercise start_task/dispatch paths that consult the live lane gate (scripts/devnest/lane_gate
+  or equivalent state under ~/.local/state or /tmp). FIX: find where the lane gate state is read in the dispatch/start
+  path and inject a fixture/stub in the test setUp (env override, state-dir redirect to tmp, or monkeypatch the
+  gate check) so tests are hermetic regardless of live fleet holds. Apply to ALL tests in test_executor_contract.py
+  that can hit the gate, not just the 3 observed — audit the file for other live-state reads (rate limits, host
+  capability probes, ollama reachability) while in there. DONE WHEN: the 3 tests pass during an active fleet hold
+  (verify by simulating a hold state if possible), unittest tests.board.test_executor_contract is green, and a comment
+  on the card names every live-state dependency found and how each is stubbed.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797683332
+  runner: idc02
+  attempts: 1
+  task_id: 20261220-001841-reproduced-2026-12-19-on-chaba
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261220-001841-reproduced-2026-12-19-on-chaba/transcript.json
+    | devin-task-20261220-001841-reproduced-2026-12-19-on-chaba.service: Consumed 1min 13.081s CPU time, 458.9M
+    memory peak, 0B memory swap peak.'
+  verified: true
+ref: OPS-2739
+comms:
+- at: 2026-12-19 19:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 19:28
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: 3 FAILs reproduced + traceback captured in-session; gate
+    state source identified as live fleet hold'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.69 > 0.7)'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 19:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:19
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-20 00:17
+  from: idc02
+  text: claimed
+- at: 2026-12-20 00:18
+  from: chaba
+  text: started devin-task-20261220-001841-reproduced-2026-12-19-on-chaba on idc02 (dispatch executor=devin)
+- at: 2026-12-20 00:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): 3x test_executor_contract.py devin-path tests fail on the base commit too
+    — live; runner-agent claim_pass unit tests must stub FLEET_BRAKE_ENABLED and DEVIN_LANE_; tests/board runner-agent
+    tests hit the LIVE fleet devin-lane semaphore on the ho; [devin-lane-adaptive-cap] primer injected 8 lesson(s):
+    The fleet devin rate-limi; The fleet devin rate-limit hold is live host state that flakes ~19 dispatch-lane;
+    `test_lane_envelope_staging` probes live `lane_gate.admit` — '
+- at: 2026-12-20 00:23
+  from: devin
+  text: 'fix landed in worktree: runner-agent start_task devin path hit the live /devin-lane fleet semaphore (runner-agent
+    API defaults to live idc03 board-api). Stubbed DEVIN_LANE_ON=False + dt_module/task_runtime/api/kk_mac_probe/claude_lane_ready
+    across the affected classes; also fixed a latent live-ledger read (_paid_spend_today) in the paid-frontier canary
+    test. 144/144 green WHILE the fleet cap+hold is still actively denying (verified via /devin-lane status: would_deny=cap,
+    acquire=False).'
+- at: 2026-12-20 00:24
+  from: devin
+  text: 'DONE — committed a3028e5d00b on dispatch/20261220-001841-reproduced-2026-12-19-on-chaba (not pushed). tests.board.test_executor_contract:
+    144/144 OK in 4.0s, verified green WHILE the live fleet gate still denies (status: would_deny=cap inflight 3/3
+    + active RateLimit brake). Deliverables: tests/board/test_executor_contract.py hermeticity stubs + dispatch-outcome-20261220-001841-reproduced-2026-12-19-on-chaba.md
+    with the full live-state audit table.'
+- at: 2026-12-20 00:31
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261220-001841-reproduced-2026-12-19-on-chaba/transcript.json
+    | devin-task-2'
+- at: 2026-12-20 00:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 00:31
+  from: chaba
+  text: pushed dispatch/20261220-001841-reproduced-2026-12-19-on-chaba to origin
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 00:31
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 00:31
+  from: chaba
+  text: auto-merged 233eba1e (dispatch/20261220-001841-reproduced-2026-12-19-on-chaba) → origin/master
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-001841-reproduced-2026-12-19-on-chaba,
+    branch dispatch/20261220-001841-reproduced-2026-12-19-on-chaba'
+- at: 2026-12-20 00:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-20 00:17
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 00:34
+  note: verified — evidence checks green, closing itself

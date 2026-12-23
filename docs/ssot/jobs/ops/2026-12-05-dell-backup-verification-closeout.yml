@@ -1,0 +1,100 @@
+job: dell-backup-verification-closeout-20261205
+title: /dell-backup closeout — models/ declared, monthly restic check job, kk-external failure diagnosis
+date: 2026-12-05
+domain: ops
+card: backup-verification-declare-dell-backup-67dda5
+ref: OPS-1789
+summary: >-
+  Three-item closeout of the tony-dell external-drive backup surface
+  (follow-up to OPS-1788). (1) /dell-backup/models/ identified as
+  deliberate disk-pressure overflow (model-bench GGUF + packed ltx-video
+  archive, ~33G, symlinked from ~) and declared in
+  ssot.disaster-recovery.yml. (2) New monthly job dell-restic-check
+  (1st of month 01:30, tony_dell) runs `restic check
+  --read-data-subset=10%` over /dell-backup/restic + all five
+  restic-fleet/<host> repos via scripts/ops/dell-restic-check.sh —
+  per-repo passwords sourced from ~/.config/secrets/restic-*.env,
+  local repo paths (no sftp loopback), ionice -c3 nice -n10, failures
+  surface via timer-sentinel timer-alert-* cards. (3) kk-external-backup
+  Dec-01 failure root-caused: the KK exFAT USB drive threw ~11.8k read
+  I/O errors mid-run (drive-level fault, not script/rclone) — see
+  kk_external below.
+
+items:
+  models_dir:
+    finding: >-
+      /dell-backup/models/ = 33G in two dirs moved off the NVMe
+      root in the 2026-11/12 disk-pressure rebalance (card
+      storage-rebalance-underused): model-bench-dl/ (17G,
+      Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf + dl.log, Nov 11) and
+      model-archive/ (17G, packed/ltx-video.tar.zst + sha256 + empty
+      ollama/, Oct 21-22). ~/model-bench-dl and ~/model-archive are
+      symlinks into it. Single copy on the USB drive, NOT in any restic
+      set — payloads are re-downloadable/re-packable, declared as
+      archive tier in ssot.disaster-recovery.yml (Disk Layout item +
+      dedicated entry). Not deleted, not mystery residue.
+    declared_in: docs/ssot/infrastructure/ssot.disaster-recovery.yml
+
+  restic_check_job:
+    id: dell-restic-check
+    schedule: '*-*-01 01:30:00 (monthly, Persistent)'
+    host: tony_dell
+    script: scripts/ops/dell-restic-check.sh
+    rendered: systemd/generated/tony_dell/dell-restic-check.{service,timer}
+    notes: >-
+      Slot picked clear of the tony_dell calendar (nearest: Sun 02:00
+      home backup, 03:30 critical+runner-agent, 06:00 offsite, 07:10-09:50
+      ansible block). Read-only; unmounted /dell-backup or any repo
+      failure exits 1 -> timer-alert. Install path after merge:
+      repo-sync on tony_dell then render-jobs.py --host tony_dell
+      --ids dell-restic-check --install (render --install is
+      local-only).
+
+  kk_external_backup:
+    unit: kk-external-backup.service (tony-macbook, user)
+    failure: >-
+      2026-12-01 run started 19:16:43 (drive absent at 19:01 -> clean
+      skip), copied ~45G/197G in ~1h40m, then hit mass read I/O errors:
+      11,794 file errors across P_AEY/, WORK_DATA/, MACBOOK_DATA/ and
+      desktop_office/ (WAV/TTF clusters — contiguous region suggests bad
+      blocks or a flaky USB link), retries 2-3 failed with
+      `readdirent /mnt/kk-exfat-ro: input/output error`, exit 1 at
+      21:01:31 after 1h44m wall.
+    root_cause: >-
+      Drive-level read failure on the exFAT volume — NOT a script or
+      rclone bug. Script behaved correctly (rclone copy, retries, exit 1
+      on failure). The volume was already known-unclean (card OPS-1554
+      notes a prior non-clean unmount + USB reset + I/O errors).
+    current_state: >-
+      Drive NOT currently mounted on tony-macbook — Sunday's 06:12 run
+      will take the script's drive-absent path (DIAGNOSIS + exit 0) unless
+      the drive is re-attached. No manual run performed per card spec.
+    recommended_fix: >-
+      Physically re-seat/inspect the drive, then fsck.exfat (or chkdsk)
+      before trusting it; after that the Persistent timer self-heals —
+      rclone copy dedups by size+modtime so the next successful run only
+      uploads the missing tail. If I/O errors recur on the same file
+      clusters, the drive enclosure/cable or the exFAT volume itself is
+      suspect — image it before further writes. Optional hardening
+      (not done): cap retries or add --max-duration so a degrading drive
+      fails faster than 1h44m.
+
+incidental_fixes:
+  - >-
+    docs/ssot/jobs/infrastructure/2026-12-05-ollama-kvquant-fleet-rollout.yml
+    had a pre-existing YAML syntax error (unquoted `- Live env verified:`
+    and `- ...guard:` sequence items parsed as mappings) failing
+    ssot-validate — fixed by rewording the colons (content unchanged).
+  - >-
+    systemd/generated/tony_dell held 14 stale unit pairs for
+    enabled:false (retired 2026-12-04) ansible-* jobs — deleted so
+    GeneratedTree matches render(manifest). Also re-rendered the whole
+    tree: picked up pending opencode-models-verify --probe-all-routes
+    drift on tony_dell/idc02/idc03/con01/tony_omen.
+
+verify:
+  - python3 scripts/render-jobs.py --check  # OK 233 jobs
+  - python3 tests/ops/test_render_jobs.py   # 35 tests OK
+  - node scripts/ssot-validate-all.mjs <changed files>  # all valid
+  - bash -n scripts/ops/dell-restic-check.sh
+  - ssh tony-dell 'restic check --help' shows --read-data-subset accepts '10%'

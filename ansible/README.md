@@ -19,19 +19,31 @@ inventory/group_vars/all.yml   # common_packages, unattended-upgrades policy
 inventory/host_vars/<host>.yml  # per-host opt-ins (e.g. docker_enabled)
 inventory/group_vars/ocb_pane.yml   # declared ada-ocb pane contract (pins, units, edge)
 playbooks/site.yml        # baseline: packages, security updates, docker check
+playbooks/os-update.yml   # fleet apt dist-upgrade (maintenance window; all:!macos:!disabled)
 playbooks/fleet-repo-sync.yml    # orchestrate git-safe-pull.sh + tool self-heal fleet-wide
 playbooks/host-load-guard.yml    # CPU-job wrapper, slice, thermal gate, alarms, HA telemetry
+playbooks/netdata-alarm-tuning.yml  # hysteresis/duration override for flapping stock netdata alarms (OPS-2224)
+playbooks/netdata-streaming.yml     # per-host stream.conf send-charts-matching (idc03 filtered, rest *)
+playbooks/idc03-gmail-netdata-hygiene.yml  # gmail-netdata-hygiene script+user units on idc03
+playbooks/board-api-devin-cap.yml   # chaba-board-api devin-cap.conf drop-in (cap=host_var, DEV-0096)
 playbooks/ha-dashboard-deploy.yml  # idempotent chaba-admin Hosts view promotion
 playbooks/ada-ocb-audit.yml   # read-only pane surface probe + durable artifact
 playbooks/ada-ocb-verify.yml  # contract gate (producer + consumer), nonzero on drift
 playbooks/ada-ocb-upgrade.yml # approval-gated write path (starts the host's update unit)
 playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
-playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts
+playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts (target: pinned ver or 'latest')
 playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
+playbooks/tool-versions-probe.yml  # read-only fleet software-version probe -> reports + MDDB digest (daily via ansible-audit-board)
+playbooks/software-update.yml      # umbrella actuator: resolves latest, imports policy:auto playbooks
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
 playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/unmask of one
                                # systemd unit (user|system); probe by default,
                                # apply needs unit_lifecycle_apply+card_id+--limit
+playbooks/remote-access-xrdp-tailscale.yml # governed Tailscale-only xrdp exposure;
+                               # probe by default, apply needs remote_access_apply+card_id+--limit
+playbooks/openchamber-rdp-launcher.yml # governed RDP-safe OpenChamber desktop launcher;
+                               # isolated per-display Chrome profile, probe by default,
+                               # apply/rollback need openchamber_rdp_apply+card_id+--limit
 playbooks/env-key-set.yml      # gated surgical set/unset of one KEY= line in a
                                # ~/.config/secrets env file + optional consumer
                                # restart; for fully-declared slots prefer
@@ -42,35 +54,85 @@ playbooks/env-key-set.yml      # gated surgical set/unset of one KEY= line in a
                                    # ssot.host-software.yml header, DEV-1567)
 playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared gate
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
-playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
-playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate
+playbooks/litellm-idc02-migration.yml  # MEM-1879/OPS-1931 converge: idc02 gateway
+                                    # stack + idc03 edge/upstream forwarders +
+                                    # kk-mac leg units; retires idc03 litellm units
+playbooks/deploy-litellm-gateway.yml  # FROZEN-ROLLBACK-DO-NOT-CONVERGE: idc03
+                                    # rollback deploy only, ack-gated
+                                    # (-e litellm_frozen_ack=true); pushes the
+                                    # STALE stacks/idc03 config if run — never
+                                    # a converge path (MEM-1879)
+playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate (idc02)
 playbooks/cloudflare-dns-converge.yml # CF zone DNS desired-state converge (surf-thailand.com;
                                     # report-only default, cf_dns_apply+card_id to mutate,
                                     # never deletes — see inventory/cloudflare/)
 playbooks/audit-cloudflare-tokens.yml # read-only CF token capability audit per host
                                     # (zone_read + workers probes; dead-token alert)
+playbooks/search-index-audit.yml   # read-only freshness audit of every declared
+                                    # search index (docs/ssot/infrastructure/
+                                    # ssot.search-indexes.yml) — tony-dell file
+                                    # plane + controller http/gdrive probes,
+                                    # artifact reports/ansible-benchmark/
+                                    # search-index-audit/<ts>/, nonzero on stale
+playbooks/search-index-converge.yml # converge search-index producer substrate
+                                    # on tony-dell (work dirs, bank-harvest
+                                    # venv, rclone remote + secret-slot
+                                    # presence checks); OPS-1843 phase B
+playbooks/jobs-units-converge.yml # fleet converge of committed
+                                # systemd/generated/<host>/ manifests into
+                                # ~/.config/systemd/user (copy+daemon-reload
+                                # ungated/inert, enable/start rendered
+                                # .timers apply-gated on jobs_units_apply,
+                                # orphan prune opt-in via jobs_units_prune);
+                                # THE job-unit install path — render-jobs.py
+                                # --install deprecated — new units
+                                # auto-apply via converge-check — OPS-2079
+playbooks/secrets-converge.yml  # audit + converge every declared
+                                # secrets_slots entry — ~/.config/secrets env/raw
+                                # slots AND tool-dir files via slot keys
+                                # dest/src_host/src_path (e.g. rclone.conf);
+                                # apply gated on secrets_apply + --limit
+playbooks/fleet-restic.yml       # daily fleet restic backup client converge
+                                # (restic_backup group): installs missing
+                                # restic binary (pinned static release),
+                                # rclone pkg for rclone: repos, script +
+                                # user units + env lines; apply = restic_apply
+playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
+                                # webroot (fetch/push/converge/list via
+                                # scripts/wiki/wiki-ftp.py; converge manages
+                                # LocalSettings.h3-hardening.php — runbook
+                                # docs/kb/wiki-webroot-ftp.md)
+playbooks/emergency-brake.yml   # MANUAL-ONLY panic lever (never scheduled,
+                                # never in converge-check): stops units by
+                                # ssot.systemd-governance.yml class —
+                                # brake-batch|brake-inference|brake-full|
+                                # cleanup via -e brake_mode; dry-run default,
+                                # -e brake_apply=true to mutate
 playbooks/ubuntu_desktop.yml   # workstation provisioning (roles/*) — opt-in
 playbooks/ubuntu_server.yml    # generic server provisioning — opt-in
 playbooks/windows_setup.yml    # Windows/Chocolatey provisioning — opt-in
 roles/                        # provisioning roles ported from ans-fleet (OPS-1573)
 ```
 
-## LiteLLM gateway (idc03 only)
+## LiteLLM gateway (idc02 primary; idc03 frozen rollback)
 
-Replaces the scp loop in `stacks/idc03/litellm/deploy.sh`. Both playbooks
-refuse to run outside `idc03`; the deploy defaults to no restart and the
-drift guard refuses to overwrite a live-only edit until it is reconciled
-repo-side.
-
-Paths below are from the repo root (not `cd ansible`).
+Post-MEM-1879 (2026-12-06) the gateway serves fleet-wide from **idc02**;
+consumers still hit `100.102.134.91:4000` via the idc03 `litellm-fwd`
+forwarder. Canonical route truth is `stacks/idc02/litellm/config.yaml`.
 
 ```bash
-ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/verify-litellm-gateway.yml --limit idc03
-ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/deploy-litellm-gateway.yml --check --diff --limit idc03
-# explicit approval for restart, and explicit acknowledgement of live-only drift:
-ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/deploy-litellm-gateway.yml --limit idc03 \
-  -e litellm_restart_ok=true -e litellm_drift_ack=true
+# converge the live gateway + idc03 forwarders (file convergence, no restarts)
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/litellm-idc02-migration.yml --check --diff
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/litellm-idc02-migration.yml --limit idc02
+# read-only invariant gate (config drift, cache set, key budget contract)
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/verify-litellm-gateway.yml --limit idc02
 ```
+
+`deploy-litellm-gateway.yml` is **FROZEN-ROLLBACK-DO-NOT-CONVERGE**: it is
+idc03-only, pushes the *stale* pre-migration `stacks/idc03/litellm/`
+snapshot, and refuses to run without `-e litellm_frozen_ack=true`. Its
+only valid use is a deliberate gateway rollback — see the playbook header
+and `stacks/idc03/litellm/stack.yml` `status_note` for the contract.
 
 ## ada-ocb pane audit + verify (read-only)
 
@@ -170,6 +232,25 @@ ansible-playbook playbooks/disk-headroom.yml --check --diff   # real dry-run
 ansible-playbook playbooks/disk-headroom.yml                  # probe + write
 ansible-playbook playbooks/disk-headroom.yml --limit tony-dell
 
+# Fleet disk whale-hunt dig (read-only diagnosis — where is the space,
+# is it safe to touch; OPS-2013 part A)
+ansible-playbook playbooks/disk-dig.yml --limit idc02
+ansible-playbook playbooks/disk-dig.yml                       # whole fleet
+ansible-playbook playbooks/disk-dig.yml --check               # probes, no writes
+
+# Fleet hardware + drive-health census (read-only; SMART/NVMe per disk)
+ansible-playbook playbooks/hardware-census.yml --limit tony-dell
+ansible-playbook playbooks/hardware-census.yml                # whole fleet
+
+# Verified archive-offload — rclone copy -> check -> delete (OPS-2013 B)
+# --limit is mandatory; without -e offload_apply=true it dry-runs.
+ansible-playbook playbooks/archive-offload.yml --limit idc02 \
+  -e offload_src=/home/tony/big-dir \
+  -e offload_dst=gdrive:Chaba-Archive/big-dir-20261206
+ansible-playbook playbooks/archive-offload.yml --limit idc02 \
+  -e offload_apply=true -e offload_card=OPS-XXXX \
+  -e offload_prune=/path/to/subdir-only   # optional; default = src
+
 # Fleet MCP verification audit (read-only; tailnet/MCP config required on host)
 ansible-playbook playbooks/audit-mcp-verify.yml --check --diff
 ansible-playbook playbooks/audit-mcp-verify.yml
@@ -194,6 +275,71 @@ ansible-playbook playbooks/audit-mcp-verify.yml --limit tony-dell
   skipped by `--limit` write nothing — a skipped laptop must not record
   a false `unreachable` sample. Disable with `-e disk_trend_feed=false`.
 - Verdict reports land in `reports/ansible-benchmark/disk/<host>.yml`.
+
+`disk-dig.yml` specifics:
+
+- **Read-only end to end** — every probe is `check_mode: no` +
+  `changed_when: false`, so `--check` still produces a genuine report
+  while file writes are skipped.
+- **One python probe per host** — df mounts (same SKIP_FS/SKIP_MT
+  filters as disk-headroom) + `du -x -d1` of the worst mount and $HOME
+  (top 12, live-annotated via /proc cmdline match) + `~/.cache/
+  nest-worker` subdir breakdown + files >1 GiB modified in 14d.
+  du/find timeouts degrade the report, never fail the play.
+- Reports land in `reports/ansible-benchmark/disk-dig/<ts>/<host>.json`
+  + `summary.yml` (state crit at >=90% or / <15 GiB free — same
+  yardsticks as disk-headroom).
+- `live: true` on a top dir means a process cmdline references the
+  path — treat as untouchable (the nest-worker-gc rule).
+
+`hardware-census.yml` specifics:
+
+- **Read-only, but `become` on the probe only** — smartctl and
+  dmidecode need root, so the single python probe runs with
+  `become: true`; controller-side artifact writes stay unprivileged
+  on localhost. Hosts that cannot elevate yield no report and land
+  as `unreachable` in the summary — not a play failure.
+- **One python probe per host** — system (kernel/OS/CPU/RAM/uptime +
+  dmidecode chassis), `lsblk -J` flat block list, per-disk SMART via
+  `smartctl -a` (auto → `-d sat` → `-d nvme`, `nvme smart-log` fallback),
+  `sensors -j` temps, lspci GPUs, lsusb bridges. Virtual disks
+  (zram/loop/dm/md/nbd/sr) are skipped.
+- **Drive verdicts** — per-disk `health: ok|warn|crit|unknown` +
+  `flags`: crit on SMART FAILED / pending-or-uncorrectable sectors /
+  NVMe media errors / critical warning; warn on reallocated sectors,
+  UDMA CRC (interface, not media), NVMe wear ≥90%, low spare, ≥55°C.
+  Host state = worst drive. `unknown` = SMART unreadable (QEMU virtio,
+  Apple NAND — expected, not a defect).
+- Reports land in `reports/ansible-benchmark/hardware-census/<ts>/`
+  (gitignored — point-in-time probes; distilled state goes to
+  `docs/ssot/infrastructure/ssot.hardware.yml` §Fleet Drive Health).
+- **Trend feed** — each run appends one compact JSON line per drive
+  to `hw-census-trend.jsonl` on `census_trend_host` (default
+  `tony-dell`, `~/var/chaba/health/` next to disk-trend.jsonl;
+  override `-e census_trend_host=` / env `HW_CENSUS_TREND_HISTORY`).
+  Delegated explicitly so history stays canonical regardless of
+  controller. Disable with `-e census_trend_feed=false`.
+- Runbook: `docs/kb/hardware-census.md`.
+
+`archive-offload.yml` specifics:
+
+- **Three gates before any delete**: `--limit` required, `offload_apply=true`
+  required (default run is a dry-run report), and `offload_card=<id>`
+  required for apply runs (the card is the audit trail).
+- **`offload_dst` is the full rclone destination** including remote
+  (`gdrive:Chaba-Archive/foo`); the remote name is derived for the
+  reachability probe. `offload_prune` optionally narrows the delete to
+  a subdir while archiving a parent (e.g. archive `frigate/`, delete
+  only `frigate/storage/`).
+- **Delete only after `rclone check --one-way` reports clean** — a
+  failed or dirty check aborts with the remote copy left in place and
+  nothing deleted. The remote copy IS the rollback (rclone copy back).
+- Post-delete remainder is measured and reported as `PARTIAL` —
+  root-owned leftovers (e.g. files written by real-root containers)
+  surface honestly instead of claiming success.
+- Evidence: `reports/ansible-benchmark/archive-offload/<ts>/<host>.json`
+  + a `/comment` on the bound card. rclone logs land in
+  `/tmp/archive-offload-*.log` on the target host.
 
 `audit-mcp-verify.yml` specifics:
 
@@ -312,7 +458,7 @@ ansible-playbook playbooks/ubuntu_desktop.yml --limit tony-omen
 
 - **`portable` (`mn01`, `tony-macbook`)**: Excluded from `baseline` because laptops sleep/leave the tailnet.
   - Ad-hoc / targeted runs **must** pass `--limit mn01` (or `--limit tony-macbook`) so an offline laptop does not fail other hosts noisily.
-  - Scheduled fleet audits (`disk-headroom.yml`, `verify-host-software.yml`, `audit-mcp-verify.yml`) and `deploy-runner-agent.yml` use `ignore_unreachable: true` (or a separate `portable:!disabled` play) to tolerate sleeping hosts.
+  - Scheduled fleet audits (`disk-headroom.yml`, `verify-host-software.yml`) and `deploy-runner-agent.yml` use `ignore_unreachable: true` (or a separate `portable:!disabled` play) to tolerate sleeping hosts. `audit-mcp-verify.yml` is manual-only since 2026-12-07 (the scheduled MCP verdict moved to job `mcp-fleet-report` — see `ssot.mcp.yml` `fleet_observation.verdict_ownership`).
 - **`macos` (`kk-mac`)**: Excluded from Linux `baseline` and systemd/apt plays via `!macos`.
   - Uses `inventory/group_vars/macos.yml` (minimal `ansible_gather_subset`, `launchd` instead of systemd, Homebrew instead of `apt`, `common_packages: []`).
   - `kk-mac` currently has `ssh_enabled: false` (member device, pending KK sign-off).
@@ -325,6 +471,12 @@ ansible-playbook playbooks/ubuntu_desktop.yml --limit tony-omen
 - New host → add to `inventory/hosts.yml` + a `inventory/host_vars/<host>.yml`, and
   update `ssot.host-roles.yml` / `ssot.audit.hosts.yml` so the audit
   contract and the playbook stay in sync.
+- Mutating/approval-gated runs go through `scripts/ansible-run.sh`; bare
+  `ansible-playbook` is only for read-only `--check`/`--diff`/probe runs.
+- A change that alters expected state updates the declaring SSOT file
+  (`ssot.audit.hosts.yml` / `ssot.jobs.yml` / `ssot.host-software.yml`) and
+  the mirrored inventory group in the same commit, or the next audit
+  re-flags it as drift.
 - After running, `python3 scripts/audit-hosts.py --host <h>` should show
   no unexpected drift.
 
@@ -448,3 +600,40 @@ private timestamped content backups) and `remediate-secret-dir-modes.yml`
 one-shot batch for multi-host approved findings, with per-host target maps and
 private backups. The rotator pin gate is `deploy-rotate-or-key.yml`. Evidence
 lives under `docs/ssot/jobs/security/2026-11-26-*`.
+
+## Secrets live catalog + unified security plan (read-only)
+
+`playbooks/secrets-catalog.yml` builds a live, metadata-only catalog of
+secret-shaped files across all in-scope hosts (SSOT-manifest-derived eligible
+set). ONE batched probe per host walks `~/.config` and `~/.local/share`,
+filters secret-ish names remotely (excluding browser/app-profile, venv, cache,
+log and dist noise), `stat`s modes and `grep -oE`-extracts env key **names
+only** (never values) locally on the target; only compact
+`mode<TAB>path<TAB>KEY,KEY` lines return. It reconciles the discovered set
+against declared slots and reports undeclared secret files (warn; error when an
+undeclared file under `~/.config/secrets`/`~/.config/ada-ha` has a bad mode).
+Declared-slot drift remains owned by `secrets-compliance.yml`. Both are
+read-only; rotation is the console's job.
+
+> 2026-12-13: the first version ran two tasks per discovered file; on hosts
+> with ~250k files under `~/.config` that meant thousands of SSH round trips
+> and never finished. The single batched probe replaces it.
+
+`playbooks/security-plan.yml` is the unified single entry point that runs both
+phases in one plan:
+
+```bash
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml \
+  -e '{"compliance_host_limit":["idc03"],"secrets_catalog_host_limit":["idc03"]}'
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml \
+  -e compliance_fail_on_drift=true -e secrets_catalog_fail_on_drift=true
+```
+
+Phase gates: `-e secrets_catalog_fail_on_drift=true` (catalog) and
+`-e compliance_fail_on_drift=true` (declared compliance). Write paths remain
+separate approval-gated playbooks (see above).
+
+> Run with `ANSIBLE_CONFIG=<repo>/ansible/ansible.cfg` (or from `ansible/`):
+> without the config, delegated tasks fail with
+> "Attempting to decrypt but no vault secrets found".

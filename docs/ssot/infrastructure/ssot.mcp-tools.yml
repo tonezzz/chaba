@@ -78,10 +78,35 @@ policy:
       and host reachability questions. It is the single source of truth.
     when_not_to_use: |
       Do not use mcp-health for real-time logs or deep process debugging;
-      use mcp-debug or direct system commands instead.
+      use mcp-debug or direct system commands instead. Do not use it as
+      the MCP-fleet verdict — that is mcp-fleet (see
+      mcp_fleet_verdict).
     fallback: |
       Use mcp-health for consolidated health checks. If unavailable, check
       the underlying service URLs directly before asking the user.
+
+  mcp_fleet_verdict:
+    primary: reports/mcp-fleet (Reports:Fleet-MCP-Inventory)
+    default: |
+      For "is the MCP fleet healthy" questions use the scheduled verdict:
+      Reports:Fleet-MCP-Inventory, produced by scripts/mcp-inventory.py
+      (job mcp-fleet-report on idc03). It covers declared-vs-configured
+      drift, host/config-surface reachability, AND the live-call probe
+      (verify-all-mcp-servers.py per host -> live-probe-* findings).
+      Which tool owns which question: ssot.mcp.yml
+      fleet_observation.verdict_ownership.
+    when_not_to_use: |
+      mcp-health is the interactive service-health probe (ssot.health.*
+      endpoints), not the fleet verdict. ansible-benchmark/mcp/*.yml and
+      audit-mcp-verify.yml are manual/ad-hoc diagnostics — the playbook
+      left the scheduled lane 2026-12-07. timer-alert-* cards report
+      unit/job health, a different signal.
+    fallback: |
+      For an ad-hoc live probe of a host outside the declared fleet
+      (tony-macbook, kk-mac, con01) run
+      `cd ansible && ansible-playbook playbooks/audit-mcp-verify.yml
+      --limit <host>`; for a quick drift-only check run
+      `scripts/mcp-inventory.py --host <name> --no-probe`.
 
   github_operations:
     primary: github
@@ -223,6 +248,49 @@ policy:
       or wrong — report and ask the user to regenerate at account.apple.com,
       then update ~/.config/secrets/icloud-mcp.env on mn01 and recreate the
       container (env is baked at podman create time).
+
+  google_drive:
+    primary: doc-archive
+    default: |
+      Use the doc-archive MCP server (devin lane) or the ada_drive_*
+      bridge tools (ada-ocb lane) for ALL Google Drive access —
+      search, read, media tokens, in-place updates. Every call
+      terminates at the doc-archive service on idc03 tailnet :11025
+      behind X-API-Key; agents never hold Google OAuth tokens.
+    when_not_to_use: |
+      Do not use rclone/gdrive scripts or scripts/gdrive-archive.py
+      directly from an agent lane — the doc-archive door is the only
+      sanctioned path (credential custody boundary).
+    caution: |
+      drive_update overwrites file content in place — confirmed +
+      owner-tier at the lane. google-native docs (Docs/Sheets/Slides)
+      are refused server-side.
+    fallback: |
+      If doc-archive is unreachable, report it — do not fall back to
+      holding Drive credentials locally.
+
+  gmail:
+    primary: doc-archive
+    default: |
+      Use the doc-archive MCP server (devin lane) or the ada_gmail_*
+      bridge tools (ada-ocb lane) for ALL Gmail access — profile,
+      labels, search/list, read, send. Same door and credential
+      boundary as google_drive; the OAuth grant lives only on idc03.
+    when_not_to_use: |
+      Do not call scripts/gmail.py or the Gmail API directly from an
+      agent lane — token file exists only on tony-dell/idc03 and the
+      door is the federation point. Do not use for Google Calendar —
+      that is a separate OAuth grant (ada-google-calendar-token).
+    caution: |
+      gmail_send mails as tonezzzz@gmail.com — irreversible; confirmed
+      + owner-tier at the lane. The OAuth consent screen is still in
+      Testing: the refresh token can expire every 7 days until
+      gmail-oauth-publish-consent-screen lands — a revoked token
+      surfaces as door 502s.
+    fallback: |
+      If doc-archive /v1/gmail/* returns 503 (token file missing) or
+      502 (grant revoked), report it — re-consent is
+      scripts/ada/gmail-auth.py on tony-dell, a Tony action.
 
   diagnostics:
     primary: mcp-debug
@@ -490,6 +558,37 @@ servers:
       - "Direct auth test: curl PROPFIND to caldav.icloud.com (expect 207)"
       - "If 401/UNAUTHORIZED: ask user to regenerate app-specific password at account.apple.com, update env file, podman rm + create (env is baked at create time)"
     verified: "2026-09-18 (IMAP INBOX, 3 CalDAV calendars, CardDAV contacts)"
+
+  - name: doc-archive
+    status: blocked
+    category: google_services
+    use_cases:
+      - Google Drive search/read/media-token/update (whole-drive token via rclone [gdrive])
+      - Gmail profile/labels/search/read/send (ada-gmail-token.json OAuth grant)
+    example_tools:
+      - drive_search
+      - drive_get
+      - drive_media_token
+      - drive_update
+      - gmail_profile
+      - gmail_labels
+      - gmail_search
+      - gmail_read
+      - gmail_send
+    deployment: |
+      mcp-servers/doc-archive-mcp/server.py (FastMCP stdio) behind
+      mcp-allowlist.py + allowlist.doc-archive.json on agent-lane hosts
+      (tony-dell, tony-omen); upstream is the doc-archive REST service
+      on idc03 tailnet :11025 (stacks/idc01/doc-archive). Unattended
+      devin-dispatch sessions get allowlist.doc-archive-readonly.json
+      via the worktree shadow. ada-ocb reaches the same door through
+      ada_drive_*/ada_gmail_* bridge tools (Drop 27, staged).
+      status:blocked pending idc03 redeploy + door-key provisioning —
+      card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c.
+    failure_procedure:
+      - "503 from /v1/gmail/* = GMAIL_TOKEN_FILE missing on idc03; 502 = OAuth grant rejected (7-day Testing-consent expiry) — both are idc03-side, report don't retry"
+      - "401 = door key missing/wrong on the agent host — check ~/.config/secrets/doc-archive-door.env"
+      - "Drive 502s = rclone [gdrive] token refresh failing on idc03 — check doc-archive.service logs"
 
   - name: mcp-kornia
     status: active

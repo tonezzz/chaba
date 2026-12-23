@@ -30,8 +30,17 @@ hosts:
     playlive_url: http://idc02.taila0626a.ts.net:9240
     available: true
   tony-dell:
-    cdp: http://127.0.0.1:9222
-    description: Local headless Chrome CDP on tony-dell (fallback target)
+    cdp: http://127.0.0.1:9224
+    description: >-
+      PlayLive Chrome CDP on tony-dell :9224 — ansible-managed
+      playlive-chrome.service (CDP_HEADLESS=1 drop-in, Google-login
+      profile ~/.config/playlive-chrome, opens the ada-ha
+      opencode-worker page), converged 2026-12-22 via
+      deploy-playlive-browser.yml (card playlive-chrome-dell-unit-
+      retire-or-converge; replaces the hand-written unit that hardcoded
+      dead DISPLAY=:20). :9222 on the same host remains the ephemeral
+      playwright verification lane (chrome-cdp-headless.service,
+      /tmp profile, no login) — do not confuse the two.
     available: true
   tony-omen:
     cdp: http://127.0.0.1:9223
@@ -46,9 +55,20 @@ hosts:
       re-provisioned (then this entry goes back to the tunnel endpoint).
     available: false
   tony-macbook:
-    cdp: http://127.0.0.1:9229
-    description: RETIRED 2026-10-11 — was Chrome CDP on macOS via SSH tunnel; host is Linux now, no CDP endpoint provisioned
-    available: false
+    cdp: http://127.0.0.1:9228
+    description: >-
+      Chrome CDP on tony-macbook loopback :9228 — REVIVED 2026-12-06 via
+      deploy-playlive-browser.yml (playlive_browser inventory group):
+      playlive-chrome.service runs headless=new Chrome on the cloned
+      profile ~/.config/playlive-chrome (clone carries profile metadata;
+      Google session needs ONE sign-in inside this profile — os_crypt
+      portal binds cookie keys per user-data-dir on Chrome 158+, so
+      cloned session cookies do not decrypt). Local playlived on
+      :9231 (per_host.tony_macbook.playlive_url). Used for the Colab
+      connect/cell lane — colab-mcp bridge tabs route here through
+      chrome-cdp-open.sh ($BROWSER). Was retired 2026-10-11 on macOS;
+      host is Linux now.
+    available: true
 
 per_host:
   idc02:
@@ -57,6 +77,8 @@ per_host:
     playlive_url: http://idc02.taila0626a.ts.net:9240
   tony_omen:
     playlive_url: http://idc02.taila0626a.ts.net:9240
+  tony_macbook:
+    playlive_url: http://127.0.0.1:9231
 
 failover:
   idc02:
@@ -108,8 +130,13 @@ session_selection:
     host: tony_dell
     session_type: chrome_live
     playlive_url: http://127.0.0.1:9230
-    remote_url: http://127.0.0.1:9222
-    note: Use when a visible browser window or live screenshot is needed. idc02 has no Chrome CDP — chrome-live sessions stay on tony-dell/tony-omen.
+    remote_url: http://127.0.0.1:9224
+    note: >-
+      Use when a visible browser window or live screenshot is needed. idc02
+      has no Chrome CDP — chrome-live sessions stay on tony-dell/tony-omen.
+      CAUTION 2026-12-22: dell playlived.service is masked (parked
+      2026-11-24) so 127.0.0.1:9230 is dead until unmasked — chrome-live
+      on dell needs the daemon restored first.
   macos:
     daemon: tony-macbook
     host: macbook

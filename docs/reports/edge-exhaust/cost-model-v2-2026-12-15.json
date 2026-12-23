@@ -1,0 +1,115 @@
+{
+ "generated_at": "2026-12-15",
+ "card": "trading-cost-model-v2-pername",
+ "ref": "OPS-2585",
+ "model": {
+  "formula": "cost_bps = a + b*z(log10 Amihud_60d) + c*z(vol_60d), clip [6,400]",
+  "illiq": "mean(|ret|/(close*volume)) over 60 trading days, min 40 obs, per name native rows",
+  "vol": "std of daily returns, 60d, min 40 obs",
+  "z": "cross-sectional per date, >=20 names, metrics ffilled <=10 trading days",
+  "params": {"b": 15.0, "c": 6.0, "floor_bps": 6.0, "cap_bps": 400.0},
+  "calibration": "intercept a fitted so liquid cohort (SET50 member or top-tercile trailing turnover) median = 15.0 bps/side",
+  "spread_data": "none exists in repo — b/c are judgement slopes; 2x sensitivity is the bound"
+ },
+ "cost_distribution": {
+  "cohorts_name_days": {
+   "liquid_cohort": {"n": 391797, "median_bps": 15.0, "p10": 6.0, "p90": 23.52, "mean": 15.05},
+   "set50_member": {"n": 255282, "median_bps": 11.54, "p10": 6.0, "p90": 20.86, "mean": 12.53},
+   "set100_only": {"n": 253074, "median_bps": 22.6, "p10": 15.71, "p90": 31.12, "mean": 23.19},
+   "nonmember_topto": {"n": 29662, "median_bps": 20.28, "p10": 10.59, "p90": 30.74, "mean": 21.09},
+   "nonmember_rest": {"n": 573128, "median_bps": 37.07, "p10": 25.38, "p90": 58.56, "mean": 40.3},
+   "all_names": {"n": 1111146, "median_bps": 27.12, "p10": 9.88, "p90": 50.13, "mean": 29.51}
+  },
+  "date_median_bps": {"p10": 25.85, "median": 27.13, "p90": 28.6, "min": 24.62, "max": 29.73},
+  "per_name_recent": {"n": 237, "median_bps": 25.75, "p10": 11.49, "p90": 51.04, "max": 101.53},
+  "most_expensive": [
+   {"sym": "TWZ", "cost_med_bps": 101.53, "to_med_m_thb": 1.6},
+   {"sym": "KKC", "cost_med_bps": 96.0, "to_med_m_thb": 0.2},
+   {"sym": "TFI", "cost_med_bps": 89.17, "to_med_m_thb": 0.8},
+   {"sym": "EMC", "cost_med_bps": 85.63, "to_med_m_thb": 1.7},
+   {"sym": "MILL", "cost_med_bps": 74.63, "to_med_m_thb": 5.6},
+   {"sym": "SAM", "cost_med_bps": 73.79, "to_med_m_thb": 0.9}
+  ],
+  "floor_names": ["PTT", "SCB", "KBANK", "BBL", "KTB", "CPALL", "PTTEP", "BDMS"],
+  "artifacts": {
+   "cost_panel": "data/cost-model-v2/cost_panel.pkl (gitignored)",
+   "metrics": "data/cost-model-v2/metrics.pkl",
+   "per_name": "data/cost-model-v2/per_name_costs.csv",
+   "long": "data/cost-model-v2/cost_panel_long.csv.gz",
+   "calibration": "data/cost-model-v2/calibration.json"
+  }
+ },
+ "survivors": {
+  "sector-mom12-pit": {
+   "window": "2007-01->2026-12", "n_months": 239, "bench_ret_pct": 114.2,
+   "legs": {
+    "sector-flat": {"total_ret_pct": 362.69, "cagr_pct": 8.02, "sharpe": 0.56, "maxdd_pct": -37.41, "cost_drag_pp_yr": 0.59, "mean_turnover_sector": 0.3247, "mean_turnover_name": 0.3327},
+    "name-flat15": {"total_ret_pct": 361.35, "cagr_pct": 8.0, "sharpe": 0.56, "maxdd_pct": -37.39, "cost_drag_pp_yr": 0.6},
+    "name-v2-x1": {"total_ret_pct": 354.12, "cagr_pct": 7.91, "sharpe": 0.56, "maxdd_pct": -37.4, "cost_drag_pp_yr": 0.68},
+    "name-v2-x2": {"total_ret_pct": 296.64, "cagr_pct": 7.18, "sharpe": 0.52, "maxdd_pct": -39.23, "cost_drag_pp_yr": 1.36}
+   },
+   "overlay_book": {
+    "window": "2007-01->2026-12", "n_months": 239, "invested_months": 83,
+    "legs": {
+     "ov-sector-flat": {"total_ret_pct": 236.87, "cagr_pct": 6.3, "sharpe": 0.57, "maxdd_pct": -26.1, "cost_drag_pp_yr": 0.72, "mean_turnover_name": 0.4034},
+     "ov-name-flat15": {"total_ret_pct": 236.46, "cagr_pct": 6.3, "sharpe": 0.57, "maxdd_pct": -26.06, "cost_drag_pp_yr": 0.73},
+     "ov-name-v2-x1": {"total_ret_pct": 230.83, "cagr_pct": 6.21, "sharpe": 0.57, "maxdd_pct": -26.05, "cost_drag_pp_yr": 0.81},
+     "ov-name-v2-x2": {"total_ret_pct": 181.39, "cagr_pct": 5.34, "sharpe": 0.5, "maxdd_pct": -28.2, "cost_drag_pp_yr": 1.63}
+    },
+    "validation": "ov-sector-flat reproduces published overlay +236.9%"
+   },
+   "validation": "sector-flat reproduces audit +362.7%/0.56 bit-for-bit",
+   "verdict": "survives",
+   "detail": "docs/reports/edge-exhaust/sector-cost-v2-2026-12-15.json"
+  },
+  "vi-th-pit-book": {
+   "window": "2022-06->2026-12 quarterly, TR prices",
+   "flat_baseline_delta": "all legs reproduce vi-th-pit-book-tr-2026-12-15.json bit-for-bit",
+   "legs": {
+    "pit:rank flat": {"total_ret": 0.3643, "bench_ret": -0.1058, "excess": 0.4701, "cost_drag_pp_yr": 0.7268},
+    "pit:rank v2-x1": {"total_ret": 0.3728, "bench_ret": -0.1058, "excess": 0.4786, "cost_drag_pp_yr": 0.5441},
+    "pit:rank v2-x2": {"total_ret": 0.3424, "bench_ret": -0.1058, "excess": 0.4482, "cost_drag_pp_yr": 1.0758},
+    "pit:v1abs flat": {"total_ret": -0.002, "bench_ret": -0.1058, "excess": 0.1039, "cost_drag_pp_yr": 0.4482},
+    "pit:v1abs v2-x1": {"total_ret": 0.0007, "bench_ret": -0.1058, "excess": 0.1065, "cost_drag_pp_yr": 0.359},
+    "pit:v1abs v2-x2": {"total_ret": -0.0167, "bench_ret": -0.1058, "excess": 0.0891, "cost_drag_pp_yr": 0.7119},
+    "current80:rank flat": {"total_ret": 0.5662, "bench_ret": 0.2953, "excess": 0.2708, "cost_drag_pp_yr": 0.5132},
+    "current80:rank v2-x1": {"total_ret": 0.5747, "bench_ret": 0.2953, "excess": 0.2794, "cost_drag_pp_yr": 0.3285},
+    "current80:rank v2-x2": {"total_ret": 0.5555, "bench_ret": 0.2953, "excess": 0.2602, "cost_drag_pp_yr": 0.6526}
+   },
+   "verdicts": {"pit:rank": "survives", "pit:v1abs": "marginal"},
+   "note": "flat COST_RT=0.004 (~40bps/side) was over-conservative; median selected-name cost ~18.7bps",
+   "detail": "docs/reports/edge-exhaust/vi-th-pit-book-costv2-2026-12-15.json"
+  },
+  "dividend-owner": {
+   "window": "2022-06->2026-09 quarterly score dates, TH-80 universe, 3m fwd",
+   "legs_cagr_excess": {
+    "skill-dividend-owner flat-0.15": {"cagr": 0.217, "excess": 0.161, "cost_per_period_bps": 10.7},
+    "skill-dividend-owner v2-x1": {"cagr": 0.217, "excess": 0.161, "cost_per_period_bps": 10.8},
+    "skill-dividend-owner v2-x2": {"cagr": 0.212, "excess": 0.156, "cost_per_period_bps": 21.6},
+    "vi-v1-no-quality v2-x1": {"cagr": 0.188, "excess": 0.133},
+    "valuation-only v2-x1": {"cagr": 0.156, "excess": 0.10}
+   },
+   "verdict": "survives",
+   "detail": "docs/reports/edge-exhaust/vi-eval-costv2-2026-12-15.json"
+  },
+  "gold-variants": {
+   "verdict": "n/a",
+   "reason": "XAU bar + USD/THB broker book; cost already measured (YLG RT 12bps); equity Amihud panel does not cover instruments"
+  }
+ },
+ "cost_drivers": {
+  "vi-th-pit-book pit:rank top": ["RCL", "AP", "QH", "PSL", "BCP", "KKP", "STA", "ROJNA", "STGT", "AMATA"],
+  "vi-th-pit-book most_expensive_selections_bps": {"ONEE": 32.8, "EPG": 30.9, "ORI": 30.7, "TQM": 29.9, "RBF": 28.6, "SINGER": 28.3},
+  "vi-th-pit-book median_selection_cost_bps": 18.7,
+  "sector-mom12 top": ["CENTEL(18.7bps,high churn)", "DELTA(7.6bps,very high churn)", "HANA", "KCE", "IVL", "MINT", "BEC(34.5)", "MAJOR(25.8)", "STEC(27.0)"],
+  "dividend-owner churn_leaders": ["KKP", "TCAP", "RATCH", "SPALI", "BANPU", "TASCO", "ICHI", "EGCO"],
+  "structural": "flat-cost flaw was worst for killed strategies (neglect-liquidity held lowest-turnover names at 40-100bps model cost = 3-7x flat); survivors all select liquid names so flat ~15bps was approximately right for them"
+ },
+ "verdicts": {
+  "sector-mom12-pit": "survives",
+  "vi-th-pit-book-rank-scorer": "survives",
+  "vi-th-pit-book-v1abs": "marginal",
+  "dividend-owner": "survives",
+  "gold-variants": "n/a"
+ }
+}

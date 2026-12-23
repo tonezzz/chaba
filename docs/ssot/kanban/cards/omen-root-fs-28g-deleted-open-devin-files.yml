@@ -1,0 +1,229 @@
+id: omen-root-fs-28g-deleted-open-devin-files
+title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
+column: done
+updated: 2026-12-20 09:39
+brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
+  fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
+  ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
+  /var dirs (du as user can''t read; needs sudo). /home now 69%/128G free after prune. Decide: restart stale devin-des
+  processes on omen (check for active sessions first), sudo du /var for the remainder.'
+priority: medium
+spec: 'Evidence: ssh tony-omen ''lsof +L1'' -> 14.4G deleted-open, top holders devin-des PIDs; df -h / = 72%/28G
+  avail; podman graphroot=/home/tony/.local/share/containers. Related durable fix: weekly podman-hygiene job (image
+  prune T1-safe + volume orphan report) — images already pruned manually today; tei-* quadlets dormant so their
+  images re-pull on re-enable.'
+ref: DEV-2266
+comms:
+- at: 2026-12-13 09:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:05
+  from: chaba
+  text: '2026-12-13 Devin: durable podman hygiene landed (master c128579383a). disk-remediate.yml gains podman image
+    prune -a -f as T1 (pressure+apply gated); volumes report-only — stopped quadlet named volumes are indistinguishable
+    from orphans until restart (tei-hf-cache/ollama-data class). ALSO fixed latent playbook bug: command -v under
+    ansible command module exits rc=2 empty stdout, so EVERY tool-gated T1 task (uv/go/npm/pnpm/apt/journal) silently
+    skipped fleet-wide — only pip purge + pytest tmp eve'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: classified as devin (jevos conf 0.73)
+- at: 2026-12-13 10:27
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 10:27
+  from: chaba
+  text: '[auto-dispatch] wave 53 (2026-12-13 10:27): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.76 > 1.5)'
+- at: 2026-12-13 10:28
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-13 10:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.14 > 0.7)'
+- at: 2026-12-13 10:28
+  from: con01
+  text: claimed
+- at: 2026-12-13 10:29
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 10:29
+  from: chaba
+  text: started devin-task-20261213-102930-evidence-ssh-tony-omen-lsof-l1 on con01 (dispatch)
+- at: 2026-12-13 10:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-disk-headroom-alert] [batch A 19:15 +07] Triage: still active, no
+    safe ; [devin-sessions-db-prune] branch push failed: To github.com:tonezzz/chaba.git ! ; [devin-sessions-db-prune]
+    progress: audit complete — no native CLI prune/vacuum ; [lesson-audit-scheduled] merge-sweep: devin-task-20261124-160340-wire-lesson-pol;
+    [logs-auto-con01-add-failed] [triage 2026-11-26] Still active: another ''mddb add; [logs-auto-tony-omen-severe-add-failed]
+    [triage 2026-11-26] S'
+- at: 2026-12-13 10:29
+  from: devin
+  text: 'dispatch started: verifying evidence on tony-omen (lsof +L1, df) and confirming durable podman-hygiene
+    fix already in disk-remediate.yml'
+- at: 2026-12-13 10:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261124-160340-wire-lesson-pol no longer active on con01 but card still says running
+    — sweeping its branch'
+- at: 2026-12-13 10:33
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261124-160340-wire-lesson-pol on con01 — if the
+    work was never pushed it may be gone'
+- at: 2026-12-13 10:36
+  from: devin
+  text: 'EVIDENCE VERIFIED + CORRECTED (job doc docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml).
+    df /=72%/28G avail and graphroot under /home confirmed. BUT lsof +L1 14.4G is inflated: it sums SIZE/OFF per-fd
+    so shared inodes multi-count. Dedup by dev:inode = 0.94G unique/98 inodes, all on /. Holders = ONE live devin-desktop
+    instance (PID 636014, up since Dec 6) keeping deleted inodes of the PRE-upgrade version after today 05:48 apt
+    install of 3.17.16 — not 8+ stale PIDs.'
+- at: 2026-12-13 10:36
+  from: devin
+  text: 'raised request evidence-complete-the-real-leak-is-var-t-bba8b7: Evidence complete — the real / leak is
+    /var/tmp=28G: 13 orphaned podman pull-staging dirs container_images_storage* (~27'
+- at: 2026-12-13 10:37
+  from: devin
+  text: 'dispatch complete (commit 4b32d2d5698 on dispatch branch). Deliverables: evidence job doc docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml
+    + dispatch-outcome-20261213-102930-evidence-ssh-tony-omen-lsof-l1.md. Outcome: spec evidence verified; lsof
+    14.4G corrected to 0.94G unique (one live devin-desktop, post-upgrade inodes — restart not worth it); REAL leak
+    = /var/tmp 28G (13 orphaned podman pull-staging dirs ~27G from killed Dec-7 tei CUDA pulls + 3.4G pytest dirs)'
+- at: 2026-12-13 10:50
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-102930-evidence-ssh-tony-omen-lsof-l1/transcript.json
+    | devin-t'
+- at: 2026-12-13 10:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 10:50
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 10:50
+  from: chaba
+  text: pushed dispatch/20261213-102930-evidence-ssh-tony-omen-lsof-l1 to origin
+- at: 2026-12-13 10:50
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because a p — close will block until merged"
+- at: 2026-12-13 10:50
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-102930-evidence-ssh-tony-omen-lsof-l1,
+    branch dispatch/20261213-102930-evidence-ssh-tony-omen-lsof-l1'
+- at: 2026-12-13 12:57
+  from: chaba
+  text: '2026-12-13 Devin: /var half RESOLVED — / went 72%/28G -> 44%/55G free (~27G reclaimed). /var/tmp was 28.9G:
+    13 leaked container_images_storage* build-temp dirs (~21G, all mtime 2026-12-07, zero open files) + pytest-of-tony
+    3.5G (28d stale). Deleted via ansible --become. Remaining on this card: devin-des reap — lsof +L1 now reports
+    271 deleted-open files ~14.7GiB in every disk-remediate assessment (standing telemetry); needs per-PID forensics
+    then TERM of stale holders. Note: sudo -n is NOT passw'
+- at: 2026-12-13 12:58
+  from: tony
+  text: 'answered evidence-complete-the-real-leak-is-var-t-bba8b7: proceed'
+- at: 2026-12-13 12:58
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 13:02
+  from: chaba
+  text: 'answer-sweep: executed ''proceed'' -> queued for processing'
+- at: 2026-12-13 13:03
+  from: idc02
+  text: claimed
+- at: 2026-12-13 13:03
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:03
+  from: chaba
+  text: started devin-task-20261213-130344-evidence-ssh-tony-omen-lsof-l1 on idc02 (dispatch)
+- at: 2026-12-13 13:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [omen-root-fs-28g-deleted-open-devin-files] primer injected 8 lesson(s): [ansibl;
+    [ansible-disk-headroom-alert] [batch A 19:15 +07] Triage: still active, no safe ; [omen-root-fs-28g-deleted-open-devin-files]
+    merge-sweep: devin-task-20261124-160; Dispatch sessions on idc02 can still reach LAN hosts via tailscale SSH
+    (`ssh ton; ansible ad-hoc on idc02 runs as root (ansible.cfg become=True); user quadlet pod; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-13 13:06
+  from: devin
+  text: 'attempt-2 forensics done: 271 lsof +L1 rows = 98 unique dev:inode / 0.94GiB — ALL held by ONE live devin-desktop
+    (PID 636014, pre-3.17.16-upgrade inodes). No stale PIDs -> nothing to TERM; <1G not worth killing live acp sessions,
+    self-releases on next desktop restart. Fixed the phantom telemetry at source: disk-remediate lsof probe now
+    dedups dev:inode (was reporting 14.4GiB). Carried attempt-1 unmerged deliverables into this branch.'
+- at: 2026-12-13 13:08
+  from: devin
+  text: 'dispatch complete (commit f402ef116dc on dispatch/20261213-130344-evidence-ssh-tony-omen-lsof-l1). VERDICT:
+    no stale devin-des holders — 271 lsof +L1 rows dedup to 98 unique inodes/0.94GiB, all pinned by ONE live devin-desktop
+    (PID 636014) holding pre-3.17.16-upgrade files; nothing to TERM, self-releases on next desktop restart. FIXED
+    phantom telemetry: disk-remediate lsof probe now dedups device:inode (was 14.4GiB -> now reports ~962MiB truth).
+    Deliverables: job doc docs/ssot/jobs/infrastructur'
+- at: 2026-12-13 13:13
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261213-130344-evidence-ssh-tony-omen-lsof-l1/transcript.json
+    | devin-task-2'
+- at: 2026-12-13 13:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 13:13
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 13:13
+  from: chaba
+  text: pushed dispatch/20261213-130344-evidence-ssh-tony-omen-lsof-l1 to origin
+- at: 2026-12-13 13:13
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 13:13
+  from: chaba
+  text: auto-merged 13249ff8 (dispatch/20261213-130344-evidence-ssh-tony-omen-lsof-l1) → origin/master
+- at: 2026-12-13 13:13
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-130344-evidence-ssh-tony-omen-lsof-l1,
+    branch dispatch/20261213-130344-evidence-ssh-tony-omen-lsof-l1'
+- at: 2026-12-13 13:18
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 09:39
+  from: chaba
+  text: 'merge-sweep: landed stranded verified-work branch — merged 5704cffd (dispatch/20261213-102930-evidence-ssh-tony-omen-lsof-l1)
+    -> origin/master on chaba; the card closed before the reconcile pass could map the ref, this completes the merge'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: jevos
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 10:33
+    session_gone: 2026-12-13 10:33
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261213-130344-evidence-ssh-tony-omen-lsof-l1/transcript.json
+    | devin-task-20261213-130344-evidence-ssh-tony-omen-lsof-l1.service: Consumed 1min 51.056s CPU time, 602.1M
+    memory peak, 0B memory swap peak.'
+  runner: idc02
+  verified: true
+claim:
+  since: 2026-12-13 13:03
+requests:
+- id: evidence-complete-the-real-leak-is-var-t-bba8b7
+  ask: 'Evidence complete — the real / leak is /var/tmp=28G: 13 orphaned podman pull-staging dirs container_images_storage*
+    (~27G, killed tei CUDA pulls Dec 7, zero open handles, 6d old) + 3.4G stale pytest-of-tony dirs. lsof 14.4G
+    deleted-open dedups to only 0.94G (live devin-desktop holding pre-upgrade inodes — restart reclaims <1G, not
+    worth it). Which cleanup do you approve on tony-omen? ★A) rm -rf /var/tmp/container_images_storage* + stale
+    pytest-N dirs (~30G reclaim, / 72%->~40%) — safe, podman auto-cleans these on success/boot anyway. B) only container_images_storage*
+    (~27G). C) no remote delete — you clean manually. Details: docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml'
+  status: answered
+  at: 2026-12-13 10:36
+  from: devin
+  options:
+  - proceed
+  - hold
+  suggested: proceed
+  answer: proceed
+  executed: 2026-12-13 queue
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:18
+  note: verified — evidence checks green, closing itself

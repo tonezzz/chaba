@@ -1,0 +1,56 @@
+id: set-stock-jobs-pit-review
+title: Review set_stock_screen/set_stock_paper live jobs after PIT verdict
+column: done
+updated: 2026-12-22 07:24
+brief: 'PIT factor bake-off (2026-12-13/14) showed no stock-level factor survives true PIT universe — mom6 +28.9%/0.22
+  sharpe on SET50-PIT vs +183%/0.58 on survivorship-biased snapshot. Live jobs set_stock_screen + set_stock_paper
+  keep producing picks whose expected edge is now measured ~zero. Decide: keep running (screen as research input),
+  retune, or retire.'
+priority: low
+spec: 'Context: experiments/gold-thb-usd-causality/research/set_pit_factor_paper.py + docs/reports/set-momentum-pit-universe-2026-12-13/.
+  mom12/mom12-1/mom-vol/low-vol all negative on PIT; low-vol even loads on soon-to-delist names. delist-haircut
+  sensitivity verified moot (zero frozen-exit events in 2659 ledger days).
+
+
+  Decision needed (Tony): keep jobs as research/screen input vs retire vs retune. If keep: note in job docs that
+  picks are screening candidates not validated alpha. If retire: disable units on tony-dell + remove from ssot.jobs.yml.'
+ref: OPS-2388
+comms:
+- at: 2026-12-14 10:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 16:16
+  from: devin
+  text: 'Evidence (2026-12-14): set-factor-paper runs set_factor_paper.py = current-SET50-only universe (survivorship
+    caveat in docstring); insample mom6 +206%/sharpe 0.61 is ~7x inflated vs PIT +28.9%/0.22. Daily job regenerates
+    the flattering benchmark. Options: switch insample to set_pit_factor_paper.py or drop insample tag, keep oos/oos-liqgate.
+    set-stock-screen TG cards = attention cost on ~zero-edge picks — demote cadence. Coverage: 295 PIT names/57MB
+    already cover liquid union; set-all-universe-ex'
+- at: 2026-12-14 16:30
+  from: devin
+  text: 'REVIEW DONE + retune applied (master 7f1764c1a60, unit reinstalled on tony-dell, service run verified rc=0).
+
+
+    CHANGES: set-factor-paper now runs set_pit_factor_paper.py --index SET50 for all 3 tags (insample/oos/oos-liqgate)
+    — true PIT universe (membership as-of each rebalance + delist-aware prices). New fetch_set_pit_stocks.py --refresh
+    chained first: year-zip upsert into set_pit_stocks/ (was bootstrap-only, no scheduled refresh — would have gone
+    stale). Verified: refresh 5.2s idempotent (0 new'
+- at: 2026-12-14 16:30
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 07:24
+  from: devin
+  text: 'verified closeout sweep: 7f1764c1a60 is merged; set-factor-paper now uses the PIT implementation for all
+    tags, the PIT data refresh chain was added, and the service run was verified rc=0. Closing.'
+- at: 2026-12-22 07:24
+  from: devin
+  text: closed by devin
+review_kind: verify
+spec_verified: '2026-12-19'
+action:
+  status: done

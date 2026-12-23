@@ -1,0 +1,201 @@
+= Neglect/Liquidity God — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: retired 2026-12-14 (Tony decision, card neglect-pit-universe-rescore)''' — horizon H3 months · asset class thai-equities. Registry id <code>neglect-liquidity</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Each month-end, rank SET100 stocks by trailing 252-day median daily turnover (close×volume) and buy the bottom 10 — the most-neglected, least-traded names — equal weight. Rebalance monthly; 0.15% cost on turnover.
+
+== 2. Edge hypothesis — why it should work ==
+
+Neglected low-turnover Thai stocks earn a liquidity/neglect premium because fewer participants price them efficiently.
+
+== 3. When it fails ==
+
+Illiquidity that can't actually be traded; the premium may be compensation for holding un-priceable names through halts/delistings; and — fatally here — the edge may be a data artifact rather than a premium.
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2016-01-04 → 2026-12-11
+|-
+| Total return || +586.9%
+|-
+| CAGR || +19.3%
+|-
+| Sharpe || 1.06
+|-
+| Max drawdown || -63.8%
+|-
+| Exposure || 98.5%
+|-
+| Benchmark total return || +18.3%
+|-
+| Benchmark Sharpe || 0.18
+|-
+| Rebalances || 87
+|-
+| Final holdings || AURA,CHG,GFPT,JTS,MEGA,MOSHI,MRDIYT,QH,STGT,TOA
+|-
+| Definition hash || f368b207bc09828a
+|-
+| Holdout || — → —
+|}
+
+'''Sensitivity runs (same window):'''
+{| class="wikitable"
+! Variant !! Return !! Sharpe !! MaxDD !!
+|-
+| sensitivity:set50_stocks || +267.3% || 0.77 || -38.5%
+|}
+
+== 5. Equity curve (SET100 current-constituent (artifact-tainted)) ==
+
+<graph-mermaid>
+xychart-beta
+    title "Neglect/Liquidity God equity vs benchmark"
+    x-axis [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 7.6
+    line [1.55, 1.89, 1.25, 1.23, 1.86, 4.46, 6.35, 6.40, 6.24, 6.82, 6.87]
+    line [1.22, 1.43, 1.29, 1.32, 1.14, 1.27, 1.27, 1.09, 1.10, 1.00, 1.18]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2016 || +54.6% || +22.3% || 1.55x
+|-
+| 2017 || +21.0% || +14.9% || 1.89x
+|-
+| 2018 || -33.7% || -11.4% || 1.25x
+|-
+| 2019 || -2.4% || +2.0% || 1.23x
+|-
+| 2020 || +50.7% || -14.0% || 1.86x
+|-
+| 2021 || +131.2% || +9.5% || 4.46x
+|-
+| 2022 || +40.5% || -1.1% || 6.35x
+|-
+| 2023 || -0.1% || -14.8% || 6.40x
+|-
+| 2024 || -3.9% || -0.1% || 6.24x
+|-
+| 2025 || +10.2% || -7.3% || 6.82x
+|-
+| 2026 || +0.1% || +16.0% || 6.87x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-63.8%</b> (2016-01-04 → 2026-12-11, 2658 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/ledger_neglect-liquidity_set100_stocks.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 98.5% of trading days (2658-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2016 || +54.6% || +22.3%
+|-
+| 2017 || +21.0% || +14.9%
+|-
+| 2018 || -33.7% || -11.4%
+|-
+| 2019 || -2.4% || +2.0%
+|-
+| 2020 || +50.7% || -14.0%
+|-
+| 2021 || +131.2% || +9.5%
+|-
+| 2022 || +40.5% || -1.1%
+|-
+| 2023 || -0.1% || -14.8%
+|-
+| 2024 || -3.9% || -0.1%
+|-
+| 2025 || +10.2% || -7.3%
+|-
+| 2026 || +0.1% || +16.0%
+|}
+
+== 10. Signal timeline ==
+
+87 month-end rebalances over 2016-01-04 → 2026-12-11; basket always fully invested (98.5% exposure). Final holdings: AURA,CHG,GFPT,JTS,MEGA,MOSHI,MRDIYT,QH,STGT,TOA. Shadow-alert episodes administratively closed as <code>strategy-retired</code> tombstones 2026-12-14.
+
+== 11. Trade table ==
+
+{| class="wikitable sortable"
+! Ticker !! Entry !! Exit !! Net return !! MFE !! MAE !!
+|-
+| M || 2021-06-30 → 2025-07-31 || -55.7% || +16.7% || -73.4%
+|-
+| BTS || 2022-09-30 → 2024-07-31 || -48.3% || +4.8% || -51.1%
+|-
+| KTC || 2024-02-29 → 2025-06-30 || -44.0% || +21.6% || -43.9%
+|-
+| COM7 || 2017-01-31 → 2021-03-31 || +440.7% || +448.7% || -17.8%
+|-
+| RCL || 2016-02-29 → 2021-05-31 || +857.3% || +860.2% || -69.9%
+|-
+| JTS || 2016-02-29 → 2022-05-31 || +19158.9% || +36297.5% || -65.2%
+|}
+<small>''107 closed episodes on file; showing worst 3 + best 3 by net return. Full table: <code>docs/reports/trading-strategy-eval/basket-position-episodes.csv</code> (canonical) and per-strategy <code>&lt;id&gt;/basket-position-episodes.csv</code> subdirs.</small>
+
+== 12. Parameter sensitivity ==
+
+SET50 sensitivity lane: +267.3% / Sharpe 0.77 / maxDD -38.5% on current constituents. True-PIT rescore (the deciding evidence): SET100 PIT -22.9% / Sharpe -0.03 / maxDD -61.3% vs +18.3% bench; SET50 PIT -1.2% / 0.08 / -52.6% vs +23.2% bench (v3 missing-close policy). Mechanism: lookahead through index non-membership — JTS +19,158% episode ran 2016→2022 while JTS was not a SET100 member (joined 2025-01).
+
+== 13. Oracle comparison ==
+
+Canonical SET100 basket-Oracle (v3, primary lane): 58 closed episodes — actual median +9.73%, pure-Oracle median +58.50%, pure capture 23.23%, constrained capture 85.03%. PIT-universe capture median ≈ -22.1% — negative evidence. Current-constituent numbers are artifact-tainted (lookahead through non-membership).
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Simple, fully specified rules; cheap to run
+* Large nominal equity curve on current constituents
+* PIT rescore machinery now exists and caught the artifact
+
+'''Cons'''
+* Current-constituent numbers are void — survivorship/lookahead
+* Severe drawdown even in the flattering version (-63.8%)
+* PIT collapse means no evidence of a real premium on index members
+
+== 15. Known failure modes ==
+
+* Lookahead through index non-membership (confirmed)
+* Illiquidity/halts making bottom-turnover names untradable
+* Delisting tail risk not charged in the backtest
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: RETIRED — the headline edge was a point-in-time artifact, not a neglect premium. Same p-it-artifact family as stock-mom6.'''
+
+Honest resurrection lives on a NEW God page: [[Reports:Trading-Gods/Pit-Liquidity-Premium]] tests bottom-turnover across ALL listed SET names (not index members) under true PIT by construction (card god-pit-native-liquidity-premium).
+
+== Sources ==
+
+* <code>docs/reports/2026-12-14-neglect-liquidity-pit-universe.md</code>
+* <code>docs/reports/trading-strategy-eval/data-quality-execution-realism.md</code>
+* <code>docs/reports/trading-strategy-eval/ledger_neglect-liquidity_set100_stocks.csv</code>
+* <code>docs/reports/trading-strategy-eval/wave1-scorecards.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

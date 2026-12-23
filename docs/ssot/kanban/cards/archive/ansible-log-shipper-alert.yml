@@ -1,0 +1,55 @@
+id: ansible-log-shipper-alert
+title: 'Ansible audit: log-shipper drift/fail'
+column: done
+updated: 2026-12-19 04:24
+spec: 'Read-only ansible audit-log-shipper detected fail/drift/unreachable hosts. Hosts: con01, idc02, idc03, mn01,
+  tony-dell, tony-omen. Report dir: reports/ansible-benchmark/log-shipper/. No remediation performed.'
+action:
+  type: manual
+  status: done
+ref: OPS-1474
+comms:
+- at: 2026-11-27 06:34
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-27 06:34
+  from: devin
+  text: 'ansible audit-log-shipper: 6 host(s) alerting. fp=con01:drift|idc02:drift|idc03:drift|mn01:fail|tony-dell:drift|tony-omen:drift.
+    [{"host": "con01", "kind": "drift", "summary": "drift"}, {"host": "idc02", "kind": "drift", "summary": "drift"},
+    {"host": "idc03", "kind": "drift", "summary": "drift"}, {"host": "mn01", "kind": "fail", "summary": "fail"},
+    {"host": "tony-dell", "kind": "drift", "summary": "drift"}, {"host": "tony-omen", "kind": "drift", "summary":
+    "drift"}]'
+- at: 2026-11-27 13:36
+  from: devin
+  text: 'TRIAGE 2026-11-27 13:11 re-run (idc02 controller, read-only): LIVE-STALE — remediation verified in-flight.
+    The 06:34 alert (fleet script drift + mn01 fail TimeoutStartSec=600 vs 2700) was root-caused to OPS-1497 (mddb-ops
+    /add timeouts); dispatch log-shipper-mddb-heartbeat-timeout-fix deployed the fix fleet-wide ~12:00 via approved
+    ansible/playbooks/log-shipper.yml. Fresh reports: mn01 timeout healed (units refreshed to 2700), all lanes active/enabled,
+    last_result=success, journals ok on all 7 h'
+- at: 2026-11-27 13:37
+  from: devin
+  text: closed by devin
+- at: 2026-11-28 06:34
+  from: devin
+  text: 'ansible audit-log-shipper: 1 host(s) alerting. fp=tony-macbook:drift. [{"host": "tony-macbook", "kind":
+    "drift", "summary": "drift"}]'
+- at: 2026-11-29 06:35
+  from: devin
+  text: 'ansible audit-log-shipper: all clear, no alert hosts. fp=cleared.'
+- at: 2026-12-04 09:10
+  from: devin
+  text: 'ansible audit-log-shipper: 7 host(s) alerting. fp=con01:drift|idc02:drift|idc03:drift|mn01:drift|tony-dell:drift|tony-macbook:drift|tony-omen:drift.
+    [{"host": "con01", "kind": "drift", "summary": "drift"}, {"host": "idc02", "kind": "drift", "summary": "drift"},
+    {"host": "idc03", "kind": "drift", "summary": "drift"}, {"host": "mn01", "kind": "drift", "summary": "drift"},
+    {"host": "tony-dell", "kind": "drift", "summary": "drift"}, {"host": "tony-macbook", "kind": "drift", "summary":
+    "drift"}, {"ho'
+- at: 2026-12-10 06:34
+  from: devin
+  text: 'ansible audit-log-shipper: 6 host(s) alerting. fp=con01:drift|idc02:drift|idc03:drift|mn01:drift|tony-dell:drift|tony-omen:drift.
+    [{"host": "con01", "kind": "drift", "summary": "drift"}, {"host": "idc02", "kind": "drift", "summary": "drift"},
+    {"host": "idc03", "kind": "drift", "summary": "drift"}, {"host": "mn01", "kind": "drift", "summary": "drift"},
+    {"host": "tony-dell", "kind": "drift", "summary": "drift"}, {"host": "tony-omen", "kind": "drift", "summary":
+    "drift"}]'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, board over card cap)

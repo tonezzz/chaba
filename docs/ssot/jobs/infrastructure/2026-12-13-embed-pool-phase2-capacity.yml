@@ -1,0 +1,61 @@
+title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
+subtitle: per-host producers publish embed_ready/load_per_core/queue_depth to MDDB; embed-pool-shim deprioritizes saturated upstreams (MEM-1883)
+icon: layers
+version: 1
+date: 2026-12-13
+card: embed-pool-capacity-aware-racing
+parent_card: embed-pool-control-plane
+host: idc03
+status: declared — install + converge pending (see apply)
+
+summary: |
+  Phase 2 of 3 of the embed-pool control plane (MEM-1881): the shim  becomes capacity-aware instead of pure first-200-wins. Phase 3  (dynamic join/leave) is a separate follow-up.
+  Design (plain MDDB /v1/add, nest-mgr publish pattern):  - scripts/embed/embed-pool-capacity-producer.py — one shot per    enabled host in ssot.embed-pool.yml, publishing JSON+meta to    collection `embed-pool-capacity` keyed by host name (`upstream`    read from SSOT so loopback shim/tunnel URLs match what races).    Measures: embed_ready (ollama /api/version 200 AND bge-m3 in    /api/tags), load_per_core (5-min loadavg / online CPUs) and    queue_depth (ESTABLISHED conns to the probe port = in-flight    embeds, one per call).  - ssot.jobs.yml: five 2min jobs, timeout 1m (one per enabled host;    embed-pool-capacity-kk-mac runs ON idc03 probing the    kkmac-admission-shim :11447; idc03/macbook stay disabled).  - embed-pool-shim.py: EMBED_POOL_CAPACITY_* env rendered from    pool.capacity; a thread refetches every 30s. Saturated upstreams    (embed_ready=false OR load_per_core>=2.0 OR queue_depth>=8) join    the race 4s late within their tier. Guarantees: dead-cooldown    unchanged (never parks a live upstream), stale/missing = no    penalty, all-penalized = race at t=0, URL unset = feature off.    /health gains a `capacity` block and per-upstream cap_ok.
+verified: |
+  - python3 -m pytest tests/ops -> 450 passed (incl. new
+    tests/ops/test_embed_pool_capacity.py: doc parsing, staleness,
+    all-penalized fallback, queue_depth /proc parsing, render env).
+  - scripts/embed-pool-render.py --check OK; --host idc03 plan now
+    emits the 7 EMBED_POOL_CAPACITY_*/SAT_* env lines.
+  - scripts/render-jobs.py regenerated systemd/generated/{tony_omen,
+    idc02,con01,tony_dell,idc03}/embed-pool-capacity-*.{service,timer}.
+  - LIVE producer run on idc02: published embed-pool-capacity|idc02
+    {embed_ready:false (ollama down — matches shim dead-cooldown),
+    load_per_core:1.46, queue_depth:0}; shim-side _refresh_capacity +
+    _cap_ok verified against the live MDDB — idc02 correctly flagged
+    not-ready, unknown upstreams pass.
+
+apply: |
+  Repo-side deliverable only — dispatch does not install units.
+  To activate: merge, then on each job host install the rendered
+  timers (scripts/render-jobs.py --host <h> --ids embed-pool-capacity-*
+  --install or the usual jobs converge), and converge the shim drop-in
+  (ansible/playbooks/embed-pool-converge.yml --limit idc03
+  -e embed_pool_apply=true — RESTARTS embed-pool-shim.service, brief
+  embed blip; production mddb embed funnel, needs approval).
+  Order matters little: producers publishing before the shim reads them
+  is harmless (records just sit in MDDB).
+
+verify_after_apply: |
+  curl -s http://100.102.134.91:11436/health | jq .capacity — fetched_at
+  fresh, records for all five upstreams, cap_ok flags sane.
+  Consumer proof per card: /v1/vector-stats queue.depth trending down
+  on mddb leader :11023 + mddb-embed :11028 (idc02) — baseline captured
+  2026-12-13: leader depth=3/1000, embed depth=0/4000.
+
+rollback: |
+  Remove the five ssot.jobs.yml entries + generated units; remove
+  pool.capacity from ssot.embed-pool.yml and re-converge (the rendered
+  drop-in drops the EMBED_POOL_CAPACITY_* lines -> shim runs
+  unweighted). Code paths are inert without EMBED_POOL_CAPACITY_URL.
+
+lessons: |
+  - embed_ready=false is a FIRST-CLASS signal, not an error: idc02's
+    ollama is down right now and the producer correctly publishes
+    ready=false — the shim's dead-cooldown already had it parked, so
+    capacity weighting is a second, softer signal for the "up but
+    saturated" case dead-cooldown can't see.
+  - queue_depth via /proc/net/tcp ESTABLISHED-on-listen-port is a
+    dependency-free in-flight counter — works through ssh tunnels and
+    admission shims because it counts whatever arrives at the probed
+    port.

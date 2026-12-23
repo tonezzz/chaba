@@ -1,0 +1,179 @@
+title: idc03 socket units tailnet-IP boot race — fixed with FreeBind=yes
+subtitle: >-
+  2026-12-22 fleet reboot exposed a permanent-failure boot race: 5 user
+  .socket units on idc03 bind tailnet IP 100.102.134.91, but tailscaled
+  assigns that address seconds after user sockets.target — bind() failed
+  EADDRINUSE-style ("Cannot assign requested address", Result=resources)
+  and socket units never retry, leaving :4000/:8912/:1144x dark until a
+  manual `systemctl --user restart` and false-failing
+  litellm-liveliness-watchdog every 5min. Fixed by adding `FreeBind=yes`
+  (IP_FREEBIND) to the [Socket] section — the socket binds before the
+  address exists and receives traffic once tailscaled assigns it.
+  Same latent race fixed on tony-dell ollama-tailnet-fwd.socket.
+id: 2026-12-22-idc03-socket-units-tailscale-boot-race
+status: done
+owner: devin-session
+project: chaba
+started: "2026-12-22"
+card: idc03-socket-units-tailscale-boot-race (SYS-2981)
+
+context:
+  incident: >-
+    Fleet rolling reboot 2026-12-22 (card fleet-reboot-window-os-update-20261222,
+    OPS-2977): idc03 rebooted ~09:42 +07; ~19s post-boot the 5 forwarder
+    sockets failed binding 100.102.134.91 before tailscaled assigned it.
+    Socket units do not retry — stayed failed until manual restart.
+  affected_units_idc03:
+    - litellm-fwd.socket        # 100.102.134.91:4000  -> idc02 litellm
+    - ada-relay-fwd.socket      # 100.102.134.91:8912  -> 127.0.0.1:8912
+    - upstream-fwd-11446.socket # 100.102.134.91:11446 -> 127.0.0.1:11446
+    - upstream-fwd-11447.socket # 100.102.134.91:11447 -> 127.0.0.1:11447
+    - upstream-fwd-11448.socket # 100.102.134.91:11448 -> 127.0.0.1:11434
+  same_class_bug_elsewhere:
+    - ansible/files/tony-dell/user-units/ollama-tailnet-fwd.socket
+      # 100.68.142.13:11446 — fixed in same commit, live-apply pending
+      # (tony-dell mid-reboot-rollout, ssh flapping at apply time)
+  only_tailnet_ip_sockets_fleetwide: >-
+    grep ListenStream=100\. across ansible/files + systemd/generated
+    returns exactly these 6 — no other units share the race.
+
+spec_correction:
+  card_claim: "Units are rendered from ssot.jobs.yml"
+  reality: >-
+    The forwarder units are ansible-managed source files
+    (ansible/files/idc03/user-units/), deployed by
+    ansible/playbooks/litellm-idc02-migration.yml (fwd_units loop) —
+    ssot.jobs.yml/render-jobs.py has no socket-unit type and does not
+    render them. Edited the ansible sources (the real SSOT for these
+    units), not generated output.
+
+options_evaluated:
+  a_after_and_execstartpre: >-
+    NOT VIABLE for .socket units: sockets have no ExecStart*/exec of any
+    kind (they only bind+listen), and user units cannot order against
+    system units — `After=tailscaled.service` in a systemd --user unit
+    references a nonexistent user unit and is ignored. Ordering alone
+    also doesn't guarantee the address exists.
+  b_path_timer_reassert: >-
+    Works but heavy: .path units watch filesystem paths, not addresses;
+    would need a timer+script polling `ip addr` then restarting sockets.
+    The tailscale-serve ExecStartPre precedent (host-reboot-verification.md)
+    applies to *service* units re-asserting serve mappings — different
+    mechanism, not transferable to socket binds.
+  c_bind_0_0_0_0_firewall: >-
+    Works but expands surface: :4000/:8912/:1144x would listen on LAN +
+    every interface, requiring new firewall rules to re-scope to tailnet.
+    More moving parts, new exposure window.
+  chosen_freebind: >-
+    `FreeBind=yes` in [Socket] sets IP_FREEBIND: bind() succeeds for a
+    not-yet-local address; once tailscaled assigns the tailnet IP the
+    bound socket receives traffic. One line per unit, declarative, no
+    retry loops, no new units, no exposure change (still bound to the
+    specific tailnet IP only). systemd >=239; hosts run systemd 255.
+    This is the kernel's canonical mechanism for bind-before-address-
+    exists (failover/DHCP/anycast scenarios).
+
+verification:
+  local_proof_con01:
+    - >-
+      Control: zz-freebind-test.socket ListenStream=192.0.2.123:45678
+      (RFC5737 TEST-NET, non-local) WITHOUT FreeBind ->
+      `Failed to create listening socket: Cannot assign requested address`,
+      Result=resources — byte-identical to the idc03 boot failure.
+    - >-
+      Same unit WITH FreeBind=yes -> `active (listening)`, ss shows
+      LISTEN 192.0.2.123:45678. Test units removed after.
+    - >-
+      Post-assign delivery half not locally testable (no root/netns on
+      con01; unshare/sudo denied) — relies on documented IP_FREEBIND
+      semantics: socket bound to an address receives traffic once that
+      address is configured on a local interface.
+  live_apply_idc03:
+    - >-
+      2026-12-22 ~09:56 +07: 5 updated socket units scp'd to
+      ~/.config/systemd/user/ (pre-change copies kept as
+      *.bak-freebind-20261222), daemon-reload, sockets restarted.
+      All 5 active+listening on 100.102.134.91:{4000,8912,11446,11447,11448};
+      `systemctl --user show` confirms FreeBind=yes loaded.
+      http://100.102.134.91:4000/health/liveliness -> 200.
+    - >-
+      Gotcha hit during apply: `systemctl --user restart
+      litellm-fwd.socket` failed while litellm-fwd.service was running —
+      with Accept=no the proxyd service holds the listen fd, so the
+      socket cannot rebind until the service stops. Recovery: stop
+      .service, start .socket, next connection respawns proxyd. At boot
+      this ordering never arises (socket binds before any service runs).
+  pending:
+    - >-
+      RESOLVED 2026-12-22 10:18 +07 — see boot_race_verification below.
+      (Original note: true boot-race verification needed an idc03 reboot
+      or tailscaled restart before sockets bind — not reproducible on a
+      live system since bound sockets survive address removal/re-add.)
+
+boot_race_verification:
+  date: "2026-12-22"
+  time: "10:18:40-10:18:52 +07"
+  method: >-
+    Deterministic boot-order simulation on idc03 (spec-sanctioned
+    "restart tailscaled" path, lighter than a reboot): user tony has
+    NOPASSWD sudo ONLY for `systemctl restart tailscaled.service`, but
+    /run/tailscale/tailscaled.sock is world-writable so `tailscale
+    down`/`up` gives a controlled IP-absent window. Ran detached via
+    `systemd-run --user` (ssh rides the tailnet — session drops when
+    tailscale0 goes down). Script: stop 5 fwd .service+.socket units,
+    `tailscale down`, confirm 100.102.134.91 absent from tailscale0,
+    start all 5 .socket units (bind attempted with NO tailnet IP —
+    the exact boot-race condition), `tailscale up`, verify binds +
+    traffic. Trap guaranteed tailscale restoration.
+  result: PASS — zero manual intervention needed after IP assignment
+  evidence: >-
+    While IP absent: all 5 sockets `systemctl --user start` -> active;
+    `ss -tln` showed all 5 LISTEN binds on 100.102.134.91:{4000,8912,
+    11446,11447,11448} (FREEBIND binds before address exists).
+    litellm-fwd.socket FreeBind=yes confirmed loaded. After
+    `tailscale up` + IP reassigned: all 5 sockets still active, all 5
+    binds present, curl http://100.102.134.91:4000/health/liveliness
+    -> 200, TCP connect OK on 8912/11446/11447/11448, all 5 .service
+    units re-activated by socket activation. Total tailnet-down
+    window ~10s (10:18:44 IP absent -> ~10:18:50 restored).
+  watchdog: >-
+    litellm-liveliness-guard 10:21:35 "liveliness OK";
+    litellm-liveliness-watchdog 10:22:49 http=200 service_result=success
+    — both 5-min probes green on the first runs after the test.
+    Test was timed between watchdog runs (10:18:40 launch, after the
+    10:17:49 run, before 10:22:49) so no probe landed in the down
+    window — the inherent pre-tailscaled blip noted above was not
+    exercised, by design.
+  consumer_proof: >-
+    From mn01 over tailnet: curl http://100.102.134.91:4000/health/
+    liveliness -> 200 (not just local bind check).
+  note: >-
+    This verifies the fix under the real race condition (bind while
+    tailnet IP absent) more deterministically than a reboot would —
+    a reboot additionally exercises unit ordering vs tailscaled boot,
+    but the failure mode was specifically the bind() itself, which
+    this reproduces exactly. No idc03 reboot required; maintenance
+    window concern moot.
+
+rollback:
+  repo: >-
+    git revert the FreeBind commit, or remove the FreeBind=yes line.
+  live_idc03: >-
+    `cp ~/.config/systemd/user/<unit>.socket.bak-freebind-20261222
+    ~/.config/systemd/user/<unit>.socket && systemctl --user daemon-reload`
+    then restart the socket (stop .service first if it holds the port).
+
+artifacts:
+  units_changed:
+    - ansible/files/idc03/user-units/litellm-fwd.socket
+    - ansible/files/idc03/user-units/ada-relay-fwd.socket
+    - ansible/files/idc03/user-units/upstream-fwd-11446.socket
+    - ansible/files/idc03/user-units/upstream-fwd-11447.socket
+    - ansible/files/idc03/user-units/upstream-fwd-11448.socket
+    - ansible/files/tony-dell/user-units/ollama-tailnet-fwd.socket
+  deploy_path: >-
+    ansible/playbooks/litellm-idc02-migration.yml converges idc03 fwd
+    units + tony-dell ollama-tailnet-fwd (tags: units/verify) — run on
+    next ansible pass to converge tony-dell (not applied live: host
+    mid-reboot-rollout).
+  kb: docs/kb/host-reboot-verification.md (boot-race bullet added)

@@ -1,0 +1,31 @@
+id: lab-land-usdthb-deep-py-per-leg-driver-d-d6527a
+title: 'lab: land usdthb_deep.py — per-leg driver decomposition + intraday timing for USD/THB'
+column: backlog
+updated: 2026-12-19 20:01
+priority: low
+tags:
+- gold-thb-usd
+- research
+- usd-thb
+spec: 'Port .dispatch-scratch/usdthb_deep.py (tony-dell session scratch, 2026-12-19) into experiments/gold-thb-usd-causality/research/
+  alongside usdthb_sentiment_legs.py (OPS-2678, landed 78c6c21). It does: 2% zigzag legs x full driver deltas (DXY/XAU/EUR/US10y/US2y/MSCI-EM),
+  rolling 120d THB~DXY and THB~XAU beta, intraday hour-of-day clustering of big moves from thb_x_1h/15m, and BOT
+  policy-rate gap series (bot_policy_rate.csv from OPS-2684 once merged). Findings it produced: beta decay 0.78->0.34
+  is idiosyncratic-variance growth not decoupling (hourly same-bar corr stable 0.48); rate gap corr~0 with THB (negative
+  result, report §5b); big moves cluster 07-10 + 19-22 BKK. Report: usd-thb-deep-legs-2026-12-19. Note: script reads
+  from a local data dir — parameterize paths to data/ on landing.'
+ref: OPS-2722
+comms:
+- at: 2026-12-19 18:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

@@ -1,0 +1,193 @@
+id: ops-litellm-reset-ada-sec1286-budget-20261221
+title: 'ops: reset LiteLLM key ada-sec1286 spend budget on idc03'
+column: done
+updated: 2026-12-21 08:40
+brief: Tony approved resetting LiteLLM virtual key ada-sec1286 spend ($30.371/$30, HTTP 422) so ada-ha-tony background
+  summary/extraction jobs recover.
+priority: high
+tags:
+- litellm
+- spend
+- ops
+- ada
+spec: 'Goal: Reset spend to 0.0 on LiteLLM virtual key key_alias=ada-sec1286 on idc03 (Tony approved 2026-12-21).
+
+  Linked card: budget-watch-ada-sec1286 (ADA-2630).
+
+  Steps (follow docs/ssot/jobs/infrastructure/2026-11-26-litellm-ada-dev-2-cap-raise.yml):
+
+  1. Source LITELLM_MASTER_KEY from ~/.config/secrets/litellm.env on idc03 (never echo/log/commit any key value).
+
+  2. Snapshot pre-change metadata for key_alias=ada-sec1286 (max_budget, budget_duration, spend, budget_reset_at,
+  and full models allowlist) via psql or /key/info.
+
+  3. Call POST http://100.102.134.91:4000/key/update with key_alias="ada-sec1286", spend=0.0, preserving max_budget
+  (30.0) and budget_duration (30d), and explicitly re-sending the captured models allowlist (guards against the
+  2026-11-23 allowlist clobber bug).
+
+  4. Verify via `python3 scripts/litellm/budget-watch.py --dry-run` that ada-sec1286 is ~$0/$30, level OK, models
+  allowlist unchanged, budget_duration=30d.
+
+  5. Verify `https://idc03.taila0626a.ts.net/api/health` (confirm ada-sec1286 422s clear / no new budget errors)
+  and comment on budget-watch-ada-sec1286.
+
+  6. No repo commit needed; end final comm with `no-op: ada-sec1286 LiteLLM spend reset to $0/$30 and verified`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797815708
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-082753-goal-reset-spend-to-0-0-on-lit
+  result: 'exit=0 g.opencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691221-082753-goal-reset-spend-to-0-0-on-lit.service:
+    Consumed 26.743s CPU time over 2min 22.143s wall clock time, 1G memory peak, 705M memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-21 08:40
+ref: OPS-2901
+comms:
+- at: 2026-12-21 08:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''budget-watch-ada-sec1286'' (review/idle shares 371, 422, budget,
+    call, litellm, reset)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares 4000,
+    allowlist, litellm)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm, max)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-paid-frontier-dedicated-key'' (backlog/idle shares budget,
+    litellm, sec1286, spend)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-audit-ansible-mcp-verify-log-shipper-20261206'' (backlog/idle
+    shares echo, env, value)'
+- at: 2026-12-21 08:15
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified live LiteLLM endpoint (:4000), key_alias=ada-sec1286,
+    and scripts/litellm/budget-watch.py'
+- at: 2026-12-21 08:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-21 08:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.23 > 0.7)'
+- at: 2026-12-21 08:15
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-21 08:16
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:16
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:19
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-21 08:20
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 08:27
+  from: chaba
+  text: started devin-task-25691221-082753-goal-reset-spend-to-0-0-on-lit on tony-dell (dispatch executor=devin)
+- at: 2026-12-21 08:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''`
+    supplies; "Stale CSV" on tony-dell exec checkout → check `git reflog` for `rescue/*-wip-*`; Probing via `litellm-chaba.env`
+    `LITELLM_KEY` works directly against `http://100; `ssot-host-spec-tony-macbook` eval case fails on missing answer
+    tokens even thou; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; gpu-queue
+    :3001 is tailnet-reachable from mn01 (`http://100.6'
+- at: 2026-12-21 08:28
+  from: devin
+  text: 'starting: snapshotting ada-sec1286 key metadata on idc03, then /key/update spend=0.0 preserving max_budget=30/budget_duration=30d
+    + models allowlist'
+- at: 2026-12-21 08:30
+  from: devin
+  text: 'Done. LiteLLM gateway runs on idc02 (idc03 :4000 is socket-proxyd fwd). Snapshot->update->verify all clean:
+    ada-sec1286 spend 30.371->0.0, max_budget=30/30d/models{}/reset 2027-01-01 preserved. litellm journal post-reset:
+    41x200, 0 budget_exceeded (was 96x422 in prior 9min). /api/health ok (errors block = stale pre-reset ts). budget-watch
+    dry-run: level ok. Resolved comment posted on budget-watch-ada-sec1286. Outcome doc: dispatch-outcome-25691221-082753-goal-reset-spend-to-0-0-on-lit.md
+    (spec_c'
+- at: 2026-12-21 08:40
+  from: tony-dell
+  text: 'finished (ok): exit=0 g.opencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691221-082753-goal-reset-s'
+- at: 2026-12-21 08:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 08:40
+  from: chaba
+  text: 'session-end checkpoint 31a64c84: 1 leftover file(s) committed'
+- at: 2026-12-21 08:40
+  from: chaba
+  text: pushed dispatch/25691221-082753-goal-reset-spend-to-0-0-on-lit to origin
+- at: 2026-12-21 08:40
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-21 08:40
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-21 08:40
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-21 08:40
+  from: chaba
+  text: auto-merged 1e59faef (dispatch/25691221-082753-goal-reset-spend-to-0-0-on-lit) → origin/master
+- at: 2026-12-21 08:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-082753-goal-reset-spend-to-0-0-on-lit,
+    branch dispatch/25691221-082753-goal-reset-spend-to-0-0-on-lit'
+- at: 2026-12-21 08:40
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-082753-goal-reset-spend-to-0-0-on-lit no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 08:40
+  from: chaba
+  text: 'merge-sweep: dispatch/25691221-082753-goal-reset-spend-to-0-0-on-lit already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691221-082753-goal-reset-spend-to-0-0-on-lit.md) — auto-closed'
+- at: 2026-12-21 08:40
+  from: local
+  text: 'pub milestone: card verified: ops-litellm-reset-ada-sec1286-budget-20261221 on idc03 — dispatch/25691221-082753-goal-reset-spend-to-0-0-on-lit
+    already in origin/master — verified — auto-closed — dispatch/25691221-082753-goal-reset-spend-to-0-0-on-lit
+    already in origin/master — verified — auto-closed [evt-b3eba8932c417acc]'
+spec_verified: '2026-12-21'
+claim:
+  since: 2026-12-21 08:27
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 08:40
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691221-082753-goal-reset-spend-to-0-0-on-lit.md

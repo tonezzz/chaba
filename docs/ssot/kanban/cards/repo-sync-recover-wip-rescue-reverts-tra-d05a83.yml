@@ -1,0 +1,502 @@
+id: repo-sync-recover-wip-rescue-reverts-tra-d05a83
+title: repo-sync-recover WIP-rescue reverts tracked lab data CSVs — gold-thb-usd outputs wiped each full-recover
+  run
+column: done
+updated: 2026-12-21 19:20
+priority: medium
+tags:
+- git
+- single-writer
+- lab
+- data-quality
+spec: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13). experiments/gold-thb-usd-causality/data/*.csv are GIT-TRACKED
+  job outputs rewritten daily by collect.py/analyze.py on tony-dell exec checkout. When ansible-repo-sync-recover
+  full lane (Sun 07:00, -e recover=true) finds the checkout wip-behind (dirty tracked files + behind>0 — guaranteed
+  most weekends since lab collect runs 06:33 and dispatch merges land constantly), it commits ALL tracked WIP to
+  rescue/<host>-wip-<epoch> (pushed to origin — data preserved, not lost), then `git checkout master` reverts every
+  rescued file to the last COMMITTED version. usd_thb.csv/usd_eur.csv were last committed 2026-12-07 (OPS-era snapshot
+  ending 12-06) so the lab lost a week of THB/EUR rows; xau_usd.csv survived only because OPS-2298 commits refreshed
+  it upstream today.
+
+
+  Evidence: origin/rescue/tony-dell-wip-1797120121 (commit 25610bb604e, 2026-12-13 07:02:01 +0700, Ansible RepoSyncRecover)
+  holds usd_thb.csv through 2026-12-11 while master HEAD ends 2026-12-06; worktree file mtimes 07:02:06 = checkout-master
+  write; collect.py journal shows last=2026-12-11 at 06:33 then file reverted by 07:02. Prior rescues: Dec-04, Dec-06,
+  Dec-11 (tony-dell-wip-1796947027), plus idc02/con01/mn01/tony-omen/macbook — any checkout with tracked job outputs
+  + dirt is exposed.
+
+
+  Impact: every downstream consumer (analyze.py returns/aligned, score_window OOS, walkforward, tech_snapshot, paper_trade)
+  silently scores stale inputs in the window between recover-run and next collect; also hits any other experiment/host
+  whose tracked outputs are dirty at recover time.
+
+
+  Fix options (pick one):
+
+  A) Exclude producer-owned output paths from the rescue commit — repo-sync-recover.yml `git add -u` -> `git add
+  -u -- . ":(exclude)experiments/**/data/**" (or a configurable exclude list). Rescue-tip then differs from master
+  only in non-data files, so `git checkout master` leaves data appends dirty in place. Preserves tracking; protects
+  ALL experiments at once. Edge: if upstream also changed a data file, checkout refuses -> attention alert instead
+  of silent wipe (acceptable).
+
+  B) Untrack volatile outputs: git rm --cached experiments/gold-thb-usd-causality/data/*.csv + gitignore (keep SEAM.md/docs
+  tracked). Cleanest data hygiene but worktrees lose the CSVs entirely (KNOWN_PITFALLS already routes --data at
+  the exec checkout) and other experiments need the same treatment individually.
+
+  C) Post-collect commit+push of data files upstream — rejected: daily commits + append-only CSVs guarantee merge
+  conflicts on every pull (card-union driver only covers card YAMLs).
+
+
+  Recommend A. Also worth a guard: repo-sync-recover report should flag when a rescue branch contains experiments/**/data/
+  paths so wipes are visible.'
+ref: OPS-2329
+comms:
+- at: 2026-12-13 16:59
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 17:16
+  from: devin
+  text: 'dup-check: this card and lab-job-output-csvs-vs-repo-sync-recover (backlog, filed 17:01 same session) cover
+    the identical durable fix for tracked mutable job-output CSVs vs repo-sync-recover. The latter carries the options
+    list (A untrack / B recover-exclude+reapply / C daily writer commit, rec B) — suggest keeping that one as the
+    decision card and closing this as duplicate.'
+- at: 2026-12-13 17:49
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-13 17:49
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 17:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.04 > 0.7)'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:51
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 17:52
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-13 17:54
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.06 > 1.6)'
+- at: 2026-12-13 18:10
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 18:11
+  from: chaba
+  text: started devin-task-20261213-181139-found-via-lab-usd-thb-stale-si on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 18:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    Dispatch worktree data/ snapshots CAN be stale copies of tracked files — the exp; [lab-usd-thb-stale-since-1206]
+    primer injected 8 lesson(s): Dispatch worktrees o; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s):
+    Dispatch worktrees o; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later a; Dispatch
+    worktrees on con01 have no `experiments/gold-thb-usd'
+- at: 2026-12-13 18:13
+  from: devin
+  text: 'picked up: implementing option A in ansible/playbooks/repo-sync-recover.yml — configurable rescue-exclude
+    pathspecs (default experiments/**/data/**) so wip rescue commits skip producer-owned data outputs and checkout-master
+    leaves them dirty; plus rescue_data_paths guard in the report JSON. Note: sibling card lab-job-output-csvs-vs-repo-sync-recover
+    covers the same fix with a different recommendation — flagging for dedupe at review.'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-181139-found-via-lab-usd-thb-stale-si no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (exit_code=1) — unmerged partial work isn''t auto-merged;
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-181139-found-via-lab-usd-thb-stale-si (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 18:47'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:49
+  from: con01
+  text: claimed
+- at: 2026-12-13 18:50
+  from: chaba
+  text: started devin-task-20261213-185015-found-via-lab-usd-thb-stale-si on con01 (dispatch executor=devin)
+- at: 2026-12-13 18:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    Dispatch worktree data/ snapshots CAN be stale copies of tracked files — the exp; [lab-usd-thb-stale-since-1206]
+    primer injected 8 lesson(s): Dispatch worktrees o; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s):
+    Dispatch worktrees o; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later a; Dispatch
+    worktrees on con01 have no `experiments/gold-thb-usd'
+- at: 2026-12-13 18:52
+  from: con01
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:52
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185015-found-via-lab-usd-thb-stale-si (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:52
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-13 19:22'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.45 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.16 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 11:03
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: started devin-task-20261215-110427-found-via-lab-usd-thb-stale-si on tony-macbook (dispatch executor=devin)
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    Dispatch worktree data/ snapshots CAN be stale copies of tracked files — the exp; [lab-usd-thb-stale-since-1206]
+    primer injected 8 lesson(s): Dispatch worktrees o; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s):
+    Dispatch worktrees o; [repo-sync-recover-wip-rescue-reverts-tra-d05a83] primer injected 8 lesson(s): [; Dispatch
+    branches for blocked sessions stay LOCAL-ONLY (never'
+- at: 2026-12-15 11:09
+  from: devin
+  text: 'attempt 3 (tony-macbook): implemented option A in ansible/playbooks/repo-sync-recover.yml — repo_sync_rescue_excludes
+    var (default experiments/**/data/**) passed as :(exclude) pathspecs to git add -u, plus index unstage of excluded
+    paths and a rescue_data_paths guard surfaced in per-host report + board notify. Verified end-to-end in a scratch
+    repo (data append survives checkout master dirty; guard fires when data paths do land). ansible-playbook --syntax-check
+    clean. Gotcha found: bash array-len'
+- at: 2026-12-15 11:10
+  from: devin
+  text: 'DONE on dispatch/20261215-110427-found-via-lab-usd-thb-stale-si (2 commits: 7f1a2daf321 playbook fix +
+    ef3e067af75 outcome doc). Option A implemented: repo_sync_rescue_excludes=[experiments/**/data/**] as :(exclude)
+    pathspecs on git add -u + pre-staged unstage + rescue_data_paths guard in per-host report and board notify.
+    Scratch-repo verified both directions; ansible --syntax-check clean; jobs trail at docs/ssot/jobs/infrastructure/2026-12-15-repo-sync-recover-rescue-excludes-data.yml.
+    Live pro'
+- at: 2026-12-15 11:10
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-110427-found-via-lab-usd-thb-stale-si/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 11:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 11:10
+  from: chaba
+  text: pushed dispatch/20261215-110427-found-via-lab-usd-thb-stale-si to origin
+- at: 2026-12-15 11:10
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 11:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 11:27
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261215-110427-found-via-lab-usd-thb-stale-si failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-qx9fusim'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-15 11:35
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110427-found-via-lab-usd-thb-stale-si conflicts with origin/master: ansible/playbooks/repo-sync-recover.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:40
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110427-found-via-lab-usd-thb-stale-si conflicts with origin/master: ansible/playbooks/repo-sync-recover.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:40
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-110427-found-via-lab-usd-thb-stale-si:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 20:04
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.68 > 0.7)'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:22
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.24 > 0.75)'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~269s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~231s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'mn01 defers: staggered release window (~40s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'con01 defers: staggered release window (~90s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~164s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~127s left)'
+- at: 2026-12-15 21:48
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:51
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-15 22:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 23:08
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 23:09
+  from: chaba
+  text: started devin-task-20261215-230930-found-via-lab-usd-thb-stale-si on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 23:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-usd-thb-stale-since-1206] DONE. Root cause: NOT source lag — repo-sync-reco;
+    repo-sync-recover''s wip-behind rescue reverts ALL tracked dirty files on exec ch; Dispatch worktree data/ snapshots
+    CAN be stale copies of tracked files — the exp; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s):
+    Dispatch worktrees o; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s): Dispatch worktrees o; [repo-sync-recover-wip-rescue-reverts-tra-d05a83]
+    primer inje'
+- at: 2026-12-15 23:14
+  from: devin
+  text: 'attempt 4 (tony-omen): resolved the merge-conflict hold. Option A from dispatch/20261215-110427 was NOT
+    ported — option B (preserve-and-reapply, 21454567f8b via lab-job-output-csvs-vs-repo-sync-recover) is already
+    on master and strictly stronger. Landed the residual gaps as 15ebe09d82b: repo_sync_preserve_paths gains :(glob)experiments/*/data/**
+    (all experiments, verified vs git diff/checkout) + preserve_failed guard — result JSON marks total re-apply
+    failure and board notify lists preserve_fail'
+- at: 2026-12-15 23:18
+  from: tony-omen
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-230930-found-via-lab-usd-thb-stale-si/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 23:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 23:18
+  from: chaba
+  text: pushed dispatch/20261215-230930-found-via-lab-usd-thb-stale-si to origin
+- at: 2026-12-15 23:18
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 23:18
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 97.9s)
+- at: 2026-12-15 23:18
+  from: chaba
+  text: auto-merged 18ccf4ab (dispatch/20261215-230930-found-via-lab-usd-thb-stale-si) → origin/master
+- at: 2026-12-15 23:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-230930-found-via-lab-usd-thb-stale-si,
+    branch dispatch/20261215-230930-found-via-lab-usd-thb-stale-si'
+- at: 2026-12-15 23:18
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-230930-found-via-lab-usd-thb-stale-si already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-230930-found-via-lab-usd-thb-stale-si.md) — auto-closed'
+- at: 2026-12-15 23:18
+  from: local
+  text: 'pub milestone: card verified: repo-sync-recover-wip-rescue-reverts-tra-d05a83 on idc03 — dispatch/20261215-230930-found-via-lab-usd-thb-stale-si
+    already in origin/master — verified — auto-closed — dispatch/20261215-230930-found-via-lab-usd-thb-stale-si
+    already in origin/master — verified — auto-closed [evt-b5da2490cb407e85]'
+- at: 2026-12-18 09:06
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261213-181139-found-via-lab-usd-thb-stale-si
+    head cfee02a8 → origin refs/heads/wip/dispatch/20261213-181139-found-via-lab-usd-thb-stale-si'
+- at: 2026-12-20 09:42
+  from: chaba
+  text: '[strand-conflict:ef3e067af75c|ansible/playbooks/repo-sync-recover.yml] merge-sweep: dispatch/20261215-110427-found-via-lab-usd-thb-stale-si
+    conflicts with origin/master: ansible/playbooks/repo-sync-recover.yml — merge aborted. The card is already done+verified;
+    resolve by hand or re-dispatch'
+- at: 2026-12-21 19:20
+  from: chaba
+  text: '[strand-err:ef3e067af75c] merge-sweep: landing verified strand dispatch/20261215-110427-found-via-lab-usd-thb-stale-si
+    on chaba failed: worktree add: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'',
+    ''add'', ''--detach'', ''/tmp/merge-sweep-lu605gue'', ''origin/master'']'' timed out after 60 seconds — 2 commit(s)
+    not in origin/master: work still stranded'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 18:16
+    merge_err: 2026-12-15 11:27
+    conflict_sig: ef3e067af75c|ansible/playbooks/repo-sync-recover.yml
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185015-found-via-lab-usd-thb-stale-si.service: Consumed
+    3.151s CPU time.'
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-230930-found-via-lab-usd-thb-stale-si/transcript.json | devin-task-20261215-230930-found-via-lab-usd-thb-stale-si.service:
+    Consumed 1min 38ms CPU time over 5min 15.511s wall clock time, 1.2G memory peak.'
+  runner: tony-omen
+  task_id: 20261215-230930-found-via-lab-usd-thb-stale-si
+  verified: true
+claim:
+  since: 2026-12-15 23:08
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-110427-found-via-lab-usd-thb-stale-si: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: ansible/playbooks/repo-sync-recover.yml. Merge tony-macbook:/home/tony/CascadeProjects/dispatch-wt-20261215-110427-found-via-lab-usd-thb-stale-si
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 11:40
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 23:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-230930-found-via-lab-usd-thb-stale-si.md

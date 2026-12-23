@@ -1,0 +1,255 @@
+id: god-benchmark-wiki-refresh
+title: God benchmark wiki refresh — keep strategy-registry ↔ wiki benchmark in sync automatically
+column: done
+updated: 2026-12-23 04:24
+brief: 'Tony directive 2026-12-14: ''keep them update''. The wiki benchmark (Reports:Trading-Strategy-Evaluation-Program)
+  is currently hand-updated per slice — it already drifted once today (Neglect retirement needed a manual edit).
+  Registry statuses change via dispatches; the wiki table should reflect them without manual edits. Build the refresh
+  path: score_wave1.py/registry → generated benchmark section → wiki edit via existing publication/sink machinery,
+  on a schedule (daily or post-merge trigger).'
+priority: medium
+tags:
+- trading
+- wiki
+- jobs
+spec: 'Automate the wiki benchmark refresh so registry/scorecard state never drifts from the wiki page. Constraints:
+  (a) the master page has hand-written narrative sections — only the machine-owned blocks (master benchmark table,
+  Wave-1 table verdict cells, per-God stub contents) should be auto-generated; use markers or a template region
+  so hand edits elsewhere are preserved; (b) publish via board-api /publish → WikiReportSink or the MediaWikiSink
+  path already used by wiki-market-news-digest — follow ssot.mediawiki-news.yml conventions; (c) cadence: daily
+  timer after scorecard regeneration, or post-merge hook on strategy-registry.json/scorecard changes — pick the
+  simpler reliable one; (d) include verified-on timestamp + source commit in the generated block; (e) failure must
+  be loud (job-run alert), never silently stale — the page already has a ''verified 2026-12-14'' footer pattern.
+  Done-when: a scheduled job regenerates the benchmark block(s) on the wiki and a test merge of a registry status
+  change shows up on the page without human edit.'
+ref: BEN-2458
+comms:
+- at: 2026-12-14 19:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.46 > 0.7)'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:49
+  from: idc02
+  text: claimed
+- at: 2026-12-14 19:50
+  from: chaba
+  text: started devin-task-20261214-194955-automate-the-wiki-benchmark-re on idc02 (dispatch)
+- at: 2026-12-14 19:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca;
+    [timer-alert-tony-omen-chaba-pytest-suite] FIXED 2026-12-05 ~14:1x ICT: nightly ; [wiki-market-news-digest]
+    primer injected 8 lesson(s): [lesson-audit-scheduled] ; The five "audit alert" cards are fed by `ansible-audit-board.timer`
+    on idc02 (da; `render-jobs.py --host <h>` regenerates ALL of a host''s units — running it surfa; runner-agent
+    `_self_update()` ignores the manifest pin (mtime'
+- at: 2026-12-14 19:50
+  from: devin
+  text: dispatch started — exploring ssot.mediawiki-news.yml, wiki-market-news-digest publish path, and trading-strategy-eval
+    registry/scorecard to design the refresh job
+- at: 2026-12-14 19:56
+  from: idc02
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-194955-automate-the-wiki-benchmark-re.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-194955-automate-the-wiki-benchmark-re (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 20:26'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T13:26:06Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-14T13:25:57Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T13:26:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T13:26:36Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:26
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:28
+  from: idc02
+  text: claimed
+- at: 2026-12-14 20:28
+  from: chaba
+  text: started devin-task-20261214-202845-automate-the-wiki-benchmark-re on idc02 (dispatch)
+- at: 2026-12-14 20:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-benchmark-wiki-refresh] primer injected 8 lesson(s): ssot.jobs.yml has
+    mani; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; [timer-alert-tony-omen-chaba-pytest-suite]
+    FIXED 2026-12-05 ~14:1x ICT: nightly ; [wiki-market-news-digest] primer injected 8 lesson(s): [lesson-audit-scheduled]
+    ; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; `render-jobs.py --host <h>`
+    regenerates ALL of a host''s units'
+- at: 2026-12-14 20:29
+  from: devin
+  text: 'attempt 2: prior run died on provider rate-limit before producing changes (worktree clean). Reading card
+    spec + ssot.mediawiki-news.yml / publish path now.'
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-194955-automate-the-wiki-benchmark-re no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-194955-automate-the-wiki-benchmark-re,
+    branch dispatch/20261214-194955-automate-the-wiki-benchmark-re on idc02'
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'merge-sweep: dispatch/20261214-194955-automate-the-wiki-benchmark-re already in origin/master but verified
+    withheld — branch is merged (149 file(s) changed vs base) but the unit did not exit 0 (exit_code=1) — needs
+    a human look'
+- at: 2026-12-14 20:29
+  from: local
+  text: 'pub alert: card unverified: god-benchmark-wiki-refresh on idc03 — verified withheld — branch is merged
+    (149 file(s) changed vs base) but the unit did not exit 0 (exit_code=1) — needs a h — verified withheld — branch
+    is merged (149 file(s) changed vs base) but the unit did not exit 0 (exit_code=1) — needs a human look [evt-c26324e22897ed78]'
+- at: 2026-12-14 20:33
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Failed
+    with result ''exit-code''. | devin-t — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-202845-automate-the-wiki-benchmark-re (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 21:33'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.16 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.45 > 0.7)'
+- at: 2026-12-15 11:02
+  from: mn01
+  text: claimed
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: started devin-task-20261215-110331-automate-the-wiki-benchmark-re on mn01 (dispatch)
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-benchmark-wiki-refresh] primer injected 8 lesson(s): ssot.jobs.yml has
+    mani; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; [god-benchmark-wiki-refresh]
+    primer injected 8 lesson(s): [god-benchmark-wiki-re; [timer-alert-tony-omen-chaba-pytest-suite] FIXED 2026-12-05
+    ~14:1x ICT: nightly ; `render-jobs.py --host <h>` regenerates ALL of a host''s units — running it surfa; runner-agent
+    `_self_update()` ignores the manifest pin (mtime'
+- at: 2026-12-15 11:09
+  from: devin
+  text: 'attempt 3 (mn01): prior failures were provider rate-limits, no work lost. Found live issue: master page
+    Reports:Trading-Strategy-Evaluation-Program is BLANK again (revid 1664, 3rd blanking incident after 1650/1658).
+    Restoring revid 1660 content, then building marker-splice refresh job (registry+scorecards -> generated blocks
+    via /wiki/page + readback verify).'
+- at: 2026-12-15 11:42
+  from: devin
+  text: 'DONE (pending merge): wiki_benchmark_refresh.py + 15 tests + ssot.jobs.yml job + idc03 units + trail doc
+    committed on dispatch branch (72143eff65f). Live-verified on idc03: master page revid 1774->1775 bootstrap+refresh
+    (3 wave1-verdict + benchmark-master blocks, 3 curated hand rows preserved, readback verified), 14/14 god stubs
+    regenerated. Registry-status simulation: mai-dual-momentum incubate->pilot showed on page (revid 1790), restored
+    (1791). Post-merge step: render-jobs.py --host idc03 --i'
+- at: 2026-12-15 11:54
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261215-110331-automate-the-wiki-benchmark-re/transcript.json
+    | devin-task-20261215-1103'
+- at: 2026-12-15 11:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 11:54
+  from: chaba
+  text: 'session-end checkpoint 3fd71959: 1 leftover file(s) committed'
+- at: 2026-12-15 11:54
+  from: chaba
+  text: pushed dispatch/20261215-110331-automate-the-wiki-benchmark-re to origin
+- at: 2026-12-15 11:54
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 72.2s)
+- at: 2026-12-15 11:54
+  from: chaba
+  text: auto-merged 4fc12cd0 (dispatch/20261215-110331-automate-the-wiki-benchmark-re) → origin/master
+- at: 2026-12-15 11:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-110331-automate-the-wiki-benchmark-re,
+    branch dispatch/20261215-110331-automate-the-wiki-benchmark-re'
+- at: 2026-12-15 12:02
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 RE | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Failed with result
+    ''exit-code''. | devin-task-20261214-202845-automate-the-wiki-benchmark-re.service: Consumed 21.879s CPU time,
+    408.9M memory peak, 0B memory swap peak.'
+  sweep:
+    stale_running: 2026-12-14 20:29
+    verify_hold: 2026-12-14 20:29
+  runner: mn01
+  task_id: 20261215-110331-automate-the-wiki-benchmark-re
+  result: 'exit=0 re/devin-dispatch/tasks/20261215-110331-automate-the-wiki-benchmark-re/transcript.json | devin-task-20261215-110331-automate-the-wiki-benchmark-re.service:
+    Consumed 3min 20.874s CPU time over 48min 31.555s wall clock time, 1.2G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-15 11:02
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 12:02
+  note: verified — evidence checks green, closing itself

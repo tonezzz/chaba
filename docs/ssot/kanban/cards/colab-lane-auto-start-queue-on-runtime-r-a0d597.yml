@@ -1,0 +1,36 @@
+id: colab-lane-auto-start-queue-on-runtime-r-a0d597
+title: 'colab lane: auto-start queue on runtime registration + set monthly GPU budget'
+column: backlog
+updated: 2026-12-22 20:15
+priority: low
+tags:
+- colab
+- efficiency
+- ops
+spec: 'Two small Colab-lane efficiency gaps found 2026-12-19: (1) colab_queue_start is manual — after a runtime
+  registers (console cell 1), someone must remember to start the queue or GPU time idles. Add a watcher (cron/systemd
+  timer on the MCP host or a check inside colab_session_status callers) that auto-requests queue start when a fresh
+  managed runtime appears and the queue is dead — with the same confirm/quota gates, or a COLAB_AUTO_START=1 opt-in.
+  (2) Quota shows ''no budget set'' — COLAB_QUOTA_ENFORCE=1 exists but COLAB_MONTHLY_GPU_MIN is unset, so packs
+  run estimate-only. Set a real monthly GPU-min budget on the mcp-colab server env so over-projection packs get
+  refused instead of silently burning the free tier. Both are config/small-script changes; verify against scripts/colab/queue-runner.py
+  + the MCP server env.'
+ref: OPS-2756
+comms:
+- at: 2026-12-19 20:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:51
+  from: devin
+  text: 'Evidence 2026-12-20: hands-off lane (colab-t4-connect.service on tony-macbook) auto-booted fresh T4 3742ff7c
+    at 05:31 and exited SUCCESS — but queue did NOT auto-start; queue liveness stayed stale ~3h until manual colab_queue_start
+    at ~08:5x. So the connect script''s auto-queue arm didn''t fire this run — either the arm flag wasn''t set or
+    the condition missed. This card''s scope should include: verify/fix the auto-queue arm in colab-t4-connect.mjs
+    so queue start is the default on successful registr'
+- at: 2026-12-22 20:15
+  from: devin
+  text: 'Additional weakpoint evidence 2026-12-22: not just auto-start — the lane dies SILENTLY. Both managed runtimes
+    STALE (620min/59min), queue liveness last flush ~11.6h ago, kk-video-c9f99fee6146-preview-v2 sat queued ~2 days
+    with zero alert. Nobody knew until manual check. Scope addition: stale-runtime/stale-queue detection + alert
+    (e.g. liveness >30min on a declared-live lane -> chaba-admin warn, same channel as feed-health). Auto-start
+    alone does not cover runtime death mid-queue.'

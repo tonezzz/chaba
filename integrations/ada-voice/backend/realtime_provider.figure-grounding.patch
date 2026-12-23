@@ -1,0 +1,276 @@
+diff --git a/backend/realtime_provider.py b/backend/realtime_provider.py
+index b149498..ffde4c8 100644
+--- a/backend/realtime_provider.py
++++ b/backend/realtime_provider.py
+@@ -551,6 +551,140 @@ def _media_grounding_problems(
+     return problems
+ 
+ 
++# Live-figure grounding guard (card
++# ada-grounding-gap-degraded-web-search-invented-gold-price, session
++# b3c1d4258b 2026-12-20): ada_market_quote kind=gold died ok:false and
++# the degraded duckduckgo web_search fallback returned a NUMBERLESS
++# snippet dump — Ada still spoke GTA buy 43,400 / sell 43,500 THB, ~26%
++# off the real fixing, figures present in no tool result that turn. The
++# speech_rule on unverified web results is the contract; this is the
++# deterministic backstop: on a turn whose live-data tools came back
++# degraded/failed/untrusted, every figure the narration states must
++# literally appear in this turn's tool evidence or the user's own words.
++_FIGURE_DATA_TOOLS = frozenset({
++    "web_search", "ada_market_quote", "weather_station",
++    "get_rk600_weather",
++})
++
++# Times, dates, and standalone years are not data figures — masked
++# before token extraction so '18:00', '2026-12-21', '21/12/2026' and a
++# bare '2026' never arm the guard.
++_FIGURE_TIME_RE = re.compile(
++    r"\b\d{1,2}:\d{2}(?::\d{2})?\b"
++    r"|\b\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?)\b"
++    r"|\d{1,2}\s*(?:โมงเช้า|โมงครึ่ง|โมง|ทุ่ม|นาฬิกา)")
++_FIGURE_ISO_DATE_RE = re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b")
++_FIGURE_DMY_DATE_RE = re.compile(r"\b\d{1,2}/\d{1,2}/\d{4}\b")
++_FIGURE_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
++_FIGURE_NUM_RE = re.compile(
++    r"\d{1,3}(?:,\d{3})+(?:\.\d+)?"
++    r"|\d+\.\d+"
++    r"|\d+"
++    r"|[๐-๙]{1,3}(?:,[๐-๙]{3})+(?:\.[๐-๙]+)?"
++    r"|[๐-๙]+\.[๐-๙]+"
++    r"|[๐-๙]+")
++_FIGURE_THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
++
++# Instructive/admonition fields are our own notes ("do not state figures",
++# degraded explanations, error text) — not evidence a figure was
++# reported. Kept deliberately narrower than the media scrub: 'answer',
++# 'sources', 'hits' and every data field stay.
++_FIGURE_EVIDENCE_SKIP_RE = re.compile(
++    r"(?i)error|warn|note|usage|reminder|hint|instruct|rule|degraded"
++    r"|ground|provider|fallback|quota|cached|speech|ok$|status")
++
++
++def _norm_figure(raw: str) -> str | None:
++    """Canonical figure key — Thai digits -> Arabic, commas out, decimal
++    trailing zeros stripped, leading zeros dropped ('43,400.50' and
++    '43400' compare equal). None when the match isn't numeric."""
++    s = raw.strip().replace(",", "").translate(_FIGURE_THAI_DIGITS)
++    if not s or not any(c.isdigit() for c in s):
++        return None
++    try:
++        if "." in s:
++            int_part, _, frac = s.partition(".")
++            frac = frac.rstrip("0")
++            return (str(int(int_part)) + ("." + frac if frac else ""))
++        return str(int(s))
++    except ValueError:
++        return None
++
++
++def _figure_tokens(text: str) -> set[str]:
++    """Normalized figure tokens worth checking against tool evidence:
++    numbers >=10, decimals, comma-grouped numbers, and %-suffixed
++    numbers of any size. Bare single digits are excluded — 'turn 2' and
++    '3 sources' are counts, not data figures."""
++    t = str(text or "")
++    for rx in (_FIGURE_TIME_RE, _FIGURE_ISO_DATE_RE,
++               _FIGURE_DMY_DATE_RE, _FIGURE_YEAR_RE):
++        t = rx.sub(" ", t)
++    out: set[str] = set()
++    for m in _FIGURE_NUM_RE.finditer(t):
++        # '24K'/'59k' suffixes are purity/run shorthand, not a figure —
++        # and 'k' after a comma-grouped number never appears in speech.
++        if t[m.end():m.end() + 1] in ("k", "K"):
++            continue
++        norm = _norm_figure(m.group(0))
++        if norm is None:
++            continue
++        pct = t[m.end():m.end() + 1] == "%"
++        if (not pct and "." not in norm and "," not in m.group(0)
++                and len(norm.lstrip("-")) < 2):
++            continue
++        out.add(norm)
++    return out
++
++
++def _figure_guard_armed(results: list[tuple[str, Any]]) -> bool:
++    """True when this turn's live-data tools returned degraded, failed,
++    or untrusted-provider results — the condition under which an
++    invented figure does real harm. A clean grounded turn keeps the
++    benefit of the doubt; ordinary conversation never reaches here."""
++    for name, res in results:
++        if (name in _FIGURE_DATA_TOOLS and isinstance(res, dict)
++                and (res.get("ok") is False or res.get("degraded")
++                     or res.get("provider_used") == "duckduckgo")):
++            return True
++    return False
++
++
++def _figure_evidence_tokens(
++        results: list[tuple[str, Any]], user_text: str) -> set[str]:
++    """Figure tokens a narration may legitimately state: this turn's
++    tool results (instructive fields scrubbed) plus the user's own
++    words — a number the user stated isn't an invention."""
++    def scrub(v: Any) -> Any:
++        if isinstance(v, dict):
++            return {k: scrub(x) for k, x in v.items()
++                    if not _FIGURE_EVIDENCE_SKIP_RE.search(str(k))}
++        if isinstance(v, list):
++            return [scrub(x) for x in v]
++        return v
++
++    corpus = [json.dumps(scrub(r), default=str) for _, r in results]
++    corpus.append(str(user_text or ""))
++    out: set[str] = set()
++    for part in corpus:
++        out |= _figure_tokens(part)
++    return out
++
++
++def _figure_grounding_problems(
++        text: str, results: list[tuple[str, Any]],
++        user_text: str = "") -> list[str]:
++    """Figures the assistant stated that no tool result this turn
++    carries — armed only on degraded/failed/untrusted data results.
++    Empty = grounded, unarmed, or no figures. Each problem names the
++    offending token."""
++    if not text or not _figure_guard_armed(results):
++        return []
++    evidence = _figure_evidence_tokens(results, user_text)
++    return [f"figure {tok!r}" for tok in sorted(_figure_tokens(text))
++            if tok not in evidence]
++
++
+ # Write-fidelity guard (card ada-cms-write-fidelity, MEM-0498 finding 2):
+ # the text Ada narrates and the content she persists are separate
+ # generations that can diverge — the kk-cms-only bench caught her storing
+@@ -3181,6 +3315,7 @@ Conversation discipline:
+ - CONNECTION RESET: a (system) note saying the connection reset without resume — acknowledge in one clause and continue from its transcript tail; never contradict the tail.
+ - DONE MEANS DONE: never announce something on screen, casting, playing, captured, board-written, or sent unless the tool returned ok THIS turn — intent and memory never count; re-issue or check state. Failed or denied → say so aloud.
+ - TITLE/PLAYING-STATE CLAIMS: never name a title or claim playing vs paused unless a tool result THIS turn reported it; a cast ack or cast_verify='paused' means NOT playing — say you can't tell, or check.
++- LIVE-FIGURE CLAIMS: when answering a live-data question (price, rate, quote, weather reading, news figure), state specific numbers ONLY when a tool result THIS turn carried them — degraded/failed/unverified results (degraded=, ok:false, duckduckgo fallback) ground no figures; say the live figure couldn't be retrieved and offer to retry.
+ - NEWS vs MEDIA: answer news/facts/weather via web search yourself — 2-3 line brief, offer deeper; yt/vcast casts only explicitly requested playback; forwarded news gets a short brief, not a retelling.
+ - Open-ask capture (AGENTS.md): an ask that can't finish here — build, fix, "remember to", complaint or wish — file it (kanban action='file', title=the ask, note=context + surface) before topic moves on, WITHOUT asking permission; say "on the board, card <id>" only after ok. Don't over-file questions, one-liners, or already-carded items.
+ - Idea-pipeline (AGENTS.md): filing is the floor — voiced ideas keep moving card → spec → advice/options → dispatch. Needs a Tony decision → kanban request with options now; needs nothing → note ready to dispatch; only Tony-gated things (spend, unprecedented prod change, ambiguous direction) stop at the card. Route: confident project match → `project: <slug>`; unsure → file + request naming candidates incl. 'new project'; clearly new → CMS page first.
+@@ -3925,6 +4060,54 @@ class GeminiLiveProvider(RealtimeProvider):
+             logger.debug("claim-correction send failed", exc_info=True)
+             return False
+ 
++    def _figure_user_context(self, transcript: str) -> str:
++        """User-side figure evidence for the grounding guard: this turn's
++        transcript plus the last few real user utterances — a number the
++        USER stated is not an invention. (system) notes stored as
++        user-role turns are skipped."""
++        if self.conversation is None:
++            return transcript or ""
++        parts = []
++        for t in self.conversation.turns()[-12:]:
++            if t.get("role") != "user":
++                continue
++            txt = str(t.get("text") or "")
++            if txt.lstrip().startswith("(system"):
++                continue
++            parts.append(txt)
++        return " ".join(parts[-4:]) or (transcript or "")
++
++    async def _send_figure_correction(self, problems: list[str]) -> bool:
++        """Forced re-voice for ungrounded figures (card
++        ada-grounding-gap-degraded-web-search-invented-gold-price): the
++        turn closed on numbers no degraded/failed-turn tool result
++        carried — the user heard invented figures. Same channel as the
++        claim gate: reopen the model turn so it corrects itself aloud,
++        NOW — the live figure could not be verified, don't repeat the
++        numbers, offer to retry."""
++        nudge = (
++            "[system] Grounding correction — your last reply stated "
++            f"figure(s) {', '.join(problems[:6])} that appear in NO tool "
++            "result this turn, and the data tool came back degraded or "
++            "failed. The user heard numbers you could not verify. "
++            "Correct yourself aloud NOW — one short sentence in the "
++            "session language: say the live figure could not be "
++            "retrieved or verified, do NOT repeat the numbers, and "
++            "offer to retry. No tools, no markup.")
++        try:
++            async with self._send_lock:
++                await self._session.send_client_content(
++                    turns=types.Content(
++                        role="user",
++                        parts=[types.Part.from_text(text=nudge)],
++                    ),
++                    turn_complete=True,
++                )
++            return True
++        except Exception:
++            logger.debug("figure-correction send failed", exc_info=True)
++            return False
++
+     # An affirmation is a consent utterance, not a content word: it must
+     # either lead the user's turn ("yes, save it") or the turn must be
+     # short enough to be a standalone reply ("sure"). Longer write
+@@ -6584,6 +6767,25 @@ class GeminiLiveProvider(RealtimeProvider):
+                             f"this turn ({'; '.join(_media_flags)}): "
+                             f"{assistant_turn_text.strip()[:160]!r}",
+                         )
++                    # Live-figure grounding guard (card
++                    # ada-grounding-gap-degraded-web-search-invented-
++                    # gold-price): armed only when this turn's live-data
++                    # tools came back degraded/failed/untrusted — then
++                    # every figure the narration states must literally
++                    # appear in the turn's tool evidence or the user's
++                    # own words. Session b3c1d4258b spoke GTA 43,400 /
++                    # 43,500 over a NUMBERLESS degraded fallback.
++                    _figure_flags = _figure_grounding_problems(
++                        assistant_turn_text, turn_tool_results,
++                        self._figure_user_context(transcript))
++                    if _figure_flags:
++                        self._emit_ops_event(
++                            "ungrounded_figures",
++                            "figure claims with no supporting tool "
++                            "result on a degraded/failed data turn "
++                            f"({'; '.join(_figure_flags)}): "
++                            f"{assistant_turn_text.strip()[:160]!r}",
++                        )
+                     # Write-fidelity guard (card ada-cms-write-fidelity):
+                     # a publish call's persisted content can contradict
+                     # BOTH the narration and the user seed — 'Tuesdays'
+@@ -6777,11 +6979,13 @@ class GeminiLiveProvider(RealtimeProvider):
+                     # boundary stands down (no re-voice loops), and a
+                     # failed send gets the whole turn's failures handed
+                     # over so the correction can name the real reason.
++                    _claim_revoiced = False
+                     if (_unbacked_claim and not tools_pending
+                             and not _in_revoice
+                             and await self._send_claim_correction(
+                                 _unbacked_claim, _claim_failed)):
+                         self._revoice_in_flight = True
++                        _claim_revoiced = True
+                         logger.warning(
+                             "session=%s phantom claim re-voice sent: %r",
+                             self.session_id, _unbacked_claim[:120])
+@@ -6789,6 +6993,27 @@ class GeminiLiveProvider(RealtimeProvider):
+                             "phantom_claim_revoice",
+                             f"forced correction after unbacked claim: "
+                             f"{_unbacked_claim!r}")
++                    # Figure re-voice (card
++                    # ada-grounding-gap-degraded-web-search-invented-
++                    # gold-price): same forced-correction channel as the
++                    # claim gate — invented numbers can't be unspoken,
++                    # so the model must correct aloud. One correction
++                    # per boundary: a claim re-voice already sent wins.
++                    if (_figure_flags and not tools_pending
++                            and not _in_revoice and not _claim_revoiced
++                            and await self._send_figure_correction(
++                                _figure_flags)):
++                        self._revoice_in_flight = True
++                        logger.warning(
++                            "session=%s ungrounded-figures re-voice "
++                            "sent: %r",
++                            self.session_id,
++                            "; ".join(_figure_flags)[:120])
++                        self._emit_ops_event(
++                            "ungrounded_figures_revoice",
++                            "forced correction after figure claims no "
++                            f"tool result carried: "
++                            f"{'; '.join(_figure_flags)}")
+                     # A notification queued mid-turn — deliver it now that
+                     # the response finished, as its own turn.
+                     if self._pending_notifications:

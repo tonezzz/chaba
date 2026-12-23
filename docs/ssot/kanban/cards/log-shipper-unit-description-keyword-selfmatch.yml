@@ -1,0 +1,284 @@
+id: log-shipper-unit-description-keyword-selfmatch
+title: log-shipper ships lifecycle bookkeeping — GREP matches keywords in unit names/descriptions
+column: review
+updated: 2026-12-22 19:28
+priority: medium
+tags:
+- log-shipper
+- host-logs
+- noise
+- filters
+spec: 'Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/ada/log-shipper.py GREP runs against the raw journald MESSAGE, which for systemd lifecycle lines embeds
+  the unit name AND description: "Finished rika-wx-alert.service - RK# weather alert poll", "Failed to start mddb-cms-wedge-watchdog.service
+  - ... alert + gated auto-restart", "Starting timer-sentinel.service - Timer sentinel — fires timer-alert-* cards".
+  Any keyword in the description (alert, fail, timeout, warn, restart...) makes EVERY Started/Finished/Consumed
+  line of that unit shippable. High-frequency timers amplify it: rika-wx-alert (every 60s on idc03) alone ~= 1.5-4k
+  docs/day; wedge-watchdogs and timer-sentinel lifecycle similar fleet-wide.
+
+
+  Fix direction (choose carefully — real failures must keep shipping): strip the " - <description>" suffix and/or
+  match keywords only against the message body before the unit trailer; or add DROP patterns for pure bookkeeping
+  shapes ("^Starting \S+\.service", "^Finished \S+\.service", "Consumed .* CPU time") while keeping "Failed to start"
+  / "Failed with result". Also audit remaining top signatures from the attribution doc (kernel AER correctable ~3.5k/day
+  on omen, tailscaled open-conn-track ~2-3k/day fleet) as DROP candidates.
+
+
+  Done-when: steady-state lifecycle lines (Started/Finished/Consumed) no longer reach host-logs for keyword-named
+  units, while genuine failure lines from the same units still ship — verified by shipper journal delta + a spot-check
+  export.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797940786
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261222-191159-found-2026-12-22-during-host-l/transcript.json |
+    devin-task-20261222-191159-found-2026-12-22-during-host-l.service: Consumed 32.281s CPU time over 2min 21.370s
+    wall clock time, 425M memory peak.'
+  sweep:
+    conflict_sig: 99d471ad1da2|scripts/ada/log-shipper.py
+    stale_running: 2026-12-22 19:13
+    close_held: 2026-12-22 19:28
+    spec_cov_carded: log-shipper-unit-description-keyword-selfmatch-spec-gap
+  runner: mn01
+  task_id: 20261222-191159-found-2026-12-22-during-host-l
+  verified: true
+comms:
+- at: 2026-12-22 16:07
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-22 16:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 16:07
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares filter, weather)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares direction, high)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares result,
+    tailscaled)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares filter, match)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, wide)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-sentinel-unchanged-log-spam-host-logs'' (backlog/queued shares
+    noise, ship)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares poll)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    pure)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.57 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.18 > 1.5)'
+- at: 2026-12-22 16:10
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:24
+  from: mn01
+  text: claimed
+- at: 2026-12-22 16:25
+  from: chaba
+  text: started devin-task-20261222-162514-found-2026-12-22-during-host-l on mn01 (dispatch executor=devin)
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): timer-alert cards keep re-queueing this same stale runner-agent redeploy spec;
+    t; timer-alert cards keep re-queueing this same stale runner-agent redeploy spec; t; [job-auto-health-mn01]
+    [job-health-sweep] NEW failure on mn01: log-shipper (Log ; [job-auto-health-mn01] [job-health-sweep] NEW failure
+    on mn01: log-shipper (Log ; [timer-alert-idc02-ada-ocb-eval] primer injected 8 lesson(s): [timer-alert-idc03;
+    [timer-alert-idc03-ada-memory-merge-proposals] primer injecte'
+- at: 2026-12-22 17:13
+  from: devin
+  text: 'DONE+DEPLOYED. classify() now scores a stripped signal body (verb phrase for VERB unit - desc lines; unit:
+    prefix removed) so unit-name/Description keywords no longer self-match; Started/Stopped keep restart kind, Failed
+    to start/result keep failed. DROP += AER correctable + tailscaled open-conn-track timeout; GREP_DROP += Consumed
+    CPU-time + Starting/Finished lifecycle. Deployed via install-log-shipper.sh to mn01/idc02/tony-dell/tony-omen/idc03
+    (md5-verified, .bak-20261222 rollback copies). Del'
+- at: 2026-12-22 17:14
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261222-162514-found-2026-12-22-during-host-l/transcript.json
+    | devin-task-20261222-162514'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'session-end checkpoint 99d471ad: 1 leftover file(s) committed'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: pushed dispatch/20261222-162514-found-2026-12-22-during-host-l to origin
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'auto-merge conflicts: scripts/ada/log-shipper.py — card stays in review for manual resolution'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-22 17:28
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-162514-found-2026-12-22-during-host-l conflicts with origin/master: scripts/ada/log-shipper.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-22 17:28
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261222-162514-found-2026-12-22-during-host-l:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-22 18:51
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-22 18:51
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 18:59
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-22 19:00
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:11
+  from: mn01
+  text: claimed
+- at: 2026-12-22 19:12
+  from: chaba
+  text: started devin-task-20261222-191159-found-2026-12-22-during-host-l on mn01 (dispatch executor=devin)
+- at: 2026-12-22 19:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): "systemd unit names/descriptions containing alert/fail/timeout make every
+    lifecy; [log-shipper-unit-description-keyword-selfmatch] DONE+DEPLOYED. classify() now s; timer-alert cards
+    keep re-queueing this same stale runner-agent redeploy spec; t; [log-shipper-unit-description-keyword-selfmatch]
+    primer injected 8 lesson(s): ti; timer-alert cards keep re-queueing this same stale runner-agent redeploy spec;
+    t; timer-sentinel''s UNCHANGED heartbeat lines are pure noise to '
+- at: 2026-12-22 19:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-162514-found-2026-12-22-during-host-l no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 19:14
+  from: devin
+  text: 'attempt 2: merge conflict resolved per Tony''s answer — cherry-picked attempt-1 fix (b6784fba928), kept
+    BOTH the UNCHANGED timer-alert drops (master) and the selfmatch patterns (branch) in GREP_DROP+DROP. 17/17 unittest
+    OK on merged file; grep -avE spot-check confirms lifecycle lines drop pre-wire while Failed-to-start/code=killed
+    still ship. Pushed dispatch/20261222-191159-... — merge-tree vs origin/master is clean, ready for merge-sweep.
+    Outcome doc: dispatch-outcome-20261222-191159-found-2026-'
+- at: 2026-12-22 19:20
+  from: mn01
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261222-191159-found-2026-12-22-during-host-l/transcript.json
+    | devin-task-2026122'
+- at: 2026-12-22 19:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 19:20
+  from: chaba
+  text: pushed dispatch/20261222-191159-found-2026-12-22-during-host-l to origin
+- at: 2026-12-22 19:20
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 19:20
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 19:20
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 19:20
+  from: chaba
+  text: auto-merged 23dfb0df (dispatch/20261222-191159-found-2026-12-22-during-host-l) → origin/master
+- at: 2026-12-22 19:20
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-191159-found-2026-12-22-during-host-l,
+    branch dispatch/20261222-191159-found-2026-12-22-during-host-l'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-191159-found-2026-12-22-during-host-l.md
+    declares not-done/partial: "verified by shipper journal delta + spot-check export")'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as log-shipper-unit-description-keyword-selfmatch-spec-gap
+    (1 item(s): verified by shipper journal delta + spot-check export)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on log-shipper-unit-description-keyword-selfmatch — auto-card log-shipper-unit-description-keyword-selfmatch-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+ref: SEC-3037
+claim:
+  since: 2026-12-22 19:11
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261222-162514-found-2026-12-22-during-host-l: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/ada/log-shipper.py. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261222-162514-found-2026-12-22-during-host-l
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-22 17:28
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-22 queue

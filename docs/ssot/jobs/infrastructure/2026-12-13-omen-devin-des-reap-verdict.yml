@@ -1,0 +1,83 @@
+id: 2026-12-13-omen-devin-des-reap-verdict
+title: omen devin-des reap verdict — no stale holders; lsof +L1 telemetry deduped to real pinned bytes
+date: 2026-12-13
+card: omen-root-fs-28g-deleted-open-devin-files
+ref: DEV-2266
+runner: idc02 dispatch worktree (read-only ssh tony-omen forensics; no process kills)
+status: verdict — nothing to TERM; telemetry corrected in disk-remediate.yml
+
+context: >-
+  Attempt-1 (con01, commit 4b32d2d5698 on dispatch/20261013-102930-*) verified
+  the card spec, corrected lsof 14.4G -> 0.94G unique, found and (with Tony's
+  "proceed") got the real /var/tmp 28G leak cleaned — / now 44%/55G free.
+  The 12:57 sweep note left "devin-des reap — per-PID forensics then TERM of
+  stale holders" as the remainder. This session ran that forensics.
+  Its branch never merged (push rejected non-FF), so its two deliverable
+  files were carried into this branch verbatim.
+
+forensics:
+  method: >-
+    `ssh tony-omen 'lsof +L1 -nP'` captured (272 lines / 271 fd rows),
+    parsed locally; dedup key = device:node; per-PID unique-byte
+    attribution; holder tree walked via ps ppid.
+  totals:
+    fd_rows: 271
+    unique_dev_inode: 98
+    unique_bytes: "0.94 GiB (1,008,617,475 B)"
+    raw_per_fd_sum: "14.38 GiB — matches the ~14.7GiB standing telemetry; confirmed inflation, not new growth"
+  device_map:
+    "259,5": "/ (nvme0n1p6) — 177 fd rows, all material bytes"
+    "259,3": "/home (nvme0n1p3) — 3 fd rows, trivial"
+    "0,1 / 0,46": "tmpfs/anon — memfd + /tmp .org.chromium shm, RAM not disk"
+  holders:
+    - "ONE live devin-desktop instance tree: main PID 636014 started 2026-12-06
+      17:54 (~6d19h uptime), windsurf 3.16.16 per crashpad annotation"
+    - "children incl. `devin acp` agents 637737/637738/637742, utility/node
+      services, language_server 637354 — all parented under 636014/636541"
+    - "non-devin holders are noise: dbus-daemon deleted binary 236KiB,
+      pipewire memfds, chromium /tmp shm files"
+  what_is_deleted: >-
+    Pre-upgrade 3.16.16 install inodes under /usr/share/devin-desktop/:
+    node_modules.asar 269.7MiB (38 fds), devin bin 256.7MiB, main
+    devin-desktop binary 214.4MiB, language_server 119.6MiB, plus
+    .pak/.dat/crashpad ~25MiB. On-disk package is now 3.17.16-1796795303 —
+    classic upgrade-under-running-app; fds keep old inodes pinned.
+
+verdict:
+  stale_holders: none — every material holder belongs to the single LIVE
+    desktop instance; there are no orphaned devin-des* PIDs to reap.
+  term_decision: >-
+    DO NOT TERM. Reclaim is <1GiB unique on / (now 55G free, 44%); killing
+    PID 636014 terminates the user's interactive desktop AND its live
+    `devin acp` agent sessions for cosmetic gain. The bytes self-release
+    on the next natural devin-desktop restart (next upgrade/reboot).
+  residual_risk: >-
+    low — if / pressure returns, the real classes are covered:
+    podman image prune T1 (c128579383a) + this /var/tmp follow-up card.
+
+telemetry_fix:
+  file: ansible/playbooks/disk-remediate.yml
+  change: >-
+    "Probe deleted-but-open file space" awk now dedups on $6:$9
+    (device:node) before summing SIZE/OFF — reports unique pinned inodes
+    + bytes instead of per-fd rows. Report line relabelled
+    "N inodes ~XMiB (lsof +L1 dedup dev:inode)".
+  verified: >-
+    replayed against the captured omen lsof: old awk -> "271 15438997233"
+    (14.38GiB phantom); new awk -> "98 1008617475" (~962MiB truth).
+    ansible-playbook --syntax-check clean. disk_delopen_* is report-only
+    (assessment msg; not in status JSON, gates nothing).
+
+durable_state:
+  - "podman image prune -a -f T1: landed c128579383a (verified present L394)"
+  - "/var/tmp container_images_storage* + pytest basetemps: cleaned live via
+    ansible --become earlier today (44%/55G) — durable sweep is the
+    follow-up card disk-remediate-sweep-var-tmp-podman-pull-be06c1"
+  - "tei-* quadlets dormant: their images re-pull on re-enable — accepted"
+  - "lsof +L1 phantom inflation: fixed at source (this commit)"
+
+actions_taken:
+  - "read-only forensics over ssh; zero kills, zero mutations on omen"
+  - "carried attempt-1 deliverables (job doc + outcome doc) into this branch"
+  - "corrected disk-remediate lsof probe to dedup dev:inode"
+  - "findings posted to card comms"

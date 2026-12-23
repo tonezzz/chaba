@@ -1,0 +1,78 @@
+id: 2026-12-20-phone-node-watchdog-v3-daemon
+title: chaba-phone reachability — watchdog v3 daemon (dedicated poke loop + self-testing immunity)
+date: 2026-12-20
+card: phone-node-chaba-spec-gap-spec-gap
+dispatch: 25691220-024552-remainder-of-phone-node-chaba-
+parent_card: phone-node-chaba (OPS-2605)
+status: deployed + verified live on idc03; docs+script committed on dispatch branch
+
+context: |
+  Final spec-gap remainder of phone-node-chaba — the single uncovered item
+  "node stays reachable as Chaba node (implicit ongoing goal)". Previous
+  dispatch (25691220-013951) left it partial: v2 poke-hold bursts gave
+  ~50-75% duty with ~30-60s frozen gaps per 3min cycle, durable fix
+  (Honor App-launch manual) still Tony-only.
+
+findings: |
+  - idc03 load average ~21 on 4 cores — process-spawn stalls stretched
+    v3-candidate poke-to-poke past the 10s keyguard
+    userActivityTimeoutOverride, letting the phone reach Asleep+freeze
+    ~35% of samples even with "continuous" pokes in the main loop.
+    Confirmed via injected poke-gap logging (gaps of 11s/16s observed).
+  - KEYCODE_WAKEUP verifiably resets mLastUserActivityTime and wakes the
+    device even from Asleep — poke cadence <10s is the whole game.
+  - dumpsys window|grep mDreamingLockscreen works via adb shell for
+    lock-state detection (unlocked+asleep does not freeze; pokes pause
+    then so the screen can't be held on).
+  - The frozen-cgroup signal that matters is
+    /sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze (v2 hierarchy 0::);
+    stray per-process cgroups (e.g. com.termux.api) freeze independently
+    and don't affect services.
+  - v2 script was overwritten on idc03 before being repo-tracked —
+    v3 is now canonical in git (scripts/host/idc03/phone-watchdog.sh).
+
+changes: |
+  - scripts/host/idc03/phone-watchdog.sh — NEW canonical copy, v3 daemon:
+    guard/test/probe modes; dedicated poke_daemon loop (flag-file gated,
+    ~5s cadence, one adb call + one file check per iter — immune to
+    main-loop stalls); async ssh probes via result file; lock-aware poke
+    gating; --once manual recovery mode; flock single-instance.
+  - scripts/host/idc03/phone-watchdog.{service,timer} — unit files:
+    service now Type=simple Restart=always RestartSec=15; timer kept as
+    3min backstop (start on active service is a no-op).
+  - idc03 live: ~/.local/bin/phone-watchdog.sh replaced (v2 backup
+    .bak-20261220 = older v1; v2 itself was never file-backed),
+    ~/.config/systemd/user/phone-watchdog.service updated,
+    daemon-reload + restart done 2026-12-20 03:08 +07.
+  - docs/kb/android-honor-freezer-recovery.md — new v3 daemon section.
+  - docs/ssot/apps/ssot.apps.android-node.yml — watchdog known_issue
+    rewritten for v3.
+
+verification: |
+  - Service active (running) since 03:08:41, NRestarts=0, cgroup shows
+    main loop + poke_daemon (sleep 5) + async probe subshells.
+  - Log: ssh fail->ok 03:08:49, start-all.sh ran; heartbeat 03:13:49
+    mode=guard locked=yes ssh=ok ep=100.92.65.6:5555.
+  - Immunity test cycle verified end-to-end: pokes paused 03:13:55,
+    ssh ok->fail 03:14:20 (phone froze ~25s in — confirms NOT immune,
+    App-launch fix still pending), aborted to guard, ssh fail->ok
+    03:15:22 after poke resume. Self-test works as designed.
+  - Post-test sampling: flag ON continuous, mWakefulness Awake/Dozing
+    (never Asleep), pid_5347 cgroup.freeze=0 sustained ~60s+.
+  - Earlier v3.0 (pokes in main loop) showed poke gaps 11s/16s ->
+    Asleep+freeze ~35% duty; v3.1 dedicated poke loop eliminated gaps
+    (no >9s gap logged since deploy).
+
+remaining: |
+  - Tony-only durable fix still open (parent card request
+    honor-cachedfreezermanager-freezes-all-t-6b1273): Honor Settings >
+    Battery > App launch > com.termux > Manage manually. The watchdog's
+    30-min immunity test detects it automatically and drops to zero-poke
+    probe mode — no agent action needed after Tony flips the setting.
+  - Battery trade-off until then: ~12 KEYCODE_WAKEUP/min while phone is
+    locked+unplugged (vs ~9/min avg under v2 bursts but only ~75% duty).
+    Modest AP wake cost; screen stays off in Doze (verified Display
+    State=OFF). If battery becomes an issue, PHONE_WATCHDOG_POKE_SLEEP
+    can be raised toward 8-9s (margin under the 10s override shrinks).
+  - Each immunity test costs ~60-90s of phone unreachability (freeze +
+    recovery) once per 30min — ~4% duty; raise TEST_EVERY if unwanted.

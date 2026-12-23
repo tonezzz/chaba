@@ -5,6 +5,7 @@ Description=Chaba Audit Suite (monthly full) (job:chaba-audit-full, rendered fro
 Type=oneshot
 TimeoutStartSec=7200
 ExecStart=%h/CascadeProjects/chaba/scripts/audits/run-and-ship.sh %h/.n/bin/node %h/CascadeProjects/chaba/scripts/audits/run.mjs --full
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-audit-full --host con01 --unit %n
 Environment="PATH=%h/.n/bin:%h/.local/node/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="MDDB_BASE=http://100.102.134.91:11023"
 Environment="MDDB_CMS_URL=http://100.102.134.91:11027"

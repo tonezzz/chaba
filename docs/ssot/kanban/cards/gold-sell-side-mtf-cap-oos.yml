@@ -1,0 +1,33 @@
+id: gold-sell-side-mtf-cap-oos
+title: 'Gold paper-trade: sell-side MTF cap variant (sell_max<=3 / max-hold) to OOS tracking'
+column: backlog
+updated: 2026-12-19 20:01
+brief: 'Regime map (edge-exhaust-gold-regime-map, docs/reports/edge-exhaust/gold-regime-map-2026-12-15.md) found
+  the strategy''s only positive variant direction is restricting sells when mtf_score is high: sell_max<=3 degenerates
+  to ~buy-and-hold, sm3-mh730 hit +43.5k vs bh +40.4k in-sample (6 RTs, thin). OOS ledgers confirm direction (sm2t15mh730
+  excess -16/d vs base -51/d in the ms=+4 regime). Promote a clean sell-side-bounded variant to daily OOS tracking.'
+priority: low
+program: edge-exhaust-program
+tags:
+- gold
+- research
+- backtest
+spec: 'On tony-dell, experiments/gold-thb-usd-causality. Add a paper_trade.py ledger variant with --mtf-sell-max
+  3 --max-hold-days 730 (and optionally --mtf-sell-max 3 alone / sm3-trail15) to the daily OOS run set alongside
+  existing tags (oos, oos-vol, oos-hyst, oos-mtf-verify, oos-sm2t15mh730). Evidence: docs/reports/edge-exhaust/gold-regime-map-2026-12-15.{md,json}
+  variant_grid + oos_crosscheck; reproducer experiments/gold-thb-usd-causality/regime_map.py. In-sample (2015-06->2026-12-14,
+  cost_rt=0.0012): base wealth +28.2k, sellmax3 +40.4k (~bh), sm3-mh730 +43.5k. NOTE: sell_max semantics = block
+  SELL_GOLD while mtf_score > N; current score pinned +4.0 so these variants stay long through the current regime
+  — that IS the hypothesis. Done-when: new ledger tag(s) writing daily under ~/gold-eval/paper/, first run rc=0,
+  and a 30d comparison comment on this card vs ledger_oos baseline.'
+ref: OPS-2572
+comms:
+- at: 2026-12-15 16:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

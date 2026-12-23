@@ -3,7 +3,9 @@
 import argparse
 import asyncio
 import json
+import os
 import sys
+from pathlib import Path
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
@@ -45,13 +47,29 @@ async def call_tool(url, tool, args):
             return {"ok": True, "result_text": text, "tool": tool, "args": args}
 
 
+def _default_url() -> str | None:
+    env = os.environ.get("HA_MCP_MN_DEV_URL")
+    if env:
+        return env
+    secrets_env = Path.home() / ".config" / "secrets" / "ha-mcp-urls.env"
+    if secrets_env.is_file():
+        for line in secrets_env.read_text().splitlines():
+            if line.startswith("HA_MCP_MN_DEV_URL="):
+                return line.split("=", 1)[1].strip()
+    return None
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Call an ha_mcp_tools tool on tony-dell")
-    parser.add_argument("--url", default="http://127.0.0.1:9585/private_B3WMIAChoseTpDS7fwgwRw",
-                        help="HA-MCP endpoint URL")
+    parser = argparse.ArgumentParser(description="Call an ha_mcp_tools tool on a HA-MCP endpoint")
+    parser.add_argument("--url", default=_default_url(),
+                        help="HA-MCP endpoint URL (default: $HA_MCP_MN_DEV_URL or ~/.config/secrets/ha-mcp-urls.env)")
     parser.add_argument("--tool", required=True, help="HA-MCP tool name, e.g. ha_reload_core")
     parser.add_argument("--arg", action="append", default=[], help="key=value argument; repeatable")
     args = parser.parse_args()
+
+    if not args.url:
+        print("No --url and no HA_MCP_MN_DEV_URL / ~/.config/secrets/ha-mcp-urls.env", file=sys.stderr)
+        sys.exit(2)
 
     arguments = {}
     for a in args.arg:

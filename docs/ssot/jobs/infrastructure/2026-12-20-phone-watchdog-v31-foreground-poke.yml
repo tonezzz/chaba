@@ -1,0 +1,72 @@
+id: 2026-12-20-phone-watchdog-v31-foreground-poke
+title: chaba-phone reachability — watchdog v3.1 (pokes foreground TermuxActivity; KEYCODE_WAKEUP alone does not prevent CachedFreezer)
+date: 2026-12-20
+card: phone-node-chaba
+dispatch: 20261220-094608-honor-naa-lx2-android-15-tailn
+parent_card: phone-node-chaba (OPS-2605)
+status: deployed + verified live on idc03; repo copy committed on dispatch branch
+
+context: |
+  Card re-queued after Tony answered the CachedFreezerManager request
+  (2026-12-20 08:37): "I will set App-launch manual for Termux on the
+  phone". Overnight watchdog log showed the v3 daemon was NOT actually
+  keeping the phone reachable: `ssh=fail` continuously 07:21→09:44 with
+  pokes on cadence, flapping ok->fail ~68s after every recovery
+  (09:43:21 recover -> 09:44:29 fail). Spec item under work: "node stays
+  reachable as Chaba node (implicit ongoing goal)".
+
+findings: |
+  - KEYCODE_WAKEUP pokes hold mWakefulness=Awake but do NOT prevent
+    CachedFreezerManager from freezing the com.termux UID cgroup — the
+    freezer keys on cached app state, and a backgrounded Termux re-freezes
+    even while the display is poke-held awake. Verified:
+    /sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze = 1 while pokes ran.
+  - Foregrounding the app is the unfreeze/thaw trigger:
+    `adb shell 'input keyevent KEYCODE_WAKEUP; am start -n
+    com.termux/.app.TermuxActivity'` (equivalently
+    `monkey -p com.termux -c android.intent.category.LAUNCHER 1`) moved
+    cgroup.freeze 1->0 in ~3s; mFocusedApp=TermuxActivity; stayed 0 for
+    5+min under poke-held Awake+locked (checked ~09:52 +07).
+  - adb shell (uid 2000) is never in the frozen cgroup — all of this is
+    doable while Termux is fully frozen; sshd/phoneapp stay blackholed
+    until thaw.
+  - Tony's "App-launch -> Manage manually" (HwStartupManager) is a
+    DIFFERENT Honor subsystem from CachedFreezerManager (PowerGenius) —
+    not verified to exempt the UID cgroup. Treat foreground-pokes as the
+    load-bearing mitigation; the watchdog 30-min immunity test still
+    auto-detects if freezes stop for any reason.
+
+changes: |
+  - scripts/host/idc03/phone-watchdog.sh — v3.1: poke_daemon loop and
+    poke() now run `input keyevent KEYCODE_WAKEUP; am start -n
+    com.termux/.app.TermuxActivity` in the SAME adb shell call (one spawn,
+    ~free). Header documents v3.1 rationale; startup log line bumped.
+  - idc03 live: ~/.local/bin/phone-watchdog.sh replaced (scp),
+    `systemctl --user restart phone-watchdog.service` 2026-12-20 09:50:58
+    +07; log shows `v3.1 daemon start`.
+  - docs/kb/android-honor-freezer-recovery.md — new "v3.1" section:
+    poke-insufficiency evidence, foreground-thaw recipe, cgroup.freeze
+    check one-liner, App-launch-vs-CachedFreezer distinction.
+  - docs/ssot/apps/ssot.apps.android-node.yml — watchdog bullet updated.
+
+verification: |
+  - `systemctl --user is-active phone-watchdog.service` = active;
+    log `v3.1 daemon start (tick=6s poke_sleep=5s ...)` 09:50:58.
+  - Phone reachable at deploy+5min: ssh :8022 OK via idc03,
+    :8000/status.json 200, :8000/kanban 200; watchdog heartbeat
+    mode=guard locked=yes ssh=ok ep=100.92.65.6:5555.
+  - Pre-deploy thaw verified live: frozen -> `am start` -> freeze=0 in
+    ~3s, sustained 5min+, all 6 Termux services running under svc.sh.
+  - Poke gating unchanged: foregrounding only happens while locked or
+    ssh-failing, so no focus-stealing during active phone use.
+
+remaining: |
+  - Long-horizon proof is the watchdog log itself: expect sustained
+    ssh=ok heartbeats (no more ok->fail flapping) over the next hours;
+    each 30-min immunity test still pauses pokes 120s and will abort back
+    to guard if the phone freezes — watch for "immunity test aborted"
+    lines stopping once v3.1 holds.
+  - Tony's manual App-launch setting may still land; if it does, the
+    immunity test flips to probe mode automatically (zero pokes).
+  - If battery becomes a concern: PHONE_WATCHDOG_POKE_SLEEP env can rise
+    toward 8-9s (margin under the 10s keyguard override shrinks).

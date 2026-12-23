@@ -1,0 +1,77 @@
+title: report-distill host move con01 -> idc03 + HTTP retry
+subtitle: co-locate the nightly L1->L2 digest job with the MDDB leader it scans
+icon: repeat
+job: report-distill
+card: ops-report-distill-flaky-mdbl-timeouts
+date: 2026-12-20
+host: dispatch worktree on con01 — install lands via jobs-units-converge on idc03/con01
+type: fix
+result: implemented in repo — ssot.jobs.yml host flip + rendered units + script retry; live install pending merge
+
+root_cause:
+  symptom: >-
+    report-distill.service on con01 failed ~50% of runs 2026-12-14..12-20
+    (rc=2 on 12-14/17/18/20, 30m timeout on 12-16; green 12-13/15/19).
+    Journal showed 'cannot scan ada-cms-pages: timed out',
+    'automation registry unreachable', 'registry write-back failed
+    (timed out)'.
+  mechanism: >-
+    con01 -> idc03 MDDB (:11023 memory / :11027 CMS) over the tailnet:
+    /v1/health answered in 0.4s but full-collection searches and
+    registry writes exceeded the script's per-call HTTP timeouts
+    (_post default 60s, writes 120s). Each failed run left ALL
+    ~30 <domain>-digest pages stale at once, so cms-auto-health filed
+    one kanban card per page (~30 review cards per incident, e.g. the
+    2026-12-20 batch — those cards are symptoms of this one bug).
+  why_con01: >-
+    host was set to con01 for batch-shed when registered 2026-10-06,
+    but this job is latency-sensitive to the MDDB leader, not
+    batch-insensitive.
+
+change:
+  manifest: >-
+    docs/ssot/infrastructure/ssot.jobs.yml — report-distill host:
+    con01 -> idc03, 04:00 slot + 30m timeout unchanged, note records
+    the move and the con01 unit retirement requirement.
+  units: >-
+    systemd/generated/idc03/report-distill.{service,timer} rendered
+    (job-emit --host idc03); stale
+    systemd/generated/con01/report-distill.{service,timer} removed.
+    docs/ssot/generated/jobs.{con01,idc03}.yml regenerated via
+    render-jobs-catalog.py.
+  script: >-
+    scripts/ada/report-distill.py — _post() gained retry-with-backoff
+    (HTTP_RETRIES=3, linear 5s backoff). All endpoints used
+    (search/get/add-by-key) are upserts so retry is safe. Belt-and-
+    suspenders: co-location removes the WAN hop; retry absorbs
+    residual MDDB slowness.
+
+verification:
+  compile: python3 -m py_compile scripts/ada/report-distill.py — OK
+  render: >-
+    python3 scripts/render-jobs.py + render-jobs-catalog.py clean;
+    generated idc03 unit carries job-emit --host idc03; con01 pair
+    deleted (render does not prune orphans).
+  dry_run: >-
+    python3 scripts/ada/report-distill.py --dry-run executed on con01
+    against live MDDB — see card comms / outcome doc for result.
+  precondition_check: >-
+    ada-report-fail@.service template already in use by idc03 jobs
+    (kanban-sync, tool-surfaces-drift-check) — OnFailure wiring has a
+    receiver on the new host. idc03 exec checkout ~/CascadeProjects/chaba
+    is synced by chaba-repo-sync.timer (15-min cadence) so the script
+    update lands automatically after merge.
+
+rollout_notes:
+  - >-
+    After merge: ansible jobs-units-converge installs the idc03 timer;
+    con01's report-distill.timer must be disabled and its unit files
+    removed (converge should handle declared-vs-installed drift, but
+    verify `systemctl --user list-timers report-distill` on both hosts).
+  - >-
+    DONE-WHEN from the card: 7 consecutive daily rc=0 (or 3 consecutive
+    green after the move), cms-auto-*-digest card filing rate drops to
+    zero, note in ssot.jobs.yml updated (done here).
+  - >-
+    The ~30 cms-auto-*-digest review cards filed 2026-12-20 are
+    symptoms — close as duplicates once the rerun lands fresh pages.

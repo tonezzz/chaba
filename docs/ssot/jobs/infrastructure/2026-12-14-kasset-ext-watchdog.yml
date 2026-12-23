@@ -1,0 +1,62 @@
+id: 2026-12-14-kasset-ext-watchdog
+title: kasset-ext-watchdog — idc03-side dead-man for the KAsset/My-* page pipeline
+date: 2026-12-14
+card: kasset-timer-watchdog
+runner: idc03 devin-dispatch worktree (dispatch-wt-20261214-201654-gold-pipeline-has-gold-ext-wat)
+
+symptom: >
+  Gold pipeline already had gold_ext_watchdog/gold_report_watchdog
+  (live/ scripts checking ~/gold-eval state freshness, alerting via
+  ada-tg-relay :8911). The KAsset side had none: if tony-dell dies or
+  the kasset/portfolio timers stall, kasset_summary.json ->
+  Education:My-Funds-Portfolio and Education:My-Portfolio go silently
+  stale — no alert, pages just serve old recon data.
+
+decision: >
+  Sibling script, not an extension of gold_ext_watchdog.py. The gold
+  watchdog is gated on the YLG trading window (Mon 06:00-Sat 05:00 ICT);
+  the kasset/portfolio jobs run 24/7, so folding them in would either
+  blind the checks on weekends or force a window-bypass inside a
+  window-scoped script. New job kasset-ext-watchdog on idc03 every 30m,
+  same SSH+state-file pattern and same alert door (ada-tg-relay :8911,
+  once per incident-set, re-arms on recovery).
+
+what_it_checks: >
+  One ssh round-trip to tony-dell stats/cats the producer signals:
+  FAST 100min — bank-harvest/kasset_summary.json mtime (kasset-recon.py
+  rewrites every kasset-my-page run), my_funds.log / my_portfolio.log /
+  gold-eval/ylg_email_sync.log mtimes; DAILY 26h — cash_summary.json +
+  cash_positions.log (portfolio-cash-harvest 06:45); WEEKLY 8d — newest
+  ~/bank-harvest/kasset-search/kasset_*.json (kasset-trade-harvest
+  Sun 05:30 --search refreshes the Graph caches every run even with no
+  new mail); STATE 120h — my_funds_state.json / my_portfolio_state.json
+  .at (sha1-gated, only advances after a successful board-api /lesson
+  post — the consumer-facing proof, vs log mtime which only proves the
+  timer fired); plus the gold-eval window set (gold_tg_report_state/
+  watch_state/my_gold_state, 75min, YLG window + Mon<09:00 grace) as
+  mutual dead-man coverage.
+
+gotchas: >
+  my_funds_state.json / my_portfolio_state.json are NOT heartbeats —
+  they are written only when rendered content changes AND the post
+  succeeds, so freshness thresholds on them must be days, not minutes.
+  kasset_trades.jsonl is merge-gated (empty-candidate runs abort
+  rather than overwrite) so its mtime can legitimately stay old for
+  weeks — the kasset-search/ cache files are the real weekly signal.
+  kasset-harvest.log is contaminated: kasset-nav-harvest (daily)
+  appends to the same file, so it cannot mark the weekly trade harvest.
+
+actions:
+  - "experiments/kasset-fund-recon/live/kasset_ext_watchdog.py — new stdlib-only watchdog (ssh stat/cat + ada-tg-relay DM)"
+  - "ssot.jobs.yml: +kasset-ext-watchdog (host idc03, every 30m, emit_run)"
+  - "render-jobs.py --host idc03 + render-jobs-catalog.py — committed systemd/generated/idc03/kasset-ext-watchdog.{service,timer} + regenerated jobs catalogs (incl. pre-existing tony_dell catalog drift)"
+
+verification:
+  - "python3 -m py_compile clean; render-jobs.py --check: OK 498 jobs, 8 hosts"
+  - "live dry run from dispatch host: ssh tony-dell reachable, all 13 signals fresh -> 'ICT ok gold=active', rc=0, no alert sent"
+  - "install pending merge: render-jobs.py --host idc03 --ids kasset-ext-watchdog --install (or jobs-units-converge) after repo-sync; card done-when should carry service_active:kasset-ext-watchdog.timer@idc03"
+
+residual: >
+  Timer not yet installed on idc03 (dispatch cannot deploy). Until the
+  unit is active the watchdog is committed-but-silent — same gap every
+  jobs-as-code card has between merge and converge.

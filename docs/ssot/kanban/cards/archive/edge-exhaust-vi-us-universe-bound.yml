@@ -1,0 +1,140 @@
+id: edge-exhaust-vi-us-universe-bound
+title: 'Edge-exhaustion: VI-US survivorship-bias bound (wider-universe rescore) + score decay audit'
+column: done
+updated: 2026-12-23 04:24
+brief: US sleeve scored ~zero edge in vi-backtest and the live shadow book is day-1, but its universe is a fixed
+  ~89-name large-cap list - delisted losers absent. Bound the bias cheaply by rescoring on progressively wider current
+  universes; true PIT US membership needs paid data (document as residual).
+priority: medium
+program: edge-exhaust-program
+tags:
+- vi
+- us
+- research
+- backtest
+- survivorship
+spec: 'Repo: chaba, scripts/vi-us-*.py. CONTEXT: vi-backtest.py docstring - US sleeve showed no edge; universe =
+  ~89-name US large-cap list, survivorship-biased. vi-us-score.py scores EDGAR fundamentals + sector overrides (16/85
+  names degenerate-flagged as of 2026-10-14). TASKS: (1) Widen the universe in tiers: current 89-name list -> add
+  S&P400 mid caps -> add S&P600 small caps (or Russell 1000/2000 current members - pick a documented source, e.g.
+  iShares holdings CSVs or Wikipedia lists, cache with fetch date). (2) Re-run vi-us-score + the book-rule analog
+  (score gate + top-quintile, quarterly, US cost ~0.10-0.15% RT) on each tier; report score distribution, gate pass
+  rates, and book-level excess vs EW tier bench. (3) Bias bound = edge(current-89) minus edge(widest-tier); if edge
+  stays ~0 across tiers the survivorship question is moot for US - say so and recommend keeping US mark-only (current
+  design) or retiring the scorer. (4) Score-degradation audit: vi-score.py absolute thresholds vs vi-backtest rank
+  semantics - quantify how often the absolute gate (>=60, 0.77 IV) disagrees with rank-top-quintile selection on
+  the same date; the two selection semantics may select different books. (5) Coordinate with AUD-2539 (EDGAR filing-date
+  audit) - do not duplicate; reference its findings if landed. Write docs/reports/edge-exhaust/vi-us-universe-bound-<date>.md
+  + .json; comment on card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  runner: con01
+  attempts: 1
+  task_id: 20261215-145218-repo-chaba-scripts-vi-us-py-co
+  result: 'exit=0 ice: No such file or directory | devin-task-20261215-145218-repo-chaba-scripts-vi-us-py-co.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261215-145218-repo-chaba-scripts-vi-us-py-co.service:
+    No such file or directory'
+  verified: true
+ref: OPS-2544
+comms:
+- at: 2026-12-15 14:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.09 > 0.7)'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:27
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.92 > 0.75)'
+- at: 2026-12-15 14:34
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-15 14:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-15 14:51
+  from: con01
+  text: claimed
+- at: 2026-12-15 14:52
+  from: chaba
+  text: started devin-task-20261215-145218-repo-chaba-scripts-vi-us-py-co on con01 (dispatch executor=devin)
+- at: 2026-12-15 14:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-audit-edge-upstreams-con01] primer injected 8 lesson(s): [jobrun;
+    [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit aler; Audit "expected-but-absent"
+    findings decay fast on live hosts — always re-verify; Scorecard reports embed full fundamentals (equity/shares/histories)
+    in run-1 and; [vi-paper-shadow-variants-cap-n-6-sector-1da1b5] done: cap6 + cap6+sector shadow; `docs/reports/`
+    IS tracked in chaba (unlike root `reports/`);'
+- at: 2026-12-15 14:55
+  from: devin
+  text: 'started: pipeline = tiered universe (wiki SP400/SP600 + $25M $vol filter) -> vi-backtest PIT obs per tier
+    -> vi-paper-replay book rule (US cost band) + vi-us-score distribution; AUD-2539 report already landed (vi-score-pit-audit-2026-12-15.md)
+    — will reference, not duplicate'
+- at: 2026-12-15 15:26
+  from: devin
+  text: 'DONE — docs/reports/edge-exhaust/vi-us-universe-bound-2026-12-15.{md,json} + evidence dir (tier lists,
+    4x PIT backtests, 8x replays, t4 EDGAR scores). HEADLINE: rank-score edge was a small-universe artifact — Q5-Q1
+    12m: t1(89) +5.0% -> t2(S&P500+) -39.8% -> t4(~S&P1500,1276 names) -26.0%, rho~-0.035. Book-rule excess is width-invariant
+    (+27.0pp t1 vs +27.2pp t4 @0.15%RT) but cyclicals/value-factor driven, non-monotone — in-sample factor timing
+    not validated edge. RECOMMENDATION: keep US mark-onl'
+- at: 2026-12-15 15:29
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261215-145218-repo-chaba-scripts-vi-us-py-co.service:
+    Failed to ope'
+- at: 2026-12-15 15:29
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 15:29
+  from: chaba
+  text: pushed dispatch/20261215-145218-repo-chaba-scripts-vi-us-py-co to origin
+- at: 2026-12-15 15:29
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 120.6s)
+- at: 2026-12-15 15:29
+  from: chaba
+  text: auto-merged c7a2417d (dispatch/20261215-145218-repo-chaba-scripts-vi-us-py-co) → origin/master
+- at: 2026-12-15 15:29
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-145218-repo-chaba-scripts-vi-us-py-co,
+    branch dispatch/20261215-145218-repo-chaba-scripts-vi-us-py-co'
+- at: 2026-12-15 15:33
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 14:51
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 15:33
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,339 @@
+{
+  "schema_version": "trading-strategy-oracle-replay/v1",
+  "generated_at": "2026-12-14T12:38:56+00:00",
+  "method": {
+    "pure_hindsight_oracle": "best positive long entry/exit inside each closed signal window; flat is allowed when no positive pair exists",
+    "constrained_oracle": "same search restricted to entries in the first edge slice and exits in the last edge slice of the window",
+    "mai": "canonical round-trip replay over ledger px series; actual and oracle returns are net of the same 0.15%-per-side cost model",
+    "baskets": "canonical closed economic-position replay over chained constituent close_oracle paths when basket-position artifacts exist; positions remain open across rebalances while the ticker stays selected. Carried-forward marks (is_ffilled days) are excluded from Oracle entry/exit candidacy \u2014 they are untradable stale prices used only for path continuity. Actual and oracle returns are net of the same simple 0.15%-per-side timing-cost model. Portfolio-equity windows remain only a fallback diagnostic."
+  },
+  "summaries": {
+    "mai-dual-momentum": {
+      "episodes": 54,
+      "actual_return_pct": {
+        "mean": 1.55,
+        "median": -0.1,
+        "p25": -0.72,
+        "p75": 0.19
+      },
+      "mfe_pct": {
+        "mean": 3.28,
+        "median": 0.25,
+        "p25": 0.0,
+        "p75": 0.5
+      },
+      "mae_pct": {
+        "mean": -0.33,
+        "median": 0.0,
+        "p25": -0.45,
+        "p75": 0.0
+      },
+      "hindsight_capture_pct": {
+        "mean": 81.28,
+        "median": 100.0,
+        "p25": 99.93,
+        "p75": 100.02
+      },
+      "constrained_capture_pct": {
+        "mean": 81.02,
+        "median": 100.0,
+        "p25": 99.93,
+        "p75": 100.02
+      },
+      "hindsight_regret_pp": {
+        "mean": 2.72,
+        "median": 0.0,
+        "p25": 0.0,
+        "p75": 0.0
+      },
+      "constrained_regret_pp": {
+        "mean": 1.1,
+        "median": 0.0,
+        "p25": 0.0,
+        "p75": 0.0
+      },
+      "hindsight_oracle_return_pct": {
+        "mean": 6.7,
+        "median": 0.2
+      },
+      "constrained_oracle_return_pct": {
+        "mean": 5.09,
+        "median": 0.2
+      },
+      "top_hindsight_regret": [
+        {
+          "episode_id": "mai-r032",
+          "start_date": "2020-08-06",
+          "end_date": "2022-06-20",
+          "ticker": null,
+          "universe": null,
+          "actual_return_pct": 93.0939,
+          "oracle_return_pct": 129.1291,
+          "regret_pp": 36.0352
+        },
+        {
+          "episode_id": "mai-r007",
+          "start_date": "2016-10-14",
+          "end_date": "2017-03-13",
+          "ticker": null,
+          "universe": null,
+          "actual_return_pct": 6.5135,
+          "oracle_return_pct": 20.5223,
+          "regret_pp": 14.0088
+        },
+        {
+          "episode_id": "mai-r004",
+          "start_date": "2016-07-05",
+          "end_date": "2016-09-09",
+          "ticker": null,
+          "universe": null,
+          "actual_return_pct": -0.4217,
+          "oracle_return_pct": 11.1959,
+          "regret_pp": 11.6176
+        },
+        {
+          "episode_id": "mai-r006",
+          "start_date": "2016-09-14",
+          "end_date": "2016-10-11",
+          "ticker": null,
+          "universe": null,
+          "actual_return_pct": -1.7991,
+          "oracle_return_pct": 5.0121,
+          "regret_pp": 6.8112
+        },
+        {
+          "episode_id": "mai-r008",
+          "start_date": "2017-03-16",
+          "end_date": "2017-04-19",
+          "ticker": null,
+          "universe": null,
+          "actual_return_pct": -0.7537,
+          "oracle_return_pct": 1.4753,
+          "regret_pp": 2.229
+        }
+      ]
+    },
+    "neglect-liquidity": {
+      "episodes": 58,
+      "actual_return_pct": {
+        "mean": 364.9,
+        "median": 9.73,
+        "p25": -5.82,
+        "p75": 43.6
+      },
+      "mfe_pct": {
+        "mean": 686.0,
+        "median": 23.24,
+        "p25": 11.42,
+        "p75": 70.21
+      },
+      "mae_pct": {
+        "mean": -22.87,
+        "median": -11.02,
+        "p25": -37.25,
+        "p75": -4.02
+      },
+      "hindsight_capture_pct": {
+        "mean": 4.93,
+        "median": 23.23,
+        "p25": -2.99,
+        "p75": 64.33
+      },
+      "constrained_capture_pct": {
+        "mean": 65.44,
+        "median": 85.03,
+        "p25": 66.95,
+        "p75": 94.42
+      },
+      "hindsight_regret_pp": {
+        "mean": 1577.28,
+        "median": 33.13,
+        "p25": 14.26,
+        "p75": 93.97
+      },
+      "constrained_regret_pp": {
+        "mean": 85.58,
+        "median": 3.88,
+        "p25": 2.15,
+        "p75": 7.76
+      },
+      "hindsight_oracle_return_pct": {
+        "mean": 1942.17,
+        "median": 58.5
+      },
+      "constrained_oracle_return_pct": {
+        "mean": 586.61,
+        "median": 24.04
+      },
+      "top_hindsight_regret": [
+        {
+          "episode_id": "neglect-liquidity-set100_stocks-JTS-e00030",
+          "start_date": "2016-02-29",
+          "end_date": "2022-05-31",
+          "ticker": "JTS",
+          "universe": "set100_stocks",
+          "actual_return_pct": 19158.8634,
+          "oracle_return_pct": 104229.164,
+          "regret_pp": 85070.3006
+        },
+        {
+          "episode_id": "neglect-liquidity-set100_stocks-RCL-e00050",
+          "start_date": "2016-02-29",
+          "end_date": "2021-05-31",
+          "ticker": "RCL",
+          "universe": "set100_stocks",
+          "actual_return_pct": 857.2986,
+          "oracle_return_pct": 3081.6102,
+          "regret_pp": 2224.3116
+        },
+        {
+          "episode_id": "neglect-liquidity-set100_stocks-BA-e00005",
+          "start_date": "2018-04-30",
+          "end_date": "2023-10-31",
+          "ticker": "BA",
+          "universe": "set100_stocks",
+          "actual_return_pct": -10.7945,
+          "oracle_return_pct": 379.115,
+          "regret_pp": 389.9095
+        },
+        {
+          "episode_id": "neglect-liquidity-set100_stocks-THCOM-e00060",
+          "start_date": "2018-05-31",
+          "end_date": "2021-03-31",
+          "ticker": "THCOM",
+          "universe": "set100_stocks",
+          "actual_return_pct": 3.9655,
+          "oracle_return_pct": 380.3738,
+          "regret_pp": 376.4083
+        },
+        {
+          "episode_id": "neglect-liquidity-set100_stocks-ICHI-e00027",
+          "start_date": "2017-01-31",
+          "end_date": "2020-11-30",
+          "ticker": "ICHI",
+          "universe": "set100_stocks",
+          "actual_return_pct": -2.9703,
+          "oracle_return_pct": 320.5043,
+          "regret_pp": 323.4746
+        }
+      ],
+      "primary_universe": "set100_stocks",
+      "sensitivities": {
+        "set50_stocks": {
+          "episodes": 49,
+          "actual_return_pct": {
+            "mean": 36.5,
+            "median": 7.88,
+            "p25": -5.81,
+            "p75": 39.09
+          },
+          "mfe_pct": {
+            "mean": 69.96,
+            "median": 26.32,
+            "p25": 6.03,
+            "p75": 59.49
+          },
+          "mae_pct": {
+            "mean": -20.32,
+            "median": -12.59,
+            "p25": -30.23,
+            "p75": -4.5
+          },
+          "hindsight_capture_pct": {
+            "mean": -4.99,
+            "median": 16.93,
+            "p25": -30.03,
+            "p75": 63.35
+          },
+          "constrained_capture_pct": {
+            "mean": -11.91,
+            "median": 86.79,
+            "p25": 63.31,
+            "p75": 95.72
+          },
+          "hindsight_regret_pp": {
+            "mean": 100.45,
+            "median": 29.75,
+            "p25": 12.43,
+            "p75": 69.6
+          },
+          "constrained_regret_pp": {
+            "mean": 6.39,
+            "median": 4.88,
+            "p25": 2.12,
+            "p75": 8.3
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 136.95,
+            "median": 40.92
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 61.89,
+            "median": 35.48
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "neglect-liquidity-set50_stocks-DELTA-e00020",
+              "start_date": "2016-11-30",
+              "end_date": "2021-03-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 281.6906,
+              "oracle_return_pct": 2385.8589,
+              "regret_pp": 2104.1683
+            },
+            {
+              "episode_id": "neglect-liquidity-set50_stocks-CCET-e00018",
+              "start_date": "2016-02-29",
+              "end_date": "2025-02-28",
+              "ticker": "CCET",
+              "universe": "set50_stocks",
+              "actual_return_pct": 83.4108,
+              "oracle_return_pct": 696.1138,
+              "regret_pp": 612.703
+            },
+            {
+              "episode_id": "neglect-liquidity-set50_stocks-VGI-e00053",
+              "start_date": "2016-02-29",
+              "end_date": "2025-01-31",
+              "ticker": "VGI",
+              "universe": "set50_stocks",
+              "actual_return_pct": -30.1639,
+              "oracle_return_pct": 183.2753,
+              "regret_pp": 213.4392
+            },
+            {
+              "episode_id": "neglect-liquidity-set50_stocks-BCP-e00007",
+              "start_date": "2018-04-30",
+              "end_date": "2024-01-31",
+              "ticker": "BCP",
+              "universe": "set50_stocks",
+              "actual_return_pct": 15.5148,
+              "oracle_return_pct": 228.6415,
+              "regret_pp": 213.1267
+            },
+            {
+              "episode_id": "neglect-liquidity-set50_stocks-TCAP-e00043",
+              "start_date": "2017-10-31",
+              "end_date": "2026-11-30",
+              "ticker": "TCAP",
+              "universe": "set50_stocks",
+              "actual_return_pct": 43.4044,
+              "oracle_return_pct": 229.5647,
+              "regret_pp": 186.1603
+            }
+          ]
+        }
+      }
+    },
+    "liquidity-gated-momentum": {
+      "episodes": 0,
+      "primary_universe": "set100_stocks",
+      "sensitivities": {
+        "set50_stocks": {
+          "episodes": 0
+        }
+      }
+    }
+  }
+}

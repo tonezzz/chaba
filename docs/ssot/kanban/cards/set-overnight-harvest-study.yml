@@ -1,0 +1,73 @@
+id: set-overnight-harvest-study
+title: 'SET overnight-return anomaly: verify + cost-adjusted harvest study'
+column: done
+updated: 2026-12-22 07:23
+tags:
+- set
+- trading-strategy
+- research
+- anomaly
+spec: 'Follow-on to signal-horizon-screen wave 2 (2026-12-14). Finding: every SET-family index earns essentially
+  ALL its return overnight (prev close -> today open): SET +10.0bp/day hit 0.65, SET50 +8.8bp, SET100 +8.0bp, MAI
+  +16.1bp hit 0.73, SETHD +5.2bp — stable across all three decades 2000-2026 on 5 indexes, cross-checked on 2yr
+  of 1h bars. Intraday session is reliably negative (-4 to -14bp/day). Report: docs/reports/2026-12-14-set-overnight-intraday-decomposition.md.
+  Lesson: Education:SET-Overnight-Intraday-Anomaly (lesson-f11c05565545).
+
+
+  Study questions:
+
+  1. VERIFY the open-print convention — cross-check daily ''open'' values against SET''s official opening auction
+  prints (or an independent source) before any trading conclusion.
+
+  2. COST-ADJUSTED harvestability: overnight-only capture = buy-at-close/sell-at-open daily. Gross ~+10bp/day vs
+  ~10-25bp round-trip (ETF/futures/odd-lot). Evaluate vehicles: SET50 index futures basis, TDEX ETF spread, selective-entry
+  conditioning (only enter overnight when trend+regime agree) vs daily mechanical.
+
+  3. Does overnight-only conditioning improve existing trend signals? E.g., enter at close only on signal-true days
+  — test on the daily grid machinery (signal_screen.py).
+
+  4. Intraday-negative implication: document whether any current strategy/job holds SET exposure intraday in a way
+  that fights the tape.
+
+
+  Done when: verification note + net-of-cost verdict per vehicle + recommendation (harvest / monitor-only / kill).'
+action:
+  type: manual
+  status: done
+ref: OPS-2442
+comms:
+- at: 2026-12-14 19:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:47
+  from: devin
+  text: 'OPS-2442 study COMPLETE — verdict: MONITOR-ONLY, do not harvest.
+
+
+    Cost-adjusted overnight-capture backtest (buy close→sell open daily, net of round-trip): negative at every realistic
+    cost on every index. SET50: +8.8bp/d gross → −14%/yr CAGR @15bp; since-2024 @15bp = −52% cumulative. Even @5bp
+    (unrealistically cheap) it underperforms buy-and-hold with −33~37% maxDD.
+
+
+    DECAY VERIFIED on tradable instrument: TDEX.BK flipped in 2026 — overnight −1.3bp/d, intraday +9.0bp/d (was
+    +9.5/−11.8 at end-2024)'
+- at: 2026-12-14 19:47
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4c6f10b) [2026-12-14T12:52]
+    — maps to OPS-2442'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (9a4c2d4) [2026-12-14T12:51]
+    — maps to OPS-2442'
+- at: 2026-12-22 07:23
+  from: devin
+  text: 'verified closeout sweep: docs/reports/2026-12-14-set-overnight-intraday-decomposition.md now carries the
+    OPS-2442 harvestability verdict — MONITOR-ONLY, negative after realistic costs, with TDEX decay verified. Closing
+    as research complete.'
+- at: 2026-12-22 07:23
+  from: devin
+  text: closed by devin
+review_kind: verify

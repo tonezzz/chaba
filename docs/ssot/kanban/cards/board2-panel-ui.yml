@@ -1,0 +1,176 @@
+id: board2-panel-ui
+title: 'Board2 webui: adopt panel-UI layout (side panel detail, dockable bands)'
+column: done
+updated: 2026-12-19 15:34
+brief: 'Rework stacks/web/public/apps/board2/index.html from stacked full-width bands + centered modal into a panel-based
+  UI: card detail becomes a resizable right-side panel (board stays visible), Needs-Tony and Cycle-control become
+  collapsible dock panels, ticker becomes a collapsible bottom drawer.'
+priority: medium
+program: chaba-ci
+tags:
+- webui
+- board2
+spec: 'Source: Tony chat 2026-12-19 — "suggest how we improve our webui using panel ui" → approved carding.
+
+
+  File: stacks/web/public/apps/board2/index.html (single-file vanilla JS + Tailwind CDN; no build step; served as
+  /apps/board2/).
+
+
+  Current layout (all stacked, vertical space consumed):
+
+  - nav bar → #needs-you band → #control (cycle pane, red) → #board columns → #overlay centered modal → #ticker
+  fixed bottom 26px.
+
+
+  Panel-UI target, in recommended order:
+
+
+  1. Side panel for card detail (biggest win): replace #overlay modal with right-docked resizable panel. Board stays
+  visible; keep #card= hash deep-link, Esc + backdrop close, scroll/comment preservation across 10s poll re-renders
+  (renderModal already preserves .mv/.cm state — port to panel).
+
+  2. Dockable inspector: #needs-you and #control become collapsible dock panels (right rail / bottom drawer) instead
+  of stacked full-width bands. Reuse existing collapse persistence pattern (b2-ny-collapsed, b2-cp-open → add b2-panel-*
+  keys).
+
+  3. Resizable split: drag-divider between board and side panel; persist width in localStorage like b2-density/b2-cols.
+  @media (max-width:860px) fallback to full-width overlay (existing modal CSS is the fallback).
+
+  4. Panel chrome consistency: every panel gets col-head-style header (title + count + ▾/▸ caret); reuse .col/.col-head/.collapsed
+  patterns — no new UI language.
+
+  5. Ticker → collapsible bottom drawer tab.
+
+  6. Keyboard nav: j/k between cards, Enter opens panel, Esc closes.
+
+
+  Constraints:
+
+  - Vanilla JS only, no framework; match existing style (delegated document click listener survives innerHTML re-renders
+  — keep that pattern, do NOT reintroduce per-element onclick).
+
+  - board-api endpoints unchanged (/action, /respond, /comment, /cards GET).
+
+  - Verify on mn-ha-dev before promoting (AGENTS.md); dashboard config = live websocket mutation + sync-ssot-from-live.sh
+  after any live change.
+
+
+  Done when: card detail opens as side panel on desktop, bands dock/collapse, widths persist across reload, mobile
+  fallback intact, board functions (drag-move, needs-you answers, cycle control) verified on mn-ha-dev.'
+ref: KNB-1738
+comms:
+- at: 2026-12-19 09:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 13:49
+  from: chaba
+  text: classified as devin (fallback conf 0.46)
+- at: 2026-12-19 13:49
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.64 > 0.7)'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.30 > 1.5)'
+- at: 2026-12-19 14:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:40
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 15:17
+  from: mn01
+  text: claimed
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: started devin-task-20261219-151753-source-tony-chat-2026-12-19-su on mn01 (dispatch)
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): 12 tests/board failures on this host are environmental, not code: missing
+    genera; tests/board/test_control_pane_projection.py fails in fresh worktrees because sta; Live-verify "already
+    done" cards before re-building: this card''s comms claimed B; `git commit -- <pathspec>` is the right scope
+    primitive: it commits only the nam; board-api ACTION_KEYS is the author-writable whitelist: fields not in it
+    (like t; board-api comms/requests persist across runner churn — re-ver'
+- at: 2026-12-19 15:23
+  from: devin
+  text: dispatch started — target is the PAGE template in scripts/render-board2.py (index.html is gitignored/generated;
+    verified worktree render == live idc02 page byte-for-byte). Implementing right-rail dock panels + resizable
+    split + ticker drawer + j/k nav.
+- at: 2026-12-19 15:27
+  from: devin
+  text: 'DONE (pending merge): board2 panel-UI landed in scripts/render-board2.py PAGE template (index.html is generated/gitignored
+    — verified worktree render == live before editing). Right rail holds 3 collapsible .dock panels reusing col-head
+    chrome: card detail (renderPanel, was modal), Needs Tony, cycle control. Resizable #rail-split persists b2-rail-w
+    (260-720, dblclick reset); collapse state b2-panel-collapsed; ticker is now a collapsible bottom drawer (b2-ticker);
+    j/k+Enter/Esc keyboard nav; <=860'
+- at: 2026-12-19 15:32
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261219-151753-source-tony-chat-2026-12-19-su/transcript.json
+    | devin-task-20261219-151'
+- at: 2026-12-19 15:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 15:32
+  from: chaba
+  text: pushed dispatch/20261219-151753-source-tony-chat-2026-12-19-su to origin
+- at: 2026-12-19 15:32
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 15:32
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 15:32
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 15:32
+  from: chaba
+  text: auto-merged e8aa2403 (dispatch/20261219-151753-source-tony-chat-2026-12-19-su) → origin/master
+- at: 2026-12-19 15:32
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-151753-source-tony-chat-2026-12-19-su,
+    branch dispatch/20261219-151753-source-tony-chat-2026-12-19-su'
+- at: 2026-12-19 15:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797662975
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-151753-source-tony-chat-2026-12-19-su
+  result: 'exit=0 are/devin-dispatch/tasks/20261219-151753-source-tony-chat-2026-12-19-su/transcript.json | devin-task-20261219-151753-source-tony-chat-2026-12-19-su.service:
+    Consumed 2min 26.413s CPU time over 9min 59.738s wall clock time, 1.7G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-19 15:17
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 15:34
+  note: verified — evidence checks green, closing itself

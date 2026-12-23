@@ -1,0 +1,84 @@
+title: God candidate — PIT-native liquidity premium (all listed SET names)
+subtitle: Card god-pit-native-liquidity-premium — raw headline was corporate-action artifact; scrubbed edge fails liquidity floors; recommend reject
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  card: god-pit-native-liquidity-premium
+  summary: |
+    New God candidate per Tony directive 2026-12-14 ("card them all,
+    compute is cheap, elimination is quick"). Honest resurrection of
+    the retired Neglect/Liquidity idea: universe = ALL ~290 names in
+    data/set_pit_stocks minus index tickers, gated only by 45-day
+    liveness — NO members_on() dimension, so current-constituent
+    lookahead is impossible by construction. Same contract as
+    score_wave1_pit.py (bottom-turnover decile/quintile/bottom10,
+    month-end rebalance, EW, drift, 0.15% x turnover). Window
+    2016-01-04 -> 2026-12-14. Compute on tony-dell (gitignored data),
+    artifacts pulled into the dispatch worktree.
+
+    RAW: decile +756.7% vs EW bench +83.5% (Sharpe 1.12); quintile
+    +307.6%; bottom10 +259.1%. Universe median stock -91.4%.
+
+    CONTAMINATION FOUND: set_pit_stocks prices are unadjusted for
+    corporate actions — verified impossible >30%-band overnight jumps
+    while held: U 0.04->3.12 (+7700%, 2018-11-05, floor5m -> single-day
+    eq +453%), TRC 9.9x (2024-11-07, floor1m -> +46.6% day), INOX 9.5x
+    (2026-05-13, quintile -> +18.1% day). The floor5m +640% headline is
+    ~entirely the U artifact; the EW bench itself was inflated
+    (+83.5% raw).
+
+    SCRUBBED (scrub_god_pit_liq.py: zero |daily ret|>0.35 on both legs,
+    597 cell-days): decile +75.8% vs EW bench +2.4% (Sharpe 0.40,
+    maxDD -55.2%); quintile +52.2%; bottom10 +89.2%. Subperiods: beats
+    bench 2016-18/2019-21/2022-24, loses 2025-end (-35.1% vs -9.8%).
+
+    VERDICT — recommend REJECT: edge lives entirely in sub-1M-THB/day
+    names (median pick ~0.3M THB/day); at 1M floor ~flat (+5.8%), at
+    >=5M floors negative (-39% to -55%). Not executable at any real
+    size; recent subperiod negative; residual data-quality ceiling
+    (unadjusted corporate actions, turnover score on raw
+    close*volume). Revisit only if a corporate-action-adjusted price
+    panel lands.
+
+  artifacts: |
+    - docs/reports/2026-12-15-god-pit-liquidity-premium.md — report
+    - docs/reports/god-pit-liquidity-premium-2026-12-15/ — raw run:
+      pit-scorecard.json, 7 variant ledgers, bench curves,
+      pit-oracle-replay.json + pit-oracle-episodes.csv (basket-Oracle
+      capture; raw/un-scrubbed — flagged in report), position
+      lots/paths/episodes
+    - docs/reports/god-pit-liquidity-premium-2026-12-15-scrub/ —
+      corporate-action scrubbed rescore (scrub-scorecard.json + 7
+      ledgers)
+    - experiments/trading-strategy-eval/score_god_pit_liq.py — raw
+      scorer (recovered from tony-dell exec checkout; prior dispatch
+      attempt staged it but died on provider rate-limit before running)
+    - experiments/trading-strategy-eval/scrub_god_pit_liq.py — scrub
+      rescore (new this session)
+    - strategy-registry.json — god-pit-liquidity-premium entry,
+      status reject / decision recommend-reject pending Tony
+    - wiki Reports:Trading-Strategy-Evaluation-Program revid 1774 —
+      master benchmark table row + evaluation note
+
+  verification: |
+    - Scorer/ scrubber imports verified against worktree copies of
+      score_wave1.py + oracle_replay.py on tony-dell (byte-same repo
+      state as origin/master at run time).
+    - Artifact jumps verified at source: U/TRC/INOX raw CSVs show the
+      ~10x single-day moves; impossible under SET ~±30% daily band.
+    - Ledger equity jumps reconciled to held names (floor5m 2018-11-05
+      eq 1.77->9.77 with U in holdings).
+    - Wiki write verified: /wiki/page returned pageid 519 revid 1774.
+    - Registry JSON validated (json.load) after edit.
+
+  notes: |
+    Attempt 2: prior run staged score_god_pit_liq.py on tony-dell then
+    died on provider rate-limit with zero commits; this run recovered
+    the script via scp, executed it, found the corporate-action
+    contamination it could not have known about, added the scrub
+    layer, and landed all deliverables. Oracle capture is published
+    raw with an explicit contamination caveat — a scrubbed Oracle
+    pass would need position lots rebuilt on adjusted prices (left as
+    follow-up; verdict does not depend on it).

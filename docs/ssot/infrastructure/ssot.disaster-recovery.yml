@@ -185,7 +185,11 @@ sections:
           nvme0n1p3 = live root (220G); sda (internal 500G HDD) = sda1 1G
           rescue-efi ESP + sda2 79G rescue-root (minimal Ubuntu 26.04,
           kernel 7.0.0-43, ssh+restic) + sda3 386G timeshift store;
-          sdb1 (USB 1TB) = dell-backup restic repo mounted /dell-backup.
+          sdb1 (USB 1TB) = dell-backup mounted /dell-backup: restic/
+          (dell critical+home repo), restic-fleet/<host>/ (per-host fleet
+          repos), nvme-root-clone/ (weekly NVMe→sdb restore image, NOT a
+          bootable partition), models/ (model payload overflow — see item
+          below), lost+found/.
           UEFI Boot0004 'Ubuntu-Rescue' is BootOrder #2 after Ubuntu-NVMe.
         runbook: devin-kb docs/tools/dell-backup-recovery.md
 
@@ -231,6 +235,19 @@ sections:
         text: >-
           Pre-repartition June-2026 /home/tony snapshot archived to restic
           tag sda5-archive (snapshot 6b797162, 47.3GiB new / 6.7GiB stored).
+
+      - label: /dell-backup/models — model payload overflow (declared 2026-12-05)
+        text: >-
+          33G relocated off the NVMe root during the 2026-11/12
+          disk-pressure rebalance (card storage-rebalance-underused):
+          model-bench-dl/ = Qwen3-Coder-30B-A3B-Instruct-UD-Q4_K_XL.gguf +
+          dl.log for the model-bench lane (~/model-bench-dl symlinks
+          here); model-archive/ = packed/ltx-video.tar.zst + .sha256 for
+          the kk-mac video lane + an empty ollama/ dir (~/model-archive
+          symlinks here). Archive tier, single copy on the USB drive —
+          NOT covered by any restic set (payloads are re-downloadable /
+          re-packable). Verified live 2026-12-05 (du -d1, mtimes
+          Oct 21–Nov 23); not mystery residue.
 
   - title: Documentation References
     icon: 📚

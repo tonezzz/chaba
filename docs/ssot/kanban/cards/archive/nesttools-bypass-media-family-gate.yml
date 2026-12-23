@@ -1,0 +1,125 @@
+id: nesttools-bypass-media-family-gate
+title: 'Policy bypass: media.* family ungated on ada-dev + ada-voice (consolidated)'
+column: done
+updated: 2026-12-20 04:23
+brief: 'Consolidates 5 sibling cards (adobe_stock_qc, camera_snapshot, cctv_wall, gev_command, tv_action) — same
+  root fix: gate the whole media.* family instead of patching one tool per attempt.'
+priority: medium
+tags:
+- nesttools
+- policy-door
+spec: 'Goal: enforce NestTools policy gating for the entire media.* tool family on BOTH ada-dev and ada-voice environments,
+  in one change. Tools covered: media.adobe_stock_qc, media.camera_snapshot, media.cctv_wall, media.gev_command,
+  media.tv_action — audit for any other media.* tools exposed in the same lane and include them.
+
+
+  Host/Repo: chaba repo (dispatch worktree); policy-door registry likely under nesttools/door config — check how
+  sibling gated tools are declared (e.g. the nesttools-door-mddb-writes card family) and follow that pattern.
+
+
+  Constraints: no unapproved bypasses; do NOT introduce new zones (cctv_wall''s ''unknown zone'' error must be resolved
+  within existing zones); single PR covering all media.* tools, not per-tool patches.
+
+
+  Done-condition: PR merged; each media.* tool routes through the policy door on ada-dev AND ada-voice with evidence
+  (probe/log line per tool); the 5 superseded cards referenced in comms.'
+ref: MED-2203
+comms:
+- at: 2026-12-12 17:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:24
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-12 17:24
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:24
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.31 > 0.7)'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-12 17:27
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 17:28
+  from: chaba
+  text: started devin-task-20261212-172752-goal-enforce-nesttools-policy- on tony-macbook (dispatch)
+- at: 2026-12-12 17:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-write-door-bypass-audit] primer injected 8 lesson(s): runbook docs/kb;
+    "worktree already exists" was a hard fail with no liveness/evidence check — lane; The parity bypass cards offer
+    two reconciles — "tighten the lane gate OR relabel; A chaba-worktree dispatch CAN land the canonical writer
+    + CLI that ada-voice too; Gated dispatch cards can fire hours before their gate window — always check wall;
+    When two dispatches backfill the same registry rows under dif'
+- at: 2026-12-12 17:35
+  from: devin
+  text: 'progress: traced the gate — it lives in ada-voice tool_runner (CONTROL_TOOLS/_check_control_allowed + CAPTURE_CONFIRMED_TOOLS/_check_capture_confirmed
+    + tools.d manifest), not a chaba registry. Live before-probe on ada-voice:8002 + ada-dev:8005 confirms all 5
+    media.* tools execute ungated. Staging one ada-voice drop covering the whole family + registry/fixture updates
+    in chaba.'
+- at: 2026-12-12 17:57
+  from: devin
+  text: 'media.* family gate implemented as ONE ada-voice patch (Drop 26 staged: integrations/ada-voice/backend/media-family-gate.patch,
+    applies clean on main@95a861c). All 5 bypass tools + 2 same-lane finds (yt cast/stop, vcast_gesture) now run
+    _require_confirmation on owner/API path both lanes; read seats stay free (cctv status, traffic cams, gev list/tour,
+    yt status/transcript, adobe status/repair). cast_to_screen unchanged per SEC-1986. Verified: tool-lint clean,
+    318/318 tool_runner tests (11 new gat'
+- at: 2026-12-12 18:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-172752-goal-enforce-nesttools-policy- no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 18:02
+  from: chaba
+  text: 'merge-sweep: merged b2917c72 (dispatch/20261212-172752-goal-enforce-nesttools-policy- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-172752-goal-enforce-nesttools-policy-.md)
+    — auto-closed'
+- at: 2026-12-12 18:02
+  from: local
+  text: 'pub milestone: card verified: nesttools-bypass-media-family-gate on idc03 — merged b2917c72 (dispatch/20261212-172752-goal-enforce-nesttools-policy-
+    from tony-macbook) -> origin/master — verified — merged b2917c72 (dispatch/20261212-172752-goal-enforce-nesttools-policy-
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-99862a9a8ab47bc9]'
+- at: 2026-12-12 18:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172752-goal-enforce-nesttools-policy-,
+    branch dispatch/20261212-172752-goal-enforce-nesttools-policy- on tony-macbook'
+- at: 2026-12-12 18:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 18:04
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 18:04
+  from: chaba
+  text: pushed dispatch/20261212-172752-goal-enforce-nesttools-policy- to origin
+- at: 2026-12-12 18:04
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261212-172752-goal-enforce-nesttools-policy- - not something
+    we can merge — close will block until merged'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 18:02
+  verified: true
+claim:
+  since: 2026-12-12 17:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 18:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-172752-goal-enforce-nesttools-policy-.md

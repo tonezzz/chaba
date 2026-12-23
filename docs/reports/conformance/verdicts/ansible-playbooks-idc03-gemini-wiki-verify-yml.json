@@ -1,0 +1,24 @@
+{
+ "unit": "ansible/playbooks/idc03-gemini-wiki-verify.yml",
+ "purpose": "Read-only verification that the Gemini capabilities Education page publish path on idc03 is live: chaba-pub-outbox-drain.timer active, board-api /lesson returns the expected wiki_title with the rev-7 FN-check marker.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Fully read-only: systemctl is-active + board-api /lesson op:get POST (read through the unified mutation door, no writes); check_mode:false is correct since these are probe tasks.",
+  "Scoped to hosts: idc03 with --limit idc03 documented in usage; idc03 is the declared board-api/jobs host in ssot.jobs.yml (chaba-pub-outbox-drain entry verified present, every:5min).",
+  "Consumer-surface proof: verifies the actual lesson content a reader would see, not just service state — matches the verify-by-surface standard."
+ ],
+ "drift_or_risk": [
+  "Point-in-time verify: asserts a specific dated wiki_title (Education:Gemini-Developer-Capabilities-2026-11-26) and a fixed marker string — will permanently fail once the lesson is next revised. Acceptable as a historical verification artifact; flag if it is ever wired into a recurring gate.",
+  "Hardcodes board_api_url http://127.0.0.1:8787 — consistent with board-api running on idc03 loopback."
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; read playbook + rubrics; verified chaba-pub-outbox-drain declared in ssot.jobs.yml",
+ "at": "2026-12-20T21:45:00+07:00",
+ "actor": "devin"
+}

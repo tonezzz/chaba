@@ -1,0 +1,287 @@
+{
+ "meta": {
+  "card": "god-survivor-stress-test-batch",
+  "analysis": "A2 sector-mom12-ls borrow realism",
+  "borrow_ann": 0.035,
+  "borrowable_sets": {
+   "sbl_only": "Bualuang SBL snapshot 2026-12-04 (not PIT \u2014 optimistic upper bound on availability)",
+   "sbl_u_ssf": "SBL u TFEX SSF 124-underlying list 2026-12-18"
+  },
+  "substitution": "same-sector EW renormalization over borrowable eligible members (DECIDED expression set-short-leg-feasibility-2026-12-18); zero-borrow groups dropped (notional shrinks) or redistributed (variant)",
+  "costs": "0.15% x stock-level turnover both legs + borrow 3.5%/yr on deployed short notional (days/365)",
+  "window": [
+   "2007-01-01",
+   "2026-12-17"
+  ]
+ },
+ "breakeven": {
+  "v2_realborrow_ledger": {
+   "source": "docs/reports/ls-v2-v2_realborrow.csv",
+   "borrow_ann_base": 0.035,
+   "sharpe_grid_by_borrow_ann": {
+    "0.000": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 349.92,
+     "cagr_pct": 7.89,
+     "sharpe": 0.69,
+     "maxdd_pct": -22.88,
+     "hit_rate": 0.381
+    },
+    "0.010": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 302.77,
+     "cagr_pct": 7.29,
+     "sharpe": 0.64,
+     "maxdd_pct": -24.08,
+     "hit_rate": 0.377
+    },
+    "0.020": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 260.52,
+     "cagr_pct": 6.69,
+     "sharpe": 0.6,
+     "maxdd_pct": -25.8,
+     "hit_rate": 0.368
+    },
+    "0.035": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 205.25,
+     "cagr_pct": 5.8,
+     "sharpe": 0.53,
+     "maxdd_pct": -28.32,
+     "hit_rate": 0.36
+    },
+    "0.050": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 158.41,
+     "cagr_pct": 4.91,
+     "sharpe": 0.46,
+     "maxdd_pct": -30.76,
+     "hit_rate": 0.347
+    },
+    "0.075": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 95.67,
+     "cagr_pct": 3.45,
+     "sharpe": 0.34,
+     "maxdd_pct": -34.65,
+     "hit_rate": 0.347
+    },
+    "0.100": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": 48.08,
+     "cagr_pct": 2.0,
+     "sharpe": 0.22,
+     "maxdd_pct": -38.33,
+     "hit_rate": 0.326
+    },
+    "0.150": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": -15.34,
+     "cagr_pct": -0.84,
+     "sharpe": -0.01,
+     "maxdd_pct": -45.23,
+     "hit_rate": 0.301
+    },
+    "0.200": {
+     "n": 239,
+     "window": [
+      "2007-02-28",
+      "2026-12-17"
+     ],
+     "total_ret_pct": -51.71,
+     "cagr_pct": -3.61,
+     "sharpe": -0.25,
+     "maxdd_pct": -57.48,
+     "hit_rate": 0.259
+    }
+   },
+   "borrow_ann_at_sharpe_0": 0.145,
+   "borrow_ann_at_sharpe_0.55_lo_par": 0.03,
+   "note": "v2 stock-level sim nets real borrow at 3.5%/yr -> Sharpe 0.53, already below LO gated ~0.55."
+  }
+ },
+ "replays": {
+  "n_rebalance_months": 239,
+  "n_invested_months": 137,
+  "validation_unconstrained": {
+   "note": "stock-level replay, all names borrowable; gross should match v1 group-level spread (math identical), net differs by stock-level turnover + borrow carry",
+   "net": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 211.36,
+    "cagr_pct": 5.9,
+    "sharpe": 0.53,
+    "maxdd_pct": -31.19,
+    "hit_rate": 0.36
+   },
+   "gross": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 484.57,
+    "cagr_pct": 9.33,
+    "sharpe": 0.78,
+    "maxdd_pct": -24.27,
+    "hit_rate": 0.381
+   }
+  },
+  "sbl_only_drop": {
+   "net": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 193.76,
+    "cagr_pct": 5.59,
+    "sharpe": 0.5,
+    "maxdd_pct": -32.39,
+    "hit_rate": 0.36
+   },
+   "gross": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 424.23,
+    "cagr_pct": 8.73,
+    "sharpe": 0.73,
+    "maxdd_pct": -24.92,
+    "hit_rate": 0.372
+   },
+   "avg_deployed_short_invested": 0.8949,
+   "pct_invested_months_partial_short": 0.35,
+   "avg_borrow_mo_pct_invested": 0.261,
+   "avg_uncovered_groups_invested": 0.53
+  },
+  "sbl_only_redistribute": {
+   "net": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 117.02,
+    "cagr_pct": 3.99,
+    "sharpe": 0.36,
+    "maxdd_pct": -32.39,
+    "hit_rate": 0.351
+   },
+   "gross": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 310.47,
+    "cagr_pct": 7.39,
+    "sharpe": 0.61,
+    "maxdd_pct": -26.61,
+    "hit_rate": 0.364
+   },
+   "avg_deployed_short_invested": 1.0,
+   "pct_invested_months_partial_short": 0.0,
+   "avg_borrow_mo_pct_invested": 0.292,
+   "avg_uncovered_groups_invested": 0.53
+  },
+  "sbl_u_ssf_drop": {
+   "net": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 199.02,
+    "cagr_pct": 5.69,
+    "sharpe": 0.5,
+    "maxdd_pct": -32.34,
+    "hit_rate": 0.356
+   },
+   "gross": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 433.57,
+    "cagr_pct": 8.82,
+    "sharpe": 0.73,
+    "maxdd_pct": -24.87,
+    "hit_rate": 0.372
+   },
+   "avg_deployed_short_invested": 0.8949,
+   "pct_invested_months_partial_short": 0.35,
+   "avg_borrow_mo_pct_invested": 0.261,
+   "avg_uncovered_groups_invested": 0.53
+  },
+  "sbl_u_ssf_redistribute": {
+   "net": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 123.24,
+    "cagr_pct": 4.14,
+    "sharpe": 0.37,
+    "maxdd_pct": -32.34,
+    "hit_rate": 0.347
+   },
+   "gross": {
+    "n": 239,
+    "window": [
+     "2007-02-28",
+     "2026-12-17"
+    ],
+    "total_ret_pct": 322.16,
+    "cagr_pct": 7.54,
+    "sharpe": 0.62,
+    "maxdd_pct": -26.07,
+    "hit_rate": 0.364
+   },
+   "avg_deployed_short_invested": 1.0,
+   "pct_invested_months_partial_short": 0.0,
+   "avg_borrow_mo_pct_invested": 0.292,
+   "avg_uncovered_groups_invested": 0.53
+  }
+ }
+}

@@ -1,0 +1,145 @@
+id: 2026-12-21-phone-watchdog-cyclic-launcher-reset-experiment
+title: chaba-phone — cyclic FileReceiver-poke + launcher HOME reset ran 211s clean behind secure keyguard; focus cycled termux->launcher per poke, node-critical cgroup never froze, ssh/phoneapp perfect (v3.8 candidate viable)
+date: 2026-12-21
+card: phone-watchdog-cyclic-launcher-reset-experiment
+dispatch: 20261221-140502-controlled-experiment-only-do-
+status: verified-positive — 44 poke->HOME-reset cycles over ~211s, zero critical freezes, 16/16 ssh ok, phoneapp 200 throughout; aborted only by Tony's natural unlock (spec'd keyguard-bypass gate)
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 (phone-watchdog.service + .timer) live on idc03; deployed copy
+  md5 7b0d43e62b8a7781d640066d9b73c913 identical before/after.
+  Experiment driver: 2026-12-21-phone-cyclic-launcher-exp.sh (deployed
+  idc03 ~/phone-cyclic-launcher-exp.sh); raw log:
+  2026-12-21-phone-watchdog-cyclic-launcher-reset-experiment.log
+  (199 lines, copied from idc03 ~/.local/state/phone-cyclic-launcher-exp.log).
+
+candidate_under_test: |
+  v3.8 shape = every routine v3.7 FileReceiver thaw poke
+  (KEYCODE_WAKEUP + NONFOCUS_THAW, byte-identical to deployed v3.7 line
+  229, verified against live ~/.local/bin/phone-watchdog.sh) followed
+  ~2s later by the verified generic launcher HOME reset
+      am start -f 0x10000000 -a android.intent.action.MAIN \
+        -c android.intent.category.HOME
+  cycled at ~4.8s effective cadence (poke -> sleep2 -> HOME -> sleep2
+  + adb round-trips). Prior single-shot proof: OPS-2914 showed one
+  reset reorders mFocusedApp+topResumedActivity to UniHomeLauncher with
+  mDreamingLockscreen=true. This run stress-tests REPEATED cycles.
+
+safety_gates: |
+  No wm dismiss-keyguard, no force sleep while in use, no force-stop
+  com.termux, no phone file edits, ~/.local/bin/phone-watchdog.sh
+  untouched (md5 unchanged). Session start ~14:05 +07 phone was
+  Awake+unlocked (TermuxActivity focused) — driver waited per gate;
+  first wait window 14:08-14:16 expired inconclusive-ish because a
+  driver bug (see driver_bug) ended the would-be window in <1s; phone
+  locked naturally ~14:16, second driver instance confirmed lock at
+  14:19:10 and ran the real window. Watchdog timer+service stopped
+  14:19:11-14:22:44 only (~3.5min); trap restored both on exit.
+  Abort conditions in driver: keyguard bypassed (Awake +
+  mDreamingLockscreen=false), node-critical freeze (uid_10218 root or
+  pid_5347 cgroup.freeze=1) x3 consecutive samples, ssh fail x2,
+  adb state stream dead >~45s. Aux pid freezes logged, non-aborting.
+
+window: |
+  Controlled window 14:19:11 -> 14:22:44 +07 (~213s):
+    14:19:10  WAIT_CONFIRM locked (mDreamingLockscreen=true,
+              mWakefulness=Awake — keyguard up, screen on)
+    14:19:11  phone-watchdog.timer+service stopped (both confirmed
+              inactive); ssh_loop + sample_loop armed
+    14:19:13-14:22:41  44 cycles: KEYCODE_WAKEUP + NONFOCUS_THAW ->
+              +2s -> HOME reset; sampler every ~2.5-3.5s (79 samples);
+              ssh/phoneapp probe every ~13s (16 probes)
+    14:22:14  PHASE1 (180s) done: 38 cycles, abort=0 — clean
+    14:22:14  PHASE2 extension (+120s) started per spec
+    14:22:42  SAMPLE#79: mWakefulness=Awake + mDreamingLockscreen=false
+              = keyguard dropped (Tony's natural unlock / in-use) ->
+              spec'd ABORT, 6 extension cycles (44 total, ~211s)
+    14:22:44  trap restored phone-watchdog.service+timer
+    14:22:45  v3.7 daemon start logged; 14:22:52 ssh fail->ok;
+              14:22:53 start-all.sh ran — production healthy
+  Post-restore verified ~14:28-14:30: service+timer active, watchdog
+  log clean, ssh :8022 ok, phoneapp :8000 200, script md5 unchanged.
+
+driver_bug: |
+  First launch (14:08) hit a bash `set -u` trap: `local secs=$1
+  end=$(( $(date +%s) + secs ))` expands ALL local args before
+  assigning, so `secs` was unbound inside the arithmetic — the
+  command-substitution subshell died instantly, run_window returned
+  empty, both phases no-op'd in <1s. Watchdog downtime was ~3s
+  (14:16:03-14:16:06, trap restored). Fixed by splitting the local
+  declaration from the arithmetic assignment, redeployed, rerun — the
+  14:19 window above is the valid run. Lesson recorded.
+
+result: |
+  POSITIVE for the cyclic v3.8 candidate. Quantified from the log:
+    - 44 poke->HOME cycles in ~211s (~4.8s cadence, spec ~5s).
+    - Focus/resumed pairs across 79 samples: launcher/launcher 41,
+      termux/termux 33, termux-focused+launcher-resumed 5
+      (mid-transition). The FileReceiver poke transiently holds
+      mFocusedApp (usually com.termux/.filepicker.
+      TermuxFileReceiverActivity itself, occasionally
+      TermuxActivity) for ~2s until the HOME reset lands; UniHomeLauncher
+      then dominates until the next poke. Net: launcher is the steady
+      state, Termux focus is a bounded ~2s blip per cycle, all behind
+      mDreamingLockscreen=true.
+    - mDreamingLockscreen=true in 78/79 samples; the single false is
+      the abort sample at Tony's unlock — keyguard stayed engaged for
+      the entire controlled window. No dismiss/bypass observed.
+    - Node-critical freeze: uid_10218/cgroup.freeze and
+      pid_5347/cgroup.freeze were 0 in ALL 79 samples — never froze.
+      Aux pid_10271 froze transiently (21 samples, max 2 consecutive,
+      always recovered) — below the x3 abort threshold, ssh unaffected.
+    - ssh :8022: 16/16 probes ok (ts path; LAN unreachable throughout,
+      same as baseline — tailnet is the working path). phoneapp :8000:
+      200 on all 16 probes. Zero outages.
+    - At the unlock instant (SAMPLE#79 / FINAL): mFocusedApp AND
+      topResumedActivity = UniHomeLauncher t2 — the trailing HOME
+      reset meant Tony's unlock landed on the launcher, not Termux.
+      Direct evidence for the v3.8 trailing-reset design goal.
+  Abort context: PHASE2 was cut at ~28s by the spec'd keyguard-bypass
+  gate when Tony unlocked — the correct response, not a failure. The
+  full 180s PHASE1 completed cleanly; total clean cyclic runtime
+  ~211s vs the 180s requirement.
+
+safety: |
+  Clean run, one spec'd abort (keyguard bypass = natural unlock)
+  honored in <2s with trap restore. No wm dismiss-keyguard, no
+  force-sleep, no force-stop, no phone file edits,
+  ~/.local/bin/phone-watchdog.sh untouched (md5 7b0d43e6... before
+  and after). Watchdog downtime 14:19:11-14:22:44 (~3.5min) plus the
+  earlier ~3s no-op window from the driver bug. Post-restore: v3.7
+  daemon start 14:22:45, ssh recovered 14:22:52, service+timer
+  active, >6min clean production observation incl. Tony's active use
+  (in-use gate governs v3.7 pokes).
+
+interpretation_for_v38: |
+  The cyclic poke->+2s->HOME-reset pattern is HEALTHY over minutes,
+  not just a single shot: 44 cycles, node-critical cgroup never
+  froze, ssh+phoneapp perfect, keyguard engaged throughout. Focus
+  does NOT stay pinned on launcher — each FileReceiver poke re-raises
+  a com.termux activity for ~2s — but the reset reliably restores
+  UniHomeLauncher as the steady state, and critically the LAST reset
+  before Tony's unlock left the launcher top+focused, so the user
+  lands on the launcher. That is exactly the v3.8 promise: invisible
+  behind keyguard, clean landing on unlock.
+  Caveats for the v3.8 design: (a) per-cycle there is a ~2s window
+  where a termux filepicker/TermuxActivity holds mFocusedApp — fine
+  behind keyguard, but the reset MUST keep trailing every poke or
+  focus will sit on termux; (b) this tested the generic HOME intent
+  only (explicit component unnecessary); (c) Termux:Widget thaw path
+  remains untested — this experiment only validates the reset side
+  under repetition.
+
+verification: |
+  Reproduce: deploy 2026-12-21-phone-cyclic-launcher-exp.sh to idc03
+  ~/, run `bash phone-cyclic-launcher-exp.sh 180 120 1500 <log>` while
+  phone is locked/asleep; it self-restores phone-watchdog.service+.timer
+  via trap on any exit (rc=2 = wait timeout inconclusive). Evidence:
+  this file + .log + .sh siblings; card comms on
+  phone-watchdog-cyclic-launcher-reset-experiment. Key log lines:
+  PHASE1_DONE cycles=38 abort=0 14:22:14; PHASE2 6 more cycles;
+  ABORT keyguard dismissed/bypassed 14:22:42; RESTORE 14:22:44;
+  79 SAMPLE lines show launcher/launcher dominant pairs and
+  mDreamingLockscreen=true throughout.

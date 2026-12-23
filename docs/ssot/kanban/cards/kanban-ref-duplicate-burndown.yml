@@ -1,0 +1,152 @@
+id: kanban-ref-duplicate-burndown
+title: 'Kanban ref duplicates: renumber live cards + scope ref_unique lint to live collisions'
+column: done
+updated: 2026-12-20 00:57
+brief: 171 duplicate refs exist across cards+card-archive (allocator fix 67d166a stops NEW ones). Most are done×done
+  historical collisions that can never be renamed without falsifying comms citations — the lint should stop warning
+  on those while still catching live-card ambiguity.
+priority: medium
+program: chaba-ci
+tags:
+- kanban
+- lint
+- tech-debt
+spec: 'Context (verified 2026-12-19): scripts/ssot-validate-all.mjs kanban lint builds ref_map across kanban/cards
+  + kanban/card-archive and warns ''ref X is used by N cards'' for EVERY dup — 171 groups found, nearly all done/archive
+  pairs. Refs are display handles; card id is canonical; comms/reports cite refs historically so renumbering terminal
+  cards rewrites history. ALSO: board-api GET /card/<ref> resolution is ambiguous when a live card shares a ref
+  with any other card. WORK: (1) ENUMERATE — script the dup groups, classify each: all-terminal (both/all users
+  done or in card-archive) vs live-involved (any user in backlog/doing/review/lab). (2) LIVE-INVOLVED FIX — for
+  each live card sharing a ref, assign a fresh unique ref via the proper write path (check whether board-api has
+  a ref-edit door; if not, the served-checkout card-file edit path per AGENTS.md write-path rules — do NOT hand-edit
+  from a dispatch worktree unless the door genuinely lacks it; a tiny /card-set ref admission may be the cleaner
+  fix, mirror the spec_verified precedent from PR #383). Pick the ref from alloc_ref''s sequence, never reuse. Leave
+  terminal cards untouched — their refs are historical fact. (3) LINT RESCOPE — in ssot-validate-all.mjs ref_unique
+  check: only warn when >=2 NON-TERMINAL cards (column not in done, and file not under card-archive/) share a ref,
+  OR when exactly one live card shares a ref with terminal cards (still ambiguous for /card/<ref> lookups — warn
+  at lower severity if severities allow; check config.lint.ref_unique in ssot.programs.yml). Terminal-terminal dups:
+  silent (they are immutable history). (4) VERIFY — rerun the lint, confirm live-collision warnings == 0 after renumbering
+  and terminal dups no longer warn; POST /card/<ref> resolves unambiguously for every live card''s ref. DONE WHEN:
+  lint output shows zero live ref collisions, all live cards have unique refs resolvable via the door, and the lint
+  rule change is documented in ssot.kanban.yml card_schema note + PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797686222
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691220-003132-context-verified-2026-12-19-sc
+  sweep:
+    stale_running: 2026-12-20 00:52
+  verified: true
+ref: KNB-2753
+comms:
+- at: 2026-12-19 20:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.25 > 0.7)'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:19
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-20 00:30
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 00:31
+  from: chaba
+  text: started devin-task-25691220-003132-context-verified-2026-12-19-sc on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 00:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): The card lives in the chaba kanban but the fix target was the ada-voice repo
+    — c; "Merge under markers" wasn''t needed: per-key merge (generated wins, manifest-onl; "board-api dual-writes
+    are receipt-degraded by design (mirror failure never 502s; Card state visible via `GET /cards` flips done→doing
+    on re-queue — check `action; `test_board_api_mutations.py` was never hermetic: `do_lesson` hits live wiki/MDD;
+    board-api `/card` create warns when spec cites live infra wit'
+- at: 2026-12-20 00:38
+  from: devin
+  text: 'enumerated: 20 dup-ref groups in cards+card-archive scope, 5 live-involved (OPS-0011, OPS-1716, OPS-1737,
+    OPS-2222, OPS-2453 — live card vs done card each). Plan: renumber the 5 live cards via served-checkout hand-fix
+    under /tmp/board-api.lock using board-api alloc_ref (proper sequence), add ref admission to /card-set, rescope
+    ref_unique lint to live collisions, document in ssot.kanban.yml.'
+- at: 2026-12-20 00:50
+  from: devin
+  text: 'DONE. Enumerated: 20 dup-ref groups in lint scope (card''s 171 was stale), 5 live-involved — all live-vs-done
+    pairs. Renumbered the 5 live cards on idc03 served checkout under /tmp/board-api.lock via alloc_ref: OPS-0011->OPS-2785,
+    OPS-1716->OPS-2786, OPS-1737->OPS-2787, OPS-2222->OPS-2788, OPS-2453->OPS-2789 (commit 93804b5abda; terminal
+    twins untouched). Added /card-set ref admission (CAT-NNNN or next, uniqueness-checked vs live+archive, audited)
+    + board-cli --ref; ref_unique lint now warns only'
+- at: 2026-12-20 00:52
+  from: chaba
+  text: 'merge-sweep: devin-task-25691220-003132-context-verified-2026-12-19-sc no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 00:53
+  from: chaba
+  text: 'merge-sweep: merged 60cf23ec (dispatch/25691220-003132-context-verified-2026-12-19-sc from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691220-003132-context-verified-2026-12-19-sc.md)
+    — auto-closed'
+- at: 2026-12-20 00:53
+  from: local
+  text: 'pub milestone: card verified: kanban-ref-duplicate-burndown on idc03 — merged 60cf23ec (dispatch/25691220-003132-context-verified-2026-12-19-sc
+    from tony-dell) -> origin/master — verified — a — merged 60cf23ec (dispatch/25691220-003132-context-verified-2026-12-19-sc
+    from tony-dell) -> origin/master — verified — auto-closed [evt-f43cdac56094f90b]'
+- at: 2026-12-20 00:53
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-003132-context-verified-2026-12-19-sc,
+    branch dispatch/25691220-003132-context-verified-2026-12-19-sc on tony-dell'
+- at: 2026-12-20 00:57
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 00:57
+  from: chaba
+  text: pushed dispatch/25691220-003132-context-verified-2026-12-19-sc to origin
+- at: 2026-12-20 00:57
+  from: chaba
+  text: dispatch/25691220-003132-context-verified-2026-12-19-sc already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-20 00:30
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 00:53
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691220-003132-context-verified-2026-12-19-sc.md

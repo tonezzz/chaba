@@ -1,0 +1,229 @@
+id: edge-exhaust-mai-ord100-paper
+title: Register mai-ord100-flat + start forward paper accumulation (JOB card — install evidence required)
+column: done
+updated: 2026-12-20 12:20
+brief: The ord100 ''100''-pattern flat-overlay survived the PIT basket + cost test (+182%/SR0.80 @1x vs always-long
+  +7.6%/SR0.13) but has zero forward data — its report says register it and paper it forward, and the program ledger
+  names calendar time as the binding constraint. This card starts the forward clock.
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- mai
+- ordinal
+- paper
+- job
+spec: 'JOB CARD — ''merged to master'' is NOT done. Done-when MUST carry install evidence per docs/ssot/templates/card.yml
+  job-cards block: ssot.jobs.yml entry rendered to committed systemd/generated/tony_dell/<job-id>.{timer,service},
+  timer active on tony-dell (systemctl --user is-active), first service run rc=0 or a documented reason it has not
+  fired yet (on_calendar window not elapsed / persistent catchup pending) — post the evidence in card comms. jobs-render-drift.py
+  must stay green.
+
+
+  WORK:
+
+  1. Register `mai-ord100-flat` in experiments/trading-strategy-eval/strategy-registry.json — status: candidate
+  (NOT incubate-paper; forward evidence must accrue first). Universe: MAI-index ordinal signal -> PIT small-cap
+  basket execution (same mapping as mai-ordinal-basket). Evidence: docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.{md,json}.
+  Record caveats: in-sample same-regime transfer (not true OOS), crisis-alpha concentrated in drawdown years; ord100_flat20
+  beat dual-mom on the same basket but dual-mom holds the live OOS book — ord100 is complementary (fast crash-continuation
+  overlay, ~54% invested vs dual-mom ~26% exposure); the natural next experiment is a combined book (dual-mom gate
+  AND ord100 flat) — note it, do NOT build it here.
+
+  2. Forward paper accumulation: extend the live paper machinery — preferred: add an ord100 leg to experiments/gold-thb-usd-causality/live/set_paper_trade.py
+  emitting ~/set-eval/paper/ledger_{insample,oos}_ord100.csv (insample backfill from 2015-06-01 for provenance,
+  oos accumulating from activation), reusing the EXACT letter construction from experiments/trading-strategy-eval/mai_ordinal_basket.py
+  (a=3 alphabet, trailing-252d z-score buckets, pattern ''100'' end -> flat next 20d trading days else long; month-end
+  days earn 0 per inherited convention). Fallback if set_paper_trade.py is too dual-mom-shaped: sibling script live/mai_ord100_paper.py
+  emitting the same ledger schema.
+
+  3. Wire daily refresh: extend the existing set-paper-trade job exec in docs/ssot/infrastructure/ssot.jobs.yml
+  OR add a sibling job (e.g. set-ord100-paper) on the same ~07:15 ICT slot after thai-assets-lab — whichever is
+  cleaner; render units via the standard jobs-render flow and install on tony-dell (jobs-units-converge / render-jobs
+  --install per repo convention). Verify list-timers shows it; run the service once manually -> ledger files exist,
+  rc=0.
+
+  4. Do NOT promote, do NOT touch the dual-mom book, do NOT add Telegram alerting — paper accumulation only.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797644805
+  attempts: 2
+  result: 'exit=0 ial MCP Server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691219-084801-job-card-merged-to-master-is-n.service:
+    Consumed 6min 28.618s CPU time over 9min 31.229s wall clock time, 1.6G memory peak.'
+  sweep:
+    conflict_sig: 7d361e7976c3|experiments/trading-strategy-eval/strategy-registry.json
+    stale_running: 2026-12-19 09:05
+  runner: tony-dell
+  task_id: 25691219-084801-job-card-merged-to-master-is-n
+  verified: true
+ref: OPS-1717
+comms:
+- at: 2026-12-19 04:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 04:55
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 04:55
+  from: chaba
+  text: started devin-task-25691219-045553-job-card-merged-to-master-is-n on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 04:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units
+    em; jobs-units-converge.yml (landed same day) auto-installs committed systemd/genera; render-jobs `--install`
+    + `condition_path` is the clean pre-merge pattern: timer; systemd/generated/ + docs/ssot/generated are committed
+    render output; any ssot.j; Declaring a job in ssot.jobs.yml without running render-jobs.py + committing sys;
+    Parent/program cards whose spec is a standing directive produ'
+- at: 2026-12-19 04:56
+  from: devin
+  text: 'dispatch started: reading spec + set_paper_trade.py / mai_ordinal_basket.py, will register mai-ord100-flat
+    candidate and wire ord100 paper leg'
+- at: 2026-12-19 05:08
+  from: devin
+  text: 'DONE pending merge — all 4 spec items landed on dispatch/25691219-045553-job-card-merged-to-master-is-n
+    (commit 8bef3741542).
+
+
+    1) REGISTRY: mai-ord100-flat registered status=candidate (NOT incubate-paper) in strategy-registry.json — universe
+    = MAI ordinal signal -> PIT SET100-SET50 basket (same mapping as mai-ordinal-basket), evidence mai-ordinal-basket-2026-12-15.{md,json},
+    all caveats recorded (in-sample same-regime transfer, crisis-alpha in drawdown years, complementary ~54% invested
+    vs dual-'
+- at: 2026-12-19 05:09
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691219-045553-job-card-merged-to-master-is-n/transcript.json | devin-task-25691219-045553-job-card-merged-to-m'
+- at: 2026-12-19 05:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 05:09
+  from: chaba
+  text: pushed dispatch/25691219-045553-job-card-merged-to-master-is-n to origin
+- at: 2026-12-19 05:09
+  from: chaba
+  text: 'auto-merge conflicts: experiments/trading-strategy-eval/strategy-registry.json — card stays in review for
+    manual resolution'
+- at: 2026-12-19 05:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 05:19
+  from: chaba
+  text: 'merge-sweep: dispatch/25691219-045553-job-card-merged-to-master-is-n conflicts with origin/master: experiments/trading-strategy-eval/strategy-registry.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 05:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691219-045553-job-card-merged-to-master-is-n:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-19 08:35
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-19 08:35
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-19 08:46
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 08:47
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 08:48
+  from: chaba
+  text: started devin-task-25691219-084801-job-card-merged-to-master-is-n on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 08:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-mai-ord100-paper] primer injected 8 lesson(s): ssot.jobs.yml
+    exec ; ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units em; jobs-units-converge.yml
+    (landed same day) auto-installs committed systemd/genera; render-jobs `--install` + `condition_path` is the
+    clean pre-merge pattern: timer; systemd/generated/ + docs/ssot/generated are committed render output; any ssot.j;
+    Declaring a job in ssot.jobs.yml without running render-jobs.'
+- at: 2026-12-19 08:57
+  from: devin
+  text: 'DONE pending merge — attempt 2 resolved the registry conflict AND a worse silent problem: the jobs-union
+    merge driver (theirs-wins on same id+host) had clobbered 4 newer master job entries during cherry-pick, and
+    had already eaten the oos-sma200entry leg from set-paper-trade on master (drift FAIL). Rebuilt on fresh master
+    afa5c6d4c4b: ord100 registration + set-ord100-paper job + leg restoration + re-rendered idc03/catalog drift.
+    Commit e877b1f0636 (+697b2ee outcome doc).
+
+
+    INSTALL EVIDENCE (job-c'
+- at: 2026-12-19 09:05
+  from: tony-dell
+  text: 'finished (ok): exit=0 ial MCP Server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-25691219-084'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 09:05
+  from: chaba
+  text: pushed dispatch/25691219-084801-job-card-merged-to-master-is-n to origin
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-084801-job-card-merged-to-master-is-n no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'merge-sweep: merged ab55bc50 (dispatch/25691219-084801-job-card-merged-to-master-is-n from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-084801-job-card-merged-to-master-is-n.md)
+    — auto-closed'
+- at: 2026-12-19 09:05
+  from: local
+  text: 'pub milestone: card verified: edge-exhaust-mai-ord100-paper on idc03 — merged ab55bc50 (dispatch/25691219-084801-job-card-merged-to-master-is-n
+    from tony-dell) -> origin/master — verified — a — merged ab55bc50 (dispatch/25691219-084801-job-card-merged-to-master-is-n
+    from tony-dell) -> origin/master — verified — auto-closed [evt-a063084809c07a34]'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-084801-job-card-merged-to-master-is-n,
+    branch dispatch/25691219-084801-job-card-merged-to-master-is-n on tony-dell'
+- at: 2026-12-20 09:43
+  from: chaba
+  text: '[strand-conflict:7d361e7976c3|docs/ssot/generated/jobs.tony_dell.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+    experiments/trading-strategy-eval/strategy-registry.json] merge-sweep: dispatch/25691219-045553-job-card-merged-to-master-is-n
+    conflicts with origin/master: docs/ssot/generated/jobs.tony_dell.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+    experiments/trading-strategy-eval/strategy-registry.json — merge aborted. The card is already done+verified;
+    resolve by hand or re-dispatch'
+- at: 2026-12-20 12:20
+  from: chaba
+  text: '[strand-err:7d361e7976c3] merge-sweep: landing verified strand dispatch/25691219-045553-job-card-merged-to-master-is-n
+    on chaba failed: worktree add: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'',
+    ''add'', ''--detach'', ''/tmp/merge-sweep-ib7yh8d2'', ''origin/master'']'' timed out after 60 seconds — 2 commit(s)
+    not in origin/master: work still stranded'
+claim:
+  since: 2026-12-19 08:47
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691219-045553-job-card-merged-to-master-is-n: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/trading-strategy-eval/strategy-registry.json. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691219-045553-job-card-merged-to-master-is-n
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-19 05:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-19 queue (already running)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-084801-job-card-merged-to-master-is-n.md

@@ -1,0 +1,12 @@
+title: cash-sources-verify — My-Portfolio cash_summary.json gaps audit
+subtitle: Card cash-sources-verify (OPS-2288) — BANPUU disposition resolved; remaining gaps are app-side pulls only
+icon: search
+
+report:
+  status: completed
+  completed_at: 2026-12-13
+  summary: |
+    Audited live ~/bank-harvest/cash_summary.json on tony-dell    (2026-12-13T13:09+07) against the TTB Wealth M007 statement series    and gdrive bank-statements folders.
+    BANPUU DISPOSITION — RESOLVED (card item 4): not lost, not cashed    out, not moved. Bangchak amalgamation swap: Banpu PCL (BANPUU eff.    2026-07-17) + Banpu Power merged into NewCo "Banpu PCL" (BANPU);    delist 2026-08-03, first trade 08-04, final ratio 1 BANPUU ->    0.38242 NewCo. Statement evidence (acct 01-203979-0): Dec-2025    BANPU 31,900; Jul-2026 BANPUU B/F 31,900 (price 0.00) + BANPU IN    12,199; Aug-2026 BANPUU OUT -> BANPU 12,199 @ 14.50 = 176,885.50 THB    (31,900 x 0.38242). Cost basis carried pro-rata (~41.78/sh), no cash    leg.
+    REMAINING GAPS (all app-side pulls; board request raised):    - KTB WealthFolio statement still Apr-2026 vintage; KTB savings      stops at 202604 (collector already flags stale).    - TTB bank balances unknowable from email (TTB Touch only);      txns.db has 25 pass-through rows (~954k out / ~21k in).    - TTB Wealth M007 on gdrive has holes (Jan-Jun 2026 missing,      Sep-Nov not uploaded); latest 2026-08-31.    - eToro: newsletters only; holdings status is Tony's to confirm.
+    CODE CHANGE: cash_positions.py adds a gaps[] entry when the latest    TTB M007 as_of is >45d old (fires today, 104d). VERIFY: re-run the    collector on tony-dell; Education:My-Portfolio renders it.

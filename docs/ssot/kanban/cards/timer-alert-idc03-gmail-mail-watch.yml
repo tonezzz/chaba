@@ -1,0 +1,298 @@
+id: timer-alert-idc03-gmail-mail-watch
+title: Timer gmail-mail-watch on idc03 failing
+column: done
+updated: 2026-12-22 20:21
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-13 16:10) of `gmail-mail-watch.service` on `idc03` result=timeout — investigate journal: `journalctl
+  --user -u gmail-mail-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: OPS-2312
+comms:
+- at: 2026-12-13 16:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 16:26
+  from: devin
+  text: '[still suspicious] Last run (12-13 16:10) of `gmail-mail-watch.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u gmail-mail-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 16:36
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-13 16:24 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-13 16:36
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 16:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 16:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 16:38) of `gmail-mail-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u gmail-mail-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 16:56
+  from: devin
+  text: '[still suspicious] Last run (12-13 16:38) of `gmail-mail-watch.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u gmail-mail-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 17:12
+  from: devin
+  text: 'diagnosis evidence (2026-12-13): fetch failed HTTP 400 Bad Request on the gmail fetch — auth token expired
+    or query malformation. still fails daily. queued for dispatch.'
+- at: 2026-12-13 17:12
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-13 17:12
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-13 17:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:38
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:38
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797158301 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 17:39
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:39
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 17:39
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:09'
+- at: 2026-12-13 17:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: ''gmail-mail-watch: fetch failed: HTTP Error 400: Bad Request'' — Gmail API rejecting
+    the call. Most likely expired users.watch (Gmail watches expire ~7d and need renewal) or a stale/invalid token.
+    Check the script''s watch-renewal path and token freshness.'
+- at: 2026-12-13 18:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:14
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:14
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797160468 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 18:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:15'
+- at: 2026-12-13 19:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-14 19:34
+  from: tony
+  text: retry requested
+- at: 2026-12-14 19:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.65 > 1.5)'
+- at: 2026-12-14 19:39
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 19:40
+  from: idc02
+  text: claimed
+- at: 2026-12-14 19:40
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797252034 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-14 19:41
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:41
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 19:41
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 20:11'
+- at: 2026-12-14 20:11
+  from: idc02
+  text: claimed
+- at: 2026-12-14 20:11
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797253897 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-14 20:12
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 20:12
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 20:12
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 21:12'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:04
+  from: idc02
+  text: claimed
+- at: 2026-12-15 11:04
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797307445 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-15 11:04
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 only profile.
+    | devin-task-timer-alert-idc03-gm — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-15 11:05
+  from: chaba
+  text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-15 14:05
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-15 14:05
+  from: idc02
+  text: claimed
+- at: 2026-12-15 14:05
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797318347 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-15 14:06
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 only profile.
+    | devin-task-timer-alert-idc03-gm — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 14:06
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 14:06
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 14:36'
+- at: 2026-12-15 16:39
+  from: tony
+  text: retry requested
+- at: 2026-12-15 16:39
+  from: idc02
+  text: claimed
+- at: 2026-12-15 16:39
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797327589 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-15 16:40
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 only profile.
+    | devin-task-timer-alert-idc03-gm — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 16:40
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 16:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 17:10'
+- at: 2026-12-15 17:11
+  from: idc02
+  text: claimed
+- at: 2026-12-15 17:11
+  from: chaba
+  text: started devin-task-timer-alert-idc03-gmail-mail-watch-1797329467 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-15 17:11
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 only profile.
+    | devin-task-timer-alert-idc03-gm — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 17:11
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 17:11
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 18:11'
+- at: 2026-12-15 18:09
+  from: devin
+  text: 'ROOT CAUSE found 2026-12-15: ada-gmail-token refresh_token revoked — invalid_grant on token endpoint (tony-dell
+    + idc03). Token minted 2026-12-05/06, died ~12-13 = 7-day expiry => OAuth consent screen for GCP project 517766007004
+    still in Testing mode. FIXED: Tony re-consented via scripts/ada/gmail-auth.py (new, committed to repo), token
+    written on tony-dell + scp''d to idc03; gmail.py whoami verified (72,653 msgs). FOLLOW-UP NEEDED: publish OAuth
+    consent screen (APIs & Services > OAuth consent s'
+- at: 2026-12-15 18:18
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-15 18:10 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-15 18:18
+  from: chaba
+  text: 'merge guard: no session branch/worktree for timer-alert-idc03-gmail-mail-watch-1797329467 — nothing to
+    verify'
+- at: 2026-12-15 18:18
+  from: tony
+  text: closed by tony
+- at: 2026-12-15 18:26
+  from: tony
+  text: retry requested
+- at: 2026-12-15 18:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.55 > 1.5)'
+- at: 2026-12-15 18:28
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-15 18:10 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-15 18:28
+  from: tony
+  text: closed by tony
+- at: 2026-12-15 18:29
+  from: tony
+  text: retry requested
+- at: 2026-12-15 18:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-15 18:25 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-15 18:38
+  from: tony
+  text: closed by tony
+- at: 2026-12-18 16:02
+  from: devin
+  text: 'routing edited: lane=free_lane, stale envelope dropped (lane_envelope, agent_profile, task_class, target_host,
+    artifact) by devin: OPS-2612 verification: exercise stale lane_envelope drop via /card-set (served-checkout-divergence-idc03)'
+- at: 2026-12-22 18:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-22 20:21
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-22 19:57 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 20:21
+  from: tony
+  text: closed by tony
+action:
+  status: done
+  type: dispatch
+  lane: free_lane
+  executor: opencode
+  repo: chaba
+  attempts: 0
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 only profile. | devin-task-timer-alert-idc03-gmail-mail-watch-1797329467.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-timer-alert-idc03-gmail-mail-watch-1797329467.service:
+    Failed with result'
+claim:
+  since: 2026-12-15 17:11
+spec: The goal is to investigate the timeout failure of `gmail-mail-watch.service` on `idc03` by inspecting its
+  systemd journal via `journalctl --user -u gmail-mail-watch.service` and checking the CMS `timer-timeline-idc03`.
+  The host is idc03 and the matching repo is chaba. Constraints include operating within read-only ops constraints
+  without inventing paths or decisions beyond the provided context. The testable done-condition is a completed journal
+  analysis report documenting the cause of the timeout failure and referencing the CMS timer timeline.

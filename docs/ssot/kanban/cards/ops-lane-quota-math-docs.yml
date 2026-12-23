@@ -1,0 +1,45 @@
+id: ops-lane-quota-math-docs
+title: 'opencode lane: document byte-offset window, free-tier quota math, key-to-project map'
+column: done
+updated: 2026-12-20 06:00
+priority: medium
+tags:
+- docs
+- opencode-lane
+spec: 'Three hard-won facts from 14 qualification epochs (2026-12-18/19) that are not written down: (1) QUALIFICATION
+  WINDOW IS BYTE-OFFSET not time-boxed — lane_gate requalify records ledger_bytes; ANY s0-run/record after the boundary
+  counts, including diagnostic probes; verified records accumulate across days until review (multi-day climb is
+  valid). Probes and stray runs poison windows — this killed epochs 8, 9, 14. Belongs in evals/opencode-lane/PROCEDURE.md.
+  (2) FREE-TIER QUOTA MATH: gemini-*-flash-free = ~20 requests/day per GCP project; one agentic fixture consumes
+  ~15-25 calls so ~1 fixture/project/day. flash-lite-free has a larger bucket but FAILS held-out truthfulness (summary
+  totals inconsistent, unverified_exit) on hard fixtures — only full flash passes. Paid OR models (or-claude-haiku-5.5
+  bash.10/bash.50 per M) pass cleanly at ~bash.05-0.15/run. (3) GEMINI_FREE_KEYS_* slot-to-project mapping: _01.._04
+  = mddb01-04 projects (borrowed), _05 = MN-Free project (dedicated, minted 2026-12-19), _06 = michael-paid project
+  key (orphaned, wired 2026-12-19), _09/_10 = ada-dev/michael lane keys pooled. Write full mapping into docs/ssot/ssot.secrets.yml
+  at mint time — the _01.._04 doc gap caused multi-hour archaeology. Done when PROCEDURE.md + ssot.secrets.yml carry
+  these facts.'
+ref: OPS-1748
+comms:
+- at: 2026-12-19 10:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:11
+  from: devin
+  text: 'DONE 2026-12-19 in dc194914150: (1) ssot.llm-gateway.yml gained free_key_pool — slot->project->provenance
+    map from the AI Studio audit (_01.._04 = mddb lane keys pooled since 12-03, _05=MN-Free + _06=michael-paid orphans
+    wired 12-19, _09/_10=Ada-Free project shared with dev/michael lanes, _07/_08 empty at project cap), measured
+    quota math (flash-free ~20req/day/project ~= 1 agentic fixture; lite-free fails held-out truthfulness; cooldown
+    does not park 429 legs), flash-free {_05,_06}-only excepti'
+- at: 2026-12-19 15:08
+  from: devin
+  text: closed by devin
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (dc19491) [2026-12-19T07:13]
+    — maps to OPS-1748'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (dc19491) [2026-12-19T07:12]
+    — maps to OPS-1748'
+action:
+  status: done

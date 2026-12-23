@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tonezzz/chaba/schemas/trading-stage-artifact.schema.json",
+  "title": "Trading Lifecycle Stage Artifact v1",
+  "description": "Standard per-stage evidence artifact for the TRL pipeline (docs/ssot/trading-lifecycle.yml). One file per completed stage at docs/reports/trading-lifecycle/<card-id>/stage-<n>.json.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "card",
+    "strategy",
+    "stage",
+    "verdict",
+    "metrics",
+    "reproduce_cmd",
+    "data_snapshot",
+    "cost_model_version",
+    "created"
+  ],
+  "properties": {
+    "schema_version": {"const": "trl-stage-artifact/v1"},
+    "card": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Kanban card id that owns the work"
+    },
+    "strategy": {
+      "type": "string",
+      "minLength": 1,
+      "description": "strategy-registry.json strategies[].id, or a family slug for unregistered ideas"
+    },
+    "stage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8,
+      "description": "Stage index 0-8 per docs/ssot/trading-lifecycle.yml stage_order; filename stage-<n>.json must agree"
+    },
+    "verdict": {
+      "enum": ["pass", "marginal", "fail", "dead"],
+      "description": "pass/marginal may advance; dead is terminal evidence of no edge; fail means evidence insufficient -> rework"
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Free-form stage metrics. Gate checks resolve dot-paths (e.g. graveyard_search.query) against this object."
+    },
+    "reproduce_cmd": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Shell command that regenerates the evidence, runnable on the named host"
+    },
+    "data_snapshot": {
+      "description": "Data cut description — ISO string or {window:[start,end], sources:[...]}",
+      "oneOf": [
+        {"type": "string", "minLength": 1},
+        {
+          "type": "object",
+          "required": ["window"],
+          "properties": {
+            "window": {
+              "type": "array",
+              "items": {"type": "string"},
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "sources": {"type": "array", "items": {"type": "string"}}
+          }
+        }
+      ]
+    },
+    "cost_model_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Cost model id from trading-lifecycle.yml cost_model_versions (flat-15bps-side, cost-model-v2, ...)"
+    },
+    "created": {
+      "type": "string",
+      "minLength": 4,
+      "description": "ISO date (YYYY-MM-DD) or datetime the artifact was produced"
+    },
+    "retrofit": {
+      "type": "boolean",
+      "description": "true when the artifact was backfilled for a card that predates TRL"
+    },
+    "notes": {"type": "string"},
+    "evidence": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Report/artifact paths backing the verdict"
+    },
+    "decision_rationale": {
+      "type": "string",
+      "description": "Required by the VERDICT (stage 6) exit gate"
+    },
+    "registry": {
+      "type": "object",
+      "description": "Optional registry-write overrides consumed by registry-apply",
+      "properties": {
+        "status": {"type": "string"},
+        "status_reason": {"type": "string"},
+        "outcome": {"enum": ["incubate", "incubate-marginal", "retire", "reject"]}
+      }
+    }
+  },
+  "additionalProperties": true
+}

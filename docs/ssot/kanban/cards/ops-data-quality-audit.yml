@@ -1,0 +1,399 @@
+id: ops-data-quality-audit
+title: 'Data-quality actuator: scheduled completeness/accuracy audit over all cataloged datasets (ansible-gated,
+  stable verification path)'
+column: done
+spec_verified: '2026-12-19'
+updated: 2026-12-20 06:28
+brief: 'Tony: ''check completeness — no hole or error? use ansible actuator so verification path is stable.'' Turn
+  the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
+priority: medium
+tags:
+- ops,data,actuator
+spec: 'Manual scan 2026-12-19 found: SET100 has a real 60d hole (2005-10-14..2005-12-13), index series end ~Dec-11
+  (1wk stale at scan time — check if harvest job lagging), foreign-trade monthly gaps expected. No dups/bad values
+  in core series. Make this a STABLE recurring check, not a one-off.
+
+
+  BUILD (ansible-actuator pattern per disk-remediate.yml contract):
+
+  1. scripts/data-quality-audit.py: per dataset in docs/ssot/generated/data-assets.yml (OPS-1731 output — the catalog
+  IS the inventory): checks = {freshness: last_date vs expected cadence + grace, completeness: gaps>expected_interval*1.5
+  flagged, integrity: dup dates=0, non-null key fields, monotonic dates, schema: expected columns present}. Output:
+  data-quality-report.yml/json {dataset, status ok|stale|hole|schema-drift, detail}.
+
+  2. Wire as ansible playbook data-quality-audit.yml modeled on disk-remediate.yml: check-mode default (report only),
+  apply-mode posts findings as card comms/focus-inbox on NEW findings only (state file dedupe — don''t re-report
+  known holes like SET100-2005); escalate=comment on a standing audit card, NOT auto-fix (data fixes are producer
+  jobs'' job).
+
+  3. Schedule: weekly timer (or fold into nightly-report-ledger-refresh chain); declare per host-hygiene; datasets
+  checked ON their host (tony-dell gold/fdi data, idc03 news pool, macbook bank-harvest).
+
+  4. First run must reproduce today''s manual findings (SET100 hole, freshness ages) to prove the detector works
+  — include that as acceptance test.
+
+
+  Done-when: audit runs once manually producing correct report incl. known SET100 hole; dry-run vs apply modes verified;
+  timer declared; findings dedupe works (second run = no new comms for same findings).
+
+
+  Constraints: read-only on data; no auto-repair; reuse data-assets.yml as inventory (don''t hardcode paths — read
+  catalog); stdlib+pandas.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797675887
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261219-163935-manual-scan-2026-12-19-found-s.service: Failed with result ''exit-code''.
+    | devin-task-20261219-163935-manual-scan-2026-12-19-found-s.service: Consumed 3.701s CPU time over 3.765s wall
+    clock time, 164.8M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 15:35
+    zero_commit: 2026-12-19 15:35
+    zero_commit_streak: 1
+  runner: idc02
+  task_id: 20261219-173740-manual-scan-2026-12-19-found-s
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-173740-manual-scan-2026-12-19-found-s/transcript.json
+    | devin-task-20261219-173740-manual-scan-2026-12-19-found-s.service: Consumed 4min 27.388s CPU time, 530.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-19 12:19
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 12:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.17 > 0.7)'
+- at: 2026-12-19 12:20
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:26
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:26
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 12:28
+  from: chaba
+  text: started devin-task-20261219-122758-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 12:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 12:28
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-122758-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 12:28
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 12:58'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:40
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 13:41
+  from: chaba
+  text: started devin-task-20261219-134128-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 13:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 13:43
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-134128-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 13:45
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 14:45'
+- at: 2026-12-19 13:47
+  from: tony
+  text: retry requested
+- at: 2026-12-19 13:48
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 13:49
+  from: tony
+  text: retry requested
+- at: 2026-12-19 13:49
+  from: chaba
+  text: started devin-task-20261219-134904-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 14:19'
+- at: 2026-12-19 13:52
+  from: tony
+  text: retry requested
+- at: 2026-12-19 13:52
+  from: devin
+  text: 'Addendum: distinguish gap TYPES in the audit — ''structural'' (index launch windows like SET100 2005-10..12,
+    constituent-universe changes, known holidays) vs ''hole'' (missing data that should exist, e.g. harvest lag)
+    vs ''stale'' (producer job behind). SET100 2005-10-14..12-13 is believed STRUCTURAL (index launch ~Dec-2005,
+    pre-launch backfill sparse) — verify official base date and mark accordingly rather than flagging as error every
+    run.'
+- at: 2026-12-19 13:53
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 13:54
+  from: tony
+  text: retry requested
+- at: 2026-12-19 13:54
+  from: chaba
+  text: started devin-task-20261219-135410-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 13:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 13:54
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 14:24'
+- at: 2026-12-19 14:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 14:26
+  from: chaba
+  text: started devin-task-20261219-142615-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 14:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 14:31
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-142615-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 14:31
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 15:31'
+- at: 2026-12-19 14:40
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 15:32
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 15:34
+  from: chaba
+  text: started devin-task-20261219-153352-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 15:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 15:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-153352-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-153352-manual-scan-2026-12-19-found-s no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed: con01,
+    tony-macbook, tony-omen'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-19 15:58
+  from: tony
+  text: retry requested
+- at: 2026-12-19 16:03
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 16:04
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:05
+  from: chaba
+  text: started devin-task-20261219-160519-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 16:05
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-160519-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 16:05
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:35'
+- at: 2026-12-19 16:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:39
+  from: chaba
+  text: started devin-task-20261219-163935-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 16:39
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-163935-manual-scan-2026-12-19-found-s.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 16:40
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 17:40'
+- at: 2026-12-19 17:21
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:22
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:23
+  from: chaba
+  text: started devin-task-20261219-172351-manual-scan-2026-12-19-found-s on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s): [timer-alert-idc; [jobrun-regress-ansible-converge-check-tony-dell] primer injected
+    8 lesson(s): T; runbook docs/kb/data-assets-db-catalog.md: Database-tier catalog (lab-database-c; ansible playbook
+    conformance: check BOTH the declaring SSOT ('
+- at: 2026-12-19 17:24
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 17:55'
+- at: 2026-12-19 17:36
+  from: idc02
+  text: claimed
+- at: 2026-12-19 17:36
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 17:37
+  from: chaba
+  text: started devin-task-20261219-173740-manual-scan-2026-12-19-found-s on idc02 (dispatch executor=claude)
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-news-event-feeds-review] primer injected 8 lesson(s): Cherry-pick `origin/f;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02
+    controller, read; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; [jobrun-regress-ansible-audit-board-idc02]
+    primer injected 8 '
+- at: 2026-12-19 17:55
+  from: devin
+  text: 'DONE (dispatch 20261219-173740, commit a03d2e12fa8 on dispatch branch). Built the recurring audit: scripts/data-quality-audit.py
+    reads inventory from data-assets.yml + check params from new docs/ssot/infrastructure/ssot.data-quality.yml
+    — freshness/gaps/integrity/schema per dataset, structural_gaps declared not filed. Acceptance verified: set100.csv
+    reports the exact 2005-10-14..2005-12-13 60d hole as structural:true (index base 2005-04-30 confirmed vs set.or.th);
+    set50 482d vendor boundary like'
+- at: 2026-12-19 18:02
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-173740-manual-scan-2026-12-19-found-s/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 18:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 18:02
+  from: chaba
+  text: pushed dispatch/20261219-173740-manual-scan-2026-12-19-found-s to origin
+- at: 2026-12-19 18:02
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 18:02
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 18:02
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 18:02
+  from: chaba
+  text: auto-merged f069fb73 (dispatch/20261219-173740-manual-scan-2026-12-19-found-s) → origin/master
+- at: 2026-12-19 18:02
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-173740-manual-scan-2026-12-19-found-s,
+    branch dispatch/20261219-173740-manual-scan-2026-12-19-found-s'
+- at: 2026-12-19 18:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 06:20
+  from: chaba
+  text: 'data-quality-audit [tony_dell] 2026-12-19 — 3 new finding(s), 0 resolved
+
+    - ylg-email-events: freshness [error] last write 180.4h ago > 168h bound
+
+    - ylg-ledger: freshness [error] last write 180.5h ago > 168h bound
+
+    - disc--gold-eval-forecast-backtests-qc-date-tony_dell: existence [error] disc--gold-eval-forecast-backtests-qc-date-tony_dell:
+    /home/tony/gold-eval/forecast/backtests/qc/$(date missing'
+- at: 2026-12-20 06:28
+  from: chaba
+  text: 'data-quality-audit [idc03] 2026-12-19 — 4 new finding(s), 0 resolved
+
+    - news-candidates-pool: integrity [warn] 1 unparseable jsonl line(s)
+
+    - news-candidates-pool: integrity [error] 3 duplicate cid value(s)
+
+    - moc-trade-monthly: existence [error] moc-trade-monthly: /home/tony/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/moc_trade_monthly.csv
+    missing
+
+    - fdi-set-stocks:GIFT.csv: freshness [error] last obs 2024-12-23 is 727.0d old > bound 7d'
+ref: AUD-2657
+claim:
+  since: 2026-12-19 17:36
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 18:04
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,117 @@
+id: news-sentiment-jsonl-pub-ts
+title: 'News sentiment: persist article pub timestamps in JSONL + fix sort granularity'
+column: done
+updated: 2026-12-21 04:21
+brief: news_headlines_*.jsonl drops pubDate (keeps only scoring date) and fetch_headlines sorts by day-truncated
+  string. Persist full pub ISO-8601 + sort by real datetime — needed for point-in-time backtest alignment and LLM
+  re-scoring audits.
+priority: medium
+tags:
+- gold
+- news
+- sentiment
+spec: 'In experiments/gold-thb-usd-causality/news_sentiment.py (origin/master):
+
+
+  1) fetch_headlines: keep the parsed datetime (it currently stores only dt.strftime(''%Y-%m-%d'')). Sort/dedupe
+  ''keep newest'' by the real datetime, not the day string — within-day order is currently arbitrary RSS order.
+
+  2) append_jsonl: add ''pub'' field — ISO-8601 UTC of article publish time — to each record alongside existing
+  {date, asset, title, source, score}. ''date'' stays the scoring date (schema is additive; no consumers exist yet
+  besides the dedup key (date,asset,norm_title) which is unchanged).
+
+  3) If OPS-2291 (Thai coverage) lands first/parallel: Thai items carry the same fields; coordinate so both changes
+  merge cleanly — whichever lands second rebases.
+
+
+  Why: OPS-2290 (GDELT backfill) and any future point-in-time eval need article-time alignment, not just scoring-day;
+  LLM re-scoring audits need to know which articles existed when.
+
+
+  Done-when: JSONL records carry pub; --dry-run shows correct ordering; one live run verified on tony-dell; outcome
+  doc notes schema addition.'
+ref: OPS-2292
+comms:
+- at: 2026-12-13 13:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 13:10
+  from: chaba
+  text: classified as devin (fallback conf 0.05)
+- at: 2026-12-13 13:10
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 13:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.45 > 0.7)'
+- at: 2026-12-13 13:11
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.15 > 0.75)'
+- at: 2026-12-13 13:11
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 13:11
+  from: chaba
+  text: started devin-task-25691213-131138-in-experiments-gold-thb-usd-ca on tony-dell (dispatch)
+- at: 2026-12-13 13:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): news_sentiment.csv coverage started 2026-12-05; only ~3 OOS prediction days
+    exis; [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: attempt-1 branch ne; Attempt 3 of a card
+    can still be dispatched after merge-sweep already auto-close; [lesson-audit-bodylen-tagstrip-noise] merge-sweep:
+    merged f9216a61 (dispatch/256; [lessons-mddb-mirror-thin] merge-sweep: dispatch/20261206-201545-chaba-lessons-m;
+    [runner-tool-drift-fleet] auto-merge not done: push: Authoriz'
+- at: 2026-12-13 13:13
+  from: devin
+  text: 'done: news_sentiment.py now carries parsed pubDate through fetch_headlines (dedupe sorts on real datetime
+    desc, naive->UTC normalized) and append_jsonl writes pub=ISO-8601 UTC alongside {date,asset,title,source,score};
+    dedup key unchanged. Verified live on tony-dell: --dry-run ok, pub-sorted desc for xau/thb/set, live run produced
+    pub-carrying JSONL, re-run deduped 25->25. Commits 970234c + outcome doc f1e23af on dispatch/25691213-131138-in-experiments-gold-thb-usd-ca.
+    OPS-2291 not yet carded/br'
+- at: 2026-12-13 13:17
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-131138-in-experiments-gold-thb-usd-ca no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-13 13:18
+  from: chaba
+  text: 'merge-sweep: merged a0d293e5 (dispatch/25691213-131138-in-experiments-gold-thb-usd-ca from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-131138-in-experiments-gold-thb-usd-ca.md)
+    — auto-closed'
+- at: 2026-12-13 13:18
+  from: local
+  text: 'pub milestone: card verified: news-sentiment-jsonl-pub-ts on idc03 — merged a0d293e5 (dispatch/25691213-131138-in-experiments-gold-thb-usd-ca
+    from tony-dell) -> origin/master — verified — a — merged a0d293e5 (dispatch/25691213-131138-in-experiments-gold-thb-usd-ca
+    from tony-dell) -> origin/master — verified — auto-closed [evt-fbdbe603ee0e3765]'
+- at: 2026-12-13 13:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-131138-in-experiments-gold-thb-usd-ca,
+    branch dispatch/25691213-131138-in-experiments-gold-thb-usd-ca on tony-dell'
+- at: 2026-12-13 13:25
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 13:25
+  from: chaba
+  text: pushed dispatch/25691213-131138-in-experiments-gold-thb-usd-ca to origin
+- at: 2026-12-13 13:25
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691213-131138-in-experiments-gold-thb-usd-ca - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 13:17
+  verified: true
+claim:
+  since: 2026-12-13 13:11
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-131138-in-experiments-gold-thb-usd-ca.md

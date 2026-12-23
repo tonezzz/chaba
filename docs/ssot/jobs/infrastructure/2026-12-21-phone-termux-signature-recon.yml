@@ -1,0 +1,58 @@
+id: 2026-12-21-phone-termux-signature-recon
+title: chaba-phone — installed com.termux is F-Droid-signed; Termux:Widget must be the F-Droid APK
+card: phone-watchdog-termux-signature-recon
+dispatch: 20261221-134109-read-only-recon-only-do-not-ch
+date: 2026-12-21
+status: verified — signature provenance established, read-only, no device state changed
+
+mode: |
+  Read-only recon via `ssh idc03` → `~/platform-tools/adb -s
+  100.92.65.6:5555 shell|exec-out`. No installs, no pokes sent by this
+  session, no watchdog/service interaction; the two running controlled
+  experiments were untouched. APK was streamed once through
+  `adb exec-out cat | python3` for signing-block parsing — never written
+  to disk anywhere.
+
+device_facts: |
+  com.termux on chaba-phone (HONOR NAA-LX2, Android 15):
+    versionName=0.118.3 versionCode=1002 minSdk=24 targetSdk=28
+    apkSigningVersion=3 (v2+v3 blocks present; v1 not used by signer)
+    codePath=/data/app/~~5zOBaP2DIfTraW2yuVn61A==/com.termux-aHZVrRpBKx0ntNRZvP1Bxw==
+    base.apk size=113880067 sha256=e6265a57eb5ca363808488e3b01955958bed93bc0c8a0d281849b363b11027ec
+    firstInstallTime=2026-12-15 13:44:12  lastUpdateTime=2026-12-15 13:44:25
+    installerPackageName=null installerPackageUid=-1
+    initiatingPackageName=com.android.shell   (installed via `adb install`)
+    signatures=PackageSignatures{4d81105 version:3, signatures:[7c3fcce], past signatures:[]}
+  Add-ons (all shell-installed 2026-12-15, same signing cert):
+    com.termux.api  0.53.0 (vc 1002)  signatures:[7c3fcce]
+    com.termux.boot 0.7    (vc 7)     signatures:[7c3fcce] (apkSigningVersion=1)
+  com.termux.widget: NOT installed.
+
+signature_evidence: |
+  Two independent layers agree:
+  1. PackageManager hashCode: signatures:[7c3fcce] == spec's F-Droid
+     Android Signature.hashCode 07c3fcce (leading zero elided in dump).
+     GitHub-debug candidate would show db86cf3c — it does not.
+  2. APK Signing Block parsed directly from the installed base.apk
+     (streamed, not copied): v2 and v3 signer cert DER sha256 =
+     228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42
+     — byte-identical to the spec's known F-Droid Termux cert. The
+     GitHub-debug cert b6da0148... does not appear.
+
+verdict_for_widget_install: |
+  Tony's gate "install Termux:Widget ONLY if the signature matches" is
+  satisfied ONLY by the F-Droid-signed Termux:Widget APK (cert DER sha256
+  228fb2cf...). The GitHub debug APK (cert b6da0148...) will NOT match —
+  installing it would fail with INSTALL_FAILED_UPDATE_INCOMPATIBLE or
+  shared-signature errors against com.termux/com.termux.api/com.termux.boot.
+  Practical selector: download Termux:Widget from F-Droid (or verify the
+  APK's signer cert sha256 == 228fb2cf... before `adb install`).
+
+verification: |
+  Reproduce read-only:
+    ssh idc03 '~/platform-tools/adb -s 100.92.65.6:5555 shell \
+      "pm dump com.termux | grep -E \"signatures=|versionName=|installer|initiating|firstInstall|lastUpdate|codePath\""'
+  Cert-level proof requires streaming base.apk through exec-out into a
+  signing-block parser (v2 id 0x7109871a / v3 id 0xf05368c0 pairs before
+  the Central Directory); method described in this file's dispatch
+  outcome doc.

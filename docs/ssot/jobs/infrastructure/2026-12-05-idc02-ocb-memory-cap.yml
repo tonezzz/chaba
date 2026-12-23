@@ -1,0 +1,111 @@
+---
+title: "MEM-1833 — openchamber.service cgroup memory bound on idc02 (ocb-hosted batch ansible cap)"
+subtitle: >-
+  MEM-1812 found agent-pane-spawned batch ansible (bench-edu-manage 3.5h,
+  security-plan.yml, archive-pack.yml) running inside the openchamber
+  cgroup contributing ~2.4G swap during the 2026-12-05 pressure event.
+  New gated playbook installs a persistent drop-in + live set-property:
+  MemoryHigh=4G / MemoryMax=8G / MemorySwapMax=2G — no service restart.
+icon: gauge
+date: 2026-12-05
+card: idc02-ocb-bench-memory-cap
+ref: MEM-1833
+status: applied-verified
+
+context:
+  trigger: >-
+    Card idc02-ocb-bench-memory-cap (dispatch, MEM-1812 recommendation #1):
+    identify which units/jobs run batch ansible inside the ocb cgroup on
+    idc02, bound them via the codified governance path (or route long
+    benches elsewhere if capping is wrong), ansible-first with --check
+    --diff then gated apply.
+  findings:
+    - >-
+      The batch ansible was NOT ssot.jobs.yml units. systemd-cgls on
+      idc02 shows ansible-playbook, python bench scripts (p1_run8.py),
+      sleeps and MCP helpers as direct children of openchamber.service —
+      spawned by OpenChamber agent panes (Ada OCB / opencode sessions).
+      Any agent session can launch arbitrary batch work inside the pane
+      cgroup; there is no static job list to reroute.
+    - >-
+      ssot.jobs.yml idc02 ansible jobs (ansible-audit-board,
+      ansible-repo-sync-*, home-catalog, fs-catalog, process-catalog,
+      local-bin-census) are separate systemd units running small
+      read-only playbooks — out of scope, unaffected.
+    - >-
+      openchamber.service had MemoryMax=infinity / MemorySwapMax=infinity.
+      Live at dig time: MemoryCurrent=2.57G, MemorySwapCurrent=2.29G,
+      MemoryPeak=6.0G / MemorySwapPeak=2.6G since the 08:17 restart —
+      still hosting two ansible-playbook children + an 842MB python bench.
+    - >-
+      Governance path check: systemd-governance.yml owns CPUWeight/IOWeight
+      only and explicitly excludes memory caps; idc03-memory-guard.yml is
+      the memory-cap precedent (drop-in + set-property, gated apply,
+      no restart). Routing benches to tony-omen/con01 was rejected as the
+      primary fix — pane-spawned work is ad-hoc and cannot be statically
+      routed; the cgroup bound is the only enforceable gate. (Long
+      benches SHOULD still prefer tony-omen by convention — noted in
+      card comms.)
+
+changes:
+  - id: idc02_ocb_memory_guard_playbook
+    verdict: applied-verified
+    action: >-
+      New ansible/playbooks/idc02-ocb-memory-guard.yml — hosts: idc02,
+      user scope, gated on idc02_ocb_memory_guard_approved +
+      card_id/card_ref (same gate shape as idc03-memory-guard.yml).
+      Writes ~/.config/systemd/user/openchamber.service.d/
+      60-memory-guard.conf (persistent) with MemoryHigh=4096M,
+      MemoryMax=8192M, MemorySwapMax=2048M; daemon-reload; live
+      `systemctl --user set-property` (no restart); verify task asserts
+      effective cgroup values. Bounds rationale: above the observed
+      6.0G/2.6G peak so legit heavy sessions survive, below host
+      capacity; swap cap is the incident-specific bound. No
+      OOMScoreAdjust — pane is not a preferred victim; on cgroup OOM
+      the kernel reaps the largest child (typically the batch job).
+    run: >-
+      From the dispatch worktree on tony-dell:
+      cd ansible && ansible-playbook playbooks/idc02-ocb-memory-guard.yml
+      --check --diff --limit idc02  (ok=2 changed=2 — dir mode 0775->0755
+      + new drop-in only)
+      then real run -e idc02_ocb_memory_guard_approved=true
+      -e card_id=idc02-ocb-bench-memory-cap -> ok=7 changed=2 failed=0.
+  - id: idc02_ocb_live_caps
+    verdict: applied-verified
+    action: >-
+      Verified post-apply on idc02: systemctl --user show reports
+      MemoryHigh=4294967296 / MemoryMax=8589934592 /
+      MemorySwapMax=2147483648; cgroup files
+      memory.high/memory.max/memory.swap.max match; openchamber.service
+      stayed active/running throughout (no restart). MemorySwapCurrent
+      2.29G sits above the new 2G swap.max — the kernel reclaims cold
+      pages under pressure; the cap bounds NEW swap growth, which is
+      the incident vector.
+
+not_in_scope:
+  - >-
+    tony-dell's openchamber.service is the declared soak-fallback pane
+    (ocb_role: fallback) — same unbounded exposure but not the incident
+    host; worth a follow-up if the pane is kept.
+  - >-
+    dispatch-scheduler.service on idc02 (Ansible Dispatch Scheduler,
+    queue/scheduler.py --max-concurrent 3) is a separate unit, currently
+    ~2.6M RSS — monitored, not capped.
+  - >-
+    MEM-1812 recommendations #2-#4 (jevos 2G ceiling flap, embed backlog
+    throttle, broken user netdata/node-exporter units, playlived flap)
+    remain with their own cards.
+
+rollback: >-
+  Delete ~/.config/systemd/user/openchamber.service.d/60-memory-guard.conf
+  on idc02, `systemctl --user daemon-reload`, then
+  `systemctl --user set-property openchamber.service MemoryHigh=
+  MemoryMax= MemorySwapMax=infinity`. No data or service state to restore.
+
+followups:
+  - >-
+    If the pane is ever retired on idc02 (or the fallback on tony-dell
+    is), the drop-in goes with the unit — no separate cleanup.
+  - >-
+    Consider declaring the same guard for tony-dell's fallback pane via
+    a hosts-var extension if it stays beyond soak.

@@ -1,0 +1,477 @@
+{
+ "meta": {
+  "generated": "2026-12-14",
+  "card": "economic-linkage-atlas-input-output-tabl-7828e1",
+  "companion": "industry-cluster-lead-lag-backtest-does-d97b7f (OPS-2446)",
+  "io_source": "ADB MRIO 2025 (75 economies, current prices, mn USD), Thailand domestic block; 35 MRIO sectors; downloaded kidb.adb.org/download/mrio-file/477 on 2026-12-14",
+  "io_caveats": [
+   "domestic THA->THA block only \u2014 imported inputs excluded ( understates PETRO/ENERG/CONMAT )",
+   "35-sector granularity collapses BANK=FIN=INSUR=c28 and merges subsectors",
+   "SET-group->MRIO-sector mapping is approximate (documented per pair)",
+   "ADB MRIO is WIOD-derived; NESDB native tables (2015 public; 2021 released Apr-2026 as 419-page PDF) not machine-parsed \u2014 TODO follow-up"
+  ],
+  "leadlag_source": "docs/reports/set-sector-rotation-2026-12-14.json h4.fine.matrix \u2014 corr(r_supplier(t), r_buyer(t+1)), 263 months, 15 groups; mean 0.0995 vs mechanical baseline 0.073",
+  "group_coverage": "15/28 SET sectors usable (>=2 PIT members & history): BANK COMM CONMAT CONS ENERG ETRON FIN FOOD HELTH ICT MEDIA PETRO PROP TOURISM TRANS; dropped: AGRI AUTO FASHION HOME IMM INSUR MINE PAPER PERSON PKG PROF REHABCO STEEL PF&REITs",
+  "us_check": "same MRIO USA block: nonmetal+basicmetals->construction input share 0.187 vs TH 0.856 \u2014 Thai construction far more materials-intensive domestically (or mapping artifact); financial->real estate 0.251 vs TH 0.327; petroleum->air transport 0.117 vs TH 0.391"
+ },
+ "pairs": [
+  {
+   "pair": "CONMAT->CONS",
+   "supplier": "CONMAT",
+   "buyer": "CONS",
+   "flow": "supplier->buyer",
+   "channel": "Construction materials (cement, steel, glass, construction chemicals) are ~60% of contractor cost (Krungsri); orders/costs transmit into CONS earnings with a lag",
+   "evidence": "io_measured",
+   "confidence": "high",
+   "citations": [
+    "ADB MRIO 2025 THA domestic block c11+c12+c10 -> c18",
+    "Krungsri construction-materials outlook (I-O 2015: 60% of construction cost is materials)",
+    "set-sector-rotation-2026-12-14.json h4"
+   ],
+   "io_coeff": 0.34087,
+   "input_share_dom": 0.8562,
+   "leadlag": 0.196,
+   "leadlag_rev": 0.102,
+   "asym": 0.094,
+   "note": "strongest measured pair in the atlas; also top-tier leadlag asymmetry"
+  },
+  {
+   "pair": "CONMAT->PROP",
+   "supplier": "CONMAT",
+   "buyer": "PROP",
+   "flow": "supplier->buyer",
+   "channel": "Developer project costs are materials-heavy; presales/construction-cost cycle links cement/steel equities to developer margins",
+   "evidence": "io_measured+leadlag",
+   "confidence": "high",
+   "citations": [
+    "ADB MRIO 2025 THA c11+c12+c10 -> c29",
+    "lead-lag +0.263 = highest single directed pair in 210-pair screen",
+    "Statista TH construction material cost mix 2023"
+   ],
+   "io_coeff": 0.01445,
+   "input_share_dom": 0.0584,
+   "leadlag": 0.263,
+   "leadlag_rev": 0.141,
+   "asym": 0.122,
+   "note": "TOP leadlag pair overall; CONMAT is the matrix-wide leader source"
+  },
+  {
+   "pair": "BANK->PROP",
+   "supplier": "BANK",
+   "buyer": "PROP",
+   "flow": "supplier->buyer",
+   "channel": "Banks fund developers (pre-finance) and mortgages; property credit cycle co-moves with developer equity performance",
+   "evidence": "io_measured+regulatory",
+   "confidence": "high",
+   "citations": [
+    "ADB MRIO 2025 THA c28 -> c29 input share 0.33",
+    "BOT FI_CB_094 Real Estate Loan Report Q2/2025: THB 728bn pre-finance to developers + THB 2.72tn mortgages",
+    "BOT FSR 2024"
+   ],
+   "io_coeff": 0.08092,
+   "input_share_dom": 0.3272,
+   "leadlag": 0.228,
+   "leadlag_rev": 0.25,
+   "asym": -0.022,
+   "note": "BANK and FIN identical at 35-sector granularity (both c28)"
+  },
+  {
+   "pair": "PROP->CONS",
+   "supplier": "PROP",
+   "buyer": "CONS",
+   "flow": "demand->supply (reverse of I-O flow)",
+   "channel": "Property launches/pre-sales pull construction orders \u2014 Tony SYNTEC thesis direction; I-O flow CONS->PROP is small because developers outsource via contracts, not sector purchases",
+   "evidence": "demand_channel+inferred",
+   "confidence": "medium",
+   "citations": [
+    "SYNTEC/CK thesis (OPS-2446 spec)",
+    "CONS->PROP I-O share only 0.02 \u2014 devs do not buy construction as intermediate input; channel is order flow",
+    "BOT FSR 2024: construction+real estate = elevated SME credit risk"
+   ],
+   "io_coeff": 0.00022,
+   "input_share_dom": 0.0006,
+   "leadlag": 0.123,
+   "leadlag_rev": 0.149,
+   "asym": -0.026,
+   "note": "test direction should be PROP_ret -> CONS_ret; I-O cannot measure order flow"
+  },
+  {
+   "pair": "PROP->CONMAT",
+   "supplier": "PROP",
+   "buyer": "CONMAT",
+   "flow": "demand->supply",
+   "channel": "Property pipeline drives cement/steel offtake; CONMAT->PROP leadlag (+0.263 vs 0.141) is consistent with materials orders leading developer recognition",
+   "evidence": "demand_channel+leadlag",
+   "confidence": "medium-high",
+   "citations": [
+    "Krungsri: construction materials move with construction+real estate",
+    "CONMAT->PROP leadlag asym +0.122"
+   ],
+   "io_coeff": 0.0002,
+   "input_share_dom": 0.0008,
+   "leadlag": 0.141,
+   "leadlag_rev": 0.263,
+   "asym": -0.122
+  },
+  {
+   "pair": "PETRO->TRANS",
+   "supplier": "PETRO",
+   "buyer": "TRANS",
+   "flow": "supplier->buyer",
+   "channel": "Jet fuel/diesel is ~32% of airline opex (THAI 2025 MDA), spiking to 50-60% in the 2026 fuel crisis; transport fuel costs transmit with a lag",
+   "evidence": "io_measured+disclosure",
+   "confidence": "high",
+   "citations": [
+    "ADB MRIO 2025 THA c8+c9+c10 -> c23-26 share 0.39",
+    "THAI Airways MDA FY2025: fuel THB47.4bn = 31.7% of opex",
+    "FSSIA THAI report: fuel ~33% of opex, $5/bbl -> 6-7% profit",
+    "Nation/Bangkok Post Jun-May 2026 fuel crisis"
+   ],
+   "io_coeff": 0.1638,
+   "input_share_dom": 0.3911,
+   "leadlag": 0.076,
+   "leadlag_rev": 0.061,
+   "asym": 0.015,
+   "note": "strong mechanism + I-O; monthly leadlag weak (0.076) \u2014 fuel pass-through is fast/regulated, may need earnings-frequency test"
+  },
+  {
+   "pair": "PETRO->ENERG",
+   "supplier": "PETRO",
+   "buyer": "ENERG",
+   "flow": "supplier->buyer",
+   "channel": "Refineries sell fuel oil/LPG/feedstock to IPPs and gas separation; petchem margins and power fuel costs co-move",
+   "evidence": "io_measured",
+   "confidence": "medium-high",
+   "citations": [
+    "ADB MRIO 2025 THA c8-10 -> c17 share 0.156",
+    "PTT group structure (PTTGC/IRPC/EGAT fuel linkage)"
+   ],
+   "io_coeff": 0.0507,
+   "input_share_dom": 0.1563,
+   "leadlag": 0.178,
+   "leadlag_rev": 0.159,
+   "asym": 0.019
+  },
+  {
+   "pair": "ENERG->PETRO",
+   "supplier": "ENERG",
+   "buyer": "PETRO",
+   "flow": "supplier->buyer",
+   "channel": "Electricity/gas is a refining and petrochem feedstock cost (utilities ~17% of PETRO domestic inputs)",
+   "evidence": "io_measured",
+   "confidence": "medium",
+   "citations": [
+    "ADB MRIO 2025 THA c17+c2 -> c8-10 share 0.174"
+   ],
+   "io_coeff": 0.04033,
+   "input_share_dom": 0.1743,
+   "leadlag": 0.159,
+   "leadlag_rev": 0.178,
+   "asym": -0.019
+  },
+  {
+   "pair": "ENERG->PROP",
+   "supplier": "ENERG",
+   "buyer": "PROP",
+   "flow": "supplier->buyer",
+   "channel": "Construction/property opex includes power tariffs and utilities connections; secondary",
+   "evidence": "io_measured",
+   "confidence": "medium-low",
+   "citations": [
+    "ADB MRIO 2025 THA c17+c2 -> c29 share 0.171",
+    "leadlag asym +0.073"
+   ],
+   "io_coeff": 0.04226,
+   "input_share_dom": 0.1709,
+   "leadlag": 0.19,
+   "leadlag_rev": 0.117,
+   "asym": 0.073
+  },
+  {
+   "pair": "ENERG->TOURISM",
+   "supplier": "ENERG",
+   "buyer": "TOURISM",
+   "flow": "supplier->buyer",
+   "channel": "Hotel energy costs (AC load) \u2014 real but small margin channel",
+   "evidence": "io_measured",
+   "confidence": "medium-low",
+   "citations": [
+    "ADB MRIO 2025 THA c17+c2 -> c22 share 0.169"
+   ],
+   "io_coeff": 0.06468,
+   "input_share_dom": 0.1687,
+   "leadlag": 0.056,
+   "leadlag_rev": 0.082,
+   "asym": -0.026
+  },
+  {
+   "pair": "FOOD->TOURISM",
+   "supplier": "FOOD",
+   "buyer": "TOURISM",
+   "flow": "supplier->buyer",
+   "channel": "Hotels/restaurants procure food & beverages as inputs (~19% of TOURISM domestic intermediates)",
+   "evidence": "io_measured",
+   "confidence": "medium",
+   "citations": [
+    "ADB MRIO 2025 THA c3 -> c22 share 0.187",
+    "chain hotels source F&B regionally"
+   ],
+   "io_coeff": 0.07155,
+   "input_share_dom": 0.1866,
+   "leadlag": 0.089,
+   "leadlag_rev": 0.076,
+   "asym": 0.013
+  },
+  {
+   "pair": "COMM->TOURISM",
+   "supplier": "COMM",
+   "buyer": "TOURISM",
+   "flow": "supplier->buyer",
+   "channel": "Tourist retail/F&B spending \u2014 but COMM here is wholesale/retail trade margin, not goods production",
+   "evidence": "io_measured",
+   "confidence": "medium-low",
+   "citations": [
+    "ADB MRIO 2025 THA c20+c21+c19 -> c22 share 0.257"
+   ],
+   "io_coeff": 0.09833,
+   "input_share_dom": 0.2565,
+   "leadlag": 0.131,
+   "leadlag_rev": 0.132,
+   "asym": -0.001,
+   "note": "distribution margin channel, not production linkage"
+  },
+  {
+   "pair": "COMM->FOOD",
+   "supplier": "COMM",
+   "buyer": "FOOD",
+   "flow": "supplier->buyer",
+   "channel": "Modern trade/distribution margin on food sales (CP All, Big C, CJ etc.)",
+   "evidence": "io_measured",
+   "confidence": "medium-low",
+   "citations": [
+    "ADB MRIO 2025 THA c20-21 -> c3 share 0.234, coeff 0.141"
+   ],
+   "io_coeff": 0.14143,
+   "input_share_dom": 0.2338,
+   "leadlag": 0.109,
+   "leadlag_rev": 0.131,
+   "asym": -0.022
+  },
+  {
+   "pair": "COMM->PETRO",
+   "supplier": "COMM",
+   "buyer": "PETRO",
+   "flow": "supplier->buyer",
+   "channel": "Fuel retail margin (Bangchak, IRPC retail networks)",
+   "evidence": "io_measured",
+   "confidence": "low-medium",
+   "citations": [
+    "ADB MRIO 2025 THA c20-21 -> c8-10 share 0.100"
+   ],
+   "io_coeff": 0.079,
+   "input_share_dom": 0.3414,
+   "leadlag": 0.14,
+   "leadlag_rev": 0.134,
+   "asym": 0.006
+  },
+  {
+   "pair": "CONMAT->ETRON",
+   "supplier": "CONMAT",
+   "buyer": "ETRON",
+   "flow": "supplier->buyer",
+   "channel": "Fabricated metals + plastics are inputs to electrical/optical equipment mfg; high share partly reflects small domestic intermediate basket",
+   "evidence": "io_measured",
+   "confidence": "medium",
+   "citations": [
+    "ADB MRIO 2025 THA c11+c12+c10 -> c14 share 0.533",
+    "mapping caveat: c14 = electrical AND optical equipment"
+   ],
+   "io_coeff": 0.21954,
+   "input_share_dom": 0.5334,
+   "leadlag": 0.201,
+   "leadlag_rev": 0.087,
+   "asym": 0.114,
+   "note": "leadlag asym +0.114 supports direction; verify at firm level (e.g. supply to disk-drive/PCB chain)"
+  },
+  {
+   "pair": "ICT->BANK",
+   "supplier": "ICT",
+   "buyer": "BANK",
+   "flow": "supplier->buyer",
+   "channel": "Banks are large telecom/IT spenders (channels, data centers); weak cost-pass-through channel",
+   "evidence": "io_measured",
+   "confidence": "low-medium",
+   "citations": [
+    "ADB MRIO 2025 THA c27 -> c28 share 0.109",
+    "leadlag ICT->FIN +0.161 vs FIN->ICT +0.069 (asym +0.092)"
+   ],
+   "io_coeff": 0.02228,
+   "input_share_dom": 0.1094,
+   "leadlag": 0.143,
+   "leadlag_rev": 0.149,
+   "asym": -0.006
+  },
+  {
+   "pair": "BANK->ICT",
+   "supplier": "BANK",
+   "buyer": "ICT",
+   "flow": "supplier->buyer",
+   "channel": "Banks buy IT services via c30/c27 \u2014 thin measured channel",
+   "evidence": "io_measured",
+   "confidence": "low",
+   "citations": [
+    "ADB MRIO 2025 THA c28 -> c27 share 0.115"
+   ],
+   "io_coeff": 0.04844,
+   "input_share_dom": 0.115,
+   "leadlag": 0.149,
+   "leadlag_rev": 0.143,
+   "asym": 0.006
+  },
+  {
+   "pair": "PETRO->COMM",
+   "supplier": "PETRO",
+   "buyer": "COMM",
+   "flow": "supplier->buyer",
+   "channel": "Logistics fleets buy fuel via COMM/transport trade \u2014 overlaps PETRO->TRANS",
+   "evidence": "io_measured",
+   "confidence": "low-medium",
+   "citations": [
+    "ADB MRIO 2025 THA c8-10 -> c20-21 share 0.100"
+   ],
+   "io_coeff": 0.02435,
+   "input_share_dom": 0.1004,
+   "leadlag": 0.134,
+   "leadlag_rev": 0.14,
+   "asym": -0.006
+  },
+  {
+   "pair": "ETRON->ICT",
+   "supplier": "ETRON",
+   "buyer": "ICT",
+   "flow": "data_flagged",
+   "channel": "Electronics components pricing -> telecom equipment capex? plausible but unverified",
+   "evidence": "inferred_corr",
+   "confidence": "low",
+   "citations": [
+    "leadlag asym +0.146 \u2014 2nd largest asymmetry in matrix",
+    "no clear I-O or disclosure channel found"
+   ],
+   "io_coeff": 0.0001,
+   "input_share_dom": 0.0002,
+   "leadlag": 0.118,
+   "leadlag_rev": -0.028,
+   "asym": 0.146,
+   "note": "web-search found no mechanism; likely multiple-testing artifact or via global tech cycle"
+  },
+  {
+   "pair": "TRANS->MEDIA",
+   "supplier": "TRANS",
+   "buyer": "MEDIA",
+   "flow": "data_flagged",
+   "channel": "None found \u2014 transport->media leadlag likely spurious",
+   "evidence": "inferred_corr",
+   "confidence": "low",
+   "citations": [
+    "leadlag asym +0.143",
+    "no economic channel identified"
+   ],
+   "io_coeff": 0.003,
+   "input_share_dom": 0.013,
+   "leadlag": 0.153,
+   "leadlag_rev": 0.01,
+   "asym": 0.143,
+   "note": "flag for OPS-2446 as negative control candidate"
+  },
+  {
+   "pair": "CONMAT->FOOD",
+   "supplier": "CONMAT",
+   "buyer": "FOOD",
+   "flow": "data_flagged",
+   "channel": "Construction materials -> food processing? weak (packaging overlaps CONMAT c10)",
+   "evidence": "inferred_corr",
+   "confidence": "low",
+   "citations": [
+    "leadlag asym +0.143",
+    "CONMAT includes rubber/plastics c10 which does feed food packaging \u2014 partial mechanism"
+   ],
+   "io_coeff": 0.08525,
+   "input_share_dom": 0.1409,
+   "leadlag": 0.223,
+   "leadlag_rev": 0.08,
+   "asym": 0.143
+  },
+  {
+   "pair": "ETRON->PROP",
+   "supplier": "ETRON",
+   "buyer": "PROP",
+   "flow": "data_flagged",
+   "channel": "Electronics -> property? no clear channel",
+   "evidence": "inferred_corr",
+   "confidence": "low",
+   "citations": [
+    "leadlag asym +0.164",
+    "CONMAT->PROP is the real property-cycle pair; ETRON->PROP likely rides the same early-cycle factor"
+   ],
+   "io_coeff": 4e-05,
+   "input_share_dom": 0.0001,
+   "leadlag": 0.201,
+   "leadlag_rev": 0.037,
+   "asym": 0.164
+  },
+  {
+   "pair": "TOURISM->HELTH",
+   "supplier": "TOURISM",
+   "buyer": "HELTH",
+   "flow": "data_flagged",
+   "channel": "Medical tourism angle is real but tiny at group level",
+   "evidence": "inferred_corr",
+   "confidence": "low",
+   "citations": [
+    "leadlag asym +0.114",
+    "Thailand medical tourism exists (BDMS/BDH) but channel is demand-side, not I-O"
+   ],
+   "io_coeff": 0.00181,
+   "input_share_dom": 0.0074,
+   "leadlag": 0.1,
+   "leadlag_rev": -0.014,
+   "asym": 0.114
+  },
+  {
+   "pair": "TOURISM->FOOD",
+   "supplier": "TOURISM",
+   "buyer": "FOOD",
+   "flow": "demand->supply",
+   "channel": "Inbound tourists spend on F&B (arrivals -> restaurant revenue, ~1-2 quarter lag)",
+   "evidence": "demand_channel",
+   "confidence": "medium-low",
+   "citations": [
+    "tourism satellite accounts; hotels F&B ~30-40% of room+F&B revenue",
+    "leadlag 0.089/0.076 weak"
+   ],
+   "io_coeff": 0.00206,
+   "input_share_dom": 0.0034,
+   "leadlag": 0.076,
+   "leadlag_rev": 0.089,
+   "asym": -0.013,
+   "note": "final-demand channel invisible to production I-O block"
+  },
+  {
+   "pair": "TOURISM->COMM",
+   "supplier": "TOURISM",
+   "buyer": "COMM",
+   "flow": "demand->supply",
+   "channel": "Tourist retail spending (OTAs, duty free, malls)",
+   "evidence": "demand_channel",
+   "confidence": "low-medium",
+   "citations": [
+    "leadlag TOURISM->COMM not in top pairs"
+   ],
+   "io_coeff": 0.00277,
+   "input_share_dom": 0.0114,
+   "leadlag": 0.132,
+   "leadlag_rev": 0.131,
+   "asym": 0.001
+  }
+ ]
+}

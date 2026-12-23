@@ -5,3 +5,4 @@ Description=JevNest KK-LLM lane metrics rollup (job:jevnest-kk-llm-metrics, rend
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/kk_mac_metrics.py --tokens --publish --window-days 7 --budget-s 240
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job jevnest-kk-llm-metrics --host tony_dell --unit %n

@@ -1,0 +1,35 @@
+{# hardware-census-summary.j2 — fleet hardware + drive-health summary.
+   Context: audited_hosts, hostvars (census_report per probed host),
+   probe_ts, census_out. Emits hosts.<inv>.{state,system,drives} —
+   state is the worst drive health on the host (crit > warn > ok);
+   'unknown' SMART (unreadable bridge) does not escalate host state but
+   stays visible per-drive; skip = outside this run's --limit;
+   unreachable = probed but yielded no report. #}
+{%- set ns = namespace(hosts={}, rank={"ok":0,"unknown":0,"warn":1,"crit":2}) -%}
+{%- for t in audited_hosts -%}
+{%-   if hostvars[t].census_report is not defined -%}
+{%-     set _ = ns.hosts.update({t: {'state': 'skip', 'system': {}, 'drives': []}}) -%}
+{%-   else -%}
+{%-     set r = hostvars[t].census_report -%}
+{%-     if r.drives is defined -%}
+{%-       set drows = [] -%}
+{%-       set worst = namespace(level='ok') -%}
+{%-       for d in r.drives -%}
+{%-         set lvl = d.health | default('unknown') -%}
+{%-         if lvl == 'crit' -%}{%- set worst.level = 'crit' -%}
+{%-         elif lvl == 'warn' and worst.level != 'crit' -%}{%- set worst.level = 'warn' -%}
+{%-         endif -%}
+{%-         set _ = drows.append({'name': d.name, 'model': d.model or (d['smart_model'] | default('', true)),
+                                  'size_gb': d.size_gb, 'tran': d.tran,
+                                  'health': lvl, 'flags': d.flags | default([])}) -%}
+{%-       endfor -%}
+{%-       set sys = {'cpu': (r.system.cpu_model | default('') | regex_replace('\\s*\\(.*', ''))[:48],
+                     'cores': r.system.cpu_cores, 'mem_gb': r.system.mem_gb,
+                     'os': r.system.os, 'chassis': (r.chassis.product | default(''))} -%}
+{%-       set _ = ns.hosts.update({t: {'state': worst.level, 'system': sys, 'drives': drows}}) -%}
+{%-     else -%}
+{%-       set _ = ns.hosts.update({t: {'state': 'unreachable', 'system': {}, 'drives': []}}) -%}
+{%-     endif -%}
+{%-   endif -%}
+{%- endfor -%}
+{{ {'ts': probe_ts, 'out': census_out, 'hosts': ns.hosts} | to_nice_yaml }}

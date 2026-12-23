@@ -1,0 +1,57 @@
+title: ACE-Step API on kk-mac + chaba-phone /compose slice (OPS-2651 build phase)
+date: 2026-12-23
+domain: ops
+card: kk-music-composer-ai-icon-on-chaba-phone-c7588b
+status: live-verified
+
+summary: >-
+  Stood up the persistent music-generation backend for the KK composer
+  card and shipped the first end-to-end compose slice: chaba-phone
+  phoneapp /compose page -> ACE-Step 1.5 REST API on kk-mac (MLX) ->
+  wav saved on phone with provenance -> mpv playback (BT speaker lane).
+  Verified live end-to-end 2026-12-23 ~13:16 +07.
+
+decisions:
+  - "Backend = ACE-Step 1.5 Apache-2.0 on kk-mac (KK permission 2026-12-19; 'tier=unlimited' MLX). Chosen over Gemini Lyria (spend-cap blocked 2026-12-19) and tony-omen CPU (231s/30s vs seconds on MPS)."
+  - "LM pinned to acestep-5Hz-lm-1.7B (already local) — auto tier=unlimited would pick acestep-5Hz-lm-4B which is NOT downloaded and crawls at ~100-900kB/s from HF."
+  - "Surface = phoneapp.py /compose (Termux PWA), not the native Kotlin app or /apps/ada — phoneapp already owns viz/voice/vision endpoints and is the card's named surface ('icon on the chaba-phone app')."
+  - "phoneapp.py now has a canonical repo copy at scripts/host/chaba-phone/phoneapp.py — it previously existed only on-device with .bak sprawl."
+
+infra:
+  service:
+    host: kk-mac (KKs-Mac-Studio, tailnet 100.108.217.17)
+    unit: ai.chaba.acestep-api LaunchAgent (gui/501, RunAtLoad+KeepAlive, ThrottleInterval 30)
+    wrapper: ~/bin/acestep-api-server.sh
+    plist_source: scripts/host/kk-mac/ai.chaba.acestep-api.plist
+    wrapper_source: scripts/host/kk-mac/acestep-api-server.sh
+    listen: "0.0.0.0:8001 (LAN+tailnet; API key required)"
+    secrets: "~/.config/secrets/acestep-api.env on kk-mac (ACESTEP_API_KEY, chmod 600); phone copy ~/acestep.env"
+    env: "ACESTEP_LM_BACKEND=mlx ACESTEP_LM_MODEL_PATH=acestep-5Hz-lm-1.7B ACESTEP_INIT_LLM=true ACESTEP_NO_INIT=false TOKENIZERS_PARALLELISM=false CHECK_UPDATE=false"
+    models_loaded: "acestep-v15-turbo (DiT) + vae + Qwen3-Embedding-0.6B + acestep-5Hz-lm-1.7B — ~9.3GB resident"
+    api: "POST /release_task, POST /query_result, GET /v1/audio?path=, GET /health, GET /v1/models, POST /format_input, POST /create_random_sample"
+    auth: "ai_token in body or Authorization: Bearer <ACESTEP_API_KEY>"
+  route_declared: "ssot.routes.yml services:acestep-api (render-routes.py regenerated routes.json)"
+  phoneapp:
+    page: "GET /compose (linked 🎼 Compose on /kanban button row)"
+    api: "/api/compose, /api/compose_status, /api/compose_list, /api/compose_audio, /api/compose_play"
+    storage: "~/compose/<task>-<i>.<ext> + ~/compose/provenance.jsonl on phone"
+    deploy: 'scp via idc03 jump (id_ed25519_phone :8022) -> ~/phoneapp.py.new -> sh phoneapp-compose-update.sh <key>; restart = pkill -f "^python3 .*phoneapp.py" (svc.sh respawns ~5s; anchored so it does NOT match the svc wrapper)'
+
+verification:
+  - "kk-mac /health: models_initialized=true llm_initialized=true loaded_model=acestep-v15-turbo loaded_lm_model=acestep-5Hz-lm-1.7B"
+  - "mn01->kk-mac tailnet :8001/health 200 (same path class the phone uses)"
+  - "E2E 2026-12-23: POST phone:8000/api/compose (30s ambient 70bpm A minor instrumental) -> task 2cd7bbc2 -> poll progress 79%->decoding->done -> 2cd7bbc2-0.wav 5.76MB on phone + provenance.jsonl record -> /api/compose_audio 200 audio/wav -> /api/compose_play -> mpv pid live on phone"
+  - "GET /compose 200 (8320b page), /api/compose_list 200"
+
+caveats:
+  - "In-memory job store: restart loses queued/running tasks (interactive use only)."
+  - "mp3 export needs ffmpeg on kk-mac (absent) — wav default; convert on tony-dell if needed."
+  - "~9GB models resident on KK's personal Mac — watch vs devnest lane memory guards (60%/50%)."
+  - "0.0.0.0 bind exposes API on home LAN too — API key is the only gate; do NOT add a public edge route."
+
+next_phases (card spec remainder):
+  - "DONE 2026-12-23 pm: send-to-vcast-screen — /api/compose_screens + /api/compose_cast in phoneapp.py, per-take 📺 button, audio served via edge /apps/phoneapp/api/compose_audio (verified delivered=1 to screen-6, consumer state=audio). Deployed md5 0001746df5c614e81f107d59d0b107be."
+  - "REFINE loop UI (section marks -> regenerate/layer, take versioning beyond flat list)"
+  - "PRODUCE: publish final mix -> Navidrome/gdrive + duck-under-voiceover (yt-voice-dub precedent)"
+  - "BRIEF assist: voice->prompt via existing /api/voice ASR; inspiration-search style-note agent"
+  - "Icon placement decision still open in card spec (native chaba-phone app vs phoneapp PWA — v1 chose PWA)"

@@ -1,0 +1,267 @@
+id: trl-scoreboard-page
+title: 'TRL scoreboard: single review surface — every strategy x every stage x verdict x artifact link'
+column: done
+updated: 2026-12-22 01:51
+brief: '''Bring all info on the table for team review.'' A generated scoreboard (markdown + ada-cms-pages report)
+  showing the full funnel: ideas -> screened -> PIT-clean -> cost-survived -> book-positive -> stress-passed ->
+  verdict -> paper -> live. Per strategy: current stage, gate status, key metrics, artifact links, days-in-stage.
+  Fed by trl-sweep-job; also manually regenerable. This is the page Tony/team reviews weekly instead of reading
+  scattered card comms.'
+priority: medium
+program: trading-lifecycle
+tags:
+- trading
+- lifecycle
+- scoreboard
+- reporting
+- review
+spec: 'On idc03. scripts/trading/trl-scoreboard.py reads stage artifacts + strategy-registry + board card states
+  -> docs/reports/trading-lifecycle/scoreboard-<date>.md + CMS page via /report endpoint. Columns: strategy, family,
+  stage, verdict, sharpe/excess/IC, cost-verdict, pit-verdict, paper-age, artifact. Sort by stage desc. Unittest
+  on fixture set. DEPENDS on trl-schema-and-registry (can build against schema before sweep exists).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+  status: done
+  runner: idc03
+  attempts: 1
+  task_id: 20261222-013233-on-idc03-scripts-trading-trl-s
+  result: 20261222-013233-on-idc03-scripts-trading-trl-s finished (inactive) — see `devin-dispatch logs 20261222-013233-on-idc03-scripts-trading-trl-s`
+  verified: true
+ref: KNB-2600
+comms:
+- at: 2026-12-15 19:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 19:25
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 19:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.65 > 0.7)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-16 01:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.49 > 0.7)'
+- at: 2026-12-16 02:00
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 02:01
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 07:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.33 > 0.7)'
+- at: 2026-12-16 09:31
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-16 09:40
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-16 10:27
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-16T03:55:58Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-16 13:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.17 > 0.7)'
+- at: 2026-12-16 19:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.34 > 0.7)'
+- at: 2026-12-16 20:31
+  from: chaba
+  text: 'idc03 defers: disk headroom 1943MB < 2048MB floor'
+- at: 2026-12-16 21:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.73 > 0.7)'
+- at: 2026-12-17 01:58
+  from: chaba
+  text: 'idc03 defers: disk headroom 1295MB < 2048MB floor'
+- at: 2026-12-17 09:55
+  from: chaba
+  text: 'idc03 defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-18 08:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.19 > 0.7)'
+- at: 2026-12-18 14:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.50 > 0.7)'
+- at: 2026-12-18 21:33
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:34
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 23:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-19 02:19
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-18T19:47:44Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 02:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.06 > 0.7)'
+- at: 2026-12-19 08:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.45 > 0.7)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 14:36
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.72 > 0.7)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.01 > 0.7)'
+- at: 2026-12-20 02:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.20 > 0.7)'
+- at: 2026-12-20 03:34
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-20 03:34
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-20 03:35
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-20 03:36
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-20 03:36
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.05 > 0.7)'
+- at: 2026-12-20 14:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-20 20:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.99 > 0.7)'
+- at: 2026-12-21 02:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.31 > 0.7)'
+- at: 2026-12-21 08:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.32 > 0.7)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.98 > 0.7)'
+- at: 2026-12-21 20:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.84 > 0.7)'
+- at: 2026-12-21 20:45
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 01:31
+  from: idc03
+  text: claimed
+- at: 2026-12-22 01:32
+  from: chaba
+  text: started devin-task-20261222-013233-on-idc03-scripts-trading-trl-s on idc03 (dispatch executor=devin)
+- at: 2026-12-22 01:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): Parent/program cards whose spec is a standing directive produce best as a
+    dated ; [trl-schema-and-registry] primer injected 8 lesson(s): `lane_gate.py review` run; Dispatch worktrees
+    for this program need NO data copy when the task is a verdict; Job-side report commits on exec checkouts need
+    the vi-paper-commit.sh pattern (p; The wiki bot account can WRITE Reports:/Education: via board-api /wiki/page
+    but ; `docs/reports/` IS tracked in chaba (unlike root `reports/`);'
+- at: 2026-12-22 01:35
+  from: devin
+  text: 'dispatch started: exploring TRL schema/sweep/registry — building scripts/trading/trl-scoreboard.py (strategy
+    x stage x verdict funnel -> scoreboard-<date>.md + CMS page via /report), unittest on fixtures'
+- at: 2026-12-22 01:43
+  from: devin
+  text: 'DONE (dispatch 20261222-013233, commit 89577ee2a49 on dispatch branch): scripts/trading/trl-scoreboard.py
+    builds the strategy x stage funnel — artifacts grouped by strategy id (highest stage, latest created wins),
+    registry family/status join, board card states via /cards w/ stage-map.json degrade. Columns per spec (strategy,
+    family, stage, verdict, sharpe/excess/IC, cost-verdict, pit-verdict, paper-age, artifact) + gate/days/card extras,
+    sorted stage desc; registry-only + intake sections. Writes'
+- at: 2026-12-22 01:43
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-22 01:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 01:49
+  from: chaba
+  text: pushed dispatch/20261222-013233-on-idc03-scripts-trading-trl-s to origin
+- at: 2026-12-22 01:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 01:49
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 01:49
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 01:49
+  from: chaba
+  text: auto-merged 45f8019a (dispatch/20261222-013233-on-idc03-scripts-trading-trl-s) → origin/master
+- at: 2026-12-22 01:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-013233-on-idc03-scripts-trading-trl-s,
+    branch dispatch/20261222-013233-on-idc03-scripts-trading-trl-s'
+- at: 2026-12-22 01:51
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-013233-on-idc03-scripts-trading-trl-s already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-013233-on-idc03-scripts-trading-trl-s.md) — auto-closed'
+- at: 2026-12-22 01:51
+  from: local
+  text: 'pub milestone: card verified: trl-scoreboard-page on idc03 — dispatch/20261222-013233-on-idc03-scripts-trading-trl-s
+    already in origin/master — verified — auto-closed — dispatch/20261222-013233-on-idc03-scripts-trading-trl-s
+    already in origin/master — verified — auto-closed [evt-3937f692756b434d]'
+claim:
+  since: 2026-12-22 01:31
+spec_verified: '2026-12-19'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 01:51
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-013233-on-idc03-scripts-trading-trl-s.md

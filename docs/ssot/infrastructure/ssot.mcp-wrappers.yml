@@ -17,8 +17,14 @@ wrappers:
     HEALTH_CONFIG: /home/tony/CascadeProjects/chaba-tony-dell/docs/ssot/infrastructure/ssot.health.yml
     POSTGRES_HOST: localhost
     POSTGRES_PORT: "5432"
-  status: active
+  status: legacy
   server: mcp-health
+  note: >-
+    Superseded 2026-12-09 (SEC-2125 restricted allowlist) — live
+    mcp_config.json on tony-omen + tony-dell routes mcp-health through
+    mcp-allowlist.py + allowlist.mcp-health.json (verified live
+    2026-12-15, nesttools-phase-4 drift audit). Script stays deployed
+    (unmanaged-never-deleted) as a manual fallback.
 - name: mcp-debug-ssh
   file: ~/.config/devin/mcp-scripts/mcp-debug-ssh.sh
   type: stdio
@@ -29,9 +35,13 @@ wrappers:
 - name: mcp-debug
   file: ~/.config/devin/mcp-scripts/mcp-debug.sh
   type: stdio
-  target_host: tony_dell
-  description: Local mcp-debug stdio wrapper (legacy, kept for direct use)
-  status: legacy
+  target_host: local
+  description: Local mcp-debug stdio wrapper — the tony-omen variant
+  status: active
+  server: mcp-debug
+  note: Per-host split verified 2026-12-06 (gen-tool-surfaces drift check) —
+    tony-omen mcp_config.json launches this local script; tony-dell uses
+    mcp-debug-ssh.sh. Both bindings are live.
 - name: mcp-focus-ssh
   file: ~/.config/devin/mcp-scripts/mcp-focus-ssh.sh
   type: stdio
@@ -72,6 +82,18 @@ wrappers:
   description: Launches llama.cpp MCP server on tony-omen
   env:
     LLAMA_URL: http://idc03.taila0626a.ts.net:11434
+  status: legacy
+  server: mcp-llama
+  note: Superseded — live tony-omen mcp_config.json runs mcp-llama via
+    mcp-single-instance.sh + repo mcp-servers/mcp-llama/server.py
+    (verified 2026-12-06).
+- name: mcp-llama-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-llama launcher — supervisor wraps repo mcp-servers/mcp-llama/server.py
+  env:
+    LLAMA_URL: http://idc03.taila0626a.ts.net:11434
   status: active
   server: mcp-llama
 - name: mcp-github-proxy
@@ -79,19 +101,22 @@ wrappers:
   type: stdio
   target_host: local
   description: Python stdio proxy for github-mcp-server; sources token from ~/.config/secrets/github-mcp.env and gates the MCP initialize handshake
-  status: active
+  status: legacy
   server: github
+  note: Verified unused on tony-omen and tony-dell mcp_config.json
+    2026-12-06 (gen-tool-surfaces drift check) — omen uses
+    run-github-mcp.sh, dell uses allowlist.github.json.
 - name: run-github-mcp
   file: ~/.config/devin/mcp-scripts/run-github-mcp.sh
   type: stdio
   target_host: local
-  description: Legacy Podman-based launcher for github-mcp-server
+  description: Podman-based launcher for github-mcp-server — live on tony-omen via mcp-single-instance.sh
   env:
     GITHUB_ACCESS_TOKEN: ~/.config/secrets/github-mcp.env
     GITHUB_PERSONAL_ACCESS_TOKEN: ~/.config/secrets/github-mcp.env
-  status: legacy
+  status: active
   server: github
-  note: Superseded by mcp-github-proxy.py; current mcp_config.json uses the proxy.
+  note: tony-omen mcp_config.json verified 2026-12-06.
 - name: run-postgres-mcp
   file: ~/.config/devin/mcp-scripts/run-postgres-mcp.sh
   type: stdio
@@ -139,3 +164,161 @@ wrappers:
   description: NotebookLM bridge; content ssh-execs to mn01 (container only exists there)
   status: active
   server: notebooklm
+- name: allowlist-alphavantage
+  file: ~/.config/devin/mcp-scripts/allowlist.alphavantage.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for alphavantage, consumed by mcp-allowlist.py --allowfile (tony-omen)
+  status: active
+  server: alphavantage
+  note: Added 2026-12-06 (gen-tool-surfaces drift check). File exists on
+    tony-omen but is NOT yet in ansible/files pool — deploy gap.
+- name: allowlist-playlive
+  file: ~/.config/devin/mcp-scripts/allowlist.playlive.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for playlive, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: playlive
+- name: allowlist-github
+  file: ~/.config/devin/mcp-scripts/allowlist.github.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for github on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: github
+  note: tony-dell mcp_config.json verified 2026-12-06.
+- name: run-colab-mcp
+  file: ~/.config/devin/mcp-scripts/run-colab-mcp.sh
+  type: stdio
+  target_host: local
+  description: colab-mcp launcher via mcp-single-instance.sh (tony-omen)
+  status: active
+  server: colab-mcp
+- name: mcp-icloud-ssh
+  file: ~/.config/devin/mcp-scripts/mcp-icloud-ssh.sh
+  type: stdio
+  target_host: local
+  description: iCloud MCP bridge (tony-omen)
+  status: legacy
+  server: icloud
+  note: >-
+    Superseded — live tony-omen mcp_config.json routes icloud through
+    mcp-allowlist.py + allowlist.icloud.json (verified live 2026-12-15,
+    nesttools-phase-4 drift audit). Script stays deployed as fallback.
+- name: mcp-yomi
+  file: ~/.config/devin/mcp-scripts/mcp-yomi.sh
+  type: stdio
+  target_host: local
+  description: Yomi memory MCP launcher via /bin/bash (tony-omen)
+  status: active
+  server: yomi
+- name: mcp-colab-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-colab launcher — supervisor wraps repo mcp-servers/mcp-colab/server.py
+  status: active
+  server: mcp-colab
+- name: mcp-gpu-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-gpu launcher — supervisor wraps repo server.py on tony-omen, mcp-gpu-ssh.sh on tony-dell
+  status: active
+  server: mcp-gpu
+- name: mcp-weaviate-single-instance
+  file: ~/.config/devin/mcp-scripts/mcp-single-instance.sh
+  type: supervisor
+  target_host: tony_omen
+  description: mcp-weaviate launcher — supervisor wraps repo mcp-servers/mcp-weaviate/server.py
+  status: active
+  server: mcp-weaviate
+- name: allowlist-postgres
+  file: ~/.config/devin/mcp-scripts/allowlist.postgres.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for postgres on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: postgres
+  note: tony-dell mcp_config.json verified 2026-12-06; tony-omen uses run-postgres-mcp.sh.
+- name: allowlist-yomi
+  file: ~/.config/devin/mcp-scripts/allowlist.yomi.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for yomi on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: yomi
+  note: tony-dell mcp_config.json verified 2026-12-06; tony-omen uses mcp-yomi.sh.
+- name: allowlist-mcp-kornia
+  file: ~/.config/devin/mcp-scripts/allowlist.mcp-kornia.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for mcp-kornia on tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: mcp-kornia
+  note: tony-dell mcp_config.json verified 2026-12-06; tony-omen runs server.py directly.
+- name: allowlist-mcp-health
+  file: ~/.config/devin/mcp-scripts/allowlist.mcp-health.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for mcp-health on tony-omen + tony-dell, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: mcp-health
+  note: >-
+    SEC-2125 restricted allowlist (2026-12-09) — keeps the 15 read tools,
+    filters acknowledge/resolve/restart/reload/recovery/sync. ansible-managed
+    via deploy-mcp-scripts.yml shared pool; live binding verified
+    2026-12-15.
+- name: allowlist-icloud
+  file: ~/.config/devin/mcp-scripts/allowlist.icloud.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for icloud on tony-omen, consumed by mcp-allowlist.py --allowfile
+  status: active
+  server: icloud
+  note: >-
+    Live tony-omen mcp_config.json binding verified 2026-12-15
+    (nesttools-phase-4 drift audit); ansible-managed shared pool.
+- name: allowlist-ha-michael
+  file: ~/.config/devin/mcp-scripts/allowlist.ha-michael.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for michael-ha (third-party household prod HA), consumed by mcp-allowlist.py --allowfile on tony-omen + tony-dell
+  status: active
+  server: michael-ha
+  note: >-
+    Added 2026-12-15 (nesttools-phase-4-wire-gen-tool-surfaces-382494
+    drift fix). Restricted-allowlist verdict SEC-1910 / card
+    nesttools-restrict-devin-mcp-ha-michael-484d06 — admits only the 32
+    readOnlyHint tools; ansible-managed via deploy-mcp-scripts.yml
+    (allowlist.ha-michael.json + mcp-allowlist.py in the shared pool).
+    tony-macbook's hand-managed config needs the same wiring by hand.
+- name: allowlist-doc-archive
+  file: ~/.config/devin/mcp-scripts/allowlist.doc-archive.json
+  type: allowlist
+  target_host: local
+  description: Per-tool allowlist for doc-archive (Drive+Gmail door) on agent-lane hosts, consumed by mcp-allowlist.py --allowfile — full 9-tool surface incl. drive_update + gmail_send
+  status: active
+  server: doc-archive
+  note: >-
+    Declared 2026-12-15 (card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c)
+    — canonical source ansible/files/mcp-scripts/ (deployed via
+    deploy-mcp-scripts.yml to tony-dell/tony-omen/tony-macbook). Inner
+    command launches mcp-servers/doc-archive-mcp/server.py from the
+    chaba exec checkout; env carries "${DOC_ARCHIVE_API_KEY}" expanded
+    from ~/.config/secrets/doc-archive-door.env at runtime. PENDING
+    ACTIVATION — ssot.mcp.yml server status is blocked until the door
+    key is provisioned + idc03 doc-archive redeploys with /v1/gmail/*.
+- name: allowlist-doc-archive-readonly
+  file: ~/.config/devin/mcp-scripts/allowlist.doc-archive-readonly.json
+  type: allowlist
+  target_host: local
+  description: Read-only variant of allowlist.doc-archive.json (7 tools — no drive_update/gmail_send); target of the devin-dispatch.sh worktree shadow for unattended sessions
+  status: active
+  server: doc-archive
+  note: >-
+    Same deploy/pending-activation state as allowlist-doc-archive.
+    Referenced by SHADOW in scripts/devin/devin-dispatch.sh — dispatch
+    sessions get reads only while interactive sessions keep the full
+    allowlist.

@@ -1,0 +1,67 @@
+id: sector-mom12-oos-ledger-feb1-check
+title: sector-mom12 OOS ledger sanity check (post Jan-2 run)
+column: backlog
+updated: 2026-12-19 20:02
+spec: 'Tiny verification dispatch (~5 min of work). Context: sector-mom12 is a registered God under a frozen holdout
+  2026-12-14 -> 2027-03-31. The forward-only OOS ledger is written by the monthly set-sector-paper job (2nd of month
+  07:40, tony-dell, tag sector-mom12-oos --from 2026-12-14). The first run that can produce OOS rows is 2027-01-02.
+
+
+  Verify on tony-dell after that run:
+
+  1. ~/set-eval/paper/ledger_sector_sector-mom12-oos_mom12_regime6m.csv EXISTS and has >=1 row dated >= 2026-12-14.
+
+  2. summary_sector_sector-mom12-oos_*.json exists and window starts 2026-12-14.
+
+  3. cron.log shows the --tag sector-mom12-oos invocation ran without error.
+
+  4. Current regime state: report whether the strategy is invested or flat (regime6m gate).
+
+
+  If the oos ledger is missing or empty: check whether the job ran (systemctl --user list-timers / journalctl for
+  the rendered unit), whether the exec checkout had the merged card code, and whether --from 2026-12-14 produces
+  rows only from that date forward. Report findings as a card comment; if broken, describe the fix needed but do
+  NOT hand-patch production ledgers — card the fix instead.'
+action:
+  type: dispatch
+  repo: chaba
+  status: idle
+  queued_at: 1797570865
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-18 12:14
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-18 12:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 12:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 12:14
+  from: devin
+  text: HOLD until on/after 2027-02-01 — the check is only meaningful after the 2027-01-02 set-sector-paper run
+    writes the first sector-mom12-oos rows. Running earlier will find no ledger BY DESIGN (holdout starts 2026-12-14,
+    first monthly mark lands Jan 2) and could produce a false-broken report. Release with do=queue on/after 2027-02-01.
+- at: 2026-12-18 12:14
+  from: devin
+  text: put on hold
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 12:15
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+ref: OPS-0074
+spec_verified: '2026-12-19'

@@ -1,0 +1,51 @@
+title: close_out verifies landed work after merge-sweep GC's session refs
+card: kanban-selftest-71c594
+date: 2026-12-05
+decision: check durable origin/<base> evidence before declaring a
+  ref-less session unmerged
+
+context:
+  problem: >-
+    Run 9 of the kanban self-test (tony-dell, 2026-12-05 13:52) exited 0
+    and merge-sweep landed its branch at ~14:05, but close_out ran at
+    14:09 after the sweep had also collected worktree+branch. session()
+    resolved no repo_root, so close_out skipped with "no session repo …
+    close will block until merged" — misleading noise on work already on
+    origin, and a blind spot for the genuinely-lost case (the same
+    evidence string recurs across cards in the card-judgment corpus).
+  options_considered:
+    a: >-
+      CHOSEN — when repo_root is unresolvable, fetch origin/<base> in
+      the declared repo (repos.conf via meta.repo) and look for durable
+      landed evidence: the per-session dispatch-outcome-<tid>.md on
+      base, or a base commit whose message contains the session branch
+      name. exit_code==0 with no evidence => explicit "may be unmerged"
+      warning; missing exit_code => keep the old benign skip.
+    b: >-
+      rejected — record head SHA in task meta at session end. Requires
+      launcher changes on every executor and still can't help sessions
+      already in flight; the outcome doc is already the mandated
+      deliverable.
+    c: >-
+      rejected — parse card comms for "merge-sweep: merged" lines.
+      Comms are display text, not a contract; git evidence is stronger.
+
+change:
+  scripts/board/dispatch_repos.py: >-
+    New _gc_landed_verdict(s) -> (merged|unlanded|unknown, base_ref).
+    close_out's "no session repo" branch now maps merged -> merged+noop
+    (same downstream semantics as _landed_result's already-landed
+    path: verified stamp still gated on unit exit evidence), unlanded
+    -> skipped with an explicit warning, unknown -> old skip text.
+    The log --grep uses the full branch name, never the bare tid —
+    test_missing_session_is_silent_noop caught a bare-tid substring
+    match against real chaba history.
+  scripts/devin/runner-tooling.manifest.json: >-
+    dispatch_repos sha256 pin bumped (tooling contract).
+  tests/board/test_dispatch_close_out.py: >-
+    4 new tests: merged-via-outcome-doc, merged-via-branch-grep (no
+    doc), unlanded-clean-exit warns, missing-exit_code stays benign.
+
+verification: >-
+  python3 -m pytest <REPO_TESTS chaba smoke set> -x -q — 432 passed
+  (2026-12-05, tony-dell worktree).

@@ -1,0 +1,54 @@
+title: "tony-dell memory pressure — options (a)-(e) evaluated"
+subtitle: "swap 100% chronic; earlyoom kills chrome ~8/day; kernel OOM kills devin-desktop 7x/7d; ollama 7B runner commits ~9GB mostly-swapped — (d) is the lever"
+icon: memory
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: tony-dell-memory-pressure-swap-exhaustion
+
+summary: >-
+  Read-only evaluation of the five options on card
+  tony-dell-memory-pressure-swap-exhaustion, verified with
+  ansible/playbooks/memory-pressure-dig.yml --limit tony-dell (run from the
+  tony-dell controller; mn01 has no ansible) plus targeted ssh probes.
+  Full evidence + per-option verdicts:
+  docs/reports/tony-dell-memory-pressure-options-eval-2026-12-05.md.
+
+verified_state:
+  dig_at: "2026-12-05T00:08Z"
+  ram_mb: 15354
+  mem_available_mb: "~2460-3100 (trend 3.8-5.8G typical, dips <1.5G at events)"
+  swap: "16383/16381 used ~100% chronic — zram0 8G zstd prio100 + nvme0n1p2 8G prio-1 both full"
+  zram: "DATA 6.8G -> TOTAL 4.3G RAM (1.58:1)"
+  earlyoom: "v1.9.0, -r 3600 --avoid '(^|/)(devin-desktop|devin)$', defaults -m10/-s10"
+  kills_7d: "earlyoom 54 SIGTERM (53 chrome); kernel OOM 19 (11 chrome, 7 devin-desktop, 1 antigravity-ide)"
+  oom_score_adj: "chrome 300, devin-desktop 200 (self-set, cannot be lowered), llama-server 0"
+  ollama_runner: "pid RSS ~1.7-2.3G + VmSwap ~7.0G ~= 9G committed, ~75% swapped; -c 8192 -np 2; KEEP_ALIVE=30m NUM_PARALLEL=2 MAX_LOADED_MODELS=2 (fleet defaults)"
+  ollama_load: "~1490 api/chat/24h; 15-21s/req; recent 500s at 10m/1h40m queue timeouts"
+  gpu: "AMD iGPU UMA — ollama GPU offload does not relieve system RAM"
+
+verdicts:
+  a_chrome_footprint: "partial/hygiene — chrome is both top consumer and designed valve (adj 300); tab discipline + Memory Saver only, no infra change"
+  b_earlyoom: "no change — swap arm permanently true so mem<10% already sole gate; -s 100 cosmetic; lower -m worsens (kernel OOM kills devin-desktop, ignores --avoid); --sort-by-rss (exists in 1.9.0) picks llama-server/chrome-main = worse victims; ~8 kills/day is by design"
+  c_zram: "no change — 8G zstd prio100 correct; bigger zram costs MORE unreclaimable RAM; lz4 worse ratio; demand ~2x RAM is the problem"
+  d_ollama: "RECOMMENDED — per-host override KEEP_ALIVE 30m->5m + MAX_LOADED_MODELS 2->1 via ollama-tune.yml gated apply; frees ~9G committed during idle; cold-reload cost on busy lane is Tony's call"
+  e_accept_document: "partial — correct as steady-state AFTER (d) for residual chrome churn; wrong today (devin-desktop kernel kills are not a valve)"
+
+decision_needed: >-
+  Board request raised on the card: which (d) variant — keep_alive 5m +
+  max_models 1 (recommended) / 2m aggressive / num_ctx+parallel reduction /
+  defer. Apply path is ansible/playbooks/ollama-tune.yml per-host
+  ollama_tune_desired.tony-dell.env override + gated apply
+  (-e ollama_tune_approved=true -e card_id=...).
+
+lessons:
+  - "earlyoom kills when BOTH mem<=-m% AND swap-free<=-s%; on a host with chronically-full swap the swap arm is permanently true — mem% is the only real gate, so 'swap>10% fires nonstop' is really 'mem<10% fires at every dip'."
+  - "earlyoom 1.9.0 has --sort-by-rss (largest RSS instead of oom_score) — but on tony-dell the largest-RSS victims are llama-server and the chrome BROWSER process (killing it kills the whole browser, worse than tab loss)."
+  - "Kernel OOM ignores earlyoom --avoid; devin-desktop self-sets oom_score_adj=200 (unprivileged can only raise adj) so it ate 7 kernel kills in 7d — earlyoom exemption does NOT extend to kernel OOM."
+  - "A mostly-swapped resident model is the worst state: ollama qwen2.5:7b held ~9G committed (7G in swap) while already too slow to serve — keep_alive warmth bought nothing."
+  - "AMD iGPU 'GPU offload' is UMA — it does not reduce system RAM pressure; don't count it as memory relief."
+
+verify: >-
+  ansible-playbook playbooks/memory-pressure-dig.yml --limit tony-dell
+  (from tony-dell controller); watch top_swap llama-server VmSwap drop to 0
+  after unload and earlyoom/kernel-OOM kill counts fall in the following days.

@@ -1,0 +1,31 @@
+id: macro-pit-lookahead-audit
+title: 'PIT/lookahead audit: macro series timestamps in backtests (consultant review)'
+column: done
+updated: 2026-12-18 19:55
+priority: medium
+tags:
+- gold
+- audit
+spec: 'External consultant review (gemini-3.5-flash via litellm bench, 2026-12-18) flagged: macro series suffer
+  publication lag + revisions — COT reports Friday for Tuesday positions; FRED series get revised. If any backtest/hazard
+  feature consumes macro_ctx series aligned to decision-date close rather than first-available timestamp, results
+  are lookahead-contaminated. TASK: (1) list every place macro_ctx/SERIES data feeds a backtest or model feature;
+  (2) for each, verify timestamp alignment = first-publication date not revised-value date; (3) fix or document
+  exceptions; (4) snapshot-only consumers (digest/wiki) are exempt — flag only decision-path uses.'
+ref: AUD-0139
+comms:
+- at: 2026-12-18 19:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:55
+  from: devin
+  text: 'AUDIT COMPLETE. Findings: (1) Production scores are clean — USD-leg primary is EVT univariate (no feature
+    set, pure returns); THB-leg h5 primary is A_thb_local|lr. (2) COT already had explicit +4d publication lag;
+    sentiment is daily-scored consumed stale-safe; knn is PIT monthly walk-forward. (3) TWO real gaps found+fixed
+    in commit 3c83547c763: gld_flows trade-date vs ~T+1 publish (added +1d availability shift — verified 12-17 now
+    sees 12-16 premium); FRED obs-date ffill with no pub lag (added p'
+- at: 2026-12-18 19:55
+  from: devin
+  text: closed by devin
+action:
+  status: done

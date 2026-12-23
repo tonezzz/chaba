@@ -1,0 +1,203 @@
+id: lab-usd-thb-stale-since-1206
+title: 'Lab data: usd_thb.csv stale since 2026-12-06 — THB leg truncates returns/aligned'
+column: done
+updated: 2026-12-20 09:41
+brief: 'Found 2026-12-13 while refreshing returns.csv post-OPS-2298: xau_usd.csv fresh through 2026-12-11 (Fri)
+  but usd_thb.csv ends 2026-12-06 — returns.csv/aligned.csv truncate at the stale leg. score_window OOS evals silently
+  score ~1 week less than available.'
+priority: medium
+tags:
+- gold
+- lab
+- data-quality
+spec: 'Evidence (tony-dell exec checkout, experiments/gold-thb-usd-causality/data/): xau_usd.csv last row 2026-12-11;
+  usd_thb.csv last row 2026-12-06; aligned.csv + returns.csv end 2026-12-06. analyze.py ran clean (rc=0) — output
+  is correct given inputs; the THB source is the bottleneck.
+
+
+  Diagnose: which source feeds usd_thb.csv in collect.py (Yahoo THB=X? BOT API? other)? Check whether the fetch
+  is silently failing (stderr swallowed by job''s > /dev/null?), the source itself lags, or a date-parsing/timezone
+  edge drops recent rows. FX trades Sun->Fri so Dec-11 (Fri) data should exist.
+
+
+  Impact: every downstream consumer (analyze.py returns, score_window.py OOS eval, walkforward, tech_snapshot, paper_trade)
+  silently loses the last week of THB-leg data — the exact window where the newest sentiment/eval evidence lives.
+
+
+  Done-when: usd_thb.csv refreshed through latest trading day; root cause documented (source lag vs fetch bug vs
+  parsing); if source lags legitimately, note expected lag in lab README; outcome doc on card.'
+ref: OPS-2328
+comms:
+- at: 2026-12-13 16:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:47
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-13 16:47
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 16:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.95 > 0.7)'
+- at: 2026-12-13 16:47
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 16:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-13 16:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.35 > 0.7)'
+- at: 2026-12-13 16:48
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 16:49
+  from: chaba
+  text: started devin-task-20261213-164904-evidence-tony-dell-exec-checko on tony-macbook (dispatch)
+- at: 2026-12-13 16:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    score_window.py variants degrade gracefully on missing feature files (returns No; Dispatch worktrees lack the
+    gitignored experiment `data/` — point `--data` at th; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified
+    live 2026-12-13 — ; [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: attempt-1 branch ne; [gold-lab-jump-hazard]
+    primer injected 8 lesson(s): Dispatch '
+- at: 2026-12-13 16:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-164904-evidence-tony-dell-exec-checko no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 16:51
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:52
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 16:52
+  from: con01
+  text: claimed
+- at: 2026-12-13 16:52
+  from: chaba
+  text: started devin-task-20261213-165252-evidence-tony-dell-exec-checko on con01 (dispatch)
+- at: 2026-12-13 16:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    score_window.py variants degrade gracefully on missing feature files (returns No; [lab-gold-thb-causality-v2-features]
+    attempt 2 on tony-dell: attempt-1 branch ne; Dispatch worktrees lack the gitignored experiment `data/` — point
+    `--data` at th; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified live 2026-12-13 — ; [gold-lab-jump-hazard]
+    primer injected 8 lesson(s): Dispatch '
+- at: 2026-12-13 16:57
+  from: devin
+  text: 'diagnosis: NOT a source/fetch bug. usd_thb.csv is a TRACKED file; collect.py appends daily -> dirty exec
+    checkout -> repo-sync-recover (wip-behind class) committed WIP to rescue/tony-dell-wip-1797120121 at 07:02 and
+    reset master to last committed snapshot (ends 12-06). Fresh 12-07..12-11 rows are safe on the rescue branch.
+    Refreshing live file + landing durable commit now.'
+- at: 2026-12-13 16:58
+  from: devin
+  text: 'ROOT CAUSE FOUND — not the THB source. usd_thb.csv is fed by Yahoo THB=X (collect.py); fetch is healthy
+    (journal: THB=X fetched=30 added=0 at 06:33 today). The CSVs are GIT-TRACKED job outputs: ansible repo-sync-recover
+    (Sun 07:00 full lane) classified tony-dell exec checkout wip-behind (lab collect dirties data/*.csv daily +
+    upstream commits -> behind>0), committed all tracked WIP to rescue/tony-dell-wip-1797120121 (07:02:01, pushed
+    to origin — fresh rows through 12-11 preserved there), then gi'
+- at: 2026-12-13 17:00
+  from: devin
+  text: 'DONE. usd_thb.csv refreshed through 2026-12-11 (latest FX trading day) on tony-dell exec checkout; usd_eur.csv
+    same; returns.csv+aligned.csv regenerated to 2026-12-11; score_window OOS window now covers the fresh week;
+    tech_snapshot morning_brief dated 12-11. Root cause documented: NOT source lag/fetch bug/parsing — Yahoo THB=X
+    fetch is healthy (journal proves added=0 at 06:33 with last=12-11). The Sunday 07:00 ansible-repo-sync-recover
+    full lane saw the checkout wip-behind (daily collect dirtie'
+- at: 2026-12-13 17:02
+  from: devin
+  text: 'DONE. Root cause: NOT source lag — repo-sync-recover reset the exec checkout to the last committed snapshot
+    at 07:02 (rescue/tony-dell-wip-1797120121 preserved the fresh rows). Live usd_thb.csv + usd_eur.csv now end
+    2026-12-11; aligned/returns regenerated. Branch commits the refreshed tracked CSVs so origin carries a fresh
+    baseline + runbook docs/ssot/jobs/lab/2026-12-13-usd-thb-stale-repo-sync-recover.yml + README gotcha note. Recurrence
+    expected until durable fix — filed SYS-2330 (untrack vs r'
+- at: 2026-12-13 17:08
+  from: chaba
+  text: 'merge-sweep: merged ed3b3f17 (dispatch/20261213-165252-evidence-tony-dell-exec-checko from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-165252-evidence-tony-dell-exec-checko.md)
+    — auto-closed'
+- at: 2026-12-13 17:08
+  from: local
+  text: 'pub milestone: card verified: lab-usd-thb-stale-since-1206 on idc03 — merged ed3b3f17 (dispatch/20261213-165252-evidence-tony-dell-exec-checko
+    from con01) -> origin/master — verified — auto- — merged ed3b3f17 (dispatch/20261213-165252-evidence-tony-dell-exec-checko
+    from con01) -> origin/master — verified — auto-closed [evt-8ee24b82196200f5]'
+- at: 2026-12-13 17:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-165252-evidence-tony-dell-exec-checko,
+    branch dispatch/20261213-165252-evidence-tony-dell-exec-checko on con01'
+- at: 2026-12-13 17:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:11
+  from: chaba
+  text: pushed dispatch/20261213-165252-evidence-tony-dell-exec-checko to origin
+- at: 2026-12-13 17:11
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: restarted zombie claim as devin-task-20261213-171442-evidence-tony-dell-exec-checko on con01 — claim committed
+    but the response was lost (OPS-1071)
+- at: 2026-12-13 17:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:16
+  from: chaba
+  text: pushed dispatch/20261213-164904-evidence-tony-dell-exec-checko to origin
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-164904-evidence-tony-dell-exec-checko,
+    branch dispatch/20261213-164904-evidence-tony-dell-exec-checko'
+- at: 2026-12-13 17:16
+  from: devin
+  text: 'no-op: zombie-claim restart (OPS-1071) of the 16:52 session — its work already merged (ed3b3f17 -> origin/master,
+    verified 17:08, card done). Re-verified live: tony-dell exec checkout usd_thb/usd_eur/xau_usd/aligned/returns
+    all end 2026-12-11; runbook docs/ssot/jobs/lab/2026-12-13-usd-thb-stale-repo-sync-recover.yml + outcome doc
+    on master. Outcome doc: dispatch-outcome-20261213-171442-evidence-tony-dell-exec-checko.md (commit 4f2949250a5).'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:33
+  from: chaba
+  text: pushed dispatch/20261213-171442-evidence-tony-dell-exec-checko to origin
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-171442-evidence-tony-dell-exec-checko,
+    branch dispatch/20261213-171442-evidence-tony-dell-exec-checko'
+- at: 2026-12-20 09:41
+  from: chaba
+  text: 'merge-sweep: landed stranded verified-work branch — merged d458c34b (dispatch/20261213-164904-evidence-tony-dell-exec-checko)
+    -> origin/master on chaba; the card closed before the reconcile pass could map the ref, this completes the merge'
+- at: 2026-12-20 09:41
+  from: chaba
+  text: 'merge-sweep: landed stranded verified-work branch — merged e6ce6653 (dispatch/20261213-171442-evidence-tony-dell-exec-checko)
+    -> origin/master on chaba; the card closed before the reconcile pass could map the ref, this completes the merge'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 16:51
+    zero_commit: 2026-12-13 16:51
+  verified: true
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
+    hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: con01
+claim:
+  since: 2026-12-13 16:52
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-165252-evidence-tony-dell-exec-checko.md

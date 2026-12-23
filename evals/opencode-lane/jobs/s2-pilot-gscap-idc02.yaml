@@ -1,0 +1,40 @@
+# S2 pilot job — independent_devin verification (OPS lane re-climb
+# 2026-12-18). Derived from p1-gs-capture-eval-idc02; verifier
+# upgraded to the S2 required type, artifact path re-scoped.
+# S1 profile job — gs-capture-eval canary on idc02 (card OPS-1055).
+# The agent evaluates the hibiscus-v1 capture fixture through the
+# mcp-kornia MCP allowlist proxy (5 read-only tools) and emits a JSON
+# report; the held-out verifier re-runs image_set_eval.py and compares.
+id: s2-pilot-gscap-idc02
+card: kornia-mcp-gs-evaluator
+task_class: read_only
+stage: S2
+target_host: idc02
+executor: opencode
+profile: gs-capture-eval
+model: litellm/or-claude-haiku-5.5
+provider: litellm
+unattended: true
+task: >-
+  image_dir=/home/tony/.local/share/ada/gs-fixtures/hibiscus-v1/original
+mcp_allowlist:
+- inspect_image_set
+- score_capture_manifest
+- match_views
+allowed_paths: [evals/opencode-lane/out/]
+artifact:
+  path: evals/opencode-lane/out/s2-pilot-gscap.json
+  schema: >-
+    evals/opencode-lane/profiles/gs-capture-eval/fixture/task.yaml
+    #contract.required_fields
+verifier:
+  type: independent_devin
+  ref: evals/opencode-lane/profiles/gs-capture-eval/fixture/verify.py
+escalation:
+  on_fail: manual
+  max_retries: 1
+rollback:
+  kind: none
+heartbeat:
+  required: true
+  stale_s: 300

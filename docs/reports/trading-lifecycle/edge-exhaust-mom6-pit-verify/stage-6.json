@@ -1,0 +1,32 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "edge-exhaust-mom6-pit-verify",
+ "strategy": "stock-mom6",
+ "stage": 6,
+ "verdict": "dead",
+ "retrofit": true,
+ "decision_rationale": "STRESS stage killed the last PIT incarnation of stock-mom6: the +5.3pp insample edge is a single 48-cell-grid spike, cost-breakeven ~0.22%/side is below realistic SET all-in cost, walk-forward parameter selection is worse than the fixed canonical, and the net edge is entirely non-bear regime beta (-32.7pp donated in drawdowns). Registry already carries status=dead (p-it-artifact); this artifact is the TRL VERDICT record that formalizes the writeback path.",
+ "registry": {
+  "status": "dead",
+  "status_reason": "p-it-artifact",
+  "outcome": "retire"
+ },
+ "metrics": {
+  "prior_stages": "SCREEN dead (stock-level momentum family, survivorship) -> PIT marginal (+28.9%/Sharpe 0.22 on SET50 PIT) -> STRESS dead (stage-5 artifact)",
+  "dsr_note": "deflated Sharpe 0.01 @N=1000 — fails the multiple-testing bar by ~6x regardless of robustness",
+  "window": ["2016-01-01", "2026-12-14"]
+ },
+ "reproduce_cmd": "experiments/gold-thb-usd-causality/.venv/bin/python experiments/gold-thb-usd-causality/research/mom6_pit_stress.py --data-dir <exec-checkout>/data --out <path>  # tony-dell exec checkout",
+ "data_snapshot": {
+  "window": ["2016-01-01", "2026-12-14"],
+  "sources": ["set_pit_stocks/", "set50.csv", "set_constituents_pit.csv"]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2026-12-15",
+ "notes": "Retrofit: VERDICT artifact for the mom6 retirement. registry-apply consumes this to keep strategy-registry.json honest — stock-mom6 was already dead; the apply is idempotent on status and adds TRL provenance (decision.trl_stage, evidence.trl_artifact, execution_notes line).",
+ "evidence": [
+  "docs/reports/edge-exhaust/mom6-pit-2026-12-15.md",
+  "docs/reports/edge-exhaust/mom6-pit-2026-12-15.json",
+  "docs/reports/2026-12-13-set-momentum-pit-universe.md"
+ ]
+}

@@ -1,0 +1,31 @@
+id: ssot-jobs-stale-dupe-render
+title: ssot.jobs.yml stale dual-host dupes — mail-* tony_dell copies of idc03-canonical jobs still in manifest
+column: backlog
+updated: 2026-12-19 20:02
+spec: 'Found 2026-12-14 during gold-jump-hazard work: render-jobs.py --host tony_dell emitted units for 14 manifest
+  jobs never before rendered/committed; committed as render catch-up (1c49f7a). Several are DUPLICATES: gmail-mail-watch/hotmail-mail-watch/gmail-mail-archive/hotmail-mail-archive/mail-finance-digest
+  exist as host:idc03 (canonical, notes say "tony_dell copy removed" per OPS-2274 dedup) AND host:tony_dell entries
+  without the dedup note. Units are installed on tony-dell but timers NOT enabled (converge was non-apply). Risk:
+  next jobs-units-converge with jobs_units_apply=true enables them → dell copies poll Gmail/Hotmail and hit board_notify
+  tg -> ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only (connection refused per the dedup note) → retry
+  spam + duplicate state, plus timer-health noise (16 inactive timers reported). Task: audit all dual-host job ids
+  for stale copies vs intentional fleet jobs (53 dual ids exist — multi-host is normal), remove true stale tony_dell
+  entries from ssot.jobs.yml, re-render, verify orphans cleaned. Do NOT enable the timers in the meantime.'
+ref: KNB-2416
+comms:
+- at: 2026-12-14 15:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 16:13
+  from: devin
+  text: 'Update 2026-12-14: master already resolved the manifest side — OPS-2367 re-dedup (670d22afc00) + merges
+    left gmail-mail-watch etc. as single idc03 entries; origin/master systemd/generated/tony_dell/ has 258 units
+    and NONE of the 14 stray-job units. My earlier render catch-up was committed on a stale branch and never landed
+    on master — no latent enablement risk from it. Residual scope shrinks to: (a) orphan unit FILES physically installed
+    on tony-dell ~/.config/systemd/user/ from the non-apply co'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

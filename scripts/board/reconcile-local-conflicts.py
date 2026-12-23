@@ -57,6 +57,7 @@ import shutil
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -69,6 +70,13 @@ import card_io
 REPO = Path(__file__).resolve().parents[2]
 CARD_DIR_REL = Path("docs/ssot/kanban/cards")
 GENERATED_REL = Path("docs/ssot")
+# Non-card .local-conflict-* files also land under ansible/inventory —
+# ansible-vault whole-file conflicts (vault.yml, vault-become.yml)
+# resolve upstream-wins with the local side kept as a sidecar (card
+# vault-yml-multi-writer-conflict-secrets-c36908). Scan both roots so
+# vault sidecars get the same flag + TTL-archive treatment as ssot ones
+# instead of accumulating invisibly in the checkout.
+NONCARD_SCAN_ROOTS = (GENERATED_REL, Path("ansible/inventory"))
 LOCK = Path("/tmp/board-api.lock")
 ALERT_CARD_ID = "ops-local-conflict-guard"
 SERVED = Path(os.environ.get(
@@ -286,6 +294,93 @@ def _api_post(base: str, path: str, body: dict,
         return False
 
 
+def _api_get(base: str, path: str,
+             timeout: float = 8.0) -> tuple[int, dict]:
+    req = urllib.request.Request(
+        base + path,
+        headers={"User-Agent": "reconcile-local-conflicts/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+    except Exception:
+        return 0, {}
+
+
+def guard_card_state() -> str | None:
+    """Column of the ops-local-conflict-guard card via board-api.
+    'done'/'missing' short-circuit the close path; None means every
+    base was unreachable (caller decides whether the YAML fallback
+    applies)."""
+    for base in BOARD_API_BASES:
+        st, payload = _api_get(base, f"/card/{ALERT_CARD_ID}")
+        if st == 404:
+            return "missing"
+        if st == 200 and isinstance(payload, dict) and "card" in payload:
+            return str((payload["card"] or {}).get("column")
+                       or "backlog")
+    return None
+
+
+def close_guard_card(card_dir: Path, dry: bool) -> str:
+    """Close ops-local-conflict-guard once a reconcile pass leaves zero
+    .local-conflict-* files — the flagged condition is gone, so the
+    card leaves review (card review-heap-tranche-2-machine-alert-
+    producers: the flag used to sit in review forever after the
+    conflicts were consumed). Board-api first; the served-checkout
+    YAML fallback mirrors flag_card. Returns 'closed'|'open'|'done'|
+    'missing'|'skip'|'lost'|'dry'."""
+    if dry:
+        return "dry"
+    state = guard_card_state()
+    if state in ("done", "missing"):
+        return state
+    if state == "review":
+        pass                      # API-verified open — close it
+    elif state is None:
+        if REPO.resolve() != SERVED.resolve():
+            return "lost"         # can't verify, not the writer
+        # served checkout: fall through — the YAML lane reads the live
+        # card file, which IS the board state here
+    else:
+        return "skip"             # doing/queued/backlog — not ours
+    for base in BOARD_API_BASES:
+        if _api_post(base, "/action",
+                     {"id": ALERT_CARD_ID, "do": "close"}):
+            _api_post(base, "/comment",
+                      {"id": ALERT_CARD_ID, "from": "chaba",
+                       "text": "auto-closed — reconcile pass left zero "
+                               ".local-conflict-* files"})
+            return "closed"
+    if REPO.resolve() != SERVED.resolve():
+        return "lost"
+    target = card_dir / f"{ALERT_CARD_ID}.yml"
+    try:
+        card = load(target) if target.exists() else {}
+    except Exception:
+        return "lost"
+    if not isinstance(card, dict) or not card:
+        return "missing" if not target.exists() else "lost"
+    col = card.get("column")
+    if col == "done":
+        return "done"
+    if state is None and col != "review":
+        return "skip"             # unverified + not flagged-open
+    card["column"] = "done"
+    comms_add(card, "chaba",
+              "auto-closed — reconcile pass left zero "
+              ".local-conflict-* files")
+    card["updated"] = now()
+    try:
+        dump(target, card)
+    except Exception as e:
+        print(f"reconcile: guard-card close write failed: {e}",
+              file=sys.stderr)
+        return "lost"
+    return "closed"
+
+
 def flag_via_api(cid: str | None, text: str) -> bool:
     """Flag through board-api (the sanctioned write path): comms + move
     to review. Returns True when the flag landed."""
@@ -383,6 +478,11 @@ def flag_card(card_dir: Path, cid: str | None, text: str,
                         note=text[:500])
         if card.get("column") != "review":
             card["column"] = "review"
+        # YAML-fallback twin of board-api do_move's stamp — review cards
+        # need a close-out contract or the ssot-optimize gate flags them
+        # (auto_done_when alone already satisfies it)
+        if not card.get("auto_done_when"):
+            card.setdefault("review_kind", "verify")
         card["updated"] = now()
         dump(target, card)
         _flag_mark(fkey)
@@ -555,6 +655,19 @@ def reconcile_one(conflict_path: Path, repo: Path, dry: bool) -> bool:
     return True
 
 
+def noncard_conflicts(repo: Path, card_dir: Path) -> list:
+    """Non-card .local-conflict-* files under NONCARD_SCAN_ROOTS —
+    docs/ssot generated state plus ansible/inventory vault sidecars."""
+    out = []
+    for root_rel in NONCARD_SCAN_ROOTS:
+        root = repo / root_rel
+        if not root.is_dir():
+            continue
+        out += [p for p in root.rglob("*.local-conflict-*")
+                if card_dir not in p.parents and p.parent != card_dir]
+    return out
+
+
 def run(repo: Path, dry: bool) -> int:
     card_dir = repo / CARD_DIR_REL
     leftovers = 0
@@ -577,37 +690,54 @@ def run(repo: Path, dry: bool) -> int:
     # gone) are archived instead: upstream already won, keeping them
     # just dirties the checkout. A file whose flag already landed inside
     # the dedup window stays quiet — no repeat stderr, no leftover.
-    ssot = repo / GENERATED_REL
-    if ssot.is_dir():
-        stray = [p for p in ssot.rglob("*.local-conflict-*")
-                 if card_dir not in p.parents and p.parent != card_dir]
-        for p in stray:
-            if over_budget():
-                deferred += 1
-                continue
-            status = expire_noncard(p, repo, dry)
-            if status == "expired":
-                continue
-            detail = ("no canonical base — kept" if status == "orphan"
-                      else "needs manual reconcile — file kept")
-            if flag_card(card_dir, None,
-                         f"non-card local-conflict "
-                         f"{p.relative_to(repo)} {detail}",
-                         dry) == "dedup":
-                continue
-            print(f"reconcile: non-card conflict kept: "
-                  f"{p.relative_to(repo)}", file=sys.stderr)
-            leftovers += 1
+    for p in noncard_conflicts(repo, card_dir):
+        if over_budget():
+            deferred += 1
+            continue
+        status = expire_noncard(p, repo, dry)
+        if status == "expired":
+            continue
+        detail = ("no canonical base — kept" if status == "orphan"
+                  else "needs manual reconcile — file kept")
+        if flag_card(card_dir, None,
+                     f"non-card local-conflict "
+                     f"{p.relative_to(repo)} {detail}",
+                     dry) == "dedup":
+            continue
+        print(f"reconcile: non-card conflict kept: "
+              f"{p.relative_to(repo)}", file=sys.stderr)
+        leftovers += 1
     if deferred:
         print(f"reconcile: deferred {deferred} conflict file(s) — "
               f"budget {BUDGET_S:.0f}s exhausted, next cycle continues",
               file=sys.stderr)
         leftovers += deferred
+    # Zero remaining conflict files -> the guard card's condition is
+    # gone; close it so review only holds live flags. Dedup-quiet files
+    # still on disk keep remaining > 0, so a flagged-but-unresolved
+    # conflict keeps the card open until it is actually consumed.
+    if not dry:
+        remaining = 0
+        if card_dir.is_dir():
+            remaining += sum(
+                1 for _ in card_dir.glob("*.local-conflict-*"))
+        remaining += len(noncard_conflicts(repo, card_dir))
+        if remaining == 0:
+            res = close_guard_card(card_dir, dry)
+            if res == "closed":
+                print("reconcile: ops-local-conflict-guard auto-closed "
+                      "— zero .local-conflict-* files remain")
     return 1 if leftovers else 0
 
 
 # ------------------------------------------------------------- selftest
 def _selftest() -> None:
+    # run() closes ops-local-conflict-guard on clean passes — stub it
+    # before ANY run() so selftest never touches the live board. The
+    # real function is exercised directly below with stubbed _api_*.
+    real_close_guard = close_guard_card
+    globals()["close_guard_card"] = lambda card_dir, dry: "stubbed"
+
     def card(**kw):
         c = {"id": "t", "title": "t", "column": "backlog",
              "updated": "2026-10-10 08:00", "comms": []}
@@ -778,11 +908,73 @@ def _selftest() -> None:
             assert not old.exists()
             assert (Path(adir) / old.relative_to(repo)) \
                 .read_text() == "a: 4\n"
+
+        # close_guard_card — zero-conflict close path. API-verified
+        # review -> /action close; done/missing/skip short-circuit;
+        # API down on the served checkout -> YAML fallback flips the
+        # card file itself.
+        real_get, real_post = _api_get, _api_post
+        posts = []
+
+        def fake_get_review(base, path, timeout=8.0):
+            return 200, {"card": {"id": ALERT_CARD_ID,
+                                  "column": "review"}}
+
+        def fake_post(base, path, body, timeout=8.0):
+            posts.append((path, body))
+            return True
+
+        globals()["_api_get"] = fake_get_review
+        globals()["_api_post"] = fake_post
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                d = Path(td) / CARD_DIR_REL
+                d.mkdir(parents=True)
+                assert real_close_guard(d, dry=False) == "closed"
+                assert any(p == "/action" and b.get("do") == "close"
+                           for p, b in posts)
+
+            posts.clear()
+            globals()["_api_get"] = lambda base, path, timeout=8.0: (
+                200, {"card": {"id": ALERT_CARD_ID, "column": "done"}})
+            with tempfile.TemporaryDirectory() as td:
+                d = Path(td) / CARD_DIR_REL
+                d.mkdir(parents=True)
+                assert real_close_guard(d, dry=False) == "done"
+                assert posts == []
+
+            globals()["_api_get"] = lambda base, path, timeout=8.0: (
+                200, {"card": {"id": ALERT_CARD_ID, "column": "doing"}})
+            with tempfile.TemporaryDirectory() as td:
+                d = Path(td) / CARD_DIR_REL
+                d.mkdir(parents=True)
+                assert real_close_guard(d, dry=False) == "skip"
+                assert posts == []
+
+            # API unreachable + served checkout (SERVED stubbed = REPO)
+            # -> YAML fallback writes column=done onto the card file
+            globals()["_api_get"] = lambda base, path, timeout=8.0: (0, {})
+
+            def fake_post_down(base, path, body, timeout=8.0):
+                return False
+            globals()["_api_post"] = fake_post_down
+            with tempfile.TemporaryDirectory() as td:
+                d = Path(td) / CARD_DIR_REL
+                d.mkdir(parents=True)
+                (d / f"{ALERT_CARD_ID}.yml").write_text(yaml.safe_dump(
+                    card(id=ALERT_CARD_ID, column="review")))
+                assert real_close_guard(d, dry=False) == "closed"
+                out = load(d / f"{ALERT_CARD_ID}.yml")
+                assert out["column"] == "done" and out["comms"]
+        finally:
+            globals()["_api_get"] = real_get
+            globals()["_api_post"] = real_post
     finally:
         globals()["flag_via_api"] = real_flag_api
         globals()["SERVED"] = real_served
         globals()["FLAG_STATE"] = real_flag_state
         globals()["ARCHIVE_ROOT"] = real_archive
+        globals()["close_guard_card"] = real_close_guard
         flag_tmp.cleanup()
 
     print("reconcile-local-conflicts: selftest OK")

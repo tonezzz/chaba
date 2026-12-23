@@ -1,0 +1,9 @@
+[Unit]
+Description=mddb-backups-idc03 hot-tier retention (keep 2/bank, archive->gdrive cold) (job:mddb-backup-remote-retention, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=43200
+ExecStart=/usr/bin/env MDDB_RETENTION_KEEP=2 /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-backup-remote-retention --host idc02 --unit %n

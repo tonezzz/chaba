@@ -1,0 +1,146 @@
+id: fleet-status-host-vitals-heartbeat
+title: 'Fleet status: add host-vitals probe + idc03-independent dead-man heartbeat + common-cause job rollup'
+column: done
+updated: 2026-12-18 08:57
+brief: '2026-12-18 assessment: fleet-status.py digest covers jobs/drift/mcp/nesttools but has NO host-level vitals
+  (uptime/load/mem/disk/failed-units). idc03 sat at 100% disk until jobs failed; alert path shared the failure domain
+  (board-api on same full disk returned 500 to omen''s alert fires).'
+priority: medium
+tags:
+- infra
+- monitoring
+- fleet-status
+spec: 'From 2026-12-18 systemwide status assessment. Implement in scripts/chaba/fleet-status.py (and producers it
+  calls):
+
+
+  A. HOST-VITALS section: one fail-soft ssh per host (tony-dell, tony-omen, con01, idc02, idc03, michael-ha, mn01,
+  kk-mac, tony-macbook) collecting uptime/load/mem-used%/disk%/failed-unit-count. Thresholds: disk >85% warn, >95%
+  crit; mem avail <10% warn. Keep last-N-days snapshots (jsonl) to compute ''days until full'' disk forecast.
+
+
+  B. DEAD-MAN HEARTBEAT independent of idc03: vitals/health pulse written to a different host (tony-dell or mn01);
+  alert when pulse stale >N h. Breaks the shared-fate blind spot where monitors post to board-api on the host that''s
+  failing.
+
+
+  C. COMMON-CAUSE ROLLUP: when a host-level vital is critical, annotate that host''s job failures in the jobs section
+  as ''suspected: host disk/mem'' instead of flat timeout lists. 2026-12-18 had 27 idc03 timeouts + cross-host 500s
+  all pointing at one cause.
+
+
+  Done when: next fleet-status render includes a host-vitals table, a heartbeat staleness check that does not depend
+  on idc03, and job failures grouped/annotated by suspected host cause.'
+ref: SYS-0003
+comms:
+- at: 2026-12-18 08:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 08:40
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-18 08:40
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 08:41
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 08:41
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 08:41
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.83 > 0.75)'
+- at: 2026-12-18 08:42
+  from: chaba
+  text: started devin-task-20261218-084211-from-2026-12-18-systemwide-sta on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 08:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-host-software-alert] ansible verify-host-software: 6 host(s) alerting.
+    ; [timer-alert-idc03-chaba-host-ready-check] [resolved] mn01 venv probe failed bec; [config-drift-audit] [config-drift-audit]
+    drift reappeared — card reopened. con0; Never delete stale ~/.local/bin copies in the same change that repoints
+    exec — i; `ssh <alias>` from a job host to itself can fail (con01→con01 publickey denied) ; ssot.jobs.yml has
+    manifest/generated drift on idc02/idc03/ton'
+- at: 2026-12-18 08:42
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 08:42
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 09:12'
+- at: 2026-12-18 08:42
+  from: con01
+  text: claimed
+- at: 2026-12-18 08:42
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 08:44
+  from: chaba
+  text: started devin-task-20261218-084350-from-2026-12-18-systemwide-sta on con01 (dispatch executor=claude)
+- at: 2026-12-18 08:45
+  from: devin
+  text: 'attempt 2 on con01: prior run died in ~4s with no diff — implementing fresh. Plan: vitals ssh probe per
+    host + jsonl snapshots + disk forecast; heartbeat pulse stored on tony-dell/mn01 (not idc03) with per-writer
+    staleness; crit vitals annotate job failures as suspected host cause.'
+- at: 2026-12-18 08:50
+  from: devin
+  text: 'done (attempt 2): commit 56f145f on dispatch branch. fleet-status.py now renders a host-vitals table (9
+    hosts, parallel fail-soft ssh, disk>85/95 + mem-avail<10 thresholds, 30d jsonl snapshots + linear days-until-full
+    forecast), a heartbeat line backed by per-writer pulses on tony-dell+mn01 (never idc03, >30h stale flags), and
+    common-cause annotations (crit/down host -> suspected collateral on its job failures). Verified live on con01:
+    heartbeat seeded on both stores, snapshot written, synthetic'
+- at: 2026-12-18 08:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-084350-from-2026-12-18-systemwide-sta no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 08:53
+  from: chaba
+  text: 'merge-sweep: merged 82fd968b (dispatch/20261218-084350-from-2026-12-18-systemwide-sta from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-084350-from-2026-12-18-systemwide-sta.md)
+    — auto-closed'
+- at: 2026-12-18 08:53
+  from: local
+  text: 'pub milestone: card verified: fleet-status-host-vitals-heartbeat on idc03 — merged 82fd968b (dispatch/20261218-084350-from-2026-12-18-systemwide-sta
+    from con01) -> origin/master — verified — auto- — merged 82fd968b (dispatch/20261218-084350-from-2026-12-18-systemwide-sta
+    from con01) -> origin/master — verified — auto-closed [evt-f8745778cc323225]'
+- at: 2026-12-18 08:53
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-084350-from-2026-12-18-systemwide-sta,
+    branch dispatch/20261218-084350-from-2026-12-18-systemwide-sta on con01'
+- at: 2026-12-18 08:57
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 08:57
+  from: chaba
+  text: pushed dispatch/20261218-084350-from-2026-12-18-systemwide-sta to origin
+- at: 2026-12-18 08:57
+  from: chaba
+  text: dispatch/20261218-084350-from-2026-12-18-systemwide-sta already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797558146
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=1  devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Failed with result ''exit-code''.
+    | devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Consumed 3.659s CPU time over 4.305s wall
+    clock time, 257M memory peak.'
+  last_failure: 'exit=1  devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Failed with result ''exit-code''.
+    | devin-task-20261218-084211-from-2026-12-18-systemwide-sta.service: Consumed 3.659s CPU time over 4.305s wall
+    clock time, 257M memory peak.'
+  runner: con01
+  task_id: 20261218-084350-from-2026-12-18-systemwide-sta
+  sweep:
+    stale_running: 2026-12-18 08:51
+  verified: true
+claim:
+  since: 2026-12-18 08:42
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 08:53
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-084350-from-2026-12-18-systemwide-sta.md

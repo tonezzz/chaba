@@ -1,0 +1,136 @@
+id: gold-flow-backtest
+title: 'Gold lab: institutional-flow backtest — GLD tonnage + COT positioning vs forward returns'
+column: done
+updated: 2026-12-23 04:24
+brief: 'Tony 2026-10-14: ''can we verify SPDR/Chinese/institutional buying-selling and backtest it?'' — the data
+  already exists unexploited: gld_flows.csv (daily GLD tonnes/ounces/volume/premium since 2004), cot_gc.csv (weekly
+  COT mm/swap/producer positioning since 2006), and score_window.py already has a cotgate variant stub. Extend the
+  existing OOS harness to test whether flows predict returns.'
+priority: medium
+tags:
+- lab
+- gold
+- backtest
+spec: 'DATA (all on tony-dell, experiments/gold-thb-usd-causality/data/):
+
+  - gld_flows.csv: date,close,tonnes,ounces,share_volume,premium_discount since 2004-11 — tonnes delta = actual
+  SPDR creations/redemptions (ground truth for ''institutions buying/selling GLD'').
+
+  - cot_gc.csv: weekly CFTC COT since 2006-06 — mm_long/mm_short (managed money), swap, producer, nonrept, OI.
+
+  - xau_usd.csv daily prices; score_window.py already has load_cot_pctile() + cotgate variant (threshold suppressed
+  when mm_net extreme).
+
+
+  BACKTEST (same walk-forward OOS discipline as sentiment variants — no lookahead, T+1 execution):
+
+  1) Flow-gate variants on the existing threshold strategy: flowgate (suppress signal when mm_net pctile extreme
+  — formalize/evaluate existing cotgate), flowz (require sign agreement between signal and Δtonnes z-score or mm_net
+  direction), flowfade (CONTRARIAN: fade signals when ETF creations + spec net-long both extreme — blow-off hypothesis).
+
+  2) Standalone flow signal: does Δtonnes_5d or mm_net_pctile predict next-week gold returns unconditionally? Report
+  hit-rate + mean fwd return per quintile.
+
+  3) VERIFICATION angle (Tony''s actual ask): news claims like ''China/SPDR buying big'' are checkable — publish
+  a small ''flow vs narrative'' note: actual tonnes deltas vs what headlines claimed. GLD tonnes is the verifiable
+  ground truth for ETF flow claims.
+
+
+  HONEST PRIORS to state in outcome doc: ETF flows are largely COINCIDENT with price (creations chase rallies) —
+  expect flow to confirm rather than lead; the interesting hypotheses are contrarian extremes and smart-money divergence
+  (price up + tonnes flat = weak rally). Chinese/central-bank flows: WGC quarterly + PBoC monthly ~2mo lag — regime
+  context only, not backtestable at daily frequency; note as limitation.
+
+
+  Done-when: variant table vs baseline on clean prices (post-OPS-2298 xau_usd.csv), outcome doc with verdict per
+  variant, data-quality note on gld_flows gaps (tonnes flat-lines when market closed — forward-fill handling).'
+ref: OPS-2391
+comms:
+- at: 2026-12-14 12:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 12:33
+  from: chaba
+  text: classified as devin (fallback conf 0.39)
+- at: 2026-12-14 12:33
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 12:33
+  from: idc02
+  text: claimed
+- at: 2026-12-14 12:34
+  from: chaba
+  text: started devin-task-20261214-123436-data-all-on-tony-dell-experime on idc02 (dispatch)
+- at: 2026-12-14 12:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: attempt-1 branch
+    ne; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s): Dispatch worktrees o; [lab-usd-thb-stale-since-1206]
+    primer injected 8 lesson(s): Dispatch worktrees o; [sentiment-backfill-backtest] REDIRECT for attempt-3 (con01):
+    the goal is ALREAD; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; [gold-lab-news-sentiment-v2]
+    primer injected 8 lesson(s): [la'
+- at: 2026-12-14 12:35
+  from: devin
+  text: dispatch started on idc02 worktree. Live data confirmed on tony-dell (gld_flows.csv since 2004-11, cot_gc.csv
+    since 2006-06, xau_usd.csv post-OPS-2298 through 12-13). Setting up local venv + pulling data, then implementing
+    flowgate/flowz/flowfade variants in score_window.py.
+- at: 2026-12-14 12:43
+  from: devin
+  text: 'DONE (dispatch 20261214-123436, branch dispatch/20261214-123436-data-all-on-tony-dell-experime, commit
+    505be6a). Verdicts: flowgate=cotgate weak-positive overlay (OOS acc 0.528 vs 0.521, suppressed days were worse
+    calls); flowz REJECTED (filtered out the better calls 53.8% vs 51.0%); flowfade underpowered (16 triggers/11.5y,
+    no evidence). Standalone: ETF flows do NOT predict next-week gold (all spearman |rho|<0.02) — flows confirm,
+    dont lead; ONE real signal: specs cutting mm_net -> +0.167%/wk v'
+- at: 2026-12-14 12:47
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-123436-data-all-on-tony-dell-experime/transcript.json
+    | devin-task'
+- at: 2026-12-14 12:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 12:47
+  from: chaba
+  text: pushed dispatch/20261214-123436-data-all-on-tony-dell-experime to origin
+- at: 2026-12-14 12:47
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-14 12:47
+  from: chaba
+  text: auto-merged 32a1c660 (dispatch/20261214-123436-data-all-on-tony-dell-experime) → origin/master
+- at: 2026-12-14 12:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-123436-data-all-on-tony-dell-experime,
+    branch dispatch/20261214-123436-data-all-on-tony-dell-experime'
+- at: 2026-12-14 12:47
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (33309cb) [2026-12-14T05:54]
+    — maps to OPS-2391'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261214-123436-data-all-on-tony-dell-experime
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-123436-data-all-on-tony-dell-experime/transcript.json
+    | devin-task-20261214-123436-data-all-on-tony-dell-experime.service: Consumed 1min 19.466s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-14 12:33
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 12:47
+  note: verified — evidence checks green, closing itself

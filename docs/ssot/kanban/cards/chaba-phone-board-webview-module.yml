@@ -1,0 +1,165 @@
+id: chaba-phone-board-webview-module
+title: 'chaba-phone: ''board'' module — WebView to hosted board2 so kanban survives Termux death'
+column: doing
+updated: 2026-12-23 13:49
+brief: 'OPS-3127 item 4: phoneapp.py :8000 /kanban PWA is Termux-only. Add a native ''board'' module that WebViews
+  the hosted board UI (board2 static on edges) — kanban keeps working when Termux is dead. Native rebuild of kanban
+  screens is the heavier alternative; WebView first.'
+priority: medium
+tags:
+- chaba-phone
+- termux-offload
+- kanban
+- webview
+spec: 'GOAL: Tony can browse/act on the kanban board from Chaba App even when the entire Termux stack is dead.
+
+
+  CURRENT STATE (verified 2026-12-23): phoneapp.py :8000 serves /kanban (custom PWA), /needs-you, /compose, /files,
+  /status.json, board-api proxy, whisper/vision/viz/compose proxies — ALL Termux-dependent. Native app already has:
+  BoardApi client (GET /board/attention, /board/needs-you, POST /respond /action /comment), NeedsYouScreen, InboxScreen,
+  InboxAgent notifications, module tile grid (Modules.kt registry — ''Adding a feature = one entry here + one screen
+  file'').
+
+
+  RECOMMENDED DESIGN (WebView first — cheapest correct v1):
+
+  - Add ChabaModule("board", "Board", "kanban board", icon, "live") to Modules.all + a BoardScreen composable hosting
+  an android.webkit.WebView.
+
+  - Target URL: the hosted board2 — static cards.json view at /apps/board2/ on the tony-dell web edge (https://tony-dell.taila0626a.ts.net/apps/board2/
+  — VERIFY exact path/index file live before hardcoding; ssot.routes.yml kind=static path /apps/board2/* owner chaba,
+  no-store). Fallback candidate: https://idc02 public edge /apps/board* proxy. Pick whichever renders the live board
+  correctly on a phone viewport; board2 is the tabbed comparison view (render-board2.py).
+
+  - WebView settings: javaScriptEnabled, domStorageEnabled, mixedContentMode as needed (target is https so fine),
+  keep screen-on optional. Handle tel:/mailto: minimally.
+
+  - Deep-link: InboxAgent/NeedsYou taps already open ''inbox'' module — optionally add open_module="board" extra
+  handling in MainActivity if not present.
+
+  - Card actions from the WebView hit the same board-api the PWA used (tailnet identity) — verify a queue/action
+  click works from the phone''s WebView session.
+
+
+  ALTERNATIVE (defer unless WebView disappoints): native kanban screen via BoardApi — columns backlog/doing/review/done
+  + card detail + /action buttons. Medium effort, duplicates board2 UI maintenance.
+
+
+  OUT OF SCOPE (note in card comms, don''t build): phoneapp /compose (KK ACE-Step), /viz proxies, /files browser,
+  /status.json — these remain Termux residual; file separately only if Tony wants them native.
+
+
+  VERIFY: with Termux force-stopped (or phoneapp killed), open Board tile -> board2 renders + a card action works;
+  with Termux alive same result. Update MDDB chaba-phone/device-state offload table row for phoneapp.py.
+
+
+  COORDINATION: read MDDB chaba-phone/device-state + OPS-3127 comms; claim before hands-on. Repo github.com/tonezzz/chaba-phone
+  — build on omen (JDK17 ~/tools/jdk-17*, SDK ~/Android/Sdk) or con01. SEQUENCE AFTER chaba-app-v0-2 and unmerged
+  dispatch branches (persona-icon-menu touches ChabaHome.kt/Modules-adjacent files; store-forward touches service/agents)
+  land on main — rebase first. Touches Modules.kt + new BoardScreen.kt + MainActivity nav — check those files''
+  state on latest main before editing. Push dispatch/* branch only — merge to main is Tony''s call.'
+action:
+  type: dispatch
+  status: running
+  queued_at: 1798007582
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691223-134914-goal-tony-can-browse-act-on-th
+comms:
+- at: 2026-12-23 13:33
+  from: chaba
+  text: classified as devin (fallback conf 0.13)
+- at: 2026-12-23 13:33
+  from: devin
+  text: auto-filed from OPS-3127 offload audit (spec item 4 remainder)
+- at: 2026-12-23 13:33
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares click, icon,
+    menu, persona, scope, tap)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares boardapi,
+    handle, push, respond, survive)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (backlog/queued shares
+    com, feature, github, icon, menu, persona)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-dcim-native-immich-sync'' (backlog/queued shares 3127,
+    android, native, offload)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares editing, hand,
+    medium)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (doing/running shares native, notification,
+    offload)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares fallback, kind, present, web)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares serve,
+    stack, touch, web)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.98 > 0.8)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 13:34
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:34
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:39
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-23 13:48
+  from: tony-dell
+  text: claimed
+- at: 2026-12-23 13:49
+  from: chaba
+  text: started devin-task-25691223-134914-goal-tony-can-browse-act-on-th on tony-dell (dispatch)
+- at: 2026-12-23 13:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [needs-you-standalone-surface] DISPATCH SCOPE UPDATE 2026-12-22 ~20:25: items
+    1+; [phone-remote-screen-icon] spec-gap-of-spec-gap cards can see the state change m; "ada-voice push guard
+    is host-scoped: con01/mn01/idc03/kk-mac/tony-omen cannot p; [honor-phone-native-app] dispatch 21:09 progress:
+    parent-eval state check done —; "merge-sweep can false-positive a live dispatch as inactive and auto-retry the
+    s; Dispatch branches go stale fast (kanban-commit every ~15min +'
+ref: KNB-3148
+claim:
+  since: 2026-12-23 13:48
+  session: 25691223-134914-goal-tony-can-browse-act-on-th

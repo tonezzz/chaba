@@ -1,0 +1,94 @@
+title: devin-lane adaptive effective cap — decay on rate-limit brake, recover on clean hours
+subtitle: effective_cap layers under the static BOARD_API_DEVIN_CAP so repeated holds stop claim->limit->hold churn
+icon: 📉
+id: 2026-12-19-devin-lane-adaptive-cap
+status: done
+owner: devin-dispatch
+project: chaba
+card: devin-lane-adaptive-cap
+evidence:
+  card: DEV-0096
+  directive: >
+    Card spec (Tony via board-api 2026-12-18): rate-limit handling was
+    binary — /brake arms a fleet hold (effective cap 0) until expiry,
+    then the cap snaps back to the static BOARD_API_DEVIN_CAP. When
+    quota is still tight this causes claim->limit->hold->release
+    churn; each cycle burns a half-started dispatch and extends the
+    outage. Desired: persistent adaptive cap that decays on brake
+    events and recovers gradually. Complements KNB-2301
+    (devin-lane-rate-limit-governance, merged 0cf9bb3) — that card
+    built the /brake + lane mirror; this layers cap decay on top.
+changes:
+  scripts/board/board-api.py:
+    - >
+      Lane state gains effective_cap (init = DEVIN_LANE_CAP),
+      cap_decay_until, cap_recover_anchor — persisted in
+      $READY_STATE_DIR/devin-lane.json alongside leases/brake/stats.
+    - >
+      _devin_lane_brake_sync: on a NEW hold window only (first arm or
+      arm after lapse — NOT extensions of an active hold), sets
+      effective_cap = max(1, min(live, prev_eff) - 1) where live =
+      current inflight leases, and stamps cap_decay_until =
+      now + BOARD_API_DEVIN_CAP_DECAY_S (default 18000s = 5h,
+      env-tunable) with cap_recover_anchor = decay_until.
+      Interpretation note: spec said max(1, live-1); min(live,
+      prev_eff) makes repeated brakes keep stepping down (3->2->1->1)
+      which the card's own test sequence requires — pure live-1 would
+      pin at 2 forever while live stays 3.
+    - >
+      _devin_lane_gate cap check now uses min(DEVIN_LANE_CAP,
+      effective_cap); brake-hold and stagger logic unchanged.
+      Static cap remains the ceiling — the adaptive cap only ever
+      lowers it.
+    - >
+      _devin_lane_cap_recover runs inside _devin_lane_reconcile (every
+      lane op + status GET): while now > cap_decay_until and no brake
+      active, effective_cap += 1 per BOARD_API_DEVIN_CLEAN_S
+      (default 3600) up to DEVIN_LANE_CAP, anchored at
+      cap_recover_anchor; bookkeeping fields pop on full recovery.
+      A new brake restamps both decay fields, resetting the clock.
+    - >
+      Ordering subtlety: reconcile must run BEFORE stamping
+      brake.hold_since in brake_sync — stamping first made reconcile
+      see hold_since set against the lapsed until and wipe it as
+      already-banked (caught by the new test).
+    - >
+      /devin-lane status (GET + op=status) and acquire/check responses
+      now expose effective_cap and cap_decay_until so the trial is
+      observable; "cap" still reports the static ceiling.
+  tests/board/test_devin_lane_gate.py:
+    - >
+      test_adaptive_cap_decays_on_new_holds_recovers_on_clean:
+      cap=3, 3 live leases -> brake#1 eff 2; same-window extension
+      stays 2; lapse + brake#2 -> 1; brake#3 floors at 1; decay window
+      + clean steps recover to 3 and pop bookkeeping.
+      test_adaptive_cap_partial_recovery_steps: no step before a full
+      CLEAN_S, one step after.
+semantics:
+  layering: >
+    BOARD_API_DEVIN_CAP stays the hard ceiling and the gate-off switch
+    (CAP<=0 disables gating as before). effective_cap only decays —
+    it can never exceed the static cap and never gates when the
+    static cap is 0.
+  observability: >
+    GET /devin-lane?host=<h> -> {cap, effective_cap, cap_decay_until,
+    inflight, would_deny, ...}; op=acquire/check responses carry
+    effective_cap too.
+verification:
+  - >
+    python3 -m pytest tests/board/test_devin_lane_gate.py -x -q —
+    24 passed (2 new adaptive-cap tests).
+  - >
+    RUNNER_DEVIN_LANE=0 pytest tests/board/{test_runner_agent_lane,
+    test_claim_order, test_executor_contract, test_kanban_stats_lane,
+    test_stalled_claim_lifecycle, test_claim_cycle_races,
+    test_queue_starvation} — 305 passed, 17 subtests.
+known_limits:
+  - >
+    Deploy path unchanged: board-api runs from the served checkout on
+    idc03 — activates on merge + normal pull/restart, no manual
+    deploy.
+  - >
+    effective_cap persists in devin-lane.json; a host clock skew or a
+    wiped state file resets it to DEVIN_LANE_CAP (fail-open toward
+    pre-change behavior).

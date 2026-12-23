@@ -1,0 +1,750 @@
+id: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+title: 'opencode-lane-enable-opencode-lanes-1-on-16be2f: spec-gap remainder (2 item(s))'
+column: done
+updated: 2026-12-23 08:00
+brief: 'Auto-carded by merge-sweep: dispatch 25691219-232742-why-idc02-is-the-only-host-wit covered only part of
+  opencode-lane-enable-opencode-lanes-1-on-16be2f''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of opencode-lane-enable-opencode-lanes-1-on-16be2f — spec_coverage gap declared by dispatch 25691219-232742-why-idc02-is-the-only-host-wit
+  (outcome doc dispatch-outcome-25691219-232742-why-idc02-is-the-only-host-wit.md).
+
+  Parent card: docs/ssot/kanban/cards/opencode-lane-enable-opencode-lanes-1-on-16be2f.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consumer proof — a real free_lane card claims on con01 (/queue claim + runner journal)
+
+  - done-condition: >=2 hosts fleet-wide serve executor=opencode; queued free_lane card claims on new host without
+  manual routing
+
+
+  --- parent spec (context) ---
+
+  Why: idc02 is the ONLY host with OPENCODE_LANES=1 (ssot.audit.hosts.yml ~2998, jev-lane.conf). All free_lane cards
+  serialize through one runner while the devin lane rate-limits (15 hits / ~80min fleet hold on 2026-12-19). Governance
+  card devin-lane-rate-limit-governance is in review but its done-condition needs free-lane capacity to exist.
+
+
+  Candidate hosts (from ansible/playbooks/vars/nesttools-surfaces.yml comments):
+
+  - con01 — RECOMMENDED first: x86 linux runner, already has JEV_LANE=1 via runner-agent.service.d/jev-lane.conf
+  (OPS-2553, verified live 2026-12-19). Unknown: whether opencode binary + opencode.json exist.
+
+  - tony-omen — opencode installed but opencode.json has no mcp section AND opencode-models-sync fails hourly (OPS-1762,
+  known_failed). Needs OPS-1762 fixed first or lane will be degraded.
+
+  - mn01 — OPENCODE_LANES=0, no opencode.json at all; Pi-class host, verify resources before attempting.
+
+  - idc03 — no opencode config at all.
+
+
+  Mechanism (ansible-first, existing patterns): runner lane envs deploy as systemd drop-ins ~/.config/systemd/user/runner-agent.service.d/*.conf
+  (Environment=JEV_LANE=1 / OPENCODE_LANES=1) — same shape as ops-jev-lane-con01. Extend deploy-runner-agent.yml
+  or add a small playbook modeled on runner-cap.yml (dest: runner-agent.service.d/). ALSO: kanban-dispatch.service
+  may need the mirrored env where it claims (vps-lane.conf precedent on idc02). opencode.json mcp section managed
+  by deploy-nesttools-surfaces.yml (kind: section) — add host to that play''s hosts list if a config is wanted.
+
+
+  Steps per host: (1) verify opencode binary works (`opencode --version`, models-sync status); (2) --check --diff
+  preflight; (3) deploy opencode-lane.conf drop-in + daemon-reload; (4) verify by consumer proof — a real free_lane
+  card claims on that host (check /queue claim + runner journal), not just unit active; (5) declare-verify symmetry:
+  update ssot.audit.hosts.yml note + nesttools-surfaces.yml host list in the same job.
+
+
+  Done-condition: >=2 hosts fleet-wide serve executor=opencode; a queued free_lane card claims on the new host without
+  manual routing.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797982411
+  lane: devin
+  lane_source: fallback
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-20 02:22
+    close_held: 2026-12-20 02:36
+    dirty: 4603
+    spec_cov_carded: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe
+  result: 'exit=0 /share/devin-dispatch/tasks/20261223-074431-remainder-of-opencode-lane-ena/transcript.json | devin-task-20261223-074431-remainder-of-opencode-lane-ena.service:
+    Consumed 52.388s CPU time over 3min 17.826s wall clock time, 482.5M memory peak.'
+  last_failure: 'exit=1  exited, code=exited, status=1/FAILURE | devin-task-20261222-140504-remainder-of-opencode-lane-ena.service:
+    Failed with result ''exit-code''. | devin-task-20261222-140504-remainder-of-opencode-lane-ena.service: Consumed
+    2min 27.215s CPU time.'
+  runner: mn01
+  task_id: 20261223-074431-remainder-of-opencode-lane-ena
+  verified: true
+comms:
+- at: 2026-12-20 00:05
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-20 00:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 00:05
+  from: chaba
+  text: auto-carded from opencode-lane-enable-opencode-lanes-1-on-16be2f's spec_coverage gap — dispatch 25691219-232742-why-idc02-is-the-only-host-wit
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691219-232742-why-idc02-is-the-only-host-wit.md)
+    carry the context
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:05
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:06
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-20 00:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 01:37
+  from: con01
+  text: claimed
+- at: 2026-12-20 01:39
+  from: chaba
+  text: started devin-task-20261220-013842-remainder-of-opencode-lane-ena on con01 (dispatch)
+- at: 2026-12-20 01:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0] primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer
+    injected 8 lesson(s): jev-lane.conf lives at `~/.con; [devin-lane-rate-limit-governance] mn01 defers: executor=opencode
+    declared but t; [opencode-lane-enable-opencode-lanes-1-on-16be2f] primer injected 8 lesson(s): [; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-20 01:43
+  from: devin
+  text: 'dispatch picked up on con01. Verified live: runner-agent has pool code (KNB-2779 merged+deployed 01:03),
+    con01 checkout current, OPENCODE_LANES=1 live — but lane stage.json absent => S0, and staged unattended envelopes
+    need S3 (S1 supervised-only, S2 independent_devin verifier). Plan: run con01 S0 qualification (5 shadow fixtures)
+    -> review/promote to S1 now; S1 canary needs human watch + S2 needs 5 independent_devin verifications — will
+    surface the decision to Tony.'
+- at: 2026-12-20 02:09
+  from: devin
+  text: 'progress: con01 lane promoted S0->S1 with real evidence (5 shadow fixtures, 4/5 verified, 0 denials; committed
+    promotion-review pair). Also fixed a hidden blocker — all litellm chat models were disabled in con01 opencode.json
+    (verify job auto-disabled during ada-key budget-422 streak); re-enabled the idc02-proven 7-model set, live smoke
+    passes. Prepared s1-opsread-con01-20261220.yaml (admit:true) + 5 s2-pilot-*-con01.yaml. Remaining to S3: 1 human-watched
+    S1 canary, then 5 S2 jobs x independent_'
+- at: 2026-12-20 02:10
+  from: devin
+  text: 'raised request con01-lane-is-at-s1-next-rung-s1-s2-need-4933ad: con01 lane is at S1 — next rung (S1->S2)
+    needs ONE human-watched supervised canary run. Envelope evals/opencode-lane/job'
+- at: 2026-12-20 02:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-013842-remainder-of-opencode-lane-ena no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 02:24
+  from: chaba
+  text: 'merge-sweep: merged 620ca2c6 (dispatch/20261220-013842-remainder-of-opencode-lane-ena from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-013842-remainder-of-opencode-lane-ena.md)
+    — held in review (open request(s) [''con01-lane-is-at-s1-next-rung-''] block close)'
+- at: 2026-12-20 02:24
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap on idc03 — merged
+    620ca2c6 (dispatch/20261220-013842-remainder-of-opencode-lane-ena from con01) -> origin/master — verified —
+    held — merged 620ca2c6 (dispatch/20261220-013842-remainder-of-opencode-lane-ena from con01) -> origin/master
+    — verified — held in review (open request(s) [''con01-lane- [evt-4731a5409589d470]'
+- at: 2026-12-20 02:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 02:26
+  from: chaba
+  text: pushed dispatch/20261220-013842-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-20 02:26
+  from: chaba
+  text: dispatch/20261220-013842-remainder-of-opencode-lane-ena already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 02:26
+  from: chaba
+  text: 'worktree kept: dirty — 4603 uncommitted file(s)'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''con01-lane-is-at-s1-next-rung-''] block close)'
+- at: 2026-12-20 09:25
+  from: tony
+  text: 'answered con01-lane-is-at-s1-next-rung-s1-s2-need-4933ad: Tony watches the canary now — I will post the
+    exact commands'
+- at: 2026-12-20 09:25
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 09:34
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-20 09:34
+  from: tony
+  text: queued for processing
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.57 > 0.7)'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:35
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:38
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261220-013842-remainder-of-opencode-lane-ena on con01 still dirty —
+    4603 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-20 09:39
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-20 21:39
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261220-013842-remainder-of-opencode-lane-ena ended 19h ago
+    still dirty — 4603 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the
+    tree ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261220-013842-remainder-of-opencode-lane-ena
+    transcript if the work matters.'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 7 refs, 7 ok, 0 stale, 0 missing
+
+    card opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap (review, OPS-2781) — judge, then stamp spec_verified
+    via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:26
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-22 13:26
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 13:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-22 13:26
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:27
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:27
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:31
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.96 > 0.8)'
+- at: 2026-12-22 13:32
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:52
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 7 refs, 7 ok, 0 stale, 0 missing
+
+    card opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap (backlog, OPS-2781) — judge, then stamp spec_verified
+    via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.68 > 1.5)'
+- at: 2026-12-22 14:03
+  from: con01
+  text: claimed
+- at: 2026-12-22 14:05
+  from: chaba
+  text: started devin-task-20261222-140504-remainder-of-opencode-lane-ena on con01 (dispatch)
+- at: 2026-12-22 14:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con;
+    [devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but ; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=open'
+- at: 2026-12-22 14:10
+  from: devin
+  text: 'dispatch picked up on con01 (the runner host itself). Recon: consumer proof is gated on KNB-2780 — con01
+    lane is S1 (verified live: stage.json, admit() probe denies unattended staged envelopes with supervised_required;
+    same envelope admits clean at hypothetical S3). S1->S2 needs ONE watched canary (s1-opsread-con01-20261020.yaml
+    prefiled, needs human observer) then 5-job S2 pilot (envelopes ready) then S3. All host prereqs verified green:
+    OPENCODE_LANES=1+OPENCODE_BIN in unit env, opencode v2.4.'
+- at: 2026-12-22 14:11
+  from: con01
+  text: 'finished (failed): exit=1  exited, code=exited, status=1/FAILURE | devin-task-20261222-140504-remainder-of-opencode-lane-ena.service:
+    Faile — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 14:11
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-22 14:41'
+- at: 2026-12-22 14:18
+  from: chaba
+  text: 'con01 retry backoff: fail 2/3 — next claim not before 12-22 15:18'
+- at: 2026-12-22 14:18
+  from: chaba
+  text: zombie claim released — task restart failed
+- at: 2026-12-22 14:25
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 14:31
+  from: mn01
+  text: claimed
+- at: 2026-12-22 14:32
+  from: chaba
+  text: started devin-task-20261222-143212-remainder-of-opencode-lane-ena on mn01 (dispatch)
+- at: 2026-12-22 14:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con;
+    [devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but ; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=open'
+- at: 2026-12-22 14:36
+  from: devin
+  text: 'attempt 2 picked up on mn01. Verified from board+code (no con01 ssh from mn01): pool membership live (STAGED_LANE_HOSTS={idc02,con01}
+    merged via KNB-2779), con01 runner heartbeating on /queue, lane still S1 (14:10 on-host verify), real staged
+    card timer-alert-tony-omen-ada-memory-staleness deferred on con01 12-21 with supervised_required — plumbing
+    proven, only lane stage gates consumer proof. Single blocker = open request con01-s1-canary-or-fasttrack on
+    KNB-2780 (Tony ~5min watched canary). Doc'
+- at: 2026-12-22 14:38
+  from: devin
+  text: 'DONE (attempt 2, mn01) — verification + documentation only; consumer proof remains gated. Verified live
+    via board-api+code: STAGED_LANE_HOSTS={idc02,con01} pool merged (KNB-2779), con01 runner heartbeating on /queue,
+    lane still S1 — real staged card timer-alert-tony-omen-ada-memory-staleness deferred on con01 12-21 with supervised_required,
+    no attempt burned. Unattended staged envelopes admit ONLY at S3 (S1 supervised_required, S2 weak_verifier).
+    Sole blocker = open request con01-s1-canary-or-fa'
+- at: 2026-12-22 14:44
+  from: chaba
+  text: 'merge-sweep: merged 3cee2b08 (dispatch/20261222-143212-remainder-of-opencode-lane-ena from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-143212-remainder-of-opencode-lane-ena.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261222-143212-remainder-of-opencode-lane-ena.md
+    declares not-done/partial: "consumer proof — a real free_lane card claims on con01 (/que", "done-condition:
+    >=2 hosts fleet-wide serve executor=opencode")'
+- at: 2026-12-22 14:44
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap on idc03 — merged
+    3cee2b08 (dispatch/20261222-143212-remainder-of-opencode-lane-ena from mn01) -> origin/master — verified — held
+    i — merged 3cee2b08 (dispatch/20261222-143212-remainder-of-opencode-lane-ena from mn01) -> origin/master — verified
+    — held in review (spec coverage incomplete — dis [evt-de4436952bd0b2f8]'
+- at: 2026-12-22 14:44
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-143212-remainder-of-opencode-lane-ena,
+    branch dispatch/20261222-143212-remainder-of-opencode-lane-ena on mn01'
+- at: 2026-12-22 14:44
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-143212-remainder-of-opencode-lane-ena already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-143212-remainder-of-opencode-lane-ena.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261222-143212-remainder-of-opencode-lane-ena.md declares
+    not-done/partial: "consumer proof — a real free_lane card claims on con01 (/que", "done-condition: >=2 hosts
+    fleet-wide serve executor=opencode")'
+- at: 2026-12-22 14:44
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap on idc03 — dispatch/20261222-143212-remainder-of-opencode-lane-ena
+    already in origin/master — verified — held in review (spec cover — dispatch/20261222-143212-remainder-of-opencode-lane-ena
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-08ba3355ad2e5b73]'
+- at: 2026-12-22 14:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 14:44
+  from: chaba
+  text: pushed dispatch/20261222-143212-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-22 14:44
+  from: chaba
+  text: dispatch/20261222-143212-remainder-of-opencode-lane-ena already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 14:56
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-22 14:56
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 15:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:05
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 15:07
+  from: mn01
+  text: claimed
+- at: 2026-12-22 15:08
+  from: chaba
+  text: started devin-task-20261222-150843-remainder-of-opencode-lane-ena on mn01 (dispatch)
+- at: 2026-12-22 15:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con;
+    [devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but ; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=open'
+- at: 2026-12-22 15:15
+  from: devin
+  text: 'attempt 3 picked up on mn01 (15:08). State re-verified live — unchanged since 14:44: con01 lane still S1,
+    request con01-s1-canary-or-fasttrack still OPEN on KNB-2780, mn01 local OPENCODE_LANES=1 confirmed but S0+non-pool.
+    NEW finding: /queue now shows idc02 itself quota-blocked — opencode-pilot-20261220-ssot verdict quota_exceeded:S3
+    did 20/20 — fleet free_lane capacity is ZERO right now (idc02 capped, con01 S1, mn01/omen S0). Filing a follow-up
+    card for the idc02 S3 quota audit; consumer proof '
+- at: 2026-12-22 15:17
+  from: devin
+  text: 'DONE (attempt 3, mn01) — verification + documentation; both spec items remain not-done, now gated on TWO
+    decisions. (1) con01 lane still S1 — consumer proof needs the open request con01-s1-canary-or-fasttrack on KNB-2780
+    (Tony ~5min watched canary -> S2 pilot -> S3). (2) NEW: idc02 S3 quota exhausted — /queue shows quota_exceeded:S3
+    did 20/20 on staged card opencode-pilot-20261220-ssot, so fleet executor=opencode capacity is ZERO (idc02 capped,
+    con01 S1, mn01/omen S0+non-pool). Filed OPS-3027 (q'
+- at: 2026-12-22 15:22
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261222-150843-remainder-of-opencode-lane-ena/transcript.json
+    | devin-task-20261222-'
+- at: 2026-12-22 15:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 15:22
+  from: chaba
+  text: pushed dispatch/20261222-150843-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-22 15:22
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 15:22
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 15:22
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 15:22
+  from: chaba
+  text: auto-merged 6d57db55 (dispatch/20261222-150843-remainder-of-opencode-lane-ena) → origin/master
+- at: 2026-12-22 15:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-150843-remainder-of-opencode-lane-ena,
+    branch dispatch/20261222-150843-remainder-of-opencode-lane-ena'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe
+    (2 item(s): consumer proof — a real free_lane card claims on con01 (/queue claim + runner journal); done-condition:
+    >=2 hosts fleet-wide serve executor=opencode; queued free_lane card claims on new host without manual routing)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 19:30
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-22 19:30
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 19:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.59 > 0.7)'
+- at: 2026-12-22 19:31
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:32
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.99 > 0.8)'
+- at: 2026-12-22 19:36
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-22 19:37
+  from: mn01
+  text: claimed
+- at: 2026-12-22 19:38
+  from: chaba
+  text: started devin-task-20261222-193834-remainder-of-opencode-lane-ena on mn01 (dispatch)
+- at: 2026-12-22 19:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con;
+    Queue-time lane_envelope staging is skipped entirely when action.executor is alr; [devin-lane-rate-limit-governance]
+    idc03 defers: executor=ope'
+- at: 2026-12-22 19:39
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 19:49
+  from: devin
+  text: 'attempt 5 (mn01, reached con01 via idc02 ssh jump): re-verified live — con01 still S1 (canary not run),
+    idc02 S3 healthy but load-gated. NEW: staged the missing consumer-proof vehicle — OPS-3061 opencode-lane-con01-consumer-proof
+    queued with queue-time lane_envelope (ops-readonly, target_host=con01); /queue shows con01 live-deferring it
+    supervised_required, all other hosts target_host-blocked. Once KNB-2780 canary->S2->S3 lands it auto-claims
+    = consumer proof + >=2-host done-condition, zero furt'
+- at: 2026-12-22 19:50
+  from: devin
+  text: 'DONE (attempt 5, mn01 via idc02->con01 jump) — docs committed f31bd53ff22 on dispatch/20261222-193834-remainder-of-opencode-lane-ena
+    (trail yml + con01 audit note + outcome doc). Both spec items remain not-done — sole blocker is Tony''s ~5min
+    watched S1 canary (open request con01-s1-canary-or-fasttrack on KNB-2780). NEW this pass: OPS-3061 consumer-proof
+    card now queued+pinned con01 with queue-time staged lane_envelope; con01''s live admit probe already defers
+    it supervised_required — it auto-clai'
+- at: 2026-12-22 19:54
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261222-193834-remainder-of-opencode-lane-ena/transcript.json
+    | devin-task-20261222-19383'
+- at: 2026-12-22 19:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 19:54
+  from: chaba
+  text: pushed dispatch/20261222-193834-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-22 19:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 19:54
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 19:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 19:54
+  from: chaba
+  text: auto-merged 308a387b (dispatch/20261222-193834-remainder-of-opencode-lane-ena) → origin/master
+- at: 2026-12-22 19:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-193834-remainder-of-opencode-lane-ena,
+    branch dispatch/20261222-193834-remainder-of-opencode-lane-ena'
+- at: 2026-12-22 20:09
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-22 20:09
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 20:10
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 20:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:25
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:05
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.27 > 1.6)'
+- at: 2026-12-22 21:13
+  from: mn01
+  text: claimed
+- at: 2026-12-22 21:14
+  from: chaba
+  text: started devin-task-20261222-211433-remainder-of-opencode-lane-ena on mn01 (dispatch)
+- at: 2026-12-22 21:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con;
+    Queue-time lane_envelope staging is skipped entirely when action.executor is alr; [devin-lane-rate-limit-governance]
+    idc03 defers: executor=ope'
+- at: 2026-12-22 21:20
+  from: devin
+  text: 'attempt 6 picked up on mn01 (21:14). Live re-verify via idc02 jump: con01 stage.json STILL S1 (jobs S0:6,
+    canary never ran), runner env OPENCODE_LANES=1+OPENCODE_BIN+JEV_LANE=1 live; OPS-3061 still queued pos6 — con01
+    live-defers it supervised_required in /queue (auto-claim armed for S3). idc02 healthy: S3 jobs 9, quota fix
+    a8fcfd65f deployed, OPENCODE_LANES=1. Request con01-s1-canary-or-fasttrack still OPEN on KNB-2780. NEW side-finding:
+    merge-sweep 400-loop on the -spe duplicate card (60-char '
+- at: 2026-12-22 21:22
+  from: devin
+  text: 'DONE (attempt 6, mn01 via idc02->con01 jump) — live re-verify + docs committed 3dbd97f7409 on dispatch/20261222-211433-remainder-of-opencode-lane-ena.
+    Both spec items remain not-done: con01 stage.json still S1 (canary never ran), OPS-3061 still queued with con01
+    live-deferring supervised_required (auto-claim armed for S3); idc02 S3 healthy with quota fix a8fcfd65f deployed.
+    Sole blocker unchanged: Tony''s ~5min interactive-TTY watched canary (open request con01-s1-canary-or-fasttrack
+    on KNB-2780)'
+- at: 2026-12-22 21:26
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261222-211433-remainder-of-opencode-lane-ena/transcript.json
+    | devin-task-20261222-'
+- at: 2026-12-22 21:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 21:26
+  from: chaba
+  text: pushed dispatch/20261222-211433-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-22 21:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 21:26
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 21:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 21:26
+  from: chaba
+  text: auto-merged 008df64f (dispatch/20261222-211433-remainder-of-opencode-lane-ena) → origin/master
+- at: 2026-12-22 21:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-211433-remainder-of-opencode-lane-ena,
+    branch dispatch/20261222-211433-remainder-of-opencode-lane-ena'
+- at: 2026-12-22 22:59
+  from: chaba
+  text: 'merge-sweep: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe''s spec_coverage gap deduped
+    here — identical uncovered items; see the parent card''s comms for context'
+- at: 2026-12-23 06:33
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-23 06:33
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 06:33
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:33
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.71 > 0.7)'
+- at: 2026-12-23 06:33
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
+- at: 2026-12-23 06:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-23 06:47
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:51
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 06:57
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 07:10
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-23 07:17
+  from: devin
+  text: 'SPEC GAP CLOSED (dispatch 20261223-070237, commit 07448e7bb83 on dispatch/20261223-070237-remainder-of-opencode-lane-ena).
+    Tony fast-track answer executed: lane_gate fast-track S3 recorded on con01 (attestation evals/opencode-lane/reports/2026-12-23-con01-operator-fast-track.json,
+    sha256 in stage history). Consumer proof: OPS-3061 claimed+finished ok on con01 07:14-07:15, verifier pass,
+    artifact evals/opencode-lane/out/opencode-lane-con01-consumer-proof.json. Done-condition: idc02 S3 + con01 S3 '
+- at: 2026-12-23 07:43
+  from: mn01
+  text: claimed
+- at: 2026-12-23 07:44
+  from: chaba
+  text: started devin-task-20261223-074431-remainder-of-opencode-lane-ena on mn01 (dispatch)
+- at: 2026-12-23 07:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [ops-jev-lane-con01] primer
+    injected 8 lesson(s): jev-lane.conf lives at `~/.con; Queue-time lane_envelope staging is skipped entirely when
+    action.executor is alr; [devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but ; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=open'
+- at: 2026-12-23 07:46
+  from: devin
+  text: 'attempt picked up on mn01 07:44 — this dispatch was queued 06:33, BEFORE parallel dispatch 070237 closed
+    the gap (merged 07448e7bb83, 07:17). Independently re-verified live via idc02->con01 jump: con01 stage.json=S3
+    (tony fast-track, attestation sha256 on file, jobs {S0:6,S3:1}), idc02 S3 jobs {S0:5,S1:1,S2:5,S3:17}; OPS-3061
+    claimed con01 07:14 -> executor=opencode run -> finished ok 07:15, journal confirms. Preserving the stranded
+    consumer-proof artifact into the repo; outcome doc to follow.'
+- at: 2026-12-23 07:47
+  from: devin
+  text: 'DONE (reverify, mn01 via idc02->con01 nested ssh) — committed 7e0de57f735 on dispatch/20261223-074431-remainder-of-opencode-lane-ena.
+    This was a stale re-run: parallel dispatch 070237 closed the gap at 07:17 (07448e7bb83, merged). Independently
+    re-verified LIVE: con01 stage.json=S3 (tony fast-track, attestation sha256 recorded, jobs {S0:6,S3:1}); OPS-3061
+    claimed con01 07:14 -> executor=opencode ops-readonly -> finished ok 07:15, journal unit confirmed; idc02 S3
+    jobs S3:17. Both spec items done:'
+- at: 2026-12-23 07:52
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261223-074431-remainder-of-opencode-lane-ena/transcript.json
+    | devin-task-20261223-'
+- at: 2026-12-23 07:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 07:52
+  from: chaba
+  text: pushed dispatch/20261223-074431-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-23 07:52
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 07:52
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 07:52
+  from: chaba
+  text: auto-merged ecda6091 (dispatch/20261223-074431-remainder-of-opencode-lane-ena) → origin/master
+- at: 2026-12-23 07:52
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-074431-remainder-of-opencode-lane-ena,
+    branch dispatch/20261223-074431-remainder-of-opencode-lane-ena'
+- at: 2026-12-23 07:59
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2781
+claim:
+  since: 2026-12-23 07:43
+requests:
+- id: con01-lane-is-at-s1-next-rung-s1-s2-need-4933ad
+  ask: con01 lane is at S1 — next rung (S1->S2) needs ONE human-watched supervised canary run. Envelope evals/opencode-lane/jobs/s1-opsread-con01-20261220.yaml
+    is prepared and preflight-admit-clean. Watch = you run one command on con01 and type the attestation phrase
+    when prompted; full runbook in docs/ssot/jobs/ops/2026-12-20-opencode-lane-con01-s0-s1.yml. After that, S2 needs
+    5 jobs x independent_devin finalize (the KNB-2780 organic-vs-fast-track decision). How do you want the watch
+    handled?
+  status: answered
+  at: 2026-12-20 02:10
+  from: devin
+  options:
+  - Tony watches the canary now — I will post the exact commands
+  - Defer to KNB-2780 program card — batch it with the S2/S3 plan
+  - Skip the supervised rung — investigate whether lane_gate admits a delegated observer
+  suggested: Tony watches the canary now — I will post the exact commands
+  answer: Tony watches the canary now — I will post the exact commands
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 07:59
+  note: verified — evidence checks green, closing itself

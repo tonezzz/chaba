@@ -1,0 +1,132 @@
+id: ops-health-event-study
+title: 'Event study: disease/regulatory shocks on Thai healthcare names (PR9, CHG, BDMS, BPK pilot)'
+column: done
+updated: 2026-12-19 05:39
+priority: medium
+spec: 'Domain of the OPS-2558 incident-catalog framework (event types: disease_outbreak, regulatory_health). QUESTION
+  (Tony 2026-12-15): are hospital stocks event-driven — COVID-19, dengue waves, other local disease events? TASK:
+  (1) catalog health events — WHO Disease Outbreak News reports, Thai MoPH weekly dengue surveillance, HFMD/respiratory
+  outbreak bulletins, health-ministry pricing/regulatory announcements; JSONL same schema as OPS-2558 catalog. (2)
+  pilot event study on PR9.BK, CHG.BK, BDMS.BK, BPK.BK (+SET hospital index if available): abnormal returns in [-60d,+30d]
+  windows vs matched non-event windows, split by event severity and by name. (3) exposure matrix per name: bed count,
+  insurance-vs-self-pay mix, medical-tourism revenue share, geographic footprint — COVID showed hospitals are NOT
+  pure pandemic beneficiaries (elective shutdown first, reopening catch-up later); test whether that two-phase pattern
+  repeats. (4) dengue seasonality as a separate predictable-event test (May-Oct admission beta). Deliverable: docs/reports/ops-health-event-study-<date>.md
+  with per-event abnormal-return table + which names are actually event-sensitive vs just sector-beta. Cross-link
+  OPS-2558 (parent catalog), OPS-2565 (same event-study machinery), OPS-2566-adjacent verdict calibration (PR9/CHG
+  already verdicted watch 2026-12-15).'
+ref: OPS-2608
+comms:
+- at: 2026-12-15 20:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:44
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 04:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 04:44
+  from: chaba
+  text: '[auto-dispatch] wave 57 (2026-12-19 04:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 04:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.94 > 0.7)'
+- at: 2026-12-19 04:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:46
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 04:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:48
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:48
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 05:09
+  from: con01
+  text: claimed
+- at: 2026-12-19 05:12
+  from: chaba
+  text: started devin-task-20261219-051155-domain-of-the-ops-2558-inciden on con01 (dispatch executor=devin)
+- at: 2026-12-19 05:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-event-news-window-study] primer injected 8 lesson(s): [news-sentiment-thai-;
+    [session-capture-c3-hooks] capture-event.py emitter + spool design: events.jsonl; after the MEM-0545 mddb split,
+    any long-lived script with a hardcoded :11023 def; [lab-report-request-ledger] primer injected 8 lesson(s):
+    `~/var/chaba/reports/ti; [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01): 96-eve; Dispatch
+    worktrees lack gitignored experiments/*/data/ — pull'
+- at: 2026-12-19 05:14
+  from: devin
+  text: 'dispatch started (con01 worktree). Plan: experiments/health-events/ — siamchart EOD fetch for PR9/CHG/BDMS/BPK
+    + SET index, curated health-event JSONL catalog (disease_outbreak + regulatory_health per OPS-2558 schema),
+    market-model event study [-60d,+30d] w/ placebo windows, exposure matrix, dengue seasonality beta. Deliverable
+    docs/reports/ops-health-event-study-2026-12-19.md'
+- at: 2026-12-19 05:22
+  from: devin
+  text: 'DONE. 28-event health catalog (disease_outbreak+regulatory_health, OPS-2558 schema) + market-model event
+    study vs SET on PR9/CHG/BDMS/BCH + dengue seasonality test. Findings: BPK.BK is not a listed ticker (Bangkok
+    Hospital Phuket = 99.7% BDMS sub — substituted BCH.BK); no name shows reliable health-event alpha (day0 CARs
+    inside placebo noise); BDMS mildly underperforms around events (-4.5% m60p30 vs +6.7% placebo, COVID-shutdown
+    driven); COVID two-phase pattern visible but ~1 event deep per phas'
+- at: 2026-12-19 05:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-051155-domain-of-the-ops-2558-inciden no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 05:35
+  from: chaba
+  text: 'merge-sweep: merged c74d6096 (dispatch/20261219-051155-domain-of-the-ops-2558-inciden from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-051155-domain-of-the-ops-2558-inciden.md)
+    — auto-closed'
+- at: 2026-12-19 05:35
+  from: local
+  text: 'pub milestone: card verified: ops-health-event-study on idc03 — merged c74d6096 (dispatch/20261219-051155-domain-of-the-ops-2558-inciden
+    from con01) -> origin/master — verified — auto- — merged c74d6096 (dispatch/20261219-051155-domain-of-the-ops-2558-inciden
+    from con01) -> origin/master — verified — auto-closed [evt-3a199576a3b9555b]'
+- at: 2026-12-19 05:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-051155-domain-of-the-ops-2558-inciden,
+    branch dispatch/20261219-051155-domain-of-the-ops-2558-inciden on con01'
+- at: 2026-12-19 05:39
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 05:39
+  from: chaba
+  text: pushed dispatch/20261219-051155-domain-of-the-ops-2558-inciden to origin
+- at: 2026-12-19 05:39
+  from: chaba
+  text: dispatch/20261219-051155-domain-of-the-ops-2558-inciden already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797630290
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-051155-domain-of-the-ops-2558-inciden
+  sweep:
+    stale_running: 2026-12-19 05:34
+  verified: true
+claim:
+  since: 2026-12-19 05:09
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-051155-domain-of-the-ops-2558-inciden.md

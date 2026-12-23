@@ -1,0 +1,56 @@
+title: 'set-sector-paper — monthly systemd timer for the SET sector-rotation pilot ledger'
+subtitle: ssot.jobs.yml entry + install record for live/set_sector_paper.py scheduled refresh
+icon: clock
+
+decision:
+  summary: >
+    Card schedule-set-sector-paper-py-monthly-rer-95dd93 (OPS-2369
+    follow-up). OPS-2369 shipped live/set_sector_paper.py — fine-sector
+    mom12 top-tercile + trailing-6m SET regime gate, mark-only — with a
+    strong in-sample eval (+358% vs SET +112%, Sharpe 0.55, 2007->2026)
+    but NO scheduled entry, so the ledger would never accumulate forward
+    OOS evidence. Added job `set-sector-paper` to
+    docs/ssot/infrastructure/ssot.jobs.yml, rendered units committed
+    under systemd/generated/tony_dell/, installed on tony_dell via
+    render-jobs --host tony_dell --ids set-sector-paper --install.
+  timing: >
+    OnCalendar `*-*-02 07:40:00` (system local = Asia/Bangkok) — the
+    2nd of each month, after the daily set-job cluster (thai-assets-lab
+    06:50, set-paper-trade 07:15, set-stock-screen 07:20,
+    set-factor-paper 07:30) has refreshed the CSVs and the just-closed
+    month-end EOD mark has landed. The ledger marks at month-ends only,
+    so a 1st/2nd-of-month cadence captures each closed month once;
+    persistent=true catches runs missed while the host was down.
+    RandomizedDelaySec=5min added by the renderer.
+  exec: >
+    Two invocations per run, matching the set_paper_trade /
+    set_factor_paper insample+oos tag pattern:
+    1. `--from 2007-01-01 --tag sector-mom12 --regime6m` — full-history
+       ledger; forward rows accrue automatically as new month-end data
+       arrives (the script recomputes the whole window each run).
+    2. `--from 2026-12-14 --tag sector-mom12-oos --regime6m` —
+       forward-only ledger from pilot start; prints `{"note":"no rows"}`
+       and exits 0 until the first post-start month-end mark (Jan 2027).
+    Both append to ~/set-eval/paper/cron.log.
+  host_choice: >
+    tony_dell exec checkout (%h/CascadeProjects/chaba) — same as every
+    other set-*/gold-* eval job; data/set_pit_stocks + set_pit_sectors.csv
+    live only there (gitignored), .venv already has pandas/numpy.
+  verification: >
+    `systemctl --user list-timers` shows set-sector-paper.timer active,
+    next elapse 2027-01-02 07:41 +07. Manual `systemctl --user start
+    set-sector-paper.service` rc=0 in ~26s; produced
+    ~/set-eval/paper/ledger_sector_sector-mom12_mom12_regime6m.csv (239
+    monthly rows, window 2007-01-31->2026-12-11) +
+    summary_sector_sector-mom12_mom12_regime6m.json reproducing the
+    in-sample headline (total_ret_pct 358.3, sharpe 0.55, bench 112.08).
+    oos tag correctly emitted no-rows until Jan 2027.
+  caveats: >
+    Mark-only sector-level ledger — NOT a tradable instrument ledger
+    (0.15% x |dw| cost approximation, same convention as
+    set_factor_paper.py). Survivorship caveat applies to the PIT stock
+    universe; execution mapping decided only if forward OOS holds.
+  files:
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: set-sector-paper)
+    - systemd/generated/tony_dell/set-sector-paper.{service,timer}
+    - experiments/gold-thb-usd-causality/live/set_sector_paper.py (unchanged)

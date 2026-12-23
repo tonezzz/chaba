@@ -1,0 +1,11 @@
+[Unit]
+Description=Corporate-action announcement watcher — SET buyback/rights CAR cohort (BEN-2588) (job:buyback-watch, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/event-corporate-actions-th/live/buyback_watch.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/event-corporate-actions-th/live/buyback_watch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job buyback-watch --host tony_dell --unit %n
+Environment="BOARD_API=https://idc03.taila0626a.ts.net:10000"
+Environment="BUYBACK_WATCH_CARD=BEN-2588"

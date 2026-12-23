@@ -1,0 +1,233 @@
+id: set-short-leg-feasibility
+title: SET short-leg feasibility — unblock sector-mom12-ls + set-daily-gainer-ls
+column: done
+updated: 2026-12-18 14:47
+spec: 'Research dispatch, decision-memo output (not a backtest). Two registered candidates are parked on the same
+  unanswered question: can the SHORT leg actually execute in Thailand?
+
+
+  Candidates affected:
+
+  - sector-mom12-ls (registry candidate): short leg = bottom-tercile sectors / laggard names under the regime6m
+  gate.
+
+  - set-daily-gainer-ls (registry candidate, wave-2): short leg = dead-cat gainers (negative mom6 pops) — eval notes
+  these are the LEAST borrowable cohort.
+
+
+  Questions to answer with evidence (broker lists, SET rules, data we already have):
+
+  1. Short-sale list coverage: how many of the relevant cohorts (bottom-tercile sector names, dead-cat gainers)
+  are actually on the SET shortable list? We have set_constituents_pit.csv + set_pit_stocks/ — cross-reference against
+  the current/published short-sale lists.
+
+  2. CFD route: do Thai CFD brokers offer single-stock CFDs on SET names broadly enough to replicate the baskets?
+  Check instrument coverage vs the ~79-288 name universe.
+
+  3. ETF-pair route: which SET sector ETFs exist and do they map closely enough to the fine-sector baskets to substitute
+  for single-name shorts?
+
+  4. Borrow cost reality: typical Thai stock-borrow fees/rates vs the ~13-30bp edges these strategies need to clear.
+
+
+  Output: decision memo (docs/reports/set-short-leg-feasibility-2026-12-18.md or similar) ending in a recommendation
+  per candidate: CFD basket / ETF pair / long-only variant / drop. This memo is the input to Tony''s one-word decision
+  — do not pick for him, but DO mark a recommended option with reasoning.
+
+
+  Constraints: read-only research + public sources; no live trading anything; cite sources; where data is unavailable
+  say so explicitly rather than estimating.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797576333
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  attempts: 1
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 ility staged read-only
+    profile. | devin-task-set-short-leg-feasibility-1797572732.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+    | devin-task-set-short-leg-feasibility-1797572732.service: Failed with result'
+  runner: tony-dell
+  task_id: 25691218-141839-research-dispatch-decision-mem
+  result: 'exit=0 e.revision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0)
+    | devin-task-25691218-141839-research-dispatch-decision-mem.service: Consumed 47.047s CPU time over 5min 1.486s
+    wall clock time, 1.3G memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-18 14:34
+comms:
+- at: 2026-12-18 12:14
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-18 12:14
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-18 12:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 12:14
+  from: idc02
+  text: claimed
+- at: 2026-12-18 12:14
+  from: chaba
+  text: started devin-task-set-short-leg-feasibility-1797570859 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-18 12:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 ility staged
+    read-only profile. | devin-task-se — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 12:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 12:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 12:45'
+- at: 2026-12-18 12:18
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 12:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-18 12:45
+  from: idc02
+  text: claimed
+- at: 2026-12-18 12:45
+  from: chaba
+  text: started devin-task-set-short-leg-feasibility-1797572732 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-18 12:46
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 ility staged
+    read-only profile. | devin-task-se — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 12:46
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 12:46
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 13:46'
+- at: 2026-12-18 13:41
+  from: devin
+  text: retry requested
+- at: 2026-12-18 13:41
+  from: devin
+  text: 'routing edited: executor=devin by devin: opencode S1 lane cannot serve an S3 research job — same wrong_stage
+    refusal as god-vi-quality-value; pin devin executor'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'idc02 defers: routing conflict, needs requeue: lane_envelope.executor=opencode vs action.executor=devin
+    (no attempt burned)'
+- at: 2026-12-18 13:45
+  from: tony
+  text: retry requested
+- at: 2026-12-18 14:16
+  from: devin
+  text: 'routing edited: executor=devin by devin: drop stale opencode lane_envelope re-staged on Tony''s retry —
+    OPS-2612 claim-time conflict blocks devin pin while envelope.executor=opencode coexists'
+- at: 2026-12-18 14:20
+  from: devin
+  text: 'manual envelope drop: served board-api predates OPS-2612 (_drop_stale_lane_envelope absent) so /card-set
+    could not clear the stale opencode envelope; removed lane_envelope + derived fields (agent_profile/task_class/artifact/target_host=idc02
+    pin) directly on served checkout. Card now executor=devin, any-runner claim.'
+- at: 2026-12-18 14:17
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 14:18
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:18
+  from: chaba
+  text: started devin-task-25691218-141839-research-dispatch-decision-mem on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 14:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees need `data/` copied from tony-dell exec checkout: set.csv,
+    se; "worktree already exists" was a hard fail with no liveness/evidence check — lane; Dispatch worktrees lack
+    `experiments/gold-thb-usd-causality/data/` (gitignored) ; gen-tool-surfaces.py `--check` drift gate compares
+    generated decl names against ; [corporate-group-linkage-wave-3-do-listed-fefd7e] primer injected 8 lesson(s):
+    W; Dispatch worktrees lack gitignored experiments/*/data/ — pull'
+- at: 2026-12-18 14:20
+  from: devin
+  text: 'progress: built set_ls_short_coverage.py — bottom-tercile mom12 short book is 100% SET100-PIT eligible;
+    Bualuang SBL snapshot covers ~70% of short notional in regime-up months (median 72.5%, p10 39%, 22% of months
+    <50%). Now checking CFD single-stock coverage + ETF map + borrow costs.'
+- at: 2026-12-18 14:23
+  from: devin
+  text: 'raised request sector-mom12-ls-short-leg-expression-mem-10cb9a: sector-mom12-ls short-leg expression —
+    memo at docs/reports/set-short-leg-feasibility-2026-12-18.md. SET eligibility is '
+- at: 2026-12-18 14:23
+  from: devin
+  text: 'done: decision memo at docs/reports/set-short-leg-feasibility-2026-12-18.md + coverage artifacts (set-ls-short-coverage-2026-12-18.json/.csv)
+    + research/set_ls_short_coverage.py. Findings: SET eligibility 100% (SET100-PIT); borrow inventory ~70% SBL
+    / ~73% SSF name-share / ~37% CFD tape; SBL 3.5%/yr inside modeled 45bp/mo. Recommendation: sector-mom12-ls ->
+    SBL borrow basket + SSF/ETF fill-ins (board request raised for one-word decision); set-daily-gainer-ls -> drop
+    (confirms reject). Committed '
+- at: 2026-12-18 14:28
+  from: tony-dell
+  text: 'finished (ok): exit=0 e.revision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0)
+    | devin-task-256912'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 14:28
+  from: chaba
+  text: pushed dispatch/25691218-141839-research-dispatch-decision-mem to origin
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: auto-merged 4a05303b (dispatch/25691218-141839-research-dispatch-decision-mem) → origin/master
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-141839-research-dispatch-decision-mem,
+    branch dispatch/25691218-141839-research-dispatch-decision-mem'
+- at: 2026-12-18 14:34
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''sector-mom12-ls-short-leg-expr''] block close)'
+- at: 2026-12-18 14:46
+  from: tony
+  text: 'answered sector-mom12-ls-short-leg-expression-mem-10cb9a: SBL borrow basket + SSF/ETF fill-ins'
+- at: 2026-12-18 14:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 14:47
+  from: devin
+  text: 'Decision recorded: Tony answered sector-mom12-ls-short-leg-expr = SBL borrow basket + SSF/ETF fill-ins.
+    Registry updated + merged (PR #370, d1e4731): sector-mom12-ls stays candidate pending forward paper ledger;
+    set-daily-gainer-ls rejection rationale recorded. Card can close.'
+- at: 2026-12-18 14:47
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691218-141839-research-dispatch-decision-mem — nothing to
+    verify'
+- at: 2026-12-18 14:47
+  from: devin
+  text: closed by devin
+- at: 2026-12-18 14:47
+  from: chaba
+  text: session opalescent-l… hidden on tony-dell
+ref: OPS-0073
+claim:
+  since: 2026-12-18 14:17
+requests:
+- id: sector-mom12-ls-short-leg-expression-mem-10cb9a
+  ask: sector-mom12-ls short-leg expression — memo at docs/reports/set-short-leg-feasibility-2026-12-18.md. SET
+    eligibility is a non-issue (100% SET100-PIT); broker borrow covers ~70% of short notional (SBL snapshot), SSF
+    ~73% name-share, CFD tape only ~37%. set-daily-gainer-ls stays rejected (borrow coverage ~47% < 50% bar, masked
+    sim negative). How should sector-mom12-ls express the short leg?
+  status: answered
+  at: 2026-12-18 14:23
+  from: devin
+  options:
+  - SBL borrow basket + SSF/ETF fill-ins (recommended)
+  - ETF pair expression
+  - long-only variant
+  - drop candidate
+  suggested: SBL borrow basket + SSF/ETF fill-ins (recommended)
+  answer: SBL borrow basket + SSF/ETF fill-ins
+review_kind: verify

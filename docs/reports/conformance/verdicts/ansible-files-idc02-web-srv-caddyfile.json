@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/files/idc02/web-srv/Caddyfile",
+  "purpose": "Caddy config for idc02's `web` container (~/web-srv/caddy/Caddyfile, mounts /srv/public) — the apps-web origin serving /apps/* static + proxies.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Deployed through the governed path: ansible/playbooks/caddy-converge.yml copies it via caddy_extra_targets with in-runtime `caddy validate` + graceful reload (commit 5286e381fba, OPS-1892 follow-up).",
+    "Internal consistency: every /apps/* block has a matching redir + handle/handle_path pair; tailnet-identity write gates (@anon_write_*) on board-api/report-api/eye-mddb match the board-api write-door policy; api_fallback matcher correctly excludes /api/yomi and /api/ws (OPS-0725 shadowing fix documented inline).",
+    "Upstream IPs match live fleet (idc03 edge 100.102.134.91/157.85.102.125 lane, mn01 100.106.196.22, idc02 100.123.163.11 gev lane, tony-omen 100.75.102.88)."
+  ],
+  "drift_or_risk": [
+    "PROVENANCE DRIFT: header claims 'GENERATED FILE — do not edit by hand. Source: docs/ssot/infrastructure/ssot.routes.yml + scripts/render-routes.py', but render-routes.py only emits stacks/web/Caddyfile.generated and stacks/web/public/apps/routes.json — no script in the repo writes ansible/files/idc02/web-srv/Caddyfile (git log -S confirms). The file is effectively hand-maintained while wearing a generated-file banner, so ssot.routes.yml edits will never reach this origin and nobody can regenerate it.",
+    "Route registry coverage gap: ssot.routes.yml `consumers:`/kind map names stacks/web/Caddyfile for the tailnet web stack; the idc02 web-srv variant is a second, unregistered Caddy surface with overlapping routes — two sources of truth for the same /apps/* namespace."
+  ],
+  "verdict": "debt",
+  "followups": [
+    {"kind": "card", "ref": "conformance-web-srv-caddyfile-provenance", "note": "Either wire render-routes.py (or a sibling emitter) to regenerate ansible/files/idc02/web-srv/Caddyfile from ssot.routes.yml, or drop the GENERATED banner and register the file as a hand-maintained second surface in ssot.routes.yml consumers."}
+  ],
+  "children": [],
+  "evidence": "read full 549-line file; traced deploy path in ansible/playbooks/caddy-converge.yml (lines 67-73); grep -rn for generators of this path (none); git log -S 'web-srv' on scripts/render-routes.py (no hits); confirmed render-routes.py CADDY_OUT = stacks/web/Caddyfile.generated"
+}

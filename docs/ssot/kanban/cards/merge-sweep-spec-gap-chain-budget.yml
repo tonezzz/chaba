@@ -1,0 +1,189 @@
+id: merge-sweep-spec-gap-chain-budget
+title: 'merge-sweep: bound spec-gap follow-up chains'
+column: done
+updated: 2026-12-23 12:55
+brief: Prevent unchanged spec-gap prerequisites from consuming unlimited fresh dispatch budgets across recursive
+  follow-up cards.
+priority: medium
+tags:
+- board-automation
+- merge-sweep
+spec: 'Devin Review on PR #394 identified a real pre-existing policy gap: spec-gap follow-up cards can recurse when
+  a follow-up reports the same uncovered prerequisite. Each fresh child gets a fresh dispatch attempt budget, so
+  an unchanged gap can produce repeated dispatches across generations. PR #394 intentionally fixes only duplicate-id/idempotence
+  collisions; it must not redesign the recursion policy in the same patch.
+
+
+  Design and implement a chain-wide attempt/progress budget for spec-gap follow-ups. Requirements:
+
+  1. Detect ancestry across legacy `-spec-gap` ids and hash-suffixed `-gap-<sha>` ids without relying on ambiguous
+  truncation.
+
+  2. Carry or derive a chain generation/attempt count so a repeated unchanged gap stops spawning fresh dispatches
+  after a bounded budget.
+
+  3. Distinguish "no progress / same uncovered items" from genuinely new uncovered work; new evidence may continue
+  within policy.
+
+  4. When budget is exhausted, leave the card in review or backlog with a clear human request/options instead of
+  silently suppressing the gap.
+
+  5. Add regression tests covering short legacy chains, long hash-suffixed chains, duplicate same-gap reporting,
+  and genuinely changed gap text.
+
+
+  Evidence: PR #394 review thread "Unbounded dispatches for unchanged spec gaps"; merge-sweep `_maybe_card_spec_gap`/`drain_verified`
+  behavior; observed long `ops-report-distill-*spec-gap*` chains.'
+ref: OPS-2952
+comms:
+- at: 2026-12-21 22:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares drain, exhausted,
+    text)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares collision,
+    duplicate)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares design, generation)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares design, produce)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trl-scoreboard-page'' (backlog/queued shares instead, reporting)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares generation)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares legacy)'
+- at: 2026-12-23 10:54
+  from: chaba
+  text: classified as devin (fallback conf 0.11)
+- at: 2026-12-23 10:54
+  from: devin
+  text: queued for processing
+- at: 2026-12-23 10:54
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.16 > 0.7)'
+- at: 2026-12-23 10:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 10:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-23 10:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.88 > 1.5)'
+- at: 2026-12-23 10:55
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.08 > 0.8)'
+- at: 2026-12-23 10:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:05
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:38
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:41
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:57
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-23 12:01
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:19
+  from: con01
+  text: claimed
+- at: 2026-12-23 12:21
+  from: chaba
+  text: started devin-task-20261223-122059-devin-review-on-pr-394-identif on con01 (dispatch)
+- at: 2026-12-23 12:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): merge-sweep''s spec-gap auto-card truncates child ids at 60 chars; chains
+    self-te; "A spec-gap remainder whose only item is ''unseen truncated text'' is a phantom — ; "spec-gap chains
+    bottom out when the uncovered item is a human acceptance gate —; The unmerged-evidence carry chain is now 10
+    branches deep on local-only dispatch; The unmerged-evidence carry chain is now 11 branches deep on local-only
+    dispatch; The unmerged-evidence carry chain is now 12 branches deep on '
+- at: 2026-12-23 12:27
+  from: devin
+  text: 'design settled: ancestry via REMAINDER-of/Parent-card spec pointers (id-form agnostic) + self-describing
+    spec-gap-chain marker carried on each child; budget = same-sig run cap + chain depth cap; exhaustion stamps
+    + raises board request. implementing in merge-sweep.py now'
+- at: 2026-12-23 12:37
+  from: devin
+  text: 'done — chain-wide spec-gap budget implemented in merge-sweep.py (commit 210eb0ce97f on dispatch branch).
+    Ancestry via spec REMAINDER-of/Parent-card pointers + carried spec-gap-chain marker (id-truncation proof); run>3
+    same-sig reports or depth>=8 exhausts auto-carding behind a spec-gap-budget board request (retry/hold/close).
+    9 new regression tests, 111/111 pass; real-board replay shows mddb + ops-report-distill chains now stop at run=4.
+    Trail: docs/ssot/jobs/ops/2026-12-23-merge-sweep-spec-gap-'
+- at: 2026-12-23 12:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-122059-devin-review-on-pr-394-identif no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 12:45
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-23 12:46
+  from: chaba
+  text: 'merge-sweep: merged bc336ad6 (dispatch/20261223-122059-devin-review-on-pr-394-identif from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-122059-devin-review-on-pr-394-identif.md)
+    — auto-closed'
+- at: 2026-12-23 12:46
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-spec-gap-chain-budget on idc03 — merged bc336ad6 (dispatch/20261223-122059-devin-review-on-pr-394-identif
+    from con01) -> origin/master — verified — auto- — merged bc336ad6 (dispatch/20261223-122059-devin-review-on-pr-394-identif
+    from con01) -> origin/master — verified — auto-closed [evt-51537043b56560fe]'
+- at: 2026-12-23 12:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-122059-devin-review-on-pr-394-identif,
+    branch dispatch/20261223-122059-devin-review-on-pr-394-identif on con01'
+- at: 2026-12-23 12:55
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 12:55
+  from: chaba
+  text: pushed dispatch/20261223-122059-devin-review-on-pr-394-identif to origin
+- at: 2026-12-23 12:55
+  from: chaba
+  text: dispatch/20261223-122059-devin-review-on-pr-394-identif already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798004732
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-23 12:45
+    zero_commit: 2026-12-23 12:45
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+claim:
+  since: 2026-12-23 12:19
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 12:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-122059-devin-review-on-pr-394-identif.md

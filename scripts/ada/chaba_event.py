@@ -2,9 +2,10 @@
 """Shared chaba-admin Events emit helper for ada-* jobs.
 
 Transports, tried in order (both best-effort, never raise):
-  1. ssh tony-dell -> chaba-event-log.py add -   (fast path on home hosts)
+  1. ssh tony-omen -> chaba-event-log.py add -   (fast path; tony-ha +
+     the event-log script moved dell -> omen 2026-10-20, OPS-0754)
   2. POST <ha>/api/services/shell_command/chaba_event  (HA REST; works from
-     idc01 where Tailscale SSH check-mode periodically blocks ssh tony-dell)
+     hosts where Tailscale SSH is check-mode blocked)
 
 Config/env:
   CHABA_EVENT_TRANSPORT  ssh|http  — force one transport (default: ssh,http)
@@ -23,12 +24,12 @@ import subprocess
 import urllib.request
 
 SSH_CMD = [
-    "ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes", "tony-dell",
+    "ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes", "tony-omen",
     "python3", "/home/tony/.config/home-assistant/scripts/chaba-event-log.py",
     "add", "-",
 ]
 
-DEFAULT_HA_URL = "https://tony-dell.taila0626a.ts.net:8123"
+DEFAULT_HA_URL = "https://tony-omen.taila0626a.ts.net:8123"
 TOKEN_ENV = os.path.expanduser("~/.config/secrets/home-assistant-token.env")
 
 

@@ -6,3 +6,4 @@ ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/check-aihub-devin-usage
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/check-aihub-devin-usage-freshness.py --host tony-dell --warn-hours 24 --crit-hours 48
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job aihub-devin-usage-freshness --host tony_dell --unit %n

@@ -1,0 +1,44 @@
+title: 'vi-us-asof-pit-fix — --asof price leg + pit_mode stamp (card vi-us-asof-pit-completeness)'
+subtitle: audit follow-up from edge-exhaust-vi-score-pit-audit section 6
+date: 2026-12-15
+icon: lock
+
+decision:
+  summary: >
+    Card vi-us-asof-pit-completeness (OPS-2552). The --asof path in
+    vi-us-score.py filtered EDGAR facts by filed<=asof but still priced
+    at TODAY's close (fixed BAR_START=2025-06-01 window ending today —
+    which doesn't even reach 2024 asofs) and used the current Yahoo
+    quoteSummary fill with no PIT variant. Fixed per the audit
+    recommendation; no scheduled consumer passes --asof (verified:
+    ssot.jobs.yml vi-us-paper-refresh runs `refresh` with no flags).
+  behavior: >
+    scripts/vi-us-score.py: new bars_window(asof) — live mode keeps
+    BAR_START..today unchanged; --asof mode fetches [asof-550d,
+    asof+1d] because Yahoo chart period2 is EXCLUSIVE at day
+    granularity (verified live: period2=2025-06-30 returns bars only
+    through 2025-06-27). bars[-1] is then the last trading day <=
+    asof; score_one records rec.price_asof (actual bar date).
+    pit_mode(asof) stamps every output: "fundamentals_pit_only" under
+    --asof vs "full_pit" live; payload carries pit_notes and each
+    asof record carries pit_current_fields listing the
+    current-only Yahoo fill (sector, industry, yahoo shares fallback,
+    heldPercentInsiders/Institutions) — the XBRL wavg/dei/eps-implied
+    shares chains stay PIT. scripts/vi-us-paper.py propagates
+    pit_mode/asof into the refresh payload, period record, and report
+    header (its marking bars are intentionally still "now" — the
+    shadow book only ever refreshes live).
+  verification: >
+    tests/test_vi_us_score_pit.py (unittest, live AAPL checks skip
+    cleanly offline): asof=2025-06-30 sees latest annual NI end
+    2024-09-28 (FY2025 10-K filed Oct 2025 excluded) and prices at the
+    2025-06-30 close $205.17 vs today's $332.67. End-to-end smoke:
+    `vi-us-score.py --symbols AAPL --asof 2025-06-30` ->
+    pit_mode=fundamentals_pit_only, price_asof=2025-06-30; live run
+    unchanged (pit_mode=full_pit). tests/test_vi_us_edgar.py still
+    green (12 tests).
+
+files:
+  - scripts/vi-us-score.py
+  - scripts/vi-us-paper.py
+  - tests/test_vi_us_score_pit.py

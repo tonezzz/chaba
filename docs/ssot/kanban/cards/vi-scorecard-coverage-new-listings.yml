@@ -1,0 +1,213 @@
+id: vi-scorecard-coverage-new-listings
+title: 'VI scorecard coverage gap: post-2025 listings invisible to scorer'
+column: done
+updated: 2026-12-22 21:33
+priority: medium
+spec: 'Found during verdict flow 2026-12-15: assessment drafts OR.BK and APT.BK came back EMPTY — no scorecard row,
+  no forensic flags, no fundamentals. Both are recent listings that post-date the run-2 scorecard universe (2026-12-12-vi-score-phase0-run2.json)
+  and the vi-flags universe. The machine literally cannot see new listings until the next scorecard run — verdicts
+  on them are judgment-only with zero machine baseline. TASK: (1) confirm scope — which listed names are missing
+  from scorecard+flags (diff SET current listings vs scorecard universe); (2) wire new listings into the regular
+  scoring refresh path so coverage lag is bounded (e.g., weekly incremental score run or new-listing trigger); (3)
+  regenerate assessments for OR.BK/APT.BK once covered. Acceptance: every actively-traded SET name has a scorecard
+  row within N days of listing; report the coverage diff count.'
+ref: KNB-2571
+comms:
+- at: 2026-12-15 16:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 04:44
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 04:44
+  from: chaba
+  text: '[auto-dispatch] wave 57 (2026-12-19 04:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 04:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.94 > 0.7)'
+- at: 2026-12-19 04:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:46
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 04:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:48
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:48
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 04:49
+  from: chaba
+  text: started devin-task-20261219-044940-found-during-verdict-flow-2026 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 04:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and
+    unt; Scorecard reports embed full fundamentals (equity/shares/histories) in run-1 and; The corpus scan is cheap
+    and worth repeating every pass: it found 2 latent dup h; [vi-mid-cap-universe-expansion-score-flag-080f5f] primer
+    injected 8 lesson(s): [; [vi-verdict-calibration-loop-watch-trigge-50757d] primer injected 8 lesson(s): [; Assessment
+    front-matter is free-form key: value — optional ma'
+- at: 2026-12-19 04:50
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-044940-found-during-verdict-flow-2026.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 04:50
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 05:20'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 05:21
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 05:22
+  from: chaba
+  text: started devin-task-20261219-052155-found-during-verdict-flow-2026 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 05:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and
+    unt; Scorecard reports embed full fundamentals (equity/shares/histories) in run-1 and; The corpus scan is cheap
+    and worth repeating every pass: it found 2 latent dup h; [vi-mid-cap-universe-expansion-score-flag-080f5f] primer
+    injected 8 lesson(s): [; [vi-verdict-calibration-loop-watch-trigge-50757d] primer injected 8 lesson(s): [; Assessment
+    front-matter is free-form key: value — optional ma'
+- at: 2026-12-19 05:22
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-052155-found-during-verdict-flow-2026.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 05:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 06:22'
+- at: 2026-12-19 05:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-044940-found-during-verdict-flow-2026 no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 05:23
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; attempt limit reached, needs a human'
+- at: 2026-12-19 08:23
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-19 08:24
+  from: mn01
+  text: claimed
+- at: 2026-12-19 08:24
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 08:25
+  from: chaba
+  text: started devin-task-20261219-082536-found-during-verdict-flow-2026 on mn01 (dispatch executor=claude)
+- at: 2026-12-19 08:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [vi-scorecard-coverage-new-listings] finished (failed): exit=1 evin-task-2026121;
+    [vi-scorecard-coverage-new-listings] finished (failed): exit=1 evin-task-2026121; [vi-scorecard-coverage-new-listings]
+    primer injected 8 lesson(s): Drift flags fl; Drift flags flap transiently: chaba-repo-sync updates the checkout
+    copy, and unt; Scorecard reports embed full fundamentals (equity/shares/histories) in run-1 and; The corpus
+    scan is cheap and worth repeating every pass: it f'
+- at: 2026-12-19 08:30
+  from: mn01
+  text: 'finished (failed): exit=1 sk-20261219-082536-found-during-verdict-flow-2026.service: Failed with result
+    ''exit-code''. | devin-task-20261219- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 08:31
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-19 09:01'
+- at: 2026-12-19 08:31
+  from: con01
+  text: claimed
+- at: 2026-12-19 08:31
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 08:32
+  from: chaba
+  text: started devin-task-20261219-083217-found-during-verdict-flow-2026 on con01 (dispatch executor=claude)
+- at: 2026-12-19 08:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): [vi-scorecard-coverage-new-listings] finished (failed): exit=1 evin-task-2026121;
+    [vi-scorecard-coverage-new-listings] finished (failed): exit=1 evin-task-2026121; [vi-scorecard-coverage-new-listings]
+    primer injected 8 lesson(s): Drift flags fl; Drift flags flap transiently: chaba-repo-sync updates the checkout
+    copy, and unt; Scorecard reports embed full fundamentals (equity/shares/histories) in run-1 and; The corpus
+    scan is cheap and worth repeating every pass: it f'
+- at: 2026-12-19 08:32
+  from: devin
+  text: 'attempt 2 started on con01: exploring scorecard universe + SET listing source, will diff coverage and wire
+    incremental refresh path'
+- at: 2026-12-19 08:43
+  from: devin
+  text: 'DONE (attempt 2, commit 945f8b2 on dispatch/20261219-083217). Root cause was NOT new-listing lag alone:
+    (1) thai_universe regex [A-Z]{3,6} silently dropped ALL 2-letter SET common stocks — OR.BK is ~top-10 turnover;
+    fixed to {2,6}, all vi-* scripts inherit. (2) committed *vi-score*.json were manual-run only — no refresh path.
+    Coverage diff 2026-12-19: 6 missing -> OR/TU/BA/EA/LH scored (72.0/62.2/71.4/41.5/53.0, none gated), THCOM skipped
+    (Yahoo has zero data, known since phase-0). APT.BK does n'
+- at: 2026-12-19 08:51
+  from: chaba
+  text: 'merge-sweep: merged d679f5f8 (dispatch/20261219-083217-found-during-verdict-flow-2026 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-083217-found-during-verdict-flow-2026.md)
+    — auto-closed'
+- at: 2026-12-19 08:51
+  from: local
+  text: 'pub milestone: card verified: vi-scorecard-coverage-new-listings on idc03 — merged d679f5f8 (dispatch/20261219-083217-found-during-verdict-flow-2026
+    from con01) -> origin/master — verified — auto- — merged d679f5f8 (dispatch/20261219-083217-found-during-verdict-flow-2026
+    from con01) -> origin/master — verified — auto-closed [evt-bf5dcdf8890cf64f]'
+- at: 2026-12-19 08:51
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-083217-found-during-verdict-flow-2026,
+    branch dispatch/20261219-083217-found-during-verdict-flow-2026 on con01'
+- at: 2026-12-19 08:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 08:52
+  from: chaba
+  text: pushed dispatch/20261219-083217-found-during-verdict-flow-2026 to origin
+- at: 2026-12-19 08:52
+  from: chaba
+  text: dispatch/20261219-083217-found-during-verdict-flow-2026 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 21:30
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261219-082536-found-during-verdict-flow-2026 ended 13h ago
+    still dirty — 3 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261219-082536-found-during-verdict-flow-2026
+    transcript if the work matters.'
+- at: 2026-12-22 21:33
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261219-082536-found-during-verdict-flow-2026: dropped 3 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261219-082536-found-during-verdict-flow-2026
+    transcript if needed.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797643847
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1 sk-20261219-082536-found-during-verdict-flow-2026.service: Failed with result ''exit-code''.
+    | devin-task-20261219-082536-found-during-verdict-flow-2026.service: Consumed 54.404s CPU time over 4min 53.024s
+    wall clock time, 496.2M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 05:22
+    zero_commit: 2026-12-19 05:23
+  result: 'exit=1 sk-20261219-082536-found-during-verdict-flow-2026.service: Failed with result ''exit-code''. |
+    devin-task-20261219-082536-found-during-verdict-flow-2026.service: Consumed 54.404s CPU time over 4min 53.024s
+    wall clock time, 496.2M memory peak.'
+  runner: con01
+  task_id: 20261219-083217-found-during-verdict-flow-2026
+  verified: true
+claim:
+  since: 2026-12-19 08:31
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 08:51
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-083217-found-during-verdict-flow-2026.md

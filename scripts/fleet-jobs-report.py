@@ -31,6 +31,7 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 
+from lib import jobruns  # noqa: E402
 from lib.report import append_timeline, write_meta  # noqa: E402
 
 BOARD_API = os.environ.get("BOARD_API", "http://127.0.0.1:8787").rstrip("/")
@@ -152,6 +153,37 @@ def read_declared_timers() -> dict:
     return timers_by_host
 
 
+JOBRUNS_WINDOW_H = 24
+MAX_JR_FAIL_ROWS = 15
+
+
+def read_job_runs() -> dict:
+    """MDDB job-runs collection (job-run-metadata phase B/C) — the
+    primary run-outcome source going forward. Returns a render-ready
+    summary: per-host run/failure counts over the trailing window plus
+    the failing envelopes themselves. Raises on MDDB failure so the
+    caller's _source wrapper records it and the legacy timer-timeline
+    rollup stays the fallback surface."""
+    from datetime import datetime, timedelta, timezone
+    since = datetime.now(timezone.utc) - timedelta(hours=JOBRUNS_WINDOW_H)
+    runs = jobruns.fetch_runs(since=since)
+    per_host: dict = {}
+    failures = []
+    for e in runs:
+        h = norm_host(e.get("host"))
+        slot = per_host.setdefault(h, {"runs": 0, "failures": 0})
+        slot["runs"] += 1
+        if jobruns.is_failure(e):
+            slot["failures"] += 1
+            failures.append(e)
+    failures.sort(key=lambda e: str(e.get("ts_end") or ""), reverse=True)
+    return {"window": f"{JOBRUNS_WINDOW_H}h", "runs": len(runs),
+            "failures_total": len(failures), "per_host": per_host,
+            "failure_rows": failures[:MAX_JR_FAIL_ROWS],
+            "jobs_covered": len({(e.get("job_id"), e.get("host"))
+                                 for e in runs})}
+
+
 def collect_claim_stats(cards: list[dict]) -> dict:
     """Count real action states globally and by assigned runner/lane."""
     stats = {state: 0 for state in CLAIM_STATES}
@@ -249,7 +281,7 @@ def read_lane_savings() -> dict:
 def render_report(date_str: str, rollup: dict, queue: dict,
                   claims: dict, spend: list[dict],
                   timers_by_host: dict, savings: dict,
-                  errors: dict) -> str:
+                  errors: dict, jr: dict | None = None) -> str:
     rollup_hosts = rollup.get("hosts") or {}
     queue_hosts = queue.get("hosts") or {}
     hosts = (set(timers_by_host) | set(rollup_hosts) | set(queue_hosts)
@@ -274,6 +306,41 @@ def render_report(date_str: str, rollup: dict, queue: dict,
         md.append(f"- {state.title()}: {claims.get(state, 0)}")
     unassigned = claims.get("by_host", {}).get("unassigned", {})
     md.append(f"- Unassigned queued: {unassigned.get('queued', 0)}")
+    md.append("")
+
+    # Job-run envelopes (MDDB job-runs) — primary run-outcome source;
+    # the timer-timeline rollup below remains the declared-vs-observed
+    # fallback during the emit_run fleet rollout.
+    jr = jr or {}
+    md.extend(["## Job Runs (MDDB job-runs)"])
+    if jr.get("runs") is not None:
+        md.append(f"- Window: {jr.get('window')} · "
+                  f"runs: {jr.get('runs', 0)} · "
+                  f"jobs covered: {jr.get('jobs_covered', 0)} · "
+                  f"failures: {jr.get('failures_total', 0)}")
+        if not jr.get("jobs_covered"):
+            md.append("- _(no envelopes yet — emit_run rollout in "
+                      "progress)_")
+        per_host = jr.get("per_host") or {}
+        if per_host:
+            md.extend(["", "| host | runs | failures |", "|---|---:|---:|"])
+            for h in sorted(per_host):
+                s = per_host[h]
+                md.append(f"| {h} | {s.get('runs', 0)} | "
+                          f"{s.get('failures', 0)} |")
+        rows = jr.get("failure_rows") or []
+        if rows:
+            md.extend(["", "| job | host | ts_end | rc | result | "
+                       "duration_s |", "|---|---|---|---:|---|---:|"])
+            for e in rows:
+                md.append(
+                    f"| `{e.get('job_id')}` | {e.get('host')} | "
+                    f"{str(e.get('ts_end') or '')[:19]} | "
+                    f"{e.get('rc')} | {e.get('service_result') or '-'} | "
+                    f"{e.get('duration_s') if e.get('duration_s') is not None else '-'} |")
+    else:
+        md.append("_(job-runs source unavailable — see warnings "
+                  "above; timer-timeline below is the fallback)_")
     md.append("")
 
     # Runner heartbeats + queue depth
@@ -440,15 +507,17 @@ def main() -> int:
     queue = _source("board-api /queue", read_queue, errors, {})
     claims = _source("board-api /cards", read_claim_stats, errors, {})
     savings = _source("lane-savings", read_lane_savings, errors, {})
+    jr = _source("job-runs", read_job_runs, errors, {})
     spend = extract_litellm_spend()
     timers_by_host = read_declared_timers()
 
     rollup_hosts = rollup.get("hosts") or {}
     hosts = (set(timers_by_host) | set(rollup_hosts)
              | set(queue.get("hosts") or {})
+             | set((jr.get("per_host") or {}))
              | (set(claims.get("by_host", {})) - {"unassigned"}))
     content_md = render_report(date_str, rollup, queue, claims, spend,
-                               timers_by_host, savings, errors)
+                               timers_by_host, savings, errors, jr)
     output_md.write_text(content_md, encoding="utf-8")
 
     failing = (rollup.get("counts") or {}).get("failing", 0)
@@ -479,7 +548,8 @@ def main() -> int:
         status=status,
         purpose="per-host jobs/queue/lane status from existing sources",
         summary=summary,
-        sources=["mddb ada-cms-pages/timer-timeline", "board-api /queue",
+        sources=["mddb ada-cms-pages/timer-timeline", "mddb job-runs",
+                 "board-api /queue",
                  "board-api /cards projection", "litellm-db",
                  "jobs.*.yml", "lane-savings.py", "board-api /report"],
         children=[],
@@ -488,6 +558,9 @@ def main() -> int:
                "queue_counts": queue.get("counts"),
                "lane_savings_month": savings.get("month"),
                "lane_savings_error": savings.get("error") or None,
+               "job_runs": {"runs": jr.get("runs"),
+                            "failures": jr.get("failures_total"),
+                            "jobs_covered": jr.get("jobs_covered")},
                "source_errors": errors or None,
                "publish_error": publish_error or None},
     )

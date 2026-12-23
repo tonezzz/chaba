@@ -1,0 +1,41 @@
+id: info-find-fanout-convergence
+title: 'Converge find paths: info-find skill should route through fanout.py'
+column: done
+updated: 2026-12-23 04:24
+priority: high
+spec: 'Two parallel find systems exist and don''t talk: the info-find skill (.devin/skills/info-find/, what agents
+  actually follow) hand-rolls MDDB search_docs + SSOT grep + code grep, while scripts/search/fanout.py probes ALL
+  declared sources concurrently (mddb live-discovery, repo, board, gdrive, hotmail, pdf-index, alerts) but is invoked
+  by nothing — no timer, no skill step, agents must know to call it. The search-flow-converge card envisioned ''fanout.py
+  (or extend info-find.mjs)'' and never finished.
+
+
+  Fix: make fanout.py a first-class step in the info-find flow — either (a) skill step that runs fanout.py and merges
+  its hits with the planner''s MDDB/SSOT results, or (b) fold fanout''s source probes into info-find.mjs directly.
+  Prefer (a): fanout.py is already the tested read-side; the skill just needs to call it and dedupe/merge hits by
+  ref. Acceptance: an info-find query returns fanout hits (bank alerts, pdf-index, hotmail-meta) without the agent
+  knowing fanout exists; --quick mode still skips remote probes.'
+ref: OPS-2428
+comms:
+- at: 2026-12-14 16:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 20:13
+  from: devin
+  text: 'DONE (f1f8477aa17 on master): info_find.py gained a fanout local adapter — shells out to scripts/search/fanout.py
+    --json, normalizes hits as fanout:<src>:<ref> with per-source freshness. When fanout returns OK the narrow mddb
+    leg (4 hardcoded collections) is superseded — live /v1/stats discovery covers all ~41 MDDB collections + repo/board/gdrive/hotmail/pdf-index/alerts/bank-txns/yomi.
+    Failed fanout leaves ad_mddb as fallback. Both info-find SKILL.mds document the step. Verified: 29/29 tests
+    (6'
+- at: 2026-12-14 20:13
+  from: devin
+  text: closed by devin
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (42124b0) [2026-12-14T12:54]
+    — maps to OPS-2428'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

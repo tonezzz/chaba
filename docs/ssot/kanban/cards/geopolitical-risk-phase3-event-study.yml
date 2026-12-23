@@ -1,0 +1,132 @@
+id: geopolitical-risk-phase3-event-study
+title: Geopolitical risk Phase 3 — run pre-registered H1-H7 event-study battery on built catalog
+column: done
+updated: 2026-12-19 14:25
+brief: 'Phase 3 of ops-geopolitical-risk-study. Phase 1 (taxonomy+pilot+hypotheses, PR #382) and Phase 2 (catalog+matrix+prices,
+  merged 060cbda6) are done. This card RUNS the frozen H1-H7 battery — hypotheses cannot be amended after seeing
+  data (HYPOTHESES.md §battery-level rules).'
+priority: high
+tags:
+- research
+- geopolitics
+- risk
+- vi-quant
+spec: 'Per experiments/geopolitical-risk-events/ on master: run the event-study battery exactly as pre-registered
+  in HYPOTHESES.md using the tech-shock machinery (market-model CAR, estimation [-60,-11], windows pre10/day0/m1p1/m5p1/m5p5/m5p20/m5p60;
+  SET names use ^SET.BK market model per Phase-2 price decision; US names SPY). DELIVERABLES: (1) per-hypothesis
+  report block — n_events, n_firms, CAR mean/median/CI per window, placebo percentile, DSR-deflated significance
+  bar across the ~42-cell battery; (2) factor-beta check — rerun headline CARs with oil+USD/THB controls, report
+  which survive (geopolitical CAR that is just factor beta is reported as such); (3) docs/reports/ geopolitical-risk-event-study-YYYY-MM-DD.md
+  with a dedicated WHAT-DID-NOT-WORK section — nulls are findings (H6 Thailand-weak-transmission is the expected-null
+  candidate); (4) verdict per hypothesis: supported / refuted / inconclusive(low-n) / factor-beta-only. CONSTRAINTS:
+  hypotheses frozen — no post-hoc window/type/sector changes; if a hypothesis is un-runnable (e.g. <5 usable events),
+  report inconclusive-by-construction, do not rescue it; catalog gaps found during the run get noted for a Phase-2.1
+  catalog-repair card, not silently patched mid-study. DONE WHEN: report merged with all 7 verdicts + deflated significance
+  table + placebo results; card comments carry the headline verdicts.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797663008
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-140827-per-experiments-geopolitical-r
+  sweep:
+    stale_running: 2026-12-19 14:22
+  verified: true
+ref: OPS-2667
+comms:
+- at: 2026-12-19 13:50
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 13:50
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.64 > 0.7)'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.30 > 1.5)'
+- at: 2026-12-19 13:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 13:51
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:07
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 14:08
+  from: chaba
+  text: started devin-task-25691219-140827-per-experiments-geopolitical-r on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 14:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01):
+    96-eve; [fdi-project-announcement-sector-impact-s-8a34d9] DONE attempt-1 retry: all 4 ph; [fdi-project-announcement-sector-impact-s-8a34d9]
+    attempt 3 (retry after rate-li; Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    [audit-dev-kanban-cms-report-accuracy-vs-d94d7c] AUDIT DONE — report merged: doc; [lab-event-news-window-study]
+    primer injected 8 lesson(s): [n'
+- at: 2026-12-19 14:16
+  from: devin
+  text: 'Phase-3 battery run complete: 34.4k CAR obs (137 events x 36 firms, market+factor-controlled), placebo
+    + 42-cell deflation done. Headline: H6 SET-weak-transmission SUPPORTED (|CAR| SET ~25% < US, p~1e-7, survives
+    oil+FX controls); H1 exposure-map weakly supported (|CAR| beta>=2 vs <=1 event-paired p<0.001); H2/H4 refuted,
+    H3/H7 inconclusive/null, H5 un-runnable (no announcer field). Found PIT price files unadjusted for splits —
+    artifact screen applied + documented. Writing report now.'
+- at: 2026-12-19 14:19
+  from: devin
+  text: 'DONE. Report: docs/reports/geopolitical-risk-event-study-2026-12-19.md (commit cab9fe4). Verdicts: H1 supported-weak
+    (|CAR| beta ranking p<0.001 event-paired, survives oil+fx controls); H2 REFUTED (raw -8% was a PTT split artifact
+    — clean diff +1.2%); H3 inconclusive low-n (direction ok, p>0.1); H4 REFUTED (defense CAR negative); H5 inconclusive-by-construction
+    (no announcer field, 0 obs); H6 SUPPORTED (SET |CAR| ~25% < US, p~1e-7 — expected-null confirmed); H7 REFUTED
+    (mean CAR ~0 all windows).'
+- at: 2026-12-19 14:22
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-140827-per-experiments-geopolitical-r no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 14:23
+  from: chaba
+  text: 'merge-sweep: merged b8b97e00 (dispatch/25691219-140827-per-experiments-geopolitical-r from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-140827-per-experiments-geopolitical-r.md)
+    — auto-closed'
+- at: 2026-12-19 14:23
+  from: local
+  text: 'pub milestone: card verified: geopolitical-risk-phase3-event-study on idc03 — merged b8b97e00 (dispatch/25691219-140827-per-experiments-geopolitical-r
+    from tony-dell) -> origin/master — verified — a — merged b8b97e00 (dispatch/25691219-140827-per-experiments-geopolitical-r
+    from tony-dell) -> origin/master — verified — auto-closed [evt-4f7e7eb0d03ba46d]'
+- at: 2026-12-19 14:23
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-140827-per-experiments-geopolitical-r,
+    branch dispatch/25691219-140827-per-experiments-geopolitical-r on tony-dell'
+- at: 2026-12-19 14:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 14:25
+  from: chaba
+  text: pushed dispatch/25691219-140827-per-experiments-geopolitical-r to origin
+- at: 2026-12-19 14:25
+  from: chaba
+  text: dispatch/25691219-140827-per-experiments-geopolitical-r already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 14:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 14:23
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-140827-per-experiments-geopolitical-r.md

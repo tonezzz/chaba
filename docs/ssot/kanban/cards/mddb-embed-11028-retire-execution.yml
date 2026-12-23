@@ -1,0 +1,156 @@
+id: mddb-embed-11028-retire-execution
+title: 'Retire mddb-embed :11028 on idc02 — reclaim ~20.6G (probe verdict: RETIRE)'
+column: done
+updated: 2026-12-20 09:05
+brief: 'MEM-2709 probes returned RETIRE: production :11023 already serves bge-m3 dense via embed-pool-shim; :11028''s
+  only consumers are shadow/eval scripts comparing bge vs bge. Stopping it reclaims ~20.6G on idc02 (86% full) and
+  frees the hourly embed-lane-banks ollama budget.'
+priority: high
+tags:
+- mddb
+- idc02
+- disk
+- retire
+spec: 'Execute the MEM-2709 recommendation (docs/reports/bge-cutover-probes-2026-12-19.md — read it first, the premise
+  changed: prod is ALREADY bge-m3, no Gemini lane exists). WORK: (1) On idc02: systemctl --user stop + disable mddb-embed.service
+  AND embed-lane-banks.timer; verify nothing else consumes :11028 (grep ada-voice/envs + scripts for 11028). (2)
+  Keep DB files ~7 days for rollback per host-hygiene-rules — move to a declared cold tier or tar to backup target,
+  do NOT delete in this card. (3) Disable ADA_BGE_SHADOW_* envs in ada-voice backends so the shadow stops failing
+  soft against a dead plane (report warns it would spam status=error). (4) SSOT cleanup: mark the plane retired
+  in ssot.mddb*/services docs + remove embed-lane-banks from ssot.jobs.yml (or mark retired per convention); run
+  ssot-validate. (5) Reconcile stacks/idc03/mddb/mddb.container commented MDDB_EMBEDDING_* envs vs persisted provider
+  config (provider=bge-m3 via :11436) so next redeploy doesn''t silently change behavior — report flags this as
+  housekeeping. (6) VERIFY consumer-side: ada memory_search still returns results (spot-check a query), embed-pool-shim
+  :11436 health shows upstreams alive, no new error logs on idc02/idc03. DONE WHEN: services stopped+disabled, envs
+  cleaned, SSOT updated, 7-day rollback path documented in card comms, verification evidence posted. ROLLBACK: re-enable
+  units + restore envs — DB files retained.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797730434
+  runner: idc02
+  attempts: 1
+  task_id: 20261220-084445-execute-the-mem-2709-recommend
+  sweep:
+    stale_running: 2026-12-20 09:05
+  verified: true
+ref: MEM-2824
+comms:
+- at: 2026-12-20 08:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jev-promotion-gate-dryrun'' (backlog/queued shares against, doesn,
+    retire, validate)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, memory,
+    ollama, provider)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares enable, retired, rollback)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares mem, serve,
+    stack)'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:34
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-20 by tony: spec-refs-verify 2026-12-20: 5 refs ok (declared truth)'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.11 > 0.7)'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-20 08:43
+  from: idc02
+  text: claimed
+- at: 2026-12-20 08:44
+  from: chaba
+  text: started devin-task-20261220-084445-execute-the-mem-2709-recommend on idc02 (dispatch executor=devin)
+- at: 2026-12-20 08:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb /health provider circuits describe gemini-ollama-proxy :11435 — since
+    the 2; [bge-cutover-three-probe-eval] primer injected 8 lesson(s): mddb /health provide; [news-sentiment-py-rss-429s-silently-drop-dab237]
+    primer injected 8 lesson(s): o; "Dormant" labels in ssot.model-routing.yml drifted: idc02 open-jev had live
+    prod; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [mddb-embed-throughput-idc03]
+    CORRECTED DIAGNOSIS (20:45 ICT,'
+- at: 2026-12-20 08:58
+  from: devin
+  text: DONE — :11028 retired on idc02. mddb-embed.service stopped+masked (generated unit, no [Install] — mask is
+    the durable off), embed-lane-banks.{timer,service} stopped+disabled, rendered units moved to ~/.config/systemd/user/_retired-20261220/.
+    DB (20.6G) cold-copied to ~/backups/mddb-embed-11028-retired-20261220/ (declared archive tier; needed podman
+    unshare — files owned by container subuid 100999). RESTORE.md inside = rollback path; KEEP until ~2026-12-27
+    then delete (fleet-restic picks up $HOME
+- at: 2026-12-20 09:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-084445-execute-the-mem-2709-recommend no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 09:05
+  from: chaba
+  text: 'merge-sweep: merged e4b0ecc7 (dispatch/20261220-084445-execute-the-mem-2709-recommend from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-084445-execute-the-mem-2709-recommend.md)
+    — auto-closed'
+- at: 2026-12-20 09:05
+  from: local
+  text: 'pub milestone: card verified: mddb-embed-11028-retire-execution on idc03 — merged e4b0ecc7 (dispatch/20261220-084445-execute-the-mem-2709-recommend
+    from idc02) -> origin/master — verified — auto- — merged e4b0ecc7 (dispatch/20261220-084445-execute-the-mem-2709-recommend
+    from idc02) -> origin/master — verified — auto-closed [evt-9a514e30bc45f8d7]'
+- at: 2026-12-20 09:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-084445-execute-the-mem-2709-recommend,
+    branch dispatch/20261220-084445-execute-the-mem-2709-recommend on idc02'
+- at: 2026-12-20 09:05
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 09:05
+  from: chaba
+  text: pushed dispatch/20261220-084445-execute-the-mem-2709-recommend to origin
+- at: 2026-12-20 09:05
+  from: chaba
+  text: dispatch/20261220-084445-execute-the-mem-2709-recommend already in origin/master (ancestor check after merge
+    failure)
+spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-20 08:43
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 09:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-084445-execute-the-mem-2709-recommend.md

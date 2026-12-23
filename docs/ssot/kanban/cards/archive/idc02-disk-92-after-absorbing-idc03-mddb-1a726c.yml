@@ -1,0 +1,133 @@
+id: idc02-disk-92-after-absorbing-idc03-mddb-1a726c
+title: idc02 disk 92% after absorbing idc03 mddb-backups offload — needs own sweep/retention decision
+column: done
+updated: 2026-12-21 04:21
+tags:
+- idc02
+- disk
+- sweep-2026-12-12
+spec: 'Found during idc03-disk-89 sweep 2026-12-12: idc02 / went 87%->92% (26G free) after mddb-backup-offload shipped
+  12GiB to ~/mddb-backups-idc03 (now 56G total there). idc02 is the declared mddb backup archive — its own retention/prune
+  decision needed before it hits the same wall idc03 did. Check: ~/mddb-backups-idc03 growth policy, whether idc02
+  has its own restic-offsite-equivalent, journal/docker reclaim.'
+ref: MEM-2190
+comms:
+- at: 2026-12-12 17:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 19:56
+  from: chaba
+  text: classified as devin (fallback conf 0.19)
+- at: 2026-12-12 19:56
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:56
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-12 19:56
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-12 19:56
+  from: con01
+  text: claimed
+- at: 2026-12-12 19:57
+  from: chaba
+  text: started devin-task-20261212-195724-found-during-idc03-disk-89-swe on con01 (dispatch)
+- at: 2026-12-12 19:57
+  from: devin
+  text: dispatch picked up — investigating mddb-backups-idc03 growth policy, idc02 offsite-equivalent, journal/docker
+    reclaim
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): [disk-response-playbooks] Part B shipped — PR #327 merged (f4785ca): ansible/pla;
+    [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: prune-old-docs ; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b]
+    auto-merge not done: push rejec; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] merge-sweep: no session/worktre;
+    [idc03-disk-98pct-cleanup] RESOLVED 2026-12-06 ~16:45 +07. / now 65% (104G free,; [job-auto-health-con01] [job-health-sweep]
+    NEW failure on con'
+- at: 2026-12-12 19:59
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'raised request retention-policy-for-idc02-mddb-backups-a81989: Retention policy for idc02:~/mddb-backups-idc03
+    (56G, unbounded — offload ships weekly, nothing prunes remote)? Options:'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'investigation done — full writeup docs/ssot/jobs/mddb/2026-12-12-idc02-mddb-archive-retention.yml. KEY
+    FINDINGS: (1) ~/mddb-backups-idc03 has NO retention — offload appends forever (~20-40G/wk while idc03 DBs fat);
+    MIN_FREE_GB=20 guard will deadlock offload->idc03 within weeks. (2) idc02 restic-offsite-equivalent NOW EXISTS:
+    gdrive-dr-backup-tier flipped repos to rclone:gdrive:chaba-restic/<host> at 19:35 but repos were never initd
+    — I ran restic init on idc02/idc03/con01 + first backups verifie'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'DONE — deliverables: docs/ssot/jobs/mddb/2026-12-12-idc02-mddb-archive-retention.yml (committed on dispatch
+    branch, not pushed) + dispatch-outcome-20261212-195724-found-during-idc03-disk-89-swe.md. Awaiting Tony on retention
+    request retention-policy-for-idc02-mddb-backups-a81989 (recommend option A). Side-fix verified: all 3 gdrive
+    restic repos initd + first snapshots live — tonight 06:45 mirror should populate gdrive:chaba-mddb-backups;
+    verify-by-surface tomorrow before any archive prune.'
+- at: 2026-12-12 20:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-195724-found-during-idc03-disk-89-swe no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 20:17
+  from: chaba
+  text: 'merge-sweep: merged 427356dd (dispatch/20261212-195724-found-during-idc03-disk-89-swe from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-195724-found-during-idc03-disk-89-swe.md)
+    — held in review (open request(s) [''retention-policy-for-idc02-mdd''] block close)'
+- at: 2026-12-12 20:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-195724-found-during-idc03-disk-89-swe,
+    branch dispatch/20261212-195724-found-during-idc03-disk-89-swe on con01'
+- at: 2026-12-12 20:18
+  from: local
+  text: 'pub milestone: card verified: idc02-disk-92-after-absorbing-idc03-mddb-1a726c on idc03 — merged 427356dd
+    (dispatch/20261212-195724-found-during-idc03-disk-89-swe from con01) -> origin/master — verified — held — merged
+    427356dd (dispatch/20261212-195724-found-during-idc03-disk-89-swe from con01) -> origin/master — verified —
+    held in review (open request(s) [''retention-p [evt-66cf55755e7f4a38]'
+- at: 2026-12-12 20:20
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 20:20
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''retention-policy-for-idc02-mdd''] block close)'
+- at: 2026-12-12 20:58
+  from: devin
+  text: 'verify ~21:10 (devin): idc02 / now 75% (74G free, was 97%/12G at card time) — sweep already landed; closing
+    as stale.'
+- at: 2026-12-12 20:58
+  from: devin
+  text: closed by devin
+- at: 2026-12-13 10:34
+  from: tony
+  text: 'answered retention-policy-for-idc02-mddb-backups-a81989: proceed'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 20:17
+    close_held: 2026-12-12 20:20
+  verified: true
+claim:
+  since: 2026-12-12 19:56
+requests:
+- id: retention-policy-for-idc02-mddb-backups-a81989
+  ask: 'Retention policy for idc02:~/mddb-backups-idc03 (56G, unbounded — offload ships weekly, nothing prunes remote)?
+    Options: A) keep newest-7-per-instance or 14d + 40G cap, prune remote-side in offload script after gdrive mirror
+    verifies (RECOMMENDED — steady ~20-35G); B) newest-2-3/instance + deep history on gdrive only — needs sync leg
+    changed to copy first (rclone sync propagates deletes); C) status quo — will hit the wall again within weeks.
+    Full analysis: docs/ssot/jobs/mddb/2026-12-12-idc02-mddb-archive-retention.yml'
+  status: answered
+  at: 2026-12-12 20:14
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed

@@ -1,0 +1,165 @@
+id: ansible-repo-sync-recover-rollout
+title: 'repo-sync-recover playbook: schedule decision + fleet findings'
+column: backlog
+updated: 2026-12-20 00:43
+spec: "Playbook ansible/playbooks/repo-sync-recover.yml is live on master (895bc6ac53b + fixes 8a5c4c9a406, c2f7e16bc50).
+  Report mode is read-only; -e recover=true rescues tracked WIP to rescue/<host>-wip-<epoch> branches (push origin,
+  bundle fallback), returns to master, git-safe-pull, verifies HEAD==origin/master. Never touches merge/rebase-in-progress,
+  index.lock, diverged, ahead-only, on-branch — those become attention_hosts board alerts.\n\nPROVEN 2026-12-04
+  fleet run from idc02: all exec checkouts now current. tony-dell recovered cleanly; idc03 needed manual finish
+  after HTTPS push hang (fixed: GIT_TERMINAL_PROMPT=0 + timeout 60); WIP preserved on rescue/* branches (GitHub)
+  or bundles in reports/ansible-benchmark/repo-sync-recover/<host>/.\n\nDECISION NEEDED — schedule:\n  A) daily
+  06:45 report-only (board card only when attention hosts) + recover=true weekly Sun 07:00  ★ recommended\n  B)
+  daily report + daily recover (rescue-branch noise on hosts with regenerating dirty files, e.g. tony-dell ssot.ui.ha.yml)\n
+  \ C) on-demand only, no timer\n\nFINDINGS folded in:\n- con01 origin = tony-dell:CascadeProjects/chaba (NON-BARE
+  checkout) — violates satellite-push rule; con01 was tracking dell mirror not GitHub. con01 got a rescue/con01-wip
+  branch pushed INTO dell's repo. Needs origin fix to git@github.com deploy key.\n- idc03 + tony-dell exec checkouts
+  have HTTPS origins without push creds — rescue push always falls to bundle fallback there (fine, but no GitHub-side
+  rescue branch). Same runner-push-cred-gap pattern."
+action:
+  type: manual
+ref: OPS-2787
+comms:
+- at: 2026-12-04 15:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-04 15:52
+  from: devin
+  text: 'Option A deployed 2026-12-04 ~16:00. Jobs declared in ssot.jobs.yml (commit 5304369c42a) + rendered units
+    committed under systemd/generated/idc02/. Live on idc02: ansible-repo-sync-report.timer daily 06:45 Asia/Bangkok
+    (report-only, board card only on attention hosts — next run Sat 06:45), ansible-repo-sync-recover.timer Sun
+    07:00 Asia/Bangkok (recover=true, next Sun 06 Dec 07:00). Both enabled+active. Playbook fixes also landed: c2f7e16bc50
+    (GIT_TERMINAL_PROMPT=0+timeout on fetch/push; path var'
+- at: 2026-12-04 16:03
+  from: devin
+  text: 'con01 origin FIXED 2026-12-04 ~16:20: remote set-url git@github.com:tonezzz/chaba.git (con01 id_ed25519
+    authenticates as tonezzz), fetched, safe-pulled to GitHub master 4d22bdd0d02 (behind=0). Its rescue/con01-wip-1796371949
+    branch (report-system.py WIP) pushed to GitHub; stray copy deleted from tony-dell checkout. Fleet origin audit:
+    con01 was the ONLY non-bare origin — all other exec checkouts now point at github.com (https or ssh). Remaining
+    open finding: idc03+tony-dell exec checkouts use HT'
+- at: 2026-12-04 16:12
+  from: devin
+  text: 'Push-cred gap CLOSED 2026-12-04 ~16:40. Every exec checkout now has verified GitHub push access: idc03
+    exec checkout origin https->gh-chaba: (existing id_chaba_deploy deploy key, write-tested push+delete); tony-dell
+    exec checkout https->git@github.com (id_ed25519 is a tonezzz/chaba deploy key, write-tested); idc02 exec checkout
+    https->git@github.com (id_ed25519 deploy key, write-tested). tony-omen left on HTTPS — its credential path already
+    pushed rescue/tony-omen-wip successfully. mn01/con01/to'
+- at: 2026-12-04 17:37
+  from: devin
+  text: 'Hardening follow-up landed 2026-12-04 ~17:10 (commit 044217f280d): (1) git-safe-pull/push now export GIT_TERMINAL_PROMPT=0
+    + BatchMode ssh — same hang class as the idc03 push incident, now impossible in the sync path; (2) repo-sync-recover
+    probe records origin_url + new bad-origin attention class (non-github origins never auto-pulled — would have
+    caught con01 day one); (3) strategy:free on host-independent probe plays (repo-sync-recover p1, stale-checkouts
+    p1, fleet-services p1, runner-tools p1+'
+- at: 2026-12-04 17:54
+  from: ada
+  text: '[opinion] Dev Kanban report (slug dev-kanban) is accurate against the live board state (569 cards).'
+- at: 2026-12-04 19:16
+  from: devin
+  text: 'SESSION HANDOFF PACKET (2026-12-04 ~18:00, session end)
+
+    objective: sort ansible audit-lane overlap + make stuck exec checkouts self-healing
+
+    as_of: all code on master; timers live on idc02
+
+    current_state: DONE+VERIFIED — lane dedup (864181230ab), repo-sync-recover playbook (895bc6ac53b+c2f7e16bc50),
+    schedule deployed option A (5304369c42a), push creds fleet-wide verified, con01 origin fixed, hardening (044217f280d:
+    GIT_TERMINAL_PROMPT=0+BatchMode in safe-pull/push, bad-origin class, strategy:free '
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (17d3a4b) [2026-12-07T04:18]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (d2dc2d4) [2026-12-07T04:18]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] PR run failed: SSOT CI - job-run-metadata:
+    unified emit contract phase A (1d07a2c) [2026-12-07T04:18] — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] PR run failed: Repo lint - job-run-metadata:
+    unified emit contract phase A (1d07a2c) [2026-12-07T04:16] — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (17d3a4b) [2026-12-07T04:16]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (37f49ad) [2026-12-07T04:15]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (e8221f6)
+    [2026-12-07T04:03] — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (f8ec85a) [2026-12-07T04:00]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (5ab14f8) [2026-12-07T04:00]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (8943d3f) [2026-12-07T03:58]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (911cb83) [2026-12-07T03:55]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (911cb83) [2026-12-07T03:52]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (a9c140d) [2026-12-07T03:48]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (31adca5) [2026-12-07T03:46]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (a9c140d) [2026-12-07T03:45]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (31adca5) [2026-12-07T03:43]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (6d140c6) [2026-12-07T03:43]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (1fa0079) [2026-12-07T03:35]
+    — maps to OPS-1737'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (97ffd8f) [2026-12-07T03:29]
+    — maps to OPS-1737'
+- at: 2026-12-08 20:57
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-08 20:57
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-14 20:57
+  from: chaba
+  text: 'Follow-up scoped here: OPS-2485 deploy-map-conformance-report item 4 asks the daily repo-sync-report (this
+    card, Option A, 06:45 idc02) to also flag runtime checkouts whose `git remote get-url origin` is not the canonical
+    GitHub repo — the one-off 2026-12-04 origin audit (con01 non-bare, fixed) as a standing check. No second job;
+    read-only finding only.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-20 00:43
+  from: devin
+  text: 'ref renumbered OPS-1737 -> OPS-2787: duplicate-ref burndown (card kanban-ref-duplicate-burndown) — old
+    ref stays on the terminal card as history'
+spec_verified: '2026-12-19'

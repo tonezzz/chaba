@@ -1,0 +1,373 @@
+{
+ "generated": "2026-12-15",
+ "card": "lab-event-calendar-analysis",
+ "trigger": "Tony: events always on time or drift a little \u2014 plan advance monitoring, prove with history",
+ "method": {
+  "timing": "month/ISO-week histograms + chi2 vs uniform; interval mean/std/CV; interval-trend; month-shift; doy-trend",
+  "car": "market-model CAR, est [-60,-11] min30obs; windows m5_0,m20_1,m20_0,m60_1,m60_0",
+  "placebo": "all-days CAR grid per (mkt,basket) + month-matched subset; bootstrap mean tests B=4000; per-class threshold 0.05/n_cells"
+ },
+ "classes": [
+  {
+   "class": "bot_mpc",
+   "market": "th",
+   "label": "BOT Monetary Policy Committee policy-rate decisions",
+   "n_events": 38,
+   "n_scheduled": 37,
+   "timing_verdict": "scheduled",
+   "car_signal": false,
+   "car_best": "[0.021, \"banks\", \"m5_0\", \"all\", 0.011565735836996924, 0.017707272915871094, 37]",
+   "watch": "{\"type\": \"window\", \"next_date\": \"2026-12-23\", \"window_start\": \"2026-12-10\", \"window_end\": \"2026-12-31\", \"basis\": \"announced schedule\", \"car_signal\": false}",
+   "n_unique_dates": 37,
+   "month_hist": {
+    "1": 1,
+    "2": 5,
+    "3": 3,
+    "4": 3,
+    "5": 2,
+    "6": 5,
+    "8": 6,
+    "9": 3,
+    "10": 3,
+    "11": 3,
+    "12": 3
+   },
+   "month_chi2": 10.027027027027023,
+   "month_chi2_p": 0.5279576989091852,
+   "modal_month": 8,
+   "modal_month_share": 0.16216216216216217,
+   "week_R": 0.02778761507656363,
+   "top_weeks": {
+    "18": 3,
+    "39": 3,
+    "51": 3,
+    "31": 2
+   },
+   "interval_days": {
+    "n": 36,
+    "mean": 58.138888888888886,
+    "std": 8.825782936626329,
+    "cv": 0.15180515323389768,
+    "min": 42,
+    "max": 70
+   },
+   "interval_trend": {
+    "slope_days_per_interval": 0.48738738738738735,
+    "p": 0.0001977220509762217
+   },
+   "month_shift_p": null
+  },
+  {
+   "class": "set_index_review",
+   "market": "th",
+   "label": "SET semi-annual index review results (SET50/SET100/sSET...)",
+   "n_events": 11,
+   "n_scheduled": 11,
+   "timing_verdict": "scheduled",
+   "car_signal": false,
+   "car_best": "[0.123, \"SET50\", \"m20_1\", \"month\", 0.004869554027456159, 0.008068829916473234, 10]",
+   "watch": "{\"type\": \"window\", \"next_date\": \"2027-06-15\", \"window_start\": \"2027-06-08\", \"window_end\": \"2027-06-17\", \"basis\": \"last+median interval (182d)\", \"car_signal\": false}",
+   "n_unique_dates": 11,
+   "month_hist": {
+    "6": 5,
+    "12": 6
+   },
+   "month_chi2_p": null,
+   "month_chi2_note": "underpowered (n<12)",
+   "modal_month": 12,
+   "modal_month_share": 0.5454545454545454,
+   "week_R": 0.09222522304312193,
+   "top_weeks": {
+    "51": 6,
+    "25": 4,
+    "24": 1
+   },
+   "interval_days": {
+    "n": 10,
+    "mean": 182.1,
+    "std": 2.078995483935023,
+    "cv": 0.011416779153953999,
+    "min": 178,
+    "max": 185
+   },
+   "interval_trend": {
+    "slope_days_per_interval": 0.030303030303030304,
+    "p": 0.9036524503486854
+   },
+   "month_shift_p": null
+  },
+  {
+   "class": "motor_show",
+   "market": "th",
+   "label": "Motor Expo Thailand (IMPACT) public opening",
+   "n_events": 9,
+   "n_scheduled": 9,
+   "timing_verdict": "scheduled",
+   "car_signal": false,
+   "car_best": "[0.0765, \"autos\", \"m5_0\", \"all\", 0.009583475255158905, 0.03128255159444936, 3]",
+   "watch": "{\"type\": \"window\", \"next_date\": \"2027-12-16\", \"window_start\": \"2027-12-06\", \"window_end\": \"2027-12-21\", \"basis\": \"last+median interval (367d)\", \"car_signal\": false}",
+   "n_unique_dates": 9,
+   "month_hist": {
+    "11": 5,
+    "12": 4
+   },
+   "month_chi2_p": null,
+   "month_chi2_note": "underpowered (n<12)",
+   "modal_month": 11,
+   "modal_month_share": 0.5555555555555556,
+   "week_R": 0.9933733230194352,
+   "top_weeks": {
+    "48": 7,
+    "49": 1,
+    "51": 1
+   },
+   "interval_days": {
+    "n": 8,
+    "mean": 367.125,
+    "std": 5.436319658424385,
+    "cv": 0.01480781657044436,
+    "min": 364,
+    "max": 380
+   },
+   "interval_trend": {
+    "slope_days_per_interval": 1.0357142857142858,
+    "p": 0.2437325682937533
+   },
+   "month_shift_p": null,
+   "doy_trend": {
+    "slope_days_per_year": 0.8833333333333333,
+    "p": 0.1628274882379864
+   }
+  },
+  {
+   "class": "boi_approval",
+   "market": "th",
+   "label": "BOI promotion-approval announcement days (batch PRs)",
+   "n_events": 17,
+   "n_scheduled": 10,
+   "timing_verdict": "irregular",
+   "car_signal": true,
+   "car_best": "[0.0, \"construction\", \"m5_0\", \"all\", 0.006572648570385069, 0.022711703234945813, 11]",
+   "watch": "{\"type\": \"none\", \"basis\": \"no calendar regularity \\u2014 react to headlines\"}",
+   "n_unique_dates": 10,
+   "month_hist": {
+    "3": 2,
+    "5": 1,
+    "6": 2,
+    "8": 1,
+    "9": 1,
+    "10": 2,
+    "11": 1
+   },
+   "month_chi2_p": null,
+   "month_chi2_note": "underpowered (n<12)",
+   "modal_month": 3,
+   "modal_month_share": 0.2,
+   "week_R": 0.26811612200918844,
+   "top_weeks": {
+    "24": 1,
+    "12": 1,
+    "38": 1,
+    "44": 1
+   },
+   "interval_days": {
+    "n": 9,
+    "mean": 135.77777777777777,
+    "std": 174.83190339421589,
+    "cv": 1.2876326763894788,
+    "min": 11,
+    "max": 549
+   },
+   "interval_trend": {
+    "slope_days_per_interval": -44.016666666666666,
+    "p": 0.039891925083118326
+   },
+   "month_shift_p": null
+  },
+  {
+   "class": "fdi_data_center",
+   "market": "th",
+   "label": "FDI announcements \u2014 data centers",
+   "n_events": 14,
+   "n_scheduled": 9,
+   "timing_verdict": "irregular",
+   "car_signal": false,
+   "car_best": "[0.002, \"banks\", \"m5_0\", \"all\", 0.00680674115888418, 0.017707272915871094, 14]",
+   "watch": "{\"type\": \"none\", \"basis\": \"no calendar regularity \\u2014 react to headlines\"}",
+   "n_unique_dates": 9,
+   "month_hist": {
+    "1": 1,
+    "3": 1,
+    "5": 2,
+    "6": 2,
+    "9": 1,
+    "10": 1,
+    "11": 1
+   },
+   "month_chi2_p": null,
+   "month_chi2_note": "underpowered (n<12)",
+   "modal_month": 5,
+   "modal_month_share": 0.2222222222222222,
+   "week_R": 0.1604518125364318,
+   "top_weeks": {
+    "42": 1,
+    "12": 1,
+    "18": 1,
+    "40": 1
+   },
+   "interval_days": {
+    "n": 8,
+    "mean": 122.875,
+    "std": 127.6159836608028,
+    "cv": 1.038583793780694,
+    "min": 18,
+    "max": 408
+   },
+   "interval_trend": {
+    "slope_days_per_interval": -35.107142857142854,
+    "p": 0.06689970850484969
+   },
+   "month_shift_p": null
+  },
+  {
+   "class": "fdi_ev_chain",
+   "market": "th",
+   "label": "FDI announcements \u2014 EV/battery chain",
+   "n_events": 5,
+   "n_scheduled": 5,
+   "timing_verdict": "insufficient",
+   "car_signal": false,
+   "car_best": "[0.0015, \"construction\", \"m5_0\", \"all\", 0.002838466150881752, 0.022711703234945813, 4]",
+   "watch": "{\"type\": \"none\", \"basis\": \"too few dated events\"}",
+   "n_unique_dates": 5,
+   "month_hist": {
+    "2": 1,
+    "3": 1,
+    "6": 1,
+    "10": 2
+   },
+   "month_chi2_p": null,
+   "month_chi2_note": "underpowered (n<12)",
+   "modal_month": 10,
+   "modal_month_share": 0.4,
+   "week_R": 0.14752359031511497,
+   "top_weeks": {
+    "24": 1,
+    "9": 1,
+    "11": 1,
+    "42": 1
+   },
+   "interval_days": {
+    "n": 4,
+    "mean": 308.25,
+    "std": 259.0680412555744,
+    "cv": 0.8404478224025124,
+    "min": 11,
+    "max": 624
+   },
+   "interval_trend": {
+    "slope_days_per_interval": -200.1,
+    "p": 0.0028565934260089683
+   }
+  },
+  {
+   "class": "fdi_all",
+   "market": "th",
+   "label": "All cataloged TH FDI/project announcements (pooled control)",
+   "n_events": 29,
+   "n_scheduled": 22,
+   "timing_verdict": "irregular",
+   "car_signal": false,
+   "car_best": "[0.001, \"construction\", \"m5_0\", \"all\", 0.008863510648404344, 0.022711703234945813, 19]",
+   "watch": "{\"type\": \"none\", \"basis\": \"no calendar regularity \\u2014 react to headlines\"}",
+   "n_unique_dates": 22,
+   "month_hist": {
+    "1": 1,
+    "2": 1,
+    "3": 2,
+    "5": 3,
+    "6": 3,
+    "8": 2,
+    "9": 3,
+    "10": 4,
+    "11": 3
+   },
+   "month_chi2": 11.818181818181818,
+   "month_chi2_p": 0.37746401548716546,
+   "modal_month": 10,
+   "modal_month_share": 0.18181818181818182,
+   "week_R": 0.20766497737883305,
+   "top_weeks": {
+    "40": 2,
+    "24": 2,
+    "42": 2,
+    "44": 2
+   },
+   "interval_days": {
+    "n": 21,
+    "mean": 89.28571428571429,
+    "std": 143.98268745135397,
+    "cv": 1.6126060994551643,
+    "min": 3,
+    "max": 621
+   },
+   "interval_trend": {
+    "slope_days_per_interval": -13.933766233766235,
+    "p": 0.004000010844466045
+   },
+   "month_shift_p": null
+  },
+  {
+   "class": "fomc",
+   "market": "us",
+   "label": "FOMC policy decisions (scheduled meetings)",
+   "n_events": 97,
+   "n_scheduled": 95,
+   "timing_verdict": "scheduled",
+   "car_signal": false,
+   "car_best": "[0.1295, \"XLU\", \"m60_0\", \"month\", 0.03073535279220471, 0.027361343627334233, 95]",
+   "watch": "{\"type\": \"window\", \"next_date\": \"2027-01-24\", \"window_start\": \"2027-01-13\", \"window_end\": \"2027-01-30\", \"basis\": \"last+median interval (46d)\", \"car_signal\": false}",
+   "n_unique_dates": 95,
+   "month_hist": {
+    "1": 10,
+    "2": 2,
+    "3": 11,
+    "4": 5,
+    "5": 7,
+    "6": 12,
+    "7": 11,
+    "8": 1,
+    "9": 12,
+    "10": 4,
+    "11": 8,
+    "12": 12
+   },
+   "month_chi2": 22.85263157894737,
+   "month_chi2_p": 0.018540164967880305,
+   "modal_month": 6,
+   "modal_month_share": 0.12631578947368421,
+   "week_R": 0.010128266944512167,
+   "top_weeks": {
+    "38": 11,
+    "5": 9,
+    "18": 9,
+    "44": 9
+   },
+   "interval_days": {
+    "n": 94,
+    "mean": 46.09574468085106,
+    "std": 6.404079930955592,
+    "cv": 0.13892995926836502,
+    "min": 41,
+    "max": 91
+   },
+   "interval_trend": {
+    "slope_days_per_interval": -0.010627460896579132,
+    "p": 0.6648288145039926
+   },
+   "month_shift_p": 0.9987749853437273
+  }
+ ],
+ "n_cells": 360,
+ "n_real_obs": 2555
+}

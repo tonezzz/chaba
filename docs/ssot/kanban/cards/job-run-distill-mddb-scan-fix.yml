@@ -1,0 +1,327 @@
+id: job-run-distill-mddb-scan-fix
+title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
+column: done
+updated: 2026-12-16 21:17
+brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
+  jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
+  Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
+  when since set (verified 0.06s vs ~60s/page; pre-change docs lack ts meta so the 14d window refills organically
+  — do NOT backfill); (3) add job-runs sweep to ssot.mddb-retention.yml (banks:[cms], ts_key:ts, ~30-45d, path:auto);
+  (4) optional sto'
+priority: high
+tags:
+- ops
+- jobs
+- mddb
+- job-run-distill
+ref: OPS-2337
+comms:
+- at: 2026-12-13 17:25
+  from: devin
+  text: auto-card from timer-alert-idc03-job-run-distill diagnosis
+- at: 2026-12-13 17:49
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-13 17:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:50
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:51
+  from: chaba
+  text: started devin-task-20261213-175105-job-run-distill-add-ts-meta-se on tony-macbook (dispatch)
+- at: 2026-12-13 17:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): job-run-distill''s MDDB scan is O(entire job-runs collection) via 40 sequential
+    o; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a; mddb deleteWhere re-evaluates
+    the meta filter over the WHOLE collection per call; [job-auto-health-idc03] [job-health-sweep] NEW failure on
+    idc03: prune-old-docs ; [job-auto-health-idc03] [job-health-sweep] still-failing summary on idc03 (16 jo; [job-auto-health-idc03]
+    [job-health-sweep] still-failing summ'
+- at: 2026-12-13 17:51
+  from: devin
+  text: dispatch started on tony-macbook — reading job-emit.py, jobruns.py, job-run-distill.py, ssot.mddb-retention.yml
+- at: 2026-12-13 17:53
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-175105-job-run-distill-add-ts-meta-se no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 17:53
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:54
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.09 > 0.75)'
+- at: 2026-12-13 17:54
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.06 > 1.6)'
+- at: 2026-12-13 17:55
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 17:56
+  from: chaba
+  text: started devin-task-25691213-175617-job-run-distill-add-ts-meta-se on tony-dell (dispatch)
+- at: 2026-12-13 17:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): job-run-distill''s MDDB scan is O(entire job-runs collection) via 40 sequential
+    o; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a; dev-kanban page freshness
+    is meta.updated on ada-cms-pages/dev-kanban; kanban-sy; mddb deleteWhere re-evaluates the meta filter over the
+    WHOLE collection per call; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: prune-old-docs ;
+    [job-auto-health-idc03] [job-health-sweep] still-failing summ'
+- at: 2026-12-13 17:57
+  from: devin
+  text: 'DONE (commit e65e2329 on dispatch branch). (1) job-emit _mirror_mddb stamps meta.ts=ts_end(UTC) on every
+    doc; (2) jobruns.fetch_runs pushes filter={ts:{gte:since}} server-side — live verify: job-runs.py stats --since
+    24h returned in 0.218s vs ~60s/page before; (3) ssot.mddb-retention.yml gains cms bank + job-runs sweep (ts,30d,path:auto)
+    + prune-old-docs BANK_URLS.cms -> :11027 (dry-run verified: expired 0 pre-ts-meta, deleteWhere live). Extra:
+    job-run-distill skips board writes on empty window '
+- at: 2026-12-13 18:07
+  from: devin
+  text: 'attempt 2 on tony-dell: spec confirmed — (1) job-emit meta ts, (2) jobruns fetch_runs server-side filter={ts:{gte:since}}
+    (live-probed :11027 — filter honored, SRCH-017 compareMeta parses dates so offsets are safe), (3) retention
+    sweep on cms bank :11027. Also adding X-Total-Count truncation warning + explicit sort=updatedAt so MAX_PAGES
+    ceiling degrades to newest-first instead of key-order. Will document residual scaling notes in outcome.'
+- at: 2026-12-13 18:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 18:10
+  from: chaba
+  text: pushed dispatch/20261213-175105-job-run-distill-add-ts-meta-se to origin
+- at: 2026-12-13 18:10
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 18:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 18:16
+  from: tony-dell
+  text: 'finished (failed): exit=1 distill-add-ts-meta-se.service: Failed with result ''exit-code''. | devin-task-25691213-175617-job-run-distill-add-
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: provider rate-limit signature on devin-task-25691213-175617-job-run-distill-add-ts-meta-se (rate limit)
+    — tony-dell holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 18:46'
+- at: 2026-12-13 18:17
+  from: tony
+  text: retry requested
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:24
+  from: tony
+  text: retry requested
+- at: 2026-12-13 18:25
+  from: chaba
+  text: 'merge-sweep: merged 5100efb6 (dispatch/20261213-175105-job-run-distill-add-ts-meta-se from tony-dell) ->
+    origin/master but verified withheld — work present (outcome doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-13 18:25
+  from: local
+  text: 'pub alert: card unverified: job-run-distill-mddb-scan-fix on idc03 — verified withheld — work present (outcome
+    doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md) but th — verified withheld — work present
+    (outcome doc dispatch-outcome-20261213-175105-job-run-distill-add-ts-meta-se.md) but the unit exit is unverifiable
+    (no exit rec [evt-d25948d5cfb16d2a]'
+- at: 2026-12-13 18:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 18:48
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 18:49
+  from: chaba
+  text: started devin-task-20261213-184922-job-run-distill-add-ts-meta-se on tony-macbook (dispatch)
+- at: 2026-12-13 18:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s
+    M; [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s M; job-run-distill''s MDDB
+    scan is O(entire job-runs collection) via 40 sequential o; auto-kb.mjs was silently overriding MDDB defaults
+    to :11023 until 2026-12-13 (9a; mddb deleteWhere re-evaluates the meta filter over the WHOLE collection per
+    call; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-13 18:51
+  from: tony-macbook
+  text: 'finished (failed): exit=1 task-20261213-184922-job-run-distill-add-ts-meta-se.service: Failed with result
+    ''exit-code''. | devin-task-2026121 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:51
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-184922-job-run-distill-add-ts-meta-se (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:51
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 19:21'
+- at: 2026-12-13 19:02
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 19:02
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 19:04
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 19:04
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 19:12
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 19:13
+  from: chaba
+  text: started devin-task-25691213-191311-job-run-distill-add-ts-meta-se on tony-dell (dispatch)
+- at: 2026-12-13 19:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s
+    M; [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s M; job-run-distill''s MDDB
+    scan is O(entire job-runs collection) via 40 sequential o; [timer-alert-idc03-chaba-bge-education-shadow] SWEEP
+    diagnosis: killed by timeou; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a;
+    dev-kanban page freshness is meta.updated on ada-cms-pages/de'
+- at: 2026-12-13 19:15
+  from: tony-dell
+  text: 'finished (failed): exit=1 -task-25691213-191311-job-run-distill-add-ts-meta-se.service: Failed with result
+    ''exit-code''. | devin-task-256912 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 19:15
+  from: chaba
+  text: provider rate-limit signature on devin-task-25691213-191311-job-run-distill-add-ts-meta-se (rate limit)
+    — tony-dell holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 19:15
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 19:45'
+- at: 2026-12-13 21:15
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691213-175617-job-run-distill-add-ts-meta-se ended 3h ago
+    still dirty — 8 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691213-175617-job-run-distill-add-ts-meta-se
+    transcript if the work matters.'
+- at: 2026-12-14 07:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-14 13:29
+  from: tony
+  text: retry requested
+- at: 2026-12-14 13:29
+  from: con01
+  text: claimed
+- at: 2026-12-14 13:30
+  from: chaba
+  text: started devin-task-20261214-133037-goal-fix-job-run-distill-to-ad on con01 (dispatch)
+- at: 2026-12-14 13:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s
+    M; [job-run-distill-mddb-scan-fix] primer injected 8 lesson(s): job-run-distill''s M; dev-kanban page freshness
+    is meta.updated on ada-cms-pages/dev-kanban; kanban-sy; job-run-distill''s MDDB scan is O(entire job-runs collection)
+    via 40 sequential o; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [job-auto-health-con01]
+    [job-health-sweep] NEW failure on con'
+- at: 2026-12-14 13:36
+  from: devin
+  text: 'attempt 3 (con01): core fix already merged via 5100efb6 (meta.ts + server-side filter + retention sweep).
+    This morning''s 06:27 failure was NOT the scan — mddb-cms accept-queue wedge (fleet-wide :11027 timeouts ~03:0x-09:26,
+    separately carded mddb-cms-wedge-healthcheck; watchdog now live). Re-applying the lost dirty-worktree extras
+    (X-Total-Count truncation warning + newest-first sort on filtered scans), then triggering the real unit on idc03
+    to verify.'
+- at: 2026-12-14 13:38
+  from: devin
+  text: 'DONE+VERIFIED (commits 45d234cf7bc + e99f5bb51aa on dispatch branch). Core fix was already merged via 5100efb6
+    — verified live on idc03: manual job-run-distill.service run 13:37 finished rc=0/success in 14s (6809 runs via
+    server-side ts filter, 9 real regression cards filed, emit mddb 200). This morning''s 06:27 failure was the
+    mddb-cms accept-queue wedge (fleet-wide :11027 timeouts, separately carded + watchdog installed), NOT the scan.
+    Re-applied the lost dirty-worktree extras: filtered fetches'
+- at: 2026-12-14 13:40
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-133037-goal-fix-job-run-distill-to-ad/transcript.json
+    | devin-t'
+- at: 2026-12-14 13:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 13:40
+  from: chaba
+  text: pushed dispatch/20261214-133037-goal-fix-job-run-distill-to-ad to origin
+- at: 2026-12-14 13:40
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py
+    tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py
+    tests/board/test_board_api_liveness.py tests/b
+- at: 2026-12-14 13:40
+  from: chaba
+  text: auto-merged 07d8bb84 (dispatch/20261214-133037-goal-fix-job-run-distill-to-ad) → origin/master
+- at: 2026-12-14 13:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-133037-goal-fix-job-run-distill-to-ad,
+    branch dispatch/20261214-133037-goal-fix-job-run-distill-to-ad'
+- at: 2026-12-14 13:43
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-16 21:17
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-25691213-175617-job-run-distill-add-ts-meta-se: dropped 8 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/25691213-175617-job-run-distill-add-ts-meta-se
+    transcript if needed.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:53
+    zero_commit: 2026-12-13 17:53
+    verify_hold: 2026-12-13 18:25
+  last_failure: 'exit=1 -task-25691213-191311-job-run-distill-add-ts-meta-se.service: Failed with result ''exit-code''.
+    | devin-task-25691213-191311-job-run-distill-add-ts-meta-se.service: Consumed 51.814s CPU time over 2min 8.158s
+    wall clock time, 1.1G memory peak.'
+  runner: con01
+  task_id: 20261214-133037-goal-fix-job-run-distill-to-ad
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-133037-goal-fix-job-run-distill-to-ad/transcript.json
+    | devin-task-20261214-133037-goal-fix-job-run-distill-to-ad.service: Consumed 38.335s CPU time, 342.8M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-14 13:29
+spec: 'Goal: fix job-run-distill to add timestamp metadata and server-side filtering to prevent the current 327k-document
+  full scan. Host/Repo: host tony-dell, repo mddb-fork. Constraints: respect previous attempt failures and rate-limit
+  guardrails without assuming missing paths or unverified decisions. Done-condition: verify that job-run-distill
+  runs successfully on tony-dell using mddb-fork with server-side filtering enabled and no full scan overhead.'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 13:43
+  note: verified — evidence checks green, closing itself

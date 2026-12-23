@@ -1,0 +1,28 @@
+id: colab-qwen3-tunnel-down-litellm-403-mode-557914
+title: 'colab-qwen3 tunnel down: LiteLLM 403 model-not-available — restore live Colab LLM endpoint'
+column: backlog
+updated: 2026-12-19 20:27
+priority: low
+tags:
+- colab
+- litellm
+- infra
+spec: 'colab_tunnel_check returns HTTP 403: "The requested model ''colab-qwen3'' is not available for this API key,
+  or the model name is invalid" — the gateway alias exists but the upstream/key can''t serve it. Affects anything
+  routing to colab-qwen3 via LiteLLM (colab_model_probe, any consumer using that model name). Diagnose: check LiteLLM
+  gateway model registry for colab-qwen3 (litellm config on the gateway host), verify the Colab worker tunnel target
+  is alive (worker side may be down — no live managed runtime since ~2026-12-18), and whether the API key''s model
+  access list includes it. Note: batch packs are unaffected (Drive queue path); this only breaks the live-tunnel
+  mode. Might resolve itself once a runtime is booted for the sentiment-backfill pack — check worker liveness first
+  before changing gateway config.'
+ref: SYS-2743
+comms:
+- at: 2026-12-19 19:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:27
+  from: devin
+  text: 'Status 2026-12-19 ~20:10: runtime 4524b097 (T4) registered + queue started (request f50f017c) — worker
+    is live again, so the 403 may clear on its own once colab-qwen3''s upstream resolves. Still worth verifying
+    the gateway model registration after the queue drains. Related: OPS-2742 sentiment pack queued behind kk-video
+    preview-v2.'

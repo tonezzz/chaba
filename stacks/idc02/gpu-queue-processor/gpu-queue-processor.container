@@ -1,0 +1,25 @@
+# canonical: chaba/stacks/idc02/gpu-queue/ — install via install.sh (codified 2026-12-06; the referenced ansible-fleet:deploy-gpu-queue playbook no longer exists)
+# Credentials live in %h/.config/secrets/gpu-queue.env (0600), never here.
+[Unit]
+Description=GPU Queue Processor
+After=network-online.target gpu-queue.service
+Wants=network-online.target gpu-queue.service
+
+[Container]
+Image=docker.io/library/node:22-alpine
+ContainerName=gpu-queue-processor
+PodmanArgs=--cgroups=split
+WorkingDir=/app
+Volume=%h/CascadeProjects/chaba-tony-dell/scripts/gpu-queue:/app:ro
+EnvironmentFile=%h/.config/secrets/gpu-queue.env
+Environment=GPU_IMAGEN2_URL=http://100.75.102.88:8000
+Environment=GPU_LLAMA_URL=http://100.75.102.88:8008
+Environment=GPU_TXT2VID_URL=http://100.75.102.88:8002
+Exec=node auto-processor.mjs
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

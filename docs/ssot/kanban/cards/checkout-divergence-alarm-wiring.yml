@@ -1,0 +1,180 @@
+id: checkout-divergence-alarm-wiring
+title: Wire checkout-divergence detection to a schedule + service-code freshness check
+column: done
+updated: 2026-12-18 15:05
+tags:
+- ansible
+- observability
+- single-writer
+- incident-followup
+spec: 'Follow-up to OPS-0084 (idc03 served checkout diverged 258 behind / 1936 ahead; board-api ran pre-OPS-2612
+  code for ~2 days, causing the set-short-leg-feasibility lane_envelope deadlock).
+
+
+  Gap analysis (2026-12-18): repo-sync-recover.yml already probes EVERY declared chaba checkout incl. served/readonly/job
+  and can board_notify — but it is manual-only. audit-stale-checkouts.yml probes exec checkout only. Nothing asserts
+  running-service code == origin/master. kanban-commit push failures surface nowhere.
+
+
+  Work items:
+
+  1. Schedule repo-sync-recover probe fleet-wide (ssot.jobs.yml entry or timer on control node), --check/board_notify
+  mode, daily. Divergence or behind>0 persistent -> board card automatically.
+
+  2. Service-code freshness check: for expected_services that execute from a checkout (chaba-board-api, runner-agent,
+  vi-skill-eval-door, etc. per ssot.audit.hosts.yml), assert host git HEAD ~ origin/master within N commits; fold
+  into audit-hosts.py or new verify playbook.
+
+  3. Served-checkout ahead>threshold alert (split-brain signature; git-safe-push silent failure).
+
+  4. After landing: verify by injecting/faking divergence on a test host or reviewing last probe output.
+
+
+  Done when: divergence produces a board card without human action; board-api staleness is detectable; OPS-0084
+  resolution verified through the new checks.'
+ref: OPS-0085
+comms:
+- at: 2026-12-18 14:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 14:22
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-18 14:22
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.93 > 0.7)'
+- at: 2026-12-18 14:24
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:24
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 14:25
+  from: chaba
+  text: started devin-task-20261218-142535-follow-up-to-ops-0084-idc03-se on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 14:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-host-ready-check] merge-sweep: verified gate failed
+    — n; Nightly pytest failures on tony-omen are usually stale test contracts after SSOT; The five "audit alert"
+    cards are fed by `ansible-audit-board.timer` on idc02 (da; OPS-2068-style host rebalances must grep job exec/env
+    for loopback deps (board_n; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: ansible-repo-sy;
+    [timer-alert-idc03-chaba-bge-education-shadow] merge-sweep: v'
+- at: 2026-12-18 14:27
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 14:27
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 14:57'
+- at: 2026-12-18 14:28
+  from: con01
+  text: claimed
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.93 > 0.75)'
+- at: 2026-12-18 14:29
+  from: chaba
+  text: started devin-task-20261218-142942-follow-up-to-ops-0084-idc03-se on con01 (dispatch executor=claude)
+- at: 2026-12-18 14:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-host-ready-check] merge-sweep: verified gate failed
+    — n; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; Nightly pytest failures
+    on tony-omen are usually stale test contracts after SSOT; OPS-2068-style host rebalances must grep job exec/env
+    for loopback deps (board_n; [con01-mddb-follower-compaction] DONE + verified live (devin ~21:00): new playbo;
+    [job-auto-health-idc02] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-18 14:36
+  from: devin
+  text: 'attempt 2 on con01. Prior run died at dispatch bootstrap (exit=1 in 4s, no work lost). Live state found:
+    (1) ansible-repo-sync-report IS scheduled daily on idc02 but idc03 was ansible-UNREACHABLE 2 days (ENOSPC on
+    ~/.ansible/tmp) -> probe blind spot, silent; (2) served checkout chaba-tony-dell on idc03 is diverged RIGHT
+    NOW (267 behind / 2029 ahead, board-api running off it); (3) served-checkout-watchdog alerted /inbox 09:14 today
+    but inbox != card. Plan: unreachable->board-card in repo-sync-rec'
+- at: 2026-12-18 14:54
+  from: devin
+  text: 'DONE (attempt 2) — divergence now produces board cards without human action. Spec was partly stale: ansible-repo-sync-report
+    (idc02 daily 06:45) already probes every declared checkout fleet-wide; the real gaps were unreachable-host blindness,
+    no service-code==origin/master check, and inbox-only watchdog alerts. Landed on dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se
+    (2 commits, not pushed): (1) repo-sync-recover.yml — unreachable/crashed hosts now board-alert as UNPROBED via
+    the ansibl'
+- at: 2026-12-18 15:03
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-142942-follow-up-to-ops-0084-idc03-se/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 15:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-142942-follow-up-to-ops-0084-idc03-se no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 15:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 15:04
+  from: chaba
+  text: pushed dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se to origin
+- at: 2026-12-18 15:04
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-18 15:04
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 15:04
+  from: chaba
+  text: 'merge-sweep: merged 2444a5c9 (dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-142942-follow-up-to-ops-0084-idc03-se.md)
+    — auto-closed'
+- at: 2026-12-18 15:04
+  from: local
+  text: 'pub milestone: card verified: checkout-divergence-alarm-wiring on idc03 — merged 2444a5c9 (dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se
+    from con01) -> origin/master — verified — auto- — merged 2444a5c9 (dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se
+    from con01) -> origin/master — verified — auto-closed [evt-06bb6ba82e2c16c7]'
+- at: 2026-12-18 15:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-142942-follow-up-to-ops-0084-idc03-se,
+    branch dispatch/20261218-142942-follow-up-to-ops-0084-idc03-se on con01'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797578846
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-142942-follow-up-to-ops-0084-idc03-se/transcript.json
+    | devin-task-20261218-142942-follow-up-to-ops-0084-idc03-se.service: Consumed 7min 15.780s CPU time, 554.5M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 evin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Failed with result ''exit-code''.
+    | devin-task-20261218-142535-follow-up-to-ops-0084-idc03-se.service: Consumed 3.858s CPU time over 4.223s wall
+    clock time, 212.3M memory peak.'
+  runner: con01
+  task_id: 20261218-142942-follow-up-to-ops-0084-idc03-se
+  verified: true
+  sweep:
+    stale_running: 2026-12-18 15:04
+claim:
+  since: 2026-12-18 14:28
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 15:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-142942-follow-up-to-ops-0084-idc03-se.md

@@ -1,0 +1,227 @@
+id: lab-primary-source-feeds
+title: 'Primary-source event feeds: BOI announcements + SET filings watcher (OPS-2596 increment 3)'
+column: done
+updated: 2026-12-16 06:04
+brief: Big investment news breaks at primary sources before aggregators — wire BOI announcement monitor + SET filing/newswire
+  watcher into the news-event candidate pool.
+priority: medium
+tags:
+- lab,trading,news
+spec: 'Follow-on to OPS-2596/OPS-2607. Investment events (factories, EV plants, data centers, capex) hit primary
+  sources first: boi.go.th news room (Thai+English, ahead of wires) and SET filings/TDAX newswire for listed cos.
+
+
+  Deliverables:
+
+  1. BOI feed — poll boi.go.th announcement/news pages (check robots/structure first; fallback Google News site:
+  query ''site:boi.go.th'' or the existing fdi RSS feed already partially covers) -> same news_candidates.jsonl
+  pool with feed=''boi''.
+
+  2. SET filing watcher — SET newswire/filing alerts for watch-list tickers (set50_stocks 61 names + sector_map
+  basket members); structured JSON where possible.
+
+  3. Both feed the SAME candidate schema as news_event_feeds.py (fetched_at/market/feed/tags_hint/title/source/pub/url)
+  so the OPS-2607 review surface + promote path works unchanged.
+
+  4. Declare timer(s) in ssot.jobs.yml per host-hygiene rules once proven; runbook in the job yml.
+
+
+  Done-when: a BOI or SET-filing item lands in news_candidates.jsonl within ~15min of publication, tagged, ready
+  for review->catalog->CAR.'
+ref: OPS-2616
+comms:
+- at: 2026-12-15 20:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:28
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-15 20:28
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 20:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:28
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:28
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.88 > 0.7)'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~269s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~231s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'mn01 defers: staggered release window (~40s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'con01 defers: staggered release window (~91s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~164s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~127s left)'
+- at: 2026-12-15 21:48
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:51
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-15 22:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 22:51
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 22:52
+  from: chaba
+  text: started devin-task-20261215-225223-follow-on-to-ops-2596-ops-2607 on tony-omen (dispatch)
+- at: 2026-12-15 22:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): `USD/THB OR "Thai baht"` GN query is dominated by Bybit crypto-converter pages
+    —; [corporate-group-linkage-wave-3-do-listed-fefd7e] primer injected 8 lesson(s): W; [netdata-unresolved-alerts]
+    primer injected 8 lesson(s): [net-wedge-watchdog-aut; [news-feed-health-monitor] primer injected 8 lesson(s):
+    [timer-alert-idc03-chaba; Google News RSS OR-queries: adding high-volume evergreen terms (กนง./ดอกเบี้ยนโย;
+    Worktree lacks gitignored data/*.csv — copy needed files from'
+- at: 2026-12-15 23:02
+  from: devin
+  text: 'recon done: osos.boi.go.th is NOT Incapsula-walled (plain HTTP, monthly e-News PDFs parsed); www.boi.go.th
+    + set.or.th are Incapsula-walled but playwright+xvfb works (verified live from tony-omen). SET /api/set/news/search
+    works market-wide (no symbol param) — 874 items/5d. Plan: BOI leg on idc03 (plain HTTP -> candidates file),
+    SET leg on tony-dell (playwright -> new board-api POST /news-candidates ingest door). Also found+fixing SET50_SRC
+    path bug (experiments/ missing) that silently killed TH'
+- at: 2026-12-15 23:11
+  from: devin
+  text: 'DONE (pending install): primary_source_feeds.py ships 2 legs -> same news_candidates.jsonl pool. BOI leg
+    scrapes OSOS E-NEWS year groups (osos.boi.go.th NOT Incapsula-walled; www.boi.go.th is -> site:boi.go.th GN
+    RSS added as fallback in news_event_feeds.py). SET leg pulls market-wide /api/set/news/search via warmed headed-Chrome
+    on tony-dell, filtered to 82-name watch universe. New board-api POST /news-candidates ingest door (cid-deduped).
+    Jobs declared+rendered: primary-source-boi@idc03 (15m, '
+- at: 2026-12-15 23:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-225223-follow-on-to-ops-2596-ops-2607 no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 23:18
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-225223-follow-on-to-ops-2596-ops-2607 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-225223-follow-on-to-ops-2596-ops-2607.md) — auto-closed'
+- at: 2026-12-15 23:18
+  from: local
+  text: 'pub milestone: card verified: lab-primary-source-feeds on idc03 — dispatch/20261215-225223-follow-on-to-ops-2596-ops-2607
+    already in origin/master — verified — auto-closed — dispatch/20261215-225223-follow-on-to-ops-2596-ops-2607
+    already in origin/master — verified — auto-closed [evt-b8c560adfc73074f]'
+- at: 2026-12-15 23:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (18ccf4a) [2026-12-15T16:19]
+    — maps to OPS-2616'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (6e2c8dc) [2026-12-15T16:17]
+    — maps to OPS-2616'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (883db06) [2026-12-15T16:16]
+    — maps to OPS-2616'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (883db06) [2026-12-15T16:15]
+    — maps to OPS-2616'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261215-225223-follow-on-to-ops-2596-ops-2607
+  sweep:
+    stale_running: 2026-12-15 23:18
+  verified: true
+claim:
+  since: 2026-12-15 22:51
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 23:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-225223-follow-on-to-ops-2596-ops-2607.md

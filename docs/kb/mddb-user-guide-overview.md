@@ -2,6 +2,16 @@
 category: operations
 ---
 
+> **Current access (2026-12-13)** — the `tony-omen.local`/`:3002`/`:9001`
+> endpoints below are pre-split/pre-migration (the :3002 web UI is
+> retired). MDDB is now tailnet quadlets with per-collection planes —
+> memory `:11023` (`ada-ha-bank-*`), ops `:11025` (`ada-ha-*` telemetry,
+> scenario-reports), logs `:11026` (`host-logs`, `device-telemetry`),
+> content `:11027` (`kb-*`, `chaba-*`, `ada-cms-*`, `infrastructure-ssot`).
+> REST base `http://<plane-host>:<port>/v1` — plane table in
+> `docs/kb/mddb-ops-split.md`. The mddb MCP (`:9000`) fronts the memory
+> plane only; content collections need REST on :11027 (MEM-2249).
+
 # System Overview
 
 **Primary Components**:

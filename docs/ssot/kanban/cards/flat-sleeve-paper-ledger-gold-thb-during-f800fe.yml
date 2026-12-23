@@ -1,0 +1,129 @@
+id: flat-sleeve-paper-ledger-gold-thb-during-f800fe
+title: Flat-sleeve paper ledger — gold_THB during regime-gated FLAT months (forward OOS)
+column: done
+updated: 2026-12-18 19:56
+tags:
+- trading-strategy-eval
+- flat-sleeve
+- gold
+- paper-ledger
+spec: 'Follow-up to OPS-2623 (merged: docs/reports/set-flat-regime-defensive-2026-12-18.md). Verdict: during the
+  102 FLAT months of the gated sector-mom12 ledger, a gold sleeve beats cash decisively — composite gated+gold_THB
+  +1010%/CAGR12.9%/Sharpe0.73/maxDD-26.6%/Calmar0.48 vs cash0 +358%/0.55/-44.1%/0.18. Caveat: edge regime-concentrated
+  post-2019 (flat-month gold ann ~5.3% pre-2019 vs ~18-24% post). SETHD/1DIV/USD-carry/MAI all rejected.
+
+
+  live/set_sector_paper.py on master already supports --flat-sleeve <name> (load_sleeve resolves price/TR series;
+  ''gold_thb'' = XAUUSD x USDTHB composite per the eval''s inputs; NaN months fall back to BoT policy cash).
+
+
+  TASK: add a forward-OOS flat-sleeve paper ledger run alongside the existing sector-mom12 / sector-mom12-ls legs
+  in the set-sector-paper job (ssot.jobs.yml ~line 6365 exec block on tony_dell): e.g. `.venv/bin/python live/set_sector_paper.py
+  --from 2026-12-14 --tag sector-mom12-flatgold-oos --regime6m --flat-sleeve gold_thb`. Check the eval''s exact
+  sleeve names first (research/set_flat_regime_defensive.py / set_sector_paper.py load_sleeve) — use the THB-terms
+  variant, not USD.
+
+
+  Then: re-run render-jobs.py to regenerate systemd/generated/tony_dell/set-sector-paper.{service,timer}, commit
+  manifests, and note that jobs-units-converge will install on next cycle (or run ansible-playbook ansible/playbooks/jobs-units-converge.yml
+  --limit tony-dell -e jobs_units_apply=true from a checkout that has the merge — repo-sync on tony-dell may lag;
+  verify live/set_sector_paper.py --flat-sleeve exists on tony-dell exec checkout before declaring done).
+
+
+  Verify: the ledger file appears under ~/set-eval/paper/ after the next set-sector-paper fire (daily ~07:32 ICT),
+  or trigger a manual run if safe. Comms: report ledger path + first marks.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797597579
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-194224-follow-up-to-ops-2623-merged-d
+  sweep:
+    stale_running: 2026-12-18 19:48
+  verified: true
+ref: OPS-0135
+comms:
+- at: 2026-12-18 19:39
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:39
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 19:39
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 19:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-18 19:41
+  from: con01
+  text: claimed
+- at: 2026-12-18 19:41
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 19:41
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:42
+  from: chaba
+  text: started devin-task-20261218-194224-follow-up-to-ops-2623-merged-d on con01 (dispatch executor=devin)
+- at: 2026-12-18 19:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): jobs-units-converge.yml (landed same day) auto-installs committed systemd/genera;
+    Composite evals should fall back to cash on missing sleeve marks (coverage-fair); render-jobs.py --install is
+    LOCAL-ONLY (writes ~/.config/systemd/user of the hos; ssot.jobs.yml exec changes do NOT reach live units by
+    repo-sync alone — units em; A merged fix is not a live fix: kanban-commit''s board-api self-restart is gated
+    ; Card comms `verified: true` + `auto-merged <sha>` on the acti'
+- at: 2026-12-18 19:43
+  from: devin
+  text: 'dispatch started: adding --flat-sleeve gold_thb OOS leg to set-sector-paper job in ssot.jobs.yml, then
+    render-jobs + commit manifests'
+- at: 2026-12-18 19:47
+  from: devin
+  text: 'DONE (pending merge): set-sector-paper job now has 5th leg — set_sector_paper.py --from 2026-12-14 --tag
+    sector-mom12-flatgold-oos --regime6m --flat-sleeve gold_thb (THB-terms variant per eval). ssot.jobs.yml + regenerated
+    systemd/generated/tony_dell/set-sector-paper.{service,timer} committed on dispatch branch (6022ec7a3db, 487bfbe30b0,
+    e57298e34e2); render-jobs --check OK. Verified on tony-dell exec checkout: --flat-sleeve present, exact cmd
+    rc=0 (no rows — expected until first post-pilot mont'
+- at: 2026-12-18 19:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-194224-follow-up-to-ops-2623-merged-d no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 19:49
+  from: chaba
+  text: 'merge-sweep: merged 1b5891af (dispatch/20261218-194224-follow-up-to-ops-2623-merged-d from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-194224-follow-up-to-ops-2623-merged-d.md)
+    — auto-closed'
+- at: 2026-12-18 19:49
+  from: local
+  text: 'pub milestone: card verified: flat-sleeve-paper-ledger-gold-thb-during-f800fe on idc03 — merged 1b5891af
+    (dispatch/20261218-194224-follow-up-to-ops-2623-merged-d from con01) -> origin/master — verified — auto- — merged
+    1b5891af (dispatch/20261218-194224-follow-up-to-ops-2623-merged-d from con01) -> origin/master — verified —
+    auto-closed [evt-10cd10fcec99a7b3]'
+- at: 2026-12-18 19:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-194224-follow-up-to-ops-2623-merged-d,
+    branch dispatch/20261218-194224-follow-up-to-ops-2623-merged-d on con01'
+- at: 2026-12-18 19:56
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 19:56
+  from: chaba
+  text: pushed dispatch/20261218-194224-follow-up-to-ops-2623-merged-d to origin
+- at: 2026-12-18 19:56
+  from: chaba
+  text: dispatch/20261218-194224-follow-up-to-ops-2623-merged-d already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-18 19:41
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 19:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-194224-follow-up-to-ops-2623-merged-d.md

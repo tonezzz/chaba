@@ -1,0 +1,171 @@
+id: wiki-rich-docs-standard-charts-media
+title: Wiki rich-docs standard — chart/media pipeline + panel adoption (make explorations visual)
+column: done
+updated: 2026-12-19 12:07
+brief: Upgrade wiki docs so complex explorations (spectral probes, equity curves, comparisons) render as charts/diagrams
+  inline instead of prose+tables. Panel standard exists (docs/kb/wiki-panel-ui-standard.md) but is under-adopted
+  and lacks an image-upload path.
+priority: medium
+tags:
+- wiki
+- docs
+- standard
+- media
+spec: 'Three tiers, ship incrementally. TIER 0 (docs only): adopt panel anatomy + <graph-mermaid> + {{#cargo_query
+  format=bar/chart/pie}} in Education:/Reports: templates — update wiki-god-pages.md template + lesson/education
+  template guidance so every new explainer/evidence page carries panels with source+verified-on footer. TIER 1 (small
+  build): chart pipeline — script render (CSV/JSON -> SVG/PNG via matplotlib or similar) -> upload to wiki File:
+  namespace. Upload path needed: board-api has no wiki file-upload door today; add /wiki/upload riding the same
+  MediaWiki session creds board-api already holds (api.php action=upload), readback-verify per OPS-2450; FTP-to-images/
+  hotlink is the fallback but leaves files unregistered. TIER 2: verify {{Panel}} template exists on wiki (doc calls
+  it new — confirm or create via /wiki/page), add optional diagram/chart slots to Education lesson template. Constraints:
+  board-api owns all wiki writes; private surface stays Education:/Reports:/Infrastructure: allowlist; no direct
+  MediaWiki creds in agents. DONE WHEN: one reference page (e.g. the spectral probe report or a God page) renders
+  with >=1 chart + >=1 diagram via the new standard, upload door verified end-to-end, template guidance updated
+  in docs/kb/.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797648489
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-114849-three-tiers-ship-incrementally
+  sweep:
+    stale_running: 2026-12-19 12:04
+  verified: true
+ref: MED-1740
+comms:
+- at: 2026-12-19 09:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 09:48
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.90 > 0.7)'
+- at: 2026-12-19 09:48
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:53
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 09:55
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.53 > 1.2)'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 11:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~248s left)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~156s left)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'con01 defers: staggered release window (~86s left)'
+- at: 2026-12-19 11:48
+  from: mn01
+  text: claimed
+- at: 2026-12-19 11:49
+  from: chaba
+  text: started devin-task-20261219-114849-three-tiers-ship-incrementally on mn01 (dispatch executor=devin)
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): board-api `/wiki/page` allowlists only `Education:`/`Reports:`/`Infrastructure:`;
+    `/wiki/page` writes need `from` but not login creds locally — the door holds wik; MediaWiki wikitext needs `[[Title|text]]`
+    links — markdown `[t](url)` does not r; POST /wiki/page (from:"devin") writes raw wikitext under Education:/Reports:/Inf;
+    When board-api is unresponsive, verify lesson writes via direct MediaWiki API (b; board-api /wiki/page accepts
+    Infrastructure:/Reports:/Educati'
+- at: 2026-12-19 11:50
+  from: devin
+  text: 'started: implementing /wiki/upload door + Panel template allowlist in board-api, chart-render script, then
+    live-verify on idc03 (Panel/PanelChart missing on wiki today; File: ns registered)'
+- at: 2026-12-19 12:01
+  from: devin
+  text: 'DONE all 3 tiers, live-verified on idc03: (1) /wiki/upload door code + routes + tests committed; (2) scripts/wiki-chart-render.py
+    CSV/JSON->SVG->upload; (3) Template:Panel+PanelChart created on wiki, Template:Education gained diagram/chart
+    slots, Reports:Spectral-Stability-Probe renders Panel+File:Chart SVG+{{#mermaid:}} (parse-verified). Needed
+    LocalSettings.php flips: wgEnableUploads=true + svg ext/sysop-only uploadsvg (backup on tony-dell). HTTP /wiki/upload
+    goes live after merge+board-api re'
+- at: 2026-12-19 12:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-114849-three-tiers-ship-incrementally no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 12:05
+  from: chaba
+  text: 'merge-sweep: merged 127bfe10 (dispatch/20261219-114849-three-tiers-ship-incrementally from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-114849-three-tiers-ship-incrementally.md)
+    — auto-closed'
+- at: 2026-12-19 12:05
+  from: local
+  text: 'pub milestone: card verified: wiki-rich-docs-standard-charts-media on idc03 — merged 127bfe10 (dispatch/20261219-114849-three-tiers-ship-incrementally
+    from mn01) -> origin/master — verified — auto-c — merged 127bfe10 (dispatch/20261219-114849-three-tiers-ship-incrementally
+    from mn01) -> origin/master — verified — auto-closed [evt-3714b6c8e7c99fa1]'
+- at: 2026-12-19 12:06
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-114849-three-tiers-ship-incrementally,
+    branch dispatch/20261219-114849-three-tiers-ship-incrementally on mn01'
+- at: 2026-12-19 12:07
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+claim:
+  since: 2026-12-19 11:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 12:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-114849-three-tiers-ship-incrementally.md

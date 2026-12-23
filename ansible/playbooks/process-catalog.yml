@@ -1,0 +1,191 @@
+---
+# process-catalog.yml — daily read-only fleet process census.
+#
+# Card process-catalog-fleet-process-census-via-c05e70 (Tony request
+# 2026-12-05). Sibling of home-catalog.yml — same
+# collector -> playbook -> reports/ pattern.
+#
+# Per host, scripts/ops/process-catalog.py emits JSON: every visible
+# process {pid,ppid,unit,user,etimes,etime,cpu_pct (real interval
+# sample),mem_pct,rss_mb,cgroup,comm,cmdline_hash,args_redacted} plus
+# listeners from `ss` and host-local anomalies (ORPHAN / NO-UNIT /
+# LONG-RUNNING / RESOURCE-OUTLIER). Raw cmdlines never leave the host —
+# only sha256 + redacted args.
+#
+# The play gathers per-host JSON to reports/process-catalog/raw/<host>.json
+# on the controller, then runs scripts/ops/process-catalog-report.py ONCE
+# (delegate_to:localhost): it classifies listeners against the
+# declared-port set extracted from repo SSOT (UNDECLARED-LISTENER),
+# computes per-host stats + deltas vs the previous latest.json, writes
+# latest.json + <host>-<date>.json + digest-<date>.md, appends
+# stats.jsonl, and (board_notify=true) upserts the ada-cms-pages report
+# `process-catalog` via board-api /report.
+#
+# Read-only audit: `--check --diff` still runs the collector but skips
+# the report writes, same contract as home-catalog.yml /
+# disk-headroom.yml. Unreachable hosts are recorded as
+# {unreachable: true}, not failed. become:false — the collector reads
+# /proc + `ss` as ansible_user; other users' cmdlines may be masked by
+# hidepid but pid/ppid/stat stay visible on the fleet's default config.
+#
+# Controller self-detect copied from home-catalog.yml: the playbook
+# matches the machine it runs on against the inventory and gives that
+# host ansible_connection=local — ssh-to-self over the tailnet IP has
+# no key path (OPS-0019). Override with -e self_host=<name>.
+#
+#   ansible-playbook playbooks/process-catalog.yml
+#   ansible-playbook playbooks/process-catalog.yml --check --diff
+#   ansible-playbook playbooks/process-catalog.yml --limit idc03
+#   ansible-playbook playbooks/process-catalog.yml -e board_notify=true
+#
+# Artifacts: reports/process-catalog/{latest.json,stats.jsonl,
+#            digest-<date>.md,<host>-<date>.json,raw/<host>.json}
+#
+# Layout: ONE play, like home-catalog — a dedicated `hosts: localhost`
+# play would be filtered out by --limit, so controller-side writes are
+# delegate_to:localhost + run_once tasks at the end.
+
+- name: Process catalog — read-only fleet process census
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    # Controller identity candidates: all local IPs + host names. Lookups
+    # run on the controller (not the target), need no facts, and survive
+    # missing commands on non-Linux controllers.
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    catalog_out: "{{ playbook_dir }}/../../reports/process-catalog"
+    catalog_script: "{{ playbook_dir }}/../../scripts/ops/process-catalog.py"
+    report_script: "{{ playbook_dir }}/../../scripts/ops/process-catalog-report.py"
+    repo_root: "{{ playbook_dir }}/../.."
+    sample_s: 0.4
+    run_date: "{{ now().strftime('%Y-%m-%d') }}"
+    board_notify: false
+
+  pre_tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+  tasks:
+    - name: Stage the collector on the remote (tmp only; cleaned by ansible)
+      ansible.builtin.copy:
+        src: "{{ catalog_script }}"
+        dest: "/tmp/process-catalog-{{ inventory_hostname }}.py"
+        mode: "0755"
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Run process-catalog collector (read-only; also runs under --check)
+      ansible.builtin.shell: |
+        python3 "/tmp/process-catalog-{{ inventory_hostname }}.py" --sample-s {{ sample_s }}
+      register: process_catalog_raw
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Parse collector output
+      ansible.builtin.set_fact:
+        process_catalog: >-
+          {{ (process_catalog_raw.stdout | default('') | from_json)
+             if (process_catalog_raw.stdout | default('') | length > 0)
+             else {'host': inventory_hostname, 'error':
+                   (process_catalog_raw.stderr | default('no output'))[:400]} }}
+      when: process_catalog_raw is defined
+      ignore_unreachable: true
+
+    # --- controller-side consolidation: runs once, delegated to localhost
+    # so --limit can't filter it out (same pattern as home-catalog) ---
+
+    - name: Ensure the report dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ catalog_out }}"
+        - "{{ catalog_out }}/raw"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write expected-host list for the report script
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/raw/_hosts.txt"
+        mode: "0644"
+        content: "{{ audited_hosts | join('\n') }}\n"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host raw collector JSON
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/raw/{{ item }}.json"
+        mode: "0644"
+        content: "{{ hostvars[item].process_catalog | default({'host': item, 'unreachable': true}) | to_nice_json }}"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      run_once: true
+
+    # No check_mode:no here — under --check this task is skipped entirely
+    # (shell has no check support), which is what we want: the collector
+    # still runs and per-host raw writes show as diffs, but consolidation
+    # (latest.json/digest/stats.jsonl/board post) only happens for real.
+    - name: Consolidate + classify + delta + stats.jsonl + digest
+      ansible.builtin.shell: |
+        python3 "{{ report_script }}" --dir "{{ catalog_out }}" --repo "{{ repo_root }}" {{ '--board' if board_notify | bool else '' }}
+      register: process_catalog_report
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Show report-script output
+      ansible.builtin.debug:
+        msg: "{{ '(consolidation skipped — check mode)' if process_catalog_report is skipped else process_catalog_report.stdout_lines }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Fail on report-script error
+      ansible.builtin.fail:
+        msg: "process-catalog-report.py failed: {{ process_catalog_report.stderr | default('') }}"
+      when:
+        - process_catalog_report is defined
+        - process_catalog_report.rc | default(0) != 0
+      delegate_to: localhost
+      run_once: true

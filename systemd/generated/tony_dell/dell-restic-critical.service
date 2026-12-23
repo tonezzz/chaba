@@ -5,4 +5,5 @@ Description=Dell Restic Critical (job:dell-restic-critical, rendered from ssot.j
 Type=oneshot
 TimeoutStartSec=7200
 ExecStart=%h/.local/bin/dell-restic-backup.sh critical
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dell-restic-critical --host tony_dell --unit %n
 EnvironmentFile=-%h/.config/secrets/restic-dell.env

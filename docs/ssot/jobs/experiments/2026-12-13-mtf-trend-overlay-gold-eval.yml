@@ -1,0 +1,50 @@
+title: MTF trend overlay for gold strategy — eval verdict (OPS-2214)
+subtitle: Dispatch re-check 2026-12-13 — implementation verified, no gated variant beats baseline; observe-only logging stays
+icon: chart
+
+report:
+  status: completed
+  completed_at: 2026-12-13
+  summary: |
+    Card mtf-trend-overlay-gold-strategy was already implemented and    deployed by the 2026-12-12 dispatch (7ad7ac21a4a mtf.py +    paper_trade.py flags, b67c800f08a --mtf-log); this dispatch was a    verification pass (card comms truncated the eval table, preserved    here).
+    Implementation: daily xau_thb_bg resampled W-FRI/ME/QE/YE; per-TF    state = mean of close-vs-SMA and momentum in {-1,0,+1} with    dead-band; weights {w:1, m:1.5, q:2, y:3} -> mtf_score -7.5..+7.5.    CORRECTNESS verified: HTF series ffilled to daily, shifted one    trading day; 0/612 Mondays mismatch (eval_mtf.py assertion).
+    In-sample eval 2015-06-01 -> 2026-10-31 (reproduced by eval_mtf.py,    matching ~/gold-eval/paper/summary_insample-*.json to the cent):
+      variant        trades  pnl_thb     win   final_mtm      baseline       16      47,767.66   0.800  -2,304.71      mtf-log        16      47,767.66   0.800  -2,304.71      mtf-gate 0     16      47,152.77   0.800  -2,304.71      mtf-gate -1.5  16      47,598.10   0.800  -2,304.71      mtf-gate +2    16      45,303.26   0.800  -2,304.71      mtf-sellmax 2   2      -8.05       0.000  43,348.80      mtf-sellmax 5   4      46,580.32   0.667  -2,304.71      buy-hold xau_thb_bg return: +228.57%
+    VERDICT: no gated variant beats baseline on realized P&L (buy gates    delay capitulation buys, the edge; sellmax-2 strangles exits;    sellmax-5 realizes less with a worse win rate on the same open    position). DECISION: OOS ledger untouched; deployed units keep    --mtf-log observe-only (verified 2026-12-12, tag oos-mtf-verify). No    winner -> no v2 spec -> nothing for Tony to veto. Revisit if the OOS    MTF columns show signal the gates aren't capturing.
+  verification: |
+    cd <repo root>
+    UV_CACHE_DIR=$PWD/.eval-tmp/uv-cache uv run --no-project \
+        --with pandas --with numpy \
+        python experiments/gold-thb-usd-causality/eval_mtf.py
+    # prints the 7-variant table, asserts mtf-log == baseline, and
+    # asserts 0 look-ahead mismatches on Mondays.
+    # Live side (tony-dell): tail ~/gold-eval/paper/ledger_oos.csv —
+    # mtf_* columns populate on each daily 06:48 run.
+
+  caveats: |
+    - GC=F volume overlay (vol5) was NOT part of these runs —
+      gc_f_daily_vol.csv is absent on tony-macbook, so vol filters were
+      no-ops (vol5 NaN). MTF verdict is unaffected (vol filters only
+      restrict the same entry/exit points); an MTF x vol combo remains
+      unevaluated if ever wanted.
+    - Implementation refinements vs spec text (flagged for Tony, same
+      class as the hysteresis/BG refinements already on the card):
+      quarter uses close-vs-6Q-SMA + 4Q momentum (not literal 2Q ret
+      sign), year uses close-vs-3Y-SMA + 3Y momentum (not literal 12m
+      ret) — canonical trend-filter practice; per-TF state is the mean
+      of the two signals rather than either alone.
+    - Non-trading-day period ends (e.g. month-end Saturday) add one
+      extra day of conservatism — the state only becomes visible the
+      second trading day after the label. Safe direction (stale, never
+      look-ahead).
+    - mtf-gate treats warmup NaN score as 0.0 — during the first ~11
+      months (yearly SMA warmup) a gate of 0 or -1.5 is permissive.
+      Moot while observe-only.
+    - 1h timeframe deferred per spec (GC=F 1h ~2y history only).
+
+  artifacts:
+    - experiments/gold-thb-usd-causality/live/mtf.py
+    - experiments/gold-thb-usd-causality/live/paper_trade.py (--mtf-log/--mtf-gate/--mtf-sell-max/--to)
+    - experiments/gold-thb-usd-causality/eval_mtf.py (reusable harness + look-ahead assertion)
+    - ~/gold-eval/paper/{ledger,summary,trades}_insample-*.json (tony-macbook, runtime)
+    - ~/gold-eval/paper/ledger_{oos,oos-vol}.csv (tony-dell, live observe-only MTF cols)

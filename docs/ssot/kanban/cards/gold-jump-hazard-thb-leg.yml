@@ -1,0 +1,262 @@
+id: gold-jump-hazard-thb-leg
+title: 'Gold jump-hazard THB leg — XAU/THB labels + baht-stress features (recon done: +20% events, era-dependent)'
+column: done
+updated: 2026-12-16 21:34
+brief: 'Tony''s YLG position is THB-settled — the USD-leg hazard score misses baht-driven jumps. Recon (devin session
+  2026-12-13): on 2003-12→2026 XAU/THB window, h5 up-jumps 660 vs USD-leg 551 (+20%); 253 THB-only up-jump days
+  vs 144 USD-only. Amplification is era-dependent: THB/USD jump ratio 1.86 in 2009-15, ~1.11 in 2003-08, 0.90 post-2016.
+  Extend jump_hazard.py with a THB-leg label set + baht features; test whether the credit-complex precursor transfers.'
+priority: medium
+tags:
+- gold
+- gold-lab
+- risk
+spec: In experiments/gold-thb-usd-causality/. Builds on merged --label{up,dn,abs2} machinery (OPS-2309). Research-only;
+  daily-job wiring is a separate later decision.
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service: Consumed
+    8.958s CPU time.'
+  runner: con01
+  task_id: 20261214-093841-in-experiments-gold-thb-usd-ca
+  sweep:
+    stale_running: 2026-12-14 10:16
+    merge_err: 2026-12-14 10:17
+  result: 'exit=0 .local/share/devin-dispatch/tasks/20261214-093841-in-experiments-gold-thb-usd-ca/transcript.json
+    | devin-task-20261214-093841-in-experiments-gold-thb-usd-ca.service: Consumed 1h 19min 36.862s CPU time, 1.8G
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-13 17:35
+  from: chaba
+  text: classified as devin (kw:feature conf 1.00)
+- at: 2026-12-13 17:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 17:36
+  from: devin
+  text: 'RECON DATA + SPEC DETAIL (devin session):
+
+
+    DATA (already staged on tony-dell):
+
+    - ~/gold-jump-spliced/data/usd_thb_x_full.csv — Yahoo THB=X close, 2003-12-01→2026-12-11, 5,975 rows (fetched
+    fresh; lab''s usd_thb.csv only reaches 2014-11 and is OHLC from a slightly different source — ~0.1% close diffs,
+    use THB=X consistently for the extended window)
+
+    - xau_usd_spliced.csv same dir (1991+, GC=F after 2000-08)
+
+    - xau_thb = xau_usd * usd_thb (THB per oz gold)
+
+
+    RECON RESULTS (5,084-day overlap window):
+
+    -'
+- at: 2026-12-13 17:36
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:36
+  from: con01
+  text: claimed
+- at: 2026-12-13 17:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): gold-jump-spliced/jump_hazard_dn.py scratch patch and the later ~/gold-jump-dail;
+    [gold-lab-jump-hazard] Wiki-update duty (Tony 2026-12-13): keep Education:Predic; [gold-jump-hazard-bakeoff]
+    LANE-D RECON (Tony asked, verified live 2026-12-13 — ; [gold-jump-hazard-bakeoff] primer injected 8 lesson(s):
+    [gold-lab-jump-hazard] W; [gold-jump-hazard-daily] primer injected 8 lesson(s): Dispatch worktrees on con0;
+    [lab-gold-thb-causality-v2-features] attempt 2 on tony-dell: '
+- at: 2026-12-13 17:42
+  from: devin
+  text: 'dispatch started on con01: staged recon data into worktree data/ (xau_usd_spliced 1991+, usd_thb_x_full
+    THB=X 2003-12+, cot/gld/news/fred caches from tony-dell exec checkout), venv built. Extending jump_hazard.py
+    with --leg thb next.'
+- at: 2026-12-13 18:16
+  from: con01
+  text: 'finished (failed): exit=1 vin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Failed with
+    result ''exit-code''. | devin-task-202 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-173652-in-experiments-gold-thb-usd-ca (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-13 18:46'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.44 > 0.7)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 18:49
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 18:50
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:51
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 18:51
+  from: chaba
+  text: started devin-task-20261213-185129-in-experiments-gold-thb-usd-ca on idc02 (dispatch)
+- at: 2026-12-13 18:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): gold-jump-spliced/jump_hazard_dn.py scratch patch and the later ~/gold-jump-dail;
+    [gold-jump-hazard-thb-leg] primer injected 8 lesson(s): gold-jump-spliced/jump_h; [gold-lab-jump-hazard] Wiki-update
+    duty (Tony 2026-12-13): keep Education:Predic; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified
+    live 2026-12-13 — ; [gold-jump-hazard-bakeoff] primer injected 8 lesson(s): [gold-lab-jump-hazard] W; ssot.jobs.yml
+    has manifest/generated drift on idc02/idc03/ton'
+- at: 2026-12-13 18:53
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185129-in-experiments-gold-thb-usd-ca.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:53
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185129-in-experiments-gold-thb-usd-ca (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:53
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 19:23'
+- at: 2026-12-13 21:29
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-173652-in-experiments-gold-thb-usd-ca ended 3h ago
+    still dirty — 2 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-173652-in-experiments-gold-thb-usd-ca
+    transcript if the work matters.'
+- at: 2026-12-14 09:37
+  from: tony
+  text: retry requested
+- at: 2026-12-14 09:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.66 > 0.7)'
+- at: 2026-12-14 09:38
+  from: con01
+  text: claimed
+- at: 2026-12-14 09:38
+  from: chaba
+  text: started devin-task-20261214-093841-in-experiments-gold-thb-usd-ca on con01 (dispatch)
+- at: 2026-12-14 09:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): gold-jump-spliced/jump_hazard_dn.py scratch patch and the later ~/gold-jump-dail;
+    [gold-jump-hazard-thb-leg] primer injected 8 lesson(s): gold-jump-spliced/jump_h; [gold-lab-jump-hazard] Wiki-update
+    duty (Tony 2026-12-13): keep Education:Predic; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified
+    live 2026-12-13 — ; [gold-jump-hazard-bakeoff] primer injected 8 lesson(s): [gold-lab-jump-hazard] W; [gold-jump-hazard-daily]
+    primer injected 8 lesson(s): Dispatc'
+- at: 2026-12-14 09:40
+  from: devin
+  text: 'attempt 3 (con01): prior attempt left uncommitted work in dispatch-wt-20261213-173652 — salvaging it: --leg{usd,thb}
+    implementation complete in jump_hazard.py, all data staged (xau_usd_spliced + usd_thb_x_full + caches), report
+    draft with base rates done, 3/36 thb-leg ckpts complete. Resuming runs here.'
+- at: 2026-12-14 09:49
+  from: devin
+  text: 'DATA ALERT (2026-12-14): usd_thb.csv had a Yahoo hole — every Friday 2026-08-28..10-23 missing (repaired
+    from FRED fixings, commit 4e27a9e3506, details in data/SEAM.md). If your thb_ret/rv20/rv60/mom5/KNN features
+    were built on the holey file, the Aug-Oct window has 9 absent days; the Thu->Mon returns spanning each gap are
+    ~4x normal magnitude, which specifically inflates realized-vol features. Re-run feature build after next repo-sync
+    pulls the repaired CSVs; if eval windows include Aug-Oct, sa'
+- at: 2026-12-14 10:07
+  from: devin
+  text: 'DONE — salvaged attempt-1 dirty worktree (impl+data were complete, uncommitted), ran full sweep on con01,
+    committed c0807bfa959+d7d51d909c5 on dispatch/20261214-093841-in-experiments-gold-thb-usd-ca. VERDICT: credit
+    precursor TRANSFERS to THB leg but no longer dominates — B_credit_fred|lr h5 up-jump: 2.67x lift, Brier 0.1114
+    vs 0.1152 base (beats climatology, era-stable 2.06/1.86/3.07); A_thb_local|lr stronger (2.90 lift, best Brier)
+    and takes both up primaries — 4 of top-8 coefs are baht featur'
+- at: 2026-12-14 10:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-093841-in-experiments-gold-thb-usd-ca no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 10:17
+  from: con01
+  text: 'finished (ok): exit=0 .local/share/devin-dispatch/tasks/20261214-093841-in-experiments-gold-thb-usd-ca/transcript.json
+    | devin-task-202'
+- at: 2026-12-14 10:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 10:17
+  from: chaba
+  text: pushed dispatch/20261214-093841-in-experiments-gold-thb-usd-ca to origin
+- at: 2026-12-14 10:17
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-14 10:17
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-14 10:17
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261214-093841-in-experiments-gold-thb-usd-ca failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-zn4b1h7e'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-14 10:18
+  from: chaba
+  text: 'merge-sweep: merged 0144e0ba (dispatch/20261214-093841-in-experiments-gold-thb-usd-ca from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-093841-in-experiments-gold-thb-usd-ca.md)
+    — auto-closed'
+- at: 2026-12-14 10:18
+  from: local
+  text: 'pub milestone: card verified: gold-jump-hazard-thb-leg on idc03 — merged 0144e0ba (dispatch/20261214-093841-in-experiments-gold-thb-usd-ca
+    from con01) -> origin/master — verified — auto- — merged 0144e0ba (dispatch/20261214-093841-in-experiments-gold-thb-usd-ca
+    from con01) -> origin/master — verified — auto-closed [evt-553ab531c81f97ba]'
+- at: 2026-12-14 10:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-093841-in-experiments-gold-thb-usd-ca,
+    branch dispatch/20261214-093841-in-experiments-gold-thb-usd-ca on con01'
+- at: 2026-12-14 11:06
+  from: devin
+  text: 'DAILY WIRING LANDED (2026-12-14, devin session): --leg thb --label {up,dn,abs2} added to gold-thb-usd-lab
+    06:30 chain (ssot.jobs.yml cd01a068 + rendered unit 5dc53f3, converge+daemon-reload verified on tony-dell).
+    Data staged in exec data/: xau_usd_spliced.csv (9,440d) + usd_thb_x_full.csv (5,975d, gitignored). First full
+    seed run in progress on tony-dell (nohup, log ~/gold-eval/jump-hazard-thb.log) — jump_hazard_thb_*.csv will
+    accumulate daily from tomorrow''s run alongside the USD leg. Also lan'
+- at: 2026-12-14 16:28
+  from: devin
+  text: '2026-12-14 extension (commit 5f2797c7b68 on master): THB leg now reaches 1991-06 via data/usd_thb_extended.csv
+    — FRED DEXTHUS 1991-06..2003-11 spliced to Yahoo THB=X (9,065 days vs 5,975, +52%). Captures the 1997 baht crisis:
+    USDTHB 24.5->32 in July, XAU/THB printed +20.9% on 1997-07-02 (largest THB-leg jump on record). Smoke run (A_thb_local+EVT,
+    up label): 8,117 scored days, up_h5 base rate 10.75% (872 events vs ~543), h5 lift ~3.1. evt_vol flagged the
+    1997 crash (score 1.0, streak 33d) where '
+- at: 2026-12-16 21:34
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261213-173652-in-experiments-gold-thb-usd-ca: dropped 2 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261213-173652-in-experiments-gold-thb-usd-ca
+    transcript if needed.'
+ref: OPS-2340
+claim:
+  since: 2026-12-14 09:38
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 10:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-093841-in-experiments-gold-thb-usd-ca.md

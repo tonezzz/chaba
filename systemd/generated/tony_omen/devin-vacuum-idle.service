@@ -1,0 +1,8 @@
+[Unit]
+Description=Devin sessions.db idle-window vacuum (patient waiter) (job:devin-vacuum-idle, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=28800
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job devin-vacuum-idle --host tony_omen --unit %n

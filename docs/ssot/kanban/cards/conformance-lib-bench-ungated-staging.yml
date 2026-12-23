@@ -1,0 +1,80 @@
+id: conformance-lib-bench-ungated-staging
+title: 'lib-bench.yml: staging tasks ungated — default run is not read-only; controller HOME leaked into remote
+  command'
+column: backlog
+updated: 2026-12-22 21:45
+tags:
+- conformance
+- ansible
+- debt
+spec: 'Found by SSOT-conformance sweep 2026-12-22 (verdict docs/reports/conformance/verdicts/ansible-playbooks-lib-bench-yml.json,
+  unit ansible/playbooks/lib-bench.yml).
+
+
+  1. Header claims ''Mutating steps ... are gated behind lib_bench_apply — default run is a read-only report'',
+  but ''ensure bench dirs exist'' and ''stage bench script + assets'' have no when: gate — a plain run creates ~/lib-bench
+  dirs and copies 5 files onto tony-dell/tony-macbook/tony-omen. Either add when: lib_bench_apply | bool to both
+  tasks or fix the header claim.
+
+
+  2. The venv-creation command runs on the REMOTE host but uses controller-side lookup(''env'',''HOME'') for ~/.local/bin/uv
+  and the venv path — works only because all targets are user tony at /home/tony. Use the remote home (ansible_env.HOME
+  or /home/{{ ansible_user }}). Same class of fix for hardcoded bench_home/bench_venv=/home/tony if desired.
+
+
+  3. Optional: pip install list in the venv task is unpinned while fixtures are pinned — consider a requirements
+  pin so bench scores don''t drift across venv rebuilds.
+
+
+  Done-when: default run performs zero remote writes (verified by --check or task inspection), and remote-side paths
+  resolve from remote facts.'
+ref: BEN-3079
+comms:
+- at: 2026-12-22 21:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, onto)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, header)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/idle shares default,
+    unpinned)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares optional)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares venv)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/idle
+    shares fact)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares asset, env, side)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares debt, user)'
+- at: 2026-12-22 21:45
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: spec verified against worktree ansible/playbooks/lib-bench.yml
+    during conformance sweep'
+spec_verified: '2026-12-22'

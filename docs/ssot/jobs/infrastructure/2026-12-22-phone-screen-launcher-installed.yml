@@ -1,0 +1,73 @@
+title: Phone Screen desktop launcher — INSTALLED on tony-dell and independently verified
+subtitle: >
+  2026-12-22 ~11:49-11:5x +07: dispatch
+  20261222-114504-remainder-of-phone-remote-scre on tony-omen
+  (spec-gap-of-spec-gap verification). Sibling dispatch
+  25691222-114440-tony-request-2026-12-22-add-an on tony-dell executed the
+  install after Tony approved option A; this dispatch verified the landed
+  state read-only from tony-omen. See
+  2026-12-22-phone-screen-launcher-prepare.yml for the governed-path design.
+icon: check
+card: phone-remote-screen-icon-tony-dell-spec-gap-spec-gap
+parent_card: phone-remote-screen-icon-tony-dell-spec-gap
+grandparent_card: phone-remote-screen-icon-tony-dell
+date: 2026-12-22
+dispatch: 20261222-114504-remainder-of-phone-remote-scre
+status: done
+owner: devin
+
+summary: |
+  Timeline: Tony answered the parent's install-decision request with "A"
+  (apt install scrcpy) at 11:43. Sibling dispatch
+  devin-task-25691222-114440 started on tony-dell at 11:44. `sudo apt`
+  needs an interactive password (no NOPASSWD for apt), so the sibling
+  installed the IDENTICAL packaged bits user-level instead:
+  `apt download scrcpy 3.3.4-1` + `dpkg-deb -x` into
+  `~/.local/opt/scrcpy/` (scrcpy.bin + scrcpy-server + a 704-byte `scrcpy`
+  shim that exports SCRCPY_SERVER_PATH — needed because the Debian
+  binary hardcodes /usr/share/scrcpy/scrcpy-server which requires root).
+  Fully reversible (`rm -rf ~/.local/opt/scrcpy`).
+
+  The governed ansible playbook then ran twice (ledger rc=2 then rc=0 —
+  first attempt raced the scrcpy extraction finishing, second passed the
+  adb+scrcpy assert and installed). Per in-flight-dispatch rules this
+  dispatch did NOT re-implement; it independently verified the result
+  over ssh from tony-omen.
+
+installed_state:
+  - path: /home/tony/.local/bin/phone-screen
+    mode: "0755"
+    owner: tony:tony
+    sha256_16: b029f90081db0fce
+    note: byte-identical to ansible/files/phone-screen-launcher/phone-screen
+  - path: "/home/tony/Desktop/Phone Screen.desktop"
+    mode: "0755"
+    owner: tony:tony
+    sha256_16: 9f9aadfb51c1f348
+    note: byte-identical to payload; gio metadata::trusted=true (no untrusted-launcher prompt)
+  - path: /home/tony/.local/opt/scrcpy/scrcpy
+    mode: "0755"
+    note: shim -> scrcpy.bin (scrcpy 3.3.4, `scrcpy --version` verified) + scrcpy-server (0644)
+
+verification:
+  - "stat: all paths/modes/owners exact (0755 tony:tony; server file 0644)"
+  - "sha256: installed wrapper+desktop match repo payloads exactly"
+  - "bash -n ~/.local/bin/phone-screen — clean (on host)"
+  - "desktop-file-validate ~/Desktop/'Phone Screen'.desktop — clean (on host)"
+  - "~/.local/opt/scrcpy/scrcpy --version -> 'scrcpy 3.3.4' — shim chain functional"
+  - "failure-path test ON HOST: `phone-screen` headless (ssh, no DISPLAY) -> stderr error + RC=1 in 0.063s, no hang (phone adb still down: 5555 refused, mDNS empty)"
+  - "gio info: metadata::trusted=true on the desktop file"
+  - "NOT verified: live scrcpy mirror — phone adb unreachable (adbd down; phone-watchdog on idc03 may self-heal). No consumer proof claimed, per spec."
+
+rollback: |
+  Remove only the three new paths:
+    rm ~/.local/bin/phone-screen "/home/tony/Desktop/Phone Screen.desktop"
+    rm -rf ~/.local/opt/scrcpy
+  Or governed: scripts/ansible-run.sh playbooks/phone-screen-launcher.yml
+  --limit tony-dell -e phone_screen_apply=true -e card_id=<card>
+  -e phone_screen_enabled=false  (removes wrapper+desktop; the
+  ~/.local/opt/scrcpy tree is removed manually — it is not playbook-managed)
+
+followups:
+  - "live screen proof waits on phone adb recovery (physical phone or phone-watchdog self-heal); then click 'Phone Screen' on the tony-dell desktop"
+  - "if Tony wants dpkg-managed scrcpy later: `sudo apt install scrcpy` on tony-dell then `rm -rf ~/.local/opt/scrcpy` (PATH resolution prefers /usr/bin/scrcpy automatically)"

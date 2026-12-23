@@ -1,0 +1,109 @@
+---
+# runner-lane.yml — manage runner-agent lane env drop-ins per host.
+#
+# Writes ~/.config/systemd/user/runner-agent.service.d/<name>.conf
+# drop-ins declared in host_vars/<host>.yml:
+#
+#   runner_lane_dropins:
+#     opencode-lane.conf:
+#       - OPENCODE_LANES=1
+#       - OPENCODE_BIN=%h/.opencode/bin/opencode
+#
+# Each list entry becomes one `Environment=` line — write the value in
+# systemd syntax (%h specifiers resolve at unit start). Files not named
+# in the dict are left untouched; removing a lane flag means deleting
+# the host_vars entry AND the stale drop-in by hand (or extending this
+# playbook with an absent-list).
+#
+# Scope: Linux systemd hosts only (`all:!disabled:!macos`) — launchd
+# runners would need the plist path runner-cap.yml uses; no macOS host
+# serves lane executors today.
+#
+# Preflight: when any declared drop-in sets OPENCODE_LANES=1 the play
+# asserts an opencode binary resolves (OPENCODE_BIN, then the same
+# fallback list runner-agent.opencode_bin() probes) so the flag can't
+# land on a binary-less host.
+#
+# Safety: the handler daemon-reloads AND restarts runner-agent.service —
+# required for Environment= changes to reach the running unit (same
+# caveat as runner-cap.yml). Restart is safe: claims are board-api-locked
+# and dispatches run as separate units; only the poll loop blips.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook playbooks/runner-lane.yml --check --diff --limit con01
+#   ansible-playbook playbooks/runner-lane.yml --limit con01
+
+- name: Manage runner-agent lane env drop-ins
+  hosts: all:!disabled:!macos
+  gather_facts: true
+  become: false
+  vars:
+    # NOTE: no play-level runner_lane_dropins default — play vars beat
+    # host_vars, so a {} here would clobber the per-host declaration.
+    # Consumers use `runner_lane_dropins | default({})` instead.
+    runner_lane_opencode_enabled: >-
+      {{ (runner_lane_dropins | default({})) | dict2items
+         | map(attribute='value') | flatten
+         | select('search', 'OPENCODE_LANES=1') | list | length > 0 }}
+
+  tasks:
+    - name: Preflight — opencode binary resolves (OPENCODE_LANES hosts)
+      ansible.builtin.shell: |
+        set -u
+        for c in "${OPENCODE_BIN:-}" "$HOME/.opencode/bin/opencode" \
+                 "$HOME/.local/bin/opencode" \
+                 "$HOME/.npm-global/bin/opencode"; do
+          if [ -n "$c" ] && [ -x "$c" ]; then echo "$c"; exit 0; fi
+        done
+        command -v opencode && exit 0
+        exit 1
+      args:
+        executable: /bin/bash
+      register: runner_lane_oc_bin
+      changed_when: false
+      failed_when: false
+      check_mode: false   # read-only probe — run it in --check too
+      when: runner_lane_opencode_enabled | bool
+
+    - name: Assert opencode binary found
+      ansible.builtin.assert:
+        that:
+          - runner_lane_oc_bin.rc == 0
+        fail_msg: >-
+          OPENCODE_LANES=1 declared but no opencode binary resolves on
+          {{ inventory_hostname }} — install opencode first
+          (~/.opencode/bin/opencode or PATH) before enabling the lane.
+      when: runner_lane_opencode_enabled | bool
+
+    - name: Ensure drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ ansible_user_dir }}/.config/systemd/user/runner-agent.service.d"
+        state: directory
+        mode: "0755"
+      when: (runner_lane_dropins | default({})) | length > 0
+
+    - name: Write lane drop-ins
+      ansible.builtin.copy:
+        dest: "{{ ansible_user_dir }}/.config/systemd/user/runner-agent.service.d/{{ item.key }}"
+        content: |
+          # Managed by chaba ansible/playbooks/runner-lane.yml — do not hand-edit.
+          [Service]
+          {% for kv in item.value %}Environment={{ kv }}
+          {% endfor %}
+        mode: "0644"
+      loop: "{{ (runner_lane_dropins | default({})) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      notify: reload systemd runner
+      when: (runner_lane_dropins | default({})) | length > 0
+
+  handlers:
+    # daemon_reload alone does NOT apply Environment= changes to a
+    # running unit — the agent keeps its start-time env until restarted
+    # (same caveat as runner-cap.yml).
+    - name: reload systemd runner
+      ansible.builtin.systemd:
+        name: runner-agent.service
+        daemon_reload: true
+        state: restarted
+        scope: user

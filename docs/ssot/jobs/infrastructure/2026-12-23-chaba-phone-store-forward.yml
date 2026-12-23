@@ -1,0 +1,75 @@
+id: 2026-12-23-chaba-phone-store-forward
+title: "chaba-phone — durable outbox: JSONL spool + ordered flush + idempotency (native app + Termux module)"
+card: chaba-phone-store-forward
+ref: OPS-3130
+date: 2026-12-23
+dispatch: 20261223-113948-feature-durable-outbox-in-chab
+host: con01 (dispatch), tony-omen (chaba-phone build), tony-dell (branch mirror)
+status: code-complete — compiled clean; on-device airplane-mode VERIFY blocked (phone tailnet-down)
+
+summary: |
+  Every board-bound POST the native agents emit now goes through a
+  durable on-device outbox instead of fire-and-forget HTTP. The spool is
+  a JSONL file (filesDir/outbox.jsonl) — append+fsync per enqueue,
+  atomic tmp+rename rewrites — so kill -9 / doze / tailnet loss delays
+  flushes but never loses items. Flush triggers: enqueue kick (1.5s
+  debounce), ConnectivityManager network-up callback, and exponential
+  backoff 30s->x2->30min. Battery <15% and not charging defers flush
+  (recheck 5min) — ties into the v0.2 battery-exemption work.
+
+  Kinds: job-heartbeat (coalesces per sink — only newest queued beat
+  kept), location-ping, phone-cmd-result (NEVER dropped by the cap),
+  board-event, telemetry-batch. Cap 200 evicts oldest in order
+  telemetry->heartbeat->board-event->location; results may exceed cap.
+
+  Idempotency verified server-side before wiring: POST /comment dedupes
+  on request_id (dup_comment -> {deduped:true}); POST /phone-heartbeat is
+  latest-record-wins (no dedupe needed); POST /job appended comms with
+  NO dedupe — so board-api.py gained an `idem` field: the comms entry
+  carries a `req` stamp (same convention as /comment) and a replayed
+  idem short-circuits before the WP write. Selftest coverage added.
+
+  Queue depth/by_kind/backoff/last_error surfaced in `phone-cmd status`
+  output via DeviceOps.statusJson -> outbox{} section.
+
+artifacts:
+  chaba-phone_repo: |
+    branch dispatch/20261223-store-forward @ 732b546 (pushed to
+    tony-omen ~/chaba-phone AND tony-dell ~/CascadeProjects/chaba-phone
+    remotes; NOT pushed to github origin, NOT merged to main).
+    NOTE: a sibling dispatch committed d73c91a (multi-path WS,
+    Personas.kt+VoiceSession.kt only) on top of this branch in the shared
+    ~/chaba-phone clone — no file overlap; branch now carries both.
+    assembleDebug BUILD SUCCESSFUL on tony-omen (needed JAVA_HOME=
+    ~/jdk-17.0.21.1+2 — system JDK 25.0.5.1 four-part version crashes
+    Gradle 8.9's Kotlin DSL parser; JDK17 tarball downloaded to ~).
+    Files: agent/Outbox.kt (new, ~480 lines), HeartbeatAgent.kt,
+    PhoneCmdAgent.kt (all 4 POST sites -> enqueue; direct post() removed),
+    ChabaService.kt (init/stop), DeviceOps.kt (statusJson outbox{}).
+  chaba_repo: |
+    scripts/board/board-api.py — do_job idem dedupe + selftest cases;
+    scripts/host/chaba-phone/nest_outbox.py — stdlib Termux spool module;
+    docs/kb/chaba-phone-nest-outbox.md — apply steps for nest-agent.py.
+
+verify_blocked: |
+  Spec VERIFY (airplane mode -> phone-cmd status+location -> airplane
+  off -> ordered flush; kill mid-queue -> nothing lost) requires the
+  phone, which has been tailnet-down since ~09:11 +07 (watchdog
+  ssh_fail_age >4000s at 11:58, tailnet_up=no, adb_endpoint=""). adb
+  wireless-debugging also unreachable (no endpoint cached). The
+  module-level equivalents were verified: Kotlin compiles into the APK
+  (dex artifacts present); nest_outbox.py exercised locally — ordered
+  flush, idem injection, 4xx rotate-no-jam, cap eviction, battery
+  defer, spool reload persistence all pass.
+
+spec_coverage_preview: |
+  - Queue entity: done-as-JSONL-spool (spec said "Room or DataStore" —
+    deviation deliberate: zero new deps, same fields {id,kind,path,
+    payload,created_at,attempts,last_error}, mirrors the Termux pattern
+    the spec itself calls ~30 lines).
+  - Flush triggers + backoff + cap + idem: done in code.
+  - Battery-aware defer: done in code.
+  - Queue depth in status: done in code.
+  - nest-agent.py port: module + doc done; NOT applied on-device
+    (phone unreachable) — partial.
+  - VERIFY airplane-mode: not-done — phone offline.

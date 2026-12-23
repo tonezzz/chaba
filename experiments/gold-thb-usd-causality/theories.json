@@ -1,0 +1,656 @@
+{
+ "version": 1,
+ "horizons": [
+  "12h",
+  "1d",
+  "3d",
+  "5d",
+  "10d",
+  "21d",
+  "63d"
+ ],
+ "theories": [
+  {
+   "theory_id": "gold-bias-ladder-trend",
+   "spec_version": "2026-12-14.1",
+   "status": "live",
+   "owner": "gold-lab",
+   "hypothesis": "r5_xau<=0 + USD/THB below hysteresis med20 (+SMA200 trend gate) -> XAU_THB_BG is relatively cheap, ACCUMULATE; r5>+3% + THB above -> DISTRIBUTE; otherwise HOLD. Live 30m overlay + daily step advisor share the same gates (eval_steps ladder_trend winner, KNB-2091/OPS-2055).\n",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_THB_BG"
+   ],
+   "decision_time": "live_30m_overlay_on_daily_close",
+   "producers": [
+    "gold_tg_report.py",
+    "tech_snapshot.py"
+   ],
+   "horizons": [
+    "12h",
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "success_metrics": {
+    "min_resolved": 30,
+    "direction_hit_vs_naive": "> 0",
+    "decision_value_vs_hold": "> 0 after costs"
+   },
+   "kill_criteria": [
+    "direction hit-rate below naive baseline after 60 resolved",
+    "decision value trails buy-hold by > 2% over 60 predictions"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-14"
+  },
+  {
+   "theory_id": "gold-paper-oos",
+   "spec_version": "2026-12-14.1",
+   "status": "live",
+   "owner": "gold-lab",
+   "hypothesis": "Daily-close paper ledger: BUY when r5_xau<=0 & thb_state=below & thb<=REGIME_HI; SELL_GOLD when r5>+3% & thb_state=above in neutral regime; CONVERT USD proceeds within 21d. 96.5% baht-weight units.\n",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_close",
+   "producers": [
+    "paper_trade.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-14"
+  },
+  {
+   "theory_id": "gold-paper-oos-vol",
+   "spec_version": "2026-12-14.1",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "hypothesis": "Same rules as gold-paper-oos plus GC=F volume filter (vol5<=1.0 to buy, vol5>=1.0 to sell) — avoid trading into thin volume regimes.\n",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_close",
+   "producers": [
+    "paper_trade.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-paper-oos",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-14"
+  },
+  {
+   "theory_id": "gold-paper-oos-sm2t15mh730",
+   "spec_version": "2026-12-14.1",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "hypothesis": "oos rules + mtf sell-cap 2.0, 15% trailing stop, 730d max-hold, next-open fills — ~96% of unbounded upside with a real exit floor (OPS-2214 v2, Tony-approved).\n",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_close_next_open_fill",
+   "producers": [
+    "paper_trade.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-paper-oos",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-14"
+  },
+  {
+   "theory_id": "gold-jump-hazard-regime",
+   "spec_version": "2026-12-15.1",
+   "status": "live",
+   "owner": "gold-lab",
+   "hypothesis": "Jump-hazard regime advisor (BEN-2588): ensx=max(evt,ext200-PIT-rank) is the positioning-aware detector. HOT_EXT (ensx_h5>=0.9 AND ext_h5>=0.9) -> DISTRIBUTE into +0.4/+0.8/+1.2% offer rungs; COLD (ensx_h5<0.5) -> ACCUMULATE into 0/-0.4/-0.8% bid rungs; else HOLD. Regime flag marks jump-risk windows for profit-taking urgency, NOT exit timing — jh_trade_eval showed flat exits lose to buy&hold; the benchmark tests whether rung-level suggestions earn their keep. Emitted daily by advisor_emit.py per leg (XAU_USD, XAU_THB_BG).",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "hold_flat",
+    "buy_hold_xau_thb",
+    "gold-bias-ladder-trend"
+   ],
+   "success_metrics": {
+    "min_resolved": 60,
+    "level_fill_edge_vs_naive": "> 0 after costs",
+    "decision_value_vs_hold": "> 0 after costs"
+   },
+   "kill_criteria": [
+    "rung fill-rate edge vs buy-hold negative after 60 resolved",
+    "regime actions no better than always-HOLD baseline"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15"
+  },
+  {
+   "theory_id": "gold-jump-hazard-regime-wide",
+   "spec_version": "2026-12-15.1",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "hypothesis": "V2-A (BEN-2588): same regime_action thresholds as gold-jump-hazard-regime but ~2.5x wider rungs — sell +1.0/+2.0/+3.0%, buy 0/-1.0/-2.0%. v1 backtest showed tight rungs fill then price continues past them (ladder bp -17..-99 everywhere); wider rungs fill less often but capture more per fill. Tests whether rung WIDTH is the failure, not the regime signal.",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "success_metrics": {
+    "min_resolved": 60,
+    "level_pnl_bp_vs_end": "> gold-jump-hazard-regime same cells"
+   },
+   "kill_criteria": [
+    "ladder bp still negative across horizons after 60 resolved"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15"
+  },
+  {
+   "theory_id": "gold-jump-hazard-regime-thb",
+   "spec_version": "2026-12-15.1",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "hypothesis": "V2-B (BEN-2588): THB leg only, v1 rung geometry. v1 backtest: THB dec_bp was least-bad (ACCUMULATE +20bp @21d vs USD -6bp) and Tony's exposure is THB gold; USD leg may be diluting the signal with FX-free dynamics that don't match the traded instrument.",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "success_metrics": {
+    "min_resolved": 60,
+    "level_pnl_bp_vs_end": "> gold-jump-hazard-regime THB cells"
+   },
+   "kill_criteria": [
+    "no improvement over the v1 THB leg after 60 resolved"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15"
+  },
+  {
+   "theory_id": "gold-jump-hazard-regime-flat",
+   "spec_version": "2026-12-15.1",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "hypothesis": "V2-C (BEN-2588): same regime_action thresholds, NO rung levels — direction-only scoring. Isolates whether the regime signal has directional value at all once ladder mechanics are stripped. If flat also fails, the regime flag is risk-information only (urgency/regime label), not a trade trigger — which is what jh_trade_eval already suggested.",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "success_metrics": {
+    "min_resolved": 60,
+    "decision_value_bp_net": "> 0 after costs"
+   },
+   "kill_criteria": [
+    "direction hit-rate at/below naive after 60 resolved"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15"
+  },
+  {
+   "theory_id": "set-buy-zone-ladder",
+   "spec_version": "2026-12-15.1",
+   "status": "live",
+   "owner": "gold-lab",
+   "hypothesis": "SET stock advisor (BEN-2588): names in the daily set_stock_screen BUY_ZONE get a mechanical buy ladder at -3/-6/-9% off screen EOD px (equal tranches). Tests whether screen buy-zone entries + dip ladders beat SET50 buy&hold after SET fees. Emitted daily per qualifying name by advisor_emit.py; asset SET:<T> resolves on data/set50_stocks/<T>.csv closes (OHLC available for fill checks). px=None/out-of-universe names are not emitted.",
+   "signal_type": "categorical_action",
+   "assets": [
+    "SET:*"
+   ],
+   "decision_time": "daily_after_set_screen",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.003,
+    "source": "set-fee-estimate-0.15pct-side-plus-slippage"
+   },
+   "baselines": [
+    "hold_flat",
+    "buy_hold_set50"
+   ],
+   "success_metrics": {
+    "min_resolved": 100,
+    "level_fill_edge_vs_naive": "> 0 after costs"
+   },
+   "kill_criteria": [
+    "buy-zone picks underperform SET50 buy&hold after 100 resolved",
+    "ladder fills cluster only in names that kept falling"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15"
+  },
+  {
+   "theory_id": "gold-jump-hazard-trail-overlay",
+   "spec_version": "2026-12-15.2",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "hypothesis": "Position state machine, not a directional forecast (BEN-2588): armed when score_ensx_h5>=0.9 AND score_ext_h5>=0.9; while armed a -3% trailing stop from the running peak is live; stop-out -> flat until re-entry. Two re-entry variants shadowed: trail3_hot re-enters on stop-peak reclaim (sweep USD +0.175 logret vs bh, but h2 flat); trail3_cool re-enters ONLY when the regime cools (most era-stable — positive in both sample halves). Backtest: jh_trail_sweep 175 cells/leg — USD 46% of cells beat bh (family edge real, era-decayed); THB production config loses under every re-entry (do not deploy on THB leg). Live shadow equity tracked daily by live/trail_overlay.py into ~/gold-eval/forecast/trail_shadow.jsonl; scored vs buy&hold cumulative delta.",
+   "signal_type": "position_overlay",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "trail_overlay.py",
+    "advisor_emit.py"
+   ],
+   "horizons": [],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "buy_hold_xau",
+    "trail3_hot"
+   ],
+   "success_metrics": {
+    "min_days": 120,
+    "delta_vs_bh": "> 0 net of costs on USD leg; THB leg informational only"
+   },
+   "kill_criteria": [
+    "live delta_vs_bh negative after 120 shadow days on USD leg",
+    "stop-out clusters coincide with V-recoveries (whipsaw regime)"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15"
+  },
+  {
+   "spec_version": "2026-12-15.2",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15",
+   "theory_id": "gold-jump-hazard-regime-bearveto",
+   "hypothesis": "V3-A (BEN-2588): gold-jump-hazard-regime with ACCUMULATE suppressed when bear_comp (PIT 5y rank of drawdown-from-high + downtrend + frac-below-SMA200, jh_bear_score.py) >= 0.9. Cold-grind analysis: bear>=0.8 ACCUMULATE days bleed in h2 (USD fwd21 -0.52%, THB >=0.9 fwd21 -0.49%); bear<0.5 is the accumulate sweet spot on both legs. Narrow veto — only deep-bear days.",
+   "success_metrics": {
+    "min_resolved": 60,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime same cells"
+   },
+   "kill_criteria": [
+    "no improvement vs ungated regime on accumulate cells after 60 resolved"
+   ]
+  },
+  {
+   "spec_version": "2026-12-15.2",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-15",
+   "theory_id": "gold-jump-hazard-regime-beargate",
+   "hypothesis": "V3-B (BEN-2588): gold-jump-hazard-regime with ACCUMULATE allowed ONLY when bear_comp < 0.5 — the measured sweet spot (USD fwd21 +0.96%/fwd63 +3.34%, THB +1.20%/+3.13% on accumulate days). Aggressive gate: ~80% of cold days become HOLD. Tests whether bear-conditioning is where the accumulate edge actually lives.",
+   "success_metrics": {
+    "min_resolved": 40,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime same cells",
+    "coverage": ">=30 accumulate predictions per leg per year"
+   },
+   "kill_criteria": [
+    "accumulate cells not better than ungated after 40 resolved",
+    "coverage too thin to score"
+   ]
+  },
+  {
+   "spec_version": "2026-12-18.1",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime",
+    "gold-jump-hazard-regime-bearveto",
+    "gold-jump-hazard-regime-beargate",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18",
+   "theory_id": "gold-jump-hazard-regime-extgate",
+   "hypothesis": "V4 (BEN-2588): gold-jump-hazard-regime with the COLD/ACCUMULATE gate moved from score_ensx_h5 to score_ext_h5 (same 0.5 threshold). evt saturation pins ensx=1.0 for months at a time, making the ensx cold gate unreachable in the current era — ACCUMULATE is dead code live. ext is the discriminating component (ext<0.5 on ~44% of history vs ensx<0.5 on ~19-25% pre-saturation). Tests whether 'accumulate whenever not extended' has edge, and revives the accumulate action class for live scoring.",
+   "success_metrics": {
+    "min_resolved": 40,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime same cells",
+    "coverage": ">=30 accumulate predictions per leg per year"
+   },
+   "kill_criteria": [
+    "accumulate cells not better than bearveto/beargate after 40 resolved",
+    "extgate accumulate ~= always-long baseline (no discrimination)"
+   ]
+  },
+  {
+   "spec_version": "2026-12-18.2",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime-extgate",
+    "gold-jump-hazard-regime-bearveto",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18",
+   "theory_id": "gold-jump-hazard-regime-extgate-bearveto",
+   "hypothesis": "V5 (BEN-2588): extgate (cold gate on score_ext_h5<0.5) + bearveto (ACCUMULATE suppressed when bear_comp>=0.9). Extgate backtest: THB +38.6bp @21d n=1331 but ungated — includes deep-bear days that bled under bearveto analysis (THB bear>=0.9 fwd21 -0.49%). Tests whether bear-conditioning adds edge on top of the ext gate; expect fewer but cleaner accumulate days than extgate alone.",
+   "success_metrics": {
+    "min_resolved": 40,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime-extgate same cells",
+    "coverage": ">=20 accumulate predictions per leg per year"
+   },
+   "kill_criteria": [
+    "no improvement vs extgate alone after 40 resolved",
+    "coverage too thin to score"
+   ]
+  },
+  {
+   "spec_version": "2026-12-18.3",
+   "status": "shadow",
+   "owner": "gold-lab",
+   "signal_type": "categorical_action",
+   "assets": [
+    "XAU_USD",
+    "XAU_THB_BG"
+   ],
+   "decision_time": "daily_after_lab_collect",
+   "producers": [
+    "advisor_emit.py"
+   ],
+   "horizons": [
+    "1d",
+    "3d",
+    "5d",
+    "10d",
+    "21d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.0012,
+    "source": "ylg-measured-spread"
+   },
+   "baselines": [
+    "gold-jump-hazard-regime-extgate",
+    "gold-jump-hazard-regime-extgate-bearveto",
+    "hold_flat",
+    "buy_hold_xau_thb"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18",
+   "theory_id": "gold-jump-hazard-regime-extgate-gdxgate",
+   "hypothesis": "V6 (BEN-2588, OPS-0121): extgate cold gate (score_ext_h5<0.5) + miner-leverage gate: ACCUMULATE suppressed when GDX/XAU ratio position vs own trailing-200d mean >= 0. Analysis on extgate accumulate days: rpos<0 (miners cheap vs gold = 'pure' bullion bid) fwd21 +60bp USD/+80bp THB n~1000; rpos>=0 (miners rich = equity-beta bid) fwd21 -110bp both legs n~200-300. Flow/momentum versions of the same ratio showed ~0 discrimination — the LEVEL (fossil record of completed rotation) carries the signal, not contemporaneous flows. Tests whether miner-leverage regime conditioning improves accumulate cells.",
+   "success_metrics": {
+    "min_resolved": 40,
+    "accumulate_cell_dec_bp": "> gold-jump-hazard-regime-extgate same cells",
+    "coverage": ">=20 accumulate predictions per leg per year"
+   },
+   "kill_criteria": [
+    "no improvement vs extgate alone after 40 resolved",
+    "gdxgate accumulate ~= extgate accumulate (gate never binds or binds randomly)"
+   ]
+  },
+  {
+   "theory_id": "dr80-buy-zone-ladder",
+   "spec_version": "2026-12-18.1",
+   "status": "live",
+   "owner": "gold-lab",
+   "hypothesis": "DR80 depositary-receipt screen (MED-0122): DR80 names in dr80_stock_screen BUY_ZONE (close>SMA200 & r5<=0) get the same mechanical -3/-6/-9% buy ladder as set-buy-zone-ladder. Tests whether the buy-zone signal transfers to US/global underlyings traded as THB DRs. Advisory-only: only NVDA80 is truly liquid; most names are signal-grade. Emitted by advisor_emit.emit_dr80; asset DR80:<T> resolves on data/set50_stocks/<T>.csv (same siamchart store). Universe ~18mo history for most names — survivorship/coverage caveats apply.",
+   "signal_type": "categorical_action",
+   "assets": [
+    "DR80:*"
+   ],
+   "decision_time": "daily_after_dr80_screen",
+   "producers": [
+    "advisor_emit.py",
+    "dr80_screen.py"
+   ],
+   "horizons": [
+    "5d",
+    "10d",
+    "21d",
+    "63d"
+   ],
+   "cost_model": {
+    "roundtrip_pct": 0.003,
+    "source": "set-fee-estimate-0.15pct-side-plus-slippage — DR80 issuer fees unverified, treat as floor"
+   },
+   "baselines": [
+    "hold_flat",
+    "buy_hold_set50"
+   ],
+   "success_metrics": {
+    "min_resolved": 60,
+    "level_fill_edge_vs_naive": "> 0 after costs"
+   },
+   "kill_criteria": [
+    "buy-zone picks underperform after 60 resolved (thin-history universe => smaller min_resolved)",
+    "signal driven by <5 names (NVDA80/SP500US80 concentration)"
+   ],
+   "pre_registered": true,
+   "created_at": "2026-12-18"
+  }
+ ],
+ "_comment": "Forecast-vs-reality theory registry (OPS-2434). JSON is the stdlib-canonical form chosen after verification because the gold runtime venv does not carry PyYAML. Append-only semantics: changing a parameter creates a new spec_version or theory_id."
+}

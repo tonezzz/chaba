@@ -1,0 +1,133 @@
+---
+title: "mddb-embed verify-bar recheck #3 — FAIL on all 3 axes; canary p95=10s, queue max=452, 12 watchdog restarts/24h"
+subtitle: >
+  2026-12-20 ~03:05+07: spec-gap dispatch
+  20261220-030027-remainder-of-mddb-embed-throug re-measured the parent
+  verify bar ("sustained /v1/add p95 < 5s over 24h, queue depth < 100,
+  zero wedge-watchdog restarts") against live idc03 mddb-cms :11027,
+  this time from the watchdog's own ~2min probe stream (649 canary
+  samples + 596 queue samples in the trailing 24h) plus the new
+  scripts/mddb/verify-add-bar.py one-command verifier. Verdict: FAIL —
+  worse than the 02:28 recheck (queue depth now exceeds 100 too, canary
+  ok-latency p95 itself is 7.8s). No state change: unblock request on
+  mddb-embed-throughput-idc03-spec-gap still open, MEM-2768 still
+  backlog, mddb-backup active (watchdog restart deferred).
+icon: gauge
+date: 2026-12-20
+card: mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap
+status: verify-failed-blocked-upstream
+
+verify_bar:
+  item: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+  measured_at: "2026-12-20 03:05 +07"
+  window: "trailing 24h (2026-12-19 ~03:05 -> 2026-12-20 03:05 +07)"
+  result: fail
+  method: >
+    scripts/mddb/verify-add-bar.py --host idc03 --since "24 hours ago"
+    (new this dispatch). Sources: journalctl --user
+    -u mddb-cms-wedge-watchdog.service (per-2min write-canary +
+    vector-stats queue samples), journalctl --user -u mddb-cms.service
+    (Started count + write-timeout warnings), watchdog state.json.
+    The canary POSTs a real /v1/add with the embed-queue wait included
+    (10s curl bound) — the p95 proxy; a FAIL probe is a censored
+    latency >=10s counted as 10.0s floor, so all-probe p95 >= 5s is a
+    definite fail.
+  axes:
+    p95_add_under_5s:
+      result: fail
+      evidence: >
+        650 canary probes in window: 371 ok / 279 FAIL (42.9% of probes
+        timed out at the 10s canary bound). All-probe p95 = 10.0s
+        (censored floor) vs 5s bar. Even among the 371 SUCCESSFUL
+        canaries, p50=1.4s p90=5.9s p95=7.8s p99=8.7s max=9.7s — the ok
+        tail alone violates the bar. 53 ok probes exceeded 5s. In
+        parallel, 19,265 "handler finished after the HTTP write
+        timeout" warnings for POST /v1/add in mddb-cms journal —
+        handlers at elapsed=43m-52m vs 120s writeTimeout at check
+        time (deepened from 21m at the 02:28 recheck).
+    queue_depth_under_100:
+      result: fail
+      evidence: >
+        596 queue-depth samples: p50=0 p95=246 max=452; 82 samples
+        (13.8%) >= 100. Now failing this axis too — at 02:28 it was
+        63/4000 (moot pass); the queue refilled while the writer stayed
+        wedged (embed enqueue is post-commit but pending jobs
+        accumulate). Live /v1/vector-stats at 03:01: depth=148/4000
+        dropped=0, index_ready=true, statsAgeSeconds=3858.
+    zero_watchdog_restarts:
+      result: fail
+      evidence: >
+        12 watchdog-issued "restart mddb-cms.service:" lines in the
+        watchdog journal over the window; 14 "Started mddb-cms.service"
+        events in the cms journal (last 01:49:30, up 1h11m at check).
+        state.json: restarts_today=6 (daily cap
+        MDDB_CMS_MAX_RESTARTS_PER_DAY=6 exhausted 00:02->01:49),
+        consecutive_failures=35, last_status=fail, last_fail_at=02:59,
+        last_ok_at=01:53 — write-canary failing continuously ~70min
+        post-restart. restart_deferred="backup-active": mddb-backup
+        .service activating since 02:30, so the watchdog correctly
+        cannot restart even if the cap allowed.
+
+live_state_at_check:
+  - "mddb-cms.service active(running) since 01:49:30 but write-wedged:
+    /health 200 in ~10ms (reads OK) while every /v1/add canary FAILs
+    at 10s — same split-brain signature as all prior episodes."
+  - "idc03 load 10.24/10.36/10.96 on 4 cores; mddbd 181% CPU,
+    tailscaled 33%, jev 26%. 15GB RAM ~9 used. Host saturation
+    unchanged — wedge driver remains bbolt single-writer starvation,
+    not embed backlog (embed path via gemini-ollama-proxy :11436
+    healthy per 2026-12-19 diagnosis)."
+  - "Longest canary ok streak in window: 112 probes (~224min) ending
+    2026-12-19 09:02 — no clean 24h window exists or has existed since
+    the incident began."
+  - "Fails by hour show continuous wedging since Dec 19 ~16:00 ICT:
+    27-30 fails/hour sustained through 02:00 Dec 20."
+
+blockers_unchanged:
+  - "Board request verify-bar-p95-5s-queue-100-zero-watchdo-b616cf on
+    mddb-embed-throughput-idc03-spec-gap still OPEN (raised 00:38 ICT)
+    — Tony has not picked an unblock path."
+  - "MEM-2768 mddb-fork-cms-write-path-backpressure still
+    column=backlog, updated 00:38 — bounded write admission
+    (503+Retry-After) decided but not built."
+  - "idc03 capacity decision (job-runs telemetry mass vs 4-core host)
+    still undecided."
+  - "mddb-backup.service activating since 02:30 — watchdog restart
+    deferral is correct gating, not a bug; but it also means even a
+    fresh restart budget would wait out the backup window (worst case
+    its 4h cap)."
+
+process_note: >
+  This is the third spec-gap generation for the same verify item
+  (mddb-embed-throughput-idc03 -> -spec-gap -> -spec-gap-spec-gap ->
+  this card). merge-sweep auto-cards '<cid>-spec-gap'[:60] on every
+  not-done outcome doc; the 60-char truncation makes the NEXT child's
+  id collide with this card's own id once cid reaches 60 chars, so the
+  chain self-terminates after at most one more remainder dispatch
+  (gen-4 id = 'mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap-
+  spe', whose own '-spec-gap' child truncates back to itself ->
+  'already exists' -> spec_cov_carded stamped). Net: one more
+  verify-only dispatch will fire, then the chain stalls in review
+  until the unblock path lands or Tony intervenes. Recommends: do not
+  keep re-dispatching this verify sooner than ~24h after MEM-2768 or
+  capacity relief is live — scripts/mddb/verify-add-bar.py makes the
+  eventual check one command.
+
+assessment: >
+  The verify bar cannot pass until (a) MEM-2768 fork backpressure is
+  built+deployed AND (b) idc03 capacity relief lands, then a full 24h
+  clean window elapses. Earliest meaningful re-check is ~24h after the
+  unblock path is live. This dispatch's durable deliverable is the
+  verifier: scripts/mddb/verify-add-bar.py reproduces this whole
+  measurement (canary p95, queue-depth sustained check, watchdog
+  restart count) in one command with exit 0/1/2 — use it for the
+  eventual pass verification and for any future wedge recheck.
+
+verification:
+  - "python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+    '24 hours ago' -> VERDICT: FAIL (all 3 axes); exit 1."
+  - "journalctl --user -u mddb-cms-wedge-watchdog.service --since '24
+    hours ago' on idc03: 650 add probes (371 ok / 279 fail), queue
+    max=452."
+  - "cat ~/.local/state/mddb-cms-wedge-watchdog/state.json: fail,
+    consec=35, restarts_today=6/6, restart_deferred=backup-active."

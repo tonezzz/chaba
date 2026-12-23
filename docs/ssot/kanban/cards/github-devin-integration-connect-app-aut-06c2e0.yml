@@ -1,0 +1,101 @@
+id: github-devin-integration-connect-app-aut-06c2e0
+title: 'github-devin-integration: connect app, auto-review, blueprint, branch-protection decision'
+column: backlog
+updated: 2026-12-22 11:51
+tags:
+- github
+- devin
+- devnest
+- report-request
+spec: 'Follow-ups from the 2026-12-19 GitHub/Devin assessment (focus-inbox 2026-12-19-084154-report-request.yml;
+  PR #377 adds devin_pr_template.md).
+
+
+  DONE-in-flight: devin_pr_template.md -> PR #377.
+
+
+  REMAINING:
+
+  1. Connect GitHub App: app.devin.ai Settings > Connections > GitHub, grant tonezzz/chaba (select-repositories
+  scope is enough). Enables /devin PR comments -> sessions, Devin auto-reply on session PRs, CI check visibility.
+
+  2. Link personal GitHub account (Settings > Connections > GitHub > Link) so session PRs author as Tony.
+
+  3. Devin Review auto-review rule for tonezzz/chaba scoped to Originated-by-Devin PRs (free in early release) —
+  second QC layer over agent diffs.
+
+  4. environment.yaml blueprint (declarative-repo-setup skill) so devin --cloud / devin_cloud_runner sessions start
+  with python3/node/ssot-validate ready.
+
+  5. DECISION: branch protection on master — Devin docs recommend required checks, but kanban-commit pushes card
+  updates directly ~every 15min. If wanted: ruleset requiring status checks (ssot, repo-lint) with bypass for the
+  served checkout deploy key — NOT PR-required.'
+action:
+  type: manual
+ref: DEV-1730
+comms:
+- at: 2026-12-19 08:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 08:45
+  from: tony
+  text: 'raised request items-1-3-need-your-github-devin-admin-l-cde649: Items 1-3 need your GitHub/Devin admin
+    login (app.devin.ai Settings > Connections > GitHub: connect tonezzz/chaba, link '
+- at: 2026-12-19 09:07
+  from: devin
+  text: 'Progress 2026-12-19: (a) devin_pr_template.md merged via PR #377 (squash 7b5c3c7) — Devin session PRs now
+    get card-link + producer/consumer evidence + deploy notes. (b) Devin Cloud environment blueprint written for
+    tonezzz/chaba (blueprint-version-ebb76756229a41ee97ef47fa030601b0) and snapshot build sbj-108c6460903949af8b8dfdb79f577d08
+    = SUCCESS — initializes pyyaml + npm install, knowledge entries cover ssot-validate, board-api write door, no-direct-master-push.
+    devin --cloud / devin_cloud_runn'
+- at: 2026-12-19 09:16
+  from: devin
+  text: 'Verification 2026-12-19 (Tony reports GitHub linked): org API /v3/organizations/.../integrations shows
+    github is_installed=true. End-to-end cloud session test PASSED: session could git ls-remote tonezzz/chaba and
+    gh pr list (repo covered by GitHub App). Caveat: session git identity still resolves to Devin AI <devin-ai-integration[bot]>
+    — personal account linking / "Open PRs as: User" either not done or not applied; PRs will author as the bot
+    until Settings > Preferences git-author mode + account'
+- at: 2026-12-19 09:20
+  from: tony
+  text: 'answered items-1-3-need-your-github-devin-admin-l-cde649: I will do items 1-3 in the Devin UI now'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-19 09:51
+  from: devin
+  text: 'Item 3 resolved without action: review-triggers API shows an existing account-scope rule — conditions originated_by=[devin],
+    start=pr_ready, cadence=every_push, effort=default, editable. This is the default new-account rule; it already
+    auto-reviews every Devin-originated PR on every push once ready for review. No setup needed; optionally tighten
+    with repo-scoped rule or review-context instructions later.'
+- at: 2026-12-22 08:45
+  from: devin
+  text: 'End-to-end verified 2026-12-22: Devin cloud sessions are opening PRs with the new devin_pr_template (Verification
+    evidence + Deploy notes sections visible on #389-#398), and Devin Review fired on merged PR #395 ("No Issues
+    Found" review at 14:29Z, merged 14:31Z by devin-ai-integration[bot]). Remaining cosmetic: PRs author as the
+    bot, not Tony — needs Settings>Preferences git-author mode + account link.
+
+
+    DRAFT review-context instruction for Settings > Review > Context (Beta) — paste as-is or trim'
+- at: 2026-12-22 11:51
+  from: devin
+  text: 'Item 5 DONE 2026-12-22 (Tony chose option A): (1) PR #401 merged — new .github/workflows/ci-gate.yml runs
+    ssot-validate-all on EVERY PR+master push (all other workflows are path-filtered and cannot be required checks).
+    ci-gate verified green on its own PR. (2) Ruleset 30188987 "master-pr-ci-gate" ACTIVE on ~DEFAULT_BRANCH: requires
+    PR before merge + required check ci-gate. Bypass: DeployKey actor — NOTE the API stores it as a blanket deploy-key
+    bypass (actor_id null; repo rulesets cannot target '
+requests:
+- id: items-1-3-need-your-github-devin-admin-l-cde649
+  ask: 'Items 1-3 need your GitHub/Devin admin login (app.devin.ai Settings > Connections > GitHub: connect tonezzz/chaba,
+    link your account, enable Devin Review auto-review). Item 5 is your call. Items 1-3 are ~10 min of clicking;
+    I can verify each after you do them. How do you want to proceed?'
+  status: answered
+  at: 2026-12-19 08:45
+  from: tony
+  options:
+  - I will do items 1-3 in the Devin UI now
+  - Do them for me where API-accessible, card the rest
+  - Skip GitHub App; keep PR+merge-sweep flow as-is
+  - Also decide item 5 (branch protection) — see spec
+  suggested: I will do items 1-3 in the Devin UI now
+  answer: I will do items 1-3 in the Devin UI now
+awaiting_action: true

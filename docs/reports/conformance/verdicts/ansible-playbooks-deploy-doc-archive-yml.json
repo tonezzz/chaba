@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/deploy-doc-archive.yml",
+ "purpose": "Converge the doc-archive service on idc03: copy explicit service sources + user unit from stacks/idc01/doc-archive to ~/.local/share/doc-archive, ensure venv/requirements, daemon-reload+enable, gated restart on doc_archive_apply, verify by surface (/health + 401 on /v1/gmail/profile and /v1/drive/search).",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only-by-default with gated mutation exactly per the change procedure: copies converge directly, the only disruptive act (service restart) is gated on doc_archive_apply=true AND actual file/unit/venv change, and a debug task tells the operator the exact apply command when drift is pending",
+  "Verification is consumer-surface, not unit-state: /health plus 401-expected checks on /v1/gmail/profile and /v1/drive/search — a 404 correctly fails as 'stale code deployed', matching the DEV-0109/ADA-2590 regression the playbook was built to prevent",
+  "Canonical-source integrity: assert task stats every file in the explicit da_files/da_unit_files list on the controller before touching the host — no silent partial deploys; gmail_client.py is called out as mandatory",
+  "Scope is a single explicit host (hosts: idc02-style hard target idc03) satisfying target_policy; registered in scripts/ops/converge-check.py CONVERGES so daily --check drift detection covers it",
+  "Secrets stay out of ansible per procedure: prereqs (doc-archive.env, rclone.conf, ada-gmail-token.json) are only stat-ed/warned, never templated; env values are read on-host at runtime",
+  "Declared-state symmetry: doc-archive.service is expected_state:active on idc03 in ssot.audit.hosts.yml — the playbook converges toward the declared surface rather than inventing one"
+ ],
+ "drift_or_risk": [
+  "Not in playbook_registry — informational only (registry is curated, non-exhaustive)",
+  "pip install runs via command module with changed_when:false — a requirements change that pip cannot satisfy surfaces only at service restart/verify, not as a copy diff; acceptable because requirements.txt itself is copy-managed and pip output is not a reliable change signal (comment documents the reasoning)",
+  "Read bind/port via shell-sourcing the env file is pragmatic; a malformed env line degrades to defaults silently (failed_when:false + default fallback) — verify task would still catch a wrong port via /health"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (213 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7, temp inventory — vault password absent on this host); yaml.safe_load OK; verified all 5 da_files + doc-archive.service exist under stacks/idc01/doc-archive/; doc-archive.service declared in ssot.audit.hosts.yml idc03 expected_state:active; converge-check CONVERGES registration confirmed at scripts/ops/converge-check.py:177",
+ "at": "2026-12-18T21:55:00+07:00",
+ "actor": "devin"
+}

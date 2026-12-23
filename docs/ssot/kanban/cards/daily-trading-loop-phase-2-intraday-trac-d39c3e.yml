@@ -1,0 +1,141 @@
+id: daily-trading-loop-phase-2-intraday-trac-d39c3e
+title: Daily trading loop Phase 2 — intraday tracking vs plan (~12:45/16:00 ICT)
+column: done
+updated: 2026-12-18 20:39
+tags:
+- trading-strategy-eval
+- daily-loop
+- intraday
+- phase-2
+spec: 'Continuation of OPS-2640 Phase 1 (merged: daily_loop.py brief+reconcile, trading-daily-brief.timer 08:45
+  + trading-daily-reconcile.timer 17:30 on tony-dell, journal kinds plan/reconcile, marks.jsonl trading-daily-marks/v1,
+  loop_state.json). Outcome doc: dispatch-outcome-20261216-091348-tony-directive-2026-12-16-chat.md.
+
+
+  Phase 2 spec (from OPS-2640): intraday tracking ~12:45 and ~16:00 ICT — mark open plan positions vs plan (fill
+  quality vs assumed price, unrealized P&L, invalidation hits) using set_intraday 1h archive (filenames <sym>_bk_<interval>.csv,
+  sym lowercased, ^SET.BK->set_bk). Publish ONLY on material deviation — noise policy: progress throttled, never
+  heartbeat-to-telegram; quiet checks stay in journal/marks only. ChabaGold TG via tg_send.send_gold_bot on material
+  deviations only (Tony directive: ChabaGold is the continuous review surface).
+
+
+  Extend experiments/trading-strategy-eval/daily_loop.py with a ''track'' mode + new timer(s) in ssot.jobs.yml rendered
+  on tony-dell. Respect field ownership (loop_state.json is daily_loop-owned; state.json is shadow-alerts-owned
+  — do not write it). Idempotent /publish keys.
+
+
+  Deliverable: timers active on tony-dell + one live tracking cycle evidenced in journal/marks + comms.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797598468
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-200835-continuation-of-ops-2640-phase
+  sweep:
+    stale_running: 2026-12-18 20:33
+  verified: true
+ref: OPS-2645
+comms:
+- at: 2026-12-16 10:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:54
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 19:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 20:01
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-18 20:07
+  from: con01
+  text: claimed
+- at: 2026-12-18 20:08
+  from: chaba
+  text: started devin-task-20261218-200835-continuation-of-ops-2640-phase on con01 (dispatch executor=devin)
+- at: 2026-12-18 20:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): [daily-trading-loop-pre-open-opportunitie-726e7d] Phase 1 landed + live-verified;
+    set_intraday filenames are `<sym>_bk_<interval>.csv` with sym lowercased (^SET.B; [daily-trading-loop-pre-open-opportunitie-726e7d]
+    SCOPE DECISION (Tony 2026-12-1; Two jobs sharing one wiki page need separate dedupe hashes — keep loop_state.jso;
+    tony-dell timers run the exec checkout — dispatch worktrees on con01 can only ve; Dispatch worktrees on con01
+    have no SET lab data (gitignored '
+- at: 2026-12-18 20:14
+  from: devin
+  text: 'dispatch started on con01 — Phase 2 intraday track: reading daily_loop.py/shadow_alerts.py, designing track
+    mode (live 1h-bar fetch + archive merge, material-deviation gated TG/publish). Will render 2 timers (12:45/16:00
+    ICT) + live-verify on tony-dell.'
+- at: 2026-12-18 20:28
+  from: devin
+  text: 'Phase 2 code done + synthetic-verified: track mode marks open positions + plan-bridges vs live 1h bars
+    (unrealized>=5% / day-move>=4% / fill-vs-assumed>=2% / invalidation), material-sig throttle for ChabaGold+/publish,
+    journal+marks dedupe verified. ssot.jobs.yml + rendered units committed. Installing timers on tony-dell + running
+    one live track cycle next.'
+- at: 2026-12-18 20:32
+  from: devin
+  text: 'DONE — Phase 2 intraday track landed on branch dispatch/20261218-200835 (2 commits, not pushed). daily_loop.py
+    track mode: marks open positions+plan-bridges vs live 1h bars (self-fetch top-up via collect_set_intraday),
+    deviations at |unreal|>=5%/|day|>=4%/|fill-vs-assumed|>=2%/invalidation, material-sig episode throttle for ChabaGold+/publish
+    (quiet stays journal+marks+wiki). ssot.jobs.yml + rendered units committed; timers ACTIVE on tony-dell (midday
+    next 12:49 ICT, close next 16:04 ICT) with p'
+- at: 2026-12-18 20:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-200835-continuation-of-ops-2640-phase no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'merge-sweep: merged 2bbd7ca6 (dispatch/20261218-200835-continuation-of-ops-2640-phase from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-200835-continuation-of-ops-2640-phase.md)
+    — auto-closed'
+- at: 2026-12-18 20:34
+  from: local
+  text: 'pub milestone: card verified: daily-trading-loop-phase-2-intraday-trac-d39c3e on idc03 — merged 2bbd7ca6
+    (dispatch/20261218-200835-continuation-of-ops-2640-phase from con01) -> origin/master — verified — auto- — merged
+    2bbd7ca6 (dispatch/20261218-200835-continuation-of-ops-2640-phase from con01) -> origin/master — verified —
+    auto-closed [evt-7b191bb426d8f5ea]'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-200835-continuation-of-ops-2640-phase,
+    branch dispatch/20261218-200835-continuation-of-ops-2640-phase on con01'
+- at: 2026-12-18 20:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:39
+  from: chaba
+  text: pushed dispatch/20261218-200835-continuation-of-ops-2640-phase to origin
+- at: 2026-12-18 20:39
+  from: chaba
+  text: dispatch/20261218-200835-continuation-of-ops-2640-phase already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-18 20:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 20:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-200835-continuation-of-ops-2640-phase.md

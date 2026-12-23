@@ -1,0 +1,61 @@
+id: timer-alert-tony-dell-set50-factsheet-collect
+title: Timer set50-factsheet-collect on tony-dell failing
+column: backlog
+updated: 2026-12-22 13:55
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-13 18:34) of `set50-factsheet-collect.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u set50-factsheet-collect.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-2347
+comms:
+- at: 2026-12-13 18:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 18:57
+  from: devin
+  text: '[still suspicious] Last run (12-13 18:34) of `set50-factsheet-collect.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u set50-factsheet-collect.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-14 01:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-14 20:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-14 18:40 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-14 20:38
+  from: tony
+  text: closed by tony
+- at: 2026-12-19 19:51
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-19 19:51
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-19 19:33) of `set50-factsheet-collect.service` on `tony-dell`
+    result=timeout — investigate journal: `journalctl --user -u set50-factsheet-collect.service` on the host. See
+    CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: '[still suspicious] Last run (12-19 19:33) of `set50-factsheet-collect.service` on `tony-dell` result=timeout
+    — investigate journal: `journalctl --user -u set50-factsheet-collect.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-dell-set50-factsheet-collect (backlog, OPS-2347) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-dell-set50-factsheet-collect (backlog, OPS-2347) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+spec: Investigate the failure of the `set50-factsheet-collect.service` timer on the host `tony-dell` by inspecting
+  the systemd user journal logs. The target host is `tony-dell` and the matching repository for fleet operations,
+  host services, and systemd timers is `chaba`. Constraints include relying strictly on existing host access and
+  journal tools without introducing unverified assumptions. The verifiable done-condition is a documented diagnosis
+  of the root cause of the `exit-code` failure from `journalctl --user -u set50-factsheet-collect.service` on `tony-dell`
+  recorded in the card or CMS timeline.
+action:
+  status: done

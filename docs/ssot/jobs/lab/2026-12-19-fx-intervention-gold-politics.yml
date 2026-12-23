@@ -1,0 +1,48 @@
+title: 'Lab: FX-intervention episodes + CB gold-buying regime — BOT data negative, WGC API open, both classes verdict'
+subtitle: >-
+  Card lab-fx-intervention-gold-politics (OPS-2721, Tony-approved
+  chat 2026-12-19). Harvest+study of two coverage-matrix classes tied
+  to the live 51BG book's USDTHB and XAU legs.
+icon: flask
+
+decision:
+  summary: >
+    LEG A fx_intervention: BOT publishes NO intervention dates or
+    amounts (bot.or.th net-FX page = one 2026-H1 aggregate; apigw
+    dead per OPS-2670; IMF WPFXI key-gated). Harvest =
+    DXY-residual detector (|resid|>=1% clustered) + 6 press-confirmed
+    windows -> 40 episodes 2015-2026 in event-store. Pipeline:
+    USDTHB m1p21 mean -0.66% p=0.047 era-stable = mechanical PROMOTE
+    but it is detection-selection mean reversion on price_signature
+    rows; stated_confirmed subset n=5 shows +0.20% (underpowered).
+    SET index NULL all windows. Verdict MONITOR — do not trade the
+    proxy signal.
+  verdict: >
+    LEG B gold_politics: regime study (not event CAR). KEY FIND:
+    gold.org xlsx downloads are auth-gated BUT the goldhub
+    central-bank dashboard backing API fsapi.gold.org is OPEN —
+    GET /api/cbd/v11/charts/getPage?page=date_range&periodicity=
+    QTD_FULL returns quarterly official gold tonnes, 123 countries,
+    2000Q4-2025Q4. CB net demand = QoQ reserves diff (proxy misses
+    WGC's unreported-buying estimate: 411t vs published 1,136t in
+    2022 — regime labels conservative post-2022). XAUUSD n=100
+    quarters: high-demand tercile +1.0%/qtr & 14.8% vol vs low
+    +3.7% & 18.2% — INVERTED vs bullish hypothesis; permutation
+    p=0.125 all / 0.42 sign; pre-2022 p=0.033 era-unstable.
+    XAU-THB same shape. Verdict NULL — CB buying is a defensive/
+    contrarian regime marker, not a tailwind. Report:
+    docs/reports/fx-intervention-gold-politics-2026-12-19.md.
+  data_notes: >
+    usd_thb.csv covers 2014-11+ only (extended 1991+ close-only not
+    scored). WGC reserves-diff proxy vs published demand diverges
+    post-2022 because WGC adds estimated unreported buying (~60-70%
+    of recent demand per GDT footnotes); verified published anchors
+    scraped from GDT central-banks pages archived in
+    data/wgc/gdt_pages/. fsapi.gold.org needs no auth — worth a
+    permanent collector if CB-gold regime stays relevant.
+  forward_path: >
+    gold_politics announcement-level event shard still unharvested
+    (regime verdict does not cover event CAR); WGC true-demand series
+    needs systematic GDT scraping or gold.org creds; BOT net-FX page
+    is the re-open trigger for fx_intervention. Taxonomy rows
+    updated; coverage regenerated.

@@ -1,0 +1,201 @@
+id: phone-watchdog-v34-termux-flash-regression-spec-gap-spec-gap
+title: 'phone-watchdog-v34-termux-flash-regression-spec-gap: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-20 22:06
+brief: 'Auto-carded by merge-sweep: dispatch 20261220-212607-remainder-of-phone-watchdog-v3 covered only part of
+  phone-watchdog-v34-termux-flash-regression-spec-gap''s spec — these items were declared not-done/partial in its
+  outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: "REMAINDER of phone-watchdog-v34-termux-flash-regression-spec-gap — spec_coverage gap declared by dispatch
+  20261220-212607-remainder-of-phone-watchdog-v3 (outcome doc dispatch-outcome-20261220-212607-remainder-of-phone-watchdog-v3.md).\nParent
+  card: docs/ssot/kanban/cards/phone-watchdog-v34-termux-flash-regression-spec-gap.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).\n\nUNCOVERED
+  SPEC ITEMS:\n- 2. If Tony says Honor exemption enabled, verify mExemptPkgList / adjust watchdog to probe mode\n\n---
+  parent spec (context) ---\nREMAINDER of phone-watchdog-v34-termux-flash-regression — spec_coverage gap declared
+  by dispatch 20261220-205043-regression-follow-up-to-phone- (outcome doc dispatch-outcome-20261220-205043-regression-follow-up-to-phone-.md).\nParent
+  card: docs/ssot/kanban/cards/phone-watchdog-v34-termux-flash-regression.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).\n\nUNCOVERED
+  SPEC ITEMS:\n- 2. If Tony says Honor exemption enabled, verify mExemptPkgList / adjust watchdog to probe mode\n\n---
+  parent spec (context) ---\nRegression follow-up to phone-watchdog v3.4 / PR #392.\n\nTony reported verbatim at
+  2026-12-20 20:35 +07: \"Termux issue is back\".\n\nCurrent facts from the parent session:\n- v3.4 was deployed
+  to idc03 at ~20:22 and a 9.5-minute sample ending 20:34 showed ssh ok 28/28, cgroup.freeze mostly [0,0], mFocusedApp
+  stayed ai.cognition.devin, no TermuxActivity escalation.\n- At 20:40+07 the phone's TCP services are externally
+  reachable from this tailnet session: 100.92.65.6:8022 and :8000 connect; phoneapp /status.json returns 200. That
+  makes sustained POKE_FG_FLAG TermuxActivity escalation less likely, but it must still be verified on idc03.\n-
+  Therefore the likely user-visible problem is the routine FileReceiverActivity poke itself flashing/switching into
+  a Termux-branded activity while Tony uses the phone. Prior probe evidence already warned: cold-frozen receiver
+  can hold focus ~5s, and screen-on+unlocked visual flash was unverified. The 25s consumer sampling missed transient
+  flashes.\n\nImmediate durable-fix path:\n- Tony has been asked to do the UI-only Honor exemption: Settings > Battery
+  > App launch > Termux > Manage manually, with Auto-launch + Secondary launch + Run in background all ON. SSOT
+  already says this is the durable fix; probes showed com.termux absent from powergenius mExemptPkgList.\n\nTask,
+  in order:\n1. Inspect live idc03 watchdog log/flags at/after 20:35 +07. Determine whether POKE_FG_FLAG activated,
+  whether ssh actually failed, exact focus/wakefulness/cgroup state, and whether the visible event matches FileReceiver
+  rather than TermuxActivity. Preserve evidence in the card.\n2. If Tony says the Honor App launch manual exemption
+  is now enabled, verify whether com.termux appears in powergenius mExemptPkgList or otherwise stops freezing with
+  pokes paused. If verified, adjust watchdog so routine receiver pokes stop/probe mode engages.\n3. Test two narrow
+  no-UI candidates that were not explicitly eliminated by prior probes:\n   a. explicit broadcast to non-exported
+  `com.termux/.app.TermuxOpenReceiver` with harmless file URI data such as `file:///nonexistent` (receiver should
+  return before UI); verify whether shell can deliver it and whether process start itself thaws cgroup.freeze.\n
+  \  b. provider/query or service-permission failure paths that may start the com.termux process before denial,
+  but only if read-only and non-disruptive; verify actual thaw, not just error text.\n   Do not change global PowerGenie
+  settings and do not use RunCommandService abuse; permission failures are evidence only.\n4. Based on evidence,
+  implement v3.5 in the existing PR #392 branch if a truly invisible poke exists, OR if none exists adjust policy
+  to avoid visible disruption while unlocked/in-use (for example pause receiver pokes during active unlocked use
+  except when ssh has already failed; make the tradeoff explicit in comments/docs). Do not regress to routine TermuxActivity
+  foregrounding.\n5. Deploy only after live verification. Keep rollback to ~/.local/bin/phone-watchdog.sh.bak-v32-20261220-202226
+  documented.\n\nCoordination constraints:\n- Do not edit kanban YAML directly; use board-api.\n- Do not merge PR
+  #392.\n- Avoid concurrent mutation with the still-closing phone-watchdog-v34-deploy-verify runner; if it is active,
+  first read its latest comms/log evidence.\n- Report exact commands and focus evidence. Consumer-visible behavior
+  matters; mFocusedApp sampling alone is insufficient if brief flashes are possible."
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797777614
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  attempts: 1
+  task_id: 20261220-215016-remainder-of-phone-watchdog-v3
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-215016-remainder-of-phone-watchdog-v3/transcript.json
+    | devin-task-20261220-215016-remainder-of-phone-watchdog-v3.service: Consumed 35.579s CPU time, 196.4M memory
+    peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-20 21:40
+  from: chaba
+  text: classified as devin (fallback conf 0.36)
+- at: 2026-12-20 21:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    flash, invisible, termux, truly, v34, verification)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap'' (review/done
+    shares 205043, flash, termux, v34)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares concurrent,
+    directly, edit, mutation, yaml)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, asked, problem,
+    sample)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, background,
+    honor)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: auto-carded from phone-watchdog-v34-termux-flash-regression-spec-gap's spec_coverage gap — dispatch 20261220-212607-remainder-of-phone-watchdog-v3
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261220-212607-remainder-of-phone-watchdog-v3.md)
+    carry the context
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.17 > 0.7)'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:40
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-20 21:49
+  from: con01
+  text: claimed
+- at: 2026-12-20 21:50
+  from: chaba
+  text: started devin-task-20261220-215016-remainder-of-phone-watchdog-v3 on con01 (dispatch)
+- at: 2026-12-20 21:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v34-termux-flash-regression] progress: root cause confirmed
+    live; [phone-watchdog-v34-deploy-verify] URGENT follow-up 2026-12-20 20:35 +07: Tony r; [phone-node-chaba] DEPLOY
+    STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #3; Concurrent dispatches can share the phone''s adb transport
+    (tony-omen probes card; [phone-watchdog-v33-live-verify-deploy] Follow-up while you are still live: stic; [phone-watchdog-v33-live-verify-deploy]
+    DONE — verdict NEGATI'
+- at: 2026-12-20 21:53
+  from: devin
+  text: 'progress: item-2 precondition re-verified live via idc03 adb ~21:51 +07 — com.termux STILL absent from
+    powergenius mExemptPkgList (byte-identical to 21:28 dump); both parent-card requests still open, no Tony answer.
+    Watchdog healthy v3.5 mode=guard ssh=ok. Shipped the follow-up as an apply-verified artifact instead of another
+    not-done loop: docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v36.patch (git apply clean on PR #392
+    v3.5 source, bash -n ok) + runbook reverified block; exempt_now'
+- at: 2026-12-20 21:53
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-20 by tony: spec refs re-verified live this dispatch (parent card +
+    job docs paths exist; exemption state checked via idc03 adb)'
+- at: 2026-12-20 21:53
+  from: devin
+  text: 'DONE — conditional item discharged honestly. Verified live ~21:51 +07 via idc03 adb: com.termux still absent
+    from powergenius mExemptPkgList; both parent requests still open (no Tony answer). No watchdog flip — forcing
+    probe mode while exemption is absent would re-freeze com.termux. Deliverables on dispatch branch b5f3ac38cdd:
+    docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v36.patch (apply-verified against PR #392 v3.5 source
+    — follow-up is now git apply+bash -n+deploy, zero re-derivati'
+- at: 2026-12-20 21:59
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-215016-remainder-of-phone-watchdog-v3/transcript.json
+    | devin-t'
+- at: 2026-12-20 21:59
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 21:59
+  from: chaba
+  text: pushed dispatch/20261220-215016-remainder-of-phone-watchdog-v3 to origin
+- at: 2026-12-20 21:59
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 21:59
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 21:59
+  from: chaba
+  text: auto-merged cc371f08 (dispatch/20261220-215016-remainder-of-phone-watchdog-v3) → origin/master
+- at: 2026-12-20 21:59
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-215016-remainder-of-phone-watchdog-v3,
+    branch dispatch/20261220-215016-remainder-of-phone-watchdog-v3'
+- at: 2026-12-20 22:06
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2884
+claim:
+  since: 2026-12-20 21:49
+spec_verified: '2026-12-20'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 22:06
+  note: verified — evidence checks green, closing itself

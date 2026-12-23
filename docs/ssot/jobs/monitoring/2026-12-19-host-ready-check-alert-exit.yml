@@ -1,0 +1,81 @@
+title: chaba-host-ready-check — exit-code is the finding signal, not a crash
+subtitle: card timer-alert-idc03-chaba-host-ready-check / SYS-0125 (2026-12-19)
+icon: timer
+
+decision:
+  summary: >
+    The 2026-11-15 06:02 +07 run of chaba-host-ready-check.service on
+    idc03 exited 1 because scripts/host-ready-check.py returns 1 whenever
+    any fleet capability probe fails — that IS the job's contract
+    ("Nonzero exit on any fail", ssot.jobs.yml note). The probe found
+    `tony-omen:venv=fail` (the `python3 -m venv /tmp/.r7-venv-check`
+    probe over ssh returned non-zero at that moment — transient; the
+    fail-set has since rotated through mn01:venv (11-29),
+    con01:python_ml timeout (12-06), idc02:ollama_bge_m3 (12-13,
+    still failing today — ollama :11434 refused on idc02).
+    Every Sunday scheduled run exits 1 while ANY capability is red, the
+    oneshot unit then sits in `failed` state for a week, and
+    timer-sentinel re-files a timer-alert card — this card itself is
+    the fifth dispatch on the same stale finding.
+  root_cause: >
+    Semantic mismatch, same class as OPS-0581 / OPS-2335: a
+    finding-reporter job without the expected_alert_exit contract.
+    Fix: declared `expected_alert_exit: true` on the job and taught
+    host-ready-check.py to print ALERT_EXIT_MARKERS lines
+    ("alert filed:" on fail-set change, "alert muted:" on unchanged
+    fail-set). A nonzero exit WITH a marker now verdicts as a completed
+    activation in job-health-sweep, the timer-timeline collector, and
+    timer-sentinel; a nonzero exit WITHOUT a marker (e.g. the board-api
+    /inbox post itself failing) still alerts as a real failure.
+  changes:
+    - id: manifest
+      detail: >
+        docs/ssot/infrastructure/ssot.jobs.yml — chaba-host-ready-check
+        gained `expected_alert_exit: true` + explanatory note. No unit
+        change; collector/sentinel read the manifest from the repo
+        checkout, so it propagates via chaba-repo-sync (~hourly).
+    - id: script
+      detail: >
+        scripts/host-ready-check.py — maybe_alert() now returns
+        filed|muted|clear|error; main() prints the matching marker.
+        Verified locally: idc03-only run rc=0 (clear); idc02 run with
+        seeded state rc=1 + "alert muted" (verdicted ok); unreachable
+        BOARD_API rc=1 + "inbox alert failed" and NO marker (still
+        flagged — correct).
+    - id: host-state
+      detail: >
+        `systemctl --user reset-failed chaba-host-ready-check.service`
+        on idc03 (2026-12-19 ~12:35 +07) — cleared the week-old stale
+        failed state so sentinel/board stop showing it failed until the
+        next Sunday run.
+  evidence:
+    - >-
+      timer-timeline ledger on tony-omen
+      (~/.local/share/chaba/timer-timeline/ledger.jsonl): last=11-15
+      06:02 result=exit-code exit=1 svc_active=failed held
+      11-14T23:06Z through 11-21T23:05Z until the 11-22 run; same
+      pattern repeated 11-29, 12-06, 12-13, 12-15, 12-19.
+    - >-
+      focus-inbox file
+      docs/ssot/focus-inbox/2026-11-15-060511-host-ready-check.yml
+      (since cleaned): 'R7 capability failures changed:
+      tony-omen:venv=fail'.
+    - >-
+      CMS timer-timeline-idc03 leaf (MDDB ada-cms-pages) still lists
+      the unit under "Currently failed services" as of 2026-12-19
+      11:58 ICT.
+    - >-
+      idc03 user journal for 2026-11-15 is vacuumed; journalctl only
+      retains ~recent runs. job-runs.jsonl on idc03 has only 4 entries
+      for this job (emit_run coverage starts 12-13) — the timeline
+      ledger on tony-omen is the durable history.
+  followups:
+    - >-
+      idc02 ollama_bge_m3 capability is still failing (ollama :11434
+      connection refused) — that is a REAL fleet finding the probe
+      exists to surface; tracked via focus-inbox, not this card.
+    - >-
+      If a capability fails every week unchanged, the inbox alert
+      fires once and the unit stays verdicted-ok — intended dedup, but
+      a persistent red capability now has no weekly re-surfacing.
+      Accept or add a periodic re-alert if that proves too quiet.

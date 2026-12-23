@@ -1,0 +1,74 @@
+job: news-feed-health
+title: News feed-health + source-diversity digest (weekly, card comms)
+date: 2026-12-14
+domain: monitoring
+card: news-feed-health-monitor
+ref: AUD-2403
+summary: >-
+  Weekly check that the news feeds actually return items — dead feeds
+  previously died silently. scripts/ada/news-feed-health.py counts
+  usable RSS items per feed in the trailing 7d for every feed in
+  scripts/ada/news-feeds.json plus every lab Google-News query in the
+  gold lab's news_sentiment.py ASSETS (require/drop filters reused by
+  import, so the counted set is what the pipelines actually consume).
+  Flags feeds below floor (default 3 usable/wk; per-feed min_weekly
+  override, 0 disables), fetch errors, and empty feeds (0 items
+  total). The gn-flood-* feeds carry "event_driven": true — zero
+  recent items is normal in dry season, so they skip the count floor
+  and flag on fetch-error/empty-feed/zero_flag_checks streaks instead.
+  Source-diversity stats per lab asset (xau/thb/set) come from
+  news_headlines_*.jsonl — n, distinct sources, top1/top3 share,
+  social share; an asset flags when top1 >= 50% or <= 2 distinct
+  sources at n >= 10 (relevance decay, not outage). Output is a
+  compact digest comment on the monitor card via board-api /comment —
+  deliberately NOT a new alert channel — plus the full report in the
+  journal. Zero-yield streaks persist in
+  ~/.local/state/news-feed-health/state.json. Job runs on tony_dell
+  (lab JSONL lives there), Sun 12:30, declared in ssot.jobs.yml +
+  systemd/generated/tony_dell/news-feed-health.{service,timer}.
+findings:
+  - >-
+    "Usable" = post-`require` count, matching what news-fetch.py /
+    market-news-update.py actually ingest — a feed can return 40
+    raw items and yield 3 usable (gn-fin-thb-en measured 43 raw / 17
+    usable on 2026-12-14). Floors apply to usable.
+  - >-
+    Google News RSS rate-limits bursts: fetching all ~20 gn-* feeds
+    back-to-back drew HTTP 429 in testing. The script throttles
+    news.google.com to 0.8s/req and retries 429/5xx/timeouts with
+    6s/20s backoff; lab fetch_feed calls get the same treatment.
+  - >-
+    gn-flood-* feeds return total=100 RSS items even with zero items
+    in the 7d window (Google serves the query's historical top
+    stories), so "empty feed" (total==0) is the dead-query signal,
+    not low recent yield — dry-season zeros must not flag.
+  - >-
+    JSONL diversity dedupes on (asset, norm_title) keeping the newest
+    `date` — the same article scored on consecutive days counts once.
+    `date` is the scoring date (host-local), `pub` the article time;
+    the window filter uses `date` (pool membership).
+  - >-
+    Baseline 2026-12-14: 31 feeds checked, 0 flagged; diversity
+    set n=31 src=23 top1=10%, thb n=32 src=22 top1=16%, xau n=46
+    src=30 top1=13% — no concentration. JSONL persistence began
+    2026-12-13 so windows are thin until ~2026-12-20.
+verification:
+  - >-
+    pytest tests/ada/test_news_feed_health.py — 10 tests (RSS/Atom
+    parse, window+require counts, event-floor exemption, flag rules,
+    zero-flag streaks, diversity stats, comment render).
+  - >-
+    Deliberately-broken test config (dead GN query, refused conn,
+    empty RSS, stale-only RSS) flagged all four within one run —
+    evidence posted on the card.
+  - >-
+    Live run posted the baseline digest to the card 2026-12-14 13:56.
+    Install pending merge: render-jobs.py --host tony_dell --ids
+    news-feed-health --install after repo-sync lands the script.
+notes:
+  - >-
+    A second dispatch (devin-task-20261214-134941 on tony-macbook)
+    implemented the same card concurrently with a different design
+    (WP meta.source_feed counts + JSONL per asset:lang); an add/add
+    conflict on scripts/ada/news-feed-health.py is expected at merge
+    — flagged on the card.

@@ -1,0 +1,79 @@
+title: "jevos idc03 authority prep — tailnet rebind + dual-run soak start"
+subtitle: "Phase 0-1 of the OPS-1825 jev relocation: idc03 jevos.service now binds 100.102.134.91:8017, verified parity with idc02, both instances serving (card jevos-authority-flip-idc03-prep)"
+icon: git-branch
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: jevos-authority-flip-idc03-prep
+parent_report: docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+
+dig_at: "2026-12-05T16:25+07"
+method: >-
+  ansible --check --diff then gated apply of the recreated
+  ansible/playbooks/jevos-service.yml on idc03, governed restart via
+  playbooks/unit-lifecycle.yml (card_id=jevos-authority-flip-idc03-prep),
+  then producer proof: tailnet /health curl from tony-dell, one real
+  /v1/systemone lane_state POST to BOTH instances, and a 5-case
+  lane-classify-probe.py run against each.
+
+pre_change_state:
+  unit_file: >-
+    /home/tony/.config/systemd/user/jevos.service on idc03 — header claimed
+    "Managed by chaba/ansible (jevos-service.yml)" but that playbook was
+    added in a 2026-11-26 dispatch (card ncm-code-blocks-detail-composer)
+    and NEVER landed on master: live-only drift, nothing would stomp a
+    hand edit, but also nothing codified it.
+  execstart_before: "/home/tony/jev-bench/jev/jev serve  (no --host -> 127.0.0.1 only)"
+  dropins: >-
+    systemd set-property drop-ins (50-MemoryHigh/Max/SwapMax) + managed
+    60-idc03-memory.conf from idc03-memory-guard.yml — none touch
+    ExecStart; memory caps unchanged (MemoryMax=1.6G).
+
+change:
+  playbook: ansible/playbooks/jevos-service.yml (RECREATED — was missing from master)
+  unit_file: ansible/files/idc03/user-units/jevos.service
+  converge_check: >-
+    registered in scripts/ops/converge-check.py CONVERGES as
+    ("playbooks/jevos-service.yml", "idc03", "jevos_service_apply") —
+    copy + daemon-reload + enable only, never restarts (idc02-jev-services
+    pattern).
+  execstart_after: "/home/tony/jev-bench/jev/jev serve --host 100.102.134.91 --port 8017 --threads 2"
+  flag_parity: "--port 8017 --threads 2 mirror idc02's jevos.service exactly"
+  runs:
+    - "ansible-run.sh playbooks/jevos-service.yml --limit idc03 --check --diff -> changed=1 (ExecStart line only), unreachable=0 failed=0"
+    - "ansible-run.sh playbooks/jevos-service.yml --limit idc03 -e jevos_service_apply=true -e card_id=jevos-authority-flip-idc03-prep -> changed=2 (copy + daemon-reload), ok=6"
+    - "ansible-run.sh playbooks/unit-lifecycle.yml --limit idc03 -e unit_name=jevos.service -e unit_scope=user -e unit_state=restarted -e unit_lifecycle_apply=true -e card_id=jevos-authority-flip-idc03-prep -> changed=1 (restart), verified active"
+
+verified_state:
+  producer:
+    health: "curl http://100.102.134.91:8017/health from tony-dell -> 200 {\"status\":\"ready\",\"model\":\"jevos-v5\",...} (was connection-refused before the rebind)"
+    journal: "jev: listening on http://100.102.134.91:8017 — ready in 14.3s, 2 threads, openvino cpu"
+    unit: "ExecStart argv now carries --host 100.102.134.91 --port 8017 --threads 2; ActiveState=active SubState=running NRestarts=0"
+  parity_probe:
+    payload: "one lane_state card through dispatch_repos.LANE_QUESTIONS/jevos_lane verbatim (model jev-latest)"
+    idc02_8017: "{choice: free_lane, confidence: 0.4331935643215075} — full probability vector identical"
+    idc03_8017: "{choice: free_lane, confidence: 0.4331935643215075} — byte-identical answers (same jevos-v5 model)"
+    corpus_probe_5: >-
+      lane-classify-probe.py --limit 5 against each: both n=5 errors=0
+      acc=0.0 mean_conf=0.3497 (first-5 corpus cases are low-conf
+      baselines — parity is the signal, not acc); idc03 p50 7.2s vs
+      idc02 p50 13.3s (idc02 still loaded/flapping).
+  consumer_impact: "none — JEVOS default still points at idc02:8017; nothing tailnet-reaches idc03:8017 yet"
+
+soak:
+  status: "dual-run soak STARTED 2026-12-05 ~16:20 +07 — both instances serving, idc02 remains authoritative"
+  next_gate: >-
+    jevos-consumer-flip-idc03 (separate card) after >=24h soak: flip
+    JEVOS_URL env drop-ins / dispatch_repos.py default, retarget
+    jev-lane-probe, then retire idc02 jevos after verification window.
+
+rollback: >-
+  ansible-run.sh playbooks/jevos-service.yml is converge-only; to revert
+  the bind: restore ExecStart 'jev serve' (git show the pre-change unit or
+  hand-edit), daemon-reload, unit-lifecycle restart — or run the archived
+  flow in reverse. Zero consumer impact either way since no consumer uses
+  idc03:8017 yet.
+
+side_findings:
+  - "ansible/playbooks/jevos-service.yml was claimed by the live unit header but absent from master — the 2026-11-26 dispatch that created it never merged the file. Recreated here; any older copy in a stale worktree should be discarded."
+  - "idc02 jevos NRestarts=3 flapping continues — reinforces the relocation; idc03 copy is healthier (NRestarts=0, faster p50)."

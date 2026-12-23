@@ -1,0 +1,8 @@
+[Unit]
+Description=Gold forecast ledger — resolve matured predictions + daily benchmark report (job:gold-forecast-eval, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast && .venv/bin/python live/advisor_emit.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_resolve.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/forecast_report.py >> %h/gold-eval/forecast/cron.log 2>&1; .venv/bin/python live/gld_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true; .venv/bin/python live/set_trail_probe.py >> %h/gold-eval/forecast/cron.log 2>&1 || true'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job gold-forecast-eval --host tony_dell --unit %n

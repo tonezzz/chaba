@@ -1,0 +1,160 @@
+id: daily-trading-loop-v2-shadow-book-for-ga-2518e8
+title: Daily trading loop v2 — shadow book for gated strategies, plan→paper positions, distance-to-trigger
+column: done
+updated: 2026-12-18 14:49
+tags:
+- trading-strategy-eval
+- daily-loop
+- v2
+- shadow-book
+spec: 'Follow-up to OPS-2640 Phase 1 (merged: daily_loop.py + trading-daily-brief.timer 08:45 + trading-daily-reconcile.timer
+  17:30 on tony-dell; journal kinds plan/reconcile/marks; verified live 2026-12-17/18 with ChabaGold posts msg_ids
+  27/29/30/32). Review of real journal output found three gaps:
+
+
+  1. EMPTY SCOREBOARD DURING FLAT — every active strategy is regime-gated off ~43% of months, so reconcile produces
+  zero scored evidence. FIX: shadow book — each day mark what each gated strategy WOULD hold (ungated ledger variant
+  / counterfactual positions from live/set_sector_paper.py machinery + set_paper_trade.py oos ledgers), append as
+  journal kind=shadow-position or extend plan detail; brief shows shadow NAV + hypothetical P&L so FLAT days become
+  measurement days.
+
+
+  2. PLANS NEVER BECOME POSITIONS — a ''buy'' plan has no tracked hypothetical entry, so execution realism is unmeasured.
+  FIX: plan→paper-position bridge — when a plan is non-flat, auto-open shadow positions at next-session open using
+  set_intraday 1h bars (<sym>_bk_1h.csv, ^SET.BK->set_bk) for realistic fills; reconcile marks them like real positions.
+  Respect cost model sf.COST conventions.
+
+
+  3. FLAT DAYS LOW-INFORMATION — FIX: distance-to-trigger metrics in every brief — SET needed % move for mom6 to
+  flip positive, days to next month-end rebalance, current gate value vs threshold, per-strategy ''what would un-gate
+  this''.
+
+
+  All changes in experiments/trading-strategy-eval/daily_loop.py (+shadow_alerts.py only if needed); field ownership
+  rules apply (loop_state.json daily_loop-owned, state.json shadow-alerts-owned); ChabaGold via tg_send.send_gold_bot
+  on material outputs only (noise policy); idempotent /publish keys; timers already exist — extend modes, no new
+  units unless needed.
+
+
+  Deliverable: updated timers firing with v2 outputs evidenced in journal + ChabaGold + comms; docs/reports/ note
+  if behavior changes are user-visible.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797576240
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-141317-follow-up-to-ops-2640-phase-1-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-141317-follow-up-to-ops-2640-phase-1-/transcript.json
+    | devin-task-20261218-141317-follow-up-to-ops-2640-phase-1-.service: Consumed 6min 50.445s CPU time, 727.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
+ref: OPS-0079
+comms:
+- at: 2026-12-18 13:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 13:44
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 13:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.49 > 0.7)'
+- at: 2026-12-18 13:44
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.04 > 1.5)'
+- at: 2026-12-18 13:44
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:44
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:45
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 13:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.16 > 0.75)'
+- at: 2026-12-18 13:49
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:57
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 14:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:12
+  from: con01
+  text: claimed
+- at: 2026-12-18 14:13
+  from: chaba
+  text: started devin-task-20261218-141317-follow-up-to-ops-2640-phase-1- on con01 (dispatch executor=devin)
+- at: 2026-12-18 14:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): The month-end rebalance quirk (`resample("ME").last()` yields calendar month-end;
+    Two jobs sharing one wiki page need separate dedupe hashes — keep loop_state.jso; The MAI dual-mom live rule
+    has NO entry-vs-SMA200 gate; an external re-implement; The correct output of a duplicate dispatch is itself
+    a demonstration of the stan; `wave1-scorecards.json` regen drops status=retire strategies — preserve a retire;
+    ansible-run.sh ledger is per-host — a gated apply from tony-m'
+- at: 2026-12-18 14:21
+  from: devin
+  text: 'dispatch started on con01 worktree. Design settled: shadow book = loop_state-tracked counterfactuals (sector-mom12
+    ungated top-tercile sector book marked daily via PIT members + set_pit_stocks/intraday marks; MAI buy&hold shadow),
+    plan→bridge fills at next-session 1h-bar open, distance-to-trigger metrics in brief. kind=shadow-position records
+    kept OUT of the position family so the real scoreboard stays clean; shadow_alerts wiki renderer gets a shadow
+    section. Implementing now.'
+- at: 2026-12-18 14:38
+  from: devin
+  text: 'DONE (dispatch branch, 2 commits, no push): daily_loop.py v2 — (1) shadow book: sector-mom12 ungated-regime6m
+    + mai buyhold counterfactuals journaled as kind=shadow-position snapshots every reconcile (outside position
+    family — real scoreboard untouched); (2) plan->paper bridge: non-flat plans register bridge_pending, reconcile
+    fills at next session first set_intraday 1h-bar open, marks/exits like real positions (MAI px<SMA200, 0.15%/side);
+    (3) distance-to-trigger in every brief (SET mom6/regime6'
+- at: 2026-12-18 14:47
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-141317-follow-up-to-ops-2640-phase-1-/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 14:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 14:47
+  from: chaba
+  text: pushed dispatch/20261218-141317-follow-up-to-ops-2640-phase-1- to origin
+- at: 2026-12-18 14:47
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-18 14:47
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 14:49
+  from: chaba
+  text: 'merge-sweep: merged f25d31dc (dispatch/20261218-141317-follow-up-to-ops-2640-phase-1- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-141317-follow-up-to-ops-2640-phase-1-.md)
+    — auto-closed'
+- at: 2026-12-18 14:49
+  from: local
+  text: 'pub milestone: card verified: daily-trading-loop-v2-shadow-book-for-ga-2518e8 on idc03 — merged f25d31dc
+    (dispatch/20261218-141317-follow-up-to-ops-2640-phase-1- from con01) -> origin/master — verified — auto- — merged
+    f25d31dc (dispatch/20261218-141317-follow-up-to-ops-2640-phase-1- from con01) -> origin/master — verified —
+    auto-closed [evt-4fcd5dc2404a1f06]'
+- at: 2026-12-18 14:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-141317-follow-up-to-ops-2640-phase-1-,
+    branch dispatch/20261218-141317-follow-up-to-ops-2640-phase-1- on con01'
+claim:
+  since: 2026-12-18 14:12
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 14:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-141317-follow-up-to-ops-2640-phase-1-.md

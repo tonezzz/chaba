@@ -1,0 +1,126 @@
+title: mddb-cms wedge watchdog — warmup grace (post-compact false restart)
+subtitle: >-
+  2026-12-19 dispatch — /health 200s before API routes register during
+  startup; watchdog now suppresses alert/restart while the unit is warming
+  instead of SIGKILLing a healthy-starting instance
+icon: heart-pulse
+
+card: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff
+date: 2026-12-19
+dispatch: 20261219-103554-two-gaps-surfaced-by-the-manua (con01)
+status: DONE in repo — drill-verified; live pickup is automatic via
+  chaba-repo-sync on idc03 after merge (script path unchanged, units
+  only re-described via ssot.jobs.yml note)
+
+# ------------------------------------------------------------- context
+context: |
+  Gap 1 of 2 from the manual mddb-cms compact on 2026-12-18 (card
+  idc03-disk-full-mddb-growth, ref MEM-0071). Timeline from the card
+  comms: compact+swap finished ~11:12, vector indexes rebuilt ~11:22 —
+  but mddb-cms-wedge-watchdog restarted the service at 11:20. During
+  warmup /health answers 200 while API routes are still unregistered,
+  so the write canary 404'd, consecutive_failures hit RESTART_AFTER=3
+  (~6min at the 2min cadence), and the restart gate fired: SIGTERM ->
+  SIGKILL ~40s later, verification probes hit the gap as 404s. The
+  existing 'activating/reloading' gate could not see this phase — the
+  unit reads active(running) while routes are not yet serving.
+
+# ------------------------------------------------------------- changes
+changes: >-
+  scripts/mddb/cms-wedge-watchdog.py: new warmup_status() computes a
+  WARMUP signal each run and suppresses the alert-post, auto-restart,
+  and milestone-ping actions while it holds (probe failures still
+  increment consecutive_failures, so a genuinely broken post-warmup
+  service restarts on the FIRST failing run after warmup ends — zero
+  added detection latency). Two signals, either sufficient:
+  (1) unit age < MDDB_CMS_WARMUP_GRACE_S (default 900s) via
+  `systemctl --user show` start timestamps — ExecMainStartTimestampUSec
+  on newer systemd, ExecMainStartTimestampMonotonic+/proc/uptime on
+  systemd 255 (con01 verified: USec absent), formatted
+  ExecMainStartTimestamp as last resort. Covers the pre-route-
+  registration window where /v1/* 404s and stats is unreachable.
+  (2) /v1/vector-stats still reporting index progress
+  (indexProgress non-empty and/or vectorIndex.ready==false /
+  vectorIndex.progress non-empty), bounded by MDDB_CMS_WARMUP_MAX_S
+  (default 5400s) so a stuck loader cannot suppress restart forever —
+  covers long rebuilds past the grace (checkpoint-less banks rebuild
+  45-60min per the 2026-12-08 follower warmup eval). queue_stats was
+  generalized to vector_stats() returning the full JSON (queue block
+  semantics unchanged); state.warming + --check expose the signal.
+  ssot.jobs.yml job mddb-cms-wedge-watchdog note/env list updated;
+  render-jobs --host idc03 produced zero unit diff (note-only change);
+  jobs catalog regen also picked up pre-existing tony_dell drift
+  (set-lowvol-paper).
+
+# ------------------------------------------------------------- gap 2 status
+changes_gap2: >-
+  Gap 2 (ansible compact lane gate) was ALREADY FIXED upstream by card
+  mddb-scheduled-compaction (commit 9a80ffd5c1d, verified live
+  2026-12-18 — see docs/ssot/jobs/infrastructure/
+  2026-12-18-mddb-scheduled-compaction.yml): headroom gate + pre-swap
+  assert now bound 1.2x ESTIMATED live size (max(last compact-to
+  baseline, 40% of file)) instead of 1.2x file size; kill-switch
+  ~/var/chaba/mddb-compact.off; -e mddb_compact_force=true bypasses
+  only the size/bloat trigger; cms baseline seeded from the manual
+  compact (live_bytes=10,286,186,496). The card's 'ratio-aware gate /
+  force var' fix options are all present; no further change needed.
+
+# ------------------------------------------------------------- verification
+verification: |
+  DRILL on con01 (stub :18081 /health 200 + /v1/add 404 + vector-stats
+  indexProgress; transient unit warmup-drill.service; isolated state +
+  dead BOARD_API):
+  - RUNS 1-4 with unit age ~10s < grace 900s: consecutive_failures
+    counted 1->4, WARMUP line printed each run, ZERO alert/restart —
+    the exact 2026-12-19 incident shape (health ok, canary 404) now
+    suppressed. state.warming recorded.
+  - Unit stopped (ExecMain* empty -> age None), stub still reporting
+    indexProgress: WARMUP via 'vector index load in progress' —
+    stats-based signal works with no unit age.
+  - Stub flipped to no-indexProgress + GRACE_S=5: warmup lifted, fails
+    already >=RESTART_AFTER -> alert attempted (dead board, expected)
+    and restart gate FIRED (rc=5 unit GC'd on con01 — the gate opening
+    is the verified behavior; on idc03 the real unit restarts).
+  - Healthy stub :18082: rc=0, consecutive_failures=0, --check shows
+    warming:null + warmup_grace_s/warmup_max_s fields.
+  - python3 -m py_compile OK; render-jobs.py --check OK (535 jobs);
+    ssot.jobs.yml yaml.safe_load OK; render-jobs --host idc03 zero diff.
+
+# ------------------------------------------------------------- trails
+trails:
+  - >-
+    >-
+    scripts/mddb/cms-wedge-watchdog.py (vector_stats, vector_index_loading,
+    unit_start_age_s, warmup_status; main suppresses alert/restart/milestone
+    while warming)
+  - >-
+    >-
+    docs/ssot/infrastructure/ssot.jobs.yml job mddb-cms-wedge-watchdog
+    (note + env list: MDDB_CMS_WARMUP_GRACE_S, MDDB_CMS_WARMUP_MAX_S)
+  - >-
+    >-
+    docs/ssot/generated/jobs.tony_dell.yml (catalog regen; pre-existing
+    set-lowvol-paper drift only — idc03 catalog unchanged, notes not
+    cataloged)
+  - >-
+    >-
+    Live pickup: chaba-repo-sync on idc03 after merge — script path and
+    unit ExecStart unchanged, no reinstall needed.
+
+lessons:
+  - >-
+    systemd 255 has NO ExecMainStartTimestampUSec (USec props are newer);
+    ExecMainStartTimestampMonotonic + /proc/uptime or the formatted
+    ExecMainStartTimestamp are the portable fallbacks — always verify
+    `systemctl show -p` output on the target's systemd version.
+  - >-
+    A transient `systemd-run --user` unit is a cheap way to drill
+    unit-age-gated watchdog logic on any host with a user bus; stop()
+    GCs it so ExecMain* reads empty (age None) — useful for testing the
+    no-age fallback path.
+  - >-
+    mddb warmup has TWO distinguishable phases: pre-route-registration
+    (every /v1/* 404s, stats unreachable — only unit age sees it) and
+    vector-index load (routes up, /v1/vector-stats reports
+    indexProgress/vectorIndex.ready=false). A complete warmup guard
+    needs both signals; either alone leaves a hole.

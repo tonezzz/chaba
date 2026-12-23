@@ -1,0 +1,260 @@
+---
+# remote-access-xrdp-tailscale.yml — governed Tailscale-only RDP exposure for
+# an existing xrdp host (first target: tony-dell).
+#
+# Direction (Tony, 2026-12-21): phone remote access uses Tailscale + SSH/RDP
+# apps, avoiding the Chrome Remote Desktop dependency. The phone joins the
+# tailnet and connects directly to the host's tailscale IP on tcp/3389.
+#
+# Safety model:
+#   - Probe-only by default: reports xrdp, tailscale, listener and UFW state.
+#   - Mutation requires -e remote_access_apply=true, -e card_id=<card>, and an
+#     explicit --limit. Firewall/service changes are approval-gated fleet ops.
+#   - This playbook intentionally keeps xrdp bound as packaged (normally
+#     0.0.0.0:3389) and enforces exposure with UFW. Binding xrdp directly to a
+#     100.x address is stronger but creates a boot-order dependency on
+#     tailscale0; the firewall-only design is less fragile while still making
+#     LAN ingress impossible under the default-deny policy.
+#   - Rollback: rerun with -e xrdp_tailnet_only=false plus the same apply gate.
+#
+# Usage from the Ansible controller (normally tony-dell):
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml --check --diff --limit tony-dell \
+#     -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml --limit tony-dell \
+#     -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
+
+- name: Govern Tailscale-only xrdp phone access
+  hosts: "{{ remote_access_hosts | default('tony-dell') }}"
+  gather_facts: true
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    remote_access_apply: false
+    xrdp_tailnet_only: true
+    xrdp_port: 3389
+    xrdp_proto: tcp
+    xrdp_services:
+      - xrdp-sesman.service
+      - xrdp.service
+    xrdp_port_regex: '(?:^|\s)(?:{{ xrdp_port }}/{{ xrdp_proto }}|{{ xrdp_port }}\b|port\s+{{ xrdp_port }}\b)'
+
+  tasks:
+    - name: Validate playbook variables
+      ansible.builtin.assert:
+        that:
+          - xrdp_port | int > 0
+          - xrdp_port | int < 65536
+          - xrdp_proto in ['tcp']
+        fail_msg: >-
+          remote-access-xrdp currently supports one TCP RDP port only.
+          Got port={{ xrdp_port }} proto={{ xrdp_proto }}.
+
+    - name: Probe UFW status
+      ansible.builtin.command: ufw status verbose
+      register: xrdp_ufw_status
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Require active UFW default-deny before relying on it
+      ansible.builtin.assert:
+        that:
+          - xrdp_ufw_status.rc == 0
+          - "'Status: active' in xrdp_ufw_status.stdout"
+          - 'xrdp_ufw_status.stdout is search(''Default: deny \\(incoming\\)'')'
+        fail_msg: >-
+          {{ inventory_hostname }}: UFW must be active with deny(incoming)
+          before xrdp exposure can be treated as tailnet-only. Probe output:
+          {{ xrdp_ufw_status.stdout | default(xrdp_ufw_status.stderr | default('')) }}
+
+    - name: Probe added UFW rules
+      ansible.builtin.command: ufw show added
+      register: xrdp_ufw_added_before
+      changed_when: false
+      check_mode: false
+
+    - name: Probe Tailscale IPv4
+      ansible.builtin.command: tailscale ip -4
+      register: xrdp_tailscale_ip
+      changed_when: false
+      check_mode: false
+
+    - name: Require a Tailscale IPv4 address
+      ansible.builtin.assert:
+        that:
+          - xrdp_tailscale_ip.rc == 0
+          - xrdp_tailscale_ip.stdout is search('^100\.')
+        fail_msg: >-
+          {{ inventory_hostname }}: no Tailscale 100.x IPv4 found; phone RDP
+          cannot use the tailnet path until tailscaled is healthy.
+
+    - name: Probe xrdp service states
+      ansible.builtin.command: >-
+        systemctl show {{ item }} -p LoadState,ActiveState,SubState,UnitFileState --value
+      register: xrdp_service_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ xrdp_services }}"
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Probe RDP listener
+      ansible.builtin.command: ss -ltnp
+      register: xrdp_ss_before
+      changed_when: false
+      check_mode: false
+
+    - name: Classify existing RDP firewall rules
+      ansible.builtin.set_fact:
+        xrdp_broad_rules_before: >-
+          {{ xrdp_ufw_added_before.stdout_lines
+             | select('search', xrdp_port_regex)
+             | reject('search', '^ufw allow in on tailscale0\b')
+             | list }}
+        xrdp_tailnet_rules_before: >-
+          {{ xrdp_ufw_added_before.stdout_lines
+             | select('search', '^ufw allow in on tailscale0\b')
+             | select('search', xrdp_port_regex)
+             | list }}
+
+    - name: Report current remote-access posture
+      ansible.builtin.debug:
+        msg:
+          - "{{ inventory_hostname }} tailscale_ip={{ xrdp_tailscale_ip.stdout_lines | first }}"
+          - "xrdp services: {{ xrdp_service_probe.results | map(attribute='stdout_lines') | list }}"
+          - "3389 listeners: {{ xrdp_ss_before.stdout_lines | select('search', ':' ~ xrdp_port ~ '\\b') | list }}"
+          - "broad RDP rules: {{ xrdp_broad_rules_before }}"
+          - "tailnet RDP rules: {{ xrdp_tailnet_rules_before }}"
+          - "apply={{ remote_access_apply | bool }} tailnet_only={{ xrdp_tailnet_only | bool }}"
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          remote-access-xrdp apply requires -e remote_access_apply=true,
+          -e card_id=<CARD>, and an explicit --limit <host>.
+      when: remote_access_apply | bool
+
+    - name: Ensure xrdp services are enabled and started
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: "{{ xrdp_services }}"
+      loop_control:
+        label: "{{ item }}"
+      when:
+        - remote_access_apply | bool
+        - xrdp_tailnet_only | bool
+
+    - name: Ensure RDP is allowed only on tailscale0
+      community.general.ufw:
+        rule: allow
+        port: "{{ xrdp_port }}"
+        proto: "{{ xrdp_proto }}"
+        interface: tailscale0
+        direction: in
+      when:
+        - remote_access_apply | bool
+        - xrdp_tailnet_only | bool
+
+    - name: Remove the broad LAN RDP allow rule
+      community.general.ufw:
+        rule: allow
+        port: "{{ xrdp_port }}"
+        proto: "{{ xrdp_proto }}"
+        delete: true
+      when:
+        - remote_access_apply | bool
+        - xrdp_tailnet_only | bool
+        - xrdp_broad_rules_before | length > 0
+
+    - name: Restore broad RDP access for rollback
+      community.general.ufw:
+        rule: allow
+        port: "{{ xrdp_port }}"
+        proto: "{{ xrdp_proto }}"
+      when:
+        - remote_access_apply | bool
+        - not (xrdp_tailnet_only | bool)
+
+    - name: Remove the tailnet-only RDP rule for rollback
+      community.general.ufw:
+        rule: allow
+        port: "{{ xrdp_port }}"
+        proto: "{{ xrdp_proto }}"
+        interface: tailscale0
+        direction: in
+        delete: true
+      when:
+        - remote_access_apply | bool
+        - not (xrdp_tailnet_only | bool)
+        - xrdp_tailnet_rules_before | length > 0
+
+    - name: Read back added UFW rules
+      ansible.builtin.command: ufw show added
+      register: xrdp_ufw_added_after
+      changed_when: false
+      check_mode: false
+      when:
+        - remote_access_apply | bool
+        - not ansible_check_mode
+
+    - name: Classify resulting RDP firewall rules
+      ansible.builtin.set_fact:
+        xrdp_broad_rules_after: >-
+          {{ xrdp_ufw_added_after.stdout_lines
+             | select('search', xrdp_port_regex)
+             | reject('search', '^ufw allow in on tailscale0\b')
+             | list }}
+        xrdp_tailnet_rules_after: >-
+          {{ xrdp_ufw_added_after.stdout_lines
+             | select('search', '^ufw allow in on tailscale0\b')
+             | select('search', xrdp_port_regex)
+             | list }}
+      when:
+        - remote_access_apply | bool
+        - not ansible_check_mode
+
+    - name: Verify broad LAN RDP rule is absent in tailnet-only mode
+      ansible.builtin.assert:
+        that:
+          - xrdp_broad_rules_after | length == 0
+          - xrdp_tailnet_rules_after | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }}: expected UFW to contain only the
+          tailscale0 RDP allow and no broad {{ xrdp_port }}/{{ xrdp_proto }}
+          allow. Rules:
+          {{ xrdp_ufw_added_after.stdout }}
+      when:
+        - remote_access_apply | bool
+        - xrdp_tailnet_only | bool
+        - not ansible_check_mode
+
+    - name: Verify rollback rule shape in LAN mode
+      ansible.builtin.assert:
+        that:
+          - xrdp_broad_rules_after | length > 0
+          - xrdp_tailnet_rules_after | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }}: rollback verification failed — expected
+          broad {{ xrdp_port }}/{{ xrdp_proto }} allow and no tailscale0-specific
+          rule. Rules:
+          {{ xrdp_ufw_added_after.stdout }}
+      when:
+        - remote_access_apply | bool
+        - not (xrdp_tailnet_only | bool)
+        - not ansible_check_mode
+
+    - name: Report resulting UFW rules
+      ansible.builtin.debug:
+        var: xrdp_ufw_added_after.stdout_lines
+      when:
+        - remote_access_apply | bool
+        - not ansible_check_mode

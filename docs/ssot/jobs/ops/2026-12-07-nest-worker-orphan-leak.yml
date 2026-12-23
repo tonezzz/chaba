@@ -1,0 +1,68 @@
+title: nest-worker pack-timeout orphan leak — fix + classify watchdog (OPS-2077)
+subtitle: Card nest-worker-pack-timeout-leaks-classify-44ba9d — process-group kill,
+date: 2026-12-07
+card: nest-worker-pack-timeout-leaks-classify-44ba9d
+
+summary: |
+  Root cause confirmed and fixed at three layers. takeout-nest-worker
+  pack runs execute `sh -c '<tool>'` via subprocess timeout; on
+  TimeoutExpired only the sh wrapper died — the real tool (classify.py)
+  was reparented to systemd --user (PPID ~900), kept a deleted cwd,
+  kept holding LiteLLM :4000 connections and kept making vision-API
+  calls against a dead workdir. On idc03 four such orphans accumulated
+  (etimes to 27h50m), each pinning ~13G scratch that the
+  nest-worker-gc live-proc gate then protected — ~38G reclaimed by
+  hand, disk 91%->78%.
+
+fixes: |
+  a) scripts/ada/nest-worker.py — run_timed(): pack steps run under
+     start_new_session; on timeout _kill_group() SIGTERMs the process
+     GROUP (90s grace) then SIGKILLs; PackTimeout -> pack `failed`
+     (terminal) instead of crash + 60min stale-claim orphan leak.
+  b) tools/classify.py (live gdrive:takeout-nest/tools/classify.py,
+     rollback .bak-20261207 beside it) — orphan watchdog:
+     PR_SET_PDEATHSIG + getppid()!=_ORIG_PPID check (exit 3);
+     heartbeat every 50 files/120s; rc_stream() rclone copies; per-
+     retry logging.
+  c) nest-worker.py reap_orphans() at pass start + before each claim:
+     kills deleted-cwd / no-worker-ancestor procs under WORKDIR;
+     live-worker children spared via cmdline plausibility guard.
+  d) takeout-nest-worker.service — VERIFIED NO CHANGE NEEDED
+     (KillMode=control-group already cgroup-kills on stop; gap was
+     the unit never stops in normal operation — covered by a+c).
+  e) scripts/ops/nest-worker-gc.py — report gains orphaned_procs
+     field (deleted-cwd pids under cache root).
+  Mechanism detail condensed per SSOT prose rule — source: merge
+  commits on master + card nest-worker-pack-timeout-leaks-classify-
+  44ba9d comms; repo_sync_debt: below still tracks the classify.py
+  canonical-copy lag.
+
+deploy_path: |
+  nest-worker.py + nest-worker-gc.py reach hosts via the normal
+  chaba-repo-sync flow (~15-60min after merge to master) — the workers
+  exec $HOME/CascadeProjects/chaba/scripts/ada/nest-worker.py.
+  classify.py is pack content, not repo code: already live on Drive,
+  fetched fresh by every cls-* run on every host at claim time.
+
+repo_sync_debt: |
+  tools/classify.py canonical repo copy lives ONLY on unmerged branch
+  origin/dispatch/20261206-112009-follow-up-to-ops-1732-process-
+  (card takeout-nest-future-import-hardening, column review). That
+  version is TWO revisions behind live: it lacks both the 2026-12-06
+  _sigterm handler (OPS-1905) and this watchdog. When that branch
+  merges, replace tools/classify.py with
+  docs/kb/patches/classify-20261207.py (full file) or apply
+  docs/kb/patches/classify-orphan-watchdog-20261207.patch on top of a
+  version that already has the _sigterm handler. Same check applies to
+  tools/bundle-build.py — it has NO signal handlers at all and the same
+  orphan exposure; group-kill (a) covers it, a watchdog port is cheap
+  follow-up if wanted.
+
+verification: |
+  - python3 -m pytest tests/ada/test_nest_worker_orphans.py — 5 tests:
+    group-kill reaps sh -c grandchildren, PackTimeout->CompletedProcess
+    contract, deleted-cwd orphan killed, live-cwd no-worker-ancestor
+    orphan killed, live-worker child spared.
+  - tests/ada/test_nest_worker_scan.py — 8/8 still pass.
+  - nest-worker-gc.py --dry-run on live cache: clean, orphaned_procs=[].
+  - Live Drive copy verified byte-identical after upload.

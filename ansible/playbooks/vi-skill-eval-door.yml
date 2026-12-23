@@ -1,0 +1,97 @@
+# vi-skill-eval-door.yml — converge vi-skill-eval-door.service on tony-dell
+# (DEV-2430 skill-gym eval door, card
+# trading-skill-gym-tools-for-clawbot-herm-2eef71).
+#
+# The unit serves scripts/vi-skill-eval-door.py — a single-flight HTTP
+# wrapper around vi-skill-eval.py (stages 1-2 only; sealed verdicts are
+# unreachable by construction). tailnet-only bind 100.68.142.13:8791.
+#
+# Canonical unit source is systemd/vi-skill-eval-door.service (kept next
+# to the script it ExecStarts); this playbook is the governed install.
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   scripts/ansible-run.sh playbooks/vi-skill-eval-door.yml --limit tony-dell \
+#     -e vi_skill_eval_door_apply=true -e card_id=<card>
+# Copy + daemon-reload + enable only — running services are NOT
+# restarted on converge; a start/state change goes through
+# playbooks/unit-lifecycle.yml (unit_name=vi-skill-eval-door.service,
+# unit_scope=user, unit_state=started).
+#
+# Prereq: the job-exec checkout ~/CascadeProjects/chaba on tony-dell must
+# carry scripts/vi-skill-eval-door.py (chaba-repo-sync.timer, hourly;
+# 15-min cadence on dell) — without it the unit crash-loops on start.
+
+- name: tony-dell vi-skill-eval-door.service — converge unit file
+  hosts: tony-dell
+  gather_facts: false
+  become: false
+
+  vars:
+    vi_skill_eval_door_apply: false
+    vi_skill_eval_door_unit_src: "{{ playbook_dir }}/../../systemd/vi-skill-eval-door.service"
+    vi_skill_eval_door_unit_dest: /home/tony/.config/systemd/user/vi-skill-eval-door.service
+    vi_skill_eval_door_checkout: /home/tony/CascadeProjects/chaba
+    vi_skill_eval_door_script: /home/tony/CascadeProjects/chaba/scripts/vi-skill-eval-door.py
+
+  tasks:
+    - name: Scope guard — apply requires --limit tony-dell
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-dell'
+          - (not (vi_skill_eval_door_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit tony-dell; apply additionally requires
+          -e vi_skill_eval_door_apply=true.
+
+    - name: Check job-exec checkout has the door script
+      ansible.builtin.stat:
+        path: "{{ vi_skill_eval_door_script }}"
+      register: vi_skill_eval_door_script_stat
+
+    - name: Warn when checkout lacks the door script
+      ansible.builtin.debug:
+        msg: >-
+          {{ vi_skill_eval_door_script }} not present on tony-dell yet —
+          the unit installs clean but will crash-loop if started before
+          chaba-repo-sync pulls the merge. Let repo-sync run first, or
+          install now and start later via unit-lifecycle.yml.
+      when: not vi_skill_eval_door_script_stat.stat.exists
+
+    - name: Install vi-skill-eval-door.service unit file
+      ansible.builtin.copy:
+        src: "{{ vi_skill_eval_door_unit_src }}"
+        dest: "{{ vi_skill_eval_door_unit_dest }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      register: vi_skill_eval_door_unit_copy
+      tags: [units]
+
+    - name: Reload user systemd when the file changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: vi_skill_eval_door_unit_copy.changed | default(false)
+      tags: [units]
+
+    - name: Enable vi-skill-eval-door.service (apply only — never start)
+      ansible.builtin.command: systemctl --user enable vi-skill-eval-door.service
+      changed_when: false
+      failed_when: false
+      when:
+        - vi_skill_eval_door_apply | bool
+        - vi_skill_eval_door_script_stat.stat.exists
+      tags: [enable]
+
+    - name: Report unit state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled vi-skill-eval-door.service 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active vi-skill-eval-door.service 2>/dev/null
+      register: vi_skill_eval_door_unit_state
+      changed_when: false
+      failed_when: false
+      tags: [report]
+
+    - name: Show unit state
+      ansible.builtin.debug:
+        msg: "vi-skill-eval-door.service: {{ vi_skill_eval_door_unit_state.stdout }}"

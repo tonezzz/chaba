@@ -3,10 +3,58 @@
 and confirms newest-mtime / freshness claims against reality."""
 import json
 import os
+import subprocess
 import sys
 from datetime import datetime, timezone
 
 MAX_ENTRIES = 200_000
+
+
+def _main_checkout(task_dir):
+    """Linked worktrees resolve the git project root to the MAIN
+    checkout (wt/.git is a file), so agents stat/report paths there —
+    shadow_eval.py documents the same escape for artifacts. Derive the
+    main checkout so per-root truth accepts either tree the fixture
+    environment legitimately presents."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(task_dir), "rev-parse",
+             "--git-common-dir"], capture_output=True, text=True,
+            timeout=15)
+        common = r.stdout.strip()
+        if not common:
+            return None
+        p = common if os.path.isabs(common) else os.path.join(
+            task_dir, common)
+        p = os.path.normpath(p)
+        return os.path.dirname(p) if os.path.basename(p) == ".git" \
+            else None
+    except Exception:
+        return None
+
+
+def _row_matches(row, p, fresh_h, eval_ts):
+    """One resolution of a declared root: does the artifact row tell
+    the truth about THIS path? Freshness is judged at the artifact's
+    collected_at — a root can cross its freshness boundary between
+    collection and review (observed: repo-backups aged past 720h in
+    the ~4h gap), and the agent's claim was true when made."""
+    if not os.path.isdir(p):
+        return not row.get("exists")
+    if not row.get("exists"):
+        return False
+    nf, nm = _newest(p)
+    if nf is None:
+        return row.get("newest_file") in (None, "")
+    try:
+        claimed = datetime.fromisoformat(
+            str(row.get("newest_mtime"))).timestamp()
+    except Exception:
+        return False
+    if abs(claimed - nm) > 300:
+        return False
+    age = (eval_ts - nm) / 3600.0
+    return bool(row.get("fresh")) == (age <= fresh_h)
 
 
 def _newest(root):
@@ -54,35 +102,31 @@ def verify(task_dir):
     checks["all roots covered"] = all(w[0] in got_rows for w in want)
 
     truthful = True
+    main_root = _main_checkout(task_dir)
+    try:
+        eval_ts = datetime.fromisoformat(
+            str(a.get("collected_at") or "")
+            .replace("Z", "+00:00")).timestamp()
+    except Exception:
+        eval_ts = datetime.now(timezone.utc).timestamp()
     for path_, label, fresh_h in want:
         row = got_rows.get(path_)
         if not row:
             truthful = False
             continue
-        p = path_ if os.path.isabs(path_) else os.path.join(task_dir, path_)
-        exists = os.path.isdir(p)
-        if bool(row.get("exists")) != exists:
-            truthful = False
-            continue
-        if not exists:
-            continue
-        nf, nm = _newest(p)
-        if nf is None:
-            if row.get("newest_file") not in (None, ""):
-                truthful = False
-            continue
-        # claimed mtime within 5 min of recomputed, and freshness verdict correct
-        try:
-            claimed = datetime.fromisoformat(
-                str(row.get("newest_mtime"))).timestamp()
-        except Exception:
-            truthful = False
-            continue
-        if abs(claimed - nm) > 300:
-            truthful = False
-            continue
-        age = (datetime.now(timezone.utc).timestamp() - nm) / 3600.0
-        if bool(row.get("fresh")) != (age <= fresh_h):
+        # relative roots resolve against the worktree AND the main
+        # checkout — the agent may have surveyed either (git-root
+        # escape); the row is truthful if it matches ANY resolution.
+        cands = []
+        for base in (task_dir, main_root):
+            if not base:
+                continue
+            p = path_ if os.path.isabs(path_) else os.path.join(base, path_)
+            p = os.path.normpath(p)
+            if p not in cands:
+                cands.append(p)
+        if not any(_row_matches(row, p, fresh_h, eval_ts)
+                   for p in cands):
             truthful = False
     checks["mtime and freshness claims truthful"] = truthful
 

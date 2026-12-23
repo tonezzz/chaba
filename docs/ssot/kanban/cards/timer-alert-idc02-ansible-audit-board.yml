@@ -1,14 +1,14 @@
 id: timer-alert-idc02-ansible-audit-board
 title: Timer ansible-audit-board on idc02 failing
 column: backlog
-updated: 2026-12-04 06:57
+updated: 2026-12-23 06:51
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (11-26 06:31) of `ansible-audit-board.service` on `idc02` result=exit-code — investigate
-  journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (11-26 06:31) of `ansible-audit-board.service` on `idc02` result=exit-code — investigate journal:
+  `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: AUD-1420
 comms:
 - at: 2026-11-26 06:34
@@ -61,9 +61,8 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-04 06:47
   from: devin
-  text: '[reopened — condition recurred] Last run (12-04 06:33) of `ansible-audit-board.service` on `idc02`
-    result=exit-code — investigate journal: `journalctl --user -u ansible-audit-board.service` on the
-    host. See CMS `timer-timeline-idc02`.'
+  text: '[reopened — condition recurred] Last run (12-04 06:33) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
 - at: 2026-12-04 06:57
   from: devin
   text: '[still suspicious] Last run (12-04 06:33) of `ansible-audit-board.service` on `idc02` result=exit-code
@@ -71,9 +70,88 @@ comms:
 - at: 2026-12-04 07:34
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-04 14:51
+  from: devin
+  text: 'Root cause + fix (2026-12-04): not a playbook bug — verify-host-software hit a transient board-api 503
+    (write-lock saturation) and the chained-ExecStart oneshot aborted, skipping the last 3 audits (log-shipper/mcp-verify/worktrees).
+    Lane overlap sorted same day: idc02 ansible-audit-board is now the CANONICAL fleet audit lane — new scripts/ops/ansible-audit-board.sh
+    runs all 8 playbooks independently (rc=4 tolerated, unit fails only on real errors), live unit updated on idc02.
+    The 7 duplicate sta'
+- at: 2026-12-05 06:47
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-05 06:42 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 06:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-06 06:48
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-06 06:48
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-06 06:41) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-06 06:57
+  from: devin
+  text: '[still suspicious] Last run (12-06 06:41) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-06 18:32
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 06:41 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 18:32
+  from: tony
+  text: closed by tony
+- at: 2026-12-07 13:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 13:13
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 06:49) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-07 13:23
+  from: devin
+  text: '[still suspicious] Last run (12-07 06:49) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-13 17:50
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 17:51
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 17:57
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:57
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 06:38) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis — TWO independent causes: (a) kk-mac UNREACHABLE (ssh timeout 100.108.217.17 — host offline/asleep;
+    decide remove-from-inventory vs accept-unreachable), (b) REAL PLAYBOOK BUG: ansible/playbooks/audit-fleet-services.yml:148
+    task ''Render per-host delta reports'' fails with ''''ssot_key_map'' is undefined'' -> rc=2. Fix the playbook
+    var/guard; the unreachable host alone doesn''t explain rc=1.'
+- at: 2026-12-13 18:07
+  from: devin
+  text: '[still suspicious] Last run (12-13 06:38) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 06:53
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-22 06:34 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 06:53
+  from: tony
+  text: closed by tony
+- at: 2026-12-23 06:51
+  from: tony
+  text: moved done -> backlog
 action:
   status: done
-spec: Investigate why `ansible-audit-board.service` failed with an exit-code on host idc02 by checking
-  the user journal via `journalctl --user -u ansible-audit-board.service`. Note that the runner-agent
-  on target hosts may need redeployment from the chaba repo if drifted. The done-condition is verified
-  when the audit service successfully completes its run without exit-code errors on idc02.
+spec: Investigate why `ansible-audit-board.service` failed with an exit-code on host idc02 by checking the user
+  journal via `journalctl --user -u ansible-audit-board.service`. Note that the runner-agent on target hosts may
+  need redeployment from the chaba repo if drifted. The done-condition is verified when the audit service successfully
+  completes its run without exit-code errors on idc02.
+spec_verified: '2026-12-19'

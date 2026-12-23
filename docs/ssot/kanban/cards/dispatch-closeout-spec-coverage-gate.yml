@@ -1,0 +1,181 @@
+id: dispatch-closeout-spec-coverage-gate
+title: Dispatch closeout must verify spec coverage, not just merge success
+column: done
+updated: 2026-12-19 19:50
+spec_verified: '2026-12-19'
+brief: 'Weakpoint found 2026-12-19 (OPS-2660): card spec covered Phases 0-4 but the dispatch task was phase-scoped
+  to Phase 0; card auto-closed done on merge while funnel-screen/backtest/paper phases were unstarted. Saved only
+  because the agent read the outcome doc and carded OPS-2692 manually. Process leak: verified merge != satisfied
+  spec.'
+priority: high
+tags:
+- process
+- dispatch
+spec: "PROBLEM: dispatch close_out (merge-sweep + do_finish verified path) marks a card done when the session branch
+  merges — it never checks whether the card's spec:/done-when was fully covered. Multi-phase cards get silently
+  truncated to whatever the spawned task covered.\nEVIDENCE: OPS-2660 trading-trendline-god-family — spec had Phase
+  0 freeze + equity funnel + backtest + paper + verdict; dispatch task title was 'phase-0-freeze-semantics-befor';
+  card closed done 15:50 with phases 1-4 undone until OPS-2692 was hand-carded.\nFIX OPTIONS (pick simplest that
+  works):\n  A) Spec-coverage declaration: card spec gains optional 'phases:' list; dispatch spawn creates per-phase
+  child tasks or the outcome doc must enumerate phase->done mapping; closeout refuses done until all phases report.\n
+  \ B) Cheap gate: outcome doc template requires a 'spec coverage' section (each spec bullet -> done/partial/not-done);
+  merge-sweep flags cards closed with uncovered bullets -> requeue or comment, never silent done.\n  C) Convention
+  only: dispatch prompts already scope tasks; require card creators to split multi-phase work into per-phase cards
+  upfront (doc + maybe a schema hint when spec contains 'PHASE').\nRecommend B (mechanical, no schema migration)
+  possibly + C as guidance. Check existing machinery first: dispatch-outcome docs, merge-sweep.py, do_finish verified
+  path in scripts/board/board-api.py, card-ops-sweep skill.\nDONE-WHEN: a dispatch that covers only part of a card's
+  spec cannot silently close it done — either it stays open with named remaining phases, or the gap is carded automatically."
+ref: OPS-2717
+comms:
+- at: 2026-12-19 18:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:16
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 18:16
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~24m left)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.34 > 0.7)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~191s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~147s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~225s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~72s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 18:59
+  from: mn01
+  text: claimed
+- at: 2026-12-19 19:00
+  from: chaba
+  text: started devin-task-20261219-190042-problem-dispatch-close-out-mer on mn01 (dispatch)
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): Merge-sweep "verified gate" requires at least one commit on the dispatch branch
+    ; Attempt 3 of a card can still be dispatched after merge-sweep already auto-close; Dispatch branches can be
+    stranded when merge-sweep''s verified gate fails — alway; Dispatch branches for blocked sessions stay LOCAL-ONLY
+    (never pushed); a later a; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; merge-sweep can land+GC a session''s worktree+branch BEFORE cl'
+- at: 2026-12-19 19:05
+  from: devin
+  text: 'started — implementing option B: spec_coverage section in outcome doc + merge-sweep/kanban-act hold on
+    uncovered items + auto-card the gap'
+- at: 2026-12-19 19:09
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261219-190042-problem-dispatch-close-out-mer/transcript.json
+    | devin-task-20261219-'
+- at: 2026-12-19 19:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 19:09
+  from: chaba
+  text: "checkpoint failed: commit: ⚠️  single-writer: /home/tony/CascadeProjects/dispatch-wt-20261219-190042-problem-dispatch-close-out-mer
+    is 74 commits behind origin/master —\n   run 'git pull -"
+- at: 2026-12-19 19:09
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-19 19:09
+  from: chaba
+  text: 'worktree kept: dirty — 4 uncommitted file(s)'
+- at: 2026-12-19 19:19
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261219-190042-problem-dispatch-close-out-mer on mn01 still dirty —
+    4 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-19 19:39
+  from: devin
+  text: 'RECOVERED 2026-12-19 ~19:5x: session ended with 4 files staged-uncommitted (merge-sweep spec-coverage gate,
+    405 insertions). Committed as c1ff8ea3f3d on dispatch/20261019-... wait — branch dispatch/20261219-190042-problem-dispatch-close-out-mer,
+    pushed to origin. Included runner-tooling.manifest.json pin bump for dispatch_repos.py (pre-commit requirement).
+    Worktree on mn01 can be GC''d; merge-sweep should now find head_on_origin and can verify-close.'
+- at: 2026-12-19 19:50
+  from: chaba
+  text: 'merge-sweep: merged 2a62f122 (dispatch/20261219-190042-problem-dispatch-close-out-mer from mn01) -> origin/master
+    — marked verified (exit_code=0; 5 file(s) changed vs base) — auto-closed'
+- at: 2026-12-19 19:50
+  from: local
+  text: 'pub milestone: card verified: dispatch-closeout-spec-coverage-gate on idc03 — merged 2a62f122 (dispatch/20261219-190042-problem-dispatch-close-out-mer
+    from mn01) -> origin/master — verified — auto-c — merged 2a62f122 (dispatch/20261219-190042-problem-dispatch-close-out-mer
+    from mn01) -> origin/master — verified — auto-closed [evt-baa0bf9c2e039abb]'
+- at: 2026-12-19 19:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-190042-problem-dispatch-close-out-mer,
+    branch dispatch/20261219-190042-problem-dispatch-close-out-mer on mn01'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797678935
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-190042-problem-dispatch-close-out-mer
+  result: 'exit=0 /share/devin-dispatch/tasks/20261219-190042-problem-dispatch-close-out-mer/transcript.json | devin-task-20261219-190042-problem-dispatch-close-out-mer.service:
+    Consumed 28.921s CPU time over 7min 28.579s wall clock time, 454.6M memory peak.'
+  sweep:
+    dirty: 4
+  verified: true
+claim:
+  since: 2026-12-19 18:59
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 19:50
+  note: verified — exit_code=0; 5 file(s) changed vs base

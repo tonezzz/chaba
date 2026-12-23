@@ -1,0 +1,121 @@
+title: ha_mcp_tools 2.0.1 -> 9.5.0 + pip_spec unpin after HA core 2026.12
+subtitle: >-
+  kanban card nesttools-ha-mcp-component-unpin-after-core-upgrade
+  (ref HOM-2240) — follow-up to the 2026-12-12 secret_path rotation
+  incident where the embedded ha-mcp auto-update (9.2.0 -> 9.5.0) broke
+  the handshake on old cores
+date: 2026-12-13
+domain: mcp-tools
+card: nesttools-ha-mcp-component-unpin-after-core-upgrade
+status: in-progress
+
+background:
+  incident: >-
+    2026-12-12 rotation restart auto-updated the embedded ha-mcp server
+    9.2.0 -> 9.5.0 (component 2.0.1's floating pip_spec). Server 9.5.0
+    needs component >=9.5.0; component 9.5.0 imports
+    homeassistant.helpers.validation_errors + probatio, which only
+    exist on HA core 2026.12.x (probatio==0.13.0 is a core requirement
+    from 2026.12.0; Python 3.14.10 ships in the 2026.12 image).
+    Components were reverted to 2.0.1 and options.pip_spec pinned to
+    ha-mcp==9.2.0 on all three instances.
+  gate: >-
+    ha-mcp component 9.5.0 declares MIN_EMBEDDED_HOME_ASSISTANT_VERSION
+    = "2026.12.1" (const.py) and hacs.json homeassistant = "2026.12.1".
+    Every instance must run HA core >=2026.12.1 first.
+  version_state_at_dispatch:
+    tony-ha: "HA 2026.8.3 (tony-omen, podman quadlet, image :stable) — 4 releases behind"
+    mn-ha-dev: "HA 2026.9.0 (mn01, podman quadlet, image pinned :2026.9.0) — dev twin of michael-ha"
+    michael-ha: "HA 2026.11.1 (HAOS rpi5, supervisor update to 2026.12.2 pending)"
+
+procedure:
+  component_source: >-
+    https://github.com/homeassistant-ai/ha-mcp tag v9.5.0 —
+    custom_components/ha_mcp_tools/ (93 files). Distributed via HACS or
+    manual copy; no release assets. manifest requirements pin
+    ha-mcp==9.5.0 so component+server ship in lockstep.
+  unpin_mechanism: >-
+    9.5.0 config_flow VERSION=1 MINOR_VERSION=2; entry_migration.py
+    async_migrate_entry drops options.pip_spec once when
+    minor_version<2 — the pin removes itself on component upgrade.
+    With no override, spec_dist.effective_pip_spec falls back to the
+    manifest pin ha-mcp==9.5.0 (no more floating auto-update).
+  local_patch: >-
+    embedded_server.py READY_STALL_TIMEOUT_SECONDS 90->300 and
+    READY_TOTAL_CAP_SECONDS 600->900 carried over from the 2.0.1
+    mn01 slow-import patch (constant names changed upstream: no
+    underscore prefix in 9.5.0).
+  mn_ha_dev_steps:
+    - "podman pull docker.io/homeassistant/home-assistant:2026.12.2 (mn01)"
+    - "backup: cp -a custom_components/ha_mcp_tools ~/ha_mcp_tools-2.0.1.bak-20261213; cp .storage/core.config_entries .storage/core.config_entries.bak-ha-mcp-unpin-20261213"
+    - "systemctl --user stop mn-ha-dev.service"
+    - "swap custom_components/ha_mcp_tools -> 9.5.0 (patched tarball)"
+    - "quadlet Image= -> :2026.12.2; systemctl --user daemon-reload"
+    - "systemctl --user start mn-ha-dev.service; wait healthy (:8124 HTTP 200)"
+    - "verify: HA version 2026.12.2; entry migrated minor_version=2, options.pip_spec gone; MCP initialize + tools/list + ha_get_state"
+
+prod_runbook:
+  shared: >-
+    Same component payload (/tmp/ha_mcp_tools-9.5.0-patched.tgz on con01;
+    rebuild from github tag v9.5.0 + the two timeout constants if gone).
+    Both prod entries are also version 1 / minor_version 1 with
+    options.pip_spec=ha-mcp==9.2.0 — the 9.5.0 entry migration removes the
+    pin by itself; do NOT hand-edit .storage for the pin. secret_path and
+    webhook_id stay untouched (URLs do not change). Verify per instance:
+    MCP initialize -> serverInfo.version=9.5.0, tools/list, one ha_* call,
+    UI HTTP 200.
+  michael-ha: >-
+    HAOS rpi5 via `ssh tony-omen 'ssh michael-ha'` (core-ssh root; BusyBox
+    only — no python3/docker CLI). Steps: `ha core update` (supervisor
+    pulls 2026.12.2, reboots core — several minutes downtime), then swap
+    /config/custom_components/ha_mcp_tools: pipe the tarball through the
+    jump (`cat f.tgz | ssh tony-omen 'ssh michael-ha "cat > /config/x.tgz"'`),
+    on-host `cd /config/custom_components && mv ha_mcp_tools
+    ha_mcp_tools.2.0.1.disabled && tar xzf /config/x.tgz`, then `ha core
+    restart`. First boot pip-installs ha-mcp==9.5.0 deps (needs Python
+    3.14 — present on 2026.12.x). Rollback: mv the .disabled dir back +
+    `ha core restart`.
+  tony-ha: >-
+    tony-omen, rootless podman quadlet tony-ha.service, config
+    ~/.config/home-assistant, image home-assistant:stable (last pulled
+    image still reports 2026.8.3). Steps: backup component dir +
+    .storage/core.config_entries; `podman pull
+    docker.io/homeassistant/home-assistant:stable` (moves tag to
+    2026.12.2); stop service; swap component dir; start (tag already
+    points at new image — no quadlet edit needed unless pinning
+    :2026.12.2 explicitly is preferred). CAUTION: 4-month jump on the
+    live house — custom components album_slideshow, cozylife_local,
+    gemini_live, sonoff, xiaomi_miot may need attention; do it in an
+    attended window. Rollback: retag/restart on the previous image
+    digest (still in podman storage) + restore component dir.
+
+results:
+  mn-ha-dev: >-
+    DONE 2026-12-13 ~14:30 +07. HA core 2026.9.0 -> 2026.12.2 (quadlet
+    image tag), component 2.0.1 -> 9.5.0 (patched tarball, timeout
+    constants carried to new names). Entry auto-migrated minor_version
+    1->2: options.pip_spec removed by entry_migration.py; data
+    .last_pip_spec now ha-mcp==9.5.0; secret_path/webhook_id unchanged.
+    Verified: initialize serverInfo.version=9.5.0, tools/list=77 ha_*
+    tools (same as 9.2.0 baseline), ha_get_state sun.sun live,
+    ha_list_services + ha_get_system_health (reports core-2026.12.2,
+    python 3.14.10), UI :8124 200, tony-test dashboard 200, zero
+    component errors in journal. Backups: mn01:~/ha_mcp_tools-2.0.1
+    .bak-20261213 + .storage/core.config_entries.bak-ha-mcp-unpin-
+    20261213; live old dir at ~/.config/mn-ha-dev/ha_mcp_tools.2.0.1
+    .disabled (outside custom_components scan path).
+  michael-ha: >-
+    PENDING — prod HAOS 2026.11.1 -> 2026.12.2 (one-step supervisor
+    update, already pending). Board request raised; awaiting Tony.
+  tony-ha: >-
+    PENDING — prod 2026.8.3 -> 2026.12.2 is a 4-month jump on the live
+    house with several custom integrations; held for attended window
+    per board request.
+
+verification:
+  - "MCP initialize -> serverInfo.version should report 9.5.0 (was 9.2.0)"
+  - "tools/list count vs baseline 77 ha_* tools"
+  - "ha_get_state sun.sun returns live state"
+  - "HA UI HTTP 200 on :8124"
+
+lessons: []

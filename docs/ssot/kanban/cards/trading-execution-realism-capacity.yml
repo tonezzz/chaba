@@ -1,0 +1,184 @@
+id: trading-execution-realism-capacity
+title: Trading execution realism — ADV-participation cost model + book-size capacity bound
+column: done
+created: '2026-12-14'
+updated: 2026-12-19 01:49
+priority: medium
+tags:
+- trading
+- set
+- research
+- execution
+brief: Wave-1 basket scorecards assume flat 0.15%/side costs and no size limit, but neglect-liquidity deliberately
+  selects the least-liquid SET names (pick median turnover 19.8M THB/day, p10 5.8M). Add a quantified capacity bound
+  and an optional ADV-participation cost model so scorecards can state what book size the returns actually support.
+spec: 'From card trading-data-quality-execution-realism (report docs/reports/trading-strategy-eval/data-quality-execution-realism.md
+  section 4.1). Concrete gaps: (1) LIQUIDITY_FLOOR=50M THB/day in score_wave1.py gates only the retired liquidity-gated-momentum;
+  neglect-liquidity score=-L selects the LOWEST-turnover names by design. (2) TOPN=10 equal weight => 10% of book
+  per name with no participation cap; at 20%-of-ADV single-day execution the p10 pick caps the book near ~11.6M
+  THB. (3) COST_BASKET=0.0015 flat per side has no spread/market-impact term — unrealistic for 5.8M THB/day names.
+  Deliverable: capacity analysis per strategy (per-pick ADV distribution vs position notional at candidate book
+  sizes), optional participation-aware cost model behind a flag (default off = current behavior), and scorecard
+  fields exposing the capacity bound. Do NOT change strategy rules or retroactively rewrite committed scorecards
+  — add as sensitivity evidence.'
+note: 'Parent evidence: pick_median_turnover_m_thb median 19.8M / p10 5.8M THB/day in wave1-scorecards.json; turnover
+  panel L = 252d median close*volume already computed in score_wave1.load_stock_panel. THB/USD ~36 for sanity-checking
+  USD figures.'
+comms:
+- at: 2026-12-14 20:10
+  from: devin
+  text: filed from dispatch trading-data-quality-execution-realism — execution-realism gap confirmed, not fixed
+    in-session per card scope
+- at: 2026-12-18 21:44
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 21:47
+  from: chaba
+  text: started devin-task-20261218-214739-from-card-trading-data-quality on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 21:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): `wave1-scorecards.json` regen drops status=retire strategies — preserve a
+    retire; basket-position-{lots,paths,episodes}.csv are regenerated wholesale by score_wav; [trading-data-quality-execution-realism]
+    primer injected 8 lesson(s): basket-pos; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly against
+    `http://100; Flat-cost assumptions were over-conservative exactly where strategies survived (; Job-side report
+    commits on exec checkouts need the vi-paper-c'
+- at: 2026-12-18 21:48
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-214739-from-card-trading-data-quality.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 21:48
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 22:18'
+- at: 2026-12-18 21:48
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:17
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.81 > 0.75)'
+- at: 2026-12-18 22:19
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 22:20
+  from: chaba
+  text: started devin-task-20261218-222021-from-card-trading-data-quality on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 22:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): `wave1-scorecards.json` regen drops status=retire strategies — preserve a
+    retire; basket-position-{lots,paths,episodes}.csv are regenerated wholesale by score_wav; [trading-data-quality-execution-realism]
+    primer injected 8 lesson(s): basket-pos; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly against
+    `http://100; [trading-verdicts-weaviate] primer injected 8 lesson(s): `docs/reports/` IS trac; Flat-cost assumptions
+    were over-conservative exactly where st'
+- at: 2026-12-18 22:20
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-222021-from-card-trading-data-quality.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-18 22:21
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-18 23:21'
+- at: 2026-12-19 01:22
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-19 01:22
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 01:22
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 01:23
+  from: chaba
+  text: started devin-task-25691219-012323-from-card-trading-data-quality on tony-dell (dispatch executor=claude)
+- at: 2026-12-19 01:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): [trading-execution-realism-capacity] primer injected 8 lesson(s): `wave1-scoreca;
+    `wave1-scorecards.json` regen drops status=retire strategies — preserve a retire; basket-position-{lots,paths,episodes}.csv
+    are regenerated wholesale by score_wav; [trading-data-quality-execution-realism] primer injected 8 lesson(s):
+    basket-pos; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly against `http://100; [trading-verdicts-weaviate]
+    primer injected 8 lesson(s): `doc'
+- at: 2026-12-19 01:26
+  from: devin
+  text: 'started on tony-dell (lab data local). Prior tony-omen failures were env-related; proceeding: capacity_summary
+    + flag-gated ADV-participation cost in score_wave1.py, then capacity_analysis.py driver + report.'
+- at: 2026-12-19 01:37
+  from: devin
+  text: 'done — commit c226864bda7 on dispatch branch. Delivered: (1) capacity_analysis.py + report docs/reports/trading-strategy-eval/capacity-analysis.{md,json}
+    + capacity-pick-events.csv covering neglect-liquidity & liquidity-gated-momentum x {set100,set50} at 1M-100M
+    THB books plus sector-mom12 from committed lots; (2) score_wave1.py --adv-cost-model/--book-thb opt-in participation
+    cost (flat + 0.5*sigma*sqrt(notional/ADV), cap 5%), default off verified byte-identical; (3) evidence.capacity
+    block on '
+- at: 2026-12-19 01:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 enses=MIT, org.opencontainers.image.source=https://github.com/github/github-mcp-server)
+    | devin-task-25691219-012'
+- at: 2026-12-19 01:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 01:41
+  from: chaba
+  text: pushed dispatch/25691219-012323-from-card-trading-data-quality to origin
+- at: 2026-12-19 01:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 01:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 01:41
+  from: chaba
+  text: auto-merged 4c4cdb98 (dispatch/25691219-012323-from-card-trading-data-quality) → origin/master
+- at: 2026-12-19 01:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-012323-from-card-trading-data-quality,
+    branch dispatch/25691219-012323-from-card-trading-data-quality'
+- at: 2026-12-19 01:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797618161
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261218-222021-from-card-trading-data-quality.service: Failed with result ''exit-code''.
+    | devin-task-20261218-222021-from-card-trading-data-quality.service: Consumed 4.052s CPU time over 4.549s wall
+    clock time, 208.6M memory peak.'
+  runner: tony-dell
+  task_id: 25691219-012323-from-card-trading-data-quality
+  result: 'exit=0 enses=MIT, org.opencontainers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691219-012323-from-card-trading-data-quality.service:
+    Consumed 5min 53.807s CPU time over 14min 1.422s wall clock time, 1.9G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-19 01:22
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 01:49
+  note: verified — evidence checks green, closing itself

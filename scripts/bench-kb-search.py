@@ -8,7 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 NOTEBOOK_ID = "fdfd3483-6b7e-4cb0-85f3-7f060698769c"
-MDDB_URL = "http://100.102.134.91:11027/v1/search"
+# /v1/search ignores 'query' (filter/list only) — semantic match is
+# /v1/vector-search (card mddb-search-query-param-ignored).
+MDDB_URL = "http://100.102.134.91:11027/v1/vector-search"
 MDDB_COLLECTION = "infrastructure-ssot"
 OUT = Path("/home/tony/CascadeProjects/chaba/docs/kb/experiments/notebooklm-kb-search-benchmark-2026-09-15-v2.yml")
 QUESTIONS = [
@@ -29,7 +31,7 @@ def run_mddb(question):
         payload = json.dumps({
             "collection": MDDB_COLLECTION,
             "query": question,
-            "limit": 3,
+            "topK": 3,
         })
         out = subprocess.run(
             ["curl", "-sS", "-X", "POST", MDDB_URL, "-H", "Content-Type: application/json", "-d", payload],
@@ -38,13 +40,18 @@ def run_mddb(question):
             timeout=20,
         )
         data = json.loads(out.stdout)
+        results = data.get("results") if isinstance(data, dict) else data
         hits = [
             {
-                "key": item.get("key"),
-                "title": item.get("meta", {}).get("title", [None])[0],
-                "original_path": item.get("meta", {}).get("original_path", [None])[0],
+                "key": (item.get("document") or item).get("key"),
+                "score": item.get("score"),
+                "title": ((item.get("document") or item).get("meta", {})
+                          .get("title", [None])[0]),
+                "original_path": ((item.get("document") or item)
+                                  .get("meta", {})
+                                  .get("original_path", [None])[0]),
             }
-            for item in data
+            for item in (results or [])
         ]
         return {
             "question": question,

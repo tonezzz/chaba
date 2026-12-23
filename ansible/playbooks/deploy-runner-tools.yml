@@ -29,6 +29,7 @@
         path: "{{ ansible_facts.user_dir }}/.local/bin"
         state: directory
         mode: "0755"
+      register: bin_dir
 
     - name: Deploy pinned tool only if it drifted
       ansible.builtin.copy:
@@ -47,6 +48,32 @@
           {{ inventory_hostname }}:
           {{ 'REDEPLOYED ' ~ (tool_deploy.results | selectattr('changed') | map(attribute='item') | list | length) ~ ' tool(s)' }}
           {{ 'in-sync' if (tool_deploy.results | selectattr('changed') | list | length) == 0 else '' }}
+
+    # DRIFT-AUDIT verdict for converge-check.py: under --check the copy
+    # results' changed flags ARE the drift (copy is content/checksum
+    # gated); under a real apply they report what was just repaired —
+    # either way drift=yes means the pin and the host disagreed.
+    - name: Compute drifted tool list for verdict
+      ansible.builtin.set_fact:
+        runner_tools_drift_list: >-
+          {{ tool_deploy.results | selectattr('changed')
+             | map(attribute='item') | map(attribute='value')
+             | map(attribute='dest') | list }}
+      changed_when: false
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=deploy-runner-tools.yml
+          host={{ inventory_hostname }}
+          drift={{ 'yes' if ((runner_tools_drift_list | length) > 0 or (bin_dir.changed | default(false))) else 'no' }}
+          detail={{
+            (runner_tools_drift_list | length ~ ' tool(s): ' ~
+             (runner_tools_drift_list | join(', ')))
+            if (runner_tools_drift_list | length) > 0
+            else ('~/.local/bin missing' if (bin_dir.changed | default(false))
+                  else 'in sync')
+          }}
 
     - name: Read installed checksums
       ansible.builtin.command:

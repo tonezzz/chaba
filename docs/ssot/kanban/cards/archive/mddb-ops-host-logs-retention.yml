@@ -1,0 +1,129 @@
+id: mddb-ops-host-logs-retention
+title: 'mddb-ops: host-logs retention — the real growth fix (MEM-1701 option b)'
+column: done
+updated: 2026-12-12 04:25
+priority: high
+tags:
+- mddb
+- capacity
+- idc03
+- retention
+spec: 'MEM-1701 decision was a+c (compaction done 62G->5.8G, daily restart armed). Option (b) — retention — is the
+  actual growth fix and remains open.
+
+
+  STATE: host-logs collection ~590k docs and growing ~30k/day fleet-wide; device-telemetry ~37k. deleteWhere drains
+  ~55/min (~120h backlog) — too slow alone; needs batch delete or TTL. DB regrows bloat regardless of restart cadence.
+
+
+  GOAL: declared retention policy for ops-bank collections — per-collection max-age or max-count, enforced by a
+  scheduled job (ssot.jobs.yml) calling mddb delete/batch-delete APIs, with dry-run reporting first.
+
+
+  DONE WHEN: retention policy declared in SSOT, job deployed, host-logs doc count bounded, write latency stable
+  without daily restarts.'
+ref: MEM-1741
+comms:
+- at: 2026-12-04 17:30
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-04 19:10
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.21 > 1.0)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.93 > 0.7)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-04 19:12
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-04 19:16
+  from: con01
+  text: claimed
+- at: 2026-12-04 19:26
+  from: devin
+  text: 'picked up. live state: mddb-ops compacted 62G->5.8G today 15:34, host-logs=589,815 docs, metaIndex ~3M.
+    prune-old-docs.timer ran 09:30 but export failed on the pre-compact 62G DB (Remote end closed @8.8min) -> 0
+    deletes today. A drain of the Nov-30 501k-key backlog is running on idc03 but delete-batch chunks are timing
+    out under current write congestion. Plan: declare retention policy in SSOT, make sweep resilient, dry-run report,
+    keep drain bounded.'
+- at: 2026-12-04 20:22
+  from: devin
+  text: 'DONE (pending merge): retention policy declared in docs/ssot/infrastructure/ssot.mddb-retention.yml (host-logs
+    3d bulk on :11026 + 14d leader residue, ada-ha-* 30d both ops banks, device-telemetry 7d external, not_pruned
+    list). prune-old-docs.py now loads it at runtime + whole-export retry x3; host-logs-drain.py gained --delay.
+    Live dry-run on idc03: expired 472703/584837 would delete, export 79s, leader residue 0. FOUND+FIXED live: write-latency
+    collapse 18:14-20:10 was orphan delete-batch txs '
+- at: 2026-12-04 20:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261204-191828-mem-1701-decision-was-a-c-comp no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-04 20:30
+  from: chaba
+  text: 'merge-sweep: merged 27b944ce (dispatch/20261204-191828-mem-1701-decision-was-a-c-comp from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261204-191828-mem-1701-decision-was-a-c-comp.md)
+    — auto-closed'
+- at: 2026-12-04 20:30
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-host-logs-retention on idc03 — merged 27b944ce (dispatch/20261204-191828-mem-1701-decision-was-a-c-comp
+    from con01) -> origin/master — verified — auto- — merged 27b944ce (dispatch/20261204-191828-mem-1701-decision-was-a-c-comp
+    from con01) -> origin/master — verified — auto-closed [evt-a628fb0d851d5752]'
+- at: 2026-12-04 20:30
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261204-191828-mem-1701-decision-was-a-c-comp,
+    branch dispatch/20261204-191828-mem-1701-decision-was-a-c-comp on con01'
+- at: 2026-12-04 20:36
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-04 20:36
+  from: chaba
+  text: banked 1186 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-04 20:36
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261204-191828-mem-1701-decision-was-a-c-comp'':
+    No such file or directory'
+- at: 2026-12-04 20:36
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-12-04 20:36
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_w
+- at: 2026-12-04 20:36
+  from: chaba
+  text: auto-merged f49d1820 (dispatch/20261204-191828-mem-1701-decision-was-a-c-comp) → origin/master
+- at: 2026-12-12 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  lane: free_lane
+  status: done
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-04 20:29
+  verified: true
+claim:
+  since: 2026-12-04 19:16
+auto_close:
+  by: merge-sweep
+  at: 2026-12-04 20:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261204-191828-mem-1701-decision-was-a-c-comp.md

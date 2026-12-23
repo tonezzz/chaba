@@ -1,0 +1,86 @@
+id: wiki-webroot-ftp-bridge-20261204
+title: Wiki webroot FTP bridge — wiki-ftp.py + wiki-webroot.yml
+subtitle: >-
+  Codified the ad-hoc FTP path to the ReadyIDC/Plesk MediaWiki docroot into
+  a stdlib-ftplib client and a governed localhost ansible playbook, so any
+  session can fetch/edit/push webroot files (LocalSettings.php, managed
+  includes) through ansible-run.sh instead of hand-rolled ftp commands.
+icon: upload
+date: 2026-12-04
+card: wiki-webroot-ftp-ansible-bridge
+ref: SYS-1743
+hosts: [tony-dell, readyidc-plesk-wiki]
+repo: chaba
+status: deployed-verified
+owner: devin-session
+
+context:
+  - >
+    The wiki host (h3.gizmo-thailand.com -> origin 103.99.11.249,
+    ReadyIDC/Plesk) has no SSH ops path; Plesk FTP lands directly in the
+    MediaWiki docroot. Ad-hoc FTP edits ran since 2026-11-06 (namespaces,
+    buttonLabelMessage, SEC-1035 boundary). Prior sessions believed no ops
+    path existed until the FTP webroot path was confirmed 2026-11-30.
+  - >
+    WIKI_SSH_* vars exist in tony-dell's wiki-h3-gizmo.env but no SSH
+    listener answers (port 22 filtered, alternates closed) — FTP remains
+    the only path.
+
+what_changed:
+  - >
+    scripts/wiki/wiki-ftp.py — stdlib ftplib client (list/fetch/push/stat),
+    creds from ~/.config/secrets/wiki-h3-gizmo.env (WIKI_FTP_*), push
+    auto-renames remote to <name>.bak.YYYYMMDD-HHMMSS before STOR,
+    --dry-run/--no-backup flags, '..' rejection, secrets never printed.
+  - >
+    ansible/playbooks/wiki-webroot.yml — hosts: localhost on the
+    controller (tony-dell). Actions: fetch|push|converge|list.
+    fetch/list read-only; push/converge gated on wiki_apply=true +
+    card_id|card_ref (implicit localhost cannot be --limit'ed — the play
+    is localhost-scoped by construction). Post-push: remote fetch-back +
+    byte-compare, then api.php consumer probe on converge.
+  - >
+    ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2 — the
+    live hardening include verbatim (secret-free; its own header declares
+    Ansible/git as the management path). converge pushes it only on drift.
+  - >
+    docs/kb/wiki-webroot-ftp.md runbook; ansible README layout entry;
+    WIKI_FTP_HOST (non-secret) added to tony-dell secrets-config.yml.
+
+deliberately_not_done:
+  - >
+    The SEC-1035 blocks (edge guard, PluggableAuthUserAuthorization hook,
+    Home/Ops/Draft namespaces) still live INLINE in LocalSettings.php —
+    migrating them into the managed include is a possible follow-up.
+  - >
+    WIKI_FTP_HOST still resolves via h3.gizmo-thailand.com; no FTPS.
+    Plesk vhost-level config (nginx :8443, LE cert for the private name)
+    remains unreachable — documented blocker from SEC-1035.
+
+verified_2026_12_04:
+  - 'wiki-ftp.py list on tony-dell: LOGIN OK, 57 webroot entries'
+  - 'playbook list action: ok=4 failed=0'
+  - 'playbook converge --check --diff: "in sync (changed=0)" — template byte-identical to live'
+  - 'gated push (wiki_apply+card_id=SYS-1743) of identical content: changed=1, backup LocalSettings.h3-hardening.php.bak.20261204-192649 created, fetch-back byte-compare "All assertions passed"'
+  - 'consumer proof: https://wiki.h3.gizmo-thailand.com/api.php -> HTTP 200'
+
+lessons:
+  - >
+    Ansible has no FTP connection plugin — the pattern is a localhost
+    playbook wrapping a stdlib-ftplib script that reads the secrets env
+    file itself, so credentials never transit ansible vars.
+  - >
+    Implicit localhost cannot be --limit'ed (not in inventory); declaring
+    it under all.hosts would leak it into every `hosts: all` playbook —
+    keep localhost plays limit-free and gate writes on approval+card.
+  - >
+    Skipped ansible tasks still register a dict without .rc — 'is defined'
+    passes and bare '.rc' kills the conditional; always 'rc | default(n)'.
+  - >
+    Plesk FTP rename (RNFR/RNTO) is the backup mechanism — no SSH needed
+    for timestamped sibling backups.
+
+rollback: >
+  Repo-side: git revert the merge. Live-side: nothing to roll back — the
+  only write was a byte-identical re-upload plus a .bak sibling (the
+  established convention; ~10 already in the webroot).

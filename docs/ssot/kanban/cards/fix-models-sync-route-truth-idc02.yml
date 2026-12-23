@@ -1,0 +1,157 @@
+id: fix-models-sync-route-truth-idc02
+title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
+column: done
+updated: 2026-12-22 19:12
+spec_verified: '2026-12-19'
+brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
+  as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
+  MEM-1879 migration; no litellm.service on idc03). Today''s S2 pilot commit 7c603dcd505 added or-claude-haiku-5.5
+  to 5 profile allowlists — the route exists in stacks/idc02/litellm/config.yaml (live) but NOT idc03''s stale copy
+  -> profile_route_missing x5 -> breaking -> chronic pins on idc03/idc02/tony-dell/con01 since 2026-12-18.'
+priority: high
+tags:
+- ops
+- litellm
+spec: 'FIX: in docs/ssot/infrastructure/ssot.jobs.yml, the 5 opencode-models-sync entries (hosts idc02, tony_dell,
+  idc03, con01, tony_omen — ~lines 2192-2270) change --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml
+  -> stacks/idc02/litellm/config.yaml, and update each note''s ''Route truth'' wording (truth = the host that actually
+  serves litellm = idc02 post MEM-1879). THEN: audit ALL other ssot.jobs.yml exec lines still referencing stacks/idc03/litellm/config.yaml
+  — the 15:40 fix d7d3a0e2514 covered some jobs; grep for remaining stale refs (verify-opencode-models, free-models-feed,
+  ollama-catalog-check were named in that fix — confirm they now read idc02 or are otherwise correct). If any job
+  legitimately needs idc03-specific config, leave it and comment why.
+
+  DEPLOY: render-jobs.py --host <each of 5 hosts> --ids opencode-models-sync --install (or jobs-units-converge per
+  host-hygiene rules); verify next tick rc=0 on at least idc03 + idc02 (journalctl --user -u opencode-models-sync.service).
+  The job-chronic-opencode-models-sync-* pins auto-close on recovery — confirm.
+
+  DONE-WHEN: sync green on all 5 hosts, no profile_route_missing for or-claude-haiku-5.5, zero remaining stale idc03-litellm-config
+  refs unless justified, pins recovering.'
+ref: OPS-2710
+comms:
+- at: 2026-12-19 17:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: spec host pin — target_host=idc02
+- at: 2026-12-19 17:53
+  from: chaba
+  text: classified as devin (kw:diagnos conf 1.00)
+- at: 2026-12-19 17:53
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 17:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.96 > 1.5)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:03
+  from: devin
+  text: 'VERIFY 2026-12-19 19:0x: rendered manifests regenerated for all 5 hosts (ssot.jobs.yml already fixed but
+    generated/units stale) via render-jobs.py --host; converge via jobs-units-converge.yml COPY phase — only tony-omen
+    live unit changed, others already converged. All 5 live units now read stacks/idc02/litellm/config.yaml; manual
+    unit run on each => service_result=success rc=0 (was exit-code rc=1 with profile_route_missing x5). Read-only
+    sync: ok:true breaking:[] on idc03+tony-omen. jobs-render-'
+- at: 2026-12-19 19:17
+  from: tony
+  text: put on hold
+- at: 2026-12-19 19:40
+  from: devin
+  text: 'RESOLVED end-to-end 2026-12-19 19:39+07: first green run after ~26 consecutive failures. Three-layer root
+    cause: (1) ssot.jobs.yml exec paths fixed but kept getting reverted by dispatch merges — jobs-union driver flat
+    ''theirs wins'' clobbered upstream fixes on same-key entries; fixed with 3-way merge-base arbitration d476292b1f6.
+    (2) fixes never re-rendered into systemd/generated/* manifests — re-rendered + drift check 0 fail (06b6dafa2f1,
+    62d7b1bbb37). (3) converge installed fleet-wide — 481 tim'
+- at: 2026-12-19 19:41
+  from: devin
+  text: 'State check 2026-12-19 ~19:45: route truth already on stacks/idc02/litellm/config.yaml (or-claude-haiku-5.5
+    present at line 119). con01+tony-dell units already ExecStart the idc02 path; manual re-run of opencode-models-sync
+    on BOTH hosts now exits 0 (was failing on stale idc03 path + profile_route_missing). Remaining work may be verification-only
+    — confirm no host still reads stacks/idc03/litellm/config.yaml and close if clean.'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: classified as devin (kw:diagnos* conf 1.00)
+- at: 2026-12-22 18:49
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 18:49
+  from: idc02
+  text: claimed
+- at: 2026-12-22 18:50
+  from: chaba
+  text: started devin-task-20261222-185010-fix-in-docs-ssot-infrastructur on idc02 (dispatch)
+- at: 2026-12-22 18:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units
+    em; `docs/ssot/infrastructure/ssot.home-assistant.tony.yml` is stale (still says hos; job timeout bumps in ssot.jobs.yml
+    only take effect on the live host after jobs-; verify-litellm-gateway.yml is stale post-litellm-migration: it
+    asserts idc03 + s; [fix-models-sync-route-truth-idc02] RESOLVED end-to-end 2026-12-19 19:39+07: fir; Duplicate
+    systemd units survive job migrations: ssot.jobs.yml'
+- at: 2026-12-22 18:50
+  from: devin
+  text: dispatch started — auditing ssot.jobs.yml litellm config refs
+- at: 2026-12-22 19:02
+  from: devin
+  text: 'DONE 2026-12-22: core fix was already on master (d7d3a0e2514) + units converged 2026-12-19 — verified still
+    green: all 6 hosts (incl mn01) live-ExecStart stacks/idc02/litellm/config.yaml, fresh rc=0 ticks this hour (idc03
+    18:46, idc02 18:40, omen 18:53, mn01 18:54), 0 profile_route_missing in 6h journals, all 13 pin/alert cards
+    done. Closed remaining spec gap in f8614c15e54: all 6 opencode-models-sync notes now name idc02 config as route
+    truth post MEM-1879 + flag stacks/idc03 copy as stale roll'
+- at: 2026-12-22 19:10
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261222-185010-fix-in-docs-ssot-infrastructur/transcript.json
+    | devin-task'
+- at: 2026-12-22 19:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 19:10
+  from: chaba
+  text: pushed dispatch/20261222-185010-fix-in-docs-ssot-infrastructur to origin
+- at: 2026-12-22 19:10
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 19:10
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 19:10
+  from: chaba
+  text: auto-merged ef4b097b (dispatch/20261222-185010-fix-in-docs-ssot-infrastructur) → origin/master
+- at: 2026-12-22 19:10
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-185010-fix-in-docs-ssot-infrastructur,
+    branch dispatch/20261222-185010-fix-in-docs-ssot-infrastructur'
+- at: 2026-12-22 19:12
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797940149
+  target_host: idc02
+  lane: devin
+  lane_source: kw
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-185010-fix-in-docs-ssot-infrastructur
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261222-185010-fix-in-docs-ssot-infrastructur/transcript.json
+    | devin-task-20261222-185010-fix-in-docs-ssot-infrastructur.service: Consumed 5min 27.228s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-22 18:49
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 19:12
+  note: verified — evidence checks green, closing itself

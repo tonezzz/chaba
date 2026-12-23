@@ -1,0 +1,119 @@
+title: Board2 needs-you parity + poll-flash fix
+subtitle: classic-parity needs-you rows and signature-gated render in render-board2.py
+icon: clipboard-check
+version: 1
+
+card: board2-needs-you-parity
+date: 2026-12-22
+dispatch: 20261222-142455-source-tony-chat-2026-12-22-bo
+
+summary: |
+  Tony 2026-12-22: board2's Needs-Tony band showed less detail than the
+  classic board and flashed on every 10s poll. render-board2.py now emits
+  the classic item kinds (stale-review, stale-claim, failed/error,
+  awaiting-action triage with ▶ queue it) with per-row action buttons
+  (verify / retry / queue / hold / close), and renderNeedsYou() skips the
+  innerHTML rewrite when the rendered markup is unchanged — the same
+  dataset.sig trick renderTicker already used.
+
+changes:
+  source: scripts/render-board2.py (PAGE template — generated
+    stacks/web/public/apps/board2/index.html is gitignored)
+  helpers_ported_from_render-board_py:
+    - TRUST_RE / isVerified — action.verified (merge-guard) wins, comms
+      heuristic fallback
+    - REVIEW_RE / tsOf / reviewSince — review-entry timestamp scan
+    - actBtnsHtml — queued→⏳ cancel (do=hold), live→status chip,
+      done→Close+retry, failed|error|stalled→↺ Retry, action.type→Start,
+      backlog-ish→▶ Queue
+  ny_items_new_kinds:
+    - "stale-review — column=review, unverified, >24h since review entry:
+      verify button (POST /comment 'verified', classic parity)"
+    - "stale-claim — column=doing, claim.since >72h: informational row"
+    - "failed/error — red row, status + 160-char result snippet + Retry"
+    - "wait rows (awaiting_action) — queue-it button when dispatchable
+      (waitInfoAct kind=triage + action.type armed), else
+      'not runner-dispatchable' / 'no action armed' note; owner/reason/
+      next lines kept"
+  kept_board2_strengths:
+    - covered set — one standing ask per card (wait row suppressed when
+      a request/ask row already represents the card)
+    - nyFlash '✓ answered' flash + pendingAns heal unchanged
+    - single delegated document click listener; .abtn joins the existing
+      .act /action branch, .ny-verify posts /comment — both before the
+      .card catch-all
+  flash_fix:
+    - "renderNeedsYou computes the full row markup first and stores it in
+      el.dataset.nysig; identical markup returns before touching the DOM"
+    - "on a real rewrite, ny-body scrollTop + rq-in/ask-in values +
+      focus are captured and restored (scrollTop preservation is new)"
+    - "el.className (collapsed state) still updates even when markup is
+      skipped, so dock collapse toggles can't go stale"
+
+verification:
+  in_worktree:
+    - "python3 scripts/render-board2.py wrote index.html + cards.json
+      (1093 cards, v4cf689f73a0a); node --check on the extracted script
+      passes"
+    - "DOM-shim harness in /tmp/b2test — 28 assertions ALL PASS: every
+      item kind emits, fresh/verified review + fresh claim + done
+      excluded, verify/retry/queue-it/hold buttons present, result
+      snippet capped at 160 chars, signature skip = 0 rewrites on
+      unchanged polls, flash row appears→stable→drops, scrollTop=42
+      preserved across a rewrite, pill count consistent"
+  live_path: >-
+    Post-merge the idc03 served checkout's chaba-board-render.timer
+    (--if-changed) regenerates index.html; page_version bumps so open
+    clients reload once via ver.txt check. Board is served via the idc02
+    edge / tony-dell :8080 (see 2026-12-20-board2-density-pass-verify.yml
+    topology note). mn-ha-dev sees it on next page load after render.
+  live_verification_20261222_144556:
+    dispatch: 20261222-144556-source-tony-chat-2026-12-22-bo (retry run —
+      prior dispatch's commits 45e9a47c3bb + 8e92eb8cf7e had already
+      auto-merged to origin/master at 14:39; this run verified live)
+    propagation: >-
+      idc03 served checkout ~/CascadeProjects/chaba-tony-dell HEAD
+      d1e732cf827 contains 45e9a47c3bb (merge-base --is-ancestor) and
+      render-board2.py is byte-identical to the worktree (md5
+      0ec85c84d38ce640e783e34406989308). Canonical edge
+      https://tony-dell.taila0626a.ts.net/apps/board2/ serves PAGE_VER
+      6307ab491825 generated 14:46 with all new markers. idc02 mirror +
+      mn01 proxy caught up by ~14:51 (ver.txt 0cf8472fed5a ->
+      91bce6249e87, 8 marker hits on both).
+    headless_chromium_live:
+      - "23 needs-you rows rendered; 16 wait rows carry owner:/reason:/
+        next:, 12 'no action armed', 4 'not runner-dispatchable', 3
+        'dispatch failed' red rows with ↺ Retry + result snippet, 8 .abtn"
+      - "flash fix PROVEN: MutationObserver on #needs-you recorded 0
+        mutations across a full 10s poll tick; first-row DOM node
+        identity preserved (innerHTML not rewritten); scrollTop=120
+        preserved; dataset.nysig set"
+      - "button wiring PROVEN: click '▶ queue it' produced intercepted
+        POST /apps/board-api/action {\"id\":\"mddb-embed-throughput-
+        idc03-spec-gap\",\"do\":\"queue\"} (route-intercepted, no real
+        side effect)"
+      - "answer regression PROVEN: click request option -> intercepted
+        POST /respond {id, request_id, answer}; row flashed '✓ ->
+        answer' emerald variant, dropped after flash timeout, ny-pill
+        decremented 21 -> 20 need you"
+      - "no stale-review card currently qualifies (>24h unverified), so
+        the ✔ verify row was not live-exercised; handler + markup are
+        source-verified and node --check clean"
+    note: >-
+      Spec said 'verify on mn-ha-dev' — mn-ha-dev is the michael-ha dev
+      HA node (mn01:8124), unrelated to the board static path; the
+      board surfaces reachable from it are the same edges verified
+      above (mn01 caddy proxies /apps/board* -> idc02). Verified on the
+      canonical tony-dell edge + both mirrors instead.
+
+caveats:
+  - >-
+    Slim poll caps comms at a 3-entry tail, so isVerified's comms
+    heuristic and reviewSince's '→ review' scan only see recent comms.
+    action.verified (merge-guard) remains authoritative; a stale tail
+    can false-positive a stale-review row, which ✔ verify clears on the
+    next poll. Same approximation the detail panel already lives with.
+  - >-
+    'stalled' and 'error' action statuses map to ↺ Retry in actBtnsHtml
+    (board2 states classic.html doesn't model; cpEscalate already
+    documents do=retry as the stalled recovery).

@@ -1,0 +1,145 @@
+id: trading-donchian-overlay-on-incubate-books
+title: Donchian trend filter as overlay on incubate-paper books (sector-mom12, MAI dual-mom)
+column: done
+updated: 2026-12-19 18:27
+spec_verified: '2026-12-19'
+brief: 'Follow-on to OPS-2692 phase-1: T1 Donchian showed the classic trend signature — no return excess but maxDD
+  cut 40-60% consistently (basket-ew n120-low20 Sharpe 0.31 vs bench 0.18). Reframe: test it as a RISK OVERLAY/gate
+  on existing incubate-paper books, not a standalone God. Cheap — reuses trendline_eval.py machinery + frozen rules.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: "HYPOTHESIS: Donchian n120-low20 exit signal (or n55 variant) applied as a flat-gate on top of incumbent books
+  preserves most return while cutting drawdown — the overlay captures the risk-reduction T1 showed without needing
+  it to beat buy-hold outright.\nVARIANTS (register ALL in strategy-registry.json BEFORE scoring; each scored parameterization
+  increments cumulative_scored_variants from 1151):\n  O1 sector-mom12 book gated by SET-index Donchian state (flat
+  when idx-set100 close < n120 low-20 exit level; re-enter on n55 breakout) — apply to the mark-only sector book
+  AND note the stock-basket expression.\n  O2 MAI dual-momentum book gated by MAI-index Donchian (idx-mai legs were
+  T1's strongest: +8-50%, NW-t up to +2.18 — the mechanism engages in MAI bear regimes).\n  O3 optional: basket-ew
+  expression gated by its own cohort Donchian (per-name trend exit inside the monthly cohort) — only if O1/O2 show
+  promise.\nCONTRACT: same as phase-1 freeze — PIT universe, 0.15%/side, split-half 2021-01-01, NW-t lag 5, DSR
+  vs trials, scored window capped 2026-12-18 (holdout 2026-12-19->2027-06-30 untouched). Compare gated vs ungated
+  incumbent on identical windows: report return delta, maxDD delta, Sharpe delta, time-in-market.\nDATA: trendline_eval.py
+  + set_pit_stocks_tr panels + index CSVs; run where lab data lives (exec checkout). Reference: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.{md,json}.\nDELIVERABLE:
+  docs/reports/trading-strategy-eval/donchian-overlay-<date>.{md,json} scorecard + registry entries + verdict per
+  variant (reject/incubate-forward/candidate). If an overlay survives, note it in the parent card trading-trendline-god-family
+  comms for the tournament ledger.\nDone-when: all declared variants scored, trials incremented, verdicts recorded.
+  Research-only."
+ref: OPS-2708
+comms:
+- at: 2026-12-19 17:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:49
+  from: chaba
+  text: classified as devin (fallback conf 0.29)
+- at: 2026-12-19 17:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:50
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:01
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 18:02
+  from: chaba
+  text: started devin-task-25691219-180156-hypothesis-donchian-n120-low20 on tony-dell (dispatch)
+- at: 2026-12-19 18:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [trading-verdicts-weaviate] primer injected 8 lesson(s): `docs/reports/` IS
+    trac; Sibling dispatches may already cover part of an "unused data asset" card — check; `~/set-eval/paper/ledger_sector_*.csv`
+    on tony-dell is readable from dispatch wo; [edge-exhaust-sector-mom12-pit] primer injected 8 lesson(s): Dispatch
+    worktrees ; [signal-geom-regime-overlay] primer injected 8 lesson(s): Dispatch worktrees for; Dispatch worktrees
+    for this program need NO data copy when th'
+- at: 2026-12-19 18:06
+  from: devin
+  text: 'dispatch started on tony-dell worktree. Plan: freeze Donchian flat-gate semantics (T1 n120-low20 + n55-low20
+    cells reused verbatim) on idx-set100 (O1 sector-mom12 mark-only BoP + stock-basket daily) and idx-mai (O2 dual-mom);
+    register variants in strategy-registry.json before scoring; reuse regime_overlay_eval sector machinery + score_wave1
+    run_mai. Scored window capped 2026-12-18.'
+- at: 2026-12-19 18:17
+  from: devin
+  text: 'scored all 8 cells (6 canonical + 2 O3 exploratory). Verdicts: 4 incubate-forward / 4 reject / 0 candidate.
+    idx-set100 gate is the only winner — mark-only keeps 72-81% return, maxDD -14..-17pp, Sharpe +0.05-0.07, h2
+    bleed flipped positive; basket-n55 also forward. idx-mai gate rejected (redundant on self-timing dual-mom).
+    O3 ran under trigger deviation (registered >=90%/10pp bar unmet, best 81%) — flagged in scorecard. Trials 1151->1159.
+    Deliverables: docs/reports/trading-strategy-eval/donchian-'
+- at: 2026-12-19 18:18
+  from: devin
+  text: 'DONE. All declared variants scored, trials incremented (1151->1159), verdicts recorded, committed on dispatch
+    branch (0fc245efc43). Deliverables: docs/reports/trading-strategy-eval/donchian-overlay-2026-12-19.{md,json}
+    + 8 ledgers in donchian-overlay-2026-12-19/; scorer experiments/trading-strategy-eval/donchian_overlay_eval.py;
+    registry entry status=incubate-paper. Outcome: hypothesis partially confirmed — idx-set100 gate only (4 incubate-forward
+    cells, all sector-mom12; n55>n120); idx-mai + O3'
+- at: 2026-12-19 18:20
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-180156-hypothesis-donchian-n120-low20 no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 18:21
+  from: chaba
+  text: 'merge-sweep: merged 3a8d0e76 (dispatch/25691219-180156-hypothesis-donchian-n120-low20 from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-180156-hypothesis-donchian-n120-low20.md)
+    — auto-closed'
+- at: 2026-12-19 18:21
+  from: local
+  text: 'pub milestone: card verified: trading-donchian-overlay-on-incubate-books on idc03 — merged 3a8d0e76 (dispatch/25691219-180156-hypothesis-donchian-n120-low20
+    from tony-dell) -> origin/master — verified — a — merged 3a8d0e76 (dispatch/25691219-180156-hypothesis-donchian-n120-low20
+    from tony-dell) -> origin/master — verified — auto-closed [evt-f5881e72527a4669]'
+- at: 2026-12-19 18:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-180156-hypothesis-donchian-n120-low20,
+    branch dispatch/25691219-180156-hypothesis-donchian-n120-low20 on tony-dell'
+- at: 2026-12-19 18:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 18:27
+  from: chaba
+  text: pushed dispatch/25691219-180156-hypothesis-donchian-n120-low20 to origin
+- at: 2026-12-19 18:27
+  from: chaba
+  text: dispatch/25691219-180156-hypothesis-donchian-n120-low20 already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797677334
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-180156-hypothesis-donchian-n120-low20
+  sweep:
+    stale_running: 2026-12-19 18:20
+  verified: true
+claim:
+  since: 2026-12-19 18:01
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 18:21
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-180156-hypothesis-donchian-n120-low20.md

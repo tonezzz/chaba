@@ -1,0 +1,206 @@
+id: disk-auto-idc03-root
+title: Disk idc03 / fills in <7d
+brief: Disk space on idc03 (/) is running low — check the note for the rate and top growers, then free space or
+  close the card.
+column: done
+review_kind: triage
+generated: disk-trend-watch
+area: monitoring
+priority: high
+note: 'Auto-recovered 2026-12-12: idc03 / back in bounds (55%, slope 3.64 GiB/d)'
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+  --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
+  3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
+updated: 2026-12-18 12:00
+action:
+  status: done
+  type: dispatch
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 19:31
+    close_held: 2026-12-12 19:35
+  verified: true
+comms:
+- at: 2026-12-06 16:38
+  from: devin
+  text: closed by devin
+- at: 2026-12-08 12:00
+  from: chaba
+  text: 'review-sweep: still pressured — / 86% used, 42.8GiB free. Card stays in review.'
+- at: 2026-12-08 21:06
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-08 21:06
+  from: chaba
+  text: 'review-sweep: condition cleared — / 82% used, 53.3GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 12:01
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-09 12:01
+  from: chaba
+  text: 'review-sweep: condition cleared — / 79% used, 63.5GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
+- at: 2026-12-11 12:02
+  from: chaba
+  text: 'review-sweep: still pressured — / 87% used, 38.6GiB free. Card stays in review.'
+- at: 2026-12-12 17:15
+  from: devin
+  text: 'DISK AUDIT (2026-12-12): / 90% = 259G/290G, ~31G free, growing ~6GiB/day. Breakdown: MDDB live data ~93G
+    (mddb.db 46G + mddb-ops 36G + mddb-cms 11G under ~/.config/containers/mddb*/), backups ~68G (~/mddb-backups
+    30G local snapshots + ~/restic-offsite 38G restic repo on same disk), podman ~13G images + 6G volumes, CascadeProjects
+    14G. AUTOMATIC RELIEF ARMED: mddb-backup-offload.timer fires Sun 10:01 — ships ~24-28G to idc02:~/mddb-backups-idc03,
+    keeps newest-1/instance locally, verified-size-bef'
+- at: 2026-12-12 17:15
+  from: devin
+  text: 'sweep 2026-12-12: T1 remediation applied via disk-remediate.yml (+0.2G: pip/apt/tmp); still 90% (30.8GiB
+    free). Whale map: ~/.config/containers/mddb* 96G live DBs, ~/restic-offsite 38G repo, ~/mddb-backups 30G (policy-compliant:
+    3 copies, <80G cap). Root loop: mddb-backup.service now FAILS under pressure — Dec 12 run SKIPPED the 46G mddb
+    bank (needs 86G headroom) then timed out at 06:34 after 2h20m on mddb-ops, yet job-run ledger logged ok:true
+    (false success). Last good mddb+mddb-ops dumps are '
+- at: 2026-12-12 17:16
+  from: devin
+  text: 'raised request disk-still-at-ceiling-after-t1-which-t2-0ca03f: Disk still at ceiling after T1. Which T2/T3
+    lever?'
+- at: 2026-12-12 17:25
+  from: tony
+  text: 'answered disk-still-at-ceiling-after-t1-which-t2-0ca03f: retention-tighten — Cut mddb-backup KEEP_COPIES
+    3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'answer-sweep: executed ''retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP'' -> put on hold'
+- at: 2026-12-12 19:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-12 19:27
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-12 19:27
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:28
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.73 > 1.5)'
+- at: 2026-12-12 19:28
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 19:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 19:28
+  from: chaba
+  text: started devin-task-20261212-192853-goal-execute-the-approved-rete on tony-macbook (dispatch)
+- at: 2026-12-12 19:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): Board request answers do NOT execute themselves — an auto-close between answer
+    a; VERIFY-QUEUE triage can re-hold an already-merged card on a stale "no committed ; Deploy note: hosts need
+    the new file via their chaba checkout sync (chaba-repo-s; [idc03-load-gate-and-sampler-check] primer injected
+    8 lesson(s): idc02''s kanban-; [session-mining-gateway-blocked-20261207] primer injected 8 lesson(s): Live idc0;
+    [timer-alert-idc03-chaba-host-ready-check] [resolved] mn01 ve'
+- at: 2026-12-12 19:29
+  from: devin
+  text: 'retention-tighten picked up: idc03 / already at 79% (62G free, was 90%) — ~/mddb-backups down to 13G/newest-1
+    per instance. Applying KEEP_COPIES 3->2 + CAP_GB 80->40 to mddb-backup.sh (repo canonical + deployed ~/mddb-backup.sh),
+    then verifying.'
+- at: 2026-12-12 19:30
+  from: devin
+  text: 'DONE retention-tighten: stacks/idc03/mddb/mddb-backup.sh defaults now KEEP_COPIES=2 CAP_GB=40, deployed
+    to idc03:~/mddb-backup.sh (md5-verified, bash -n clean, no unit env/drop-in overrides). idc03 / = 79% used /
+    62G free — below the 90% bar (~/mddb-backups already 13G newest-1/instance). Trail: docs/ssot/jobs/mddb/2026-12-12-backup-retention-tighten.yml;
+    commit e509aef on dispatch branch.'
+- at: 2026-12-12 19:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-192853-goal-execute-the-approved-rete no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 19:32
+  from: chaba
+  text: 'merge-sweep: merged 652e9173 (dispatch/20261212-192853-goal-execute-the-approved-rete from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-192853-goal-execute-the-approved-rete.md)
+    — held in review (review_kind=triage — human-gated)'
+- at: 2026-12-12 19:32
+  from: local
+  text: 'pub milestone: card verified: disk-auto-idc03-root on idc03 — merged 652e9173 (dispatch/20261212-192853-goal-execute-the-approved-rete
+    from tony-macbook) -> origin/master — verified — merged 652e9173 (dispatch/20261212-192853-goal-execute-the-approved-rete
+    from tony-macbook) -> origin/master — verified — held in review (review_kind=triage — h [evt-a6065b057a8cc415]'
+- at: 2026-12-12 19:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-192853-goal-execute-the-approved-rete,
+    branch dispatch/20261212-192853-goal-execute-the-approved-rete on tony-macbook'
+- at: 2026-12-12 19:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 19:33
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 19:33
+  from: chaba
+  text: pushed dispatch/20261212-192853-goal-execute-the-approved-rete to origin
+- at: 2026-12-12 19:33
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261212-192853-goal-execute-the-approved-rete - not something
+    we can merge — close will block until merged'
+- at: 2026-12-12 19:35
+  from: chaba
+  text: 'merge-sweep: verified — held in review (review_kind=triage — human-gated)'
+- at: 2026-12-12 20:33
+  from: devin
+  text: 'tony 2026-12-12: accepted ''accept'' — and the landscape changed anyway: mddb compaction reclaimed ~75G
+    (mddb 46->8.3G, ops 39->5.7G, cms 11->6.7G) + backups trimmed to 1-per-bank. Now 55%, 133G free — tonight''s
+    02:34 backup has headroom. Keep open until that run lands, then it self-resolves. ~/restic-offsite 38G flagged
+    legacy (superseded by direct-to-gdrive) — under review.'
+- at: 2026-12-12 20:38
+  from: devin
+  text: 'correction on my earlier comment: ~/restic-offsite (38G) is NOT legacy — it''s tony-dell''s weekly offsite
+    replica (dell-restic-offsite.timer Sun 06:00 -> sftp:idc03:restic-offsite, last write Dec 6 on-schedule, next
+    run Dec 13). Do not offload/delete; declared in ssot.disaster-recovery.yml.'
+- at: 2026-12-18 12:00
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-18 12:00
+  from: chaba
+  text: 'review-sweep: condition cleared — / 84% used, 47.9GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
+- at: 2026-12-18 12:00
+  from: chaba
+  text: session tabby-notebo… hidden on tony-macbook
+requests:
+- id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
+  ask: Disk still at ceiling after T1. Which T2/T3 lever?
+  status: answered
+  at: 2026-12-12 17:16
+  from: devin
+  options:
+  - id: offload-backups
+    label: ★ Archive-offload mddb-backups + restic-offsite to gdrive (rclone->verify->delete via archive-offload.yml,
+      frees ~68G, approval-gated step)
+    action: queue
+  - id: retention-tighten
+    label: Cut mddb-backup KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)
+    action: hold
+  - id: move-mddb
+    label: Relocate mddb data dirs or backup dir to a bigger disk/host (bigger change, needs planning)
+    action: hold
+  - id: accept
+    label: 'Accept: mddb bank backup keeps skipping until space frees; monitor only'
+    action: none
+  answer: retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback
+    depth)
+  executed: 2026-12-12 hold
+spec: 'Goal: Execute the approved retention-tighten lever on idc03 root by cutting mddb-backup KEEP_COPIES from
+  3 to 2 and CAP_GB from 80 to 40 to free disk space. Host: idc03. Repo: chaba. Constraints: Rely only on the retention-tighten
+  instruction provided in recent comms; do not invent paths or unmentioned commands. Testable done-condition: mddb-backup
+  configuration is updated on idc03 to KEEP_COPIES=2 and CAP_GB=40, and root disk usage drops below the critical
+  90% threshold.'
+claim:
+  since: 2026-12-12 19:28

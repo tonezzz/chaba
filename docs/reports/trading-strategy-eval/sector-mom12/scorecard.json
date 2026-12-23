@@ -1,0 +1,121 @@
+{
+ "schema_version": "trading-strategy-scorecard/v1",
+ "generated_at": "2026-12-15",
+ "card": "god-sector-rotation-contract",
+ "strategy_id": "sector-mom12",
+ "definition_hash": "cdfb38eb186a7ca4",
+ "registered": "2026-12-14",
+ "holdout_start": "2026-12-14",
+ "holdout_end": "2027-03-31",
+ "data": {
+  "path": "docs/reports/trading-strategy-eval/sector-mom12/",
+  "end": "2026-12-14",
+  "notes": [
+   "Canonical evidence = registered mark-only rules (set_sector_paper.py --tag sector-mom12 --regime6m) rescored under the PIT-correct BoP membership convention (set_sector_pit_audit.py lag=1) by experiments/trading-strategy-eval/score_sector_basket.py; group ledger ledger_sector_bop-mom12-regime6m_20261215.csv reproduces the stage-6 audit base +362.7%/Sharpe 0.56 exactly.",
+   "Tradeable expression = stock-level basket (BoP PIT members of top-tercile fine sectors, group-balanced EW, regime6m gate, 0.15% cost) scored daily on the canonical missing-close policy — ledger_sector_basket_daily.csv + basket-position-{lots,paths,episodes}.csv + sector-basket-oracle.json.",
+   "Sector map is set_pit_sectors.csv CURRENT snapshot, not point-in-time — bounded residual quantified in registry pit_sector_check (7.55% member-months UNKNOWN, direction: mildly flatters).",
+   "Forward OOS: holdout 2026-12-14 -> 2027-03-31 declared; first OOS month-end decision 2026-12-31 via set-sector-paper job (ledger_sector_sector-mom12{,-oos}_*.csv on tony-dell ~/set-eval/paper).",
+   "wave1-scorecards.json rollup regenerated 2026-12-15 on tony-dell (data end 2026-12-14); retired basket strategies dropped per registry status."
+  ]
+ },
+ "strategies": [
+  {
+   "id": "sector-mom12",
+   "name": "SET Sector Momentum 12m + Regime Gate",
+   "wave": null,
+   "horizon": "H1 month",
+   "status": "incubate-paper",
+   "registered": "2026-12-14",
+   "holdout_start": "2026-12-14",
+   "holdout_end": "2027-03-31",
+   "definition_hash": "cdfb38eb186a7ca4",
+   "evidence": {
+    "window": ["2007-01-31", "2026-12-14"],
+    "years": 19.95,
+    "total_ret_pct": 362.69,
+    "cagr_pct": 8.02,
+    "sharpe": 0.56,
+    "maxdd_pct": -37.41,
+    "exposure_pct": 57.2,
+    "benchmark": {
+     "label": "SET index buy-hold",
+     "total_ret_pct": 114.2,
+     "cagr_pct": null,
+     "sharpe": null,
+     "maxdd_pct": null,
+     "ew_all_pit_ret_pct": 60.65
+    },
+    "excess_total_vs_benchmark_pct": 248.49,
+    "n_months": 239,
+    "invested_months": 137,
+    "regime6m_gate": true,
+    "evidence_kind": "paper-ledger-summary-rescored-bop",
+    "evidence_source": "docs/reports/trading-strategy-eval/sector-mom12/sector-basket-scorecard.json mark_only_group_ledger",
+    "cost_model": 0.0015,
+    "sensitivities": [
+     {
+      "label": "stock-basket daily (tradeable expression, BoP members, group-balanced, 0.15% cost)",
+      "window": ["2007-01-03", "2026-12-14"],
+      "total_ret_pct": 339.37,
+      "cagr_pct": 7.7,
+      "sharpe": 0.59,
+      "maxdd_pct": -41.49,
+      "benchmark_total_ret_pct": 120.01,
+      "excess_total_vs_benchmark_pct": 219.35,
+      "invested_days_pct": 57.2,
+      "n_rebalances": 125,
+      "avg_rebal_turnover_pct": 64.42,
+      "note": "Retains ~94% of the mark-only return — the edge survives stock-level implementation with realistic costs and PIT membership."
+     },
+     {
+      "label": "live EoP ledger (original membership convention, through 2026-12-11)",
+      "window": ["2007-01-31", "2026-12-11"],
+      "total_ret_pct": 358.3,
+      "cagr_pct": 7.97,
+      "sharpe": 0.55,
+      "maxdd_pct": -44.07,
+      "benchmark_total_ret_pct": 112.08,
+      "note": "Pre-PIT-fix baseline; BoP rescore is +362.7%/0.56 — membership lookahead did not inflate the edge."
+     }
+    ],
+    "oracle": {
+     "episodes": 1093,
+     "actual_return_pct": {"mean": 4.92, "median": -0.3},
+     "hindsight_capture_pct": {"mean": -59.85, "median": -4.44},
+     "constrained_capture_pct": {"mean": -43.97, "median": 70.4},
+     "hindsight_regret_pp": {"mean": 18.88, "median": 11.73},
+     "note": "Episode-level oracle over 3,674 stock lots; exit-timing lens only — the strategy's edge is monthly selection+regime, not per-position exits. Constrained capture median +70.4%; hindsight mean dragged by tail episodes (e.g. KCE +188.9% actual vs +381.9% oracle)."
+    },
+    "position_lots": 3674,
+    "position_episodes": 1093,
+    "position_path_rows": 78261,
+    "pit_sector_check": "current-snapshot sector map, NOT point-in-time — 7.55% member-months UNKNOWN (mildly flatters, direction-quantified); BoP membership fix does not collapse the edge (registry pit_sector_check block)"
+   },
+   "verdict": {
+    "state": "incubate",
+    "reasons": [
+     "Regime-conditioned fine sector momentum survives every honesty check applied to date: PIT (BoP) membership rescore +362.7%/Sharpe 0.56 vs EoP +358.3%/0.55 — the audit's membership lookahead did not inflate the edge.",
+     "The tradeable stock-basket expression (group-balanced BoP members, 0.15% cost, canonical delist policy) returns +339.4% vs SET buy-hold +120.0% (excess +219.4pp), CAGR 7.7%, Sharpe 0.59, maxDD -41.5% — the edge is implementable, not just mark-only.",
+     "The regime6m gate is the key insight and it is now frozen in exact_rules: unconditional fine mom12 is weak (+6.46%/yr net spread), conditioned on SET trailing-6m > 0 the bull-regime spread is +17.4%/yr (t=3.84, hit 65.7%) vs -5.3%/yr bear — trade only in trend.",
+     "Contract promotion complete: registered 2026-12-14, frozen holdout 2026-12-14 -> 2027-03-31 declared, forward paper ledger accumulating via set-sector-paper (first OOS decision 2026-12-31)."
+    ],
+    "caveats": [
+     "The scored 2007->2026 window IS the selection window — mom12 lookback, fine granularity, tercile pick and the regime6m gate were all chosen on it; DSR 0.21 @ N=1000 does not clear the multiple-testing bar. In-sample selection bias disclosed, not eliminated.",
+     "Sector map is a current snapshot (set_pit_sectors.csv harvested 2026-12-14), not point-in-time — historical reclassifications are invisible; bounded residual accepted for incubate-paper, rebuild if a sector-history source appears.",
+     "7.55% of PIT member-months carry UNKNOWN sector (42 dead tickers concentrated 2005-2009) and were excluded — they underperformed known-sector members ~0.5pp/month, so exclusion mildly flatters group returns.",
+     "Basket maxDD -41.5% is worse than mark-only -37.4% (single-name gap risk inside groups); position sizing is equal-weight, no volatility scaling.",
+     "Forward holdout has ~1 trading day at scorecard time — verification is structural (frozen rules + declared window), not yet empirical."
+    ]
+   },
+   "verification": {
+    "state": "verified",
+    "reasons": [
+     "evaluation window ends 2026-12-11, before registry registration 2026-12-14",
+     "frozen holdout window declared: 2026-12-14 -> 2027-03-31",
+     "scorecard window does not yet cover holdout end 2027-03-31",
+     "note: 'verified' certifies holdout discipline going forward; the scored window doubles as the parameter-selection window — see verdict.caveats for the in-sample selection bias that verification.state does not capture"
+    ]
+   }
+  }
+ ]
+}

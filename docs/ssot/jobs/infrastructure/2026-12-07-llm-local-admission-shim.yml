@@ -1,0 +1,83 @@
+id: 2026-12-07-llm-local-admission-shim
+title: llm-admission-shim — per-upstream load gates for local ollama LLM legs (generalizes kkmac pattern)
+host: idc03
+unit: llm-admission-shim.service   # user unit, ~/.config/systemd/user/ + rendered drop-in
+code:
+  - scripts/litellm/llm-admission-shim.py   # multi-listener gated proxy
+  - scripts/llm-admission-render.py          # SSOT -> env + drop-in renderer
+  - docs/ssot/infrastructure/ssot.llm-admission.yml  # upstream + gate registry
+  - ansible/playbooks/llm-admission-converge.yml     # converge (-e llm_admission_apply=true)
+card: llm-local-admission-shim
+why: >-
+  2026-12-07 incident: omen hit load ~67/12 cores during a TEI bench and
+  the ollama embed+chat legs kept receiving traffic — static LiteLLM
+  chains cannot see host saturation. kkmac-admission-shim :11447 already
+  gates one leg; this generalizes the pattern to the other local ollama
+  upstreams so every local leg can shed load with a fast 503.
+architecture: >-
+  Port-per-upstream listeners on the idc03 tailnet IP (NOT one mux
+  listener) so each LiteLLM leg keeps its own api_base + independent
+  fallback semantics — a denied leg 503s and the chain falls through,
+  exactly like kkmac :11447:
+    100.102.134.91:11450 idc03-ollama  -> http://100.102.134.91:11434  probe local
+    100.102.134.91:11451 tony-dell-ollama -> http://100.68.142.13:11446 probe ssh:tony-dell
+    100.102.134.91:11452 omen-ollama   -> http://100.75.102.88:11434  probe ssh:tony-omen
+gates: >-
+  Per upstream, declared in ssot.llm-admission.yml (all cached
+  LLM_ADM_CACHE_S=5s; fail-closed on probe failure):
+  load1/cores > max_load_per_core (1.5 default) -> load_high;
+  MemAvailable < min_mem_avail_mb -> mem_low; disk free <
+  min_disk_free_gb -> disk_low; temp_c > max_temp_c -> temp_high
+  (only where the probe reports it); ollama /api/ps resident models >
+  max_resident_models -> too_many_resident_models; upstream
+  unreachable -> upstream_unreachable. Host probes: local /proc reads
+  for idc03, `ssh <host> sh -s` read-only signal script for dell/omen
+  (BatchMode key auth already in place). Force-drain: touch
+  $XDG_RUNTIME_DIR/llm-admission-shim/<name>.deny -> 503s on next
+  re-probe (<= cache_s); runtime dir clears on logout so denies cannot
+  survive a restart.
+contract: >-
+  Deny = 503 {"error":{"type":"admission_denied",
+  "code":"llm_admission_denied","reasons":[...],"upstream":"<name>",
+  "signals":{...}}} after draining the request body — same shape class
+  as kkmac shim so LiteLLM fallbacks engage unchanged. Pass-through
+  preserves streaming (chunked upstream -> Connection: close body,
+  Content-Length pass-through). GET /health|/healthz on ANY listener
+  returns the full per-upstream gate snapshot + counters and refreshes
+  stale gates. Upstream timeout 130s > LiteLLM's 120s leg timeout.
+verified: >-
+  reports/llm-admission-bench-2026-12-07.json — idle admit / induced
+  deny / recover on all three legs; idc03-ollama denied under REAL
+  load (~35/4c); tony-dell denied under 12-hog stress (lpc 1.65);
+  omen via force-deny file. Deny 503 from idc02 backend 5-12ms cached.
+  Pass-through adds ~1ms p50. LiteLLM soak: temp bench-dell-shim alias
+  on live idc02 config -> admit 200, force-deny -> fallback chain
+  served 200 (denied+2/proxied+0 on shim stats), revert clean.
+soak_finding: >-
+  Fallback chains can route AROUND the gate: bench-dell-shim's deny
+  fell through `summary` to a qwen2.5:7b leg that reached tony-dell
+  ollama DIRECT (:11446, ungated). Prod rollout must either repoint
+  legs at the shim AND gate/reorder fallback targets, or accept that
+  saturated hosts remain reachable via sibling legs.
+ops: >-
+  Converge: scripts/ansible-run.sh playbooks/llm-admission-converge.yml
+  --check then -e llm_admission_apply=true. Env rendered to
+  ~/.config/llm-admission-shim/upstreams.env + drop-in
+  llm-admission-shim.service.d/zzzzzz-llm-admission-ssot.conf.
+  Code runs from the idc03 exec checkout
+  ~/CascadeProjects/chaba/scripts/litellm/llm-admission-shim.py
+  (chaba-repo-sync keeps it current after merge).
+rollback: >-
+  Nothing points at the shim yet — disable the unit
+  (systemctl --user disable --now llm-admission-shim.service) or set
+  enabled:false on upstreams in ssot.llm-admission.yml + re-converge.
+  The bench alias + live config edit were already reverted.
+followups: >-
+  Rollout card: repoint prod local legs (ollama @ idc03:11434,
+  ollama-qwen7b/tonydell, omen legs in ssot.llm-gateway.yml chains) at
+  :11450-11452 one leg-class at a time, watching fallback behavior;
+  decide per-leg whether fallback targets must also be gated (soak
+  finding); tune max_load_per_core from netdata history (1.5 is a
+  starting ceiling — omen's 2026-12-07 incident ran ~5.6/core);
+  consider longer CACHE_S for deny states to cut ssh probe rate under
+  sustained saturation.

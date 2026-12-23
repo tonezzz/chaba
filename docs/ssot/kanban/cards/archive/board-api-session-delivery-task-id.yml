@@ -1,0 +1,128 @@
+id: board-api-session-delivery-task-id
+title: 'board-api: session delivery skips on missing action.task_id — stamp at claim + comms fallback'
+column: done
+updated: 2026-12-21 04:21
+brief: Recurring 'answer/comment saved but session delivery skipped (bad task_id)' — _deliver_to_session requires
+  action.task_id but the claim path never stamps it (only writes the 'started devin-task-<id>' comm). Hit live on
+  OPS-2332 2026-12-13; pattern appears across dozens of archived cards. Mid-flight answers silently never reach
+  running sessions.
+priority: medium
+tags:
+- dispatch
+- board-api
+spec: 'ROOT CAUSE (verified 2026-12-13): scripts/board/board-api.py::_deliver_to_session (~line 2870) reads a.get(''task_id'')
+  and regex-gates it; kanban-dispatch/runner-agent write the ''started devin-task-<id>-<epoch> on <host>'' comms
+  line at claim but never set action.task_id — so every answer/comment to a running session skips delivery. merge-sweep.py::task_id_for
+  already resolves task_id via claim.session -> comms ''devin-task-<id>'' -> runner state.json; board-api does not.
+
+
+  FIX (both halves):
+
+  1) STAMP AT CLAIM — wherever the ''started devin-task-...'' comm is emitted (kanban-dispatch.py claim path and/or
+  runner-agent.py), also set action.task_id on the card in the same write. The info is already in hand.
+
+  2) COMMS FALLBACK — in _deliver_to_session, when action.task_id is absent/invalid, resolve via the same order
+  merge-sweep uses (claim.session -> latest comms ''started devin-task-…'' line -> runner-agent state.json on the
+  runner host) before giving up. Reuse/extract shared helper if clean; do not fork divergent parsing.
+
+
+  VERIFY: on a card with a running dispatch, POST /respond or /comment -> comms must say ''delivered to running
+  session <tid>'' (not ''skipped (bad task_id)'') and the line must appear in <task_dir>/answers.jsonl on the runner
+  (ssh-verify for remote runners). Regression: card with no running action still returns '''' silently.
+
+
+  NOTE: answers.jsonl is the TASK_RAILS fast path — sessions also read comms, so impact is delayed-not-lost delivery;
+  still worth fixing since long sessions can run hours without re-reading comms.'
+ref: OPS-2341
+comms:
+- at: 2026-12-13 17:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 17:37
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-13 17:37
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 17:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.87 > 0.7)'
+- at: 2026-12-13 17:37
+  from: con01
+  text: claimed
+- at: 2026-12-13 17:37
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.25 > 0.75)'
+- at: 2026-12-13 17:38
+  from: chaba
+  text: started devin-task-20261213-173808-root-cause-verified-2026-12-13 on con01 (dispatch)
+- at: 2026-12-13 17:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip;
+    Drift-defer cards are often already healed by the time a dispatch lands — sha256; runner-agent `_request_answer()`
+    returns ANY answered `job-input-<cid>` request ; runner-agent claim order is priority high>medium>absent>low
+    then oldest updated ; verify_contains/verify_sections were read by the fixture verifiers but absent fr; Every
+    dead-claim path uses one rule: under the cap -> status='
+- at: 2026-12-13 17:38
+  from: devin
+  text: 'dispatch started: investigating _deliver_to_session + claim-path task_id stamping'
+- at: 2026-12-13 17:53
+  from: devin
+  text: 'done — both halves landed on dispatch branch (c6f7f59b9e7 + outcome 0aab3a37ebb). (1) STAMP: new /action
+    do=session verb; runner-agent posts it after start_task (task_id+claim.session, claiming-host gated, idempotent).
+    (2) FALLBACK: dispatch_repos.session_task_id is now the canonical resolver (task_id->claim.session->started-devin-task
+    comms->runner state.json); merge-sweep delegates to it; _deliver_to_session + _hide_dispatch_session_now resolve
+    through it with launched_only+charset gates. Veri'
+- at: 2026-12-13 17:55
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-173808-root-cause-verified-2026-12-13/transcript.json
+    | devin-t'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:55
+  from: chaba
+  text: pushed dispatch/20261213-173808-root-cause-verified-2026-12-13 to origin
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'auto-merge not done: merge: runner-tooling pin contract gate blocked: (failures=1) — close will block until
+    merged'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 18:03
+  from: chaba
+  text: 'merge-sweep: merged b1fafd15 (dispatch/20261213-173808-root-cause-verified-2026-12-13 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-173808-root-cause-verified-2026-12-13.md)
+    — auto-closed'
+- at: 2026-12-13 18:03
+  from: local
+  text: 'pub milestone: card verified: board-api-session-delivery-task-id on idc03 — merged b1fafd15 (dispatch/20261213-173808-root-cause-verified-2026-12-13
+    from con01) -> origin/master — verified — auto- — merged b1fafd15 (dispatch/20261213-173808-root-cause-verified-2026-12-13
+    from con01) -> origin/master — verified — auto-closed [evt-125d4655512257a2]'
+- at: 2026-12-13 18:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-173808-root-cause-verified-2026-12-13,
+    branch dispatch/20261213-173808-root-cause-verified-2026-12-13 on con01'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-173808-root-cause-verified-2026-12-13/transcript.json
+    | devin-task-20261213-173808-root-cause-verified-2026-12-13.service: Consumed 41.882s CPU time, 545.1M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-13 17:37
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 18:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-173808-root-cause-verified-2026-12-13.md

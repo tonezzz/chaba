@@ -1,0 +1,33 @@
+{
+ "unit": "ansible/playbooks/bench-edu-manage.yml",
+ "purpose": "Run scripts/bench-edu-manage.py reproducibly on a target host: ensures repo checkout + .venv-bench venv + deps, optionally runs the benchmark (bench_mode=prepare default = no run), fetches report artifacts back to the controller.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Secrets boundary respected: vault_* vars only, empty defaults omit env keys, header explicitly bans secrets in chat/committed YAML and SSOT/kanban mutations",
+  "Read-only-ish default posture: bench_mode=prepare + bench_manage_repo=false mean a bare run only provisions a venv; the benchmark run task is gated on bench_mode=='run'",
+  "Header documents the governed workflow (check -> approval -> converge -> verify -> job SSOT evidence) referencing ssot.ansible-change-procedure.yml",
+  "YAML parses clean; referenced script scripts/bench-edu-manage.py exists in tree",
+  "Artifacts fetched to playbook_dir/artifacts/<host>/ rather than written into the repo checkout"
+ ],
+ "drift_or_risk": [
+  "hosts: all violates the procedure's target_policy ('always --limit or an explicit inventory group; never a blanket all: run') at the playbook level — the header comment 'always narrow with --limit' relies on operator discipline; sibling gated playbooks (con01-base, con01-jev-services, env-key-set) enforce scope with an ansible_limit assert and this one does not",
+  "Not listed in playbook_registry of ssot.ansible-change-procedure.yml — the locate step of the governed workflow cannot discover it",
+  "repo var hardcodes /home/tony/CascadeProjects/chaba — the job-exec checkout on tony-dell/idc03, correct today but silently wrong if run from a host whose checkout path differs (no per-host override)"
+ ],
+ "verdict": "debt",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-bench-edu-manage-scope-and-registry",
+   "note": "Add an ansible_limit scope assert (apply or any run), register in playbook_registry or document registry as intentionally partial, consider per-host repo path override"
+  }
+ ],
+ "children": [],
+ "evidence": "yaml.safe_load parse OK; ls scripts/bench-edu-manage.py present; read against ssot.ansible-change-procedure.yml target_policy/workflow/var_contract + playbook_registry; converge-check.py CONVERGES reviewed (bench playbook absent — acceptable, it is not a converge surface)",
+ "at": "2026-12-08T22:30:00+07:00",
+ "actor": "devin"
+}

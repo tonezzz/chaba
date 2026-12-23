@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-pytest-suite
 title: Timer chaba-pytest-suite on tony-omen failing
 column: backlog
-updated: 2026-12-04 04:27
+updated: 2026-12-19 20:02
 priority: high
 tags:
 - timer-alert
@@ -471,6 +471,209 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-04 03:59) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
     — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-05 03:47
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 03:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-05 04:07
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-05 04:07
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-05 03:52) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-05 04:17
+  from: devin
+  text: '[still suspicious] Last run (12-05 03:52) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-05 10:36
+  from: devin
+  text: '### Card evidence: `chaba-pytest-suite.service` on `tony-omen`
+
+    - **Status:** failed
+
+    - **Classification:** regression (high confidence)
+
+    - **Summary:** Dec 05 03:52:02 tony-omen bash[3285669]: tests/test_consultant_fixture.py:40: AssertionError
+
+    - **Checks:** 3/5 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_tail` | ok | 109 lines captured |
+
+    | `timer_info` | ok | 0 timer line(s) |
+
+    | `systemd_show` | fail | ActiveState=failed SubState=failed Result=exit-'
+- at: 2026-12-05 14:05
+  from: devin
+  text: 'FIXED 2026-12-05 ~14:1x ICT: nightly failed on 2 tests. (1) consultant_fixture source-path — already fixed
+    upstream before this sweep (6/6 pass on current master; nightly ran a stale checkout). (2) test_render_jobs
+    GeneratedTree drift — ssot.jobs.yml gained free-models-feed (idc02) + timer-catalog-audit (idc03) without committing
+    rendered units; both timers ARE installed+scheduled on-host. Ran render-jobs.py, committed 4 unit files (44267a4bf0c);
+    35/35 render_jobs tests pass locally. Next nightl'
+- at: 2026-12-05 14:05
+  from: devin
+  text: closed by devin
+- at: 2026-12-05 14:17
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-05 14:17
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-05 03:52) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-05 14:27
+  from: devin
+  text: '[still suspicious] Last run (12-05 03:52) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-05 14:36
+  from: devin
+  text: 'Checked 14:38: last failure was 03:52 run — 2 tests. (1) test_render_jobs GeneratedTree drift from timer-catalog
+    batch-2 jobs — fixed on master in 9027e73e6c8 (rendered units committed). (2) consultant_fixture cited archived
+    positive-signal-primer — omen checkout was stale; current master fixture already points at cards/archive/ path.
+    Verified GeneratedTree green locally (35 tests). Next nightly run should pass once omen repo-sync pulls; alert
+    will re-fire if not.'
+- at: 2026-12-05 14:53
+  from: devin
+  text: 'Update 14:55: forced chaba-repo-sync on omen — now at 1974d5fd7a0 containing both fixes (render units 9027e73e6c8,
+    census c2c40452cc6). Next nightly pytest run is the verification.'
+- at: 2026-12-06 07:24
+  from: devin
+  text: 'Fixed 2026-12-06: nightly failure was tests/ada/test_cms_slug_derivation_drop.py + test_write_fidelity_drop.py
+    (AssertionError: patch diverged vs ada-voice checkout). Both drops had MERGED upstream then drifted, so git
+    apply -R no longer matched. _drops.check_patch now falls back to content presence (distinctive added lines)
+    -> merged. Commit 5b11b8ea017 on chaba master (pushed); verified on tony-omen in ~/.venvs/chaba-pytest: 28 passed.'
+- at: 2026-12-13 17:13
+  from: devin
+  text: 'evidence: pytest suite exit 1 after 30min — real test failures in the suite. NOTE jobrun-regress card also
+    exists; whichever lands first should close the other. queued.'
+- at: 2026-12-13 17:13
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-13 17:13
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:13
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.17 > 0.75)'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 17:14
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.88 > 0.7)'
+- at: 2026-12-13 17:15
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 17:17
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:17
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 17:18
+  from: chaba
+  text: started devin-task-20261213-171820-investigate-the-failure-of-the on tony-macbook (dispatch executor=claude)
+- at: 2026-12-13 17:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
+    20:31); [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure
+    on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-report-wa;
+    [timer-alert-idc02-embed-lane-banks] [batch A 18:55 +07] Root'
+- at: 2026-12-13 17:24
+  from: devin
+  text: 'investigating: pulled journal on tony-omen — 12-13 run failed 23 tests / 3498 passed. Root causes identified,
+    fixes on dispatch branch: (1) test_wp_read_update_drop still stubbed backend.wp_client after SEC-2048 wp_door
+    rewire (16 ImportErrors) — harness rewritten to stub wp_door; (2) fleet_host_parsing tests stale since con01
+    gained devin executor 2026-12-07; (3) consultant fixture cited 3 cards since moved to cards/archive/; (4) gemini-api-dev
+    skill added without updating explored-skills contr'
+- at: 2026-12-13 17:25
+  from: devin
+  text: 'DONE — root-caused the 12-13 nightly failure (23 failed/3498 passed): all stale test contracts, no product
+    bugs. Fixed on dispatch/20261213-171820-... @46796286968+40873dce683: (1) wp_read_update_drop harness rewritten
+    for the wp_door contract (16 ImportErrors since SEC-2048 rewire); (2) fleet_host_parsing updated for con01 devin
+    executor (2026-12-07); (3) consultant fixture sources repointed to cards/archive/; (4) gemini-api-dev added
+    to skills contract+USAGE; (5) warmup cpu-spin tick 20k->2k i'
+- at: 2026-12-13 17:25
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-171820-investigate-the-failure-of-the no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 17:26
+  from: chaba
+  text: 'merge-sweep: merged 14b29b25 (dispatch/20261213-171820-investigate-the-failure-of-the from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-171820-investigate-the-failure-of-the.md)
+    — auto-closed'
+- at: 2026-12-13 17:26
+  from: local
+  text: 'pub milestone: card verified: timer-alert-tony-omen-chaba-pytest-suite on idc03 — merged 14b29b25 (dispatch/20261213-171820-investigate-the-failure-of-the
+    from tony-macbook) -> origin/master — verified — merged 14b29b25 (dispatch/20261213-171820-investigate-the-failure-of-the
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-0a3a3f769e0cd688]'
+- at: 2026-12-13 17:26
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-171820-investigate-the-failure-of-the,
+    branch dispatch/20261213-171820-investigate-the-failure-of-the on tony-macbook'
+- at: 2026-12-13 17:28
+  from: tony-macbook
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261213-171820-investigate-the-failure-of-the/transcript.json
+    | devin-task-20261213-1'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-13 17:37
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:37
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 08:04) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-13 17:47
+  from: devin
+  text: '[still suspicious] Last run (12-13 08:04) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-13 17:50
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 17:57
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-13 17:57
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-13 08:04) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-13 18:04
+  from: devin
+  text: 'SWEEP diagnosis: 23 failed / 3498 passed in 30min — REAL test failures, not infra: test_agents_skills_explored
+    (skill missing name/description), test_consultant_fixture (shipped fixture sources aren''t real cards) + ~21
+    more. Needs actual test triage — likely recent merges broke fixtures/skills registry.'
+- at: 2026-12-13 18:06
+  from: devin
+  text: '[still suspicious] Last run (12-13 08:04) of `chaba-pytest-suite.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-pytest-suite.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
 spec: Investigate the failure of the chaba-pytest-suite.service systemd user timer on the tony-omen host, where
   the last run at 03:57 on 11-21 exited with an error code. Access the host systemd journal using `journalctl --user
   -u chaba-pytest-suite.service` and review the timer-timeline-tony-omen CMS entry to identify the root cause of
@@ -478,4 +681,23 @@ spec: Investigate the failure of the chaba-pytest-suite.service systemd user tim
   in the card context, and resolved or reported without requiring further user clarification.
 action:
   status: done
-claim: {}
+  type: dispatch
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:25
+  result: 'exit=0 share/devin-dispatch/tasks/20261213-171820-investigate-the-failure-of-the/transcript.json | devin-task-20261213-171820-investigate-the-failure-of-the.service:
+    Consumed 1min 24.191s CPU time over 6min 48.847s wall clock time, 1G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-13 17:17
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:33
+  note: verified — evidence checks green, closing itself
+spec_verified: '2026-12-19'

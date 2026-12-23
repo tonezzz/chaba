@@ -1,0 +1,193 @@
+id: event-study-thai-eia-environmental-facto-4b5dfb
+title: 'Event-study: Thai EIA/environmental/factory-approval events — CAR battery'
+column: done
+updated: 2026-12-21 21:55
+priority: medium
+tags:
+- research
+- trading
+- event-study
+- thailand
+- environment
+spec: 'Explore whether Thai environmental/industrial-approval events move equities — Tony ask 2026-12-19 (''HIA,
+  ehia, environmental'').
+
+
+  SCOPE: (a) EIA approval announcements for industrial projects (petrochem, industrial estates, power); (b) factory
+  shutdown/pollution enforcement orders; (c) industrial estate openings/expansions; (d) environmental protest disruptions
+  (Map Ta Phut-type). Sources: GDELT news backfill (experiments/gold-thb-usd-causality/research/gdelt_*.py machinery
+  exists), SET filings/announcements, news archive. Target ~20-50 events 2015-2026; catalog in experiments/event-eia-th/catalog/events.jsonl
+  {date, event_type, affected_tickers, sectors}.
+
+
+  HYPOTHESES:
+
+  H1: shutdown/enforcement orders → negative CAR_m5p20 for the affected company; same-sector peers non-negative
+  or positive (capacity reallocation — mirrors tech-shock peer finding).
+
+  H2: EIA approvals → positive CAR for project owner/industrial-estate play; effect fades by m5p60 (approval is
+  expected, priced in).
+
+  H3: environmental-protest events hit the whole industrial-estate complex (sector-level, not single-name).
+
+
+  METHOD: reuse geopolitical-risk-events/event_study.py CAR machinery; SET names vs ^SET.BK; roles announter/peer;
+  pre10 leakage check; sector-peer + placebo controls; DSR deflation across battery.
+
+
+  DONE: per-hypothesis report block on this card + BEN-2588. Kill: <8 usable events or no clean single-company attribution
+  for shutdowns → inconclusive.'
+ref: OPS-2696
+comms:
+- at: 2026-12-19 16:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 17:30
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.07 > 0.7)'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:38
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: devin
+  text: 'Stage-1 first pass done (experiments/event-eia-th/, on master).
+
+
+    Catalog: 10 events 2009-08 to 2017-08 — Map Ta Phut court battle cluster (5 events), 2011 gas explosion, power-sector
+    EIA rejections/approval (Krabi, TPIPL rumor, Khao Hin Son, Thepa). Explicit ticker groups + sector read-across,
+    400-day placebo.
+
+
+    KEY FINDING — Map Ta Phut is the cleanest event signature in the program: permit suspension 2009-09-29 → affected
+    basket -7.2% m5p20, -8.5% m5p60 (persistent); reversal 2010-09-02 → +6.2%'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~189s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~223s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~56s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:34
+  from: devin
+  text: 'Verdict: KEEP-grade — Map Ta Phut permit suspension -8.5% m5p60 persistent, reversal +6.2% m5p20, complex-wide;
+    power-sector EIA rejections -3.3..-7.7%. Cleanest event signature in the BEN-2588 program. RESULTS.md on master
+    (experiments/event-eia-th/).'
+- at: 2026-12-19 20:34
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-21 20:57
+  from: tony
+  text: verified
+- at: 2026-12-21 21:55
+  from: devin
+  text: 'verified closeout sweep: research verdict merged: KEEP-grade event signature — Map Ta Phut permit suspension
+    -8.5% m5p60 persistent, reversal +6.2% m5p20, complex-wide; power-sector EIA rejections -3.3..-7.7%. RESULTS.md
+    is on master under experiments/event-eia-th/. The queued status left in review was stale queue noise; the research
+    artifact is merged and the card has no open request. Closing as completed.'
+- at: 2026-12-21 21:55
+  from: devin
+  text: closed by devin
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797676238
+  lane: devin
+  lane_source: kw
+claim: {}
+review_kind: verify

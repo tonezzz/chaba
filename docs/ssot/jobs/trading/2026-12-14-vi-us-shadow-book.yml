@@ -1,0 +1,94 @@
+title: 'vi-us-paper-refresh — weekly mark-only US shadow book (OPS-2440)'
+subtitle: ssot.jobs.yml entry + install record for scripts/vi-us-paper.py
+icon: clock
+
+decision:
+  summary: >
+    Card vi-us-shadow-book-start-accumulating-us-7dcd7a (OPS-2440), Tony
+    directive 2026-12-14 option 4: start the US shadow book now so
+    evidence accumulates while the TH book runs its quarters. Follows
+    OPS-2425 (vi-us-scores-2026-12-14.md — 85 names scored, 3 raw
+    gate-passers CMCSA/BKNG/T). Added job `vi-us-paper-refresh` to
+    docs/ssot/infrastructure/ssot.jobs.yml plus scripts/
+    vi-us-paper.py + scripts/vi-us-paper-commit.sh, rendered units
+    committed under systemd/generated/tony_dell/.
+  behavior: >
+    Weekly Sunday 06:30 Asia/Bangkok (30min after vi-paper-monitor,
+    Persistent catchup, RandomizedDelaySec=5min). vi-us-paper.py
+    scores the 85-name OPS-2425 overlap (vi-us-score.run2_us_symbols)
+    through vi-us-score.score_one — SEC EDGAR companyfacts (21d cache),
+    Yahoo chart bars, quoteSummary sector/shares/insider fill, and the
+    v1 sector overrides (Financials neutral legs + earnings-only IV,
+    REITs excluded, Utilities degraded-FCF). Selection mirrors the TH
+    gate: score>=60 AND px<=0.77*IV ranked by score, degenerate-flagged
+    names ineligible, top-quintile fallback when <5 gated (rule fired
+    recorded per refresh). Book = equal-weight USD hypothetical NAV
+    marked on Yahoo adjclose (total return, dividends included) —
+    mark-only: no cash, no costs, no promotion path. Benchmark =
+    equal-weight mean of all scored US names. Ledger
+    docs/reports/vi-us-paper-ledger.json + per-refresh
+    docs/reports/vi-us-paper-<date>.{json,md}; vi-us-paper-commit.sh
+    pathspec-commits docs/reports/vi-us-paper-* and pushes via
+    git-safe-push.sh (vi-paper-commit.sh twin).
+  degenerate_flags: >
+    Same card, workstream 2: vi-us-score.degenerate_reasons() marks
+    names whose inputs fail pre-registered sanity checks — iv/px
+    outside [0.1,5], |ROE|>100%, dividend_yield>15% (BKNG pilot:
+    IV 2272 vs px 155, ROE -96.9%, div yld 24.6%). Flagged names get
+    gate_eligible=false, a 'degenerate' list in the score JSON/MD,
+    and are excluded from vi-us-paper selection entirely (both gate
+    and quintile paths). First pass over the 85-name set: 16 flagged
+    (AAPL/HD/MA/MCD/ORLY/PM/ABBV ROE>100%; BKNG iv/px+div; AMD/AVGO/
+    LLY/MDT/PANW/PLTR/SHOP/TSLA iv/px<0.1). Report:
+    docs/reports/vi-us-degenerate-flags-2026-12-14.md.
+  universe_choice: >
+    The 85-name scored set from OPS-2425 (run-2 US overlap,
+    run2_us_symbols()) — committed and reproducible; data/vi-us/
+    universe.json is gitignored per-checkout so it cannot be the
+    canonical job input.
+  host_choice: >
+    tony_dell exec checkout, identical to vi-paper-refresh/monitor:
+    market-data cluster, residential-IP Yahoo path. condition_path on
+    scripts/vi-us-paper.py guards the not-yet-merged script — the unit
+    skips cleanly until chaba-repo-sync lands it post-merge.
+  timeout: >
+    60m. First run is cold (~85 EDGAR companyfacts fetches + serial
+    adjclose bars); steady state reuses the 21d facts cache and is
+    much faster. adjclose fetches are SERIAL with retry/backoff —
+    Yahoo 429s on parallel bursts from this IP (observed 2026-12-14
+    at 2-6 workers; query2 host + chaba UA used).
+  verification: >
+    `vi-us-paper.py refresh --limit 5` smoke (env-pinned ledger/report
+    paths) scored 5 names, fired DEGEN on AAPL/ABBV, selected 2
+    non-degenerate names under top-quintile, wrote ledger+report.
+    Full 85-name refresh run in-session seeded
+    docs/reports/vi-us-paper-ledger.json + vi-us-paper-2026-12-14.{md,
+    json}. render-jobs --check: OK 492 jobs. Units rendered under
+    systemd/generated/tony_dell/vi-us-paper-refresh.{service,timer};
+    install via ansible jobs-units-converge post-merge (dispatch
+    close-out does not install units).
+  files:
+    - scripts/vi-us-paper.py (new — US shadow book refresh/status)
+    - scripts/vi-us-paper-commit.sh (new — pathspec commit+push twin)
+    - scripts/vi-us-score.py (degenerate_reasons + gate_eligible +
+      report section — US pipeline only, TH vi-score.py untouched)
+    - docs/ssot/infrastructure/ssot.jobs.yml (job: vi-us-paper-refresh)
+    - systemd/generated/tony_dell/vi-us-paper-refresh.{service,timer}
+    - docs/reports/vi-us-paper-ledger.json,
+      vi-us-paper-2026-12-14.{json,md},
+      vi-us-degenerate-flags-2026-12-14.md
+  caveats: >
+    Mark-only shadow: the book re-selects weekly (finer evidence than
+    the TH quarterly cadence) — selection churn is expected and is
+    itself evidence. ROE>100% flags several legitimate buyback-heavy
+    names (AAPL/HD/MA) — the flag marks 'score inputs suspect', not
+    'bad company'; exclusion is conservative by design. Scores reuse
+    the OPS-2425 cached fundamentals until the 21d TTL expires.
+    vi-us-score.py price leg uses candle-backtest unadjusted close
+    (same as the OPS-2425 scorecard — gate semantics identical); the
+    book NAV uses adjclose so returns are total-return.
+  note: >
+    No secrets required — public SEC EDGAR + Yahoo endpoints only.
+    emit_run: true wires job-emit.py ExecStopPost. Rollback: remove
+    the ssot.jobs.yml entry + rendered units; the ledger/reports are
+    inert data files.

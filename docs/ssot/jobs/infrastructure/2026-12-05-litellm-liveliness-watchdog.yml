@@ -1,0 +1,108 @@
+id: 2026-12-05-litellm-liveliness-watchdog
+title: LiteLLM liveliness watchdog — :4000 wedge probe -> deduped board card
+card: litellm-liveliness-watchdog
+ref: OPS-1809   # parent incident OPS-1808 (litellm-gateway-wedged-idc03-20261205)
+date: 2026-12-05
+host: idc03     # the gateway host — the job runs here
+dispatch: dispatch-wt-20261205-161822-add-a-small-timer-job-ssot-job
+
+summary: >
+  Scheduled probe for the 2026-12-05 LiteLLM wedge class (OPS-1808):
+  litellm.service on idc03 accepted TCP on :4000 but served zero requests
+  for ~65min — /health/liveliness, /v1/models and /v1/embeddings all
+  hung, TCP backlog 1633/2048 — and the wedge stayed silent until
+  embed-lane-news timed out. This job curls
+  http://100.102.134.91:4000/health/liveliness every 5 minutes with a
+  10s timeout and files a deduped board-api card after 2 consecutive
+  failures (~10min detection vs the ~65min incident).
+
+incident:
+  date: 2026-12-05
+  host: idc03
+  signature: >
+    TCP :4000 LISTEN with backlog near-full, every HTTP endpoint hangs
+    (curl http=000), container health=starting FailingStreak=0, last
+    served request ~65min stale. Resolved by `systemctl --user restart
+    litellm.service` via ansible unit-lifecycle; /health/liveliness
+    back to 200 in 8ms and /v1/embeddings verified with real vectors.
+
+components:
+  script: scripts/litellm/liveliness-watchdog.py
+  job: docs/ssot/infrastructure/ssot.jobs.yml#litellm-liveliness-watchdog
+  units: systemd/generated/idc03/litellm-liveliness-watchdog.{service,timer}
+  alert_card: litellm-liveliness-alert   # board-api card, created on first episode
+  state: ~/.local/state/litellm-liveliness-watchdog/state.json
+         # LITELLM_WATCHDOG_STATE — consecutive_failures, alerted flag
+
+how_it_works:
+  probe: >
+    `curl -sS -o /dev/null -w %{http_code} --max-time 10
+    http://100.102.134.91:4000/health/liveliness` (override:
+    --url / LITELLM_LIVELINESS_URL; timeout LITELLM_PROBE_TIMEOUT_S).
+    ok = HTTP 200 only; non-200, curl error, and timeout all count as
+    failure.
+  alert_policy: >
+    LITELLM_ALERT_AFTER consecutive failures (default 2 = ~10min at the
+    5-min cadence) triggers ensure_card(): create the alert card in
+    column review if missing, reopen it if done, then comment the probe
+    detail. One alert per episode (state.alerted dedupes); milestone
+    comments at 6/12/24 failures; a RECOVERED comment closes the
+    episode when the probe returns 200.
+  exit_code: >
+    0 on HTTP 200, 1 on probe failure — the unit failure is deliberately
+    visible to timer-sentinel / job-health-sweep as a second signal
+    channel (same convention as podman-lock-watchdog).
+  no_remediation: >
+    The script NEVER restarts litellm.service. Auto-remediation
+    (ansible unit-lifecycle restart after N consecutive failures, with
+    a per-day cap) is gated behind a board decision raised on the
+    watchdog card — the consecutive_failures counter in state.json is
+    the hook a future remediation layer keys off.
+
+env:
+  BOARD_API: https://idc03.taila0626a.ts.net:10000 (or RUNNER_API)
+  LITELLM_LIVELINESS_URL: probe target (default the tailscale :4000 URL)
+  LITELLM_PROBE_TIMEOUT_S: curl --max-time (default 10)
+  LITELLM_ALERT_AFTER: consecutive failures before alerting (default 2)
+  LITELLM_WATCHDOG_STATE: state file path override
+
+verify:
+  - "python3 scripts/litellm/liveliness-watchdog.py --check   # state dump"
+  - "python3 scripts/litellm/liveliness-watchdog.py --dry-run # one probe, rc 0/1"
+  - "live: curl -m10 http://100.102.134.91:4000/health/liveliness -> 200"
+  - "journal: journalctl --user -u litellm-liveliness-watchdog.service"
+  - "failure drill (safe): --url http://127.0.0.1:9/x with BOARD_API=dead — state counter increments, no card writes"
+
+install:
+  - "merge dispatch branch, then on idc03 exec checkout:"
+  - "scripts/render-jobs.py --host idc03 --ids litellm-liveliness-watchdog --install"
+  - "chaba-repo-sync picks up the script on the next hourly sync (idc03 15-min cadence)"
+  - "first alert card litellm-liveliness-alert is created lazily on the first real episode — not at install"
+
+coexistence:
+  litellm-liveliness-guard: >
+    A TEMPORARY stopgap (ssot.jobs.yml#litellm-liveliness-guard, marked
+    REMOVE when the permanent watchdog decision lands) already probes the
+    same URL every 5min on idc03 and auto-restarts litellm.service after
+    2 consecutive failures, max 8 restarts/day. This watchdog is the
+    alerting layer on top: the guard restarts silently (only journal +
+    timer-alert noise on exit-1 runs); the watchdog files the deduped
+    board card so episodes are visible on the board. Live evidence
+    2026-12-06 ~12:50 +07: wedge recurred ~10min after guard restart #6
+    of the day — restart buys minutes, not hours, which argues the wedge
+    mechanism is not (only) the weekly heap ratchet and that detection
+    + board visibility matters more than another restart.
+
+open_decisions:
+  auto_remediation: >
+    Board request raised 2026-12-05 on litellm-liveliness-watchdog:
+    (a) card-only [recommended], (b) auto-restart after 6 consecutive
+    failures (~30min) max 2/day, (c) after 3 failures (~15min) max 2/day.
+    Restart path would be ansible unit-lifecycle (same as OPS-1808 fix)
+    or local `systemctl --user restart litellm.service`.
+  restart_cadence: >
+    Related card litellm-weekly-restart-cadence-to-reset-97c28b (weekly,
+    backlog/low) addresses the heap/swap ratchet mechanism. Whether the
+    2026-12-05 wedge was that ratchet or a different wedge is unproven —
+    cadence decision stays on that card; the watchdog now bounds detection
+    regardless of mechanism.

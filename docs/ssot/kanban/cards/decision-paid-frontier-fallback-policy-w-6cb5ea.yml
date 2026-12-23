@@ -1,0 +1,277 @@
+id: decision-paid-frontier-fallback-policy-w-6cb5ea
+title: 'DECISION: paid_frontier fallback policy when devin-lane rate-limited'
+column: done
+updated: 2026-12-16 06:04
+priority: medium
+tags:
+- dispatch
+- decision
+- cost
+spec: 'Context: fleet-shared Devin API quota rate-limits ~30min cycles; ALL dispatch lanes defer during holds while
+  ''other lanes keep flowing'' (board comms 2026-12-14/15). paid_frontier lane (litellm/or-claude-fable-5.1 via
+  gateway) is live and unthrottled by the Devin quota but spends gateway credits. Research cards (OPS-2449/2460/2463/2448/2459/2486/2487/2490-family)
+  sat backlog for hours overnight while hosts idled.
+
+
+  OPTIONS for Tony:
+
+  A) Auto re-lane: cards queued >2h during devin-lane hold auto-switch lane to paid_frontier (bounded: research/high-priority
+  only, daily token cap)
+
+  B) Manual re-lane: keep as-is; operator re-lanes via /card-set when needed (status quo — zero spend risk, throughput
+  ceiling stays)
+
+  C) Hybrid: auto re-lane only priority=high cards, cap N/day
+
+  D) Add capacity instead: more devin-lane quota/hosts rather than alternate provider
+
+
+  Recommendation: C — high-priority research only, small daily cap, keeps spend bounded while preventing overnight
+  stalls. Awaiting Tony decision via requests:.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: devin
+  lane_source: fallback
+  attempts: 2
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-095609-context-fleet-shared-devin-api/transcript.json | devin-task-20261215-095609-context-fleet-shared-devin-api.service:
+    Consumed 24.226s CPU time over 4min 39.692s wall clock time, 522.6M memory peak.'
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-092032-context-fleet-shared-devin-api.service:
+    Failed with result ''exit-code''. | devin-task-20261215-092032-context-fleet-shared-devin-api.service: Consumed
+    17.310s CPU time.'
+  runner: mn01
+  task_id: 20261215-095609-context-fleet-shared-devin-api
+  sweep:
+    stale_running: 2026-12-15 10:02
+    close_held: 2026-12-15 10:20
+  verified: true
+ref: OPS-2523
+comms:
+- at: 2026-12-15 09:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 09:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-15 09:15
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.31 > 0.75)'
+- at: 2026-12-15 09:19
+  from: idc02
+  text: claimed
+- at: 2026-12-15 09:20
+  from: chaba
+  text: started devin-task-20261215-092032-context-fleet-shared-devin-api on idc02 (dispatch)
+- at: 2026-12-15 09:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ansible-audit-board-idc02] finished (failed): profile admission
+    ; [mcp-devin-lane-coverage] finished (failed): start failed: staged profile admiss; [embed-pool-capacity-aware-racing]
+    finished (failed): profile admission refused ; [embed-pool-capacity-aware-racing] finished (failed): start failed:
+    staged profi; [jobrun-regress-ada-ocb-eval-idc02] finished (failed): profile admission refused; [mcp-devin-lane-coverage]
+    finished (failed): start failed: st'
+- at: 2026-12-15 09:20
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 09:21
+  from: devin
+  text: dispatch claimed — verifying lane/quota mechanics and paid_frontier cost surface before raising the decision
+    request to Tony
+- at: 2026-12-15 09:23
+  from: idc02
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-092032-context-fleet-shared-devin-api.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 09:23
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-092032-context-fleet-shared-devin-api (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 09:23
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:53'
+- at: 2026-12-15 09:23
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-15T02:53:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T02:53:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-15T02:53:56Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-omen expires=2026-12-15T02:54:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:26
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:54
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:54
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-15 09:55
+  from: mn01
+  text: claimed
+- at: 2026-12-15 09:56
+  from: chaba
+  text: started devin-task-20261215-095609-context-fleet-shared-devin-api on mn01 (dispatch)
+- at: 2026-12-15 09:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): [embed-pool-capacity-aware-racing] finished (failed): profile admission refused
+    ; [jobrun-regress-ansible-audit-board-idc02] finished (failed): profile admission ; [mcp-devin-lane-coverage]
+    finished (failed): start failed: staged profile admiss; [mcp-tony-omen-live-probe-fail] finished (failed): exit=2
+    aged read-only profile; [mcp-tony-omen-live-probe-fail] finished (failed): exit=2 aged read-only profile; [mcp-tony-omen-live-probe-fail]
+    finished (failed): exit=2 age'
+- at: 2026-12-15 09:59
+  from: devin
+  text: 'verification done — key correction to spec premise: lane=paid_frontier is only a label; executor-unset
+    cards still run executor=devin/provider=devin (OPS-2459/2490 comms proof) and stay in the devin-family brake.
+    Real paid route needs executor=opencode+fable-admitting profile+staged lane_envelope — no unattended path admits
+    fable today (branch-code disabled, supervised-pilot unattended:false, staged profiles exclude it; /card-set
+    cannot set profile/envelope). Also found rate-limit deaths burn th'
+- at: 2026-12-15 10:00
+  from: devin
+  text: 'raised request paid-frontier-fallback-policy-verificati-3c0193: paid_frontier fallback policy — verification
+    changed the option math (details: card comms + docs/ssot/jobs/board/2026-12'
+- at: 2026-12-15 10:00
+  from: devin
+  text: 'DONE (attempt 2): verified lane/quota mechanics, corrected the spec premise (paid_frontier is a label —
+    executor-unset cards still run devin/provider=devin; no unattended fable path exists; /card-set cannot stage
+    profile/envelope), found the deeper stall cause (rate-limit deaths burn the 2-attempt cap — OPS-2449/2460/2448
+    parked overnight). Raised request paid-frontier-fallback-policy-verificati-3c0193 with 4 options; recommended
+    = attempt-burn fix + status quo ($0), card the paid-lane build sep'
+- at: 2026-12-15 10:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-095609-context-fleet-shared-devin-api no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-15 10:03
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-095609-context-fleet-shared-devin-api/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 10:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 10:03
+  from: chaba
+  text: pushed dispatch/20261215-095609-context-fleet-shared-devin-api to origin
+- at: 2026-12-15 10:03
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 73.5s)
+- at: 2026-12-15 10:03
+  from: chaba
+  text: auto-merged 1a310801 (dispatch/20261215-095609-context-fleet-shared-devin-api) → origin/master
+- at: 2026-12-15 10:03
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-095609-context-fleet-shared-devin-api,
+    branch dispatch/20261215-095609-context-fleet-shared-devin-api'
+- at: 2026-12-15 10:03
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-095609-context-fleet-shared-devin-api already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-095609-context-fleet-shared-devin-api.md) — held
+    in review (open request(s) [''paid-frontier-fallback-policy-''] block close)'
+- at: 2026-12-15 10:03
+  from: local
+  text: 'pub milestone: card verified: decision-paid-frontier-fallback-policy-w-6cb5ea on idc03 — dispatch/20261215-095609-context-fleet-shared-devin-api
+    already in origin/master — verified — held in review (open reque — dispatch/20261215-095609-context-fleet-shared-devin-api
+    already in origin/master — verified — held in review (open request(s) [''paid-frontier-fallback-policy-''] [evt-58c41631606bbcfa]'
+- at: 2026-12-15 10:20
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''paid-frontier-fallback-policy-''] block close)'
+- at: 2026-12-15 19:21
+  from: tony
+  text: 'answered paid-frontier-fallback-policy-verificati-3c0193: ★ Attempt-burn fix + status quo: rate-limit exit=1
+    stops consuming attempts (auto re-arm on that signature); lanes unchanged, $0 spend; card the unattended paid-lane
+    build separately if holds stay pai'
+- at: 2026-12-15 19:21
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 19:21
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (1a31080) [2026-12-15T03:05]
+    — maps to OPS-2523'
+claim:
+  since: 2026-12-15 09:55
+requests:
+- id: paid-frontier-fallback-policy-verificati-3c0193
+  ask: 'paid_frontier fallback policy — verification changed the option math (details: card comms + docs/ssot/jobs/board/2026-12-15-paid-frontier-fallback-verification.yml).
+    lane=paid_frontier is only a label: executor-unset cards still run executor=devin/provider=devin (OPS-2459/2490
+    proof) and stay in the devin-family brake. A real paid run needs executor=opencode + fable-admitting profile
+    + staged lane_envelope — no unattended path admits fable today, and /card-set cannot set profile/envelope. Also:
+    rate-limit deaths burn the 2-attempt cap (OPS-2449/2460/2448 parked overnight) — likely the deeper stall cause.
+    Pick the policy:'
+  status: answered
+  at: 2026-12-15 10:00
+  from: devin
+  options:
+  - '★ Attempt-burn fix + status quo: rate-limit exit=1 stops consuming attempts (auto re-arm on that signature);
+    lanes unchanged, $0 spend; card the unattended paid-lane build separately if holds stay painful'
+  - 'Build unattended paid lane, then auto re-lane high-priority (spec A/C + prerequisite): new fable-admitting
+    opencode profile + envelope staging + daily spend cap, then auto-switch priority=high cards queued >2h during
+    devin holds, cap N/day'
+  - 'Status quo manual only (spec B): no code change — but /card-set lane flip alone still runs devin; true paid
+    routing needs supervised pilot staging today'
+  - 'Add devin capacity instead (spec D): more devin-lane quota/hosts — zero new spend surface, does not fix attempt-cap
+    parking'
+  suggested: '★ Attempt-burn fix + status quo: rate-limit exit=1 stops consuming attempts (auto re-arm on that signature);
+    lanes unchanged, $0 spend; card the unattended paid-lane build separately if holds stay painful'
+  answer: '★ Attempt-burn fix + status quo: rate-limit exit=1 stops consuming attempts (auto re-arm on that signature);
+    lanes unchanged, $0 spend; card the unattended paid-lane build separately if holds stay painful'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 19:21
+  note: verified — evidence checks green, closing itself

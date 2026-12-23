@@ -1,0 +1,9 @@
+[Unit]
+Description=SET investor-type flow collector — daily trailing-5d accrual (foreign/institution/proprietary/individual net THB) (job:set-flow-daily, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/experiments/fdi-sector-impact/research/fetch_set_investor_type.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/xvfb-run -a %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python %h/CascadeProjects/chaba/experiments/fdi-sector-impact/research/fetch_set_investor_type.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-flow-daily --host tony_dell --unit %n

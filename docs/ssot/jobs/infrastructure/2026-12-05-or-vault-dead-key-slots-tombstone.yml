@@ -1,0 +1,56 @@
+# SSOT Job: OR vault dead-key slots tombstoned on idc02+idc03
+# Card: or-vault-dead-key-slots-idc02-idc03 (SEC-1746). Dispatch
+# 25691205-073426 on tony-dell, 2026-12-05.
+
+title: openrouter.env vault slots tombstoned fleet-side (idc02, idc03)
+subtitle: dead ocb temp key …b810 purged from vault; no re-key — OR-direct route retired
+card: or-vault-dead-key-slots-idc02-idc03
+
+decision: >-
+  TOMBSTONE, not re-key. Both host_vars vault openrouter.env slots held the
+  DELETED ocb temp key sk-or-v1-e55…b810 (fp 7c41d550) — minted during the
+  12-03/04 ocb incident, deleted via OR mgmt API after panes reverted to
+  LiteLLM or-* aliases (commit 93d7de5, AUD-0054). Re-keying to fleet fp
+  1a80999d was rejected: post-revert no consumer needs a raw OR key in
+  openrouter.env anywhere — idc03's fleet key already lives in litellm.env,
+  idc02 has consumers=[], and idc03's only declared consumer
+  (ada-embed-bench.service) reads a retired route.
+
+changes:
+  file: ansible/inventory/host_vars/idc03/vault.yml
+  items:
+    - "secrets_vault.openrouter.env: vars.OPENROUTER_API_KEY (dead …b810) -> content !unsafe tombstone comment; slot flipped to format:raw in vars.yml"
+  file: ansible/inventory/host_vars/idc02/vault.yml
+  items:
+    - "same tombstone — dead …b810 removed; consumers were already []"
+  file: ansible/inventory/host_vars/{idc02,idc03}/vars.yml
+  items:
+    - "openrouter.env slot gains format: raw (tony-dell tombstone precedent)"
+  file: stacks/services/ada-scenario-runner/ada-embed-bench.service
+  items:
+    - "repo unit synced to live: added second EnvironmentFile=openrouter.env (live drift found 2026-12-05)"
+  live_mutations:
+    - "idc02 ~/.config/secrets/openrouter.env — dead key file (written by a parallel dispatch's secrets-converge at 07:20) replaced with tombstone comment; dead file quarantined to ~/.config/secrets/_attic-20261205/openrouter.env.dead-b810"
+    - "idc03 ~/.config/secrets/openrouter.env — comment-only content synced to vault tombstone text (was hand-written 12-04 note)"
+
+verified:
+  - "ansible-vault view both vault.yml — openrouter.env now content-only comment, YAML parses (!unsafe/!vault tolerant load)"
+  - "scripts/ansible-run.sh playbooks/secrets-converge.yml --check --diff --limit 'idc02,idc03' — 0 failed; both slots audit mode=0600 vault_backed=True"
+  - "idc02 live file byte-identical to vault-rendered content (converge apply will be a no-op)"
+  - "idc03 live unit confirmed: only consumer of openrouter.env is ada-embed-bench.service (2nd EnvironmentFile); gemini-ollama-proxy/litellm read mddb-gemini.env/litellm.env only"
+
+embed_bench_finding: >-
+  ada-embed-bench does NOT need an OR key post-LiteLLM-revert. Production
+  embeddings run gemini-ollama-proxy -> LiteLLM gateway class `embedding`
+  (mddb-gemini.env: EMBED_GATEWAY_BASE/LITELLM_KEY set, OPENROUTER_PRIMARY=0,
+  OPENROUTER_API_KEY absent since 2026-11-26). The bench's OR-direct leg
+  measures a route nothing uses. It still exit-1s weekly because
+  embed-bench.py hard-requires GEMINI_API_KEY + OPENROUTER_API_KEY up front
+  (mddb-gemini.env has neither — only GEMINI_API_KEY_PAID) — timer-alert-
+  idc03-ada-embed-bench stays open; fix = make OR leg optional / repoint
+  GEMINI_API_KEY, separate card.
+
+followups:
+  - "mn01 + tony-macbook openrouter.env vault slots hold OTHER OR keys (…ba3d, …5528) with consumers=[] — same tombstone candidate, out of scope"
+  - "rotate-or-key.sh store-3 still targets idc03 mddb-gemini.env which no longer holds OPENROUTER_API_KEY — rotator is stale vs litellm.env reality (SEC-1733 adjacent)"
+  - "embed-bench script fix (OR leg optional, GEMINI_API_KEY source) — see timer-alert-idc03-ada-embed-bench comms"

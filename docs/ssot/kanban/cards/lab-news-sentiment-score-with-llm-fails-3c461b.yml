@@ -1,0 +1,55 @@
+id: lab-news-sentiment-score-with-llm-fails-3c461b
+title: 'lab: news_sentiment score_with_llm fails-fast on first timeout + default summary model is a proven trap'
+column: backlog
+updated: 2026-12-22 20:15
+priority: medium
+tags:
+- gold-thb-usd
+- sentiment
+- robustness
+spec: 'Found during OPS-2827 live verification 2026-12-22. Two defects in experiments/gold-thb-usd-causality/news_sentiment.py:
+  (1) score_with_llm line ~966 does `break` on ANY non-HTTPError exception — a single gateway timeout on the first
+  key aborts the entire attempt even though llm_keys() returns 3-4 keys; comment says other keys hit same gateway
+  but a per-key timeout can be key/model-specific, not gateway-wide. Should `continue` on timeout/URLError (bounded:
+  max 2 timeouts) so remaining keys/models get tried before RuntimeError. (2) Default NEWS_SENTIMENT_LLM_MODEL=summary
+  resolves to a reasoning lane that timed out at LLM_TIMEOUT=120s on the real 30-headline THB prompt (verified twice);
+  working alternates: gemini-2.5-flash-lite 4.0s, gemini-3.5-flash-lite 1.5s, n=30 parseable. Change default to
+  gemini-2.5-flash-lite (cheap lane) or make summary-lane timeouts non-fatal. OPS-2827 env override masks (2) for
+  the lab job but the script default stays a trap for any other caller (sentiment_eval.py, ad-hoc runs). Keep lexicon
+  fallback behavior unchanged.'
+ref: OPS-3066
+comms:
+- at: 2026-12-22 20:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares even, specific, stay)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares attempt, env, headline, sentiment)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares lexicon, llm, sentiment)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, max)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-context-loop'' (backlog/failed shares prompt)'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares default)'
+- at: 2026-12-22 20:15
+  from: devin
+  text: 'card stamped: ref OPS-2827 -> OPS-3066 by devin: fix ref collision — was filed with OPS-2827 which belongs
+    to the scorer-flip card'

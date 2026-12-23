@@ -1,7 +1,7 @@
 id: runner-tool-drift-fleet
 title: Runner tool drift from audit-runner-tools.yml — re-arm convergence
 column: done
-updated: 2026-12-04 14:11
+updated: 2026-12-23 12:13
 brief: Runner tool drift from audit-runner-tools.yml — re-arm convergence
 priority: high
 program: chaba-ci
@@ -19,3492 +19,604 @@ spec: 'Found by scripts/board/runner-drift-rearm.py from an audit-runner-tools.y
   then re-audit with --verify.'
 ref: OPS-1431
 comms:
-- at: 2026-11-26 12:21
-  from: tony
-  text: card captured via board-api
-- at: 2026-11-26 12:21
-  from: devin
-  text: 'drift findings: {"tony-dell": ["MISSING-DEST dispatch_repos.py"], "tony-macbook": ["MISSING-DEST claude-dispatch",
-    "MISSING-DEST dispatch-queue", "MISSING-DEST dispatch_repos.py"], "idc03": ["MISSING-DEST claude-dispatch",
-    "MISSING-DEST devin-dispatch-prune", "MISSING-DEST dispatch-queue", "MISSING-DEST dispatch_repos.py"], "idc02":
-    ["DRIFT runner-agent", "MISSING-DEST claude-dispatch", "MISSING-DEST devin-dispatch-prune", "MISSING-DEST dispatch-queue",
-    "MISSING-DEST dispatch_repos.py"], "con01"'
-- at: 2026-11-26 12:24
-  from: devin
-  text: 'Context: this card was created during verification of PR #229 (runner-tools convergence) when scripts/board/runner-drift-rearm.py
-    was run without --dry-run. The findings are genuine (idc02 runner-agent DRIFT, con01 devin-dispatch DRIFT, several
-    MISSING-DEST). It is now the canonical drift card: run ansible/playbooks/deploy-runner-tools.yml (check then
-    apply), then re-audit with runner-drift-rearm.py --verify to close.'
-- at: 2026-11-26 12:31
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-26 12:31
-  from: chaba
-  text: queued for processing
-- at: 2026-11-26 12:31
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.86 > 0.7)'
-- at: 2026-11-26 12:31
-  from: chaba
-  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-26 12:31
-  from: chaba
-  text: '[auto-dispatch] wave 11 (2026-11-26 12:31): queued by the overnight incremental dispatcher; all gates clear.'
-- at: 2026-11-26 12:32
-  from: tony-macbook
-  text: claimed
-- at: 2026-11-26 12:32
-  from: chaba
-  text: 'con01 defers: runner at cap (1/1)'
-- at: 2026-11-26 12:32
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 1.65 > 0.8)'
-- at: 2026-11-26 12:33
-  from: chaba
-  text: started devin-task-20261126-123305-found-by-scripts-board-runner- on tony-macbook (dispatch)
-- at: 2026-11-26 12:33
-  from: chaba
-  text: 'primer injected 8 lesson(s): [chaba-jobs-dispatcher-dead-fleet-wide-di-765e5b] [verify] OPS-0790 close-out
-    (T; Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip; [runner-per-executor-caps]
-    primer injected 8 lesson(s): Check `sha256sum` of BOT; [chaba-exec-checkout-idc02-dirty-files] DECISION 2026-11-24:
-    all 7 code/WIP file; [persona-name-leaks-tool-result] primer injected 8 lesson(s): [chaba-jobs-dispat; [runner-fleet-health-host-regex-gap]
-    [triage] Live evidence 2'
-- at: 2026-11-26 12:35
-  from: devin
-  text: 'dispatch started on tony-macbook: manifest pins verified against worktree sources (6/6 match); running
-    deploy-runner-tools.yml --check next'
-- at: 2026-11-26 12:51
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in audit-after.txt'
-- at: 2026-11-26 12:51
-  from: devin
-  text: closed by devin
-- at: 2026-11-26 12:56
-  from: devin
-  text: 'final: fleet converged — ansible deploy fixed tony-dell(+dispatch_repos.py)/tony-macbook(+3); 15 missing
-    tools installed via pinned-byte SFTP on idc02/idc03/con01/mn01 during the sshd ForceCommand window (now resolved
-    as Match Group sftponly). Final full-fleet --check changed=0 everywhere; audit 42xOK. Evidence: reports/ansible-benchmark/deploy-runner-tools/20261126-125135/
-    + docs/ssot/jobs/infrastructure/2026-11-26-runner-tool-drift-fleet.yml'
-- at: 2026-11-26 12:59
-  from: chaba
-  text: ran under executor=devin provider=devin
-- at: 2026-11-26 12:59
-  from: chaba
-  text: "checkpoint failed: commit: ⚠️  single-writer: /home/tony/CascadeProjects/dispatch-wt-20261126-123305-found-by-scripts-board-runner-
-    is 70 commits behind origin/master —\n   run 'git pull -"
-- at: 2026-11-26 12:59
-  from: chaba
-  text: banked 739 outcome lesson(s) → devin-handoff bank
-- at: 2026-11-26 12:59
-  from: chaba
-  text: pushed dispatch/20261126-123305-found-by-scripts-board-runner- to origin
-- at: 2026-11-26 12:59
-  from: chaba
-  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
-- at: 2026-11-26 12:59
-  from: chaba
-  text: 'worktree kept: dirty — 1 uncommitted file(s)'
-- at: 2026-11-26 20:37
-  from: chaba
-  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-27 09:45
+- at: 2026-12-20 22:08
   from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 09:45
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 09:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 09:47
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 10:20
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 10:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 10:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 10:21
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 10:26
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 10:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 16:59
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 16:59
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 16:59
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 16:59
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:01
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:04
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:04
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:09
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:09
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:09
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:09
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:09
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:13
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:13
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:13
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:15
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:15
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:15
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:18
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:22
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:22
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:25
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:25
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:25
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:25
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:25
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:28
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:31
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:31
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:32
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:36
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:37
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:37
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:40
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:44
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:44
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:48
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:50
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 17:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:53
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:57
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 17:57
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:57
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:57
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 17:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:00
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:01
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:01
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:02
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:03
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:03
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:06
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:08
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:15
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:18
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:20
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:21
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:21
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:24
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:27
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:27
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:27
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:27
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:30
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:30
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:31
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:31
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:33
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:33
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:35
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:36
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:36
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:37
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:37
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:37
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:39
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:40
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:43
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:43
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:43
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:43
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:46
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:49
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:49
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:49
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:49
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:51
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:52
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:53
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:55
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:55
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:56
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 18:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:58
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 18:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 18:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:01
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 19:01
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:02
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:06
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:08
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 19:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:13
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 19:13
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:18
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:20
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 19:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:22
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:23
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:25
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:25
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:26
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 19:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:27
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:28
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:32
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:32
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 19:32
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 19:32
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:32
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:36
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:38
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 19:38
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 19:38
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:38
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:40
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:44
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 19:44
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 19:44
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:44
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:44
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:48
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:50
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 19:50
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 19:50
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:50
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:50
-  from: con01
-  text: claimed
-- at: 2026-11-27 19:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:50
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:52
-  from: chaba
-  text: started devin-task-20261127-195152-found-by-scripts-board-runner- on con01 (dispatch)
-- at: 2026-11-27 19:52
-  from: chaba
-  text: 'primer injected 8 lesson(s): [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller,
-    rea; [chaba-jobs-dispatcher-dead-fleet-wide-di-765e5b] [verify] OPS-0790 close-out (T; [runner-tool-drift-fleet]
-    primer injected 8 lesson(s): [chaba-jobs-dispatcher-de; Check `sha256sum` of BOTH `~/.local/bin/runner-agent`
-    and `<exec checkout>/scrip; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read;
-    [ansible-runner-tools-drift] [archive side effect 19:50 +07] '
-- at: 2026-11-27 19:52
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:56
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 19:56
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 19:56
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:56
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 19:56
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 19:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 19:59
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 19:59
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:00
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:01
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:02
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:04
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:07
-  from: devin
-  text: 'attempt2 on con01: verified fleet state directly — all 7 pinned tools sha256-match manifest on all 8 reachable
-    hosts (incl con01 local, tony-omen, kk-mac partial). Task-spec findings are stale (pin bumped 2x today; prior
-    converge passes healed). Running deploy-runner-tools.yml --check on tony-dell controller next.'
-- at: 2026-11-27 20:08
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:08
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 20:08
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 20:08
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:08
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:09
-  from: idc02
-  text: parked at attempt cap — attempt cap reached (2/2) — /action do=retry re-arms it
-- at: 2026-11-27 20:09
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:09
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:15
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:15
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:15
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:18
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:18
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:21
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:21
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:22
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:25
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 20:25
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 20:25
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:25
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:25
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 2.28 > 0.7)'
-- at: 2026-11-27 20:25
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 2.56 > 1.5)'
-- at: 2026-11-27 20:25
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:25
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:25
-  from: chaba
-  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-11-27 20:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:26
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:28
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:28
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 20:28
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 20:28
-  from: devin
-  text: 'drift findings: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:28
-  from: devin
-  text: 're-audit still reports: {"idc02": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:28
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:29
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:31
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:31
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:32
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:32
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in audit-runner-tools-verify-20261127.txt'
-- at: 2026-11-27 20:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:32
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:34
-  from: devin
-  text: 'FINAL: fleet converged + verified. Root cause was NOT installed-copy drift — idc02 exec checkout had an
-    uncommitted JEVOS_URL edit to dispatch_repos.py; its converge timer (~2min) kept deploying the WIP bytes then
-    failing the pin assert, re-arming this card. Fix: stashed the single file on idc02 (OPS-1330 stash precedent,
-    reversible) — diff preserved at idc02:/tmp/dispatch_repos-jevowip-20261127.patch + stash@{0}. deploy-runner-tools
-    --limit idc02 applied pin bytes; full audit 0 findings; rearm '
-- at: 2026-11-27 20:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:34
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:34
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:35
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:35
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:36
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:37
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:37
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:38
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:38
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:40
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:41
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:42
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:42
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:44
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 20:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:44
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:46
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:46
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:47
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:48
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:51
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:51
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:52
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:54
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:54
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:55
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-27 20:55
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 20:55
-  from: devin
-  text: 'drift findings: {"tony-omen": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:55
-  from: devin
-  text: 're-audit still reports: {"tony-omen": ["DRIFT dispatch_repos.py"]}'
-- at: 2026-11-27 20:55
-  from: chaba
-  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-11-27 20:55
-  from: tony-dell
-  text: parked at attempt cap — attempt cap reached (2/2) — /action do=retry re-arms it
-- at: 2026-11-27 20:55
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:56
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:58
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 20:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 20:58
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:00
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:01
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:01
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:02
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 21:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:02
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:03
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:03
-  from: chaba
-  text: '2026-11-27 21:00 +07: new dispatch_repos.py pin c77eecb4264a / JEVOS_URL=100.123.163.11:8017 verified installed
-    on all six hosts; audit-runner-tools.yml reports 0 DRIFT. tony-omen was the last stale host: its canonical chaba
-    checkout was 141 commits behind, so the local converge kept auditing against the old 022176 pin; fleet-repo-sync.yml
-    --limit tony-omen fast-forwarded it and the tail-step tool sync installed the pin. Root cause of the recurring
-    audit noise: OnCalendar=*:0/2:05 is every 2 min'
-- at: 2026-11-27 21:04
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:04
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:05
-  from: chaba
-  text: ran under executor=devin provider=devin
-- at: 2026-11-27 21:05
-  from: chaba
-  text: banked 320 outcome lesson(s) → devin-handoff bank
-- at: 2026-11-27 21:05
-  from: chaba
-  text: pushed dispatch/20261127-195152-found-by-scripts-board-runner- to origin
-- at: 2026-11-27 21:05
-  from: chaba
-  text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nTo tony-dell:CascadeProjects/chaba\n
-    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'ton — close will
-    block until merged"
-- at: 2026-11-27 21:05
-  from: chaba
-  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-195152-found-by-scripts-board-runner-,
-    branch dispatch/20261127-195152-found-by-scripts-board-runner-'
-- at: 2026-11-27 21:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:07
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:07
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:08
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 21:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:08
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:14
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 21:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:14
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:16
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:18
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:18
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:20
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:21
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 21:21
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:22
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 21:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:22
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:23
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:23
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:24
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 21:25
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 21:25
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 22:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-27 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-27 22:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-27 22:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 00:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 00:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 00:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 02:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 02:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 02:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 04:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 04:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 04:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 06:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 06:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 06:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 08:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 08:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 08:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 10:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 10:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 10:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 12:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 12:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 12:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 14:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 14:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 14:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 16:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 16:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 16:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 18:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 18:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 18:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 20:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 20:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 20:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 22:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-28 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-28 22:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-28 22:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 00:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 00:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 00:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 02:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 02:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 02:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 04:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 04:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 04:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 06:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 06:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 06:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 08:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 08:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 08:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 10:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 10:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 10:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 12:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 12:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 12:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 14:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 14:19
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 14:19
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 16:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 16:07
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 16:07
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 18:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 18:06
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 18:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 18:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 20:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 20:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 20:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 22:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-29 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-29 22:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-29 22:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 00:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 00:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 00:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 02:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 02:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 02:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 04:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 04:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 04:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 06:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 06:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 06:12
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 08:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 08:10
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 08:10
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 08:30
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 08:30
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 10:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 10:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 10:11
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 12:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 12:05
-  from: devin
   text: closed by devin
-- at: 2026-11-30 12:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 12:11
+- at: 2026-12-20 22:08
   from: devin
   text: closed by devin
-- at: 2026-11-30 14:05
+- at: 2026-12-21 00:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 14:05
+- at: 2026-12-21 00:07
   from: devin
   text: closed by devin
-- at: 2026-11-30 14:05
+- at: 2026-12-21 00:07
   from: devin
   text: closed by devin
-- at: 2026-11-30 14:11
-  from: chaba
-  text: classified as codemod (kw:drift conf 1.00)
-- at: 2026-11-30 14:11
-  from: tony
-  text: re-spawned from report page
-- at: 2026-11-30 14:11
-  from: devin
-  text: 'drift findings: {"tony-omen": ["DRIFT runner-agent"], "idc03": ["DRIFT runner-agent"], "idc02": ["DRIFT
-    runner-agent"]}'
-- at: 2026-11-30 14:11
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.43 > 0.7)'
-- at: 2026-11-30 14:11
+- at: 2026-12-21 00:10
   from: devin
-  text: 're-audit still reports: {"tony-omen": ["DRIFT runner-agent"], "idc03": ["DRIFT runner-agent"], "idc02":
-    ["DRIFT runner-agent"]}'
-- at: 2026-11-30 14:11
-  from: chaba
-  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-30 14:14
-  from: tony-dell
-  text: parked at attempt cap — attempt cap reached (2/2) — /action do=retry re-arms it
-- at: 2026-11-30 16:05
-  from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 16:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 16:05
+- at: 2026-12-21 00:10
   from: devin
   text: closed by devin
-- at: 2026-11-30 16:14
+- at: 2026-12-21 00:16
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 16:14
+- at: 2026-12-21 00:16
   from: devin
   text: closed by devin
-- at: 2026-11-30 18:05
+- at: 2026-12-21 02:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 18:05
+- at: 2026-12-21 02:07
   from: devin
   text: closed by devin
-- at: 2026-11-30 18:05
+- at: 2026-12-21 02:07
   from: devin
   text: closed by devin
-- at: 2026-11-30 18:06
+- at: 2026-12-21 02:08
   from: devin
   text: closed by devin
-- at: 2026-11-30 18:13
+- at: 2026-12-21 02:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 18:13
+- at: 2026-12-21 02:15
   from: devin
   text: closed by devin
-- at: 2026-11-30 20:05
+- at: 2026-12-21 04:05
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 20:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 20:11
+- at: 2026-12-21 04:05
   from: devin
   text: closed by devin
-- at: 2026-11-30 22:05
+- at: 2026-12-21 04:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-11-30 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-11-30 22:05
+- at: 2026-12-21 04:08
   from: devin
   text: closed by devin
-- at: 2026-11-30 22:05
+- at: 2026-12-21 04:09
   from: devin
   text: closed by devin
-- at: 2026-11-30 22:14
+- at: 2026-12-21 04:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-11-30 22:14
+- at: 2026-12-21 04:15
   from: devin
   text: closed by devin
-- at: 2026-12-01 00:05
+- at: 2026-12-21 06:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 00:05
+- at: 2026-12-21 06:06
   from: devin
   text: closed by devin
-- at: 2026-12-01 00:05
+- at: 2026-12-21 06:07
   from: devin
   text: closed by devin
-- at: 2026-12-01 00:06
+- at: 2026-12-21 06:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 00:11
+- at: 2026-12-21 06:16
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 00:11
+- at: 2026-12-21 06:16
   from: devin
   text: closed by devin
-- at: 2026-12-01 02:05
+- at: 2026-12-21 08:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 02:06
+- at: 2026-12-21 08:07
   from: devin
   text: closed by devin
-- at: 2026-12-01 02:11
+- at: 2026-12-21 08:12
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 02:11
+- at: 2026-12-21 08:12
   from: devin
   text: closed by devin
-- at: 2026-12-01 04:05
+- at: 2026-12-21 10:05
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 04:05
+- at: 2026-12-21 10:05
   from: devin
   text: closed by devin
-- at: 2026-12-01 04:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 04:11
+- at: 2026-12-21 10:06
   from: devin
   text: closed by devin
-- at: 2026-12-01 06:05
+- at: 2026-12-21 10:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 06:06
+- at: 2026-12-21 10:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 06:11
+- at: 2026-12-21 10:13
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 06:11
+- at: 2026-12-21 10:13
   from: devin
   text: closed by devin
-- at: 2026-12-01 08:05
+- at: 2026-12-21 12:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 08:05
+- at: 2026-12-21 12:06
   from: devin
   text: closed by devin
-- at: 2026-12-01 08:05
+- at: 2026-12-21 12:07
   from: devin
   text: closed by devin
-- at: 2026-12-01 08:06
+- at: 2026-12-21 12:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 08:11
+- at: 2026-12-21 12:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 08:11
+- at: 2026-12-21 12:15
   from: devin
   text: closed by devin
-- at: 2026-12-01 10:05
+- at: 2026-12-21 14:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 10:05
+- at: 2026-12-21 14:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 10:05
+- at: 2026-12-21 14:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 10:11
+- at: 2026-12-21 14:10
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 10:11
+- at: 2026-12-21 14:10
   from: devin
   text: closed by devin
-- at: 2026-12-01 12:05
+- at: 2026-12-21 16:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 12:05
+- at: 2026-12-21 16:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 12:05
+- at: 2026-12-21 16:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 12:05
+- at: 2026-12-21 16:09
   from: devin
   text: closed by devin
-- at: 2026-12-01 12:12
+- at: 2026-12-21 16:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 12:12
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 14:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 14:05
+- at: 2026-12-21 16:15
   from: devin
   text: closed by devin
-- at: 2026-12-01 14:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 16:05
+- at: 2026-12-21 18:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 16:05
+- at: 2026-12-21 18:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 16:05
+- at: 2026-12-21 18:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 16:11
+- at: 2026-12-21 18:17
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 16:11
+- at: 2026-12-21 18:17
   from: devin
   text: closed by devin
-- at: 2026-12-01 18:05
+- at: 2026-12-21 20:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 18:05
+- at: 2026-12-21 20:06
   from: devin
   text: closed by devin
-- at: 2026-12-01 18:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 18:11
+- at: 2026-12-21 20:08
   from: devin
   text: closed by devin
-- at: 2026-12-01 20:05
+- at: 2026-12-21 20:10
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 20:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 20:05
+- at: 2026-12-21 20:10
   from: devin
   text: closed by devin
-- at: 2026-12-01 20:13
+- at: 2026-12-21 20:16
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 20:13
+- at: 2026-12-21 20:16
   from: devin
   text: closed by devin
-- at: 2026-12-01 22:05
+- at: 2026-12-21 22:09
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-01 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-01 22:05
+- at: 2026-12-21 22:09
   from: devin
   text: closed by devin
-- at: 2026-12-01 22:12
+- at: 2026-12-21 22:18
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-01 22:12
+- at: 2026-12-21 22:18
   from: devin
   text: closed by devin
-- at: 2026-12-02 00:05
+- at: 2026-12-22 00:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 00:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 00:12
+- at: 2026-12-22 00:07
   from: devin
   text: closed by devin
-- at: 2026-12-02 02:05
+- at: 2026-12-22 00:11
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 02:05
+- at: 2026-12-22 00:11
   from: devin
   text: closed by devin
-- at: 2026-12-02 02:12
+- at: 2026-12-22 00:19
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 02:12
+- at: 2026-12-22 00:19
   from: devin
   text: closed by devin
-- at: 2026-12-02 04:05
+- at: 2026-12-22 02:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 04:05
+- at: 2026-12-22 02:07
   from: devin
   text: closed by devin
-- at: 2026-12-02 04:05
+- at: 2026-12-22 02:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 04:05
+- at: 2026-12-22 02:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 04:12
+- at: 2026-12-22 02:16
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 04:12
+- at: 2026-12-22 02:16
   from: devin
   text: closed by devin
-- at: 2026-12-02 06:05
+- at: 2026-12-22 04:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 06:05
+- at: 2026-12-22 04:07
   from: devin
   text: closed by devin
-- at: 2026-12-02 06:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 06:12
+- at: 2026-12-22 04:08
   from: devin
   text: closed by devin
-- at: 2026-12-02 08:05
+- at: 2026-12-22 04:10
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 08:05
+- at: 2026-12-22 04:10
   from: devin
   text: closed by devin
-- at: 2026-12-02 08:11
+- at: 2026-12-22 04:17
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 08:11
+- at: 2026-12-22 04:17
   from: devin
   text: closed by devin
-- at: 2026-12-02 10:05
+- at: 2026-12-22 06:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 10:05
+- at: 2026-12-22 06:07
   from: devin
   text: closed by devin
-- at: 2026-12-02 10:05
+- at: 2026-12-22 06:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 10:05
+- at: 2026-12-22 06:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 10:11
+- at: 2026-12-22 06:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 10:11
+- at: 2026-12-22 06:15
   from: devin
   text: closed by devin
-- at: 2026-12-02 12:05
+- at: 2026-12-22 08:01
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 12:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 12:12
+- at: 2026-12-22 08:01
   from: devin
   text: closed by devin
-- at: 2026-12-02 14:05
+- at: 2026-12-22 08:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 14:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 14:12
+- at: 2026-12-22 08:06
   from: devin
   text: closed by devin
-- at: 2026-12-02 16:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 16:05
+- at: 2026-12-22 08:06
   from: devin
   text: closed by devin
-- at: 2026-12-02 16:05
+- at: 2026-12-22 08:07
   from: devin
   text: closed by devin
-- at: 2026-12-02 16:05
+- at: 2026-12-22 08:08
   from: devin
   text: closed by devin
-- at: 2026-12-02 16:11
+- at: 2026-12-22 08:13
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 16:11
+- at: 2026-12-22 08:13
   from: devin
   text: closed by devin
-- at: 2026-12-02 18:05
+- at: 2026-12-22 10:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-02 18:13
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 18:13
+- at: 2026-12-22 10:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 20:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 20:05
+- at: 2026-12-22 10:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 20:05
+- at: 2026-12-22 10:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 20:05
+- at: 2026-12-22 10:10
   from: devin
   text: closed by devin
-- at: 2026-12-02 20:13
+- at: 2026-12-22 10:11
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 20:13
+- at: 2026-12-22 10:11
   from: devin
   text: closed by devin
-- at: 2026-12-02 22:05
+- at: 2026-12-22 12:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-02 22:05
+- at: 2026-12-22 12:07
   from: devin
   text: closed by devin
-- at: 2026-12-02 22:05
+- at: 2026-12-22 12:08
   from: devin
   text: closed by devin
-- at: 2026-12-02 22:05
+- at: 2026-12-22 12:09
   from: devin
   text: closed by devin
-- at: 2026-12-02 22:12
+- at: 2026-12-22 12:12
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-02 22:12
+- at: 2026-12-22 12:12
   from: devin
   text: closed by devin
-- at: 2026-12-03 00:05
+- at: 2026-12-22 14:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 00:05
+- at: 2026-12-22 14:08
   from: devin
   text: closed by devin
-- at: 2026-12-03 00:11
+- at: 2026-12-22 14:11
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 00:11
+- at: 2026-12-22 14:11
   from: devin
   text: closed by devin
-- at: 2026-12-03 02:05
+- at: 2026-12-22 16:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 02:05
+- at: 2026-12-22 16:07
   from: devin
   text: closed by devin
-- at: 2026-12-03 02:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 02:11
+- at: 2026-12-22 16:08
   from: devin
   text: closed by devin
-- at: 2026-12-03 04:05
+- at: 2026-12-22 16:11
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 04:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 04:05
+- at: 2026-12-22 16:11
   from: devin
   text: closed by devin
-- at: 2026-12-03 04:05
+- at: 2026-12-22 16:11
   from: devin
   text: closed by devin
-- at: 2026-12-03 04:11
+- at: 2026-12-22 16:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 04:11
+- at: 2026-12-22 16:15
   from: devin
   text: closed by devin
-- at: 2026-12-03 06:05
+- at: 2026-12-22 18:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 06:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 06:05
+- at: 2026-12-22 18:06
   from: devin
   text: closed by devin
-- at: 2026-12-03 06:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 06:11
+- at: 2026-12-22 18:07
   from: devin
   text: closed by devin
-- at: 2026-12-03 08:05
+- at: 2026-12-22 18:09
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 08:05
+- at: 2026-12-22 18:10
   from: devin
   text: closed by devin
-- at: 2026-12-03 08:11
+- at: 2026-12-22 18:12
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 08:11
+- at: 2026-12-22 18:12
   from: devin
   text: closed by devin
-- at: 2026-12-03 10:05
+- at: 2026-12-22 20:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 10:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 10:12
+- at: 2026-12-22 20:06
   from: devin
   text: closed by devin
-- at: 2026-12-03 12:05
+- at: 2026-12-22 20:10
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 12:05
+- at: 2026-12-22 20:10
   from: devin
   text: closed by devin
-- at: 2026-12-03 12:14
+- at: 2026-12-22 20:13
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 12:14
+- at: 2026-12-22 20:13
   from: devin
   text: closed by devin
-- at: 2026-12-03 14:05
+- at: 2026-12-22 22:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 14:05
+- at: 2026-12-22 22:07
   from: devin
   text: closed by devin
-- at: 2026-12-03 14:05
+- at: 2026-12-22 22:09
   from: devin
   text: closed by devin
-- at: 2026-12-03 14:05
+- at: 2026-12-22 22:09
   from: devin
   text: closed by devin
-- at: 2026-12-03 14:12
+- at: 2026-12-22 22:16
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 14:12
+- at: 2026-12-22 22:16
   from: devin
   text: closed by devin
-- at: 2026-12-03 16:05
+- at: 2026-12-23 00:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 16:05
+- at: 2026-12-23 00:08
   from: devin
   text: closed by devin
-- at: 2026-12-03 16:05
+- at: 2026-12-23 00:08
   from: devin
   text: closed by devin
-- at: 2026-12-03 16:05
+- at: 2026-12-23 00:09
   from: devin
   text: closed by devin
-- at: 2026-12-03 16:11
+- at: 2026-12-23 00:15
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 16:11
+- at: 2026-12-23 00:15
   from: devin
   text: closed by devin
-- at: 2026-12-03 18:05
+- at: 2026-12-23 02:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 18:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 18:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 18:12
+- at: 2026-12-23 02:06
   from: devin
   text: closed by devin
-- at: 2026-12-03 20:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 20:05
+- at: 2026-12-23 02:07
   from: devin
   text: closed by devin
-- at: 2026-12-03 20:05
+- at: 2026-12-23 02:07
   from: devin
   text: closed by devin
-- at: 2026-12-03 20:05
+- at: 2026-12-23 02:08
   from: devin
   text: closed by devin
-- at: 2026-12-03 20:12
+- at: 2026-12-23 02:12
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 20:12
+- at: 2026-12-23 02:12
   from: devin
   text: closed by devin
-- at: 2026-12-03 22:05
+- at: 2026-12-23 04:05
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-03 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 22:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-03 22:05
+- at: 2026-12-23 04:05
   from: devin
   text: closed by devin
-- at: 2026-12-03 22:12
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-03 22:12
+- at: 2026-12-23 04:07
   from: devin
   text: closed by devin
-- at: 2026-12-04 00:05
+- at: 2026-12-23 04:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 00:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 00:05
+- at: 2026-12-23 04:08
   from: devin
   text: closed by devin
-- at: 2026-12-04 00:05
+- at: 2026-12-23 04:09
   from: devin
   text: closed by devin
-- at: 2026-12-04 00:12
+- at: 2026-12-23 04:13
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 00:12
+- at: 2026-12-23 04:13
   from: devin
   text: closed by devin
-- at: 2026-12-04 02:05
+- at: 2026-12-23 06:08
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 02:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 02:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 02:11
+- at: 2026-12-23 06:08
   from: devin
   text: closed by devin
-- at: 2026-12-04 04:05
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 04:05
+- at: 2026-12-23 06:09
   from: devin
   text: closed by devin
-- at: 2026-12-04 04:05
+- at: 2026-12-23 06:10
   from: devin
   text: closed by devin
-- at: 2026-12-04 04:05
+- at: 2026-12-23 06:10
   from: devin
   text: closed by devin
-- at: 2026-12-04 04:11
+- at: 2026-12-23 06:17
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 04:11
+- at: 2026-12-23 06:17
   from: devin
   text: closed by devin
-- at: 2026-12-04 06:05
+- at: 2026-12-23 08:07
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 06:05
+- at: 2026-12-23 08:07
   from: devin
   text: closed by devin
-- at: 2026-12-04 06:05
+- at: 2026-12-23 08:08
   from: devin
   text: closed by devin
-- at: 2026-12-04 06:05
+- at: 2026-12-23 08:08
   from: devin
   text: closed by devin
-- at: 2026-12-04 06:11
+- at: 2026-12-23 08:13
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 06:11
+- at: 2026-12-23 08:13
   from: devin
   text: closed by devin
-- at: 2026-12-04 08:05
+- at: 2026-12-23 10:06
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 08:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 08:05
+- at: 2026-12-23 10:06
   from: devin
   text: closed by devin
-- at: 2026-12-04 08:05
+- at: 2026-12-23 10:08
   from: devin
   text: closed by devin
-- at: 2026-12-04 08:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 08:11
+- at: 2026-12-23 10:08
   from: devin
   text: closed by devin
-- at: 2026-12-04 10:05
+- at: 2026-12-23 10:10
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 10:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 10:05
+- at: 2026-12-23 10:10
   from: devin
   text: closed by devin
-- at: 2026-12-04 10:11
+- at: 2026-12-23 10:18
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 10:11
+- at: 2026-12-23 10:18
   from: devin
   text: closed by devin
-- at: 2026-12-04 12:05
+- at: 2026-12-23 12:05
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 12:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 12:05
+- at: 2026-12-23 12:05
   from: devin
   text: closed by devin
-- at: 2026-12-04 12:05
+- at: 2026-12-23 12:07
   from: devin
   text: closed by devin
-- at: 2026-12-04 12:11
-  from: devin
-  text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 12:11
+- at: 2026-12-23 12:07
   from: devin
   text: closed by devin
-- at: 2026-12-04 14:05
+- at: 2026-12-23 12:10
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in local-after.txt'
-- at: 2026-12-04 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 14:05
-  from: devin
-  text: closed by devin
-- at: 2026-12-04 14:05
+- at: 2026-12-23 12:10
   from: devin
   text: closed by devin
-- at: 2026-12-04 14:11
+- at: 2026-12-23 12:13
   from: devin
   text: 're-audit clean: no DRIFT / MISSING-DEST in fleet-after.txt'
-- at: 2026-12-04 14:11
+- at: 2026-12-23 12:13
   from: devin
   text: closed by devin
 action:

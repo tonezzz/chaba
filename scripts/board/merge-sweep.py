@@ -50,7 +50,8 @@ For each card in doing/review with action.type=dispatch:
      verified anyway): verified=True requires (a) the devin-task unit
      exited 0 per the best surviving evidence (task-dir exit_code >
      meta.result > unit/journal > card finish report), (b) the branch
-     changed files vs base or carries dispatch-outcome-<tid>.md, and
+     changed files vs base, carries dispatch-outcome-<tid>.md, or the
+     session declared 'no-op: <reason>' in card comms, and
      (c) the card's auto_done_when checks pass (a self verified_true
      counts the a+b verdict; anything else failing defers the stamp to
      kanban-act — the work still merges), and (d) the head is PROVABLY
@@ -61,17 +62,44 @@ For each card in doing/review with action.type=dispatch:
      deliverable, or a nonzero unit exit on unmerged work — marks the
      attempt failed and requeues on kanban-dispatch's retry path.
      Undecidable states hold in review with a comms flag.
+     Zero-commit deliveries (exit=0, branch head is an old base
+     commit, no outcome doc, no 'no-op:' declaration) are classified
+     ZERO_COMMIT separately from real failures
+     (ops-dispatch-zero-commit-retry): they auto-retry under the
+     attempt cap with a 'zero-commit retry n/N' comm, count a
+     consecutive streak in action.sweep.zero_commit_streak, and park
+     failed with an investigation comm + fleet-vitals cross-check at
+     the streak cap or attempt cap — and never auto-retry when the
+     probe leaves uncommitted-salvage doubt (dirty worktree whose
+     status was unreadable).
   7. verified cards drain themselves (card kanban-review-auto-close —
      Tony: "if it passes the standard, close it automatically"): the
      verified stamp also flips action.status->done and, unless the
      card is human-gated (review_kind decide/triage, an open request,
-     or an unanswered ask — the same contract kanban-act enforces),
+     an unanswered ask, or a fresh answered apply-type ask with no
+     observed execution — the approved-apply hold, KNB-2689 — the
+     same contract kanban-act enforces plus the merge-sweep-only
+     apply gate),
      column->done with an auto_close record. Human-gated verified
      cards surface in review with a comms note. Cards verified by
      ANY writer (this stamp, close_out, a previous pass) get the
      same drain — the early-skip and the already-merged path both
      route through it, so stragglers verified before this lane
-     existed close too.
+     existed close too. Spec-coverage gate
+     (dispatch-closeout-spec-coverage-gate, OPS-2660): before any
+     verified card closes, close_hold_reason also reads the session's
+     dispatch-outcome-<tid>.md off origin/<base> — a declared
+     spec_coverage block with not-done/partial items holds the card
+     in review naming the remainder (and auto-cards '<cid>-spec-gap'
+     once), and a multi-deliverable spec (PHASE n markers / section
+     headers) with undeclared or missing coverage holds the same
+     way. Spec-gap follow-ups carry a chain-wide budget
+     (merge-sweep-spec-gap-chain-budget): ancestry is read from each
+     child's REMAINDER-of spec pointer + carried spec-gap-chain
+     marker, a run of SPEC_GAP_SAME_RUN identical uncovered-set
+     reports or SPEC_GAP_MAX_DEPTH generations exhausts auto-carding
+     behind a board request. kanban-act's gate_hold_reason applies
+     the identical check so the t2 auto-close can't bypass it.
   8. worktree GC (card dispatch-worktree-gc): after a successful
      merge+push — and whenever the fetched head proves already inside
      origin/<base> — the runner's session worktree+branch are removed
@@ -103,14 +131,35 @@ only exists at exit, so mtime-based liveness is the only signal.
 Single-writer safety: card reads hit the served checkout's card dir;
 comms/requests go through board-api when reachable (notify + render),
 else direct YAML under /tmp/board-api.lock; all other card mutations
-(stamps) are locked YAML writes. Git merges only ever happen inside the
-per-repo served checkout map (MERGE_SWEEP_TARGETS) — chaba ->
-~/CascadeProjects/chaba-tony-dell, ada-voice -> ~/CascadeProjects/ada-voice,
-anything else -> its repos.conf path.
+(stamps) are locked YAML writes — and every locked_edit write is
+committed immediately, pathspec-scoped, while still holding the board
+flock (_commit_card_file). That is the merge-sweep half of board-api's
+commit queue: a dirty card file used to sit uncommitted until
+kanban-commit's ~15min tick, and a git-safe-pull autostash/pop inside
+that window silently ate verified stamps (the 2026-12-07 OPS-1898-class
+losses this card exists for). Committing under the same flock the pull
+phase needs makes write+commit atomic against the autostash; a failed
+commit just leaves the file dirty — kanban-commit remains the backstop.
+Git merges only ever happen inside the per-repo served checkout map
+(MERGE_SWEEP_TARGETS) — chaba -> ~/CascadeProjects/chaba-tony-dell,
+ada-voice -> ~/CascadeProjects/ada-voice, anything else -> its
+repos.conf path.
+
+Origin reconcile (card dispatch-merge-reconcile, the 2026-12-13
+OPS-2291 strand): after the per-card lane, sweep_stranded_branches
+scans origin dispatch/* refs directly — unmerged heads that map to an
+in-scope card (task-id suffix or comms mention) go through the same
+_merge_head lane, so a pushed-but-unmerged branch can't strand when
+the session-identity chain (task_id -> probe -> repo) is broken.
+done+verified dispatch cards get the merge-only _merge_verified_strand
+lane (card ada-voice-stranded-dispatch-branch-5055f33 — a card can
+auto-close before the pass maps its branch).
 
 Env: CHABA_REPO (cards checkout), MERGE_SWEEP_TARGETS
 ("chaba=/p,ada-voice=/q"), MERGE_SWEEP_HOSTS ("tony-omen,mn01"),
-BOARD_API, ZOMBIE_AGE_H, ZOMBIE_IDLE_MIN.
+BOARD_API, ZOMBIE_AGE_H, ZOMBIE_IDLE_MIN, MERGE_SWEEP_COMMIT (=0 disables
+the per-write commit queue), MERGE_SWEEP_TMP_STALE_S (startup aging
+sweep for leaked merge-sweep-* tempdirs, default 7200).
 Usage: merge-sweep.py [--dry-run]
 """
 from __future__ import annotations
@@ -146,12 +195,17 @@ def _ensure_claim(card: dict) -> dict:
         card["claim"] = c
     return c
 
+import atexit
+import hashlib
 import os
 import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -161,6 +215,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import card_io
 import dispatch_repos as dr
+import verify_contract as vc
 try:
     import waiting_cards as wc
 except Exception:
@@ -200,14 +255,30 @@ SWEEP_HOSTS = [h.strip() for h in os.environ.get(
 
 ZOMBIE_AGE_S = float(os.environ.get("ZOMBIE_AGE_H", "6")) * 3600
 ZOMBIE_IDLE_S = float(os.environ.get("ZOMBIE_IDLE_MIN", "60")) * 60
+
+# spec-gap chain budget (card merge-sweep-spec-gap-chain-budget — the
+# PR #394 review thread "Unbounded dispatches for unchanged spec gaps"):
+# every auto-carded '<cid>-spec-gap' child starts a FRESH dispatch
+# budget, so a follow-up that re-reports the same uncovered items
+# spawns the next generation forever (the ops-report-distill-*
+# spec-gap chains, the mddb-embed-throughput 4-gen 'Verify: 24h' loop).
+# SPEC_GAP_SAME_RUN bounds consecutive identical uncovered-set reports
+# chain-wide; SPEC_GAP_MAX_DEPTH bounds total generations as a
+# backstop for sig-alternating chains. Exhaustion holds the card in
+# review behind a board request — never a silent suppress.
+SPEC_GAP_SAME_RUN = int(os.environ.get(
+    "MERGE_SWEEP_SPEC_GAP_SAME_RUN", "3"))
+SPEC_GAP_MAX_DEPTH = int(os.environ.get(
+    "MERGE_SWEEP_SPEC_GAP_MAX_DEPTH", "8"))
+_SPEC_GAP_WALK_MAX = 32
 # devin-dispatch tids look like 20261026-173617-<slug>; runner-agent's
 # OpenCode lanes name them <card-id>-<epoch> (e.g.
 # devnest-fl-pilot-report-1793011692) — accept either or a held opencode
 # merge can never resolve its session once finish_pass consumed
 # state.json (the 2026-10-26 devnest-fl-pilot-report stranded branch).
-TASK_ID_RE = re.compile(
-    r"devin-task-((?:[0-9]{8}-[0-9]{6}|[a-z0-9][a-z0-9-]*?[0-9]{9,})"
-    r"[a-z0-9-]*)")
+# Canonical copy lives in dispatch_repos (shared with board-api session
+# delivery + render-board's mirror — board-api-session-delivery-task-id).
+TASK_ID_RE = dr.TASK_ID_RE
 
 # Terminal columns — the sweep never rewrites workflow fields on a card
 # that already closed (the 2026-10-26 nest-node-hardware resurrection:
@@ -273,7 +344,7 @@ def sh(cmd: list, timeout: int = 60,
 # for the branch), and the fetch spec (<path>, <ref>) for this host's
 # repo clone. Prints one JSON object.
 REMOTE_SESSION_PROBE = r'''
-import json, re, subprocess, sys
+import json, os, re, subprocess, sys
 from pathlib import Path
 tid = sys.argv[1]
 home = Path.home()
@@ -292,6 +363,23 @@ def g(cwd, *a):
 out = {"meta": meta, "task_dir": tdir.is_dir()}
 branch = meta.get("branch") or f"dispatch/{tid}"
 out["branch"] = branch
+# name -> checkout path on THIS host (builtin table + repos.conf):
+# maps a resolved repo_root back to a repo name when meta.json is
+# gone or never carried 'repo' (card
+# merge-sweep-repo-field-unknown-no-land).
+table = {"chaba": str(home / "CascadeProjects/chaba"),
+         "ada-voice": str(home / "CascadeProjects/ada-voice"),
+         "sunsynk-card":
+             str(home / "CascadeProjects/sunsynk-power-flow-card"),
+         "mddb-fork": str(home / "CascadeProjects/mddb-fork"),
+         "gods-eye-view": str(home / "gods-eye-view")}
+conf = home / ".local/share/devin-dispatch/repos.conf"
+if conf.exists():
+    for ln in conf.read_text().splitlines():
+        ln = ln.split("#", 1)[0].strip()
+        if ln:
+            p = ln.split()
+            table[p[0]] = str(Path(p[1]).expanduser())
 wt = Path(meta.get("worktree") or home / f"CascadeProjects/dispatch-wt-{tid}")
 out["worktree"] = str(wt)
 out["wt_exists"] = wt.is_dir()
@@ -304,17 +392,10 @@ if out["wt_exists"]:
     rc, s = g(wt, "rev-parse", "--path-format=absolute", "--git-common-dir")
     out["repo_root"] = str(Path(s).parent) if rc == 0 and s else None
     out["fetch_path"], out["fetch_ref"] = str(wt), "HEAD"
+hit_name = ""
 if not out.get("repo_root"):
     # worktree pruned — the session branch may still live in the
     # runner's repo clone; resolve via its own dispatch repos.conf.
-    conf = home / ".local/share/devin-dispatch/repos.conf"
-    table = {}
-    if conf.exists():
-        for ln in conf.read_text().splitlines():
-            ln = ln.split("#", 1)[0].strip()
-            if ln:
-                p = ln.split()
-                table[p[0]] = str(Path(p[1]).expanduser())
     cands = ([table.get(meta.get("repo") or "")] +
              [v for v in table.values()])
     for c in cands:
@@ -324,15 +405,59 @@ if not out.get("repo_root"):
             if rc == 0 and s:
                 out.update(repo_root=c, head=s, fetch_path=c,
                            fetch_ref=f"refs/heads/{branch}")
+                hit_name = next(
+                    (nm for nm, p in table.items()
+                     if os.path.realpath(p) == os.path.realpath(c)), "")
                 break
+out["repo_name"] = meta.get("repo") or hit_name or ""
+if not out["repo_name"] and out.get("repo_root"):
+    rr = os.path.realpath(out["repo_root"])
+    for nm, p in table.items():
+        if os.path.realpath(p) == rr:
+            out["repo_name"] = nm
+            break
 # exit evidence for the verified gate: the dispatch wrapper's exit_code
 # survives systemd --collect GC; the unit's Result only exists while it
 # is still loaded; journal Succeeded/Failed lines outlive both.
 try:
     ecp = tdir / "exit_code"
     out["exit_code"] = ecp.read_text().strip() if ecp.is_file() else None
+    # exit_code mtime ~ the finish moment — duration evidence for the
+    # zero-commit capability re-route even before the watch stamps
+    # meta.finished_at (ops-executor-capability-floor).
+    out["exit_mtime"] = ecp.stat().st_mtime if ecp.is_file() else None
 except Exception:
     out["exit_code"] = None
+    out["exit_mtime"] = None
+# session-size evidence for the same re-route: usage.json token fields
+# (opencode input/output, kk_mac ollama eval counts) and the devin
+# transcript's final_metrics.
+try:
+    out["usage"] = json.loads((tdir / "usage.json").read_text())
+except Exception:
+    out["usage"] = {}
+# profile-run closeout evidence (ops-merge-gate-gitignored-artifact):
+# executor=opencode:profile-run's deliverable is the verified artifact
+# under the gitignored evals/ run dir plus its taskdir copies — the
+# session branch legitimately carries zero commits, so the verified
+# gate reads these taskdir files instead of a diff. Written by
+# runner-agent's finish_profile_dispatch only after the held-out
+# verifier re-passes and the artifact sha256 is recorded.
+try:
+    _pv = json.loads((tdir / "profile-verified.json").read_text())
+    out["profile_verified"] = _pv if isinstance(_pv, dict) else None
+except Exception:
+    out["profile_verified"] = None
+out["artifact_out"] = (tdir / "artifact.out").is_file()
+try:
+    _tj = json.loads((tdir / "transcript.json").read_text())
+    _fm = _tj.get("final_metrics") or {}
+    out["transcript"] = {
+        k: _fm.get(k) for k in
+        ("total_prompt_tokens", "total_cached_tokens",
+         "total_completion_tokens")}
+except Exception:
+    out["transcript"] = {}
 try:
     r = subprocess.run(["systemctl", "--user", "show",
                         f"devin-task-{tid}.service",
@@ -517,14 +642,40 @@ def runner_probe(host: str, script: str, *argv: str):
 def _local_exit_evidence(tid: str, out: dict) -> None:
     """Same exit evidence the REMOTE_SESSION_PROBE collects, for a task
     on this host: task-dir exit_code (survives --collect GC), live unit
-    Result, journal Succeeded/Failed lines."""
+    Result, journal Succeeded/Failed lines — plus the session-size
+    fields (exit_mtime, usage, transcript metrics) the zero-commit
+    capability re-route reads."""
     tdir = dr.dispatch_dir() / "tasks" / tid
     try:
         ecp = tdir / "exit_code"
         out["exit_code"] = ecp.read_text().strip() \
             if ecp.is_file() else None
+        out["exit_mtime"] = ecp.stat().st_mtime \
+            if ecp.is_file() else None
     except Exception:
         out["exit_code"] = None
+        out["exit_mtime"] = None
+    try:
+        out["usage"] = json.loads((tdir / "usage.json").read_text())
+    except Exception:
+        out["usage"] = {}
+    # same profile-run closeout evidence the REMOTE_SESSION_PROBE
+    # collects (ops-merge-gate-gitignored-artifact)
+    try:
+        pv = json.loads((tdir / "profile-verified.json").read_text())
+        out["profile_verified"] = pv if isinstance(pv, dict) else None
+    except Exception:
+        out["profile_verified"] = None
+    out["artifact_out"] = (tdir / "artifact.out").is_file()
+    try:
+        tj = json.loads((tdir / "transcript.json").read_text())
+        fm = tj.get("final_metrics") or {}
+        out["transcript"] = {
+            k: fm.get(k) for k in
+            ("total_prompt_tokens", "total_cached_tokens",
+             "total_completion_tokens")}
+    except Exception:
+        out["transcript"] = {}
     r = sh(["systemctl", "--user", "show", f"devin-task-{tid}.service",
             "-p", "ExecMainStatus", "-p", "Result", "-p", "LoadState"],
            timeout=15)
@@ -560,9 +711,10 @@ def session_probe(host: str, tid: str) -> dict:
             root = dr._repo_root(wt)
             out["repo_root"] = str(root) if root else None
             out["fetch_path"], out["fetch_ref"] = str(wt), "HEAD"
+        hit_name = ""
         if not out.get("repo_root"):
             # worktree gone — the branch may live in a whitelisted repo
-            for ent in dr.repos().values():
+            for nm, ent in dr.repos().items():
                 p = ent["path"]
                 if p.is_dir() and dr._rev_parse(
                         p, f"refs/heads/{out['branch']}"):
@@ -570,6 +722,18 @@ def session_probe(host: str, tid: str) -> dict:
                                head=dr._rev_parse(p, out["branch"]),
                                fetch_path=str(p),
                                fetch_ref=f"refs/heads/{out['branch']}")
+                    hit_name = nm
+                    break
+        # repo name for the served-checkout lookup: meta.repo wins;
+        # otherwise map repo_root back through the dispatch repos table
+        # so a meta-less session still names its repo
+        # (merge-sweep-repo-field-unknown-no-land)
+        out["repo_name"] = meta.get("repo") or hit_name or ""
+        if not out["repo_name"] and out.get("repo_root"):
+            rr = os.path.realpath(out["repo_root"])
+            for nm, ent in dr.repos().items():
+                if os.path.realpath(str(ent["path"])) == rr:
+                    out["repo_name"] = nm
                     break
         _local_exit_evidence(tid, out)
         return out
@@ -584,23 +748,10 @@ def zombie_probe(host: str) -> list:
 
 
 def runner_task_ids(host: str) -> dict:
-    """card_id -> task_id from the runner's runner-agent state.json."""
-    if not host or host == HOST:
-        p = Path.home() / ".local/share/runner-agent/state.json"
-        try:
-            st = json.loads(p.read_text())
-        except Exception:
-            return {}
-    else:
-        r = sh(["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
-                host, "cat",
-                "~/.local/share/runner-agent/state.json"], timeout=20)
-        try:
-            st = json.loads(r.stdout)
-        except Exception:
-            return {}
-    return {cid: ent.get("tid") for cid, ent in st.items()
-            if isinstance(ent, dict) and ent.get("tid")}
+    """card_id -> task_id from the runner's runner-agent state.json.
+    Canonical impl: dispatch_repos.runner_task_ids (host validated
+    before it becomes an ssh argv element)."""
+    return dr.runner_task_ids(host, self_host=HOST)
 
 
 # ----------------------------------------------------------- card i/o
@@ -620,8 +771,113 @@ def api_post(path: str, body: dict) -> dict:
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        # board-api answers 4xx/5xx with {"error": "<why>"} — surface the
+        # body's message: callers dedupe on it ('card <id> already
+        # exists'), and the bare 'HTTP Error 400' string hid exactly
+        # that, so merge-sweep's spec-gap auto-card retried a
+        # self-colliding POST every pass (2026-12-22 -spe spam loop)
+        try:
+            payload = json.loads(e.read() or b"{}")
+            msg = payload.get("error") if isinstance(payload, dict) \
+                else None
+            if msg:
+                return {"error": f"HTTP {e.code}: {msg}"}
+        except Exception:
+            pass
+        return {"error": f"{type(e).__name__}: {e}"}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
+
+
+# ---------------------------------------------------- commit queue
+# merge-sweep-writes-uncommitted-autostash-eats: a locked_edit write
+# used to sit dirty in the served checkout until kanban-commit's ~15min
+# tick — and a git-safe-pull autostash/pop inside that window resolved
+# contested card paths to HEAD, silently dropping verified stamps (4
+# cards lost 2026-12-07). board-api carries a post-lock commit worker;
+# the sweep is a batch process, so it commits each write itself —
+# synchronously, INSIDE the board flock locked_edit already holds, which
+# makes write+commit atomic against the pull phase (the pull needs the
+# same flock before it may autostash). A failed commit just leaves the
+# file dirty — kanban-commit remains the backstop, never worse than the
+# old behavior. MERGE_SWEEP_COMMIT=0 restores sweep-only commits.
+COMMIT_RETRY_S = float(os.environ.get("MERGE_SWEEP_COMMIT_RETRY_S", "0.4"))
+COMMIT_MAX_TRIES = int(os.environ.get("MERGE_SWEEP_COMMIT_TRIES", "3"))
+_commit_ctx_cache = {}   # str(CARD_DIR) -> (toplevel|None, role|None)
+
+
+def _commit_ctx() -> tuple:
+    """(repo toplevel, chaba-role) for CARD_DIR's checkout, or
+    (None, None) when the card dir isn't inside a git worktree (test
+    fixtures, tmp dirs). Cached per CARD_DIR — tests rebind the module
+    constant between cases."""
+    key = str(CARD_DIR)
+    if key not in _commit_ctx_cache:
+        top = role = None
+        r = sh(["git", "-C", str(CARD_DIR), "rev-parse",
+                "--show-toplevel"], timeout=15)
+        if r.returncode == 0 and r.stdout.strip():
+            cand = Path(r.stdout.strip())
+            if cand.is_dir():
+                top = cand
+                role = checkout_role(top) or None
+        _commit_ctx_cache[key] = (top, role)
+    return _commit_ctx_cache[key]
+
+
+def _commit_card_file(p: Path, cid: str) -> None:
+    """Best-effort pathspec commit of a just-written card file — called
+    from locked_edit while the board flock is still held. Never raises:
+    the YAML write already landed, and a dirty leftover is exactly the
+    pre-fix state kanban-commit sweeps."""
+    if os.environ.get("MERGE_SWEEP_COMMIT", "1") == "0":
+        return
+    try:
+        top, role = _commit_ctx()
+        if top is None:
+            return
+        if role in ("exec", "readonly"):
+            # non-writer checkout — main() refuses these anyway; the
+            # --no-verify commit below would bypass the pre-commit
+            # role guard, so don't even try
+            return
+        try:
+            rel = os.path.relpath(
+                os.path.realpath(p), os.path.realpath(top))
+        except (OSError, ValueError):
+            return
+        if rel == ".." or rel.startswith("../"):
+            return
+        for attempt in range(COMMIT_MAX_TRIES):
+            add = sh(["git", "-C", str(top), "add", "--", rel],
+                     timeout=15)
+            if add.returncode != 0:
+                # index.lock contention etc. — bounded retry, then the
+                # dirty file is kanban-commit's problem
+                if attempt + 1 < COMMIT_MAX_TRIES:
+                    time.sleep(COMMIT_RETRY_S)
+                continue
+            st = sh(["git", "-C", str(top), "status", "--porcelain",
+                     "--", rel], timeout=15)
+            if st.returncode == 0 and not (st.stdout or "").strip():
+                return      # already clean — another commit landed it
+            c = sh(["git", "-C", str(top), "-c",
+                    "user.name=merge-sweep",
+                    "-c", "user.email=merge-sweep@chaba.local",
+                    "commit", "--no-verify", "-qm",
+                    f"merge-sweep: {cid}"[:120], "--", rel],
+                   timeout=15)
+            if c.returncode == 0:
+                return
+            err = ((c.stderr or "") + (c.stdout or "")).lower()
+            if "nothing to commit" in err or "no changes" in err:
+                return
+            # index.lock / mid-rebase — brief retry, else leave dirty
+            if attempt + 1 < COMMIT_MAX_TRIES:
+                time.sleep(COMMIT_RETRY_S)
+    except Exception:
+        pass    # best-effort — never break the card write over git
 
 
 def locked_edit(cid: str, fn, touch: bool = True) -> bool:
@@ -634,7 +890,11 @@ def locked_edit(cid: str, fn, touch: bool = True) -> bool:
     fabricated-newer `updated` makes this card win the card-union merge
     driver's scalar resolution, possibly restoring stale doing/running
     fields over a newer close from another writer. KNB-0893: a read-only
-    mirror's session_gone stamp once rewrote a done card back to doing."""
+    mirror's session_gone stamp once rewrote a done card back to doing.
+
+    A successful write is committed immediately (_commit_card_file)
+    while the flock is still held — see the commit-queue comment above.
+    """
     p = CARD_DIR / f"{cid}.yml"
     if not p.exists():
         return False
@@ -650,6 +910,7 @@ def locked_edit(cid: str, fn, touch: bool = True) -> bool:
         # atomic tmp+fsync+rename — a direct write_text tears the card
         # mid-scalar under ENOSPC (2026-11-19 idc03 disk-full incident)
         card_io.atomic_dump_card(p, card)
+        _commit_card_file(p, cid)
         return True
 
 
@@ -767,13 +1028,27 @@ def _verdict_notify(cid: str, detail: str, event: str = "verified") -> None:
 #       > the card's own finish report;
 #   (b) the branch actually changed files vs base, or left a
 #       dispatch-outcome-<tid>.md in its tree (research tasks whose only
-#       deliverable is the doc);
+#       deliverable is the doc), or the session declared the no-op in
+#       card comms ('no-op: <reason>' — 'nothing needed doing' IS the
+#       deliverable; merge-sweep-zero-commit-gate-v2, the 2026-12-05/06
+#       'no delivered work' retry-burns were legit no-ops with no way
+#       to say so);
 #   (c) the card's auto_done_when checks pass — a self 'verified_true'
 #       entry counts the a+b gate itself; a failing/unrunnable contract
 #       defers to kanban-act rather than failing the attempt;
 #   (d) the head is provably on origin (runner-push-cred-gap) —
 #       ancestor of the fetched base ref or the branch ref at head via
 #       ls-remote; a runner-local head is stranded, not delivered.
+#
+# Gitignored-artifact exception (ops-merge-gate-gitignored-artifact,
+# the 2026-12-15 OPS-2558 paid canary): executor=opencode:profile-run
+# sessions deliver an artifact under gitignored evals/ — the branch
+# has zero commit delta BY DESIGN. profile_run_gate() substitutes the
+# taskdir closeout evidence (profile-verified.json + artifact_landed +
+# verifier pass + artifact.out) for (b); while that evidence is still
+# pending the gate HOLDS instead of failing, so the runner's own
+# finish_profile_dispatch verdict — never a bare commit count —
+# decides the card.
 #
 # A provable failure (nonzero exit on unmerged work, or no deliverable
 # at all) marks the attempt failed and requeues it on the same path
@@ -844,6 +1119,36 @@ def _containing_merge(repo: Path, head: str, base_tip: str) -> str:
     return ""
 
 
+_NOOP_RE = re.compile(
+    r"^[ \t>*#-]*no-?op[ \t]*:[ \t]*(\S[^\n]*)", re.I | re.M)
+
+
+def noop_reason(card: dict) -> str:
+    """The current attempt's declared no-op justification, '' when the
+    session didn't claim one.
+
+    A dispatch that legitimately produced nothing — the spec was
+    already satisfied, the finding was 'nothing to change', the run
+    was a pure investigation whose answer lives in comms — declares it
+    as 'no-op: <reason>'; the verified gate counts that declaration as
+    the (b) deliverable instead of burning retries on an empty branch.
+
+    Scanned newest-first and stopped at the latest 'started
+    devin-task-' comms line, so a previous attempt's marker can't
+    excuse a later empty run — the attempt boundary is the same one
+    task_id_for/runner_for resolve sessions by. The marker must open
+    a comms line: the gate's own retry-hint text quotes 'no-op:
+    <reason>' mid-sentence and must never self-match."""
+    for m in reversed(card.get("comms") or []):
+        text = str(m.get("text") or "")
+        if "started devin-task-" in text:
+            break
+        hit = _NOOP_RE.search(text)
+        if hit:
+            return hit.group(1).strip()[:200]
+    return ""
+
+
 def produced_work(repo: Path, head: str, base_tip: str,
                   m: dict, tid: str) -> tuple:
     """(True|False|None, detail) — gate (b): the session changed files
@@ -873,6 +1178,57 @@ def produced_work(repo: Path, head: str, base_tip: str,
     if names:
         return True, f"{len(names)} file(s) changed vs base"
     return False, "no changed files vs base and no outcome doc"
+
+
+def profile_run_gate(probe: dict, card: dict) -> tuple:
+    """(state, detail) for executor=opencode:profile-run sessions —
+    'verified' when the runner closeout's artifact proof is complete,
+    'pending' when the run finished but closeout evidence hasn't
+    landed, 'none' for every other executor.
+
+    ops-merge-gate-gitignored-artifact (the 2026-12-15 OPS-2558 paid
+    canary): a profile run's deliverable is the artifact under the
+    GITIGNORED evals/opencode-lane/ tree plus its taskdir copies —
+    the session branch legitimately carries zero commits, so
+    produced_work's 'nothing committed' verdict is a false failure
+    that re-armed the card and burned 8 retries overnight. The gate
+    reads the taskdir evidence the probe collected instead of a diff:
+
+      - meta.executor == 'opencode:profile-run' (stamped at launch by
+        runner-agent.launch_profile_dispatch)
+      - profile-verified.json present — written by
+        finish_profile_dispatch ONLY after the held-out verifier
+        re-passes and the landed artifact's sha256 is recorded
+      - usage.json artifact_landed=true + verifier pass (verdict=pass
+        or the run metric's verifier_pass)
+      - taskdir artifact.out present (the durable deliverable copy)
+
+    'pending' means exit evidence exists but the closeout verdict
+    doesn't yet — merge-sweep must HOLD, not fail: failing requeues
+    the card while the runner's own closeout is mid-flight."""
+    meta = probe.get("meta") or {}
+    usage = probe.get("usage") or {}
+    ex = str(meta.get("executor")
+             or usage.get("executor") or "").strip()
+    if ex != "opencode:profile-run":
+        return "none", ""
+    pv = probe.get("profile_verified")
+    cid = card.get("id") or ""
+    if (isinstance(pv, dict) and pv.get("artifact_sha256")
+            and (not pv.get("card") or pv.get("card") == cid)
+            and usage.get("artifact_landed") is True
+            and (usage.get("verifier_pass") is True
+                 or usage.get("verdict") == "pass")
+            and probe.get("artifact_out")):
+        return "verified", (
+            f"profile-run artifact verified "
+            f"(sha256={str(pv['artifact_sha256'])[:12]}…, "
+            "artifact_landed + verifier pass — gitignored deliverable, "
+            "no merge delta required)")
+    return "pending", (
+        "opencode:profile-run session — artifact verdict not landed "
+        "yet (profile-verified.json/artifact_landed incomplete); the "
+        "runner closeout owns this card's verified stamp")
 
 
 _KA = None
@@ -933,11 +1289,40 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
                 base_tip: str, m: dict, tid: str, by_id: dict) -> dict:
     """The (a) exit / (b) deliverable / (c) auto_done_when conjunction.
     Returns {"verify"|"fail"|"hold"|"defer": True, "why": ...}."""
+    prof_state, prof_why = profile_run_gate(probe, card)
     ok_b, why_b = produced_work(repo, head, base_tip, m, tid)
+    if prof_state == "verified":
+        # gitignored-artifact lane: the landed+verified artifact IS the
+        # deliverable — the commit delta is irrelevant by construction
+        ok_b, why_b = True, prof_why
+    elif ok_b is False:
+        # a provably-empty delivery still verifies when the session
+        # declared the no-op in card comms — the marker IS the
+        # deliverable. ok_b None ('can't reconstruct the diff') is NOT
+        # rescued: an unaccountable merged head wants a human, not a
+        # self-declared excuse.
+        noop = noop_reason(card)
+        if noop:
+            ok_b, why_b = True, f"no-op declared — {noop}"
     ok_a, why_a = unit_exit(probe, card)
+    if prof_state == "pending" and ok_b is False:
+        # zero commits is EXPECTED for a profile-run (the artifact
+        # lands under gitignored evals/) — failing here requeues the
+        # card while the runner's own closeout is still deciding the
+        # artifact verdict (the OPS-2558 overnight retry burn). Hold
+        # as unproven either way: finish_profile_dispatch owns the
+        # pass/fail call (it re-runs the held-out verifier itself),
+        # and a nonzero exit there posts verified=False through the
+        # normal finish path — the sweep must not double-fail a paid
+        # run on a bare exit code.
+        return {"hold": True,
+                "why": f"{prof_why}; unit: {why_a}"}
     if ok_b is False:
         return {"fail": True, "zero_commit": True,
-                "why": f"no delivered work — {why_b}; unit: {why_a}"}
+                "why": f"no delivered work — {why_b}; unit: {why_a}; "
+                       "retry hint: land a deliverable, or post "
+                       "'no-op: <reason>' to card comms when the "
+                       "session legitimately produced nothing"}
     if ok_a is False and not m["ancestor"]:
         return {"fail": True,
                 "why": f"unit did not exit 0 ({why_a}) — unmerged "
@@ -961,13 +1346,68 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
             "why": f"{why_a}; {why_b}" + (f"; {why_c}" if why_c else "")}
 
 
+# ops-dispatch-zero-commit-retry (the 2026-12-19 lab-book-advisory-
+# overlay burn): an exit=0 session that commits nothing is a mechanical
+# provider/session failure, not card work — but N consecutive empty
+# dispatches on ONE card means the session layer itself is suspect.
+# Auto-retry still fires per attempt, but the streak parks the card
+# with an investigation comm instead of silently burning the budget.
+ZERO_COMMIT_STREAK_CAP = 2
+
+
+def _zero_commit_streak_cap() -> int:
+    try:
+        return max(1, int(os.environ.get(
+            "MERGE_SWEEP_ZERO_COMMIT_STREAK", str(ZERO_COMMIT_STREAK_CAP))))
+    except (TypeError, ValueError):
+        return ZERO_COMMIT_STREAK_CAP
+
+
+def _fleet_vitals_note() -> str:
+    """One-line fleet-vitals cross-check for a zero-commit escalation —
+    the newest fleet-status snapshot (scripts/chaba/fleet-status.py
+    appends ~/.local/state/fleet-vitals.jsonl), never a live probe: the
+    sweep must stay cheap. '' when no snapshot exists."""
+    try:
+        p = Path.home() / ".local/state/fleet-vitals.jsonl"
+        lines = [ln for ln in p.read_text().splitlines() if ln.strip()]
+        if not lines:
+            return ""
+        snap = json.loads(lines[-1])
+        vit = snap.get("v") or {}
+        at = str(snap.get("at") or "")[:16]
+        stressed = sorted(
+            h for h, v in vit.items()
+            if (v.get("d") or 0) >= 95
+            or (v.get("m") is not None and v.get("m") <= 5)
+            or (v.get("f") or 0) > 0)
+        tail = (f"; fleet vitals @{at}: {len(vit)} host(s) reported"
+                + (f", stressed: {', '.join(stressed[:6])}"
+                   if stressed else ", no host crit"))
+        return tail
+    except Exception:
+        return ""
+
+
 def fail_attempt(card: dict, why: str, dry: bool,
-                 zero_commit: bool = False) -> bool:
+                 zero_commit: bool = False,
+                 salvage: bool = False,
+                 probe: dict | None = None) -> bool:
     """verified-gate failure: verified=False + requeue on the same
     path kanban-dispatch's merge step uses (attempts/max_attempts cap,
     last_failure carries the evidence into the next run's RETRY_RAILS).
     zero_commit stamps action.sweep.zero_commit — the QC scoreboard's
-    empty-dispatch counter reads it."""
+    empty-dispatch counter reads it — and counts the consecutive streak
+    in action.sweep.zero_commit_streak: at ZERO_COMMIT_STREAK_CAP the
+    card parks failed with an investigation comm instead of retrying
+    (a systemic provider/session fault, not card work). salvage=True
+    means verify-pending partial-work evidence exists (uncommitted
+    worktree files whose status probe was unreadable) — a zero-commit
+    verdict then parks for a human rather than auto-retrying over
+    possibly-real work. probe is the session_probe result — the
+    zero-commit retry uses it (plus card evidence) to classify
+    capability_mismatch vs provider_flake and bump the executor a
+    tier on mismatch (ops-executor-capability-floor)."""
     cid = card.get("id") or "?"
     if dry:
         print(f"  [dry] {cid}: verified gate failed — {why[:110]}")
@@ -979,8 +1419,16 @@ def fail_attempt(card: dict, why: str, dry: bool,
         a = _ensure_act(c)
         a["verified"] = False  # checked, and NOT verified
         a["last_failure"] = why[:280]
+        a.pop("merge_pending", None)  # requeue/failed owns the card now
+        sw = a.setdefault("sweep", {})
+        streak = 0
         if zero_commit:
-            a.setdefault("sweep", {})["zero_commit"] = now()
+            sw["zero_commit"] = now()
+            streak = int(sw.get("zero_commit_streak") or 0) + 1
+            sw["zero_commit_streak"] = streak
+        else:
+            # a real (non-empty) failure breaks the zero-commit streak
+            sw["zero_commit_streak"] = 0
         _ensure_claim(c).pop("session", None)
         # attempts is counted at claim time (mark_start) — a gate failure
         # requeues while attempts_used < max_attempts (max_attempts =
@@ -989,9 +1437,55 @@ def fail_attempt(card: dict, why: str, dry: bool,
         # card kanban-autoretry-off-by-one)
         att = int(a.get("attempts") or 0)
         max_att = dr.dispatch_attempt_cap(c)
-        if os.environ.get("KANBAN_AUTORETRY", "1") != "0" \
-                and att < max_att:
+        retry_ok = (os.environ.get("KANBAN_AUTORETRY", "1") != "0"
+                    and att < max_att)
+        if zero_commit and retry_ok and not salvage \
+                and streak < _zero_commit_streak_cap():
             a["status"] = "queued"
+            dr.stamp_queued(a)
+            a.pop("runner", None)
+            a.pop("task_id", None)
+            text = (f"merge-sweep: zero-commit retry {att + 1}/"
+                    f"{max_att} — verified gate failed — {why[:200]}")
+            # capability-mismatch re-route
+            # (ops-executor-capability-floor POINT 2): a floored small
+            # executor + repo-code spec + trivially-small session is a
+            # deterministic re-failure on the SAME executor — bump one
+            # tier before re-queue; provider_flake keeps the executor.
+            rr = dr.zero_commit_reroute(c, probe)
+            if rr and rr["to"] != rr["from"]:
+                dropped = dr.apply_executor_reroute(a, rr["to"])
+                text += (f" — capability floor: executor "
+                         f"{rr['from']} -> {rr['to']} "
+                         f"({rr['cause']}; dropped: "
+                         f"{', '.join(dropped) or 'none'})")
+            elif rr:
+                text += (f" — capability floor: executor "
+                         f"{rr['from']} already top tier "
+                         f"({rr['cause']})")
+        elif zero_commit:
+            # empty dispatch that must NOT auto-retry: attempt cap, the
+            # consecutive-streak escalation, or salvage evidence — all
+            # park failed with a loud comm, never a silent review.
+            a["status"] = "failed"
+            if salvage:
+                text = (f"merge-sweep: zero-commit x{streak} but the "
+                        f"runner worktree may hold uncommitted salvage "
+                        f"— {why[:160]}; needs investigation, not a "
+                        "blind retry")
+            elif streak >= _zero_commit_streak_cap():
+                text = (f"merge-sweep: zero-commit x{streak} "
+                        f"consecutive — {why[:160]}; likely "
+                        "provider/session error, needs investigation "
+                        f"— auto-retry stopped{_fleet_vitals_note()}")
+            else:
+                text = (f"merge-sweep: zero-commit x{streak} at "
+                        f"attempt cap {att}/{max_att} — {why[:160]}; "
+                        "likely provider/session error, needs "
+                        f"investigation{_fleet_vitals_note()}")
+        elif retry_ok:
+            a["status"] = "queued"
+            dr.stamp_queued(a)
             a.pop("runner", None)
             a.pop("task_id", None)
             text = (f"merge-sweep: verified gate failed — {why[:240]}; "
@@ -1013,6 +1507,7 @@ def fail_attempt(card: dict, why: str, dry: bool,
 # ------------------------------------------------------------- git ops
 def served_repo(repo_name: str) -> Path | None:
     """The checkout merges land in for repo_name."""
+    repo_name = dr.canon_repo(str(repo_name or ""))
     p = SERVED.get(repo_name)
     if p:
         p = Path(p).expanduser()
@@ -1021,6 +1516,149 @@ def served_repo(repo_name: str) -> Path | None:
     if ent and (ent["path"] / ".git").exists():
         return ent["path"]
     return None
+
+
+def _merge_candidates() -> list:
+    """[(name, Path)] — checkouts a dispatch branch could land in:
+    SERVED targets first (the merge destinations), then the dispatch
+    repos table; existing checkouts only, deduped by NAME — e.g. chaba's
+    served tree and exec tree are two checkouts of one origin, and
+    scanning both would double-count every branch."""
+    out, seen = [], set()
+    pairs = list(SERVED.items()) + [
+        (k, str(v["path"])) for k, v in dr.repos().items()
+        if k not in SERVED]
+    for name, p in pairs:
+        pp = Path(p).expanduser()
+        if name in seen or not ((pp / ".git").exists()
+                                or (pp / "HEAD").exists()):
+            continue
+        seen.add(name)
+        out.append((dr.canon_repo(name), pp))
+    return out
+
+
+def branch_repo(branch: str) -> tuple:
+    """(name, Path, sha) of the known repo whose origin carries
+    refs/heads/<branch> — ("", None, "") when absent or ambiguous. A
+    dispatch/<tid> branch is unique per task, so >1 hit means a
+    re-dispatch crossed repos and guessing the landing repo is worse
+    than holding (card merge-sweep-repo-field-unknown-no-land)."""
+    if not branch or ".." in branch or branch.startswith("-"):
+        return "", None, ""
+    want = f"refs/heads/{branch}"
+    hits = []
+    for name, path in _merge_candidates():
+        r = sh(["git", "-C", str(path), "ls-remote", "origin", want],
+               timeout=30)
+        if r.returncode != 0:
+            continue
+        for ln in (r.stdout or "").splitlines():
+            p = ln.split()
+            if len(p) >= 2 and p[-1] == want:
+                hits.append((name, path, p[0]))
+                break
+    return hits[0] if len(hits) == 1 else ("", None, "")
+
+
+def _repair_action_repo(card: dict, name: str, evidence: str,
+                        tid: str, dry: bool) -> None:
+    """Stamp action.repo when the card doesn't already canon-match the
+    resolved repo — bookkeeping write (no `updated` bump, same rule as
+    sweep stamps) plus one comms line. This is the durable half of the
+    merge-sweep-repo-field-unknown-no-land fix: once repaired, every
+    later consumer (session(), QC, render) sees the truth."""
+    cur = str(_act(card).get("repo") or "").strip()
+    if cur and dr.canon_repo(cur) == dr.canon_repo(name):
+        return
+    cid = str(card.get("id") or "")
+
+    def fix(c):
+        if terminal(c):
+            return False
+        a = _ensure_act(c)
+        cur = str(a.get("repo") or "").strip()
+        if cur and dr.canon_repo(cur) == dr.canon_repo(name):
+            return False
+        a["repo"] = name
+    if not dry:
+        locked_edit(cid, fix, touch=False)
+    flag_once(
+        card, "repo_repaired",
+        f"merge-sweep: action.repo "
+        + (f"'{cur}'" if cur else "unset")
+        + f" -> '{name}' ({evidence}) for devin-task-{tid}",
+        dry)
+
+
+def resolve_repo(card: dict, probe: dict, tid: str,
+                 dry: bool) -> tuple:
+    """(repo_name, served Path|None, synth_probe|None) — the landing
+    checkout for this card's dispatch branch.
+
+    Name order: meta.repo -> probe.repo_name (the repos.conf mapping of
+    the live repo_root) -> action.repo -> the session branch on origin.
+    The probe sources beat the card pin because they describe where the
+    work actually ran; action.repo is the author-intent fallback. Any
+    resolution repairs action.repo when the card doesn't already name
+    it — the merge-sweep-repo-field-unknown-no-land strand: dispatch
+    defaults repo to chaba but never wrote it back, so a card with no
+    action.repo AND a meta-less/dead probe resolved to '' and every
+    pass reported 'no served checkout for repo ?' (the '?' is the
+    empty-name display fallback, not a literal value).
+
+    When the probe carries no usable session evidence (runner
+    unreachable, or worktree+meta pruned) but the session branch is on
+    origin, returns a synthetic probe preserving whatever the probe DID
+    collect plus the ls-remote sha — inbox_relay still gets first shot
+    at a relayed bundle, then the normal path fetches
+    refs/heads/<branch> from origin and runs the same verified gate."""
+    probe = probe or {}
+    src = ""
+    val = ""
+    for src, val in (("session meta.repo",
+                      (probe.get("meta") or {}).get("repo")),
+                     ("probe repo_name", probe.get("repo_name")),
+                     ("action.repo", _act(card).get("repo"))):
+        if str(val or "").strip():
+            break
+    else:
+        src = ""
+    name = dr.canon_repo(str(val or ""))
+    repo = served_repo(name) if name else None
+    evidence = src or "session meta"
+    synth = None
+    branch = str(probe.get("branch") or "") or f"dispatch/{tid}"
+    no_evidence = not (probe.get("head") or probe.get("wt_exists"))
+    if repo is None or no_evidence:
+        # The session branch on origin is the deliverable whenever the
+        # runner left no usable local evidence — whether the repo name
+        # resolved or not (OPS-2291/dispatch-merge-reconcile: the runner
+        # pushed dispatch/<tid>, auto-merge lost the non-FF race, the
+        # worktree+meta were GC'd, and the sweep reported 'no session'
+        # while refs/heads/<branch> sat on origin). With evidence
+        # present the normal fetch path owns the head and this lookup
+        # is skipped entirely.
+        oname, orepo, osha = branch_repo(branch)
+        if orepo is not None:
+            cname = dr.canon_repo(oname)
+            if repo is None or cname != dr.canon_repo(name):
+                name, repo, evidence = cname, orepo, f"origin {branch}"
+            if no_evidence:
+                # synthesize a probe from the origin branch, preserving
+                # whatever the probe DID collect (exit_code/unit/
+                # journal feed the verified gate). inbox_relay still
+                # gets first shot at a relayed bundle.
+                synth = dict(probe)
+                synth.update({"head": osha, "branch": branch,
+                              "worktree": "", "wt_exists": False,
+                              "dirty": 0, "repo_root": str(repo)})
+                synth.pop("fetch_path", None)
+                synth.pop("fetch_ref", None)
+    if repo is None or not name:
+        return name, None, None
+    _repair_action_repo(card, name, evidence, tid, dry)
+    return name, repo, synth
 
 
 def fetch_session(repo: Path, host: str, probe: dict) -> str:
@@ -1099,6 +1737,80 @@ def inbox_relay(repo: Path, card: dict) -> dict:
     return {}
 
 
+# ------------------------------------------------- tmp worktree hygiene
+# merge_strict's throwaway 'merge-sweep-*' worktrees must never outlive
+# the process (card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f —
+# the 2026-12-18 idc03 incident: 85 stale dirs ~35G filled /tmp to
+# 100%. 'git worktree remove' refusals, early worktree-add returns and
+# SIGTERM/SIGKILL all bypassed the old finally-only cleanup).
+_ACTIVE_MWTS: set = set()
+MWT_PREFIX = "merge-sweep-"
+# A live merge_strict is bounded by ~5min of git timeouts inside a
+# 20m-capped unit — nothing legitimate reaches this age. The startup
+# sweep below is the aging rule (the tmpfiles.d equivalent, owned by
+# the job itself) and the only reaper for SIGKILL, which no in-process
+# trap can catch.
+MWT_STALE_S = int(os.environ.get("MERGE_SWEEP_TMP_STALE_S", "7200"))
+
+
+def _rmtree(path: Path) -> None:
+    """Best-effort recursive delete — never raises. Covers dirs that
+    never became a registered worktree (worktree add failed) or that
+    'worktree remove' refused (ignored files inside the tree)."""
+    try:
+        shutil.rmtree(path, ignore_errors=True)
+    except Exception:
+        pass
+
+
+def _cleanup_mwts() -> None:
+    """Remove every tracked merge worktree dir — the atexit/SIGTERM
+    backstop for exits that skip merge_strict's finally."""
+    for p in list(_ACTIVE_MWTS):
+        _rmtree(p)
+    _ACTIVE_MWTS.clear()
+
+
+atexit.register(_cleanup_mwts)
+
+
+def _sig_exit(signum, _frame):
+    _cleanup_mwts()
+    sys.exit(128 + signum)
+
+
+def _sweep_stale_mwts(dry: bool) -> int:
+    """Delete merge-sweep-* tempdirs older than MWT_STALE_S. Runs at
+    the top of main() — the unit is oneshot on a 15min cadence, so a
+    concurrent live run's dirs are always fresh and skipped. Returns
+    the number removed."""
+    tmp = Path(tempfile.gettempdir())
+    now = time.time()
+    removed = 0
+    try:
+        entries = list(tmp.glob(MWT_PREFIX + "*"))
+    except OSError:
+        return 0
+    for p in entries:
+        if p in _ACTIVE_MWTS or p.is_symlink() or not p.is_dir():
+            continue
+        try:
+            age = now - p.stat().st_mtime
+        except OSError:
+            continue
+        if age < MWT_STALE_S:
+            continue
+        if dry:
+            print(f"  [dry] tmp sweep: would remove stale {p} "
+                  f"({age / 3600:.1f}h old)")
+        else:
+            _rmtree(p)
+            print(f"merge-sweep: removed stale tmp workdir {p} "
+                  f"({age / 3600:.1f}h old)")
+        removed += 1
+    return removed
+
+
 def merge_strict(repo: Path, sha: str, base_ref: str,
                  base: str) -> dict:
     """--no-ff merge of sha into origin/<base> inside a throwaway
@@ -1106,7 +1818,8 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
     side: any conflicted path aborts and is reported. A clean merge is
     still held when it introduces gitignored-dir shadow paths.
     {merged, sha, conflicts, shadows, error}."""
-    mwt = Path(tempfile.mkdtemp(prefix="merge-sweep-"))
+    mwt = Path(tempfile.mkdtemp(prefix=MWT_PREFIX))
+    _ACTIVE_MWTS.add(mwt)
     try:
         r = sh(["git", "-C", str(repo), "worktree", "add", "--detach",
                 str(mwt), base_ref], timeout=60)
@@ -1122,11 +1835,25 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
                      "--diff-filter=U"]).stdout.split()
                 if not conflicts:
                     # merge refused outright (dirty state can't exist in
-                    # a fresh worktree — this is a real refusal)
-                    conflicts = [(r.stderr or r.stdout).strip()[:200]]
+                    # a fresh worktree — this is a real refusal, NOT a
+                    # conflict: report it as error so the caller's
+                    # ancestry re-check can tell 'already landed' from
+                    # 'genuinely stranded' instead of filing a bogus
+                    # merge-conflict request (the OPS-2438 class)
+                    sh(["git", "-C", str(mwt), "merge", "--abort"],
+                       timeout=30)
+                    return {"merged": False,
+                            "error": (r.stderr or r.stdout).strip()[:200]
+                                     or "merge failed"}
                 sh(["git", "-C", str(mwt), "merge", "--abort"],
                    timeout=30)
                 return {"merged": False, "conflicts": conflicts}
+            if "Already up to date" in (r.stdout or ""):
+                # the head reached base between _merge_head's ancestry
+                # check and this merge — a no-op merge must not report
+                # a fresh merge sha nor push anything
+                return {"merged": True, "already": True,
+                        "sha": dr._rev_parse(mwt, "HEAD")}
             shadows = dr.shadow_paths(mwt, base_ref, "HEAD")
             if shadows:
                 # gitignored-dir shadow (card dispatch-gitignore-shadow-
@@ -1151,7 +1878,14 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
     finally:
         sh(["git", "-C", str(repo), "worktree", "remove", "--force",
             str(mwt)], timeout=30)
+        if mwt.exists():
+            # remove refused (ignored files in the tree) or the dir
+            # never registered as a worktree (add failed) — rmtree is
+            # the guaranteed cleanup; prune then drops the stale
+            # admin entry
+            _rmtree(mwt)
         sh(["git", "-C", str(repo), "worktree", "prune"], timeout=30)
+        _ACTIVE_MWTS.discard(mwt)
 
 
 # ------------------------------------------------------------- sweep
@@ -1167,6 +1901,14 @@ def gc_runner_worktree(card: dict, runner: str, probe: dict,
     removal; unreachable runners retry on a later pass. KANBAN_WTGC=0
     disables."""
     if os.environ.get("KANBAN_WTGC", "1") == "0":
+        return False
+    # profile-run sessions keep their worktree: the gitignored run dir
+    # (run.json/events.jsonl/manifest/artifact) IS the deliverable's
+    # evidence — taskdir/artifact.out is only the durable copy, and a
+    # pending closeout still needs the tree. dispatch-wt-sweep's
+    # forensic window reaps it later (ops-merge-gate-gitignored-
+    # artifact).
+    if profile_run_gate(probe or {}, card)[0] != "none":
         return False
     wt = str(probe.get("worktree") or "")
     if not wt or not probe.get("wt_exists") or not head:
@@ -1188,24 +1930,19 @@ def gc_runner_worktree(card: dict, runner: str, probe: dict,
     return True
 
 
+def _comms_task_id(card: dict) -> str:
+    """Newest devin-task-<id> mentioned in card comms — canonical impl
+    dispatch_repos.comms_task_id (kept as a named local for the call
+    sites that read better with the underscore)."""
+    return dr.comms_task_id(card)
+
+
 def task_id_for(card: dict, runner: str) -> str:
     """action.task_id -> claim.session -> comms 'devin-task-<id>' line ->
-    runner-agent state.json on the runner host."""
-    a = _act(card)
-    tid = str(a.get("task_id") or "").strip()
-    if tid:
-        return tid
-    tid = str(_claim(card).get("session") or "").strip()
-    if tid:
-        return tid
-    # newest comms first — a retried card's earlier attempt ids are dead;
-    # the latest devin-task line is the live session (ADA-0242: the sweep
-    # kept probing attempt-1's dirty worktree after attempt-2 landed)
-    for m in reversed(card.get("comms") or []):
-        hit = TASK_ID_RE.search(str(m.get("text") or ""))
-        if hit:
-            return hit.group(1)
-    return runner_task_ids(runner).get(card.get("id") or "", "")
+    runner-agent state.json on the runner host — canonical impl
+    dispatch_repos.session_task_id (board-api session delivery shares
+    the same order)."""
+    return dr.session_task_id(card, runner, self_host=HOST)
 
 
 def runner_for(card: dict, tid: str) -> str:
@@ -1237,6 +1974,798 @@ def flag_once(card: dict, key: str, text: str, dry: bool,
     return True
 
 
+# ------------------------------------------------- approved-apply hold
+# merge-sweep-auto-close-pending-approved-apply (the 2026-12-13 -> 19
+# idc02-aide burn, KNB-2689): an ANSWERED request whose answer approves
+# a gated/manual apply step (ansible playbook, prod config change,
+# service stop) is not executed by the merge — landing the code is only
+# half the job. close_hold_reason already blocks OPEN requests; an
+# answered one used to release the close even while awaiting_action
+# stayed set and no apply evidence existed — the card auto-closed 5min
+# after Tony's approvals and the ~194G/day aide scan ran 6 more days.
+# A verified card now holds in review while a fresh answered apply-type
+# ask lacks post-answer execution evidence; the window bounds the hold
+# so a never-executed apply surfaces for triage (stale-close warning)
+# instead of parking the card forever.
+APPLY_ANSWER_WINDOW_D = 14.0
+
+# request-id prefixes another component executes — their answers are
+# never generic apply approvals (same ownership split answer-sweep
+# keeps; spec-compose asks are process artifacts).
+_OWNED_ASK_PREFIXES = ("lab-review", "merge-conflict", "spec-compose")
+
+_APPLY_INTENT_RE = re.compile(
+    r"\b(apply|applies|applying|applied|deploy\w*|execut\w*|ansible|"
+    r"playbook|provision\w*|roll ?outs?|systemctl|restart\w*|reboot|"
+    r"install\w*|upgrad\w*|patch\w*|cut ?over|go live|push to prod)\b",
+    re.I)
+# a declined/deferred answer is NOT an approved apply — veto before the
+# intent scan so 'Hold — do not apply' can't hold the card hostage.
+_APPLY_NEG_STRONG_RE = re.compile(
+    r"\b(reject\w*|declin\w*|deny|denied|refuse\w*|hold|postpone\w*|"
+    r"skip\w*|don'?t|do not|does not|did not|not yet|never|cancel\w*|"
+    r"abort\w*)\b", re.I)
+_APPLY_NEG_HEAD_RE = re.compile(r"\bno\b", re.I)  # head segment only
+_APPLY_ASSENT_RE = re.compile(
+    r"^\W*(yes|yeah|yep|yup|ok|okay|approve[sd]?|confirm(?:ed)?|"
+    r"proceed|go|lgtm|sounds good|option\s*[a-z0-9]+|[a-z]\)?|[0-9]+|"
+    r"the\s+\w+\s+(one|option))\b", re.I)
+# post-answer comms that count as the apply having run: an ansible/apply
+# line carrying a success token. --check/check=True lines are excluded
+# — a dry-run rc=0 is not an apply.
+_APPLY_EVIDENCE_RE = re.compile(
+    r"(ansible-run|ansible-playbook|\bansible\b|\bapply\b|\bapplied\b|"
+    r"\bapplying\b|\bdeploy\w*\b|\bexecut\w*\b)"
+    r"[^\n]{0,160}?"
+    r"(\brc=0\b|\brc 0\b|\bsuccess\w*\b|\bexecuted\b|\bapplied\b|"
+    r"\bok\b|\bcompleted\b|changed=\d+|apply=True|"
+    r"audit_aide_apply=true)", re.I)
+_APPLY_CHECK_RE = re.compile(r"--check\b|check=True|check_mode", re.I)
+
+
+def _apply_window_days() -> float:
+    try:
+        return max(0.0, float(os.environ.get(
+            "MERGE_SWEEP_APPLY_ANSWER_DAYS", str(APPLY_ANSWER_WINDOW_D))))
+    except (TypeError, ValueError):
+        return APPLY_ANSWER_WINDOW_D
+
+
+def _norm_txt(s) -> str:
+    return " ".join(str(s or "").split())
+
+
+def _answered_unexecuted_asks(card: dict) -> list:
+    """(kind, ask) pairs — requests[] entries plus the card-level ask
+    that are status=answered with no `executed` stamp. The same set
+    answer-sweep.pending() triages, minus the owned prefixes whose
+    executors stamp `executed` themselves."""
+    out = []
+    for r in card.get("requests") or []:
+        if not isinstance(r, dict):
+            continue
+        rid = str(r.get("id") or "")
+        if any(rid.startswith(p) for p in _OWNED_ASK_PREFIXES):
+            continue
+        if r.get("status") == "answered" and not r.get("executed"):
+            out.append(("request", r))
+    ask = card.get("ask")
+    if isinstance(ask, dict) and ask.get("status") == "answered" \
+            and not ask.get("executed"):
+        out.append(("ask", ask))
+    return out
+
+
+def _apply_answer_ts(card: dict, kind: str, req: dict):
+    """Epoch of the (re-)answer. ask.answered_at first; requests[]
+    carry no answered_at so recover it from the 'answered <rid>:' /
+    're-answered <rid>:' comms line (newest wins). Falls back to the
+    ask's own `at` — the raise time, an underestimate that only ever
+    lengthens the hold."""
+    if kind == "ask":
+        t = _ts_epoch(req.get("answered_at"))
+        if t is not None:
+            return t
+    rid = str(req.get("id") or "ask")
+    pat = re.compile(r"^(?:re-)?answered\s+" + re.escape(rid)
+                     + r"\s*:")
+    for m in reversed(card.get("comms") or []):
+        if pat.match(str(m.get("text") or "")):
+            return _ts_epoch(m.get("at"))
+    return _ts_epoch(req.get("at"))
+
+
+def _apply_signal(req: dict) -> str:
+    """'answer'|'option'|'ask'|'' — does this answered ask approve a
+    gated/manual apply step? The intent word must appear in the answer
+    itself, in the exact option the answer resolved to, or (bare
+    assent answers like 'yes'/'option b') in the ask text — a design
+    question whose ask merely mentions 'deploy' doesn't qualify."""
+    ans = str(req.get("answer") or "")
+    head = re.split(r"\s+[—–-]\s+|\s*—\s*", ans, maxsplit=1)[0]
+    if _APPLY_NEG_STRONG_RE.search(ans) \
+            or _APPLY_NEG_HEAD_RE.search(head):
+        return ""
+    if _APPLY_INTENT_RE.search(ans):
+        return "answer"
+    norm_ans = _norm_txt(ans).lower().strip(" .!*")
+    for o in req.get("options") or []:
+        texts = ([str(o.get("id") or ""), str(o.get("label") or "")]
+                 if isinstance(o, dict) else [str(o)])
+        for t in texts:
+            t = t.strip()
+            if t and _norm_txt(t).lower().strip(" .!*") == norm_ans \
+                    and _APPLY_INTENT_RE.search(t):
+                return "option"
+    ask = str(req.get("ask") or req.get("question") or "")
+    if ask and _APPLY_ASSENT_RE.match(ans.strip()) \
+            and _APPLY_INTENT_RE.search(ask):
+        return "ask"
+    return ""
+
+
+def _apply_evidence(card: dict, since_ts) -> str:
+    """First post-answer comms line that looks like the apply ran —
+    '' when none. Undated lines can't be ordered, so they never count
+    (an evidence miss only ever lengthens the hold, the safe side)."""
+    if since_ts is None:
+        return ""
+    for m in card.get("comms") or []:
+        t = _ts_epoch(m.get("at"))
+        if t is None or t <= since_ts:
+            continue
+        text = str(m.get("text") or "")
+        if _APPLY_CHECK_RE.search(text):
+            continue
+        if _APPLY_EVIDENCE_RE.search(text):
+            return text[:120]
+    return ""
+
+
+def _apply_ask_state(card: dict, kind: str, req: dict) -> tuple:
+    """('pending'|'stale'|'clear', detail) for one answered ask.
+    pending = apply-type answer inside the window with no observed
+    execution — blocks auto-close. stale = same but past the window —
+    close proceeds with a warning comm. clear = not apply-type, or
+    execution evidence exists post-answer."""
+    sig = _apply_signal(req)
+    if not sig:
+        return "clear", ""
+    rid = str(req.get("id") or "ask")
+    ans = _norm_txt(req.get("answer"))[:60]
+    det = f"{rid} ({sig}: {ans!r})"
+    ts = _apply_answer_ts(card, kind, req)
+    if _apply_evidence(card, ts):
+        return "clear", ""
+    age_d = (time.time() - ts) / 86400.0 if ts is not None else 0.0
+    if age_d <= _apply_window_days():
+        return "pending", det
+    return "stale", det
+
+
+def pending_apply_answer(card: dict) -> str:
+    """Detail of the first fresh answered-apply ask with no execution
+    evidence — '' when the card may close."""
+    for kind, req in _answered_unexecuted_asks(card):
+        st, det = _apply_ask_state(card, kind, req)
+        if st == "pending":
+            return det
+    return ""
+
+
+def stale_apply_answer(card: dict) -> str:
+    """Same scan for asks past the window — the close proceeds but the
+    caller warns that an approved apply was never observed running."""
+    for kind, req in _answered_unexecuted_asks(card):
+        st, det = _apply_ask_state(card, kind, req)
+        if st == "stale":
+            return det
+    return ""
+
+
+# ------------------------------------------------- spec coverage gate
+# dispatch-closeout-spec-coverage-gate (OPS-2660 trading-trendline-
+# god-family): verified used to mean "the branch merged" — a phase-0-
+# scoped dispatch silently closed a 5-phase card (funnel/backtest/
+# paper/verdict never ran until OPS-2692 was hand-carded). The outcome
+# doc now declares spec_coverage: per-item done|partial|not-done; this
+# gate reads it off origin/<base> and holds the close while items
+# remain uncovered, auto-carding the gap once. Coverage that was never
+# declared only holds when the spec itself looks multi-deliverable
+# (PHASE n markers or several section headers) — single-shot specs
+# skip the ritual. kanban-act's gate_hold_reason calls the same
+# spec_coverage_hold_reason so EVERY verified->done path applies it.
+
+_COV_CACHE: dict = {}
+
+
+def _spec_needs_coverage(spec: str) -> bool:
+    """Does this spec plausibly enumerate multiple deliverables —
+    'PHASE n' markers or >=3 section-header-ish lines? Single-shot
+    specs skip the coverage ritual entirely."""
+    if re.search(r"\bphases?\s+\d", spec or "", re.I):
+        return True
+    heads = re.findall(
+        r"(?im)^[ \t]*[A-Z][A-Z0-9 /&'()_—-]{3,60}:", spec or "")
+    return len({h.strip().rstrip(":").strip() for h in heads}) >= 3
+
+
+def _spec_section_names(spec: str, limit: int = 6) -> list:
+    """Best-effort spec item names for hold/card text when the outcome
+    doc can't name them — 'PHASE n — title' markers and CAPS headers."""
+    names = []
+    for m in re.finditer(
+            r"(?im)^[ \t]*(?:#+\s*)?(phase\s+\d+[^\n:]{0,70})",
+            spec or ""):
+        names.append(m.group(1).strip())
+    for m in re.finditer(
+            r"(?im)^[ \t]*([A-Z][A-Z0-9 /&'()_—-]{3,60}):", spec or ""):
+        names.append(m.group(1).strip().rstrip(":"))
+    seen, out = set(), []
+    for n in names:
+        k = n.lower()
+        if k not in seen:
+            seen.add(k)
+            out.append(n[:90])
+    return out[:limit] or ["(spec sections unenumerated)"]
+
+
+def _outcome_doc_text(repo: Path, base_ref: str,
+                      tid: str) -> tuple:
+    """(name|None, text|None) — this session's dispatch-outcome doc on
+    base_ref. Root-level exact name first, then any root doc naming the
+    tid, then a recursive tid match (docs/-nested outcomes exist)."""
+    names = (sh(["git", "-C", str(repo), "ls-tree", "--name-only",
+                 base_ref], timeout=60).stdout or "").split()
+    cands = [n for n in names if n.startswith("dispatch-outcome-")
+             and n.endswith(".md")]
+    exact = f"dispatch-outcome-{tid}.md"
+    pick = exact if exact in cands else next(
+        (n for n in sorted(cands) if tid in n), None)
+    if pick is None:
+        r = sh(["git", "-C", str(repo), "ls-tree", "-r", "--name-only",
+                base_ref], timeout=60)
+        cands = [n for n in (r.stdout or "").split()
+                 if "dispatch-outcome-" in n and n.endswith(".md")
+                 and tid in n]
+        pick = sorted(cands)[0] if cands else None
+    if not pick:
+        return None, None
+    r = sh(["git", "-C", str(repo), "show", f"{base_ref}:{pick}"],
+           timeout=30)
+    return pick, (r.stdout if r.returncode == 0 else None)
+
+
+def _spec_coverage_gap_uncached(card: dict, repo: Path, base_ref: str,
+                                tid: str, fresh: bool) -> dict | None:
+    spec = str(card.get("spec") or "")
+    needs = _spec_needs_coverage(spec)
+    name, text = _outcome_doc_text(repo, base_ref, tid)
+    if text is None:
+        # no readable outcome doc: only a multi-deliverable spec on a
+        # FRESH base ref is a provable coverage gap — a failed fetch
+        # leaves the ref possibly pre-merge, so don't hold on it
+        if needs and fresh:
+            return {"kind": "missing_doc", "tid": tid, "doc": None,
+                    "uncovered": _spec_section_names(spec)}
+        return None
+    cov = dr.outcome_spec_coverage(text)
+    if cov is None:
+        if needs:
+            return {"kind": "undeclared", "tid": tid, "doc": name,
+                    "uncovered": _spec_section_names(spec)}
+        return None
+    if cov["uncovered"]:
+        return {"kind": "uncovered", "tid": tid, "doc": name,
+                "uncovered": cov["uncovered"], "items": cov["items"]}
+    return None
+
+
+def spec_coverage_gap(card: dict) -> dict | None:
+    """The verified card's spec-coverage verdict — None when coverage
+    is proven or not assessable; else {"kind": "uncovered"|
+    "undeclared"|"missing_doc", "uncovered": [item,...], "doc":
+    name|None, "tid": tid}.
+
+    Reads dispatch-outcome-<tid>.md off origin/<base> in the card's
+    served repo — any verified card's merge already landed it there.
+    Cached per (cid, tid, repo, base tip): outcome docs are immutable
+    post-merge and this runs inside the board flock on the drain path,
+    so the git work must happen at most once per base state."""
+    cid = str(card.get("id") or "")
+    if not cid:
+        return None
+    try:
+        a = _act(card)
+        tid = task_id_for(card, str(a.get("runner") or ""))
+        if not tid:
+            return None
+        repo_name = dr.canon_repo(str(a.get("repo") or "chaba"))
+        repo = served_repo(repo_name)
+        if repo is None:
+            return None
+        base = (dr.repos().get(repo_name) or {}).get(
+            "default_branch") or "master"
+        base_ref = f"origin/{base}"
+
+        def _key(sha: str) -> tuple:
+            return (cid, tid, str(repo), sha)
+
+        sha_pre = dr._rev_parse(repo, base_ref)
+        kpre = _key(sha_pre)
+        if kpre in _COV_CACHE:
+            return _COV_CACHE[kpre]
+        # refresh the base ref (bounded; a stale ref can predate the
+        # merge that carried the outcome doc) — a failed fetch just
+        # means 'fresh' is unknown, which _spec_coverage_gap_uncached
+        # uses to stay conservative about missing-doc holds
+        fr = sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+                timeout=30)
+        sha = dr._rev_parse(repo, base_ref)
+        key = _key(sha)
+        if key in _COV_CACHE:
+            if key != kpre:
+                _COV_CACHE[kpre] = _COV_CACHE[key]
+            return _COV_CACHE[key]
+        gap = _spec_coverage_gap_uncached(
+            card, repo, base_ref, tid, fresh=(fr.returncode == 0))
+        _COV_CACHE[key] = gap
+        if key != kpre:
+            _COV_CACHE[kpre] = gap
+        if len(_COV_CACHE) > 200:
+            for k in list(_COV_CACHE)[:100]:
+                _COV_CACHE.pop(k, None)
+        return gap
+    except Exception:
+        return None
+
+
+def spec_coverage_hold_reason(card: dict) -> str:
+    """'' when the card may close; otherwise the hold reason naming the
+    uncovered/unverified spec items — shared by close_hold_reason
+    (merge-sweep drain) and kanban-act's gate_hold_reason so every
+    verified->done path applies the same spec-coverage gate."""
+    try:
+        gap = spec_coverage_gap(card)
+    except Exception:
+        return ""
+    if not gap:
+        return ""
+    items = gap.get("uncovered") or []
+    names = ", ".join(f'"{u[:60]}"' for u in items[:5])
+    if len(items) > 5:
+        names += f" +{len(items) - 5} more"
+    doc = gap.get("doc") or "no outcome doc"
+    if gap.get("kind") == "uncovered":
+        return (f"spec coverage incomplete — {doc} declares "
+                f"not-done/partial: {names}")
+    if gap.get("kind") == "undeclared":
+        return (f"multi-item spec but {doc} has no spec_coverage "
+                f"declaration — coverage unverified: {names}")
+    return (f"multi-item spec but no dispatch-outcome doc for "
+            f"{gap.get('tid')} on origin — coverage unverifiable: "
+            f"{names}")
+
+
+def _spec_gap_child_id(cid: str) -> str:
+    """Deterministic '<cid>-spec-gap' child id, always <=60 chars.
+
+    The old f"{cid}-spec-gap"[:60] returned cid itself once cid reached
+    60 chars — the /card POST then 400'd 'already exists' on the
+    parent's own id every sweep (the 2026-12-22 -spe spam loop), and
+    mid-length cids got a silently truncated '-spec'/'-spec-g' suffix.
+    When the plain suffix doesn't fit whole, a stable sha1 tail keeps
+    the child unique, deterministic (dedupe-safe), and self-describing.
+    """
+    child = f"{cid}-spec-gap"
+    if len(child) <= 60:
+        return child
+    digest = hashlib.sha1(cid.encode("utf-8")).hexdigest()[:6]
+    return f"{cid[:44]}-spec-gap-{digest}"
+
+
+_SPEC_GAP_ITEMS_RE = re.compile(
+    r"UNCOVERED SPEC ITEMS:\n(.*?)\n?--- parent spec", re.S)
+
+
+def _spec_gap_sig(items) -> str:
+    """Stable signature of an uncovered-items set — sorted +
+    whitespace-normalized so a reworded-but-identical remainder still
+    dedupes against the card that already carries it."""
+    norm = sorted(" ".join(str(u or "").split()) for u in items)
+    return hashlib.sha1("\n".join(norm).encode("utf-8")).hexdigest()[:16]
+
+
+def _embedded_gap_sig(card: dict) -> str:
+    """Signature of the UNCOVERED SPEC ITEMS block an auto-carded
+    spec-gap child carries in its spec — '' when absent (hand-carded
+    remainders without the block can't be signature-matched)."""
+    m = _SPEC_GAP_ITEMS_RE.search(str(card.get("spec") or ""))
+    if not m:
+        return ""
+    items = [ln.lstrip()[1:].strip()
+             for ln in m.group(1).splitlines()
+             if ln.lstrip().startswith("-")]
+    items = [i for i in items if i]
+    return _spec_gap_sig(items) if items else ""
+
+
+def _live_gap_dup(cid: str, sig: str,
+                  by_id: dict | None) -> str:
+    """Id of a live (non-terminal) spec-gap card already carrying an
+    identical uncovered-items set — '' when none or the board isn't in
+    scope. A second auto-card for the same remainder is a duplicate
+    dispatch vehicle (2026-12-22: the -spe card re-carded its parent's
+    two items)."""
+    if not sig or not by_id:
+        return ""
+    for c in by_id.values():
+        if not isinstance(c, dict):
+            continue
+        other = str(c.get("id") or "")
+        if not other or other == cid or terminal(c):
+            continue
+        tags = {str(t).lower() for t in (c.get("tags") or [])}
+        if "spec-gap" not in other.lower() and "spec-gap" not in tags:
+            continue
+        if _embedded_gap_sig(c) == sig:
+            return other
+    return ""
+
+
+# ------------------------------------------------- chain budget state
+# Ancestry is read from the card's own spec, never parsed out of the id:
+# every auto-carded child opens with 'REMAINDER of <parent-cid>' +
+# 'Parent card: docs/ssot/kanban/cards/<cid>.yml', both carrying the
+# FULL untruncated parent id — immune to the legacy '-spec-gap'
+# suffixes, the pre-#394 '-spe' truncation, and the '-spec-gap-<sha6>'
+# hash ids whose 44-char prefix makes position unrecoverable from the
+# id alone. A 'spec-gap-chain:' marker line carries gen/run forward so
+# the budget survives ancestors aging out of cards/ (cap archive).
+_SPEC_ID_RE = r"[a-z0-9][a-z0-9-]{0,63}"
+_SPEC_GAP_HEAD_RE = re.compile(r"^(.*?)--- parent spec", re.S)
+_SPEC_GAP_PARENT_RES = (
+    # line-anchored: the auto-card template opens the spec with this
+    # line; '- REMAINDER of' item text can't match
+    re.compile(rf"^REMAINDER of ({_SPEC_ID_RE})\b", re.M),
+    re.compile(rf"^Parent card:\s*docs/ssot/kanban/cards/"
+               rf"({_SPEC_ID_RE})\.yml", re.M),
+)
+_SPEC_GAP_MARKER_RE = re.compile(
+    r"^spec-gap-chain:\s*gen=(\d+)\s+root=(\S+)\s+sig=([0-9a-f]{8,64})"
+    r"\s+run=(\d+)", re.M)
+# id-suffix floor for depth when spec ancestry is unavailable: counts
+# '-spec-gap' / '-spec-gap-<sha6>' segments plus a truncated '-spe'-
+# style tail from the pre-#394 [:60] bug. A lower bound only — the
+# spec-walk and marker carry the authoritative count.
+_SPEC_GAP_ID_SEG_RE = re.compile(r"-spec-gap(?:-[0-9a-f]{6})?")
+_SPEC_GAP_ID_TAIL_RE = re.compile(r"-(?:spe|spec-g|spec-ga|spec)$")
+
+
+def _spec_gap_head(card: dict) -> str:
+    """The card's own spec header — everything before the embedded
+    '--- parent spec (context) ---' slice, so nested ancestor blocks
+    can't spoof parent/marker lines."""
+    spec = str(card.get("spec") or "")
+    m = _SPEC_GAP_HEAD_RE.search(spec)
+    # 800 chars covers the REMAINDER-of/Parent-card/marker header lines
+    # while staying clear of the UNCOVERED items, whose free text could
+    # otherwise spoof a 'kanban/cards/<id>.yml' parent link
+    return (m.group(1) if m else spec)[:800]
+
+
+def _spec_gap_parent_id(card: dict) -> str:
+    """Parent card id from the auto-card header — '' for roots and
+    hand-carded specs that lack the REMAINDER-of template."""
+    head = _spec_gap_head(card)
+    for rx in _SPEC_GAP_PARENT_RES:
+        m = rx.search(head)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _spec_gap_marker(card: dict) -> dict | None:
+    """The 'spec-gap-chain: gen=.. root=.. sig=.. run=..' line new
+    auto-cards carry — {"gen","root","sig","run"} or None."""
+    m = _SPEC_GAP_MARKER_RE.search(_spec_gap_head(card))
+    if not m:
+        return None
+    return {"gen": int(m.group(1)), "root": m.group(2),
+            "sig": m.group(3), "run": int(m.group(4))}
+
+
+def _is_spec_gap_member(card: dict) -> bool:
+    """Whether a card counts as a spec-gap generation: it carries a
+    parent link, an embedded uncovered-items block, or a spec-gap
+    id/tag."""
+    if _spec_gap_parent_id(card) or _embedded_gap_sig(card):
+        return True
+    cid = str(card.get("id") or "").lower()
+    if "spec-gap" in cid:
+        return True
+    tags = {str(t).lower() for t in (card.get("tags") or [])}
+    return "spec-gap" in tags
+
+
+def _spec_gap_id_depth(cid: str) -> int:
+    """Lower-bound generation count from the id's spec-gap segments —
+    used only when spec ancestry can't be walked."""
+    cid = cid.lower()
+    n = len(_SPEC_GAP_ID_SEG_RE.findall(cid))
+    if _SPEC_GAP_ID_TAIL_RE.search(cid):
+        n += 1
+    return n
+
+
+def _spec_gap_walk_state(card: dict, by_id: dict,
+                         sig: str) -> dict:
+    """Chain position from a live spec-walk: follow each card's
+    REMAINDER-of parent pointer through by_id (any column — terminal
+    ancestors still spent their dispatch). depth = spec-gap members
+    visible; run = trailing identical-sig reports ending at `sig`'s
+    report, where each member's embedded block is its parent's
+    reported set."""
+    nodes = [card]
+    seen = {str(card.get("id") or "")}
+    pid = _spec_gap_parent_id(card)
+    hops = 0
+    while pid and pid not in seen and hops < _SPEC_GAP_WALK_MAX:
+        parent = by_id.get(pid)
+        if not isinstance(parent, dict):
+            break    # ancestor left cards/ (cap archive) — partial walk
+        nodes.append(parent)
+        seen.add(pid)
+        pid = _spec_gap_parent_id(parent)
+        hops += 1
+    members = [n for n in reversed(nodes) if _is_spec_gap_member(n)]
+    seq = [_embedded_gap_sig(n) for n in members] + [sig]
+    run = 0
+    for s in reversed(seq):
+        if s and s == sig:
+            run += 1
+        else:
+            break
+    return {"depth": len(members), "run": run,
+            "root": str(nodes[-1].get("id") or "") if nodes else ""}
+
+
+def _spec_gap_chain_state(card: dict, by_id: dict | None,
+                          sig: str) -> dict:
+    """{depth, run, root} for the spec-gap budget — the most
+    conservative (largest) estimate across the three signals:
+
+      marker — the 'spec-gap-chain' line new children carry forward,
+               combined with this report's sig vs the card's target
+               (same target -> run+1, changed -> run resets to 1);
+      walk   — live by_id ancestry (exact while ancestors exist);
+      floor  — id-suffix depth + a minimal same-target run hint, for
+               legacy cards whose ancestry is out of reach.
+
+    Every estimator is a lower bound, so element-wise max stays a
+    lower bound — it can under-count a broken chain but never invent
+    progress."""
+    est = {"depth": 0, "run": 1, "root": str(card.get("id") or "")}
+    target = _embedded_gap_sig(card)
+    if target and target == sig:
+        est["run"] = 2    # parent reported this set, card re-reports it
+    mk = _spec_gap_marker(card)
+    if mk:
+        est["depth"] = max(est["depth"], mk["gen"])
+        mrun = mk["run"] + 1 if mk["sig"] == sig else 1
+        est["run"] = max(est["run"], mrun)
+        est["root"] = mk["root"] or est["root"]
+    if by_id:
+        w = _spec_gap_walk_state(card, by_id, sig)
+        est["depth"] = max(est["depth"], w["depth"])
+        est["run"] = max(est["run"], w["run"])
+        est["root"] = w["root"] or est["root"]
+    est["depth"] = max(est["depth"], _spec_gap_id_depth(
+        str(card.get("id") or "")))
+    return est
+
+
+def _spec_gap_budget_rid(card: dict) -> str:
+    n = sum(1 for r in card.get("requests") or []
+            if isinstance(r, dict)
+            and str(r.get("id") or "")
+            .startswith("spec-gap-budget"))
+    return "spec-gap-budget" if n == 0 else f"spec-gap-budget-{n + 1}"
+
+
+def _spec_gap_budget_ask(card: dict, info: dict,
+                         uncovered: list) -> str:
+    items = [str(u) for u in uncovered][:3]
+    why = (f"{info['run']} consecutive dispatches re-reported the same "
+           f"{len(uncovered)}-item uncovered set"
+           if info.get("run", 0) > SPEC_GAP_SAME_RUN else
+           f"chain reached {info['depth']} spec-gap generations "
+           f"(cap {SPEC_GAP_MAX_DEPTH})")
+    tail = (" Items: " + "; ".join(i[:80] for i in items) + "."
+            if items else "")
+    return (f"spec-gap chain budget exhausted on {card.get('id')}: "
+            f"{why}{tail} merge-sweep stopped auto-carding follow-ups "
+            "— the remainder stays on this card; pick a lane.")
+
+
+def _spec_gap_budget_hold(card: dict, info: dict,
+                          uncovered: list, dry: bool) -> None:
+    """Requirement-4 gate: an exhausted budget leaves the card held
+    (review via the spec-coverage hold) behind ONE open board request
+    with clickable options — re-raised only after a prior one was
+    answered, so each human-approved retry costs a fresh decision and
+    the automation never self-spends."""
+    for r in card.get("requests") or []:
+        if not isinstance(r, dict):
+            continue
+        rid = str(r.get("id") or "")
+        if (rid.startswith("spec-gap-budget")
+                and (r.get("status") or "open") == "open"):
+            return
+    rid = _spec_gap_budget_rid(card)
+    ask = _spec_gap_budget_ask(card, info, uncovered)
+    opts = [
+        {"id": "retry", "action": "retry",
+         "label": "one more dispatch on this remainder ★"},
+        {"id": "hold", "action": "hold",
+         "label": "hold — park the remainder in backlog"},
+        {"id": "close", "action": "close",
+         "label": "close — accept the uncovered remainder"},
+    ]
+    suggested = "retry — one more dispatch on this remainder ★"
+    if dry:
+        print(f"  [dry] request {card.get('id')}/{rid}: {ask[:120]}")
+        return
+    r = api_post("/request", {"id": card.get("id"), "from": "chaba",
+                              "ask": ask, "request_id": rid,
+                              "options": opts, "suggested": suggested})
+    if not r.get("error"):
+        return
+
+    def add(c):
+        reqs = c.setdefault("requests", [])
+        if any(isinstance(x, dict) and x.get("id") == rid
+               for x in reqs):
+            return False
+        reqs.append({"id": rid, "ask": ask, "status": "open",
+                     "options": opts, "suggested": suggested,
+                     "at": now(), "from": "chaba"})
+        c.setdefault("comms", []).append(
+            {"at": now(), "from": "chaba",
+             "text": f"raised request {rid}: {ask[:120]}"})
+    locked_edit(str(card.get("id") or ""), add)
+
+
+def _maybe_card_spec_gap(card: dict, gap: dict | None,
+                         dry: bool,
+                         by_id: dict | None = None) -> None:
+    """Auto-card the uncovered remainder (the done-when's 'gap is
+    carded automatically' branch): one '<cid>-spec-gap' card carrying
+    the parent's spec + the declared-uncovered items, deduped by
+    action.sweep.spec_cov_carded. API-down leaves the hold + comms —
+    never blocks the drain. `by_id` (all board cards) enables the
+    live spec-gap signature dedupe; None skips it."""
+    if not gap or gap.get("kind") != "uncovered" or dry:
+        return
+    cid = str(card.get("id") or "")
+    if not cid:
+        return
+    sw = (_act(card)).get("sweep") or {}
+    if sw.get("spec_cov_carded") or sw.get("spec_cov_uncardable"):
+        return
+    uncovered = [str(u) for u in (gap.get("uncovered") or [])][:12]
+    sig = _spec_gap_sig(uncovered)
+    # this exact uncovered set already burned its chain budget — the
+    # board request is the visible gate; re-raise only once a previous
+    # one was answered (each human retry is a fresh decision)
+    bk = f"spec_gap_budget_{sig[:8]}"
+    spent = sw.get(bk)
+    if isinstance(spent, dict) and spent.get("sig") == sig:
+        _spec_gap_budget_hold(card, spent, uncovered, dry)
+        return
+    # a live spec-gap card already carrying the identical remainder is
+    # the vehicle — stamp it instead of dispatching a duplicate
+    dup = _live_gap_dup(cid, sig, by_id)
+    if dup:
+        def mark_dup(c):
+            if terminal(c):
+                return False
+            _ensure_act(c).setdefault("sweep", {})[
+                "spec_cov_carded"] = dup
+        locked_edit(cid, mark_dup, touch=False)
+        card_note(cid, f"merge-sweep: spec coverage incomplete — held in "
+                       f"review; identical remainder already carded as "
+                       f"{dup} ({len(uncovered)} item(s)) — not "
+                       "re-carded", dry)
+        card_note(dup, f"merge-sweep: {cid}'s spec_coverage gap deduped "
+                       "here — identical uncovered items; see the "
+                       "parent card's comms for context", dry)
+        return
+    child = _spec_gap_child_id(cid)
+    if child == cid:
+        # defensive — _spec_gap_child_id always appends a suffix, but a
+        # child equal to its parent could only 400 'already exists'
+        # forever; stamp once so the hold comms stands instead
+        flag_once(card, "spec_cov_uncardable",
+                  f"merge-sweep: spec coverage gap on {cid} — remainder "
+                  "uncardable (child id collides with the parent id); "
+                  "card the remainder by hand", dry)
+        return
+    # chain-wide budget: a repeated UNCHANGED gap stops spawning fresh
+    # dispatches; a changed uncovered set is new evidence and continues
+    # within the depth cap
+    state = _spec_gap_chain_state(card, by_id, sig)
+    exhausted = (state["run"] > SPEC_GAP_SAME_RUN
+                 or state["depth"] >= SPEC_GAP_MAX_DEPTH)
+    if exhausted:
+        info = {"sig": sig, "run": state["run"],
+                "depth": state["depth"], "at": now(),
+                "reason": ("same-sig" if state["run"] > SPEC_GAP_SAME_RUN
+                           else "depth")}
+        flag_once(card, bk,
+                  f"merge-sweep: spec-gap chain budget exhausted on "
+                  f"{cid} — {info['reason']}: run={state['run']} "
+                  f"depth={state['depth']} — remainder stays on this "
+                  "card behind request spec-gap-budget", dry, val=info)
+        _spec_gap_budget_hold(card, info, uncovered, dry)
+        return
+    repo_name = dr.canon_repo(str(_act(card).get("repo") or "chaba"))
+    child_gen = state["depth"] + 1
+    child_spec = (
+        f"REMAINDER of {cid} — spec_coverage gap declared by dispatch "
+        f"{gap.get('tid') or '?'} (outcome doc "
+        f"{gap.get('doc') or '?'}).\n"
+        f"Parent card: docs/ssot/kanban/cards/{cid}.yml — read its spec "
+        "and comms for full context; deliver ONLY the uncovered items "
+        "below (earlier phases already merged — do not redo them).\n"
+        f"spec-gap-chain: gen={child_gen} root={state['root'] or cid} "
+        f"sig={sig} run={state['run']}\n\n"
+        "UNCOVERED SPEC ITEMS:\n"
+        + "".join(f"- {u}\n" for u in uncovered)
+        + "\n--- parent spec (context) ---\n"
+        + str(card.get("spec") or "")[:8000])
+    body = {"id": child,
+            "title": (f"{cid}: spec-gap remainder "
+                      f"({len(uncovered)} item(s))")[:160],
+            "column": "backlog",
+            "brief": (f"Auto-carded by merge-sweep: dispatch "
+                      f"{gap.get('tid')} covered only part of {cid}'s "
+                      "spec — these items were declared not-done/"
+                      "partial in its outcome doc."),
+            "spec": child_spec[:12000],
+            "tags": ["process", "dispatch", "spec-gap"],
+            "action": {"type": "dispatch", "repo": repo_name},
+            "queue": True}
+    r = api_post("/card", body)
+    err = str(r.get("error") or "")
+    if err and "already exists" not in err.lower():
+        # API down or refused — leave unstamped so the next pass
+        # retries; the hold + comms still name the gap for a manual card
+        card_note(cid, f"merge-sweep: spec coverage gap on {cid} — "
+                       f"auto-card {child} failed ({err[:120]}); card "
+                       "the remainder by hand", dry)
+        return
+    cid_ = cid
+
+    def mark(c):
+        if terminal(c):
+            return False
+        _ensure_act(c).setdefault("sweep", {})[
+            "spec_cov_carded"] = child
+    locked_edit(cid_, mark, touch=False)
+    card_note(cid_, f"merge-sweep: spec coverage incomplete — held in "
+                    f"review; remainder auto-carded as {child} "
+                    f"({len(uncovered)} item(s): "
+                    f"{'; '.join(uncovered[:4])}"
+                    + ("…" if len(uncovered) > 4 else "") + ")",
+              dry)
+    card_note(child, f"auto-carded from {cid_}'s spec_coverage gap — "
+                     f"dispatch {gap.get('tid')} declared these items "
+                     "uncovered; the parent card's spec + outcome doc "
+                     f"({gap.get('doc') or '?'}) carry the context",
+              dry)
+
+
 # ----------------------------------------------------- verified drain
 def close_hold_reason(card: dict) -> str:
     """Why a verified card stays in review instead of closing itself —
@@ -1258,10 +2787,25 @@ def close_hold_reason(card: dict) -> str:
         blockers.append("ask")
     if blockers:
         return f"open request(s) {blockers} block close"
+    pend = pending_apply_answer(card)
+    if pend:
+        return (f"answered apply request {pend} — approved apply has "
+                "no observed execution (needs triage)")
+    if vc.is_structured(card):
+        # OPS-1893: a card carrying the structured verify: contract is
+        # never auto-closed here — verify-closeout runs the checks from
+        # the exec checkout post-repo-sync and closes (or holds) via
+        # /verify-close. This hold parks it in review in the meantime.
+        return ("verify: pending — verify-closeout owns the close "
+                "(post-merge checks)")
+    cov = spec_coverage_hold_reason(card)
+    if cov:
+        return cov
     return ""
 
 
-def drain_verified(card: dict, dry: bool) -> bool:
+def drain_verified(card: dict, dry: bool,
+                   by_id: dict | None = None) -> bool:
     """The close decision for a card already stamped verified — the
     work is merged, so only the column remains. review_kind verify
     (or absent) closes itself: status->done, column->done, an
@@ -1284,6 +2828,11 @@ def drain_verified(card: dict, dry: bool) -> bool:
                  else "auto-close (column -> done)"))
         return True
     out = {}
+    stale_apply = stale_apply_answer(card)
+    # spec-coverage assessment runs OUTSIDE the board flock (it does a
+    # bounded git fetch + show) — close_hold_reason inside apply() then
+    # hits _COV_CACHE instead of touching git under the lock
+    cov_gap = spec_coverage_gap(card)
 
     def apply(c):
         # re-check under the lock — the card may have closed or been
@@ -1293,6 +2842,8 @@ def drain_verified(card: dict, dry: bool) -> bool:
             return False
         a = _ensure_act(c)
         changed = a.get("status") != "done"
+        if a.pop("merge_pending", None) is not None:
+            changed = True  # stale flag clear persists even fully drained
         a["status"] = "done"
         _ensure_claim(c).pop("session", None)
         hold = close_hold_reason(c)
@@ -1301,28 +2852,50 @@ def drain_verified(card: dict, dry: bool) -> bool:
             if c.get("column") != "review":
                 c["column"] = "review"
                 changed = True
+            # review cards need a close-out contract or the
+            # ssot-optimize gate flags them (ssot-card-schema-
+            # producer-fields) — verify is the safe default;
+            # auto_done_when alone already satisfies the gate
+            if not c.get("auto_done_when"):
+                c.setdefault("review_kind", "verify")
         elif c.get("column") != "done":
             c["column"] = "done"
             c["auto_close"] = {
                 "by": "merge-sweep", "at": now(),
                 "note": "verified — evidence checks green, "
-                        "closing itself"}
+                        "closing itself"
+                        + (f"; WARNING answered apply {stale_apply} "
+                           "unexecuted past the hold window"
+                           if stale_apply else "")}
             changed = True
         return changed
 
     changed = locked_edit(cid, apply)
     if out.get("hold"):
         # the request/kind is the visible gate — explain once (sweep
-        # stamp), even when the card itself needed no field change
+        # stamp), even when the card itself needed no field change.
+        # The apply-hold gets its own key: a card first held for OPEN
+        # requests then answered into the apply-hold must still say why.
         flagged = flag_once(
-            card, "close_held",
+            card,
+            "apply_hold"
+            if str(out["hold"]).startswith("answered apply request")
+            else "close_held",
             f"merge-sweep: verified — held in review ({out['hold']})",
             dry)
+        # declared-uncovered spec items get their own follow-up card —
+        # once per parent (action.sweep.spec_cov_carded), independent of
+        # which hold reason surfaced first
+        _maybe_card_spec_gap(card, cov_gap, dry, by_id)
         return bool(changed or flagged)
     if not changed:
         return False
     card_note(cid, "merge-sweep: verified — auto-closed "
-                   "(column -> done)", dry)
+                   "(column -> done)"
+                   + (f" — WARNING: answered apply {stale_apply} shows "
+                      f"no execution within {_apply_window_days():g}d; "
+                      "verify the approved apply actually ran"
+                      if stale_apply else ""), dry)
     return True
 
 
@@ -1355,13 +2928,13 @@ def sweep_card(card: dict, active: dict, dry: bool,
         # already landed — drain the column decision without git work
         # (verified implies merged; covers close_out-stamped cards and
         # stragglers from before the drain existed)
-        return drain_verified(card, dry)
+        return drain_verified(card, dry, by_id)
     tid = task_id_for(card, str(a.get("runner") or ""))
     if not tid:
         # a verified card needs no session — 'gone' is the EXPECTED
         # post-delivery state. Run the close decision instead of ever
         # flagging session_gone on a delivered card.
-        return drain_verified(card, dry) if verified else False
+        return drain_verified(card, dry, by_id) if verified else False
     runner = runner_for(card, tid)
     if st == "running" and tid in active:
         return False  # in-flight — zombie lane watches it, not merge
@@ -1381,12 +2954,10 @@ def sweep_card(card: dict, active: dict, dry: bool,
         return False
 
     probe = session_probe(runner, tid)
-    repo_name = (((probe or {}).get("meta") or {}).get("repo")
-                 or a.get("repo") or "")
-    repo = served_repo(repo_name)
+    repo_name, repo, synth = resolve_repo(card, probe, tid, dry)
     if repo is None:
         if verified:
-            return drain_verified(card, dry)
+            return drain_verified(card, dry, by_id)
         flag_once(card, "no_repo",
                   f"merge-sweep: no served checkout for repo "
                   f"'{repo_name or '?'}' — can't land devin-task-{tid}",
@@ -1394,8 +2965,12 @@ def sweep_card(card: dict, active: dict, dry: bool,
         return False
     if not probe or (not probe.get("head") and not probe.get("wt_exists")):
         # the runner's session is unreachable/gone — the close-out
-        # patch relay (runner-push-cred-gap) may still carry its head
+        # patch relay (runner-push-cred-gap) may still carry its head;
+        # failing that, a probe synthesized from the branch on origin
+        # (resolve_repo) is the deliverable
         probe = inbox_relay(repo, card)
+        if not probe.get("head") and synth is not None:
+            probe = synth
         if not probe.get("head"):
             if verified:
                 # verified means the work provably landed — a gone
@@ -1403,7 +2978,7 @@ def sweep_card(card: dict, active: dict, dry: bool,
                 # gone'. Run the close decision; a deliberate reopen
                 # (human move / lifecycle bounce) is honoured inside
                 # drain_verified.
-                return drain_verified(card, dry)
+                return drain_verified(card, dry, by_id)
             flag_once(card, "session_gone",
                       f"merge-sweep: no session/worktree found for "
                       f"devin-task-{tid} on {runner or HOST} — if the "
@@ -1450,6 +3025,22 @@ def sweep_card(card: dict, active: dict, dry: bool,
                   f"{probe.get('fetch_path')} {probe.get('fetch_ref')} "
                   "failed — runner down or worktree gone?", dry)
         return False
+    return _merge_head(card, probe, repo_name, repo, runner, tid, head,
+                       base, base_ref, dry, by_id)
+
+
+def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
+                runner: str, tid: str, head: str, base: str,
+                base_ref: str, dry: bool,
+                by_id: dict | None = None) -> bool:
+    """The merge lane's tail, shared by sweep_card (session-identity
+    path) and sweep_stranded_branches (origin-ref discovery): merge
+    state -> verified early-outs -> verified gate -> merge_strict ->
+    stamps/requests. `probe` supplies branch/worktree/relay fields;
+    `head` is already fetched into `repo`. True when the board changed.
+    """
+    a = _act(card)
+    cid = card.get("id") or "?"
     m = dr.merge_state(repo, head, base_ref)
     if not m.get("checked"):
         flag_once(card, "state_err",
@@ -1474,7 +3065,7 @@ def sweep_card(card: dict, active: dict, dry: bool,
                 "check by hand", dry)
         return bool(gc_runner_worktree(card, runner, probe, head,
                                        tid, dry)
-                    | drain_verified(card, dry))
+                    | drain_verified(card, dry, by_id))
 
     # verified gate — verified means "the dispatch delivered", not "the
     # branch merged" (2026-10-09 nest-mgr false-verify). A provable
@@ -1484,11 +3075,24 @@ def sweep_card(card: dict, active: dict, dry: bool,
     g = verify_gate(card, probe, repo, head, base_tip, m, tid,
                     by_id or {cid: card})
     if g.get("fail"):
+        # salvage guard (ops-dispatch-zero-commit-retry): a zero-commit
+        # verdict must not auto-retry over verify-pending partial work.
+        # dirty>0 never reaches here (sweep_card flags+returns earlier),
+        # but dirty=None with a live worktree means `git status` was
+        # unreadable — uncommitted salvage may exist, so the gate's
+        # empty-branch verdict can't rule it out.
+        salvage = bool(probe.get("dirty")) or (
+            bool(probe.get("wt_exists"))
+            and probe.get("dirty") is None)
         return fail_attempt(card, g["why"], dry,
-                            bool(g.get("zero_commit")))
+                            bool(g.get("zero_commit")), salvage=salvage,
+                            probe=probe)
 
     def stamp_gate_result(merged_txt: str) -> bool:
         """Apply the gate verdict after a merge/already-merged check."""
+        # warm the spec-coverage cache OUTSIDE the board flock — mark()'s
+        # close_hold_reason runs inside locked_edit and must not git-fetch
+        spec_coverage_gap(card)
         if g.get("verify"):
             # runner-push-cred-gap: verified requires the head to be
             # PROVABLY on origin — ancestor of the just-fetched base ref
@@ -1519,12 +3123,19 @@ def sweep_card(card: dict, active: dict, dry: bool,
                 a = _ensure_act(c)
                 a["verified"] = True
                 a["status"] = "done"
+                a.pop("merge_pending", None)  # merge confirmed
+                if isinstance(a.get("sweep"), dict):
+                    # delivered work breaks any zero-commit streak —
+                    # a later reopen+empty run starts counting fresh
+                    a["sweep"].pop("zero_commit_streak", None)
                 _ensure_claim(c).pop("session", None)
                 hold = close_hold_reason(c)
                 if hold:
                     held["why"] = hold
                     # human-gated — surface in review, don't close
                     c["column"] = "review"
+                    if not c.get("auto_done_when"):
+                        c.setdefault("review_kind", "verify")
                 else:
                     c["column"] = "done"
                     c["auto_close"] = {
@@ -1583,9 +3194,18 @@ def sweep_card(card: dict, active: dict, dry: bool,
         if br:
             sh(["git", "-C", str(repo), "push", "-q", "origin",
                 f"{head}:refs/heads/{br}"], timeout=60)
-        stamp_gate_result(
-            f"merged {res['sha'][:8]} ({probe.get('branch')} from "
-            f"{runner or HOST}) -> origin/{base}")
+        if res.get("already"):
+            # 'Already up to date' — the head landed on base between
+            # the ancestry check and the merge; report it as
+            # already-in-base, never as a fresh merge sha (OPS-2438:
+            # comms must reflect reality in both directions)
+            stamp_gate_result(
+                f"{probe.get('branch')} already in {base_ref} "
+                "(ancestor check — landed mid-sweep)")
+        else:
+            stamp_gate_result(
+                f"merged {res['sha'][:8]} ({probe.get('branch')} from "
+                f"{runner or HOST}) -> origin/{base}")
         gc_runner_worktree(card, runner, probe, head, tid, dry)
         return True
     if res.get("shadows"):
@@ -1625,10 +3245,267 @@ def sweep_card(card: dict, active: dict, dry: bool,
                          "by hand, or retry/abandon the card.", dry)
             stamp(cid, "conflict_sig", sig, dry)
         return True
+    # no conflicts, no shadows — a merge/push refusal or transport
+    # failure. Re-prove ancestry on a freshly fetched base before
+    # flagging: merge-sweep/close-out races can land the head
+    # mid-merge, and the old unconditional 'landing failed' comm was
+    # false on OPS-2438 (the branch tip was already an ancestor of
+    # master). A head still carrying commits outside base IS the
+    # stranded case — name the count so the comm stays honest.
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    m2 = dr.merge_state(repo, head, base_ref)
+    if m2.get("checked") and m2.get("ancestor"):
+        gc_runner_worktree(card, runner, probe, head, tid, dry)
+        return stamp_gate_result(
+            f"{probe.get('branch')} already in {base_ref} "
+            "(ancestor re-check after merge failure)")
+    left = m2.get("unmerged") if m2.get("checked") else "?"
     flag_once(card, "merge_err",
               f"merge-sweep: landing devin-task-{tid} failed: "
-              f"{res.get('error') or 'unknown'}", dry)
+              f"{res.get('error') or 'unknown'} — {left} commit(s) "
+              f"not in {base_ref}: work stranded, not merged",
+              dry)
     return False
+
+
+# ------------------------------------- origin dispatch/* reconcile
+# Card dispatch-merge-reconcile (the 2026-12-13 OPS-2291 strand): the
+# per-card lane above reaches a session branch through session
+# identity — task_id/claim/comms -> probe -> repo -> fetch. When that
+# chain breaks (worktree+meta GC'd, task_id lost, runner long gone)
+# a pushed dispatch/* head still sits on origin with real work while
+# the card reads 'done, merge unconfirmed' — and nothing looks at the
+# refs themselves. This pass scans origin dispatch/* heads directly:
+# unmerged branches that map to an in-scope card go through the SAME
+# _merge_head lane (verified gate, merge_strict, conflict request), so
+# only discovery differs. done+verified dispatch cards map to the
+# merge-only _merge_verified_strand lane instead — the verified stamp
+# already proved delivery; the card just closed before the branch
+# could be mapped (the 2026-12-19 ada-ocb-eval nested-worktree
+# strand).
+_BRANCH_RE = re.compile(r"dispatch/[A-Za-z0-9][A-Za-z0-9._/-]*")
+
+
+def _dispatch_branch_refs(repo: Path, base: str) -> list:
+    """[(branch, sha)] — origin dispatch/* heads carrying commits not
+    yet in origin/<base>. One refspec fetch refreshes the
+    remote-tracking refs; ancestry is then checked locally."""
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin",
+        "+refs/heads/dispatch/*:refs/remotes/origin/dispatch/*"],
+       timeout=240)
+    base_ref = f"origin/{base}"
+    if not dr._rev_parse(repo, base_ref):
+        return []
+    out = sh(["git", "-C", str(repo), "for-each-ref",
+              "--format=%(refname:strip=3) %(objectname)",
+              "refs/remotes/origin/dispatch"], timeout=30)
+    heads = {}
+    for ln in (out.stdout or "").splitlines():
+        parts = ln.split()
+        if len(parts) == 2 and parts[0].startswith("dispatch/"):
+            heads[parts[0]] = parts[1]
+    if not heads:
+        return []
+    # One batched ancestry pass — `branch --no-merged` walks the graph
+    # in-process (~0.5s for ~1500 refs). The old per-ref
+    # merge-base --is-ancestor loop cost ~250ms x refs (>6min), which
+    # is what pushed merge-sweep past board-janitor's 180s cap on
+    # 2026-12-13 (timer-alert-idc03-board-janitor).
+    unmerged = sh(["git", "-C", str(repo), "branch", "-r",
+                   "--no-merged", base_ref, "--list",
+                   "origin/dispatch/*"], timeout=120)
+    res = []
+    for ln in (unmerged.stdout or "").splitlines():
+        ref = ln.strip().lstrip("*+").strip()
+        if not ref.startswith("origin/dispatch/"):
+            continue
+        branch = ref[len("origin/"):]
+        sha = heads.get(branch)
+        if not sha or dr._rev_parse(repo, sha) != sha:
+            continue
+        res.append((branch, sha))
+    return res
+
+
+def _branch_cards(cards: list, runner_less: bool = False) -> dict:
+    """branch name -> card for in-scope dispatch cards: the task-id
+    suffix first, then comms mentions ('pushed dispatch/<branch>',
+    merge notes) — the reconcile pass's card<->branch join for when
+    action.task_id and claim.session are both gone. runner_less=True
+    skips the runner-agent state.json leg (local-file read per card
+    otherwise) — used for the large done+verified set where an ssh
+    probe per task_id-less card would stall the pass."""
+    out = {}
+    for c in cards:
+        runner = "" if runner_less else str(_act(c).get("runner") or "")
+        tid = task_id_for(c, runner)
+        if tid:
+            out.setdefault(f"dispatch/{tid}", c)
+        for m in c.get("comms") or []:
+            for b in _BRANCH_RE.findall(str(m.get("text") or "")):
+                out.setdefault(b.rstrip(".,;:)"), c)
+    return out
+
+
+def _strand_note(card: dict, tag: str, text: str,
+                 dry: bool) -> bool:
+    """Comms-once-per-tag for the verified-strand lane. Terminal
+    cards refuse action.sweep stamps on purpose (stamp/flag_once stay
+    silent there), so dedup reads the card's own comms history — True
+    when the note was posted (or would be, in dry-run). The tag leads
+    the text so a comms length cap can't cut the dedup key."""
+    for m in card.get("comms") or []:
+        if f"[{tag}]" in str(m.get("text") or ""):
+            return False
+    card_note(card.get("id") or "?", f"[{tag}] {text}", dry)
+    return True
+
+
+def _merge_verified_strand(card: dict, branch: str, sha: str,
+                           repo: Path, name: str, base: str,
+                           dry: bool) -> bool:
+    """Land an unmerged origin dispatch/* head for a card that is
+    already done+verified (the 2026-12-19 ada-ocb-eval strand: the
+    dispatch nested an ada-voice worktree inside a chaba dispatch —
+    the chaba-side merge verified+auto-closed the card while the
+    ada-voice head sat unmerged, and the live lane only maps
+    doing/review cards). verified already proved delivery, so this
+    lane runs merge_strict directly — no re-gate, no workflow writes
+    on the closed card; conflicts/shadows/errors surface as deduped
+    comms for a human. The action.repo pin does NOT apply: a nested
+    checkout's head lives on a different origin than the card's
+    declared repo by construction. True when the board changed."""
+    cid = card.get("id") or "?"
+    base_ref = f"origin/{base}"
+    head = fetch_origin_branch(repo, branch)
+    if not head or head != sha:
+        return False  # moved since the ref scan — next pass
+    m = dr.merge_state(repo, head, base_ref)
+    if not m.get("checked"):
+        return _strand_note(
+            card, f"strand-state:{head[:12]}",
+            f"merge-sweep: {branch} ({name}) merge-state check "
+            f"failed ({m.get('error')}) — will retry next pass", dry)
+    if m["ancestor"]:
+        return False
+    if dry:
+        print(f"  [dry] {cid}: would land verified strand "
+              f"{head[:8]} ({m['unmerged']} commits) -> {base_ref} "
+              f"in {repo} [{name}]")
+        return True
+    res = merge_strict(repo, head, base_ref, base)
+    if res.get("merged"):
+        txt = (f"{branch} already in {base_ref}"
+               if res.get("already")
+               else f"merged {res['sha'][:8]} ({branch}) -> "
+                    f"origin/{base}")
+        card_note(cid,
+                  f"merge-sweep: landed stranded verified-work "
+                  f"branch — {txt} on {name}; the card closed "
+                  "before the reconcile pass could map the ref, "
+                  "this completes the merge", dry)
+        return True
+    if res.get("shadows"):
+        paths = ", ".join(str(p) for p in res["shadows"][:10])
+        return _strand_note(
+            card, f"strand-shadow:{conflict_sig(head, paths)}",
+            f"merge-sweep: {branch} adds gitignored-dir shadow "
+            f"path(s) vs {base_ref}: {paths} — merge blocked; "
+            "untrack/rename it or add the bare ignore name", dry)
+    if res.get("conflicts"):
+        files = ", ".join(str(f) for f in res["conflicts"][:10])
+        return _strand_note(
+            card, f"strand-conflict:{conflict_sig(head, files)}",
+            f"merge-sweep: {branch} conflicts with {base_ref}: "
+            f"{files} — merge aborted. The card is already "
+            "done+verified; resolve by hand or re-dispatch", dry)
+    # merge/push refusal — re-prove ancestry on a fresh fetch before
+    # crying stranded (the same race guard _merge_head applies)
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    m2 = dr.merge_state(repo, head, base_ref)
+    if m2.get("checked") and m2.get("ancestor"):
+        card_note(cid, f"merge-sweep: {branch} already in {base_ref} "
+                       "(ancestor re-check after merge failure)", dry)
+        return True
+    left = m2.get("unmerged") if m2.get("checked") else "?"
+    return _strand_note(
+        card, f"strand-err:{head[:12]}",
+        f"merge-sweep: landing verified strand {branch} on {name} "
+        f"failed: {res.get('error') or 'unknown'} — {left} commit(s) "
+        f"not in {base_ref}: work still stranded", dry)
+
+
+def sweep_stranded_branches(cards: list, active: dict, dry: bool,
+                            by_id: dict | None = None) -> bool:
+    """Reconcile pass over origin dispatch/* refs (see the section
+    comment above _dispatch_branch_refs). `active` = live devin-task
+    units — an in-flight session's branch is never touched. done +
+    action.verified dispatch cards ride the same ref scan through the
+    merge-only _merge_verified_strand lane: the card can auto-close
+    before this pass maps its branch (the 2026-12-19 ada-ocb-eval
+    nested-worktree strand — verified+closed on the chaba-side merge
+    while the ada-voice head sat unmerged ~27h). 'parked' stays out —
+    a human parked it on purpose. True when the board changed."""
+    in_scope = [c for c in cards
+                if c.get("column") in ("doing", "review")
+                and not terminal(c)
+                and _act(c).get("type") == "dispatch"]
+    verified_done = [c for c in cards
+                     if c.get("column") in ("done", "verified")
+                     and _act(c).get("type") == "dispatch"
+                     and _act(c).get("verified") is True]
+    if not in_scope and not verified_done:
+        return False
+    # live cards claim branch names first — a ref mentioned by both a
+    # live and a closed card belongs to the live lane
+    branch_cards = {**_branch_cards(verified_done, runner_less=True),
+                    **_branch_cards(in_scope)}
+    verified_ids = {c.get("id") for c in verified_done}
+    changed = False
+    orphans = 0
+    for name, repo in _merge_candidates():
+        base = dr._default_branch(repo, {}, name) or "master"
+        for branch, sha in _dispatch_branch_refs(repo, base):
+            card = branch_cards.get(branch)
+            if card is None:
+                orphans += 1
+                continue
+            if card.get("id") in verified_ids:
+                changed |= _merge_verified_strand(
+                    card, branch, sha, repo, name, base, dry)
+                continue
+            a = _act(card)
+            st = a.get("status")
+            if st in ("queued", "starting"):
+                continue
+            tid = branch[len("dispatch/"):]
+            if st == "running" and tid in active:
+                continue  # in-flight — the zombie lane watches it
+            if st == "failed" and a.get("verified") is not True:
+                continue  # unverified partial work is never auto-merged
+            if a.get("verified") is True:
+                continue  # sweep_card's verified path owns anomalies
+            want = dr.canon_repo(str(a.get("repo") or ""))
+            if want and want != dr.canon_repo(name):
+                continue  # card pins a different repo — not this origin
+            head = fetch_origin_branch(repo, branch)
+            if not head or head != sha:
+                continue  # moved since the ref scan — next pass
+            probe = {"head": head, "branch": branch, "worktree": "",
+                     "wt_exists": False, "dirty": 0,
+                     "repo_root": str(repo), "meta": {}}
+            changed |= _merge_head(
+                card, probe, name, repo,
+                str(a.get("runner") or ""), tid, head, base,
+                f"origin/{base}", dry, by_id)
+    if orphans:
+        print(f"merge-sweep: {orphans} unmerged origin dispatch/* "
+              "branch(es) map to no in-scope card — left alone")
+    return changed
 
 
 def sweep_zombies(host_units: dict, cards_by_tid: dict,
@@ -1928,6 +3805,16 @@ def checkout_role(repo: Path) -> str:
 
 def main(cards=None) -> int:
     dry = "--dry-run" in sys.argv
+    # SIGTERM/SIGINT (systemd TimeoutStartSec, manual kill) must run
+    # the finally/atexit cleanup — default disposition skips both.
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try:
+            signal.signal(sig, _sig_exit)
+        except (ValueError, OSError):
+            pass  # not the main thread — finally+atexit still apply
+    n = _sweep_stale_mwts(dry)
+    if n:
+        print(f"merge-sweep: tmp sweep removed {n} stale workdir(s)")
     role = checkout_role(CHABA_REPO)
     if role and role != "served":
         # KNB-0893: on a non-writer checkout (readonly mirror, exec/job
@@ -1954,13 +3841,7 @@ def main(cards=None) -> int:
         tid = str(a.get("task_id") or _claim(c)
                   .get("session") or "")
         if not tid:
-            for m in reversed(c.get("comms") or []):
-                if not isinstance(m, dict):
-                    continue
-                hit = TASK_ID_RE.search(str(m.get("text") or ""))
-                if hit:
-                    tid = hit.group(1)
-                    break
+            tid = _comms_task_id(c)
         if tid:
             by_tid[tid] = c
         r = str(a.get("runner") or "").strip()
@@ -1993,6 +3874,15 @@ def main(cards=None) -> int:
             changed |= sweep_card(c, active, dry, by_id)
         except Exception as e:
             print(f"{c.get('id')}: sweep error {type(e).__name__}: {e}")
+    # origin dispatch/* reconcile (card dispatch-merge-reconcile): the
+    # per-card lane reaches branches through session identity; this
+    # pass scans the refs themselves so a pushed-but-unmerged head
+    # can't strand when that chain breaks (the OPS-2291 failure).
+    try:
+        changed |= sweep_stranded_branches(cards, active, dry, by_id)
+    except Exception as e:
+        print(f"merge-sweep: stranded-branch scan error "
+              f"{type(e).__name__}: {e}")
     zombies = sweep_zombies(host_units, by_tid, dry)
     changed |= bool(zombies)
 

@@ -58,6 +58,10 @@ Tony's requests die when they stay inside a conversation. Before ending any sess
 
 The board is the only trustworthy list of pending work; a request with no card does not exist.
 
+## Report-request capture (added 2026-12-18 — card lab-report-request-ledger)
+
+Any "make me a report / analyze X / assess Y / evaluate Z / did we miss …" request MUST be carded or focus-inbox'd **at request time** and tagged `report-request` (requester + ask text + date in the spec). `scripts/report-ledger.py` regenerates `docs/ssot/generated/report-ledger.yml` — a generated index over cards/focus-inbox/ada-cms-pages/docs-reports, readable at `GET /report-ledger` on board-api. Full rule: `docs/kb/report-request-ledger.md`. Do NOT hand-maintain a parallel registry.
+
 ## Kanban-first teamwork (added 2026-10-09 — Tony's working agreement)
 
 All work lives on the kanban — the board is the single place everyone (Tony, Devin, Ada, dispatches) follows every job. This is a *mutual* duty:
@@ -66,8 +70,10 @@ All work lives on the kanban — the board is the single place everyone (Tony, D
 - **Tony side:** he may equally push agents to card work they mention. Take the nudge gracefully and card it.
 - **Back on track:** everyone is responsible for helping everyone else stay on track — if a request is drifting (unanswered request, stale doing claim, conversation-only work), say so plainly and put it on the board.
 - **Communication is the mechanism:** card comms and requests are how parties hand off asynchronously — write them so the next reader needs no conversation context.
+- **Check for in-flight dispatch before implementing an answered request (added 2026-12-12):** when a card request is `answered`, its action may already have queued a dispatch — scan the card's recent comms for `pushed dispatch/` or outcome-doc lines and `git branch -r | grep dispatch/` before writing code. Duplicate implementations race the union-merge and waste a cycle; if a dispatch is already on it, your job is verification, not reimplementation.
 - **Teach efficiency:** when a workflow could be shorter (a card field, a queue action, a one-line command), show it — and where UX/UI friction keeps people off the board, treat improving it as real work worth a card.
 - **Keep evolving:** Tony's ideas are hypotheses — Chaba CI exists to try them, measure, keep what works, retire what doesn't. Not every idea will work; the job is to extract the most value and learn.
+- **Batch-queueing >=2 cards requires a collision check** (added 2026-12-22 — card efficient-queue-planning-standard): extract touched files/hosts per spec -> collision matrix -> same-path cards are sequenced (`queue after X merges` comms note) or bundled, independent trees run as a parallel wave, recurrence-preventers first, and trivial read-only investigations (<~15min/one host) run inline instead of dispatched. Full procedure: `.devin/skills/card-ops-sweep/SKILL.md` §Queue planning for batch dispatches.
 
 ## Sweep duty — hands-off triage (added 2026-10-11)
 
@@ -168,6 +174,17 @@ When Tony asks "what's our standard procedure for X" — answer **from the syste
    Fleet/host/service changes (Ansible) are governed by `docs/ssot/infrastructure/ssot.ansible-change-procedure.yml` +
    `docs/kb/ansible-fleet-change-procedure.md`: locate playbook → confirm target →
    diagnose → `--check --diff` → approval → backup → converge → verify → file evidence.
+
+## MCP health verdicts (added 2026-12-07 — card nesttools-mcp-health-verdict)
+
+"Is MCP healthy" is several different questions; each has ONE owner — full map at `docs/ssot/infrastructure/ssot.mcp.yml` `fleet_observation.verdict_ownership`:
+
+- **Fleet verdict (scheduled, canonical):** `Reports:Fleet-MCP-Inventory` — job `mcp-fleet-report` on idc03 (`scripts/mcp-inventory.py --all` + `--consolidate --publish`, daily). Covers declared-vs-configured drift, host reachability, AND live-call success (`verify-all-mcp-servers.py --json` per host → `live-probe-*` findings).
+- **Interactive service health:** `mcp-health` MCP server — on-demand `ssot.health.*` endpoint checks, not a scheduled verdict.
+- **Ad-hoc live probe:** `ansible/playbooks/audit-mcp-verify.yml` — manual only since 2026-12-07 (removed from `ansible-audit-board`); also the tool for hosts outside the declared fleet (tony-macbook, kk-mac, con01).
+- **Unit/job health:** `timer-alert-*` cards via timer-sentinel — a different signal, not MCP health.
+
+Precedence: for fleet MCP health, mcp-fleet wins — no two scheduled jobs publish contradictory "MCP is down" signals.
 
 ## Devin workflow & error-handling standard (added 2026-11-19 — DEV-0253)
 
@@ -803,13 +820,14 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 
 ## MDDB / chaba-glossary
 
+- MDDB is **plane-split** (2026-12): pick the port by collection — memory/banks `:11023`, ops telemetry `:11025`, host-logs/device-telemetry `:11026`, content (`chaba-*`, `kb-*`, `ada-cms-*`, `infrastructure-ssot`, `chaba-lessons`) `:11027`. Bases `http://100.102.134.91:<port>/v1` (idc03) / `http://100.123.163.11:11025/v1` (idc02 ops). Full map: `docs/kb/mddb-ops-split.md` top section; mddb MCP `:9000` fronts :11023 only.
 - Sync: `python3 scripts/sync-ssot-to-mddb.py` creates `chaba-glossary` from `ssot.values.yml` and `infrastructure-ssot` from all SSOT YAML.
 - Timer: `systemctl --user status ssot-mddb-sync.timer` (daily)
-- Exact values: query `chaba-glossary` (uses plain-English value statements).
-- Topic search: query `infrastructure-ssot` (raw SSOT YAML).
+- Exact values: query `chaba-glossary` (uses plain-English value statements) — **content plane :11027**.
+- Topic search: query `infrastructure-ssot` (raw SSOT YAML) — **content plane :11027**.
 - Example:
   ```bash
-  curl -sS -X POST http://127.0.0.1:11023/v1/search \
+  curl -sS -X POST http://100.102.134.91:11027/v1/search \
     -H "Content-Type: application/json" \
     -d '{"collection":"chaba-glossary","query":"Tailscale IP of tony-dell","limit":1}'
   ```
@@ -844,6 +862,7 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 
 - Chrome 136+ **refuses** `--remote-debugging-port` on the default user-data-dir ("DevTools remote debugging requires a non-default data directory").
 - Working setup on tony-omen: cloned profile at `~/.config/google-chrome-debug` — `rsync -a` of `Default/` minus `File System`, `Service Worker`, `Cache`, `Code Cache`, `GPUCache`, `Crashpad`, `blob_storage`, plus `Local State`. Google login carries over on the same machine (cookies decrypt via same OS keyring).
+- **Cookie persistence on Chrome ≥150 (learned 2026-12-06, tony-macbook):** profile cloning does NOT carry a usable Google session by itself — os_crypt must have a working backend. Chrome ≥150 defaults to the xdg-desktop-portal Secret backend, which cannot start on XFCE/CRD sessions (gtk portal backend needs DISPLAY, absent from systemd --user env) → `os_crypt.portal.prev_init_success:false` → cookies die on every restart. Fix: `--password-store=gnome-libsecret` + UNLOCKED gnome-keyring `login` collection (CRD sessions leave it locked — see `docs/kb/chrome-linux-oscrypt-keyring.md` for the full unlock/reset runbook). os_crypt init is async — re-check sign-in ~10s after launch before concluding failure.
 - Launch: `DISPLAY=:0 google-chrome --remote-debugging-port=9228 --user-data-dir=$HOME/.config/google-chrome-debug --no-first-run --no-default-browser-check`
 - Verify: `curl http://127.0.0.1:9228/json/version`. playlive's `tony-omen` host already expects CDP on 9228.
 - This box IS tony-omen — run chrome/debug commands locally, not over ssh. `pkill -f remote-debugging` will match and kill the calling shell; use `pgrep -f "^/opt/google/chrome"` (anchored to the real binary path).
@@ -860,6 +879,17 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 - AI Hub unpacked id: `emeljcclmededmnnnoejcccnbeadeilm` (sha256 of path → a-p map).
 - Its MV3 service worker only wakes on `action.onClicked` + `cookies.onChanged` (`serviceworkerevents` in `Default/Preferences`); `tabs.onActivated` listeners added later aren't wake-events until the SW re-registers (reload/bump manifest version). To wake it over CDP: set a cookie on any page (`document.cookie="x=1"` or `Network.setCookie`), then connect to its `webSocketDebuggerUrl` and `Runtime.evaluate` `chrome.*` APIs (`awaitPromise:true`).
 - In the debug profile: 85 google cookies, 14 notebooklm cookies — login carried over.
+
+## AI Hub page-dump bridge + command channel (learned 2026-12-04)
+
+- `ai-hub-page-dump.service` (user unit, tony-dell) runs `~/.local/ai-hub/page-dump-bridge.mjs` (codified `stacks/web/public/apps/ai-hub-extension/page-dump-bridge.mjs` + `aihub-bridge.yml` playbook). Endpoints `/commands` (queue), `/commands/ack`, `/page-dump`, `/config`, `/health`; dumps land in `~/.local/ai-hub/page-dumps/`.
+- Extension polls `GET /commands` every 60s via `aiHubCommandTick` alarm → `navigate_capture` opens a tab, captures, acks every command with outcome. Recipes live in `~/.local/ai-hub/config.json` (codified copy in repo).
+- **Command actions (added 2026-12-08, card aihub-command-channel-hands):** besides `navigate_capture` the queue takes `navigate` (open/goto only, `new_tab`/`tab_id`/`active` opts), `eval_js` (`code` string → JSON `data` in the ack result; helpers `deepQuery`/`deepQueryAll`/`findByText` pierce open shadow DOM and are in scope for the code), `click` and `fill` (`selector` OR `text`, fill needs `value`; text matches visible elements, fill prefers label/placeholder). All page actions accept `url` (allow_hosts-gated, find-or-create tab by host+path) or `tab_id` (targets a specific tab, still gated on the tab's live URL), plus `settle_ms`/`reload`/`active`. Unknown actions are acked `error` so they can't wedge the queue. Ack results carry `data` + `tab_id` (bridge caps stored `data` at 64KB).
+- **eval_js world lanes (learned 2026-12-08):** ISOLATED world CSP forbids `eval()` outright; MAIN world eval follows the page CSP (blocked on strict sites like Google). Primary lane is `chrome.userScripts.execute` (Chrome 135+) in USER_SCRIPT world — exempt from page CSP, awaits promise results — after `configureWorld({csp:"script-src 'unsafe-eval' 'wasm-unsafe-eval'"})`. Requires `"userScripts"` permission AND the per-profile toggle: Chrome <138 = Developer mode (already on for this unpacked ext), Chrome ≥138 = "Allow User Scripts" on the extension's details page (one-time manual flip; until then `chrome.userScripts` is undefined and eval_js silently falls back to MAIN world, which fails on CSP-strict pages). USER_SCRIPT world does NOT share page JS globals — pass `"world":"MAIN"` on the command for code that needs them (page-CSP permitting). click/fill need no eval and stay on ISOLATED — they work without the toggle.
+- **SW ScriptCache staleness (the expensive lesson):** unpacked-extension service-worker scripts are served from Chrome's `Service Worker/ScriptCache`, NOT re-read on file change or browser restart. After editing extension code, reload via `chrome://extensions` → per-card reload icon or the "Update" button (dev mode) — plain restarts keep running the old script. Deleting ScriptCache entries while Chrome runs wedges the registration (`DidStartWorkerFail` loop); "Update" is the clean un-wedge.
+- **navigate_capture needs BOTH gates (learned 2026-12-05):** `allow_hosts` in `~/.local/ai-hub/config.json` (hot-reloaded, no restart) AND the host in manifest.json `host_permissions` — `chrome.scripting.executeScript` fails with "Extension manifest must request permission to access this host" otherwise. Adding a capture target = edit `page-dump-bridge.config.json` (repo, codified) + `manifest.json` host_permissions + bump version, commit/push, repo-sync the host, then chrome://extensions "Update" (blind-UI path that worked: scrot full screen → `tesseract --psm 3` → TSV word boxes → xdotool click; this model can't view PNGs but tesseract TSV gives coords).
+- `scripts/ops/aihub-credit-usage-sweep.py` (6h timer `aihub-credit-usage-sweep.timer`) enqueues the 4 credit/usage captures and exits 0/1/2/3; `ansible/playbooks/memory-pressure-dig.yml` is the read-only memory diagnostic + `mem-trend-tony-dell.timer` hourly jsonl trend.
+- Driving chrome://extensions remotely (no CDP on the main profile): `chrome <url>` from CLI only opens New Tab — activate a window, `ctrl+l`, `xdotool type` the URL. `scrot -u` captures the client area: Chrome CSD windows report `_NET_FRAME_EXTENTS=0` and image height = window height − ~28px (bottom chrome), so click coords = window X/Y + image pixel coords directly (no titlebar offset). Verify reloads by re-reading the Version field on the extension detail page — the 60s `/commands` poll cadence does NOT prove a reload (SW restart is invisible in the bridge log).
 
 ## Samsung TV / TV-corner power flow (learned 2026-09-18)
 
@@ -909,3 +939,56 @@ One Devin session can act as a console: Tony chats, work is dispatched to worker
 - **Trail convention**: dispatch prompts instruct workers to write `docs/ssot/jobs/…` or `reports/…` when work produces decisions/runbooks/infra — every job leaves a paper trail.
 
 Job SSOT: `docs/ssot/jobs/workflow/2026-09-26-dispatch-console.yml`
+
+## Secrets & catalog boundary (added 2026-12-05)
+
+Rule of thumb, project-wide: **Ansible = mechanism, SSOT = catalog, kanban
+= work, Drive/MDDB = data.**
+
+- Secret VALUES live only in ansible-vault (`host_vars/*/vault.yml`) and
+  distribute via `secrets_slots` + secrets-converge. Never commit values
+  to SSOT, docs, cards, or chat.
+- `ssot.secrets.yml` catalogs credentials (id, sensitivity, slots,
+  consumers, rotate steps) — metadata only, never values.
+- `ssot.jobs.yml` declares jobs; `ssot.apps.*` catalogs services;
+  `docs/kb/` holds durable knowledge docs; kanban cards hold work specs.
+- Personal account/service context (banks, brokers, apps Tony uses) goes
+  to `docs/kb/` + the matching `ada-ha-bank-personal-*` MDDB doc — NOT
+  into secrets or jobs files.
+- When cataloging something new, pick exactly one layer and cross-link;
+  do not duplicate the same fact in two layers.
+
+# Bank transactions query path (OPS-2063, added 2026-12-07)
+
+Money/transaction questions ("income over X", "what did I pay Y") are answered from `~/bank-harvest/` on **tony-dell** — NEVER raw-mail/Graph searches:
+
+- `txns.db` — structured rows (date/account/desc/debit/credit/balance/source), rebuilt by `scripts/ops/bank-tx-index.py` from `pdf-index.db` (decrypted statement FTS) + `~/bank-alerts/*.jsonl` (alert bodies, near-real-time; parsers for kasikorn/KPLUS generic, ttb, thanachart, krungthai NEXT, bangkokbank/Bualuang, kkp, set/TNS-settlement — own-account sets are per-bank, third-party same-bank accounts stay counterparties).
+- Query: `python3 ~/bank-harvest/bank-tx.py income --min 20000 --bank kasikorn` (or `expense`/`list`/`sql`). Repo copies: `scripts/ops/bank-tx{,-index}.py`.
+- Refresh: monthly via `bank-statement-harvest` job chain (hotmail-scan → bank-harvest → bank-pdf-index → bank-tx-index); run `bank-tx-index.py` manually any time for a rebuild.
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+# Anomaly-research workflow (added 2026-12-19, retro from chirp-market-pilot)
+
+Standard funnel for "is there a schedulable edge in this time series" work
+(OPS-2735/2744/2745/2748 produced five honest negatives through it):
+
+1. **Register the hypothesis BEFORE testing** — add the candidate to
+   `experiments/trading-strategy-eval/strategy-registry.json` / idea-register
+   so cumulative trial count feeds `deflated_sharpe.py`. Do not reinvent the
+   gate; route final candidates through it.
+2. **Matched filter first, controls second** — schedule-aligned returns vs
+   Newey-West HAC + circular-shift nulls (the `experiments/chirp-market-pilot`
+   scripts are the working template: numpy OLS + manual NW + shift nulls).
+3. **Post-hoc slices carry winner's-curse discount** — decompositions chosen
+   *after* seeing an effect (e.g. overnight-vs-intraday) must be reported
+   with that caveat; headline t-stats overstate significance.
+4. **Kill on the tradable instrument, not the index** — an index-level edge
+   is a hypothesis; verify on the actual fill instrument (futures/ETF), with
+   instrument-realistic costs (per-contract fees, auction mechanics), and
+   treat short-window nulls as "unproven", not "dead".
+5. **Long sessions use a dispatch worktree** — exec-role checkouts lose
+   uncommitted work to autostash/reverts (see chirp report addendum 8);
+   commit early and often or work in a worktree.
+6. **Reconstructed calendars carry per-date provenance** — scheduled vs
+   actual release dates diverge (BLS 2020 slippage); flag `approx` dates.
+7. **Check prior art first** — `code_search`/SSOT before building parallel
+   machinery (`fdi-sector-impact` already had FOMC/BOT-MPC CAR studies).

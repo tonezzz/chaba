@@ -1,0 +1,53 @@
+---
+# restic-gdrive-mirror.yml — converge the nightly gdrive DR mirror on
+# tony-dell (card gdrive-dr-backup-tier).
+#
+# What it installs (user-level, no sudo):
+#   - ~/.local/bin/restic-gdrive-mirror.sh   (canonical:
+#     scripts/ops/restic-gdrive-mirror.sh)
+#   - ~/.config/systemd/user/restic-gdrive-mirror.{service,timer}
+#     nightly 06:45, Persistent=true, TimeoutStartSec=0 (first mirror
+#     uploads whole repos — WAN-bound)
+#   - ~/.config/restic-gdrive-mirror.env     (non-secret knobs only)
+#   - /dell-backup/gdrive-mirror-staging/    (rsync staging for ssh legs)
+#
+# Default run is READ-ONLY preflight (restic/rclone binaries, gdrive:
+# remote, /dell-backup repo count, RESTIC_PASSWORD env coverage).
+# Real converge is gated and requires an explicit --limit:
+#   cd ansible
+#   ansible-playbook -i inventory/hosts.yml playbooks/restic-gdrive-mirror.yml \
+#     --check --diff --limit tony-dell
+#   ansible-playbook -i inventory/hosts.yml playbooks/restic-gdrive-mirror.yml \
+#     --limit tony-dell -e restic_gdrive_apply=true
+#
+# Notes:
+#   * rclone is required with a configured `gdrive:` remote (oauth token
+#     lives in ~/.config/rclone/rclone.conf — provisioned once by hand,
+#     never templated). The role installs the distro rclone package when
+#     the binary is absent but cannot mint the remote.
+#   * RESTIC_PASSWORD is never templated — the script sources each
+#     repo's own ~/.config/secrets/restic-*.env at run time.
+#   * ansible.cfg sets become=True globally; this play sets
+#     become:false — everything is user-level except the optional rclone
+#     apt install, which escalates per-task (BatchMode SSH safe).
+- name: Restic gdrive DR mirror converge (tony-dell)
+  hosts: tony-dell
+  gather_facts: true
+  become: false
+
+  vars:
+    restic_gdrive_apply: false
+    restic_gdrive_script_src: "{{ playbook_dir }}/../../scripts/ops/restic-gdrive-mirror.sh"
+
+  tasks:
+    - name: Refuse unscoped apply runs
+      ansible.builtin.assert:
+        that:
+          - (not (restic_gdrive_apply | bool)) or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Applying mirror changes requires an explicit --limit tony-dell.
+      check_mode: false
+
+    - name: Converge restic-gdrive-mirror
+      ansible.builtin.include_role:
+        name: restic-gdrive-mirror

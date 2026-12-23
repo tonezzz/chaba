@@ -1,0 +1,70 @@
+= Stock-Level Dual Momentum Basket — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: dead — p-it-artifact (retired from scoring 2026-12-14)''' — horizon H3 months · asset class thai-equities. Registry id <code>stock-dualmom</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Per-stock timing: LONG a stock when its mom6m > 0 AND USD/THB mom6m < 0; exit when price < SMA200. Capital split equally across LONG names; 0.15% per side on flips. Source: <code>set_stock_paper.py --strategy dualmom</code>.
+
+== 2. Edge hypothesis — why it should work ==
+
+Per-stock dual-momentum timing beats buy-hold.
+
+== 3. When it fails ==
+
+Both timing baskets LOST to buy-hold in-sample (-19%/-36%, set-factor-paper job note); the stock-level momentum family fails on true PIT universe.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+_Single frozen parameterisation so far; sensitivity sweep pending._
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Clean per-stock signal timing convention
+
+'''Cons'''
+* In-sample negative; family dead on PIT
+
+== 15. Known failure modes ==
+
+* Same survivorship artifact family as stock-mom6
+* Per-stock whipsaw costs at monthly signal frequency
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: DEAD — timing strategies lost to buy-hold even before PIT.'''
+
+None — provenance only.
+
+== Sources ==
+
+* <code>docs/reports/2026-12-13-set-momentum-pit-universe.md</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

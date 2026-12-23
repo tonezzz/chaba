@@ -1,0 +1,49 @@
+{
+  "card": "OPS-1325",
+  "review_date": "2026-12-25",
+  "prepared": "2026-11-30",
+  "status": "in lab; no adoption; no promotion",
+  "total_paid_spend_usd": 0.283725,
+  "spend_cap_usd": 2.0,
+  "gpu_used": false,
+  "new_work_for_this_packet": {"provider_calls": 0, "spend_usd": 0.0},
+  "ncm_proper": {
+    "status": "retired 2026-11-30 by pre-registered gates",
+    "best_known_tokenizer": "ncm-v2-fixed (250 updates)",
+    "official_reference_2000_slice": {"utilisation": 0.8073, "recon": 1.0},
+    "steps": [
+      {"packet": "packet-util-fix", "result": {"utilisation": 0.5, "recon": 1.0}, "decision": "gates pass, knife-edge"},
+      {"packet": "packet-util-confirm", "result": {"utilisation": 0.526, "recon": 1.0}, "decision": "0.55 margin failed; parked"},
+      {"packet": "packet-util-coarse", "result": {"utilisation": 0.625, "coarse_0_4": 0.25, "recon": 0.57016}, "decision": "revert to ncm-v2-fixed"},
+      {"packet": "packet-util-ext", "result": {"utilisation": 0.401, "recon": 1.0}, "decision": "retire NCM proper"}
+    ]
+  },
+  "composition_lane": {
+    "status": "bounded; no promotion claim",
+    "published": {"lane": 0.6389, "local_glue": 0.2222, "median_advantage": 0.4167, "coverage": 0.9907, "contract": 1.0, "guard": 0},
+    "frontier_baseline": {"model": "anthropic/claude-sonnet-4.5", "lane": 0.6389, "frontier": 0.1389, "median_advantage": 0.5, "cost_usd": 0.283725, "calls": 133, "decision": "inconclusive: non-degeneracy gate failed"},
+    "normalized_rescore": {"frontier": 0.1389, "mean_token_f1": 0.3993, "decision": "inconclusive again"},
+    "unseen_gold": {"lane": 0.5385, "local": 0.1538, "frontier": 0.2949, "advantage_local": 0.3847, "advantage_frontier": 0.2308, "decision": "no win claim; advantage bounded"},
+    "guard_violations_all_packets": 0,
+    "replay_provider_calls_all_packets": 0
+  },
+  "board_asks": [
+    "keep OPS-1325 in lab until 2026-12-25",
+    "do not promote the composition lane or reopen NCM proper under the current recipe",
+    "treat the lane as a reusable pattern, not a validated code generator",
+    "pre-register any new question before running; any new frontier run needs explicit model/cap approval and a private key"
+  ],
+  "evidence_paths": [
+    "ncm-trained/packet-util-compare/",
+    "ncm-trained/packet-util-fix/",
+    "ncm-trained/packet-util-confirm/",
+    "ncm-trained/packet-util-coarse/",
+    "ncm-trained/packet-util-ext/",
+    "ncm-trained/packet-composition/",
+    "ncm-trained/packet-fair-baseline/",
+    "ncm-trained/packet-rescore-normalized/",
+    "ncm-trained/packet-heldout-gold/",
+    "LEARNING.md",
+    "../../CascadeProjects/chaba/docs/kb/ncm-code-blocks-learnings.md"
+  ]
+}

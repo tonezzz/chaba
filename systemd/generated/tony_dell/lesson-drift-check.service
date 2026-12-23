@@ -5,4 +5,5 @@ Description=Lesson drift check — trade docs mtime vs lesson modified (job:less
 Type=oneshot
 TimeoutStartSec=90
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/lesson-drift-check.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job lesson-drift-check --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

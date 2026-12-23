@@ -1,0 +1,169 @@
+id: ops-ada-chabagold-lane
+title: Ada lane for ChabaGold group — respond to gold/vi questions
+column: done
+updated: 2026-12-19 09:51
+priority: medium
+tags:
+- comms
+- telegram
+- ada
+- gold
+spec: 'Tony ask 2026-12-15: ada persona should respond in the ChabaGold TG group (supersedes tg-channels-control-surface
+  open decision 3 — was broadcast-only).'
+note: 'Tony ask 2026-12-15: ada persona should respond in the ChabaGold TG group (supersedes tg-channels-control-surface
+  open decision 3 — was broadcast-only).
+
+
+  DESIGN (no new infra): ada-tg-relay :8911 already demuxes chats by chat_id (Tony DM + ada-ha group). The ada BOT
+  just needs membership in ChabaGold — its webhook fires for every chat it is in.
+
+
+  STEPS:
+
+  1. MANUAL (Tony): add the ada bot to the ChabaGold group; BotFather -> disable privacy mode on ada bot OR accept
+  @mention-only replies.
+
+  2. Config'
+ref: ADA-2546
+comms:
+- at: 2026-12-15 14:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 14:29
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=11s git=d30edf9392d
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-15 14:43
+  from: devin
+  text: 'SCOPE EXPANSION per Tony 2026-12-15: the ChabaGold lane is not just gold — expand ada''s coverage to the
+    WHOLE trade system including development.
+
+
+    DOMAIN SCOPE for the lane persona (ChabaGold chat_id -5509945331):
+
+    - VI quant system: vi-paper ledger (experiments vi-paper-ledger.json), verdicts (docs/reports/assessments/*.md
+    front-matter verdict: fields), sector mom12 + global overlay (OPS-2438), VI-US shadow book, scoreboard (KNB-2519
+    when it lands)
+
+    - Gold system: gold-forecast-eval ledger, gold-'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (0d0dc6e) [2026-12-15T07:44]
+    — maps to ADA-2546'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (890177d) [2026-12-15T07:33]
+    — maps to ADA-2546'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as devin (fallback conf 0.31)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:39
+  from: mn01
+  text: claimed
+- at: 2026-12-19 09:40
+  from: chaba
+  text: started devin-task-20261219-094002-tony-ask-2026-12-15-ada-person on mn01 (dispatch)
+- at: 2026-12-19 09:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): Deploy worktrees inherit live state: run 1 had already deployed config + minted
+    ; Phase C "which broker" was already answered by infra: `settrade-email-sync` + `~; The two ada-chat-card.js
+    copies (ada-ha + tony-ha) must stay byte-identical — di; tony-omen sudo needs a password; privileged ops go
+    through ansible become (sudo.; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
+    [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
+- at: 2026-12-19 09:43
+  from: devin
+  text: 'dispatch mn01: verified live state — @ChabaClawBot IS already in ChabaGold (-5509945331, getChat ok, 3
+    members = Tony + 2 bots), chat id already in TELEGRAM_ALLOWED_CHAT_IDS on idc03 telegram-bot.env, webhook healthy
+    (pending=0). Missing: TG_GROUP_MENTION_ONLY_CHATS for the lane (mention-only replies — protects against respond-to-everything
+    + refusal spam if BotFather privacy is off). Applying via env-key-set + codifying in ansible secrets-config.'
+- at: 2026-12-19 09:43
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=9s git=93a79a1ccb3
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-19 09:44
+  from: devin
+  text: 'DONE (pending Tony smoke). Lane is live on idc03: TG_GROUP_MENTION_ONLY_CHATS=-5509945331 applied via env-key-set
+    + ada-tg-relay restarted (active). Ada answers in ChabaGold only when addressed — @ChabaClawBot mention, reply-to-bot,
+    or ''chaba '' prefix — as user-tonezzzz (full tony persona/tool profile, covers the expanded trade-system scope,
+    no new infra). Unaddressed mail incl. @ChabaGoldBot report posts is gate-skipped. Codified: secrets-config.yml
+    (converge-safe), comms-digest/system-map/msg-'
+- at: 2026-12-19 09:50
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-094002-tony-ask-2026-12-15-ada-person no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 09:50
+  from: chaba
+  text: 'merge-sweep: merged fedae2d0 (dispatch/20261219-094002-tony-ask-2026-12-15-ada-person from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-094002-tony-ask-2026-12-15-ada-person.md)
+    — auto-closed'
+- at: 2026-12-19 09:50
+  from: local
+  text: 'pub milestone: card verified: ops-ada-chabagold-lane on idc03 — merged fedae2d0 (dispatch/20261219-094002-tony-ask-2026-12-15-ada-person
+    from mn01) -> origin/master — verified — auto-c — merged fedae2d0 (dispatch/20261219-094002-tony-ask-2026-12-15-ada-person
+    from mn01) -> origin/master — verified — auto-closed [evt-20c845156aa6543f]'
+- at: 2026-12-19 09:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-094002-tony-ask-2026-12-15-ada-person,
+    branch dispatch/20261219-094002-tony-ask-2026-12-15-ada-person on mn01'
+- at: 2026-12-19 09:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 09:51
+  from: chaba
+  text: pushed dispatch/20261219-094002-tony-ask-2026-12-15-ada-person to origin
+- at: 2026-12-19 09:51
+  from: chaba
+  text: dispatch/20261219-094002-tony-ask-2026-12-15-ada-person already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797645599
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-094002-tony-ask-2026-12-15-ada-person
+  sweep:
+    stale_running: 2026-12-19 09:50
+  verified: true
+claim:
+  since: 2026-12-19 09:39
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-094002-tony-ask-2026-12-15-ada-person.md

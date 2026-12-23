@@ -1,0 +1,161 @@
+# thai-asr-bench — Thai ASR quality bench on Colab T4.
+#
+# Card: colab-t4-next-jobs (OPS-2034) — fills the declared-but-empty
+# 'ASR' task_class in ssot.devnest-lanes.yml local-gpu-packs.
+#
+# Transcribes the Thai voice-bench fixtures (scripts/voice-bench/
+# fixtures/th-*.wav, 16 kHz mono, ground truth in inputs/manifest.yml
+# expected_transcript) with faster-whisper large-v3 on CUDA, scores
+# char error rate (Thai has no word spaces — CER is the standard
+# metric), and reports per-fixture + aggregate. English fixtures are
+# staged too for a same-model EN control column.
+#
+# Model is pre-staged by prep (snapshot_download into HF cache) so the
+# ~3GB pull hides under the previous job's GPU time; run: only does
+# transcription. No fine-tuning, no downloads at run time.
+name: thai-asr-bench
+needs:
+  gpu_gb: 4        # ctranslate2 large-v3 float16 ~3GB + activations
+  ram_gb: 4
+  disk_gb: 8       # model snapshot ~3GB + fixtures
+  egress_only_ok: true
+timeout_s: 2400
+artifacts:
+  - packs/thai-asr-bench/out/asr-results.json
+  - packs/thai-asr-bench/out/asr-results.md
+prep: |
+  # cuBLAS/cuDNN cu12 for ctranslate2: Colab ships CUDA 13 only and
+  # faster-whisper's CUDA backend dlopens libcublas.so.12 (run failed
+  # 'Library libcublas.so.12 is not found' 2026-12-07). --target keeps
+  # the cu12 wheels OUT of site-packages — a plain install would put
+  # libcudnn.so.9 over torch cu13's same-sonamed file.
+  pip install -q --target=$HOME/cupt12 nvidia-cublas-cu12 \
+      nvidia-cudnn-cu12 nvidia-cuda-runtime-cu12
+  pip install -q faster-whisper
+  python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-large-v3'); print('faster-whisper-large-v3 staged')"
+run: |
+  import json, os, re, time, unicodedata, wave, yaml, glob, ctypes
+  import numpy as np
+
+  # Preload the cu12 nvidia libs from ~/cupt12 (RTLD_GLOBAL) so
+  # ctranslate2's dlopen('libcublas.so.12') resolves. Load order:
+  # runtime -> blas -> dnn (dnn depends on both).
+  for pat in ('cuda_runtime', 'cublas', 'cudnn'):
+      for so in sorted(glob.glob(os.path.expanduser(
+              f'~/cupt12/nvidia/{pat}/lib/*.so.*'))):
+          try:
+              ctypes.CDLL(so, mode=ctypes.RTLD_GLOBAL)
+          except OSError:
+              pass
+
+  from faster_whisper import WhisperModel
+
+  INP = os.path.join(PACK_DIR, 'inputs')
+  OUT = os.path.join(PACK_DIR, 'out')
+  os.makedirs(OUT, exist_ok=True)
+
+  # Decode via stdlib wave + numpy — faster-whisper's av.open path needs
+  # PyAV>=13 (metadata_errors kwarg) and Colab's av drifted twice
+  # (2026-12-07). Fixtures are 16kHz mono PCM per manifest; ndarray input
+  # skips decode_audio entirely.
+  def load_wav(path):
+      with wave.open(path, 'rb') as w:
+          assert w.getsampwidth() == 2 and w.getnchannels() == 1, \
+              f'{path}: expected 16-bit mono PCM'
+          sr = w.getframerate()
+          raw = w.readframes(w.getnframes())
+      a = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+      return a, sr
+
+  manifest = yaml.safe_load(open(os.path.join(INP, 'manifest.yml')))['fixtures']
+
+  def norm(s):
+    s = unicodedata.normalize('NFKC', s or '').lower()
+    return re.sub(r'[^\w\u0e00-\u0e7f]+', '', s, flags=re.UNICODE)
+
+  def cer(ref, hyp):
+    r, h = norm(ref), norm(hyp)
+    if not r:
+        return 0.0 if not h else 1.0
+    prev = list(range(len(h) + 1))
+    for i, rc in enumerate(r, 1):
+        cur = [i]
+        for j, hc in enumerate(h, 1):
+            cur.append(min(prev[j] + 1, cur[-1] + 1,
+                           prev[j-1] + (rc != hc)))
+        prev = cur
+    return prev[-1] / len(r)
+
+  # CUDA first (T4); ctranslate2 can still fail on missing sonames —
+  # fall back to CPU int8 rather than losing the whole bench. `dev`
+  # is recorded in the summary so results stay honest about backend.
+  try:
+      model = WhisperModel('large-v3', device='cuda',
+                           compute_type='float16')
+      dev = 'cuda/T4'
+  except Exception as e:
+      print(f'cuda init failed ({type(e).__name__}: {e}) — '
+            'cpu int8 fallback', flush=True)
+      model = WhisperModel('large-v3', device='cpu',
+                           compute_type='int8')
+      dev = 'cpu/int8'
+
+  results = []
+  for fx in manifest:
+      fid = fx['id']
+      wav = os.path.join(INP, fid + '.wav')
+      if not os.path.exists(wav):
+          continue
+      audio, sr = load_wav(wav)
+      if sr != 16000:
+          results.append({'id': fid, 'lang': fx.get('lang'),
+                          'category': fx.get('category'),
+                          'ref': fx.get('expected_transcript', ''),
+                          'hyp': '', 'cer': None, 'exact': False,
+                          'note': f'skip: sr={sr} != 16000'})
+          print(f'{fid}: skip sr={sr}', flush=True)
+          continue
+      segs, info = model.transcribe(audio, language=fx.get('lang', 'th'),
+                                    beam_size=5, vad_filter=True)
+      hyp = ' '.join(s.text for s in segs).strip()
+      ref = fx.get('expected_transcript', '')
+      results.append({'id': fid, 'lang': fx.get('lang'),
+                      'category': fx.get('category'),
+                      'ref': ref, 'hyp': hyp,
+                      'cer': round(cer(ref, hyp), 4),
+                      'exact': norm(ref) == norm(hyp)})
+      print(f"{fid}: cer={results[-1]['cer']:.3f} "
+            f"hyp={hyp[:60]!r}", flush=True)
+
+  def agg(rows):
+      scored = [r for r in rows if r.get('cer') is not None]
+      if not scored:
+          return {'n': len(rows), 'scored': 0}
+      return {'n': len(rows), 'scored': len(scored),
+              'mean_cer': round(sum(r['cer'] for r in scored) / len(scored), 4),
+              'exact_rate': round(sum(r['exact'] for r in scored) / len(scored), 4)}
+
+  th = [r for r in results if r['lang'] == 'th']
+  en = [r for r in results if r['lang'] == 'en']
+  summary = {'model': 'faster-whisper-large-v3', 'device': dev,
+             'ts': time.time(),
+             'thai': agg(th), 'english_control': agg(en),
+             'fixtures': results}
+
+  with open(os.path.join(OUT, 'asr-results.json'), 'w') as f:
+      json.dump(summary, f, indent=2, ensure_ascii=False)
+
+  md = [f'# thai-asr-bench — faster-whisper large-v3 ({dev})', '',
+        f"- Thai: n={summary['thai'].get('n',0)} "
+        f"mean_cer={summary['thai'].get('mean_cer')} "
+        f"exact={summary['thai'].get('exact_rate')}",
+        f"- EN control: {summary['english_control']}", '',
+        '| fixture | lang | cer | exact | hyp |', '|---|---|---|---|---|']
+  for r in results:
+      md.append(f"| {r['id']} | {r['lang']} | {r['cer']} | "
+                f"{r['exact']} | {r['hyp'][:60]} |")
+  with open(os.path.join(OUT, 'asr-results.md'), 'w') as f:
+      f.write('\n'.join(md) + '\n')
+
+  print('ASR-BENCH', json.dumps({'thai': summary['thai'],
+                                 'en': summary['english_control']}), flush=True)

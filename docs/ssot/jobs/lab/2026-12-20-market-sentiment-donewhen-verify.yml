@@ -1,0 +1,65 @@
+title: 'Lab: market-sentiment MDDB history — done-when verification state + unblock path'
+subtitle: two-consecutive-day MDDB retrieval is time- and infra-gated; this doc is the verify checklist
+icon: flask
+
+decision:
+  summary: >
+    Third dispatch on card
+    mddb-market-sentiment-doc-is-rolling-1-d-c5888d (spec-gap chain:
+    20261220-030428 publish path -> 20261220-032555 consumers ->
+    20261220-034321 this verification pass). All code is merged and
+    deployed; the literal done-when — "after two consecutive daily
+    runs, both days retrievable from MDDB without local files" — is
+    gated on (a) mddb-cms :11027 recovering and (b) two real
+    gold-thb-usd-lab runs (~27h minimum).
+  deployed_state: >
+    tony-dell exec checkout ~/CascadeProjects/chaba carries both
+    commits (2d1e76ecfb4 publish_sentiment_history, 33d1e1676d1
+    consumers); news_sentiment.py verified byte-identical to the
+    dispatch worktree. gold-thb-usd-lab.timer next fires
+    2026-12-20 06:33 +07 — first scheduled run with history publish.
+    news_sentiment.py was also run manually at ~03:57 +07: all three
+    assets scored (xau +0.100 n=30, thb -0.167 n=30, set -0.033 n=30,
+    lexicon), local CSVs/jsonl for 2026-12-20 written, publish failed
+    non-fatally on the wedged :11027 exactly as designed — deployed
+    wiring proven up to the MDDB boundary. Same-day rerun at 06:33
+    rewrites the same date key, so nothing is lost.
+  blocker: >
+    mddb-cms :11027 (idc03, 100.102.134.91) wedged since ~01:43 +07.
+    cms-wedge-watchdog exhausted its 6/day auto-restart budget at
+    02:11 and probes were still failing at 02:57 (32 consecutive,
+    embed queue depth 135/4000 and growing — upstream ollama pool
+    504s per the 2026-12-14 root-cause note on card
+    mddb-cms-wedge-alert). Card says manual intervention needed:
+    ssh idc03 'systemctl --user restart mddb-cms.service' after
+    checking journalctl --user -u mddb-cms.service. Until it
+    recovers, every publish attempt times out (best-effort, never
+    fails the lab chain) and no history docs can land.
+  verify_when_unblocked: >
+    1. curl -m10 http://100.102.134.91:11027/health -> 200.
+    2. After each gold-thb-usd-lab run (06:33 +07 daily), confirm the
+       day's doc landed:
+         curl -s -X POST http://100.102.134.91:11027/v1/search \
+           -H 'Content-Type: application/json' \
+           -d '{"collection":"ada-cms-automation","query":"",
+                "filter":{"history_date":{"exists":true}},"limit":500}'
+       Expect keys market-sentiment-YYYY-MM-DD with meta
+       kind=sentiment-history, series=market-sentiment.
+    3. Done-when met when TWO consecutive dates are returned with no
+       local files involved. Earliest possible: 2026-12-21 if :11027
+       is healthy for both the 12-20 and 12-21 runs; slips a day for
+       every day the wedge (or a failed run) eats.
+    4. Consumer spot-check once >=2 docs exist:
+       scripts/ada/market-news-update.py --dry-run shows the
+       'News-sentiment trend' sparkline line inside <!-- market:news
+       -->; sentiment_overlay_eval.py --sentiment-source mddb on
+       tony-dell .venv rebuilds the live construct (self-gates at
+       ~200 scored days — insufficient coverage is the honest
+       expected output for months).
+  caveats: >
+    A missed day is a permanent gap — publish keys on run date, so a
+    wedged day cannot be backfilled later (rerunning writes TODAY's
+    key, not the missed date). Do not fabricate history docs with
+    faked dates; the store is the permanent record. If :11027 is
+    still down at 06:33, today's run just warns on stderr and the
+    two-day clock restarts from the first healthy day.

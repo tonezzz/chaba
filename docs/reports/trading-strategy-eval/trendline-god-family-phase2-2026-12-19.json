@@ -1,0 +1,1178 @@
+{
+ "schema_version": "trading-strategy-family-rollup/v1",
+ "generated_at": "2026-12-19 13:48:23.359488+00:00",
+ "card": "trading-trendline-phase2-t3-sensitivities",
+ "program": "trading-strategy-evaluation-program",
+ "phase": 2,
+ "freeze_record": "docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md",
+ "phase1_report": "docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md",
+ "scorer": "experiments/trading-strategy-eval/trendline_eval.py (+pivot_trendline_position) / trendline_eval_phase2.py",
+ "data": {
+  "path": "/home/tony/CascadeProjects/chaba-data/gold-thb-usd-causality/data",
+  "end": "2026-12-18",
+  "scored_window_cap": "2026-12-18",
+  "holdout": "2026-12-19 -> 2027-06-30 (untouched)"
+ },
+ "gate": {
+  "candidate": "trend-pivot-trendline (T3)",
+  "assessment": "MET 2026-12-19",
+  "rationale": "Card spec gate test: (a) phase-1 T1 trend-donchian verdict INCUBATE-FORWARD = not falsified (mechanism verifiably engages \u2014 systematic ~40-60% maxDD reduction, MAI legs +8-51% in bear regime; no demonstrated excess on tradeable expressions); (b) OPS-2708 donchian-overlay on the SAME frozen T1 machinery produced 4 incubate-forward risk-overlay cells (idx-set100-gated sector-mom12 expressions \u2014 real maxDD -14..-17pp, Sharpe +0.05..0.07). Both legs met -> T3 canonical unblocked for scoring. Recorded here per card spec before any T3 number was computed.",
+  "evidence": [
+   "docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md",
+   "docs/reports/trading-strategy-eval/donchian-overlay-2026-12-19.md"
+  ]
+ },
+ "scope": {
+  "t3_canonical_cells": 3,
+  "sensitivity_cells": 32,
+  "sensitivities": {
+   "decile-cohort": "top-decile funnel cohort on basket legs \u2014 T1 6 + T2 2 = 8 (index legs unaffected by funnel; not re-scored)",
+   "pre2016-index-window": "full index history on index legs \u2014 T1 18 + T2 6 = 24 (basket legs not declared for this window; not scored)"
+  },
+  "total_scored": 35,
+  "sensitivity_decision": "RUN \u2014 Tony directive 'all candidates'; the phase-0 freeze declares both sensitivities for T1 AND T2 without conditioning on verdict and does not forbid running them post-reject, so the full declared set (+32) executed. T3 retest entry NOT scored \u2014 declared variant, not canonical; card scope is canonical only."
+ },
+ "trials": {
+  "cumulative_scored_variants_before": 1159,
+  "scored_this_run": 35,
+  "cumulative_scored_variants_after": 1194,
+  "per_cell_ordinals": "1160-1194 in scorecard emission order (registry counter_rule)",
+  "pending_pre_registrations": "reconciled \u2014 trendline-god-family sensitivities (+32) and T3 canonical (+3) all consumed; no pending pre-registrations remain for this family"
+ },
+ "contract": {
+  "source": "wave-2 seven-point tournament contract (wave2_tournament.py) applied per candidate",
+  "items": [
+   "rules_frozen_before_scoring",
+   "cost_model",
+   "point_in_time",
+   "oracle_replay",
+   "oos_separation",
+   "multiple_testing",
+   "forward_paper_plan"
+  ],
+  "notes": [
+   "0.15%/side per |dw|; basket legs add monthly cohort turnover",
+   "NW-t lag 5 on daily active return; split-half sign at 2021-01-01",
+   "DSR vs trials.cumulative at each cell's own ordinal",
+   "scored window hard-capped 2026-12-18; holdout 2026-12-19->2027-06-30 untouched",
+   "index legs price-return (no TR index); MAI signal-quality only (no tradable proxy)"
+  ]
+ },
+ "candidates": {
+  "trend-pivot-trendline": {
+   "role": "T3 \u2014 pivot-trendline break (phase-2, gate met)",
+   "verdict": "incubate-forward",
+   "verdict_strength": "weak",
+   "recommendation": "keep status=candidate; forward holdout accrues by retrospective re-score; no paper-ledger job justified",
+   "evidence": "3 canonical cells: idx-set50 +11.45%/SR0.15/DD-37.0%/NWt-0.47; idx-set100 +12.72%/0.16/-34.2%/-0.34; idx-mai +101.83%/0.73/-18.5%/+3.25 (untradable). Tradeable legs positive but below B&H with negative daily-active NW-t \u2014 same signature class as T1, weaker magnitude. MAI leg is the strongest MAI signal in the family (NWt +3.25 > T1's +2.18) but MAI has no tradable proxy.",
+   "rationale": "Not falsified (positive net on all 3 legs, systematic DD reduction vs bench) but no demonstrated excess on tradeable expressions (NWt<0, DSR<=0.003). Incubation cost ~zero; consistent with T1 treatment."
+  },
+  "trend-donchian": {
+   "role": "T1 \u2014 Donchian breakout",
+   "verdict": "incubate-forward (unchanged)",
+   "verdict_strength": "weak",
+   "recommendation": "keep status=candidate; sensitivities resolved \u2014 verdict unchanged",
+   "evidence": "decile cohort: no basket cell near a bar (best n120-low20 +24.45%/NWt-0.10/DSR0.009 vs quintile +23.01%/0.31); pre-2016 index: all set50/set100 NWt negative (-1.89..-0.29), DSR<=0.15; idx-mai all 6 cells strongly positive and TWO clear DSR>=0.95 (n55-atr-trail-3 0.9522, n120-atr-trail-3 0.9689) \u2014 untradable signal-quality evidence only.",
+   "rationale": "Sensitivities confirm rather than overturn phase-1: mechanism engages over 20-25y on MAI; no timing excess vs B&H on tradeable indexes."
+  },
+  "trend-donchian-index": {
+   "role": "T4 \u2014 index-only alias of T1",
+   "verdict": "incubate-forward (inherits T1, unchanged)",
+   "evidence": "shares T1 index cells; pre-2016 sensitivity strengthens the same signal-quality read; still no independent paper path"
+  },
+  "trend-regression-channel": {
+   "role": "T2 \u2014 OLS regression channel",
+   "verdict": "reject (unchanged)",
+   "recommendation": "status stays reject; sensitivities do not rescue",
+   "evidence": "decile basket: L20 -30.48% (still falsified); L60 +42.03%/SR0.39/NWt+0.17/DSR0.023 \u2014 the only non-falsified T2 cell anywhere, but a single post-hoc sensitivity cell far below every bar (NWt~0, DSR 0.02); pre-2016 index legs: set50/set100 NWt -2.11..-0.59 mostly negative, set100 L60 -33.7%; idx-mai L20 +355.8%/DSR0.457 untradable.",
+   "rationale": "Canonical falsification stands; the decile-L60 print is recorded honestly as the least-bad T2 expression but is noise-level evidence (1 of 8 sensitivity cells, NWt 0.17) \u2014 not a resurrection."
+  }
+ },
+ "cells": [
+  {
+   "id": "trend-pivot-trendline/idx-set50/canonical",
+   "family": "trend-pivot-trendline",
+   "sensitivity": "canonical",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 11.45,
+   "cagr_pct": 0.99,
+   "sharpe": 0.15,
+   "maxdd_pct": -36.95,
+   "exposure_pct": 47.92,
+   "bench_total_ret_pct": 23.44,
+   "bench_sharpe": 0.2,
+   "bench_maxdd_pct": -43.62,
+   "excess_total_vs_bench_pct": -11.99,
+   "nw_t_active_lag5": -0.47,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 16.07,
+    "h2_ret_pct": -3.98,
+    "same_sign": false
+   },
+   "n_signal_entries": 75,
+   "dsr": 0.0025,
+   "dsr_n_trials": 1160,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-pivot-trendline_idx-set50_canonical.csv"
+  },
+  {
+   "id": "trend-pivot-trendline/idx-set100/canonical",
+   "family": "trend-pivot-trendline",
+   "sensitivity": "canonical",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 12.72,
+   "cagr_pct": 1.1,
+   "sharpe": 0.16,
+   "maxdd_pct": -34.22,
+   "exposure_pct": 45.87,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -5.93,
+   "nw_t_active_lag5": -0.34,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 19.81,
+    "h2_ret_pct": -5.92,
+    "same_sign": false
+   },
+   "n_signal_entries": 72,
+   "dsr": 0.0028,
+   "dsr_n_trials": 1161,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-pivot-trendline_idx-set100_canonical.csv"
+  },
+  {
+   "id": "trend-pivot-trendline/idx-mai/canonical",
+   "family": "trend-pivot-trendline",
+   "sensitivity": "canonical",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 101.83,
+   "cagr_pct": 6.62,
+   "sharpe": 0.73,
+   "maxdd_pct": -18.46,
+   "exposure_pct": 39.35,
+   "bench_total_ret_pct": -60.08,
+   "bench_sharpe": -0.45,
+   "bench_maxdd_pct": -70.34,
+   "excess_total_vs_bench_pct": 161.92,
+   "nw_t_active_lag5": 3.25,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 34.01,
+    "h2_ret_pct": 50.02,
+    "same_sign": true
+   },
+   "n_signal_entries": 63,
+   "dsr": 0.1827,
+   "dsr_n_trials": 1162,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-pivot-trendline_idx-mai_canonical.csv"
+  },
+  {
+   "id": "trend-donchian/basket-ew/n55-donchian-low-10@decile-cohort",
+   "family": "trend-donchian",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": -22.9,
+   "cagr_pct": -2.35,
+   "sharpe": -0.26,
+   "maxdd_pct": -40.32,
+   "exposure_pct": 27.72,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -41.55,
+   "nw_t_active_lag5": -1.05,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -20.65,
+    "h2_ret_pct": -2.83,
+    "same_sign": true
+   },
+   "n_signal_entries": 40,
+   "dsr": 0.0,
+   "dsr_n_trials": 1163,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_basket-ew_n55-donchian-low-10@decile-cohort.csv"
+  },
+  {
+   "id": "trend-donchian/basket-ew/n55-donchian-low-20@decile-cohort",
+   "family": "trend-donchian",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 8.72,
+   "cagr_pct": 0.77,
+   "sharpe": 0.13,
+   "maxdd_pct": -32.52,
+   "exposure_pct": 37.9,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -9.93,
+   "nw_t_active_lag5": -0.33,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -16.52,
+    "h2_ret_pct": 27.52,
+    "same_sign": false
+   },
+   "n_signal_entries": 27,
+   "dsr": 0.0021,
+   "dsr_n_trials": 1164,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_basket-ew_n55-donchian-low-20@decile-cohort.csv"
+  },
+  {
+   "id": "trend-donchian/basket-ew/n55-atr-trail-3@decile-cohort",
+   "family": "trend-donchian",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": -17.46,
+   "cagr_pct": -1.74,
+   "sharpe": -0.2,
+   "maxdd_pct": -37.53,
+   "exposure_pct": 23.4,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -36.12,
+   "nw_t_active_lag5": -0.91,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -16.98,
+    "h2_ret_pct": -0.58,
+    "same_sign": true
+   },
+   "n_signal_entries": 46,
+   "dsr": 0.0,
+   "dsr_n_trials": 1165,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_basket-ew_n55-atr-trail-3@decile-cohort.csv"
+  },
+  {
+   "id": "trend-donchian/basket-ew/n120-donchian-low-10@decile-cohort",
+   "family": "trend-donchian",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": -1.44,
+   "cagr_pct": -0.13,
+   "sharpe": 0.02,
+   "maxdd_pct": -28.07,
+   "exposure_pct": 23.1,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -20.09,
+   "nw_t_active_lag5": -0.57,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -4.46,
+    "h2_ret_pct": 3.16,
+    "same_sign": false
+   },
+   "n_signal_entries": 30,
+   "dsr": 0.0006,
+   "dsr_n_trials": 1166,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_basket-ew_n120-donchian-low-10@decile-cohort.csv"
+  },
+  {
+   "id": "trend-donchian/basket-ew/n120-donchian-low-20@decile-cohort",
+   "family": "trend-donchian",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 24.45,
+   "cagr_pct": 2.02,
+   "sharpe": 0.27,
+   "maxdd_pct": -22.92,
+   "exposure_pct": 30.95,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": 5.8,
+   "nw_t_active_lag5": -0.1,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -11.66,
+    "h2_ret_pct": 37.94,
+    "same_sign": false
+   },
+   "n_signal_entries": 20,
+   "dsr": 0.0089,
+   "dsr_n_trials": 1167,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_basket-ew_n120-donchian-low-20@decile-cohort.csv"
+  },
+  {
+   "id": "trend-donchian/basket-ew/n120-atr-trail-3@decile-cohort",
+   "family": "trend-donchian",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 0.59,
+   "cagr_pct": 0.05,
+   "sharpe": 0.04,
+   "maxdd_pct": -25.48,
+   "exposure_pct": 19.38,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -18.06,
+   "nw_t_active_lag5": -0.53,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -6.78,
+    "h2_ret_pct": 7.91,
+    "same_sign": false
+   },
+   "n_signal_entries": 35,
+   "dsr": 0.0008,
+   "dsr_n_trials": 1168,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_basket-ew_n120-atr-trail-3@decile-cohort.csv"
+  },
+  {
+   "id": "trend-regression-channel/basket-ew/L20@decile-cohort",
+   "family": "trend-regression-channel",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": -30.48,
+   "cagr_pct": -3.26,
+   "sharpe": -0.34,
+   "maxdd_pct": -49.24,
+   "exposure_pct": 32.08,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": -49.13,
+   "nw_t_active_lag5": -1.24,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -25.48,
+    "h2_ret_pct": -8.53,
+    "same_sign": true
+   },
+   "n_signal_entries": 81,
+   "dsr": 0.0,
+   "dsr_n_trials": 1169,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_basket-ew_L20@decile-cohort.csv"
+  },
+  {
+   "id": "trend-regression-channel/basket-ew/L60@decile-cohort",
+   "family": "trend-regression-channel",
+   "sensitivity": "decile-cohort",
+   "window": [
+    "2016-01-04",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 42.03,
+   "cagr_pct": 3.26,
+   "sharpe": 0.39,
+   "maxdd_pct": -19.49,
+   "exposure_pct": 35.05,
+   "bench_total_ret_pct": 18.65,
+   "bench_sharpe": 0.18,
+   "bench_maxdd_pct": -45.02,
+   "excess_total_vs_bench_pct": 23.38,
+   "nw_t_active_lag5": 0.17,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 13.06,
+    "h2_ret_pct": 23.0,
+    "same_sign": true
+   },
+   "n_signal_entries": 29,
+   "dsr": 0.0233,
+   "dsr_n_trials": 1170,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_basket-ew_L60@decile-cohort.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set50/n55-donchian-low-10@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 149.47,
+   "cagr_pct": 3.69,
+   "sharpe": 0.47,
+   "maxdd_pct": -23.88,
+   "exposure_pct": 25.73,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -263.75,
+   "nw_t_active_lag5": -1.24,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 162.28,
+    "h2_ret_pct": -4.88,
+    "same_sign": false
+   },
+   "n_signal_entries": 78,
+   "dsr": 0.1517,
+   "dsr_n_trials": 1171,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set50_n55-donchian-low-10@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set50/n55-donchian-low-20@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 174.61,
+   "cagr_pct": 4.08,
+   "sharpe": 0.44,
+   "maxdd_pct": -29.53,
+   "exposure_pct": 36.16,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -238.61,
+   "nw_t_active_lag5": -1.13,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 157.34,
+    "h2_ret_pct": 5.1,
+    "same_sign": true
+   },
+   "n_signal_entries": 54,
+   "dsr": 0.1272,
+   "dsr_n_trials": 1172,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set50_n55-donchian-low-20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set50/n55-atr-trail-3@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 107.57,
+   "cagr_pct": 2.93,
+   "sharpe": 0.35,
+   "maxdd_pct": -30.41,
+   "exposure_pct": 32.26,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -305.65,
+   "nw_t_active_lag5": -1.44,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 113.48,
+    "h2_ret_pct": -2.77,
+    "same_sign": false
+   },
+   "n_signal_entries": 59,
+   "dsr": 0.0608,
+   "dsr_n_trials": 1173,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set50_n55-atr-trail-3@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set50/n120-donchian-low-10@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 77.83,
+   "cagr_pct": 2.31,
+   "sharpe": 0.35,
+   "maxdd_pct": -22.39,
+   "exposure_pct": 18.34,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -335.38,
+   "nw_t_active_lag5": -1.59,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 90.86,
+    "h2_ret_pct": -6.83,
+    "same_sign": false
+   },
+   "n_signal_entries": 57,
+   "dsr": 0.0539,
+   "dsr_n_trials": 1174,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set50_n120-donchian-low-10@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set50/n120-donchian-low-20@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 72.9,
+   "cagr_pct": 2.19,
+   "sharpe": 0.29,
+   "maxdd_pct": -29.5,
+   "exposure_pct": 26.97,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -340.32,
+   "nw_t_active_lag5": -1.62,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 60.03,
+    "h2_ret_pct": 6.42,
+    "same_sign": true
+   },
+   "n_signal_entries": 40,
+   "dsr": 0.031,
+   "dsr_n_trials": 1175,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set50_n120-donchian-low-20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set50/n120-atr-trail-3@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 33.64,
+   "cagr_pct": 1.15,
+   "sharpe": 0.18,
+   "maxdd_pct": -30.47,
+   "exposure_pct": 23.27,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -379.58,
+   "nw_t_active_lag5": -1.89,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 42.34,
+    "h2_ret_pct": -6.11,
+    "same_sign": false
+   },
+   "n_signal_entries": 45,
+   "dsr": 0.009,
+   "dsr_n_trials": 1176,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set50_n120-atr-trail-3@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-regression-channel/idx-set50/L20@pre2016-index-window",
+   "family": "trend-regression-channel",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 65.48,
+   "cagr_pct": 2.01,
+   "sharpe": 0.25,
+   "maxdd_pct": -50.95,
+   "exposure_pct": 32.37,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -347.74,
+   "nw_t_active_lag5": -1.71,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 117.4,
+    "h2_ret_pct": -23.89,
+    "same_sign": false
+   },
+   "n_signal_entries": 174,
+   "dsr": 0.0173,
+   "dsr_n_trials": 1177,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_idx-set50_L20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-regression-channel/idx-set50/L60@pre2016-index-window",
+   "family": "trend-regression-channel",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2001-09-14",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 9.81,
+   "cagr_pct": 0.37,
+   "sharpe": 0.09,
+   "maxdd_pct": -50.72,
+   "exposure_pct": 28.57,
+   "bench_total_ret_pct": 413.22,
+   "bench_sharpe": 0.44,
+   "bench_maxdd_pct": -61.68,
+   "excess_total_vs_bench_pct": -403.41,
+   "nw_t_active_lag5": -2.11,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 30.71,
+    "h2_ret_pct": -17.25,
+    "same_sign": false
+   },
+   "n_signal_entries": 70,
+   "dsr": 0.0023,
+   "dsr_n_trials": 1178,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_idx-set50_L60@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set100/n55-donchian-low-10@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 69.3,
+   "cagr_pct": 2.52,
+   "sharpe": 0.36,
+   "maxdd_pct": -23.61,
+   "exposure_pct": 24.81,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -25.2,
+   "nw_t_active_lag5": -0.59,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 82.78,
+    "h2_ret_pct": -7.38,
+    "same_sign": false
+   },
+   "n_signal_entries": 68,
+   "dsr": 0.048,
+   "dsr_n_trials": 1179,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set100_n55-donchian-low-10@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set100/n55-donchian-low-20@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 93.8,
+   "cagr_pct": 3.17,
+   "sharpe": 0.37,
+   "maxdd_pct": -20.59,
+   "exposure_pct": 35.61,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -0.7,
+   "nw_t_active_lag5": -0.39,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 62.99,
+    "h2_ret_pct": 17.1,
+    "same_sign": true
+   },
+   "n_signal_entries": 44,
+   "dsr": 0.0586,
+   "dsr_n_trials": 1180,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set100_n55-donchian-low-20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set100/n55-atr-trail-3@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 50.42,
+   "cagr_pct": 1.95,
+   "sharpe": 0.26,
+   "maxdd_pct": -28.8,
+   "exposure_pct": 31.74,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -44.09,
+   "nw_t_active_lag5": -0.71,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 56.22,
+    "h2_ret_pct": -3.72,
+    "same_sign": false
+   },
+   "n_signal_entries": 49,
+   "dsr": 0.0208,
+   "dsr_n_trials": 1181,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set100_n55-atr-trail-3@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set100/n120-donchian-low-10@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 22.29,
+   "cagr_pct": 0.95,
+   "sharpe": 0.17,
+   "maxdd_pct": -25.77,
+   "exposure_pct": 18.17,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -72.21,
+   "nw_t_active_lag5": -0.97,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 35.9,
+    "h2_ret_pct": -10.02,
+    "same_sign": false
+   },
+   "n_signal_entries": 52,
+   "dsr": 0.0063,
+   "dsr_n_trials": 1182,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set100_n120-donchian-low-10@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set100/n120-donchian-low-20@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 37.33,
+   "cagr_pct": 1.51,
+   "sharpe": 0.21,
+   "maxdd_pct": -21.36,
+   "exposure_pct": 27.31,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -57.17,
+   "nw_t_active_lag5": -0.81,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 19.35,
+    "h2_ret_pct": 13.32,
+    "same_sign": true
+   },
+   "n_signal_entries": 34,
+   "dsr": 0.0119,
+   "dsr_n_trials": 1183,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set100_n120-donchian-low-20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-set100/n120-atr-trail-3@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 4.71,
+   "cagr_pct": 0.22,
+   "sharpe": 0.07,
+   "maxdd_pct": -30.18,
+   "exposure_pct": 23.75,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -89.79,
+   "nw_t_active_lag5": -1.13,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 13.47,
+    "h2_ret_pct": -7.72,
+    "same_sign": false
+   },
+   "n_signal_entries": 39,
+   "dsr": 0.0016,
+   "dsr_n_trials": 1184,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-set100_n120-atr-trail-3@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-regression-channel/idx-set100/L20@pre2016-index-window",
+   "family": "trend-regression-channel",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 14.37,
+   "cagr_pct": 0.64,
+   "sharpe": 0.12,
+   "maxdd_pct": -49.8,
+   "exposure_pct": 30.79,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -80.13,
+   "nw_t_active_lag5": -1.04,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 41.37,
+    "h2_ret_pct": -19.1,
+    "same_sign": false
+   },
+   "n_signal_entries": 149,
+   "dsr": 0.003,
+   "dsr_n_trials": 1185,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_idx-set100_L20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-regression-channel/idx-set100/L60@pre2016-index-window",
+   "family": "trend-regression-channel",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2005-10-12",
+    "2026-12-18"
+   ],
+   "total_ret_pct": -33.7,
+   "cagr_pct": -1.92,
+   "sharpe": -0.19,
+   "maxdd_pct": -41.01,
+   "exposure_pct": 26.67,
+   "bench_total_ret_pct": 94.5,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -61.78,
+   "excess_total_vs_bench_pct": -128.2,
+   "nw_t_active_lag5": -1.67,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": -22.22,
+    "h2_ret_pct": -16.06,
+    "same_sign": true
+   },
+   "n_signal_entries": 61,
+   "dsr": 0.0,
+   "dsr_n_trials": 1186,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_idx-set100_L60@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-mai/n55-donchian-low-10@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 794.35,
+   "cagr_pct": 9.44,
+   "sharpe": 0.95,
+   "maxdd_pct": -24.26,
+   "exposure_pct": 25.91,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 687.24,
+   "nw_t_active_lag5": 1.25,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 707.76,
+    "h2_ret_pct": 10.28,
+    "same_sign": true
+   },
+   "n_signal_entries": 72,
+   "dsr": 0.9005,
+   "dsr_n_trials": 1187,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-mai_n55-donchian-low-10@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-mai/n55-donchian-low-20@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 891.85,
+   "cagr_pct": 9.91,
+   "sharpe": 0.9,
+   "maxdd_pct": -31.95,
+   "exposure_pct": 33.15,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 784.74,
+   "nw_t_active_lag5": 1.46,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 735.11,
+    "h2_ret_pct": 18.3,
+    "same_sign": true
+   },
+   "n_signal_entries": 48,
+   "dsr": 0.8516,
+   "dsr_n_trials": 1188,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-mai_n55-donchian-low-20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-mai/n55-atr-trail-3@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 1165.47,
+   "cagr_pct": 11.01,
+   "sharpe": 1.03,
+   "maxdd_pct": -27.53,
+   "exposure_pct": 32.35,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 1058.37,
+   "nw_t_active_lag5": 1.7,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 981.67,
+    "h2_ret_pct": 16.53,
+    "same_sign": true
+   },
+   "n_signal_entries": 49,
+   "dsr": 0.9522,
+   "dsr_n_trials": 1189,
+   "dsr_clears_5pct": true,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-mai_n55-atr-trail-3@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-mai/n120-donchian-low-10@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 598.36,
+   "cagr_pct": 8.33,
+   "sharpe": 0.94,
+   "maxdd_pct": -16.49,
+   "exposure_pct": 18.28,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 491.26,
+   "nw_t_active_lag5": 0.92,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 447.04,
+    "h2_ret_pct": 27.16,
+    "same_sign": true
+   },
+   "n_signal_entries": 49,
+   "dsr": 0.8906,
+   "dsr_n_trials": 1190,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-mai_n120-donchian-low-10@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-mai/n120-donchian-low-20@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 829.56,
+   "cagr_pct": 9.61,
+   "sharpe": 0.97,
+   "maxdd_pct": -18.47,
+   "exposure_pct": 23.03,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 722.45,
+   "nw_t_active_lag5": 1.28,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 574.12,
+    "h2_ret_pct": 37.35,
+    "same_sign": true
+   },
+   "n_signal_entries": 30,
+   "dsr": 0.9157,
+   "dsr_n_trials": 1191,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-mai_n120-donchian-low-20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-donchian/idx-mai/n120-atr-trail-3@pre2016-index-window",
+   "family": "trend-donchian",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 973.1,
+   "cagr_pct": 10.26,
+   "sharpe": 1.07,
+   "maxdd_pct": -13.98,
+   "exposure_pct": 22.31,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 866.0,
+   "nw_t_active_lag5": 1.42,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 676.74,
+    "h2_ret_pct": 37.61,
+    "same_sign": true
+   },
+   "n_signal_entries": 32,
+   "dsr": 0.9689,
+   "dsr_n_trials": 1192,
+   "dsr_clears_5pct": true,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-donchian_idx-mai_n120-atr-trail-3@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-regression-channel/idx-mai/L20@pre2016-index-window",
+   "family": "trend-regression-channel",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 355.81,
+   "cagr_pct": 6.44,
+   "sharpe": 0.66,
+   "maxdd_pct": -38.92,
+   "exposure_pct": 28.83,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 248.7,
+   "nw_t_active_lag5": 0.52,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 487.52,
+    "h2_ret_pct": -22.42,
+    "same_sign": false
+   },
+   "n_signal_entries": 157,
+   "dsr": 0.4571,
+   "dsr_n_trials": 1193,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_idx-mai_L20@pre2016-index-window.csv"
+  },
+  {
+   "id": "trend-regression-channel/idx-mai/L60@pre2016-index-window",
+   "family": "trend-regression-channel",
+   "sensitivity": "pre2016-index-window",
+   "window": [
+    "2002-09-03",
+    "2026-12-18"
+   ],
+   "total_ret_pct": 162.4,
+   "cagr_pct": 4.05,
+   "sharpe": 0.48,
+   "maxdd_pct": -33.03,
+   "exposure_pct": 22.86,
+   "bench_total_ret_pct": 107.11,
+   "bench_sharpe": 0.26,
+   "bench_maxdd_pct": -74.48,
+   "excess_total_vs_bench_pct": 55.3,
+   "nw_t_active_lag5": -0.11,
+   "split_half": {
+    "split_date": "2021-01-01",
+    "h1_ret_pct": 147.35,
+    "h2_ret_pct": 5.67,
+    "same_sign": true
+   },
+   "n_signal_entries": 63,
+   "dsr": 0.1637,
+   "dsr_n_trials": 1194,
+   "dsr_clears_5pct": false,
+   "verification": "verified",
+   "ledger": "trendline-phase2/ledger_trend-regression-channel_idx-mai_L60@pre2016-index-window.csv"
+  }
+ ]
+}

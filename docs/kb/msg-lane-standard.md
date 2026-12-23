@@ -23,7 +23,7 @@ One bot lane per persona. Every lane follows the same contract — new lanes cop
 
 | lane | bot | chat | tag | TG_WEBHOOK_LISTEN | state |
 |---|---|---|---|---|---|
-| ada | ada bot | 8960073266 (Tony DM), -5410424865 | ada | 127.0.0.1:8911 | live |
+| ada | ada bot | 8960073266 (Tony DM), -5410424865, -5509945331 (ChabaGold — mention-gated) | ada | 127.0.0.1:8911 | live |
 | kk | kk_ha_bot | -5597972933 (KK-HA) | kaewta | 127.0.0.1:8913 | live |
 | mn | KrautMNBot | 8960073266 (Tony DM), 80597829 (Michael DM), -5426710106 (mn group) | michael | 127.0.0.1:8917 | live |
 | line | — | — | — | — | blocked: Yomi token revoked (PIN re-login on Tony's phone) |

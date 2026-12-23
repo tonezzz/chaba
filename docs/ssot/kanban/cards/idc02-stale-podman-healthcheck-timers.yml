@@ -1,0 +1,48 @@
+id: idc02-stale-podman-healthcheck-timers
+title: 'idc02: two stale podman healthcheck timers fail every few seconds (pre-existing noise)'
+column: backlog
+updated: 2026-12-20 08:58
+priority: low
+tags:
+- idc02
+- hygiene
+- podman
+spec: 'Found during mddb-embed-11028-retire-execution (2026-12-20): systemd --user units 765f9d996c6932a0364503acbe74a5fec35087653e3162f47a0ea00fd954b1ac.{service,timer}
+  and f9c2bf8361bb803984f7433beaaf15c7347f6b4af61434d9e60e2b9794144db8.{service,timer} run `podman healthcheck run
+  <id>` for containers that no longer exist — journal shows failures every ~2-10s continuously (2793 hits in a 2h
+  window, predating 2026-12-19). WORK: identify which containers they belonged to (podman ps -a / container inspect
+  history), systemctl --user stop+disable the timers, delete the unit files (they are generated transient units
+  — check ~/.config/systemd/user/ and /run/user/1000/systemd/transient/), daemon-reload, verify journal goes quiet.
+  If they regenerate, find what recreates them (podman healthcheck config in a quadlet?).'
+ref: OPS-2834
+comms:
+- at: 2026-12-20 08:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-11028-retire-execution'' (doing/running shares 11028,
+    execution, retire)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-chronic-quadlet-catalog-audit-idc03'' (review/idle shares quadlet)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares healthcheck)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares longer)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-bank-inspect'' (backlog/done shares inspect)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nightly-report-ledger-refresh-timer-host-46758e'' (backlog/idle
+    shares generated, hygiene, systemd)'

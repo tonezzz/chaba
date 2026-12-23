@@ -1,0 +1,170 @@
+id: conformance-sweep-20261222
+title: 'conformance-sweep 20261222: 5 units vs SSOT (auto-queued)'
+column: done
+updated: 2026-12-22 21:58
+brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
+  record verdicts via conformance-frontier.py, card drift.
+priority: medium
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- audit
+- scheduled
+spec: "SSOT-CONFORMANCE SWEEP — analyze contract (verbatim, do not paraphrase):\nYou are the conformance auditor
+  for the chaba repo. For EACH unit below:\n1. Read the unit's code/files in this worktree.\n2. Load the mapped
+  SSOT rubric file(s) listed for it (paths are\n   repo-relative under docs/ssot/).\n3. VERIFY where applicable:
+  python3 -m py_compile, shellcheck-ish read,\n   run the unit's own tests if cheap, ssot-validate for ssot.*.yml.\n4.
+  Write the verdict JSON (schema in scripts/ops/conformance-frontier.py\n   header) to docs/reports/conformance/verdicts/<slug>.json
+  AND record\n   it: python3 scripts/ops/conformance-frontier.py record <unit>\n   --verdict <conformant|drift|debt|skip>
+  --ref <verdict-file-path>\n   --actor devin [--child <new-unit-path> ...]\n5. drift/debt verdicts MUST file a
+  kanban card via\n   POST https://idc03.taila0626a.ts.net:10000/card (drift findings are real work). Reusable knowledge\n
+  \  -> POST https://idc03.taila0626a.ts.net:10000/lesson or MDDB chaba-lessons.\n6. Budget: ~15 min per unit, max
+  the units listed — quality over\n   coverage; the frontier guarantees eventual full coverage.\nUnits:\n- ansible/playbooks/chrome-remote-desktop-session-type.yml\n
+  \   paths: ansible/playbooks/chrome-remote-desktop-session-type.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/converge-fleet-services.yml\n    paths:
+  ansible/playbooks/converge-fleet-services.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/kk-external-backup.yml\n    paths:
+  ansible/playbooks/kk-external-backup.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/lane-cost-guard.yml\n    paths: ansible/playbooks/lane-cost-guard.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT\n- ansible/playbooks/lib-bench.yml\n    paths: ansible/playbooks/lib-bench.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT"
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797949857
+  runner: tony-omen
+  attempts: 1
+  task_id: 20261222-213724-ssot-conformance-sweep-analyze
+  result: 'exit=0 20261222-213724-ssot-conformance-sweep-analyze/transcript.json | devin-task-20261222-213724-ssot-conformance-sweep-analyze.service:
+    Consumed 1min 45.623s CPU time over 9min 38.158s wall clock time, 1.2G memory peak, 725.3M memory swap peak.'
+  verified: true
+ref: AUD-3076
+comms:
+- at: 2026-12-22 21:30
+  from: chaba
+  text: auto-queued by conformance-sweep job (5 pending of 2130)
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares guarantee,
+    their, worktree)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares contract,
+    max, min)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares net, reusable)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-host-software-alert'' (backlog/idle shares software)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header)'
+- at: 2026-12-22 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (backlog/idle shares reusable)'
+- at: 2026-12-22 21:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:31
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 21:31
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:31
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.20 > 0.7)'
+- at: 2026-12-22 21:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 21:33
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 3.72 > 1.6)'
+- at: 2026-12-22 21:35
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 21:37
+  from: chaba
+  text: started devin-task-20261222-213724-ssot-conformance-sweep-analyze on tony-omen (dispatch executor=devin)
+- at: 2026-12-22 21:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-sweep-20261216] primer injected 8 lesson(s): The nightly conformanc;
+    [fleet-heartbeat-coverage-gap] primer injected 8 lesson(s): ssot.jobs.yml exec c; [lab-report-delivery-digest]
+    primer injected 8 lesson(s): conformance-frontier.p; The nightly conformance-sweep card was generated before
+    its engine (conformance-; `ssot-host-spec-tony-macbook` eval case fails on missing answer tokens even thou;
+    conformance-frontier.py `record --verdict-file <path>` treats'
+- at: 2026-12-22 21:43
+  from: devin
+  text: 'audit done: 5 ansible playbooks read vs change-procedure/host-roles/host-software SSOT. converge-fleet-services=drift
+    (missing fleet-converge.sh.j2 template + mcp_health vars dropped in group_vars move), lib-bench=debt (ungated
+    staging writes), other 3 conformant. writing verdicts + filing cards.'
+- at: 2026-12-22 21:46
+  from: devin
+  text: 'DONE — 5/5 units audited + recorded. Verdicts: chrome-remote-desktop-session-type=conformant, converge-fleet-services=DRIFT
+    (missing fleet-converge.sh.j2 never committed + mcp_health vars dropped in group_vars all.yml->all/main.yml
+    move; card OPS-3078), kk-external-backup=conformant, lane-cost-guard=conformant, lib-bench=DEBT (staging tasks
+    ungated — default run not read-only; card BEN-3079). Verdict JSONs committed under docs/reports/conformance/verdicts/,
+    frontier cv| comms posted, outcome doc'
+- at: 2026-12-22 21:52
+  from: tony-omen
+  text: 'finished (ok): exit=0 20261222-213724-ssot-conformance-sweep-analyze/transcript.json | devin-task-20261222-213724-ssot-conformance-swee'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 21:52
+  from: chaba
+  text: pushed dispatch/20261222-213724-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: auto-merged b65ddb9f (dispatch/20261222-213724-ssot-conformance-sweep-analyze) → origin/master
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-213724-ssot-conformance-sweep-analyze,
+    branch dispatch/20261222-213724-ssot-conformance-sweep-analyze'
+- at: 2026-12-22 21:58
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-22 21:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 21:57
+  note: verified — evidence checks green, closing itself

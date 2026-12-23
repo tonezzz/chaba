@@ -1,0 +1,122 @@
+---
+# audit-vault-slots.yml - READ-ONLY reconciliation of the Ansible secret
+# transport layer: host_vars vault entries vs declared secrets_slots.
+#
+# Per host (ansible/inventory/host_vars/<host>/):
+#   vault.yml          secrets_vault slot NAMES (decrypted locally, no_log;
+#                      only key names are kept)
+#   vars.yml           secrets_slots names
+#   secrets-config.yml secrets_config names
+#
+# Findings (names only, never values):
+#   vault-slot-undeclared   secrets_vault entry with no secrets_slots name
+#   slot-without-source     secrets_slots name with neither vault nor config
+#   config-slot-undeclared  secrets_config entry with no secrets_slots name
+#
+# Usage (from the chaba controller root, ANSIBLE_CONFIG set or from ansible/):
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-vault-slots.yml
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-vault-slots.yml -e vault_slots_fail_on_drift=true
+
+- name: Vault vs slots reconciliation (read-only, names only)
+  hosts: localhost
+  gather_facts: false
+  become: false
+
+  vars:
+    host_vars_dir: "{{ playbook_dir }}/../inventory/host_vars"
+    vault_password_file: "~/.config/secrets/ansible-vault-password"
+    vault_slots_fail_on_drift: false
+
+  tasks:
+    - name: Collect vault / slots / config NAMES per host (values stay hidden)
+      ansible.builtin.shell: |
+        for d in {{ host_vars_dir }}/*/; do
+          h=$(basename "$d")
+          [ -f "$d/vars.yml" ] || continue
+          v="-"
+          if [ -f "$d/vault.yml" ]; then
+            v=$(ansible-vault view --vault-password-file {{ vault_password_file }} "$d/vault.yml" 2>/dev/null \
+              | python3 -c 'import sys, yaml
+        class L(yaml.SafeLoader):
+            pass
+        L.add_constructor("!unsafe", lambda l, n: l.construct_scalar(n))
+        d = yaml.load(sys.stdin, Loader=L) or {}
+        print(",".join(sorted((d.get("secrets_vault") or {}).keys())))')
+          fi
+          s=$(python3 -c 'import sys, yaml
+        d = yaml.safe_load(open(sys.argv[1])) or {}
+        print(",".join(sorted(x.get("name", "") for x in (d.get("secrets_slots") or []))))' "$d/vars.yml" 2>/dev/null)
+          c="-"
+          if [ -f "$d/secrets-config.yml" ]; then
+            c=$(python3 -c 'import sys, yaml
+        d = yaml.safe_load(open(sys.argv[1])) or {}
+        print(",".join(sorted((d.get("secrets_config") or {}).keys())))' "$d/secrets-config.yml" 2>/dev/null)
+          fi
+          printf '%s\tVAULT\t%s\n' "$h" "${v:--}"
+          printf '%s\tSLOTS\t%s\n' "$h" "${s:--}"
+          printf '%s\tCONFIG\t%s\n' "$h" "${c:--}"
+        done
+      register: _vstate
+      changed_when: false
+      no_log: true
+      environment:
+        ANSIBLE_VAULT_PASSWORD_FILE: "{{ vault_password_file }}"
+
+    - name: Assemble findings (names only)
+      ansible.builtin.set_fact:
+        _vault_findings: "{{ _findings_doc | from_yaml }}"
+      vars:
+        _findings_doc: |
+          {% set state = {} %}
+          {% for line in (_vstate.stdout | default('')).splitlines() %}
+          {% set p = line.split('\t') %}
+          {% if p | length == 3 %}
+          {% set _ = state.setdefault(p[0], {}).update({p[1]: (p[2] | trim)}) %}
+          {% endif %}
+          {% endfor %}
+          {% for h, x in state.items() %}
+          {% set vault = (x.VAULT | default('-')).split(',') | map('trim') | reject('equalto', '-') | reject('equalto', '') | list %}
+          {% set slots = (x.SLOTS | default('-')).split(',') | map('trim') | reject('equalto', '-') | reject('equalto', '') | list %}
+          {% set cfg = (x.CONFIG | default('-')).split(',') | map('trim') | reject('equalto', '-') | reject('equalto', '') | list %}
+          {% for v in vault if v not in slots %}
+          - severity: warn
+            kind: vault-slot-undeclared
+            host: {{ h | to_json }}
+            var: {{ v | to_json }}
+            detail: "secrets_vault entry has no secrets_slots declaration"
+          {% endfor %}
+          {% for s in slots if (s not in vault) and (s not in cfg) %}
+          - severity: warn
+            kind: slot-without-source
+            host: {{ h | to_json }}
+            var: {{ s | to_json }}
+            detail: "secrets_slots entry has neither a vault nor a config source"
+          {% endfor %}
+          {% for c in cfg if c not in slots %}
+          - severity: info
+            kind: config-slot-undeclared
+            host: {{ h | to_json }}
+            var: {{ c | to_json }}
+            detail: "secrets_config entry has no secrets_slots declaration"
+          {% endfor %}
+          {% endfor %}
+      no_log: true
+
+    - name: Vault/slots summary (names only)
+      ansible.builtin.debug:
+        msg:
+          - "hosts checked: {{ (_vstate.stdout | default('')).splitlines() | map('split', '\t') | map('first') | unique | list | length }}"
+          - "warnings: {{ _vault_findings | selectattr('severity', 'equalto', 'warn') | list | length }}"
+          - "info: {{ _vault_findings | selectattr('severity', 'equalto', 'info') | list | length }}"
+
+    - name: Findings detail
+      ansible.builtin.debug:
+        msg: "{{ _vault_findings | default([]) }}"
+      when: (_vault_findings | default([])) | length > 0
+
+    - name: Fail on drift when configured
+      ansible.builtin.fail:
+        msg: "Vault/slots drift detected (see findings above)."
+      when:
+        - vault_slots_fail_on_drift | bool
+        - _vault_findings | selectattr('severity', 'equalto', 'warn') | list | length > 0

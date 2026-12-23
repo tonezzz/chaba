@@ -1,0 +1,120 @@
+# idc01 public edge — interim sslip.io domain until a real domain is chosen
+157.85.102.125.sslip.io {
+    bind 157.85.102.125
+
+    # Bot webhooks -> relays (sig/secret checked by each relay)
+    handle /webhook/tg {
+        reverse_proxy 127.0.0.1:8911
+    }
+    handle /webhook/line {
+        reverse_proxy 127.0.0.1:8912
+    }
+    handle /relay-img/* {
+        reverse_proxy 127.0.0.1:8912
+    }
+
+    # Ada PWA -> ada-ha-tony lane :8002 (ada-pi-pwa :8001 retired 2026-10-23)
+    handle {
+        reverse_proxy 127.0.0.1:8002
+    }
+
+    encode gzip
+    header -Server X-Content-Type-Options nosniff
+}
+
+# api.surf-thailand.com — public Ada API/PWA surface (CF DNS created 2026-10-03)
+app.surf-thailand.com {
+    bind 157.85.102.125
+
+    # Fleet enroll -> input-bridge (keyless installer report-back)
+    handle /enroll* {
+        reverse_proxy 127.0.0.1:3010
+    }
+    handle /install {
+        root * /data
+        file_server
+        header Content-Type "text/x-shellscript"
+    }
+    handle / {
+        redir * /install
+    }
+    handle {
+        respond "Not found" 404
+    }
+}
+
+api.surf-thailand.com {
+    bind 157.85.102.125
+
+    # Fleet enroll -> input-bridge (keyless installer report-back)
+    handle /enroll* {
+        reverse_proxy 127.0.0.1:3010
+    }
+    handle /install {
+        root * /data
+        file_server
+        header Content-Type "text/x-shellscript"
+    }
+    handle /webhook/tg {
+        reverse_proxy 127.0.0.1:8911
+    }
+    handle /webhook/line {
+        reverse_proxy 127.0.0.1:8912
+    }
+    handle /relay-img/* {
+        reverse_proxy 127.0.0.1:8912
+    }
+
+    # Public Ada redeem + voice PWA for ada-ha-tony (single-use bearer
+    # redeem tokens; key auth on every API call). Mint stays tailnet-only.
+    handle_path /apps/ha/ada-tony/* {
+        reverse_proxy 127.0.0.1:8002
+    }
+
+    handle /cms* {
+        respond "Not found" 404
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:8002
+    }
+
+    encode gzip
+    header -Server X-Content-Type-Options nosniff
+}
+
+# tailnet-only CMS endpoint for the idc02 public edge
+# (tony-ha.surf-thailand.com/cms -> here -> ada-pi-pwa)
+http://idc03.taila0626a.ts.net:8448 {
+    bind 127.0.0.1
+
+    handle /cms* {
+        reverse_proxy 127.0.0.1:8003
+    }
+    handle /api/cms* {
+        reverse_proxy 127.0.0.1:8003
+    }
+    handle {
+        respond "Not found" 404
+    }
+}
+
+# vcast display front — co-located with input-bridge (OPS-0725: page+ws
+# used to ride tony-dell web caddy; dell restarts killed display sockets).
+# Static apps tree + stripped input-bridge proxy, loopback to the relay.
+# Exposed tailnet-only via: tailscale serve --https=8447 -> :8749
+http://:8749 {
+    bind 127.0.0.1
+
+    handle_path /api/input-bridge/* {
+        reverse_proxy 127.0.0.1:3010
+    }
+
+    handle {
+        root * /srv/public
+        file_server
+    }
+
+    encode gzip
+    header -Server X-Content-Type-Options nosniff
+}

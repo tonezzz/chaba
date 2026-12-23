@@ -1,0 +1,122 @@
+id: fund-index-trend-rule-eval
+title: Eval v1 trend rules on KAsset NAVs + SET indices — does portfolio_snapshot advice have edge?
+column: done
+updated: 2026-12-19 06:03
+priority: medium
+tags:
+- trading
+- eval
+- portfolio
+spec: 'portfolio_snapshot.py (master a8bf5509f95) gives daily HOLD/AVOID advice on 4 KAsset fund NAVs + TDX + SET/SET50/MAI
+  using invented v1 rules (close vs SMA50/SMA200, 20d ret, 52w drawdown). Same invented-param class as gold sm2-t15-mh730
+  — needs evidence before the advice is trusted.
+
+
+  Task: run the eval_mtf/paper_trade pattern against each series — in-sample trend-following variants (SMA50 cross,
+  SMA200 cross, dual-ma, time-series momentum) vs buy-and-hold benchmark, net of plausible costs (fund NAV ~0-25bps,
+  SET ETF ~15-25bps). Report per-asset: does ANY rule beat B&H after costs, or is the honest answer flat?
+
+
+  Data: k-*.csv NAVs + tdex-set50 + set/set50/mai indices already in experiments/gold-thb-usd-causality/data/ (served
+  checkout on tony-dell). K-Gold fund: confirm with Tony whether held before including.
+
+
+  Done: docs/reports/ note + comment here with per-asset verdict table. Null results are fine — they downgrade the
+  morning-brief advice to ''trend-state display'' honestly.'
+note: 'Follow-on to portfolio-morning-advice-brief (review). Parent program: trading-strategy-evaluation-program.'
+ref: OPS-2417
+comms:
+- at: 2026-12-14 15:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 01:29
+  from: chaba
+  text: classified as devin (kw:experiment conf 1.00)
+- at: 2026-12-19 01:29
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 01:29
+  from: chaba
+  text: '[auto-dispatch] wave 56 (2026-12-19 01:29): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 01:29
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 01:30
+  from: chaba
+  text: started devin-task-20261219-013034-portfolio-snapshot-py-master-a on tony-omen (dispatch)
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; Dispatch worktrees lack `experiments/fdi-sector-impact/data/` — set_stocks lives; Dispatch worktrees
+    lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch worktrees need the gitignored `experiments/gold-thb-usd-causality/data/;
+    Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; Dispatch worktrees lack `experiments/gold-thb-usd-causality/d'
+- at: 2026-12-19 01:32
+  from: devin
+  text: 'claimed: data located on tony-dell, 8 series scp-d into worktree data/ (4 KAsset NAVs, TDX, SET/SET50/MAI).
+    No k-gold fund CSV exists — gold is the separate YLG ledger path, so nothing extra to include. Writing eval
+    script next.'
+- at: 2026-12-19 01:37
+  from: devin
+  text: 'DONE — eval complete. Harness: experiments/gold-thb-usd-causality/eval_portfolio_trend.py (+results.csv);
+    report docs/reports/fund-index-trend-rule-eval-2026-12-19.md; decision record docs/ssot/jobs/trading/2026-12-19-fund-index-trend-rule-eval.yml.
+
+
+    VERDICT TABLE (net @ hi cost vs B&H net, full sample; last-5y in parens):
+
+    - K-FA: B&H +103.7% | best rule +68.2% | v1 +83.9% → FLAT, all rules lose
+
+    - K-WP: B&H −0.7% | best tsmom12 +4.6% | v1 −11.4% → WEAK YES slow rules only (5.3y window, measured '
+- at: 2026-12-19 01:43
+  from: tony-omen
+  text: 'finished (ok): exit=0 hare/devin-dispatch/tasks/20261219-013034-portfolio-snapshot-py-master-a/transcript.json
+    | devin-task-20261219-01'
+- at: 2026-12-19 01:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 01:43
+  from: chaba
+  text: pushed dispatch/20261219-013034-portfolio-snapshot-py-master-a to origin
+- at: 2026-12-19 01:43
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 01:43
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 01:43
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 01:43
+  from: chaba
+  text: auto-merged edcb234a (dispatch/20261219-013034-portfolio-snapshot-py-master-a) → origin/master
+- at: 2026-12-19 01:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-013034-portfolio-snapshot-py-master-a,
+    branch dispatch/20261219-013034-portfolio-snapshot-py-master-a'
+- at: 2026-12-19 01:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (edcb234) [2026-12-18T18:44]
+    — maps to OPS-2417'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797618541
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-013034-portfolio-snapshot-py-master-a
+  result: 'exit=0 hare/devin-dispatch/tasks/20261219-013034-portfolio-snapshot-py-master-a/transcript.json | devin-task-20261219-013034-portfolio-snapshot-py-master-a.service:
+    Consumed 1min 53.206s CPU time over 7min 1.763s wall clock time, 1.2G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-19 01:29
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 01:49
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,277 @@
+---
+# disk-dig.yml — fleet disk whale-hunt (read-only diagnosis).
+#
+# Companion to disk-headroom.yml (instantaneous df + trend feed) and
+# disk-remediate.yml (gated cache fix). This playbook answers the
+# question neither covers: WHERE is the space and IS IT SAFE TO TOUCH?
+# It codifies the manual dig loop run by hand on 2026-12-06 across
+# omen/idc02/con01/tony-dell (OPS-2013 part A).
+#
+# Per probed host it collects, in ONE python probe:
+#   * mounts          — df -PTk, same SKIP_FS/SKIP_MT filters as
+#                       disk-headroom so verdicts are comparable
+#   * worst mount     — highest pct real mount
+#   * top_dirs        — du -x -d1 of the worst mount + $HOME, top N by
+#                       size, each annotated live=true when any
+#                       /proc cmdline references the path
+#   * nest_worker     — ~/.cache/nest-worker subdir breakdown when it
+#                       exists (the fleet's recurring whale; OPS-1805)
+#   * big_recent      — files >1 GiB modified in the last 14d on the
+#                       worst mount (bounded find)
+#   * du timeouts     — recorded, never fatal: a slow disk degrades the
+#                       report, it does not fail the play
+#
+# Read-only end to end: every probe task is check_mode:no + changed_when:
+# false, so `--check --diff` still produces a genuine report while file
+# writes stay skipped. Always use --limit for targeted digs; a bare run
+# probes the whole fleet (parallel, ~1-4 min/host depending on du).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/disk-dig.yml --limit idc02
+#   ansible-playbook playbooks/disk-dig.yml --limit tony-dell,tiny-omarchy
+#   ansible-playbook playbooks/disk-dig.yml --check   # probes, no writes
+#
+# Artifacts: reports/ansible-benchmark/disk-dig/<ts>/<inventory_host>.json
+#            + <ts>/summary.yml on the controller.
+#
+# Layout note: same as disk-headroom — ONE play on purpose; controller-
+# side writes are delegate_to:localhost + run_once so --limit can't
+# filter them out.
+
+- name: Fleet disk whale-hunt dig (read-only)
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    probe_ts: "{{ now(utc=True).isoformat(timespec='seconds') }}"
+    dig_top_dirs: 12
+    dig_du_timeout: 240
+    dig_find_timeout: 60
+    dig_big_file_mib: 1024
+    dig_recent_days: 14
+
+  pre_tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+    - name: Freeze the dig output dir (now() re-evaluates per task — freeze once)
+      ansible.builtin.set_fact:
+        dig_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/disk-dig/{{ now().strftime('%Y%m%d-%H%M%S') }}"
+
+  tasks:
+    - name: Whale-hunt probe (df + du + live-proc annotate; read-only)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, subprocess, time
+
+        SKIP_FS = {"tmpfs", "devtmpfs", "overlay", "squashfs", "ramfs",
+                   "efivarfs", "autofs", "binfmt_misc", "debugfs",
+                   "tracefs", "securityfs", "pstore", "bpf", "hugetlbfs",
+                   "mqueue", "devpts", "proc", "sysfs", "cgroup",
+                   "cgroup2", "nsfs", "fusectl", "configfs", "shm",
+                   "none", "selinuxfs", "fuse.gvfsd-fuse", "fuse.portal",
+                   "fuse.rclone", "fuse.sshfs"}
+        SKIP_MT = ("/snap", "/var/snap", "/run", "/dev")
+        TOP_N = {{ dig_top_dirs }}
+        DU_TIMEOUT = {{ dig_du_timeout }}
+        FIND_TIMEOUT = {{ dig_find_timeout }}
+        BIG_MIB = {{ dig_big_file_mib }}
+        RECENT_DAYS = {{ dig_recent_days }}
+
+        def run(cmd, timeout):
+            try:
+                p = subprocess.run(cmd, capture_output=True, text=True,
+                                   timeout=timeout)
+                return p.stdout
+            except Exception:
+                return ""
+
+        # ---- mounts (same filters as disk-headroom) ----
+        mounts = []
+        for l in run(["df", "-PTk"], 30).splitlines()[1:]:
+            f = l.split()
+            if len(f) < 7:
+                continue
+            fs, typ, size, used, avail, cap, mount = \
+                f[0], f[1], int(f[2]), int(f[3]), int(f[4]), f[5], f[6]
+            if typ in SKIP_FS or mount.startswith(SKIP_MT):
+                continue
+            mounts.append({"mount": mount, "fs": fs,
+                           "size_gb": round(size / 1048576, 1),
+                           "used_gb": round(used / 1048576, 1),
+                           "avail_gb": round(avail / 1048576, 1),
+                           "pct": int(cap.rstrip("%"))})
+        real = [m for m in mounts if m["pct"] > 0]
+        worst = max(real, key=lambda m: (m["pct"], -m["avail_gb"]),
+                    default=None)
+
+        # ---- process cmdlines once — live annotation for every dir ----
+        procs = run(["ps", "-eo", "args"], 30)
+
+        def annotate(path, size_gb):
+            return {"path": path, "size_gb": size_gb,
+                    "live": path in procs}
+
+        def du_top(path, timeout=DU_TIMEOUT):
+            """du -x -d1 of path -> top-N {path,size_gb} sorted desc."""
+            out = run(["du", "-x", "-d1", "-B1M", path], timeout)
+            rows = []
+            for l in out.splitlines():
+                f = l.split(None, 1)
+                if len(f) != 2 or not f[0].isdigit():
+                    continue
+                rows.append({"path": f[1], "size_gb": int(f[0]) / 1024})
+            rows.sort(key=lambda r: -r["size_gb"])
+            # drop the root entry itself, keep top N
+            return [annotate(r["path"], round(r["size_gb"], 1))
+                    for r in rows[1:TOP_N + 1]]
+
+        result = {"host": os.uname().nodename,
+                  "ts": "{{ probe_ts }}",
+                  "mounts": mounts, "worst_mount": worst,
+                  "top_dirs": [], "nest_worker": None,
+                  "big_recent": [], "du_timeouts": []}
+
+        if worst:
+            wm = worst["mount"]
+            result["top_dirs"] = du_top(wm)
+            home = os.path.expanduser("~")
+            if wm in ("/", "/home") and home.startswith(wm):
+                home_rows = du_top(home)
+                seen = {d["path"] for d in result["top_dirs"]}
+                result["top_dirs"] += [d for d in home_rows
+                                       if d["path"] not in seen]
+                result["top_dirs"].sort(key=lambda d: -d["size_gb"])
+                result["top_dirs"] = result["top_dirs"][:TOP_N]
+
+            # nest-worker breakdown (the recurring whale)
+            nw = os.path.join(home, ".cache", "nest-worker")
+            if os.path.isdir(nw):
+                result["nest_worker"] = {
+                    "path": nw,
+                    "total_gb": round(sum(
+                        os.path.getsize(os.path.join(nw, f))
+                        for f in []), 1),  # placeholder, real total below
+                    "subdirs": du_top(nw, timeout=DU_TIMEOUT)}
+                # cheap total via du -s
+                tot = run(["du", "-x", "-s", "-B1M", nw], 120).split()
+                if tot and tot[0].isdigit():
+                    result["nest_worker"]["total_gb"] = \
+                        round(int(tot[0]) / 1024, 1)
+                result["nest_worker"]["live"] = nw in procs
+
+            # recent large files on the worst mount (bounded)
+            cutoff = time.time() - RECENT_DAYS * 86400
+            find_out = run(
+                ["find", wm, "-xdev", "-type", "f",
+                 "-size", f"+{BIG_MIB}M", "-mtime", f"-{RECENT_DAYS}d",
+                 "-printf", "%s\t%p\n"], FIND_TIMEOUT)
+            rows = []
+            for l in find_out.splitlines()[:50]:
+                f = l.split("\t", 1)
+                if len(f) == 2 and f[0].isdigit():
+                    rows.append({"path": f[1],
+                                 "size_gb": round(int(f[0]) / 1073741824, 1)})
+            rows.sort(key=lambda r: -r["size_gb"])
+            result["big_recent"] = rows[:15]
+
+        print(json.dumps(result))
+        PYEOF
+      register: digprobe
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      check_mode: no
+
+    - name: Store dig report
+      ansible.builtin.set_fact:
+        dig_report: "{{ digprobe.stdout | from_json }}"
+      when: digprobe.stdout is defined and digprobe.stdout | length > 0
+      ignore_unreachable: true
+
+    # --- controller-side writes: once, localhost, --limit safe ---
+
+    - name: Ensure the dig report dir exists
+      ansible.builtin.file:
+        path: "{{ dig_out }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host dig JSON
+      ansible.builtin.copy:
+        content: "{{ hostvars[item].dig_report | to_nice_json }}"
+        dest: "{{ dig_out }}/{{ item }}.json"
+        mode: "0644"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: item
+        label: "{{ item }}"
+      when: hostvars[item].dig_report is defined
+      delegate_to: localhost
+      run_once: true
+
+    - name: Render fleet dig summary
+      ansible.builtin.template:
+        src: disk-dig-summary.j2
+        dest: "{{ dig_out }}/summary.yml"
+        mode: "0644"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Show dig summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ item }}: {{ dig_summary.hosts[item].state }}
+          {%- set w = dig_summary.hosts[item].whale %}
+          {%- if w %} — {{ w.mount }} {{ w.pct }}%
+            ({{ w.avail_gb }}G free)
+            {%- if w.top %} top: {{ w.top[0].path }} {{ w.top[0].size_gb }}G{{ ' LIVE' if w.top[0].live else '' }}{% endif %}
+            {%- if w.nest_worker_gb %} nest-worker {{ w.nest_worker_gb }}G{% endif %}
+          {%- endif %}
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: item
+        label: "{{ item }}"
+      vars:
+        dig_summary: >-
+          {{ lookup('ansible.builtin.template', 'disk-dig-summary.j2')
+             | from_yaml }}
+      delegate_to: localhost
+      run_once: true
+      when: hostvars[item].dig_report is defined

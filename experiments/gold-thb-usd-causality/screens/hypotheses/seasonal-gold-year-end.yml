@@ -1,0 +1,30 @@
+# Seasonal proxy screen — register idea `seasonal` (OPS-2408 parked re-test).
+#
+# Cheap version of the parked deep re-test: does gold earn positive
+# abnormal returns in the year-end / pre-CNY window? CNY falls Jan/Feb;
+# months [12,1] is the cheap proxy for the "pre-CNY" window from
+# lesson-832ac00dad2b (first pass: +1.87% avg, 10/13y — weak hint).
+#
+# This is a SCREEN, not the verdict — the parked re-test (~2027-12, 14 CNY
+# cycles) remains the decision-grade run. Running this config proves the
+# harness end-to-end and keeps a cheap monitor on the anomaly.
+#
+# Verdict criteria (pre-registered, cheap-screen grade):
+#   survive = replicate (edge>0 in both split halves) AND |t|>=1.5
+#             AND net_spread>0 at cost_bps=15.
+#   Anything surviving still needs the full seasonal re-test before use.
+
+id: seasonal-gold-year-end
+family: seasonal
+idea: seasonal
+title: Gold year-end/CNY-adjacent strength — cheap seasonal proxy screen
+plugin: builtin.single_series
+params:
+  series:
+    - {csv: xau_usd.csv, col: close, label: XAU}
+  signal:
+    all_of:
+      - {type: month_in, months: [12, 1]}
+  horizons: [5, 20, 60]        # trading days
+  cost_bps: 15
+  min_obs: 30

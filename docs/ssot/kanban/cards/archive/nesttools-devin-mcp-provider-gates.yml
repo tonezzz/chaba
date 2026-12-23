@@ -1,0 +1,221 @@
+id: nesttools-devin-mcp-provider-gates
+title: 'NestTools: devin-lane MCP providers have no policy door — per-provider mutating surface needs verdicts'
+column: done
+updated: 2026-12-16 04:28
+brief: 'SEC-1901 audit: all 24 kind=provider rows are policy=mixed — enforcement is per-server tool surface + mcp-allowlist.py
+  lane filters + Devin session permissions. No service-layer policy. Mutating subset needs per-provider verdicts.'
+priority: medium
+tags:
+- nesttools
+- security
+- devin
+- mcp
+- providers
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  PROVIDER PLANE: devin mcp_config.json servers, filtered per-server by mcp-allowlist.py wrappers (github~22, yomi~8,
+  postgres~6 — card mcp-tool-filtering). Filters are lane-local: they shrink the surface but enforce nothing server-side,
+  and dispatch sessions load the same config.
+
+
+  MUTATING-OR-UNVERIFIED SUBSET (verify each):
+
+  - mcp.postgres — allowlist includes `execute`; if unrestricted SQL this is arbitrary trade-DB mutation. VERIFY
+  read-only.
+
+  - mcp.yomi — allowlist includes send_message (real-world LINE sends).
+
+  - mcp.playlive — eval/click/fill/upload/self_heal (daemon restart)/reload_hosts.
+
+  - mcp.debug — tony-dell diagnostic exec surface (enumerate tools).
+
+  - mcp.mddb — MDDB writes incl. deletes (see nesttools-door-mddb-writes).
+
+  - mcp.ha_home / ha_mn_ha_dev / ha_michael — HA control (see nesttools-door-ha-actuation).
+
+  - mcp.google_home_lan — device control.
+
+  - mcp.icloud — AppleScript contacts/calendar/mail mutation.
+
+  - mcp.gpu — hold_llama/resume_llama docker mutation + generate_image.
+
+  - mcp.notebooklm — mutation surface unverified.
+
+  - mcp.github — allowlisted writes (issues/PRs/comments/file create) — by design for the operator lane.
+
+  - mcp.colab / colab_upstream — remote exec by design; queue_start has own confirm param.
+
+  - mcp.llama — inference only (accepted-risk).
+
+
+  PER-PROVIDER DECISION: tighter allowlist / route through a door where one exists / accepted-risk (operator-only
+  provider). Devin IS the highest-trust lane — but unattended dispatch sessions share this config, so ''devin approval
+  UX'' is not always a human.
+
+
+  DONE WHEN: every mutating-capable provider row carries a verdict in ssot.tools.yml notes or a linked card.'
+ref: SEC-1915
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 21:23
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-08 21:23
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 21:23
+  from: chaba
+  text: '[auto-dispatch] wave 48 (2026-12-08 21:23): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.64 > 0.7)'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:34
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:02
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.10 > 1.5)'
+- at: 2026-12-09 03:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.84 > 0.7)'
+- at: 2026-12-09 03:27
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:27
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 03:35
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-09 03:35
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-09 03:36
+  from: chaba
+  text: started devin-task-20261209-033615-finding-from-docs-reports-nest on tony-macbook (dispatch executor=claude)
+- at: 2026-12-09 03:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): kind=provider `policy: mixed` rows delegate policy to per-server tool surfaces
+    +; Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be stal; [nesttools-write-door-bypass-audit]
+    audit in progress: 53 non-read rows extracte; [nesttools-write-door-bypass-audit] primer injected 8 lesson(s):
+    runbook docs/kb; devin lane probes tony-macbook too — macbook-only mcp_config keys (michael-dev, ; [devin-sessions-db-prune]
+    branch push failed: To github.com:t'
+- at: 2026-12-09 03:36
+  from: devin
+  text: 'dispatch started on tony-macbook: enumerating live tool surfaces for mutating-capable providers (postgres/yomi/playlive/mcp-debug/mddb/ha*/gpu/icloud/notebooklm/google_home_lan/colab/github/llama),
+    then verdicts into ssot.tools.yml notes'
+- at: 2026-12-09 03:52
+  from: devin
+  text: 'DONE. All 24 kind:provider rows in ssot.tools.yml now carry dated verdicts (verified via live tools/list
+    on this dispatch session + repo source). Corrections to the audit table: postgres pg_query = arbitrary SQL (not
+    read-only), mcp.health is mutating (restart_service/set_auto_recovery/sync_to_mddb), mcp.debug mcp_raw is RCE-grade
+    (argv[0] prefix check + bash -c; python3/sed/xargs prefixes), playlive upstream mutators confirmed filtered
+    by allowlist, mddb surface far wider than doc CRUD. Five ti'
+- at: 2026-12-09 03:54
+  from: tony-macbook
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261209-033615-finding-from-docs-reports-nest/transcript.json
+    | devin-task-20261209-0'
+- at: 2026-12-09 03:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 03:54
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 03:54
+  from: chaba
+  text: pushed dispatch/20261209-033615-finding-from-docs-reports-nest to origin
+- at: 2026-12-09 03:54
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 03:54
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 04:02
+  from: chaba
+  text: 'merge-sweep: merged e72e7a9a (dispatch/20261209-033615-finding-from-docs-reports-nest from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-033615-finding-from-docs-reports-nest.md)
+    — auto-closed'
+- at: 2026-12-09 04:02
+  from: local
+  text: 'pub milestone: card verified: nesttools-devin-mcp-provider-gates on idc03 — merged e72e7a9a (dispatch/20261209-033615-finding-from-docs-reports-nest
+    from tony-macbook) -> origin/master — verified — merged e72e7a9a (dispatch/20261209-033615-finding-from-docs-reports-nest
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-e7b605eb98252ab0]'
+- at: 2026-12-09 04:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-033615-finding-from-docs-reports-nest,
+    branch dispatch/20261209-033615-finding-from-docs-reports-nest on tony-macbook'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261209-033615-finding-from-docs-reports-nest/transcript.json | devin-task-20261209-033615-finding-from-docs-reports-nest.service:
+    Consumed 43.640s CPU time over 16min 41.326s wall clock time, 407.8M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-09 03:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 04:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261209-033615-finding-from-docs-reports-nest.md

@@ -1,0 +1,191 @@
+id: converge-digest-fleet
+title: Ansible converge digest — fleet drift (--check --diff)
+column: review
+updated: 2026-12-23 07:42
+brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675) ran the safe converge playbooks with --check
+  --diff across the fleet and found pending changes. ONE card batches every host (was per-host cards — card kanban-review-heap-auto-triage);
+  each comment is prefixed by host and lists the playbook, the would-change tasks, diff excerpts and the exact apply
+  command. Whitelisted-module drift auto-applies and re-verifies; everything else gets an advisory consultant verdict
+  (OPS-1712) and stays for human review; the card auto-closes when the whole fleet converges.
+priority: medium
+program: chaba-ci
+review_kind: triage
+tags:
+- ops
+- ansible
+- converge
+- digest
+note: 'Pending converge drift — con01: 4 playbook(s); idc02: 6 playbook(s); idc03: 10 playbook(s); kk-mac: 1 playbook(s);
+  mn01: 5 playbook(s); tony-dell: 5 playbook(s); tony-macbook: 5 playbook(s); tony-omen: 7 playbook(s). Generated
+  by converge-check — do not dispatch.'
+help: 'Reproduce per host: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/<pb>.yml --limit <host>
+  -e <apply_var>=true (add --check --diff to preview; drop it to apply). Playbooks under ansible/playbooks/.'
+ref: OPS-2821
+comms:
+- at: 2026-12-20 07:40
+  from: chaba
+  text: auto-card from converge-check
+- at: 2026-12-20 07:40
+  from: chaba
+  text: '[converge-check 2026-12-20 07:17] auto-apply results on con01:
+
+    - auto-applied jobs-units-converge.yml@con01 — verified clean (copy)'
+- at: 2026-12-20 07:40
+  from: chaba
+  text: "[converge-check 2026-12-20 07:17] idc02 — 6 playbook(s) would change:\n- ollama-models.yml: error — playbook
+    rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/ollama-models.yml
+    --limit idc02 -e ollama_models_apply=true\n- systemd-governance.yml: drift — in sync [+check-diff drift: report-mode
+    verdict clean — content drift the stat checks don't cover] [auto-apply skipped: manual-pattern [systemd drop-in
+    dir — uncodified manual override possible; codify or re"
+- at: 2026-12-20 07:40
+  from: chaba
+  text: '[converge-check 2026-12-20 07:17] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@idc03 — verified clean (copy)
+
+    - auto-applied llm-admission-converge.yml@idc03 — verified clean (copy)'
+- at: 2026-12-20 07:40
+  from: chaba
+  text: '[converge-check 2026-12-20 07:17] auto-apply results on mn01:
+
+    - auto-applied jobs-units-converge.yml@mn01 — verified clean (copy)'
+- at: 2026-12-20 07:40
+  from: chaba
+  text: '[converge-check 2026-12-20 07:17] auto-apply results on tony-dell:
+
+    - auto-applied jobs-units-converge.yml@tony-dell — verified clean (copy)'
+- at: 2026-12-20 07:40
+  from: chaba
+  text: '[converge-check 2026-12-20 07:17] auto-apply results on tony-macbook:
+
+    - auto-applied jobs-units-converge.yml@tony-macbook — verified clean (copy)'
+- at: 2026-12-21 07:40
+  from: chaba
+  text: "[converge-check 2026-12-21 07:21] idc02 — 7 playbook(s) would change:\n- ollama-models.yml: error — playbook
+    rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/ollama-models.yml
+    --limit idc02 -e ollama_models_apply=true\n- systemd-governance.yml: drift — in sync [+check-diff drift: report-mode
+    verdict clean — content drift the stat checks don't cover] [auto-apply skipped: manual-pattern [systemd drop-in
+    dir — uncodified manual override possible; codify or re"
+- at: 2026-12-21 07:40
+  from: chaba
+  text: '[converge-check 2026-12-21 07:21] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@idc03 — verified clean (copy)'
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] consultant verdicts on con01 (advisory — deterministic policy unchanged;
+    totals 106 calls / 1 agree / 1 disagree / 104 errors):\n  - fleet-restic.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — Routine update of standard backup script and systemd unit files from the declared source
+    of truth.\n  - emergency-watchdog.yml: consult=escalate (consult-flash, agrees w/ policy) — The changes involve
+    critical emergency watchdog and brake governance systems, whic"
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] consultant verdicts on idc02 (advisory — deterministic policy unchanged;
+    totals 111 calls / 3 agree / 4 disagree / 104 errors):\n  - systemd-governance.yml: consult=escalate (consult-pro,
+    agrees w/ policy) — The drift report explicitly flags a potential uncodified manual override in the systemd
+    drop-in directory, which requires human review to pr\n  - fleet-restic.yml: consult=answer (consult-flash, DISAGREES
+    w/ policy) — Standard alignment of backup script, servi"
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] idc02 — 6 playbook(s) would change:\n- systemd-governance.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/open-jev.s"
+- at: 2026-12-22 07:39
+  from: chaba
+  text: '[converge-check 2026-12-22 07:20] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (file)'
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] consultant verdicts on idc03 (advisory — deterministic policy unchanged;
+    totals 112 calls / 3 agree / 5 disagree / 104 errors):\n  - deploy-nesttools-surfaces.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — No changes were detected by the dry run, indicating the system is already in the desired
+    state."
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] con01 — 4 playbook(s) would change:\n- systemd-governance.yml: error
+    — /home/tony/.local/bin/ansible-playbook timed out (>420s)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/systemd-governance.yml --limit con01 -e systemd_governance_apply=true\n- fleet-restic.yml: drift —
+    in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: task unmapped: fleet-restic : Install fleet-resti"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] consultant verdicts on idc02 (advisory — deterministic policy unchanged;
+    totals 113 calls / 3 agree / 6 disagree / 104 errors):\n  - deploy-runner-tools.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — Routine deployment and checksum verification of a pinned runner tool."
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] idc02 — 6 playbook(s) would change:\n- systemd-governance.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/open-jev.s"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: '[converge-check 2026-12-23 07:21] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (file)
+
+    - auto-applied mddb-ops-maintenance.yml@idc03 — verified clean (copy)
+
+    - auto-applied jobs-units-converge.yml@idc03 — verified clean (copy)'
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] consultant verdicts on idc03 (advisory — deterministic policy unchanged;
+    totals 116 calls / 5 agree / 7 disagree / 104 errors):\n  - fleet-restic.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — Routine installation of systemd service and timer units for backups where the playbook
+    is the declared source of truth.\n  - emergency-watchdog.yml: consult=escalate (consult-flash, agrees w/ policy)
+    — Emergency watchdog and brake list governance configurations a"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] idc03 — 6 playbook(s) would change:\n- deploy-nesttools-surfaces.yml:
+    drift — surface=ada-voice-tools-d-manifest drift=yes detail=1 file(s): backend/tools.d/manifest.yml:no-generated-output
+    [auto-apply skipped: digest-only playbook — apply path has side effects outside the module whitelist]\n    fix:
+    cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/deploy-nesttools-surfaces.yml --limit idc03 -e
+    nesttools_apply=true\n- systemd-governance.yml: error — /"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] consultant verdicts on mn01 (advisory — deterministic policy unchanged;
+    totals 120 calls / 8 agree / 8 disagree / 104 errors):\n  - systemd-governance.yml: consult=escalate (consult-pro,
+    agrees w/ policy) — The drift report explicitly flags a potential uncodified manual override in the systemd
+    drop-in directory, which requires human review to de\n  - fleet-restic.yml: consult=escalate (consult-pro, agrees
+    w/ policy) — The drift involves scrubbed secrets in the env"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] mn01 — 5 playbook(s) would change:\n- systemd-governance.yml: drift —
+    in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/ada-nest-he"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: '[converge-check 2026-12-23 07:21] auto-apply results on tony-dell:
+
+    - auto-applied jobs-units-converge.yml@tony-dell — verified clean (copy)'
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] tony-dell — 6 playbook(s) would change:\n- tony-dell-base.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
+    \   would change: Deploy tony-owned ~/.local/bin scripts [secrets env — ansible diff is scrubbed ($REDACTED$);
+    compare rendered vs live manually]\n      --- before: /home/t"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] tony-macbook — 5 playbook(s) would change:\n- deploy-playlive-browser.yml:
+    drift — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Install playlive-chrome-launch.sh (headed DISPLAY wrapper)\n      --- before: /home/tony/.local/bin/playlive-chrome-launch.sh\n
+    \     +++ after: /home/tony"
+- at: 2026-12-23 07:42
+  from: chaba
+  text: "[converge-check 2026-12-23 07:21] tony-omen — 10 playbook(s) would change:\n- tony-omen-user-services.yml:
+    error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
+    [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
+    [auto-apply skipped: verdict-o"

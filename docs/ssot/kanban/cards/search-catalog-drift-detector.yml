@@ -1,0 +1,120 @@
+id: search-catalog-drift-detector
+title: search catalog drift detector — flag sources that exist but aren't cataloged
+column: done
+updated: 2026-12-19 02:08
+priority: medium
+spec: 'Fanout''s MDDB leg now self-expands (aefdf56568b, live /v1/stats discovery), but the CATALOG layer is still
+  manual: bank-txns (txns.db) existed 2026-12-07→14 uncataloged; bank-alert-parse txns/ output, gmail-index pilot
+  growth, and any future source will drift the same way. Extend the weekly search-index-audit playbook (ansible/playbooks/search-index-audit.yml)
+  or data-census.py with a drift pass: diff discovered-vs-declared per source class — MDDB collections (/v1/stats
+  both planes vs search-indexes entries), tony-dell ~/bank-alerts/*.jsonl domains + ~/bank-harvest/*.db vs declared
+  indexes, gdrive:bank-statements tree vs manifest. On drift: file a focus-inbox entry or card comment naming the
+  uncataloged source — never auto-write the catalog (single-writer + human review). Also evaluate adding a sqlite
+  probe to fanout.py for txns.db (structured LIKE queries on description/counterparty) so finds reach transaction
+  rows, not just registry docs.'
+ref: OPS-2424
+comms:
+- at: 2026-12-14 16:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 16:44
+  from: devin
+  text: 'v1 LANDED on master (pending push): scripts/search/catalog-drift.py — enumerates discovered-vs-declared
+    per source class on tony-dell + gdrive + MDDB planes. DRIFT lines for uncovered ~/bank-harvest/*.db stores and
+    unreachable declared sources; INFO alert-yield table shows per-domain msgs->txn-row yield (immediately surfaces
+    the OPS-2422 unparsed set: paypal 273->0, etoro 612->0, kasikornasset 114->0, ktc 350->6). Remaining for full
+    card scope: wire into ansible/playbooks/search-index-audit.yml '
+- at: 2026-12-19 01:29
+  from: chaba
+  text: classified as codemod (kw:flag conf 1.00)
+- at: 2026-12-19 01:29
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 01:29
+  from: chaba
+  text: '[auto-dispatch] wave 56 (2026-12-19 01:29): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.98 > 0.7)'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:33
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:54
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 01:55
+  from: chaba
+  text: started devin-task-25691219-015509-fanout-s-mddb-leg-now-self-exp on tony-dell (dispatch)
+- at: 2026-12-19 01:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) are cheap to fully
+    v; Two kanban-bank registry entries can resolve to the same MDDB collection — per-m; converge-check runs on
+    tony-dell from ~/CascadeProjects/chaba — non-controller h; [con01-mddb-follower-compaction] DONE + verified
+    live (devin ~21:00): new playbo; A dispatch branch resolved by a human/manual merge can still never reach master
+    ; Dispatch host mn01 has no ansible-playbook; tony-dell is the '
+- at: 2026-12-19 02:03
+  from: devin
+  text: 'progress: catalog-drift.py v2 done — registry-driven coverage (no more hardcoded COVERED_HARVEST_DBS),
+    new legs: bank-alerts/txns subdir, gdrive tree-vs-_manifest*.jsonl union, MDDB plane-vs-declared-URL. Live run
+    flags 2 real drifts (bank-alerts-txns 13 files, MDDB :11027 21col/524k docs undeclared) — both filed to /inbox
+    via new --alert (state-deduped). Playbook wired + verified end-to-end (summary.yml catalog_drift section, muted:2
+    on rerun). fanout bank-txns probe already exists (aefdf56568b'
+- at: 2026-12-19 02:04
+  from: devin
+  text: 'DONE (dispatch ba57a687ad7, impl d592f3ca411). catalog-drift.py v2: registry-driven declared coverage +
+    new legs (bank-alerts/txns subdir, gdrive tree vs _manifest*.jsonl union, MDDB plane-vs-declared-URL) + --alert
+    -> board-api /inbox per drift item (state-deduped 168h, never writes catalog). Wired into search-index-audit.yml
+    localhost play — drift lands in summary.yml catalog_drift, does not fail the unit; verified end-to-end live.
+    fanout bank-txns sqlite probe already existed (aefdf56568b) — '
+- at: 2026-12-19 02:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-015509-fanout-s-mddb-leg-now-self-exp no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 02:07
+  from: chaba
+  text: 'merge-sweep: merged f2052a08 (dispatch/25691219-015509-fanout-s-mddb-leg-now-self-exp from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-015509-fanout-s-mddb-leg-now-self-exp.md)
+    — auto-closed'
+- at: 2026-12-19 02:07
+  from: local
+  text: 'pub milestone: card verified: search-catalog-drift-detector on idc03 — merged f2052a08 (dispatch/25691219-015509-fanout-s-mddb-leg-now-self-exp
+    from tony-dell) -> origin/master — verified — a — merged f2052a08 (dispatch/25691219-015509-fanout-s-mddb-leg-now-self-exp
+    from tony-dell) -> origin/master — verified — auto-closed [evt-52fc9dfdd3b977ab]'
+- at: 2026-12-19 02:07
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-015509-fanout-s-mddb-leg-now-self-exp,
+    branch dispatch/25691219-015509-fanout-s-mddb-leg-now-self-exp on tony-dell'
+- at: 2026-12-19 02:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797618548
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-015509-fanout-s-mddb-leg-now-self-exp
+  sweep:
+    stale_running: 2026-12-19 02:06
+  verified: true
+claim:
+  since: 2026-12-19 01:54
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 02:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-015509-fanout-s-mddb-leg-now-self-exp.md

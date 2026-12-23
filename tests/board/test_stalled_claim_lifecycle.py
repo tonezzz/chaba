@@ -110,6 +110,40 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["action"]["status"], "done")
         self.assertEqual(c["column"], "review")
 
+    # -- merge_pending (dispatch-merge-reconcile) ---------------------
+    def test_finish_merge_pending_marks_unconfirmed(self):
+        # runner close-out finished ok but the merge is unconfirmed —
+        # the durable 'merge not confirmed' marker merge-sweep's origin
+        # dispatch/* reconcile owns.
+        c = self.card()
+        self.api.do_finish(c, {"host": "idc02", "ok": True,
+                               "merge_pending": True})
+        a = c["action"]
+        self.assertEqual(a["status"], "done")
+        self.assertTrue(a.get("merge_pending"))
+
+    def test_finish_verified_clears_merge_pending(self):
+        # a merge verdict supersedes the pending marker either way —
+        # True means landed, False means a checked failure owns it.
+        for verdict in (True, False):
+            c = self.card()
+            c["action"]["merge_pending"] = True
+            self.api.do_finish(c, {"host": "idc02", "ok": True,
+                                   "verified": verdict})
+            self.assertNotIn("merge_pending", c["action"], verdict)
+
+    def test_finish_merge_pending_ignored_on_failure(self):
+        # ok=False owns the card through the requeue/park path — a
+        # stray merge_pending flag must not be stamped, and a stale one
+        # from the dead attempt is cleared with the rest of its state.
+        c = self.card()
+        c["action"]["attempts"] = 2
+        c["action"]["merge_pending"] = True
+        self.api.do_finish(c, {"host": "idc02", "ok": False,
+                               "result": "died",
+                               "merge_pending": True})
+        self.assertNotIn("merge_pending", c["action"])
+
     # -- do_claim -----------------------------------------------------
     def test_claim_bumps_attempts_and_stamps_since(self):
         c = {"id": "lc-claim", "column": "backlog", "comms": [],
@@ -119,11 +153,35 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["column"], "doing")
         self.assertTrue((c.get("claim") or {}).get("since"))
 
-    def test_claim_from_review_moves_doing(self):
-        c = {"id": "lc-claim2", "column": "review", "comms": [],
+    def test_claim_stamps_default_repo(self):
+        # merge-sweep-repo-field-unknown-no-land: dispatch defaults
+        # action.repo to chaba — the claim persists it so merge-sweep
+        # never sees a repo-less card.
+        c = {"id": "lc-repo", "column": "backlog", "comms": [],
              "action": {"type": "dispatch", "status": "queued"}}
         self.api.do_claim(c, {"host": "mn01"})
-        self.assertEqual(c["column"], "doing")
+        self.assertEqual(c["action"]["repo"], "chaba")
+
+    def test_claim_keeps_declared_repo(self):
+        c = {"id": "lc-repo2", "column": "backlog", "comms": [],
+             "action": {"type": "dispatch", "status": "queued",
+                        "repo": "ada-voice"}}
+        self.api.do_claim(c, {"host": "mn01"})
+        self.assertEqual(c["action"]["repo"], "ada-voice")
+
+    def test_claim_from_review_refused_off_queue(self):
+        # KNB-0036 column scope (audit 2026-12-15 S6): a stale queued
+        # flag on a review/done card is off the claim queue — the same
+        # scope kanban-dispatch's claim loop and runner-agent._claimable
+        # enforce. Only backlog/doing cards are claimable.
+        for col in ("review", "done", "lab"):
+            c = {"id": f"lc-claim-{col}", "column": col, "comms": [],
+                 "action": {"type": "dispatch", "status": "queued"}}
+            with self.assertRaises(ValueError) as ctx:
+                self.api.do_claim(c, {"host": "mn01"})
+            self.assertIn("off the claim queue", str(ctx.exception))
+            self.assertEqual(c["action"]["status"], "queued")
+            self.assertNotIn("runner", c["action"])
 
     def test_claim_refused_at_attempt_cap_parks_card(self):
         # A capped claim must park the card, not just refuse it: a card
@@ -304,6 +362,27 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.api.do_action(c, "retry", "tony")
         self.assertEqual(c["action"]["status"], "queued")
         self.assertEqual(c["action"]["attempts"], 0)
+
+    def test_queue_on_verified_card_gets_fresh_budget(self):
+        # A verified card's attempts belong to the cycle that already
+        # delivered — re-queueing it is new work and must not inherit
+        # the spent budget. Without the reset every re-queue of an
+        # auto-closed card parked at cap until a manual do=retry
+        # (kanban-selftest-71c594: ~20 refused re-queues
+        # 2026-12-03→05 on a merge-sweep-verified card).
+        c = {"id": "lc-q-verified", "column": "done", "comms": [],
+             "action": {"type": "dispatch", "status": "done",
+                        "attempts": 2, "verified": True,
+                        "runner": "tony-dell", "task_id": "t-1"},
+             "auto_close": {"by": "merge-sweep",
+                            "at": "2026-12-05 03:30"}}
+        msg = self.api.do_action(c, "queue", "tony")
+        a = c["action"]
+        self.assertEqual(a["status"], "queued")
+        self.assertEqual(a["attempts"], 0)
+        self.assertNotIn("verified", a)
+        self.assertEqual(c["column"], "backlog")
+        self.assertNotIn("parked at attempt cap", msg)
 
 
 class DispatchLifecycleTest(unittest.TestCase):

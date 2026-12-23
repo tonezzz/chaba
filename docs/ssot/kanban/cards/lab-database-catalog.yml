@@ -1,0 +1,218 @@
+id: lab-database-catalog
+title: 'Database-tier catalog: MDDB collections, postgres schemas, sqlite/JSONL stores — schema+freshness index
+  beyond file paths'
+column: done
+spec_verified: '2026-12-19'
+updated: 2026-12-19 17:04
+brief: 'Tony: ''catalog our database efficiently.'' OPS-1731 cataloged 80 file/API stores; databases need a deeper
+  tier: collections, tables, schemas, row counts, write cadence, consumers.'
+priority: medium
+tags:
+- lab,process,data
+spec: 'Follow-up to lab-data-asset-catalog (OPS-1731 -> docs/ssot/generated/data-assets.yml, 80 stores). That catalog
+  is path/API-level; databases need schema-level indexing.
+
+
+  KNOWN DATABASE SURFACES (verify + expand):
+
+  - MDDB: collections chaba-lessons, ada-* banks, news, mddb-cms — via mddb MCP/HTTP; list collections, doc counts,
+  last-write
+
+  - postgres MCP server: schemas/tables if reachable (check what it actually serves — may be HA or other DB)
+
+  - bank-harvest: kasset_ledger.jsonl, cash_summary.json (macbook + tony-dell copies — which is canonical?)
+
+  - yomi search-index.db (LINE index, local sqlite)
+
+  - open-notebook/surreal on idc01 (stack exists — check if populated)
+
+  - gold-eval trades.jsonl/ylg_ledger.jsonl/ylg_email_events.jsonl (append-only ledgers on tony-dell)
+
+  - news_candidates.jsonl, event_news_links.jsonl (idc03)
+
+  - set_margin_*.csv series, set_stocks panels (experiments data dirs)
+
+
+  BUILD:
+
+  1. Extend scripts/data-asset-catalog.py (or sibling data-asset-catalog-db.py) -> docs/ssot/generated/data-assets-db.yml:
+  per database {id, engine(mddb|postgres|sqlite|jsonl|parquet), location(host+path/endpoint), collections_or_tables[{name,
+  approx_rows, last_write, schema_hint}], write_job, consumers, canonical_flag}.
+
+  2. Discovery: query each engine''s native listing (mddb collection list, sqlite .tables, postgres \dt via MCP
+  or psql read-only); where unreachable mark honestly.
+
+  3. Canonical-resolution: where duplicates exist (bank-harvest macbook vs tony-dell, gold-eval mirrors), mark THE
+  canonical writer + read replicas — this answers ''which copy is truth''.
+
+  4. Surface: same /report-ledger-style endpoint or extend data-assets page; query ''what DBs exist and what''s
+  fresh''.
+
+
+  Done-when: >=8 database surfaces cataloged with collection/table level detail; canonical flags set for known duplicates;
+  unreachable engines listed not silent; spot-check 3 collections'' doc counts vs live query.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797667594
+  task_class: summary
+  executor: devin
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-19 12:22
+    session_gone: 2026-12-19 12:22
+  lane: free_lane
+  runner: tony-dell
+  task_id: 25691219-164621-follow-up-to-lab-data-asset-ca
+  result: 'exit=0 hub/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691219-164621-follow-up-to-lab-data-asset-ca.service:
+    Consumed 2min 31.831s CPU time over 9min 12.996s wall clock time, 1.4G memory peak, 53.2M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-19 12:19
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-19 12:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:20
+  from: idc03
+  text: claimed
+- at: 2026-12-19 12:20
+  from: chaba
+  text: started devin-task-lab-database-catalog-1797657611 on idc03 (dispatch executor=kk_mac_local)
+- at: 2026-12-19 12:22
+  from: chaba
+  text: 'merge-sweep: devin-task-lab-database-catalog-1797657611 no longer active on idc03 but card still says running
+    — sweeping its branch'
+- at: 2026-12-19 12:22
+  from: idc03
+  text: 'finished (ok): {"tokens":{"total":1951,"input":489,"output":1462}} exit=0 : null}], "worst_temp_c": 54.7,
+    "guard": {"resident_before": '
+- at: 2026-12-19 12:22
+  from: chaba
+  text: kk_mac_local artifact landed evals/kk-mac-lane/out/lab-database-catalog.json — verifier pass (eval_tokens=1462)
+- at: 2026-12-19 12:22
+  from: chaba
+  text: ran under executor=kk_mac_local provider=ollama model=qwen3:8b
+- at: 2026-12-19 12:22
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-19 12:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-lab-database-catalog-1797657611, branch
+    dispatch/lab-database-catalog-1797657611'
+- at: 2026-12-19 12:22
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-lab-database-catalog-1797657611 on idc03 — if the
+    work was never pushed it may be gone'
+- at: 2026-12-19 15:06
+  from: devin
+  text: retry requested
+- at: 2026-12-19 15:06
+  from: devin
+  text: 'routing edited: lane=free_lane, executor=devin by devin: kk_mac_local qwen3:8b produced zero commits —
+    pin devin executor'
+- at: 2026-12-19 15:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.62 > 1.5)'
+- at: 2026-12-19 15:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.91 > 0.7)'
+- at: 2026-12-19 15:07
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 15:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.80 > 0.8)'
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:13
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:45
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 16:46
+  from: chaba
+  text: started devin-task-25691219-164621-follow-up-to-lab-data-asset-ca on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 16:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): `ssot-host-spec-tony-macbook` eval case fails on missing answer tokens even
+    thou; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; Dev lanes moved idc03→tony-omen
+    on 2026-11-18 — card specs listing only idc03 en; Dispatch worktrees need BOTH the .venv (system python3 lacks
+    pandas) AND the git; Worktree lacks gitignored data/*.csv — copy needed files from `~/CascadeProjects; GOTCHA:
+    chaba-data-sync local-leg trick — when the canon host'
+- at: 2026-12-19 16:46
+  from: devin
+  text: 'dispatch attempt 2 running on tony-dell: building data-asset-catalog-db.py -> docs/ssot/generated/data-assets-db.yml
+    (schema-level index over mddb/postgres/sqlite/jsonl surfaces)'
+- at: 2026-12-19 16:55
+  from: devin
+  text: 'DONE: scripts/data-asset-catalog-db.py -> docs/ssot/generated/data-assets-db.yml — 32 DB surfaces, 306
+    collections/tables. 5 MDDB planes probed live (:11023/:11025/:11026/:11027/:11028), chaba-postgres via podman-exec
+    psql (chaba/trade DBs, per-table rows+last_write), yomi/bank-harvest/gold-eval/news/sqlite/HA stores local+ssh.
+    Canonical flags set: bank-harvest->tony-dell (macbook stale replica), yomi->idc03 (dell leftover stale), gold-eval->tony-dell,
+    news_candidates+fdi catalog+set_stocks->idc'
+- at: 2026-12-19 17:01
+  from: tony-dell
+  text: 'finished (ok): exit=0 hub/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691219-164621-follow-up-to-lab-dat'
+- at: 2026-12-19 17:01
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 17:01
+  from: chaba
+  text: pushed dispatch/25691219-164621-follow-up-to-lab-data-asset-ca to origin
+- at: 2026-12-19 17:01
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 17:01
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 17:01
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 17:01
+  from: chaba
+  text: auto-merged 6ff5d457 (dispatch/25691219-164621-follow-up-to-lab-data-asset-ca) → origin/master
+- at: 2026-12-19 17:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-164621-follow-up-to-lab-data-asset-ca,
+    branch dispatch/25691219-164621-follow-up-to-lab-data-asset-ca'
+- at: 2026-12-19 17:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2658
+claim:
+  since: 2026-12-19 16:45
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 17:04
+  note: verified — evidence checks green, closing itself

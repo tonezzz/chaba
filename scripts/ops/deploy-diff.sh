@@ -20,7 +20,7 @@ DEPLOY_POINTS="
 idc03|~/CascadeProjects/ada-voice|ada-ha-tony.service ada-ai-kraut.service ada-dev.service ada-kk.service ada-kk-dev.service ada-line-relay.service ada-tg-relay.service
 idc03|~/CascadeProjects/chaba|
 tony-dell|~/CascadeProjects/ada-voice|
-tony-dell|~/CascadeProjects/chaba-tony-dell|chaba-board-api.service chaba-monitoring-dashboard.service
+tony-dell|~/CascadeProjects/chaba-tony-dell|chaba-postgres-16.service chaba-services-regen-fail.service
 tony-dell|~/CascadeProjects/chaba|
 idc02|~/CascadeProjects/ada-voice|
 tony-macbook|~/CascadeProjects/chaba|

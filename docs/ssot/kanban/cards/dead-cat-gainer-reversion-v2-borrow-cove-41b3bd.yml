@@ -1,0 +1,140 @@
+id: dead-cat-gainer-reversion-v2-borrow-cove-41b3bd
+title: Dead-cat gainer-reversion v2 — borrow coverage, entry timing, uptick rule, pooled baskets
+column: done
+updated: 2026-12-18 12:34
+tags:
+- trading-strategy-eval
+- set
+- event-study
+- short-selling
+- sbl
+- mean-reversion
+spec: 'Follow-up to OPS-2601 (docs/reports/set-daily-gainer-2026-12-15.md — merged). The day-1 continuation/short-dead-cat
+  LS showed net Sharpe ~1.75-2.97 in up-regimes but: tiny baskets (<1 short name for >=+5% events), assumed borrow
+  feasibility, no uptick-rule or entry-timing realism, and dead-cat cohort = least-borrowable names. This card is
+  the KILL-OR-PROMOTE test before any paper ledger.
+
+
+  Tests (extend research/set_daily_gainer_eval.py, reuse --dump-masks event set):
+
+
+  1. BORROW COVERAGE: intersect dead-cat event symbols (mom6<0 gainers, up-regime) with SET100 PIT membership at
+  event date AND with TTB Wealth SBL eligible list (fetch from ttbwealth.co.th or SET short-eligible list as proxy
+  — note which was used). Report % of events shortable; if <30% the strategy is dead on arrival.
+
+
+  2. ENTRY TIMING: recompute day-1 spread with entry at (a) signal close, (b) next-day open, (c) next-day first-hour
+  VWAP proxy (use 5m/15m bars if set_intraday data exists on tony-dell, else open only). Thai ATC session ~14:30-16:30
+  constrains close-entry — verify.
+
+
+  3. UPTICK RULE: flag events where signal-day close was >=10% below prior close (next-day shorts must be above
+  last price); charge +X bps extra on those; report spread with/without.
+
+
+  4. POOLED BASKET: merge >=+3% and >=+5% events with volume filter (signal-day volume > 2x trailing-20d median)
+  to thicken baskets; re-run daily LS sim; report basket size distribution + net Sharpe.
+
+
+  Kill criteria (pre-registered): promote to paper-ledger candidate ONLY IF borrow coverage >=50% AND net Sharpe
+  >=1.0 survives entry-at-open AND uptick penalty. Otherwise mark registry candidate ''reject'' with evidence.
+
+
+  Deliverable: docs/reports/set-daily-gainer-v2-<date>.md + .json + registry status update.
+
+
+  NOTE: needs tony-dell PIT data — executor=devin pinned.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797570762
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-121358-follow-up-to-ops-2601-docs-rep
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-121358-follow-up-to-ops-2601-docs-rep/transcript.json
+    | devin-task-20261218-121358-follow-up-to-ops-2601-docs-rep.service: Consumed 2min 40.287s CPU time, 726.8M
+    memory peak, 0B memory swap peak.'
+  verified: true
+ref: OPS-2638
+comms:
+- at: 2026-12-16 09:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 12:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 12:13
+  from: con01
+  text: claimed
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.21 > 0.75)'
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 12:14
+  from: chaba
+  text: started devin-task-20261218-121358-follow-up-to-ops-2601-docs-rep on con01 (dispatch executor=devin)
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): Regenerating a dated vi-paper report''s .md from its stored .json + ledger
+    is saf; VERIFY-QUEUE triage can re-hold an already-merged card on a stale "no committed ; `wave1-scorecards.json`
+    regen drops status=retire strategies — preserve a retire; [set-timing-overlay-variant-bovespa-msci-928c46] primer
+    injected 8 lesson(s): Co; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s): i;
+    "suite timeout (240s)" on the chaba merge gate is load flake,'
+- at: 2026-12-18 12:17
+  from: devin
+  text: 'progress: PIT data rsynced from tony-dell (set_pit_stocks 295 syms, set_intraday 5m/15m/1h ~106 syms covering
+    2026-11-16..12-17 only). SET100 PIT membership = SET short-eligible proxy for common stocks (SET rules: SET100+SSF/ETF/DR).
+    TTB site 503; using Bualuang SBL list 2026-12-04 (182 names, broker borrow snapshot, not PIT) as SBL proxy.
+    Building set_daily_gainer_v2.py now.'
+- at: 2026-12-18 12:24
+  from: devin
+  text: 'DONE - verdict REJECT (both pre-registered kill criteria failed). Borrow coverage of dead-cat events: 46.8%
+    SET100-PIT / 46.0% Bualuang-SBL at >=+3%, 38.6%/38.8% at >=+5% (<50% bar). Borrow-masked tradeable sim net Sharpe
+    -0.10/+0.33/-0.87 (e3/e5/pooled) <1.0. Uptick costs only ~2-9bp; naive next-open kills edge (overnight-gap artifact)
+    while zero-plus-compliant open entry beats close on price. Volume-filtered pooled basket thins + degrades edge
+    (-0.17 vs +1.75). Registry set-daily-gainer-ls -> '
+- at: 2026-12-18 12:32
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-121358-follow-up-to-ops-2601-docs-rep/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 12:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 12:33
+  from: chaba
+  text: pushed dispatch/20261218-121358-follow-up-to-ops-2601-docs-rep to origin
+- at: 2026-12-18 12:33
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 12:33
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 12:33
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 12:33
+  from: chaba
+  text: auto-merged dd2b9ec6 (dispatch/20261218-121358-follow-up-to-ops-2601-docs-rep) → origin/master
+- at: 2026-12-18 12:33
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-121358-follow-up-to-ops-2601-docs-rep,
+    branch dispatch/20261218-121358-follow-up-to-ops-2601-docs-rep'
+- at: 2026-12-18 12:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-18 12:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 12:34
+  note: verified — evidence checks green, closing itself

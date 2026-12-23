@@ -1,0 +1,18 @@
+# con01 eth0 connected-route workaround — load-bearing network config.
+#
+# Codified 2026-12-06 (card legacy-cron-jobs-audit, AUD-1874) from the
+# hand-installed /etc/cron.d/staticroute. networkd leaves eth0 without
+# its scope-link subnet route on this Contabo VPS; this re-adds it via
+# the default gateway once eth0 is configured.
+#
+# Defects fixed vs the live file (which likely never fired correctly):
+#   * live file had CRLF line endings;
+#   * live file used `&>/dev/null` — a bashism; cron runs SHELL=/bin/sh
+#     (dash) which cannot parse it;
+#   * @reboot fires before networkd finishes configuring eth0, so the
+#     route substitutions came out empty — a bounded wait for the
+#     default route now precedes the replace, and empty substitutions
+#     are guarded instead of producing a malformed `ip route replace`.
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+@reboot root i=0; while [ $i -lt 30 ]; do ip route list dev eth0 2>/dev/null | grep -q default && break; sleep 2; i=$((i+1)); done; P=$(ip route list dev eth0 scope link 2>/dev/null | head -n1 | awk '{ print $1 }'); G=$(ip route list dev eth0 2>/dev/null | awk '/default/{ print $3 }'); [ -n "$P" ] && [ -n "$G" ] && ip route replace "$P" via "$G" dev eth0 >/dev/null 2>&1

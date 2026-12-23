@@ -47,12 +47,14 @@ _RETRYABLE = (
 _BACKOFF_S = (2, 4, 8, 16, 32)
 
 
-def post(base, path, payload, timeout=60, retries=len(_BACKOFF_S)):
+def post(base, path, payload, timeout=60, retries=len(_BACKOFF_S),
+         hdrs=None):
     """POST {base}/{path} a JSON payload; return the decoded response.
 
     Retries only transport-close/reset/timeout failures, up to
     `retries` extra attempts with _BACKOFF_S delays. HTTPError and any
-    other exception propagate immediately.
+    other exception propagate immediately. `hdrs`, when a dict is
+    passed, is updated with the response headers (e.g. X-Total-Count).
     """
     last = None
     for attempt in range(retries + 1):
@@ -60,7 +62,10 @@ def post(base, path, payload, timeout=60, retries=len(_BACKOFF_S)):
             req = urllib.request.Request(
                 f"{base}/{path}", data=json.dumps(payload).encode(),
                 headers={"Content-Type": "application/json"})
-            return json.load(urllib.request.urlopen(req, timeout=timeout))
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                if hdrs is not None:
+                    hdrs.update(r.headers)
+                return json.load(r)
         except urllib.error.HTTPError:
             raise
         except _RETRYABLE as e:

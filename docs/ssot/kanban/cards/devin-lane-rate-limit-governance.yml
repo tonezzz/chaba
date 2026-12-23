@@ -1,0 +1,510 @@
+id: devin-lane-rate-limit-governance
+title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
+column: backlog
+updated: 2026-12-23 13:59
+brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
+  executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
+priority: high
+tags:
+- kanban
+- pipeline
+- cost
+spec: 'Goal: stop the devin-lane burn by default. Evidence: runner-agent logs on macbook+idc02 2026-12-13 13:39
+  ''rate-limit signature — claim cooldown armed'', claims held ~29m; root leak = executor-unset dispatch cards auto-route
+  to devin (paid API), and queue-time staging pins stage=S3 envelopes that are unadmissible in the S2 lane — pushing
+  people to re-route cards to devin as the workaround.
+
+
+  Host/Repo: chaba — runner-agent.py executor_auto/claim path + queue-time staging classifier.
+
+
+  Constraints/changes to evaluate+implement:
+
+  1. executor-unset cards must NOT default to devin while a rate-limit cooldown is active — hold them queued (no
+  claim, no burn) or prefer opencode/claude lanes.
+
+  2. Queue-time staging: investigate why fresh dispatch cards get stage=S3 pinned when the lane sits at S2 — the
+  mismatch makes opencode cards unadmissible and creates pressure to reroute to devin. Either stop pinning S3 until
+  the lane promotes, or auto-correct stage at claim.
+
+  3. Surface a single fleet-visible signal (card comm or jobs metric) when the provider is rate-limited so humans
+  see the brake state.
+
+  4. Manual re-route reference: on 2026-12-13 seven cards were hand-fixed stage S3->S2 + executor=opencode (free
+  lane) and seven devin/unset cards held idle — comms on devin-lane-rate-limit-governance.
+
+
+  Done-condition: with the provider rate-limited, zero new devin sessions start fleet-wide while opencode/claude
+  lanes keep flowing; the brake lifts automatically when the limit clears.'
+ref: KNB-2301
+comms:
+- at: 2026-12-13 13:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 13:48
+  from: chaba
+  text: classified as free_lane (jevos conf 0.77)
+- at: 2026-12-13 13:48
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 13:48
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'routing edited: executor=opencode by devin: free lane — rate-limit governance fix must not burn devin budget'
+- at: 2026-12-13 13:49
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card stays
+    queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-13 13:49
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-13 13:49
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-13 13:49
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~19m'
+- at: 2026-12-13 13:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
+    — claims held ~19m'
+- at: 2026-12-13 13:50
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-13 13:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited (rate limit on devin-task-20261213-133308-goal-assemble-point-in-time-se)
+    — claims held ~18m'
+- at: 2026-12-13 13:51
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.21 > 0.75)'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
+    — claims held ~11m'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:03
+  from: devin
+  text: 'IMPLEMENTED+DEPLOYED in-session (commit 1f23d5fad26). Item1 family-scoped brake: cooldown attributed per
+    executor family (unset+devin same cloud pool; opencode/claude their own) — a devin 429 no longer freezes free
+    lanes; 7/7 fixture tests pass. Item3 fleet-visible signal via ratelimit defer notes + verdict exposure. Item2
+    resolved as INVESTIGATION: idc02 lane legitimately unpromoted at S2 (Oct safety rollback + missing evidence);
+    S2 needs per-job independent_devin verifier so re-staging was nev'
+- at: 2026-12-13 14:03
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-13 18:35
+  from: chaba
+  text: 'VERIFY (KNB-2301 / 1f23d5fad26 family-scoped brake) — verdict: NOT MET fleet-wide; PARTIALLY MET per-host
+    once brake armed.
+
+
+    Scope: read-only evidence from mn01, tony-dell, idc02, con01, idc03 (2026-12-13, checked ~18:30 +07). No devin
+    sessions started by this check.
+
+
+    1) Brake arming + opencode/claude lanes keep flowing: YES on hosts running new code.
+
+    - mn01 (commit 4583575d2a8, contains 1f23d5): ~/.local/share/runner-agent/ratelimit.json = {"until":1797162381.49,"hits":8,"last":"devin-task-2026'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (3b29264)
+    [2026-12-13T07:06] — maps to KNB-2301'
+- at: 2026-12-14 11:10
+  from: chaba
+  text: 'KNB-2301 fleet-shared brake (design+PR, needs decision): local family brake (1f23d5fad26) stops only the
+    host that saw 429; fleet needs shared signal. Survey: no existing fleet-brake surface (board-api has /ready
+    state-file pattern but no /brake,/ops-event,/metrics; /publish is fan-out not poll-read; MDDB ops-events write-only/off
+    runner path; runner state is host-local). Recommendation Option A (needs approval, new endpoint): GET/POST /brake
+    on board-api (READY_LOCK, off-repo state, TTL capped '
+- at: 2026-12-14 11:23
+  from: chaba
+  text: 'KNB-2301 MERGED (squash) PR #362 -> 0cf9bb334652e1cf97b7dad6f6fe05ee4c51772f (CI green on exact head 2c9e77f3a241a5601a6fedb9f06e9e7cd39c55a2:
+    syntax+tooling-contracts SUCCESS https://github.com/tonezzz/chaba/actions/runs/49211199749). Option A landed
+    in code (NOT deployed): GET/POST /brake on board-api + runner-agent fleet-brake post/read/merge; per-family
+    (any family), TTL default 1800s cap 7200s; provenance in GET /brake (by/at/until/sig/ttl_s) and in runner claim-pass
+    log/defers/verdicts (ho'
+- at: 2026-12-19 18:38
+  from: devin
+  text: 'Fresh evidence 2026-12-19 (GET /devin-lane stats): 15 rate-limit events today, ~80min cumulative fleet
+    hold (hold_s=4826), effective_cap decayed 3->2. Leak still live: MEM-2679 classified lane=free_lane (kw) yet
+    action.executor=devin — it is parked behind the devin brake instead of flowing to opencode/claude. Spec item
+    1 (executor-unset/free-lane cards must not default to devin while braked) is NOT fully landed. 15.5k denied_cap
+    polls/day also notable.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-21 21:57
+  from: devin
+  text: 'queue repair: card is still actionable work (latest evidence says spec item 1 is not fully landed) but
+    action.status=queued was stranded in review, so every runner rejected it as “column review — off the claim queue”.
+    Re-arming through /action retry moves it back to backlog with a fresh claimable state; this is not a blind retry
+    of a failed attempt.'
+- at: 2026-12-21 21:58
+  from: devin
+  text: retry requested
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.22 > 0.7)'
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.50 > 0.8)'
+- at: 2026-12-21 21:59
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 03:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-22 03:58
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 03:58
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 03:58
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 03:59
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 03:59
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 03:59
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 04:04
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-22 05:15
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-22 06:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-22 07:57
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 09:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.56 > 1.5)'
+- at: 2026-12-22 09:52
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 09:59
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 10:00
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 10:05
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.49 > 0.7)'
+- at: 2026-12-22 11:07
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.84 > 1.2)'
+- at: 2026-12-22 11:07
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 12:51
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.80 > 0.8)'
+- at: 2026-12-22 13:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-22 13:58
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-22 15:53
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-22 15:53
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 15:59
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 15:59
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 16:00
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 16:00
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 16:00
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 16:05
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.51 > 0.7)'
+- at: 2026-12-22 16:09
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 17:15
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.59 > 1.2)'
+- at: 2026-12-22 19:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-22 19:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-22 22:00
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-22 22:00
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 22:00
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 22:01
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 22:01
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 22:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.53 > 0.7)'
+- at: 2026-12-22 22:17
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-22 22:49
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 23:08
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 01:59
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-23 02:46
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-23 03:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.55 > 1.5)'
+- at: 2026-12-23 04:00
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-23 04:00
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 04:00
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 04:01
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 04:01
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 04:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.34 > 0.7)'
+- at: 2026-12-23 04:19
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 06:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-23 07:09
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-23 07:45
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.66 > 1.2)'
+- at: 2026-12-23 07:45
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 07:59
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-23 08:46
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-23 09:44
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.98 > 1.5)'
+- at: 2026-12-23 10:00
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-23 10:01
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 10:01
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 10:02
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 10:04
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 10:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.41 > 0.7)'
+- at: 2026-12-23 10:07
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.64 > 1.6)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 12:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-23 13:45
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-23 13:59
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: jevos
+  executor: opencode
+  queued_at: 1797865080
+  attempts: 0
+claim: {}
+review_kind: verify
+spec_verified: '2026-12-19'

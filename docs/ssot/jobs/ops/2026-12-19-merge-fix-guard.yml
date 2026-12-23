@@ -1,0 +1,101 @@
+title: Merge fix-guard — detect merges that revert recently-landed fix lines
+date: 2026-12-19
+dispatch: 20261219-214746-detect-when-a-merge-commit-rev
+card: merge-revert-fix-loss-detector
+ref: OPS-2706
+
+problem: |
+  2026-12-19 produced the incident twice in one day: manual merge
+  9172b0a0ed9 silently reverted all 6 litellm path fixes from
+  d7d3a0e2514 in ssot.jobs.yml ~40min after they landed (conflict
+  resolution took the pre-fix side on exactly the touched hunks), and
+  a stale dispatch branch (ba6731cd9b0) reverted the re-apply the same
+  way. A fix can land, get reverted by ANY later merge, and nothing
+  notices until a symptom resurfaces. Prior dispatches on this card
+  already closed the reverter itself (jobs-union merge driver got
+  proper 3-way per-entry arbitration, d476292b1f6; rendered manifests
+  re-converged fleet-wide) — this lane is the DETECTION half for any
+  remaining revert path (manual merges, stale-branch rebases, future
+  drivers).
+
+change: |
+  - scripts/ops/fix-guard.py — for every first-parent merge M on
+    origin/master inside a 24h window (best-effort `git fetch origin
+    master` first, local ref fallback):
+      1. side commits = `git rev-list <P1> ^<P2> [^<Pn>]` restricted to
+         the window and the scoped pathspecs — everything on the
+         mainline side the merge had to preserve (includes fixes that
+         landed via earlier dispatch merges, not just first-parent
+         commits).
+      2. fix commits = side commits whose subject matches FIX_RE
+         (fix/hotfix/bugfix/repair/re-apply/revert/patch/correct/
+         restore/reinstate) — `--all-commits` widens to every side
+         commit for tuning.
+      3. protected lines = `+` lines those commits added in scoped,
+         non-generated files, filtered to lines still present in P1's
+         tree (a line a later mainline commit already removed is not
+         this merge's revert).
+      4. dropped = protected lines absent from M's version of the file
+         (set-membership per file, per the spec's "line still exists"
+         semantics).
+    Scope: docs/ssot/infrastructure/ssot.jobs.yml + scripts/ +
+    ansible/; excluded: */generated/*, node_modules, __pycache__,
+    *.min.js/*.min.css/*.pyc (vendored content merges legitimately
+    rewrite).
+  - Board reporting (converge-check pattern): digest card
+    `merge-fix-guard` created in review/triage on first finding;
+    comments deduped per dropped line (sha1 key in
+    ~/.local/state/fix-guard.json, FIX_GUARD_STATE override); each
+    incident names the merge sha+subject, file, dropped line samples,
+    the fix commits that added them, and whether the lines are STILL
+    MISSING on the ref tip or since restored. Card auto-closes when
+    the window is clean or every dropped line is back on tip. Exit
+    code 1 only when previously-unreported findings post (one failure
+    blip per incident, not per window); --no-board/--json for manual
+    scans.
+  - docs/ssot/infrastructure/ssot.jobs.yml — job `fix-guard` on idc03,
+    systemd, every 30min, cwd = served checkout
+    ~/CascadeProjects/chaba-tony-dell (same as merge-sweep — freshest
+    origin/master), condition_path guards until the script lands
+    post-merge, emit_run wired. systemd/generated/idc03/fix-guard.{service,timer}
+    rendered; docs/ssot/generated/jobs.idc03.yml regenerated;
+    ssot.quality.yml audit.fix-guard registered (scheduled-audit lane).
+
+acceptance: |
+  - Retroactive proof on the real incident: `--window-hours 30
+    --no-board --json` flags merge 9172b0a0ed9 dropping 3 unique lines
+    added by fix d7d3a0e2514 in ssot.jobs.yml
+    (still_missing_tip=0 — correctly marked restored after the
+    re-applies). ~8s for a 24h window.
+  - Live board path verified: full run (board mode) created card
+    merge-fix-guard in review/triage and posted the incident comment —
+    GET /card/merge-fix-guard confirms both.
+  - tests/ops/test_fix_guard.py — 10 tests, all pass: reverting merge
+    flagged (both files, fix_commits, still_missing_tip), clean merge
+    silent, non-fix subject not protected (+ --all-commits broad mode),
+    out-of-scope file ignored, generated path excluded, line removed
+    on mainline pre-merge not flagged, tip-restore marks resolved,
+    no-merge clean, is_scoped + FIX_RE units.
+  - render-jobs.py --check OK (556 jobs); jobs-render-drift.py
+    --repo-only 0 fail; only jobs.idc03.yml catalog changed (+fix-guard).
+
+deployment: |
+  Job card — 'merged to master' is NOT done. After merge:
+  `python3 scripts/render-jobs.py --host idc03 --ids fix-guard
+  --install` on idc03 (or let jobs-units-converge/deploy-window pick
+  it up), then the ConditionPathExists skips itself until
+  chaba-tony-dell pulls the script. First real run posts to
+  merge-fix-guard only if a NEW dropped line appears in the window —
+  the 9172b0a0ed9 incident keys were already consumed by the
+  verification run on idc02, but idc03's own state file is fresh so
+  its first run may re-post that one resolved incident once before
+  the card auto-closes on the following clean pass.
+
+options_deferred: |
+  (a) pre-push hook on master — heavy, rejected per spec.
+  (b) extend merge-sweep/kanban-commit to warn inline — possible
+  follow-up now that the detector exists as a library; the scheduled
+  lane covers detection, inline warning would shorten time-to-alert.
+  Fix-commit detection is subject-regex heuristic — commits that fix
+  without fix-ish subjects are invisible unless --all-commits; widen
+  FIX_RE if misses appear.

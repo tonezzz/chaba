@@ -1,0 +1,330 @@
+id: ops-shared-data-tier
+title: 'Shared read-only data tier for dispatch worktrees: kill the repeated gitignored-data staging tax'
+column: done
+updated: 2026-12-20 09:43
+brief: Every data-touching dispatch re-stages the same gitignored datasets (primer lessons repeat it). Build ~/CascadeProjects/chaba-data/
+  synced nightly via OPS-1737 machinery; worktrees consume via env/symlink instead of re-fetching.
+priority: high
+tags:
+- ops,dispatch,data
+spec: 'Evidence (chat 2026-12-19): primer lessons injected into nearly every dispatch say ''worktrees lack experiments/*/data''
+  — each session ssh-copies or rebuilds price panels, news pool, MOC series from scratch. 5-20min tax per dispatch,
+  recurring.
+
+
+  BUILD (depends on/coordinates with OPS-1737 ops-data-durability-rsync — same rsync machinery, different consumer):
+
+  1. Define tier layout: ~/CascadeProjects/chaba-data/<dataset>/ on EACH job host (tony-dell, idc02, idc03, con01,
+  tony-omen, mn01 as capacity allows) — sources: fdi-sector-impact/data/ (set_stocks panels, set indexes, moc_trade_monthly.csv),
+  gold-thb-usd-causality/data/ (xau_usd, usd_thb, set-foreign-trade), news pool (news_candidates.jsonl + event_news_links.jsonl
+  — bigger, ~tens MB, include if size sane).
+
+  2. Populate: rsync pull from canonical hosts (idc03 served checkout for news; tony-dell for gold/fdi lab data
+  — verify actual locations via OPS-1731 data-assets.yml which now exists!) nightly, off-peak; first run manual.
+
+  3. Consumer contract: dispatch worktree setup exports DATA_DIR=/home/tony/CascadeProjects/chaba-data (or per-dataset
+  symlinks experiments/*/data -> tier) — implement as a small wrapper in runner-agent worktree-prep OR document+env
+  in dispatch prompt template. Prefer env-var over symlink (scripts already take data dirs as args/env in most cases
+  — verify per-script).
+
+  4. Freshness: tier is nightly — dispatches needing TODAY''s data (news pool) must still pull live or accept <=24h
+  staleness; document which datasets are safe-stale (price panels: yes after close; news pool: no — point at live
+  idc03 path).
+
+  5. Size guard: df pre-flight per host (actuator contract from OPS-1737 comment); skip datasets that don''t fit;
+  report per-host coverage.
+
+
+  Done-when: >=3 hosts have populated tier; one real dispatch runs using tier data without re-staging (verify via
+  comm/transcript); docs note added to dispatch primer lessons replacing the ''worktrees lack data'' warnings with
+  tier usage; OPS-1737 and this card cross-linked.
+
+
+  Constraints: read-only consumption (dispatches must NOT write into tier — outputs go to worktree data/ as today);
+  no secrets; coordinate file ownership with OPS-1737 (it owns the sync jobs, this card owns layout+consumer contract
+  — or merge scopes if cleaner, state choice in card comms).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797657718
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-19 10:20
+    zero_commit: 2026-12-19 12:19
+  last_failure: unit did not exit 0 (finish report exit=1) — unmerged partial work isn't auto-merged
+  verified: true
+  runner: tony-dell
+  task_id: 25691219-123720-evidence-chat-2026-12-19-prime
+comms:
+- at: 2026-12-19 09:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 09:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 09:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.62 > 0.7)'
+- at: 2026-12-19 09:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:58
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:58
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:05
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 10:06
+  from: chaba
+  text: started devin-task-20261219-100652-evidence-chat-2026-12-19-prime on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 10:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-data-asset-catalog] primer injected 8 lesson(s): Dispatch worktrees lack
+    `e; Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
+    Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-100652-evidence-chat-2026-12-19-prime no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 10:39'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:13
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 10:13
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 10:14
+  from: chaba
+  text: started devin-task-25691219-101430-evidence-chat-2026-12-19-prime on tony-dell (dispatch executor=claude)
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-data-asset-catalog] primer injected 8 lesson(s): Dispatch worktrees lack
+    `e; Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
+    Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 10:20
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-100652-evidence-chat-2026-12-19-prime no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 10:20
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-19 10:24
+  from: devin
+  text: 'scope split vs OPS-1737 (stated per spec): THIS card owns scripts/chaba-data-sync.sh + ~/CascadeProjects/chaba-data
+    layout + consumer contract (DATA_DIR env in devin/claude-dispatch, DATA_TIER prompt block, KB runbook). OPS-1737
+    keeps scripts/data-durability-sync.sh + mn01 ~/data-durability additive replica — same sources, different consumer
+    (backup vs consumption mirror). Progress: sync script written+tested; tier POPULATED on all 6 job hosts (419MiB,
+    3 legs each, verified set_stocks=87 + mai/u'
+- at: 2026-12-19 10:26
+  from: devin
+  text: 'DONE — committed on dispatch branch (60a3a8bdb71 + outcome doc e664d5c085e). Done-when all met: (1) tier
+    populated on ALL 6 job hosts — ~/CascadeProjects/chaba-data 419MiB, 3 legs rc=0 each (fdi data+catalog from
+    idc03 served checkout; gold-lab from tony-dell exec checkout minus set50_factsheets); (2) real dispatch verified
+    — 25691219-102407-verify-the-shared-data-tier-ca exit 0, DATA_DIR=/home/tony/CascadeProjects/chaba-data live
+    in env, read usd_thb.csv + 87 set_stocks panels with zero re-stag'
+- at: 2026-12-19 10:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 10:36
+  from: chaba
+  text: pushed dispatch/25691219-101430-evidence-chat-2026-12-19-prime to origin
+- at: 2026-12-19 10:36
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 10:36
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 11:03
+  from: tony
+  text: retry requested
+- at: 2026-12-19 11:04
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 11:05
+  from: chaba
+  text: started devin-task-20261219-110513-evidence-chat-2026-12-19-prime on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 11:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-data-asset-catalog] primer injected 8 lesson(s): Dispatch worktrees lack
+    `e; Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
+    Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 11:05
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-110513-evidence-chat-2026-12-19-prime.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 11:06
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 11:36'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:36
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 11:37
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed: con01,
+    tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 11:37
+  from: chaba
+  text: started devin-task-20261219-113720-evidence-chat-2026-12-19-prime on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 11:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-data-asset-catalog] primer injected 8 lesson(s): Dispatch worktrees lack
+    `e; Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
+    Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 11:37
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human'
+- at: 2026-12-19 11:38
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 12:38'
+- at: 2026-12-19 12:01
+  from: tony
+  text: retry requested
+- at: 2026-12-19 12:02
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:08
+  from: tony
+  text: retry requested
+- at: 2026-12-19 12:14
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 12:15
+  from: chaba
+  text: started devin-task-20261219-121521-evidence-chat-2026-12-19-prime on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 12:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-data-asset-catalog] primer injected 8 lesson(s): Dispatch worktrees lack
+    `e; Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
+    Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no (column -> backlog)'
+- at: 2026-12-19 12:20
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 12:50'
+- at: 2026-12-19 12:21
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
+    isn''t auto-merged; auto-retry queued (attempt 2/2)'
+- at: 2026-12-19 12:36
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 12:36
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 12:37
+  from: chaba
+  text: started devin-task-25691219-123720-evidence-chat-2026-12-19-prime on tony-dell (dispatch executor=claude)
+- at: 2026-12-19 12:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-data-asset-catalog] primer injected 8 lesson(s): Dispatch worktrees lack
+    `e; Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [ops-data-durability-rsync] primer injected 8 lesson(s): Shared `allowlist.playl;
+    Dispatch worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-19 12:46
+  from: devin
+  text: 'attempt-2 recovery DONE — cherry-picked attempt-1 verified work (60a3a8b+e664d5c) onto current master,
+    caught+fixed a cherry-pick silent revert in ssot.jobs.yml (39 lines of same-day master edits were dropped; restored,
+    block re-inserted byte-identical — final diff pure +107). Re-verified live: exact merge-gate pytest set 256/256
+    pass (attempt-1 hold was test_claim_cycle_races flake), render-jobs --check OK 542 jobs, tier populated on ALL
+    6 hosts (425M each, status.json ok, timers active+enabled'
+- at: 2026-12-19 12:50
+  from: chaba
+  text: 'merge-sweep: merged c069aa86 (dispatch/25691219-123720-evidence-chat-2026-12-19-prime from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-123720-evidence-chat-2026-12-19-prime.md)
+    — auto-closed'
+- at: 2026-12-19 12:50
+  from: local
+  text: 'pub milestone: card verified: ops-shared-data-tier on idc03 — merged c069aa86 (dispatch/25691219-123720-evidence-chat-2026-12-19-prime
+    from tony-dell) -> origin/master — verified — a — merged c069aa86 (dispatch/25691219-123720-evidence-chat-2026-12-19-prime
+    from tony-dell) -> origin/master — verified — auto-closed [evt-c89736f52e02c34d]'
+- at: 2026-12-19 12:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-123720-evidence-chat-2026-12-19-prime,
+    branch dispatch/25691219-123720-evidence-chat-2026-12-19-prime on tony-dell'
+- at: 2026-12-19 12:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 12:51
+  from: chaba
+  text: pushed dispatch/25691219-123720-evidence-chat-2026-12-19-prime to origin
+- at: 2026-12-19 12:51
+  from: chaba
+  text: dispatch/25691219-123720-evidence-chat-2026-12-19-prime already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 09:43
+  from: chaba
+  text: '[strand-conflict:e664d5c085e8|docs/ssot/infrastructure/ssot.jobs.yml, scripts/devin/runner-tooling.manifest.json,
+    scripts/render-jobs.py] merge-sweep: dispatch/25691219-101430-evidence-chat-2026-12-19-prime conflicts with
+    origin/master: docs/ssot/infrastructure/ssot.jobs.yml, scripts/devin/runner-tooling.manifest.json, scripts/render-jobs.py
+    — merge aborted. The card is already done+verified; resolve by hand or re-dispatch'
+ref: OPS-1742
+claim:
+  since: 2026-12-19 12:36
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 12:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-123720-evidence-chat-2026-12-19-prime.md

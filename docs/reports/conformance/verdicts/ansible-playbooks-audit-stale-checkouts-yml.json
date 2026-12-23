@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/audit-stale-checkouts.yml",
+  "slug": "ansible-playbooks-audit-stale-checkouts-yml",
+  "audited_at": "2026-12-07T21:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Read-only fleet audit of chaba exec checkouts (~/CascadeProjects/chaba per host): behind/ahead/dirty/locked/in-progress state vs origin/master, per-host YAML reports under reports/ansible-benchmark/stale-checkouts/, and opt-in board-api card + deduped fp= comments + per-host decision requests to Tony.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Strictly read-only against hosts: probe uses git status/rev-list/rev-parse only (changed_when:false, failed_when:false, become:false, check_mode:no); header explicitly forbids stash/reset/pull and card-YAML writes — board-api is the only mutation door and it is used correctly (/card, /comment, /request on idc03).",
+    "Target scoping respects the change-procedure groups rule: hosts all:!disabled:!macos in both plays; idc01 (disabled) and kk-mac (macos) excluded; portable laptops stay in scope because unreachable degrades gracefully (failed_when:false + JSON probe).",
+    "Board integration follows the dedupe contract: POST /card tolerates 400 'already exists', comments dedupe on fp=<fingerprint> of host:reasons, fp=cleared posted only when the last fp= comm isn't already cleared, and per-host /request posts carry clickable options with a marked suggestion (stash-u-ff recommended, abandon flagged destructive) — matches the spec-gathering/decision-assist duty.",
+    "Scheduled lane is codified: ssot.jobs.yml ansible-stale-checkouts (retired tony-dell dup) and the canonical idc02 ansible-audit-board wrapper runs this playbook with board_notify=true daily — declared-or-dead satisfied.",
+    "Artifacts land in the canonical reports/ansible-benchmark/<area>/ tree per the prep_plan_apply_verify artifact contract; no bulky logs in comms (fingerprint + report path only).",
+    "Graceful degradation: missing checkout emits {exists:false} JSON rather than failing; probe parse guards on rc==0; second play rebuilds stale_hosts/fingerprint from hostvars so --limit cannot filter out reporting."
+  ],
+  "drift_or_risk": [
+    "Probe runs `git fetch -q origin` before measuring — updates remote-tracking refs, i.e. a .git write, while the header calls the playbook 'read-only'. Harmless for staleness semantics (it IS the point) but slightly looser than audit-worktrees.yml which deliberately uses last-fetched refs only ('no network'). Inconsistent read-only definition across sibling audits; cosmetic.",
+    "Not registered in ssot.ansible-change-procedure.yml playbook_registry — registry is curated/not exhaustive so this is acceptable, but a one-line entry would help discovery.",
+    "behind>200 / dirty>0 / ahead>0 thresholds are playbook vars, not SSOT — fine for an audit heuristic, just noting the policy lives in-file."
+  ],
+  "followups": [],
+  "evidence": "yaml.safe_load parse OK (2 plays); cross-checked hosts groups against ansible/inventory/hosts.yml (disabled: idc01, macos: kk-mac); ssot.jobs.yml entries ansible-stale-checkouts (enabled:false, retired dup) + ansible-audit-board lane confirmed; board-api endpoints used match the unified mutation door (/card /comment /request on https://idc03.taila0626a.ts.net:10000)."
+}

@@ -1,0 +1,119 @@
+---
+# lib-bench.yml — fleet library benchmark runner (BEN-2520).
+#
+# Runs ansible/lib-bench/lib_bench.py on each target host inside its
+# ~/.venvs/lib-bench (uv py3.12) against the pinned fixture matrices in
+# ansible/lib-bench/assets/, then fetches results JSON back to the
+# controller's ~/lib-bench/results/<host>.json (latest; snapshot runs
+# into reports/lib-bench/<ts>/ for the ledger).
+#
+# Mutating steps (venv ensure, bench run, fetch) are gated behind
+# lib_bench_apply — default run is a read-only report of what would
+# happen. Always run with an explicit host scope:
+#
+#   ansible-playbook -i inventory/hosts.yml \
+#     playbooks/lib-bench.yml --limit tony-dell:tony-macbook:tony-omen \
+#     --check --diff
+#   scripts/ansible-run.sh playbooks/lib-bench.yml \
+#     --limit tony-dell:tony-macbook:tony-omen \
+#     -e lib_bench_apply=true
+#
+# Bench script + fixtures are versioned in ansible/lib-bench/ — every
+# run scores identical matrices so cross-host/cross-time comparisons
+# stay valid. See ansible/lib-bench/extract_assets.py for provenance
+# and the deliberate-refresh procedure.
+#
+# Results ledger: fetched JSONs land in ~/lib-bench/results/<host>.json
+# on the controller. Snapshot a run into the repo ledger with:
+#   ansible/lib-bench/lib_bench_report.py --snapshot \
+#     docs/reports/lib-bench/<date>-<tag>/   # run from a checkout
+# (copies the per-host JSONs + writes SUMMARY.md + ledger.json).
+#
+# Timing modes: default is idle timing. Set lib_bench_stress>0 (e.g.
+# cpu_count) to also record contended timings — RUN-1b showed threaded
+# libs can be 50x slower under oversubscription, so verdicts should
+# cite both. Results JSON records loadavg + stress_workers so a
+# contended run can't be mistaken for an idle one.
+#
+# GPU note: the gbdt_fit kernel's xgboost-cuda cell touches the GPU for
+# ~seconds per rep; run is niced. GTX1650 hosts share the GPU with
+# interactive/whisper workloads — keep reps small (default 5).
+- name: fleet library benchmark
+  hosts: tony-dell:tony-macbook:tony-omen
+  gather_facts: false
+
+  vars:
+    lib_bench_apply: false
+    bench_home: /home/tony/lib-bench
+    bench_venv: /home/tony/.venvs/lib-bench
+    bench_reps: 5
+    lib_bench_stress: 0
+    lib_bench_kernels: ""
+
+  tasks:
+    - name: ensure bench dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ bench_home }}"
+        - "{{ bench_home }}/assets"
+        - "{{ bench_home }}/results"
+
+    - name: stage bench script + assets
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ bench_home }}/{{ item.dest }}"
+        mode: "0644"
+      loop:
+        - { src: "{{ playbook_dir }}/../lib-bench/lib_bench.py",
+            dest: "lib_bench.py" }
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/gbdt_matrix.npz",
+            dest: "assets/gbdt_matrix.npz" }
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/knn_matrix.npz",
+            dest: "assets/knn_matrix.npz" }
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/load_matrix.csv",
+            dest: "assets/load_matrix.csv" }
+        - { src: "{{ playbook_dir }}/../lib-bench/assets/rolling_matrix.npz",
+            dest: "assets/rolling_matrix.npz" }
+      loop_control:
+        label: "{{ item.dest }}"
+
+    - name: ensure bench venv exists
+      ansible.builtin.stat:
+        path: "{{ bench_venv }}/bin/python"
+      register: bench_venv_bin
+      when: lib_bench_apply | bool
+
+    - name: create venv + install deps (first run only)
+      ansible.builtin.command: >-
+        /bin/bash -lc "{{ lookup('env', 'HOME') }}/.local/bin/uv venv
+        --python 3.12 {{ bench_venv }} &&
+        {{ lookup('env', 'HOME') }}/.local/bin/uv pip install
+        --python {{ bench_venv }}/bin/python numpy pandas scipy
+        scikit-learn xgboost polars faiss-cpu bottleneck"
+      args:
+        creates: "{{ bench_venv }}/bin/python"
+      when:
+        - lib_bench_apply | bool
+        - not bench_venv_bin.stat.exists
+
+    - name: run library benchmark
+      ansible.builtin.command: >-
+        nice -n 10 {{ bench_venv }}/bin/python
+        {{ bench_home }}/lib_bench.py --assets {{ bench_home }}/assets
+        --out {{ bench_home }}/results/{{ inventory_hostname }}.json
+        --reps {{ bench_reps }}
+        {% if lib_bench_stress | int > 0 %}--stress {{ lib_bench_stress }}{% endif %}
+        {% if lib_bench_kernels | length > 0 %}--kernels {{ lib_bench_kernels }}{% endif %}
+      register: bench_run
+      changed_when: true
+      when: lib_bench_apply | bool
+
+    - name: fetch results to controller
+      ansible.builtin.fetch:
+        src: "{{ bench_home }}/results/{{ inventory_hostname }}.json"
+        dest: "{{ lookup('env', 'HOME') }}/lib-bench/results/{{ inventory_hostname }}.json"
+        flat: true
+      when: lib_bench_apply | bool

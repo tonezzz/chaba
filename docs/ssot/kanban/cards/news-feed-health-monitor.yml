@@ -1,0 +1,271 @@
+id: news-feed-health-monitor
+title: Feed-health monitor — dead feeds currently die silently
+column: done
+updated: 2026-12-20 09:42
+brief: 'Weakpoint sweep: nothing watches whether news feeds actually return items. Lab JSONL (7d) shows thb/set
+  pools dominated by Facebook/aggregators (60 items/7d total, top source LINE TODAY=10); a feed can go dark and
+  sentiment quality degrades invisibly. WP fin-* feeds and market-news-feeds share the same blind spot.'
+priority: medium
+tags:
+- news
+- monitoring
+spec: 'Add a weekly (or daily-light) feed-health check: for each feed in scripts/ada/news-feeds.json + the lab Google-News
+  queries, count items produced in trailing 7d; flag feeds below floor (e.g. <3 items/wk for active feeds, or zero
+  for 3+ consecutive checks). Output: card comms or a section in an existing digest (fleet-jobs-report or market-report)
+  — NOT a new alert channel.\n\nAlso report source-diversity stats per asset (the Facebook/aggregator concentration
+  found in news_headlines_2026-12.jsonl) so relevance decay is visible, not just outages.\n\nDone-when: a deliberately-broken
+  test feed produces a visible flag within one check cycle; baseline report posted on card.'
+ref: AUD-2403
+comms:
+- at: 2026-12-14 13:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 13:43
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-14 13:43
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 13:43
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.85 > 0.7)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: tony-dell
+  text: claimed
+- at: 2026-12-14 13:44
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 13:45
+  from: chaba
+  text: started devin-task-25691214-134537-add-a-weekly-or-daily-light-fe on tony-dell (dispatch executor=claude)
+- at: 2026-12-14 13:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-bge-education-shadow] SWEEP diagnosis: killed by
+    timeou; [market-report-sentiment-line] primer injected 8 lesson(s): [market-report-senti; [market-report-sentiment-line]
+    primer injected 8 lesson(s): [market-report-senti; [market-report-sentiment-line] primer injected 8 lesson(s):
+    [wiki-market-news-di; [news-feed-registry-single-source] primer injected 8 lesson(s): [market-news-fee; Dispatcher
+    migration is complete: zero `dispatch: dispatcher`'
+- at: 2026-12-14 13:48
+  from: tony-dell
+  text: 'finished (failed): no exit record — unit gone reports collected defaults (unproven, not ok) is check belongs.
+    | Let me look at how `news-re — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-14 14:18'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'tony-dell defers: runner at cap (0/0 local, 0/0 remote)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.48 > 0.75)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.90 > 0.7)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'con01 defers: runner at cap (0/0 local, 0/0 remote)'
+- at: 2026-12-14 13:49
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 13:49
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 13:49
+  from: chaba
+  text: started devin-task-20261214-134941-add-a-weekly-or-daily-light-fe on tony-macbook (dispatch executor=claude)
+- at: 2026-12-14 13:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-bge-education-shadow] SWEEP diagnosis: killed by
+    timeou; [market-report-sentiment-line] primer injected 8 lesson(s): [market-report-senti; [market-report-sentiment-line]
+    primer injected 8 lesson(s): [market-report-senti; [market-report-sentiment-line] primer injected 8 lesson(s):
+    [wiki-market-news-di; [news-feed-registry-single-source] primer injected 8 lesson(s): [market-news-fee; Dispatcher
+    migration is complete: zero `dispatch: dispatcher`'
+- at: 2026-12-14 13:55
+  from: devin
+  text: 'progress: scripts/ada/news-feed-health.py implemented — checks 25 registry feeds + 6 lab GN queries (7d
+    usable-item floors, event-driven flood feeds exempt from count floor), source-diversity stats per lab asset
+    from news_headlines_*.jsonl, output = weekly card comms digest. 10 unit tests pass; live dry-run clean (0 feed
+    flags, 0 diversity flags). Job declared in ssot.jobs.yml (tony_dell Sun 12:30) + units rendered. Baseline report
+    posting next.'
+- at: 2026-12-14 13:56
+  from: chaba
+  text: 'news-feed-health 2026-12-14: 31 feeds / 7d — 0 flagged
+
+    diversity: set n=31 src=23 top1=LINE TODAY:10% · thb n=32 src=22 top1=LINE TODAY:16% · xau n=46 src=30 top1=Livemint:13%
+
+    all feeds above floor; no source concentration.'
+- at: 2026-12-14 13:56
+  from: devin
+  text: 'attempt 2 in progress: scripts/ada/news-feed-health.py written (wp scope = WP news counts per meta.source_feed;
+    lab scope = news_headlines JSONL per asset:lang pool + per-asset source-diversity stats; dead=<0 items x3 consecutive
+    checks, low=<3/wk; card comms output, no new channel). 15 unit tests green, render-jobs --check OK on idc03+tony_dell,
+    ssot.jobs.yml declares news-feed-health-wp (idc03 Sun 05:40) + news-feed-health-lab (tony_dell Sun 08:15). Next:
+    real baseline runs on both hosts, brok'
+- at: 2026-12-14 13:56
+  from: chaba
+  text: '## news-feed-health — lab Google-News pools (7d)
+
+
+    | pool | items | zero-streak | status |
+
+    |---|---|---|---|
+
+    | set/en | 3 | 0 | ok |
+
+    | set/th | 29 | 0 | ok |
+
+    | thb/en | 12 | 0 | ok |
+
+    | thb/th | 24 | 0 | ok |
+
+    | xau/en | 37 | 0 | ok |
+
+    | xau/th | 9 | 0 | ok |
+
+
+    flags: 0 dead, 0 low
+
+
+    ### source diversity per asset (same window)
+
+
+    | asset | items | sources | top source | top1 share | top3 share |
+
+    |---|---|---|---|---|---|
+
+    | set | 32 | 23 | kaohoon international | 9% | 25% |
+
+    | thb | 36 | 22 | Traders Uni'
+- at: 2026-12-14 13:56
+  from: chaba
+  text: "## news-feed-health — wp news feeds (7d window)\n\n| feed | items | zero-streak | status |\n|---|---|---|---|\n|
+    bangkokpost-business | 67 | 0 | ok |\n| bangkokpost-thailand | 143 | 0 | ok |\n| bangkokpost-world | 126 | 0
+    | ok |\n| gn-ai-3d | 11 | 0 | ok |\n| gn-ai-chip | 87 | 0 | ok |\n| gn-ai-local | 19 | 0 | ok |\n| gn-ai-models
+    | 14 | 0 | ok |\n| gn-ai-video | 38 | 0 | ok |\n| gn-fin-dollar-en | 35 | 0 | ok |\n| gn-fin-gold-en | 33 |
+    0 | ok |\n| gn-fin-oil-en | 41 | 0 | ok |\n| gn-fin-set-en | 1 | 0 | \U0001F7E1 lo"
+- at: 2026-12-14 13:57
+  from: devin
+  text: 'done-when evidence — deliberately-broken test feed flags within one check cycle. Test config (/tmp/nfh-test/feeds.json:
+    good feed + dead GN query + refused conn + empty RSS + stale-only RSS) run via scripts/ada/news-feed-health.py
+    --no-lab --no-jsonl produced: test-dead-url FLAG low-yield 0<3 + empty-feed; test-broken FLAG fetch-error connection
+    refused; test-empty FLAG low-yield+empty-feed; test-old (pubDate 2026-11-01) FLAG low-yield 0<3. All flags visible
+    in a single run; event_driven feeds w'
+- at: 2026-12-14 13:57
+  from: chaba
+  text: "## news-feed-health — wp news feeds (7d window)\n\n| feed | items | zero-streak | status |\n|---|---|---|---|\n|
+    bangkokpost-business | 84 | 0 | ok |\n| bangkokpost-thailand | 163 | 0 | ok |\n| bangkokpost-world | 154 | 0
+    | ok |\n| gn-ai-3d | 11 | 0 | ok |\n| gn-ai-chip | 106 | 0 | ok |\n| gn-ai-local | 22 | 0 | ok |\n| gn-ai-models
+    | 17 | 0 | ok |\n| gn-ai-video | 49 | 0 | ok |\n| gn-fin-dollar-en | 35 | 0 | ok |\n| gn-fin-gold-en | 33 |
+    0 | ok |\n| gn-fin-oil-en | 41 | 0 | ok |\n| gn-fin-set-en | 1 | 0 | \U0001F7E1 l"
+- at: 2026-12-14 13:57
+  from: chaba
+  text: 'news-feed-health lab 2026-12-14: 6 feeds ok=2 low=0 dead=0 zero-watching=4
+
+    diversity: xau:15src top1=Source0 7%'
+- at: 2026-12-14 13:57
+  from: chaba
+  text: "news-feed-health lab 2026-12-14: 6 feeds ok=2 low=0 dead=4\n\U0001F534 dead: set/en=0/7d(streak 3), set/th=0/7d(streak
+    3), thb/en=0/7d(streak 3), thb/th=0/7d(streak 3)\ndiversity: xau:15src top1=Source0 7%"
+- at: 2026-12-14 14:00
+  from: devin
+  text: 'done — commit 72004216737 on dispatch/25691214-134537-add-a-weekly-or-daily-light-fe (not pushed, per dispatch
+    rules). Deliverables: scripts/ada/news-feed-health.py (31 feeds: 25 registry + 6 lab GN queries, 7d usable floors,
+    event-driven flood exemption, source-diversity per asset), news-feeds.json event_driven flags, ssot.jobs.yml
+    news-feed-health job (tony_dell Sun 12:30) + rendered units, tests/ada/test_news_feed_health.py (10 pass), docs/ssot/jobs/monitoring/2026-12-14-news-feed-health-moni'
+- at: 2026-12-14 14:00
+  from: devin
+  text: 'attempt 2 (tony-macbook) outcome: DEFERRED to attempt-1 implementation (dispatch/25691214-134537, committed
+    72004216). I independently built a produced-counts variant (WP news counts per meta.source_feed on idc03 + JSONL
+    per asset:lang on tony_dell, streak-based dead flags, two weekly jobs) and verified it end-to-end — real baselines
+    posted above (lab: all 6 pools ok, diversity healthy; wp: 25 feeds, 6 low incl. gn-fin-set-en=1 & gn-fin-thb-en=1
+    items/7d — genuine thin-feed signal worth a look).'
+- at: 2026-12-14 14:01
+  from: devin
+  text: 'no-op: spec satisfied by parallel attempt-1 implementation — dispatch/25691214-134537-add-a-weekly-or-daily-light-fe
+    @72004216 pushed to origin (live-probe feed-health + diversity digest, weekly tony_dell job, 10 tests green,
+    baseline posted). This attempt''s produced-counts variant verified but withdrawn to avoid add/add conflict;
+    complement filed as AUD-2412. Outcome doc: dispatch-outcome-20261214-134941-add-a-weekly-or-daily-light-fe.md'
+- at: 2026-12-14 14:02
+  from: tony-macbook
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261214-134941-add-a-weekly-or-daily-light-fe/transcript.json
+    | devin-task-20261214-1'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 14:02
+  from: chaba
+  text: pushed dispatch/20261214-134941-add-a-weekly-or-daily-light-fe to origin
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134941-add-a-weekly-or-daily-light-fe no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: merged a7e53444 (dispatch/20261214-134941-add-a-weekly-or-daily-light-fe from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134941-add-a-weekly-or-daily-light-fe.md)
+    — auto-closed'
+- at: 2026-12-14 14:03
+  from: local
+  text: 'pub milestone: card verified: news-feed-health-monitor on idc03 — merged a7e53444 (dispatch/20261214-134941-add-a-weekly-or-daily-light-fe
+    from tony-macbook) -> origin/master — verified — merged a7e53444 (dispatch/20261214-134941-add-a-weekly-or-daily-light-fe
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-c7b84a71141dc342]'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134941-add-a-weekly-or-daily-light-fe,
+    branch dispatch/20261214-134941-add-a-weekly-or-daily-light-fe on tony-macbook'
+- at: 2026-12-20 09:42
+  from: chaba
+  text: '[strand-conflict:720042167370|docs/ssot/infrastructure/ssot.jobs.yml] merge-sweep: dispatch/25691214-134537-add-a-weekly-or-daily-light-fe
+    conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml — merge aborted. The card is already done+verified;
+    resolve by hand or re-dispatch'
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 share/devin-dispatch/tasks/20261214-134941-add-a-weekly-or-daily-light-fe/transcript.json | devin-task-20261214-134941-add-a-weekly-or-daily-light-fe.service:
+    Consumed 51.338s CPU time over 12min 12.179s wall clock time, 496.5M memory peak.'
+  last_failure: no exit record — unit gone reports collected defaults (unproven, not ok) is check belongs. | Let
+    me look at how `news-retention.py` posts card comms (the precedent for this output channel) and check the JSONL
+    record shape. | Let me check which host this dispatch runs on and wheth
+  runner: tony-macbook
+  task_id: 20261214-134941-add-a-weekly-or-daily-light-fe
+  verified: true
+  sweep:
+    stale_running: 2026-12-14 14:03
+claim:
+  since: 2026-12-14 13:49
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134941-add-a-weekly-or-daily-light-fe.md

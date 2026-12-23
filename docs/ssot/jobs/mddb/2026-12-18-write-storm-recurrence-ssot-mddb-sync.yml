@@ -1,0 +1,69 @@
+title: mddb-cms write-storm recurrence — ssot-mddb-sync re-wedged 44h; stopped + timer disabled; wiki retry landed
+subtitle: card ops-mddb-write-storm (ref MEM-2534); verified live state 2026-12-18 ~21:50 ICT
+card: ops-mddb-write-storm
+date: 2026-12-18
+dispatch: 20261218-214635-diagnosis-2026-12-15-14-00-ict (con01)
+status: mitigated — flood source stopped, queues drained, follow-ups already carded
+
+recurrence: |
+  The 2026-12-15 incident class repeated. ssot-mddb-sync.timer on
+  tony-omen was still ENABLED after the first mitigation (only the
+  running units were stopped) — it refired and ssot-mddb-sync.service
+  re-wedged at 2026-12-17 01:55 ICT, still `activating` ~44h later when
+  this dispatch found it (pid 3147288, then 1644137 after the first
+  stop — the still-active timer refired the service immediately, the
+  same Persistent=true trap noted in the 2026-12-15 comms).
+  scripts/sync-ssot-to-mddb.py is unchanged: urllib3 Retry(total=5)
+  still allows POST /v1/add retries, and there is still no per-add
+  timeout — the self-amplifying flood mechanism is intact until
+  card ops-ssot-sync-scope-fix lands.
+
+actions_taken_2026-12-18: |
+  1. ansible unit-lifecycle playbook (card-gated, card_id=ops-mddb-write-storm):
+     - ssot-mddb-sync.service STOPPED — first attempt's post-probe raced
+       the stop; timer refired a new pid within seconds.
+     - ssot-mddb-sync.timer STOPPED + DISABLED (unit_enabled=disabled)
+       — this is the durable fix vs 2026-12-15 which left it enabled.
+     - ssot-mddb-sync.service STOPPED again — verified inactive/failed,
+       no sync-ssot-to-mddb.py process remains.
+     - Service shows `failed` (SIGTERM mid-run); cosmetic — timer is
+       disabled so nothing refires it. ops-ssot-sync-scope-fix owns
+       re-enable AFTER the script fix lands.
+  2. Server backlog verified drained (no action needed):
+     - mddb-cms :11027 /health 200 in 0.40s; /v1/get 200 in 0.65s.
+     - /v1/vector-stats queue depth=137/4000, dropped=0, wait=2s
+       (was 4000/4000 dropped=236 during the storm).
+     - leader :11023 queue depth=10/1000, dropped=0.
+     - embed-pool-shim :11436 /health: primary upstream
+       100.75.102.88:11434 wins=684 fails=0; dead upstreams evicted
+       (dead_until future) — the 2026-12-18 embed-storm resilience
+       work is holding.
+  3. Wiki retry DONE: Infrastructure:TG-Channels-Control-Surface
+     created on wiki.h3.gizmo-thailand.com via board-api /wiki/page
+     (pageid 578, revid 2071, actor devin via tonezzzz@gmail.com).
+     Source content pulled from MDDB ada-cms-pages key
+     `tg-channels-control-surface` (the CMS-plane write had landed
+     2026-12-15; only the wiki mirror was lost to the storm).
+     Markdown hand-converted to wikitext (wikitable + '''bold''').
+
+followups_already_carded: |
+  - ops-ssot-sync-scope-fix (doing, dispatched same wave): exclude
+    kanban/cards/** from sync scope + circuit-breaker on consecutive
+    add timeouts; spec already assumes timer stopped+disabled — now
+    actually true. Re-enables timer after fix + manual verify run.
+  - ops-mddb-watchdog-write-probe (backlog): write-latency canary for
+    cms-wedge-watchdog — /health stayed green through both wedges.
+  - mddb-embed-storm-resilience-jobruns-breaker (done 2026-12-18):
+    collection skip + embed breaker + shim slow-eviction — verified
+    live in shim /health above.
+
+lessons_for_next_time: |
+  - Stopping a oneshot service is NOT enough when its .timer is still
+    enabled+active: Persistent=true refires within seconds. Always
+    stop+disable the TIMER first, then the service — and verify with
+    a second probe ~15s later (the playbook's immediate post-probe
+    races the stop job).
+  - "Stopped" units on remote hosts drift back: any mitigation that
+    leaves unit_enabled=enabled is temporary. The 2026-12-15 fix
+    documented this exact trap in card comms but only stopped (not
+    disabled) the timer.

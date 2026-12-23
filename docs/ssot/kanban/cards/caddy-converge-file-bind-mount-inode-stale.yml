@@ -1,0 +1,169 @@
+id: caddy-converge-file-bind-mount-inode-stale
+title: 'caddy-converge reload silently no-ops: bind-mounted Caddyfile pins old inode'
+column: done
+updated: 2026-12-22 20:43
+brief: 'ansible/playbooks/caddy-converge.yml copies the canonical Caddyfile over ~/.config/caddy/Caddyfile then
+  runs `caddy reload` — but caddy-edge bind-mounts the FILE, so an atomic replace leaves the container reading the
+  old inode and reload reports ''config is unchanged''. Observed 2026-12-22 deploying musics/photos blocks: converge
+  reported changed=5 yet the running config lacked the new site blocks until `systemctl --user restart caddy-edge`.'
+priority: high
+tags:
+- infra
+- edge
+- caddy
+- bug
+spec: 'Fix caddy-converge so a copied Caddyfile actually reaches the running caddy-edge container. Options: (a)
+  write dest in-place (no atomic rename) so the bind-mounted inode stays current, (b) detect inode change and restart
+  the container instead of reload, (c) mount the directory instead of the file. Also audit whether the same pattern
+  affects idc03/con01 caddy-edge and tony-omen web container. DONE WHEN: after a converge that changes the Caddyfile,
+  `podman exec caddy-edge grep <new-marker> /etc/caddy/Caddyfile` matches and a public hostname test hits the new
+  route without a manual restart.'
+ref: SYS-3058
+comms:
+- at: 2026-12-22 19:18
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares bind, caddy,
+    caddyfile, container, copy, etc)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    bind, block, caddy, container, site, web)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares bind,
+    systemctl, user, yet)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares hostname, music, photo,
+    public)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares music, photo,
+    public, reach)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares music, photo)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-22 19:58
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 19:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.33 > 0.7)'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 20:17
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 20:19
+  from: chaba
+  text: started devin-task-20261222-201943-fix-caddy-converge-so-a-copied on tony-omen (dispatch executor=devin)
+- at: 2026-12-22 20:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): "tony-dell edge :443 = tailscale serve -> 127.0.0.1:80 -> podman web container;
+    ; Caddyfile mirror-sync replaces the file inode — podman exec caddy reload can ser; "Single-file bind mounts
+    + atomic file replacement (ansible copy, likely git che; "podman bind-mount source for web''s /etc/caddy/Caddyfile
+    is ~/CascadeProjects/ch; sed -i on single-file bind-mounted Caddyfiles leaves the container serving the o; systemd
+    drop-ins override quadlet Environment= — check `syste'
+- at: 2026-12-22 20:33
+  from: devin
+  text: 'fixed + live-verified. caddy-converge now delegates container targets to tasks/caddy-edge-target.yml: copy
+    -> inode check EVERY run -> throwaway-container validate of the NEW file -> caddy reload if inode same else
+    runtime restart (systemctl --user restart <ctr>.service / docker restart) -> sha256 verify. Verified on idc02
+    via dell controller: healed the already-stale web mount (inode 1584106->2181844), then a staged test route was
+    served through caddy-edge (tony-ha.surf-thailand.com/apps/system'
+- at: 2026-12-22 20:41
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261222-201943-fix-caddy-converge-so-a-copied/transcript.json | devin-task-20261222-201943-fix-caddy-converge-so-'
+- at: 2026-12-22 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 20:41
+  from: chaba
+  text: pushed dispatch/20261222-201943-fix-caddy-converge-so-a-copied to origin
+- at: 2026-12-22 20:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 20:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 20:41
+  from: chaba
+  text: auto-merged bea2567b (dispatch/20261222-201943-fix-caddy-converge-so-a-copied) → origin/master
+- at: 2026-12-22 20:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-201943-fix-caddy-converge-so-a-copied,
+    branch dispatch/20261222-201943-fix-caddy-converge-so-a-copied'
+- at: 2026-12-22 20:43
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797944318
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-201943-fix-caddy-converge-so-a-copied
+  result: 'exit=0 0261222-201943-fix-caddy-converge-so-a-copied/transcript.json | devin-task-20261222-201943-fix-caddy-converge-so-a-copied.service:
+    Consumed 1min 55.319s CPU time over 14min 45.504s wall clock time, 1.8G memory peak, 488.7M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-22 20:17
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 20:43
+  note: verified — evidence checks green, closing itself

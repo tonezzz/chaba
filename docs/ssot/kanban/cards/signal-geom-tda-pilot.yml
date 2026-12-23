@@ -1,0 +1,101 @@
+id: signal-geom-tda-pilot
+title: 'TDA pilot: Takens embedding + persistent homology crash early-warning on SET/gold'
+column: done
+updated: 2026-12-18 13:04
+brief: 'Literature: persistence-landscape Lp norms lead crashes ~250d (arXiv 1703.04385); mixup-barcodes modulate
+  trend signals (arXiv 2610.12396, in-sample Sharpe ~1.1). Pilot: rolling Takens embedding of SET index + XAU-THB
+  returns -> Vietoris-Rips PH -> landscape norms/entropy -> does the warning signal lead SET drawdowns >15% and
+  gold reversals? Reference impl: giotto-tda or ripser+persim.'
+priority: low
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- tda
+- persistent-homology
+spec: 'On tony-dell, timeboxed. pip install giotto-tda (or ripser+persim lighter). Window 250d, step 5d, embedding
+  dim via FNN or fixed d=3-5 tau=1-5. Validate against known stress episodes: SET 2008, 2015-16, 2020 covid, 2022;
+  gold 2013 taper, 2020, 2022. Metric: lead time vs max drawdown onset, false-alarm rate vs volatility baseline.
+  If signal exists -> card regime-overlay integration; else documented negative. docs/reports/edge-exhaust/tda-pilot-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797570809
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691218-123906-on-tony-dell-timeboxed-pip-ins
+  result: 'exit=0 .opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691218-123906-on-tony-dell-timeboxed-pip-ins.service:
+    Consumed 7min 1.155s CPU time over 14min 1.416s wall clock time, 1.5G memory peak, 714.9M memory swap peak.'
+  verified: true
+ref: OPS-2576
+comms:
+- at: 2026-12-15 17:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 12:13
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 12:38
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 12:39
+  from: chaba
+  text: started devin-task-25691218-123906-on-tony-dell-timeboxed-pip-ins on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 12:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gold-lab-vah-break-signal-validate-produ-475372] Closing as documented negative;
+    runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB Integration Asses; Dispatch worktrees lack gitignored
+    lab data (set50/set100/mai index CSVs, set_pi; `docs/reports/` IS tracked in chaba (unlike root `reports/`);
+    prior-run JSON art; [bank-tx-index-structured-transaction-tab-60b800] primer injected 8 lesson(s): [; [god-news-event-overlay]
+    primer injected 8 lesson(s): [sentim'
+- at: 2026-12-18 12:39
+  from: devin
+  text: 'dispatch started: TDA pilot on SET/gold. Reusing gold-thb-usd-causality data dir (set.csv, xau_usd×usd_thb).
+    Will pip-install ripser+persim, rolling 250d/step5d Takens embedding -> VR persistent homology -> landscape/entropy
+    features vs stress episodes.'
+- at: 2026-12-18 12:52
+  from: devin
+  text: 'done — documented negative. TDA pilot (ripser VR PH on 250d/step-5d Takens embeddings of SET/XAU-USD/XAU-THB,
+    3 embed variants x 11 features) found no consistent pre-onset crash warning: best cell (set m3_t1 h1_entropy
+    4/4) is embedding-fragile, FAR 1.5-3x vol baseline, gold taper-2013 predates first ranked window (untestable).
+    No regime-overlay card. Report: docs/reports/edge-exhaust/tda-pilot-2026-12-18.md + .json + features.csv.gz;
+    script experiments/gold-thb-usd-causality/research/tda_pilot.'
+- at: 2026-12-18 12:57
+  from: tony-dell
+  text: 'finished (ok): exit=0 .opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691218-123906-on-tony-dell-timebox'
+- at: 2026-12-18 12:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 12:57
+  from: chaba
+  text: pushed dispatch/25691218-123906-on-tony-dell-timeboxed-pip-ins to origin
+- at: 2026-12-18 12:57
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 12:57
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 12:57
+  from: chaba
+  text: auto-merged f1cc5b0a (dispatch/25691218-123906-on-tony-dell-timeboxed-pip-ins) → origin/master
+- at: 2026-12-18 12:57
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-123906-on-tony-dell-timeboxed-pip-ins,
+    branch dispatch/25691218-123906-on-tony-dell-timeboxed-pip-ins'
+- at: 2026-12-18 13:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-18 12:38
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 13:04
+  note: verified — evidence checks green, closing itself

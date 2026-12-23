@@ -1,0 +1,114 @@
+title: NestTools phase 4c — ada-ocb lane consumes generated tool surfaces
+subtitle: kanban card nesttools-phase-4c-ada-ocb-lane-consumes-c0514c —
+  ada_mcp.py filters exposed tools by ada-control.tools.json and
+  sync-ocb-opencode-mcp.py owns opencode.json's mcp block (ada-voice
+  repo, dispatch branch)
+icon: plug
+
+planning:
+  goal: |
+    Phase-4 follow-on to nesttools-phase-4-wire-gen-tool-surfaces-382494.
+    Phase 4b made the ada-voice lane consume generated manifest rows;
+    this card makes the ada-ocb lane (opencode/opencode.json mcp block +
+    opencode/ada_mcp.py bridge tool list) load
+    docs/ssot/generated/tool-surfaces/ada-ocb/{opencode.mcp.json,
+    ada-control.tools.json} instead of hand-maintained lists. Bridge
+    policy gates (native-menu/two-call, confirmed) stay in ada_mcp.py —
+    the generated file is the tool-list baseline.
+
+processing:
+  status: done-pending-merge
+  last_updated: "2026-12-19"
+
+context:
+  prior_state: |
+    gen-tool-surfaces.py --check already diffs the live opencode.json
+    mcp block + @mcp.tool names in ada_mcp.py against the generated
+    ada-ocb artifacts. Drift gate currently WARNs declared_not_live on
+    nine registry rows with no bridge implementation yet: ada_drive_get,
+    ada_drive_media_token, ada_drive_search, ada_drive_update,
+    ada_gmail_labels, ada_gmail_profile, ada_gmail_read,
+    ada_gmail_search, ada_gmail_send.
+    Attempt 1 of this card never ran — profile admission refused on
+    idc02 (supervised_required); attempt 2 ran on tony-dell.
+
+changes:
+  ada_voice_repo:
+    branch: dispatch/20261219-nesttools-phase4c-ada-ocb
+    base: origin/main 6d720f1 (NOT pushed, NOT merged)
+    worktree: ./ada-voice-wt nested inside the chaba dispatch worktree
+      (git worktree add against ~/CascadeProjects/ada-voice; now
+      gitignored in chaba via `ada-voice-wt/`)
+    files:
+      - opencode/ada_mcp.py
+      - scripts/sync-ocb-opencode-mcp.py (new)
+      - tests/test_opencode_ada_mcp_tool_surfaces.py (new, 9 tests)
+      - opencode/README.md
+    design: >-
+      Two consumption paths matching each surface's nature.
+      (a) ada_mcp.py runtime filter: after all @mcp.tool registrations
+      (incl. the call-form compat aliases), _apply_tool_surface_filter()
+      loads ada-control.tools.json and pops any registered tool whose
+      name is absent from baseline names + aliases keys +
+      _COMPAT_ALIAS_TOOLS (ada_self_test/ada_self_verify/ada_bridge_info
+      — absorbed agent.info aliases whose registry alias_of rows were
+      removed, so the baseline cannot carry them). Generated names with
+      no implementation log declared_not_live to stderr, same WARN
+      class as --check. Env: ADA_TOOL_SURFACES_OCB overrides the
+      artifact path ('off' disables), ADA_CHABA_CHECKOUT overrides the
+      chaba root (default ~/CascadeProjects/chaba); missing/unreadable
+      artifact = unfiltered passthrough so hosts without a chaba
+      checkout behave as before. Policy gates untouched — artifact is
+      names/canonical/policy/sig only.
+      (b) opencode.json sync: the file is static JSON the opencode
+      binary reads (no runtime includes), so scripts/
+      sync-ocb-opencode-mcp.py merges the generated opencode.mcp.json
+      `mcp` block into opencode/opencode.json — generated wins the
+      whole `mcp` key, every other key byte-preserved (indent=2,
+      ensure_ascii, no trailing newline — verified round-trip
+      identical). `--check` reports drift (added/removed/changed
+      servers) without writing; same env knobs. Run after registry
+      changes land; chaba --check drift gate keeps verifying.
+  chaba_repo:
+    - docs/kb/agent-tool-federation.md — phase-4 section gained the
+      2026-12-19 ada-ocb adoption note.
+    - .gitignore — `ada-voice-wt/` (nested dispatch worktree must never
+      be committed as a gitlink; same class as .dispatch-ada-voice/).
+    - this file — job trail.
+
+verification:
+  - >-
+    ada-voice-wt: .venv python -m pytest
+    tests/test_opencode_ada_mcp_tool_surfaces.py — 9 tests OK (filter
+    off/missing/subset/aliases/default-path + sync check/drift/write/
+    env-off).
+  - >-
+    Regression: 108 existing opencode/ada_mcp + sync-ocb-bridge tests
+    pass unchanged.
+  - >-
+    Live smoke: importing ada_mcp.py on tony-dell loads the real
+    ~/CascadeProjects/chaba artifact — 31 tools exposed, hidden=none,
+    declared_not_live=[9 drive/gmail rows] logged to stderr.
+  - >-
+    sync-ocb-opencode-mcp.py --check vs the committed artifact: opencode
+    .json mcp block already matches (no drift today).
+  - >-
+    NOT yet verified on idc02/idc03: needs ada-voice branch merge +
+    deploy (deploy-ada.sh / bridge sync) before served lanes pick it
+    up; chaba --check drift gate unaffected (runtime filter + file sync
+    keep live == generated).
+
+remaining:
+  - >-
+    Merge dispatch/20261219-nesttools-phase4c-ada-ocb into ada-voice
+    main; deploy via deploy-ada.sh on idc03 (staging verify on idc02
+    first per AGENTS.md). Bridge worktrees pick it up on the next
+    ada-ocb-bridge-sync tick after merge.
+  - >-
+    Run scripts/sync-ocb-opencode-mcp.py whenever ssot.tools.yml
+    opencode:-mapped provider rows change (or wire into a deploy
+    step if it proves manual-friction).
+  - >-
+    ada_drive_*/ada_gmail_* registry rows still await bridge
+    implementations — they auto-activate through the filter once the
+    @mcp.tool functions land (no wiring needed).

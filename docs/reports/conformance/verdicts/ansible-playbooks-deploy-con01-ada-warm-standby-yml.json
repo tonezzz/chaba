@@ -1,0 +1,20 @@
+{
+  "unit": "ansible/playbooks/deploy-con01-ada-warm-standby.yml",
+  "purpose": "Install (but never activate) masked warm-standby units for the two idc03-only Ada lanes (ada-ha-tony, ada-line-relay) on con01; activation is a separate approved failover step.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Target confirmed from SSOT, not memory: con01's DR/absorber role is declared in ssot.audit.hosts.yml (public VPS, mddb-follower #2, standby caddy-edge, secrets-backup target) and both masked units are declared expected_services entries with expected_state: inactive and notes pointing at docs/kb/con01-ada-lane-warm-standby.md — the playbook's post-state IS the declared state.",
+    "Single-host hard assert (inventory_hostname == 'con01') is stronger than the --limit policy in ssot.ansible-change-procedure.yml target_policy; a blanket fleet run cannot touch other hosts.",
+    "Non-disruptive by construction: inert *.service.standby payloads live under ~/.config/systemd/user/standby/ (unknown suffix, systemd ignores), canonical names masked via symlink -> /dev/null, only daemon-reload in the handler; refuses to mask over a real unit file (stat + assert before/after).",
+    "Payload files are repo-canonical (stacks/con01/{ada-ha-tony,ada-line-relay}/*.service.standby, verified present) copied with owner/mode — single source of truth, no inline duplication; standby unit headers correctly document failover deltas vs the live idc03 units.",
+    "Check-mode honest: verify asserts and re-stat are skipped under --check; check mode reports intent via debug. Idempotent (file state=link force, copy)."
+  ],
+  "drift_or_risk": [],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook + both standby payloads + runbook existence; cross-checked con01 block in ssot.audit.hosts.yml (roles, expected_services masked/inactive entries, caddy-edge activation note is a different lane); inventory hosts.yml con01 ansible_host 100.72.146.39 matches; YAML parse OK"
+}

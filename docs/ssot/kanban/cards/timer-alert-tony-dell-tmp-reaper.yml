@@ -1,0 +1,53 @@
+id: timer-alert-tony-dell-tmp-reaper
+title: Timer tmp-reaper on tony-dell failing
+column: done
+updated: 2026-12-18 18:31
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-15 18:24) of `tmp-reaper.service` on `tony-dell` result=exit-code — investigate journal: `journalctl
+  --user -u tmp-reaper.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-2592
+comms:
+- at: 2026-12-15 18:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 18:48
+  from: devin
+  text: '[still suspicious] Last run (12-15 18:24) of `tmp-reaper.service` on `tony-dell` result=exit-code — investigate
+    journal: `journalctl --user -u tmp-reaper.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-16 00:28
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-16 00:20 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-16 00:28
+  from: tony
+  text: closed by tony
+- at: 2026-12-17 00:29
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-17 00:29
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-17 00:23) of `tmp-reaper.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u tmp-reaper.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-17 00:39
+  from: devin
+  text: '[still suspicious] Last run (12-17 00:23) of `tmp-reaper.service` on `tony-dell` result=exit-code — investigate
+    journal: `journalctl --user -u tmp-reaper.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-18 13:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-18 18:31
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-18 18:22 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-18 18:31
+  from: tony
+  text: closed by tony
+action:
+  status: done
+spec: Investigate why `tmp-reaper.service` on `tony-dell` failed with result=exit-code during its last run on 2026-12-17
+  00:23 by inspecting its user journal logs using `journalctl --user -u tmp-reaper.service`. Host is `tony-dell`
+  and repository domain context falls under `chaba` for host services and systemd timers. Fix the underlying root
+  cause causing the exit-code failure. The done-condition is verified when `systemctl --user status tmp-reaper.service`
+  or subsequent timer executions show a clean exit status of zero and no recurring exit-code failures.

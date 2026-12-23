@@ -1,0 +1,132 @@
+id: host-login-screen-yml-dual-writes-screen-a4f17e
+title: host-login-screen.yml dual-writes screen-blank-seat units vs ssot.jobs.yml rendered units
+column: done
+updated: 2026-12-19 09:19
+priority: medium
+tags:
+- conformance
+- ansible
+- drift
+spec: 'Conformance verdict ansible-playbooks-host-login-screen-yml.json (drift, 2026-12-16 sweep).
+
+
+  FINDING: ansible/playbooks/host-login-screen.yml play 2 (tony-dell) copies hand-rolled screen-blank-seat.service/.timer
+  to ~/.config/systemd/user/, but ssot.jobs.yml job screen-blank-seat (codified 2026-12-03, card adhoc-timer-fleet-codify)
+  renders systemd/generated/tony_dell/screen-blank-seat.{service,timer} for the SAME paths. Rendered units carry
+  ExecStopPost job-emit.py telemetry, TimeoutStartSec=300, OnBootSec=1min; playbook versions lack all three (OnBootSec=2min).
+  Last writer wins — an apply=true run silently strips emit_run telemetry and diverges from the ssot.jobs.yml spec.
+
+
+  FIX: remove the playbook''s hand-rolled deploy tasks for screen-blank-seat.service/.timer (or reduce them to a
+  delegate/assert that the rendered units are installed), keeping render-jobs.py the single writer. Also: (a) add
+  screen-timeout-daemon.service to mn01 expected_services in docs/ssot/infrastructure/ssot.audit.hosts.yml — the
+  playbook manages it there and ssot.mysystem.home.yml declares it, but the audit surface cannot see it; (b) fix
+  stale note text in ssot.jobs.yml screen-blank-seat which still says physical seat :1 though the seat moved :1->:0
+  on 2026-11-30 (env/exec fields are already correct).
+
+
+  VERIFY: ansible-playbook playbooks/host-login-screen.yml --check --diff --limit tony-dell shows no unit-content
+  task for screen-blank-seat; systemd/generated units remain the only writer; ssot-validate clean.'
+ref: SYS-2649
+comms:
+- at: 2026-12-16 21:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 09:05
+  from: chaba
+  text: started devin-task-25691219-090549-conformance-verdict-ansible-pl on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): screen-blank-seat on tony-dell has TWO writers: ansible/playbooks/host-login-scr;
+    conformance verdicts for playbooks should grep the DECLARING SSOTs (ssot.jobs.ym; render-jobs.py --check is
+    the ground truth for systemd/generated/: run it after ; Duplicate systemd units survive job migrations: ssot.jobs.yml
+    said con01 but ome; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; [ansible-fleet-service-drift]
+    RE-AUDIT 2026-11-27 ~15:20 (idc'
+- at: 2026-12-19 09:09
+  from: devin
+  text: 'done in worktree dispatch/25691219-090549-conformance-verdict-ansible-pl (commit 8e9df06c476): removed
+    playbook hand-rolled screen-blank-seat.service/.timer copy tasks (render-jobs.py is now sole writer); ssot.jobs.yml
+    screen-blank-seat name/note :1->:0 + re-rendered generated units; added screen-timeout-daemon.service to mn01
+    expected_services; fixed stale :1 note in audit.hosts.yml. Verified: ansible --check --limit tony-dell shows
+    no unit-content task (ok=7 changed=1 skipped=2 failed=0); rend'
+- at: 2026-12-19 09:17
+  from: tony-dell
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/25691219-090549-conformance-verdict-ansible-pl/transcript.json
+    | devin-task-25691219-090'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'session-end checkpoint 8efabba9: 1 leftover file(s) committed'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: pushed dispatch/25691219-090549-conformance-verdict-ansible-pl to origin
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: auto-merged 6bf98511 (dispatch/25691219-090549-conformance-verdict-ansible-pl) → origin/master
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-090549-conformance-verdict-ansible-pl,
+    branch dispatch/25691219-090549-conformance-verdict-ansible-pl'
+- at: 2026-12-19 09:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797645622
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-090549-conformance-verdict-ansible-pl
+  result: 'exit=0 are/devin-dispatch/tasks/25691219-090549-conformance-verdict-ansible-pl/transcript.json | devin-task-25691219-090549-conformance-verdict-ansible-pl.service:
+    Consumed 2min 46.619s CPU time over 3min 55.723s wall clock time, 1.4G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-19 09:05
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:19
+  note: verified — evidence checks green, closing itself

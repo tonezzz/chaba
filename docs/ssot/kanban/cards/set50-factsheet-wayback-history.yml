@@ -1,0 +1,381 @@
+id: set50-factsheet-wayback-history
+title: SET50 factsheet history via Wayback Machine — VI value-investor data layer
+column: done
+updated: 2026-12-20 01:11
+brief: 'Tony 2026-12-12: start collecting SET50 company data through history via Wayback, prep for VI Value Investor
+  project. Target: set.or.th factsheet pages (th+en) for the 51 SET50 constituents. Feasibility probe done in-session:
+  SSR Nuxt payload carries factsheet.highlightData (point-in-time price/mcap/PE/PB/EV-EBITDA/52wk/turnover) + factsheet.profile
+  (static company attrs) + quote.info; deep financials are lazy-loaded API calls NOT in archived HTML and /api/set/*
+  has ~zero Wayback coverage + live API is Incapsula-blocked. SSR-rich snapshots appear ~2025+; 2022-2024 captures
+  mostly client-render'
+priority: medium
+tags:
+- set
+- thai
+- value-investing
+- automation
+spec: 'Build live/fetch_set_factsheets_wayback.py in experiments/gold-thb-usd-causality/: (1) CDX index per ticker+lang
+  (collapse=digest, statuscode=200) cached to data/set50_factsheets/cdx_index.json; (2) download snapshots via web.archive.org/web/<ts>id_/<orig>
+  with politeness delay, skip+mark truncated payloads (no closing </script>) and Wayback error stubs; (3) extract
+  window.__NUXT__ via node:vm sandbox (node available; devalue IIFE format) -> JSON; (4) normalize to data/set50_factsheets/<T>/<ts>_<lang>.json
+  keeping highlightData+profile+quote.info subtree + raw-payload hash; (5) emit panel CSV/JSONL data/set50_factsheet_panel.jsonl
+  (ticker, snapshot_date, asOfDate, price, pe, pb, divYield, marketCap, ev, ebitda, evToEbitda, paidupCapital, turnover,
+  52wk hi/lo). Dedup by digest. Run pilot on tony-macbook, production harvest on tony-dell into gitignored data/.
+  VI project consumes the panel for historical valuation screens.'
+ref: OPS-2788
+comms:
+- at: 2026-12-12 20:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 21:11
+  from: devin
+  text: 'Feasibility probe + pilot DONE (worktree chaba-wt-set50-factsheets, branch feat/set50-factsheets-wayback).
+    Built live/fetch_set_factsheets_wayback.py + live/nuxt_extract.js: CDX index (collapse=digest, th+en, 51 SET50
+    tickers = 289 unique captures 2022-06..2026-11) -> download id_ originals -> vm-eval devalue NUXT payload ->
+    normalized snaps + panel JSONL under data/set50_factsheets/ (gitignored). PILOT AOT: 15 snaps, 10 with highlightData
+    — usable SSR coverage starts ~2024-12 (asOf 2024-12-13),'
+- at: 2026-12-12 21:12
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-12 21:27
+  from: devin
+  text: 'SCOPE EXPANSION (still doing): discovered financial-statement PAGES are server-rendered — quote/AOT/financial-statement/latest/{balance,income,cashflow}
+    captures carry FULL account-level statements (balanceSheet 66 accounts, income 41, cashflow 51 for 6M2022 from
+    a 2022-08 capture; 6M2025 from 2025-06). Also company-profile/{information,board-of-directors}, major-shareholders,
+    financial-statement/company-highlights exist in Wayback. Per-ticker prefix CDX shows ~60-130 captures/ticker
+    across subp'
+- at: 2026-12-12 21:30
+  from: devin
+  text: 'HARVEST MOVED TO TONY-DELL (canonical lab host, survives session end): scripts live/fetch_set_factsheets_wayback.py
+    + nuxt_extract.js run untracked from ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/ there
+    (branch feat/set50-factsheets-wayback has them committed for merge). nohup PID running, log /tmp/set50_factsheets_harvest.log,
+    output data/set50_factsheets/ (gitignored). Resume-safe: existing snaps skipped, cdx_index.json caches index
+    queries. Partial macbook pilot data rsyn'
+- at: 2026-12-12 21:48
+  from: devin
+  text: 'HARVEST RUNNING on tony-dell: parallel version (8 workers, ~25 snaps/min vs 1.5 sequential — archive.org
+    throttles ~15s/capture). Scope th-only, all wanted subpages per ticker (~34-130 pages each, ~3-4k total est,
+    few hours). Early yield: ADVANC+partial AOT ~100 processed, ok~64% — errors are mostly Wayback stubs (''no __NUXT__
+    payload'' = challenge/empty captures, permanent) + some 503s (retryable: delete download_error JSONs + rerun).
+    consolidate_set_factsheets.py committed — emits valuation_pan'
+- at: 2026-12-13 08:17
+  from: devin
+  text: 'LIVE-API BREAKTHROUGH 2026-12-13 ( complements Wayback lane): set.or.th is Nuxt behind Incapsula; /api/set/*
+    endpoints mapped + working via Playwright page-context fetch (?lang=th). KEY UNLOCK for weblink.set.or.th document
+    zips (Incapsula 403 on curl): headed Chrome under xvfb-run auto-solves the challenge in ~5s setting visid_incap/incap_ses
+    cookies, then playwright context.request.get() shares the cookie jar -> clean 200 application/zip, no CORS.
+    Verified: BANPU annual 56-1 One Report PDF (10'
+- at: 2026-12-13 08:33
+  from: devin
+  text: 'BULK HARVEST DONE 2026-12-13 ~08:35 ICT: live/fetch_set_bulk.py (untracked on tony-dell exec checkout)
+    ran api+files phases for all 52 non-index tickers in data/set50_stocks/. API phase: 861 endpoint JSONs saved
+    to data/set50_factsheets/api/<T>/<slug>.json (17 endpoints/ticker: factsheet financialstatement x3 + submission
+    + ratio + highlight + growth + priceperf + trading, stock overview/info/shareholder/corporate-action/divhist/chart5y,
+    company board, latest-full-fs). Only fails: MAI index tick'
+- at: 2026-12-13 08:41
+  from: devin
+  text: 'FUNDAMENTALS PANEL BUILT 2026-12-13 ~09:00 ICT: live/parse_set_factsheets.py converts api/<T>/*.json ->
+    data/set50_factsheets/fundamentals_panel.jsonl (3,836 rows, kind=fs|ratio|highlight|growth|corpaction|divhist|board|info)
+    + fundamentals_latest.csv (204 ticker x statement rows). Canonical account-code map covers 6xx normalized series
+    (revenue/EBITDA/net profit/equity/OCF) + key 1xx-2xx bank series; raw code->value preserved per row so nothing
+    is lost. Coverage: 51 tickers, periods Q3-2023..Q3'
+- at: 2026-12-13 08:54
+  from: devin
+  text: 'RETRY PASSES DONE — final state: 51/51 tickers harvested, 1771 snap records (1346 ok). Panels: valuation_panel.jsonl
+    156 rows / 42 tickers (asOfDate 2025-01..2026-08); fundamentals_panel.jsonl 381 rows / 38 tickers (period-ends
+    scattered 2022..2026); timeline/<T>.json 51 bundles; static pages 110. 45/51 tickers have usable data. Still
+    empty: EGCO KBANK KKP KTB MTC PTTGC (all captures stubs — likely never successfully archived with content).
+    Residual: 98 download_error + 252 extract_fail (permane'
+- at: 2026-12-13 09:06
+  from: devin
+  text: 'NEXT-STEP CARDED 2026-12-13: set50-factsheet-forward-collect (OPS-2250, backlog under vi-value-investor)
+    specs the prospective daily collector — scheduled fetch_set_bulk.py api+files + parse + dated panel archive
+    on tony-dell. DEPENDENCY for close-out: this card''s branch feat/set50-factsheets-wayback must merge to master
+    AND reconcile with the newer UNTRACKED live scripts on dell (fetch_set_bulk/fetch_set_weblink/parse_set_factsheets
+    are dell-only; fetch_set_factsheets_wayback.py+nuxt_extract.js'
+- at: 2026-12-13 09:22
+  from: devin
+  text: 'CLOSE-OUT DONE 2026-12-13 ~09:35 ICT: feat/set50-factsheets-wayback merged to master (origin) — all harvest/consolidate/live-API
+    scripts now canonical; tony-dell exec checkout synced clean. Note: this card''s scope grew to include the live-API
+    lane (fetch_set_bulk/weblink/parse_*) — all committed. Forward collection moved to set50-factsheet-forward-collect
+    (OPS-2250, doing) where the daily job is installed+first-run validating. This card''s deliverables (Wayback
+    harvest + panels + API bulk harvest'
+- at: 2026-12-13 09:38
+  from: devin
+  text: 'xlsx_panel parser converged — v6 verified clean. Round-3/4 fixes landed on master (b4fc6e48454): lone-THB
+    unit labels now apply sheet-wide (BH/CPF/BDMS were 1000x under), ''รวมรายได้อื่น'' demoted from tier-0 revenue
+    (BDMS was picking other-income total), section_rows splits combined PL&CF sheets, pick_col prefers year headers.
+    Panel: 666 rows / 243 zips / 0 errors — rev+NP+equity+OCF coverage ~220 rows each, periods Q92023-Q92026 + 9M/6M.
+    Canonical xlsx_panel.jsonl promoted; only tail anomaly MTC'
+- at: 2026-12-13 09:50
+  from: devin
+  text: 'Weakpoint audit (Tony ask): (1) HISTORY DEPTH — xlsx_panel is ~3yr only, NOT pre-2023; API links ~5 recent
+    filings/ticker (PTT=1 period, BANPU=2). Docstring corrected on master (4ff9b3c01fe). Real depth depends entirely
+    on the Wayback lane still running — it is the critical path. (2) EPS verified CORRECT — baht-scale across all
+    m=1000 rows, exempt from unit mult. (3) OPEN loops: no regression fixtures for the heuristic parser (new filing
+    format can break silently — only ad-hoc suspicious-revenue'
+- at: 2026-12-13 10:04
+  from: devin
+  text: 'QC gate shipped (ee412e51d81 on master, live on tony-dell exec checkout): live/check_xlsx_panel.py runs
+    as LAST step of set50_collect_daily.sh — under set -e its rc IS the service verdict, so parser rot fails the
+    unit via emit_run/job-health instead of silently archiving. Two legs: (1) fixtures — 8 known-tricky zips (BH
+    lone-THB label, BDMS unit-exception+อื่น trap, BANPU FX groups, PTT split BS, AWC parens, CPF/KBANK/ADVANC)
+    re-parsed via parse_zip_rows (factored out of main, exact production p'
+- at: 2026-12-13 10:14
+  from: devin
+  text: 'JOB LANES FINAL 2026-12-13 ~10:15 ICT: TWO timers now armed on tony-dell per Tony''s call — set50-factsheet-collect
+    (daily 18:30, full chain + dated archive + xlsx, OPS-2250 done) AND set-factsheet-harvest (Sun 09:00 weekly
+    --refresh+parse, restored to ssot.jobs.yml at Tony''s request after jobs-union resurrection was fixed). Both
+    declared+rendered+installed; overlap redundancy accepted. All collector code canonical on master incl. parser
+    round-3 (31929d995ac).'
+- at: 2026-12-13 15:44
+  from: devin
+  text: 'TRUE PIT stock-level backtest done (master d4d52d3167f, report docs/reports/2026-12-13-set-momentum-pit-universe.md).
+    OPS-2289 delivered set_constituents_pit.csv + fetch_set_pit_stocks.py harvested 295 price series incl. delisted
+    names (33 pre-2016 misses irrelevant to window). set_pit_factor_paper.py re-runs mom6 top10 monthly with members_on(date)
+    + 45d liveness gate.
+
+
+    RESULT: the stock-momentum edge was a data artifact. SET50 PIT +28.9%/sharpe 0.22/maxdd -43% vs +183%/0.58 current-constituent'
+- at: 2026-12-13 16:42
+  from: devin
+  text: 'PIT factor bake-off done (master 38bc95c3a81, addendum in docs/reports/2026-12-13-set-momentum-pit-universe.md).
+    5 factors x SET50/SET100 PIT + delist-haircut sensitivity, 14 runs on tony-dell.
+
+
+    RESULT: NO stock-level factor survives PIT. mom6 best but weak: SET50 +28.9%/0.22, SET100 +38.2%/0.25 (~0.5%/yr
+    excess vs bench). mom12 negative both. mom12-1 unstable (SET50 -16.4% vs SET100 +28.2%). momvol -16%/-20%, lowvol
+    -19%/-31% — lowvol even loads on soon-to-delist names via frozen-ffill vol->0, '
+- at: 2026-12-14 16:43
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-14 16:48
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-18 19:39
+  from: devin
+  text: 'QC robustness check on MAI dual-mom (+75.1% vs BH -68.1%, 2015+): edge is ONE trade. Aug-2020 to Jun-2022
+    hold (entry 309 -> ~601) = +95.6% of +67.4% summed trade PnL; remaining 53 trades sum to ~-28%. Yearly eq: 2021
+    +73.1%, everything else flat-to-negative; 2023+ window -8.8% (sharpe -0.42), currently FLAT. Cost dies at 1%/side
+    (-30%) but survives 0.5% (+20%). Params: mom189/252 still +Sharpe 0.62-0.64 but fewer trades; THB leg helps
+    (mom-only +43%/sharpe 0.26/maxdd -36% vs dual +75%/0.47/-21%'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: classified as devin (fallback conf 0.08)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.96 > 0.7)'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:34
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~190s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~145s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~222s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'con01 defers: staggered release window (~43s left)'
+- at: 2026-12-19 18:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:48
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-19 23:31
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:43
+  from: devin
+  text: 'ref renumbered OPS-2222 -> OPS-2788: duplicate-ref burndown (card kanban-ref-duplicate-burndown) — old
+    ref stays on the terminal card as history'
+- at: 2026-12-20 00:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:49
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:58
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 01:00
+  from: chaba
+  text: started devin-task-20261220-010000-build-live-fetch-set-factsheet on tony-omen (dispatch)
+- at: 2026-12-20 01:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack `experiments/gold-thb-usd-causality/data/` (gitignored)
+    ; [set50-factsheet-wayback-history] RETRY PASSES DONE — final state: 51/51 tickers; [vi-value-investor] primer
+    injected 8 lesson(s): [set50-factsheet-wayback-histor; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch
+    worktrees need the gitignored `experiments/gold-thb-'
+- at: 2026-12-20 01:01
+  from: devin
+  text: 'dispatch 2026-12-20 01:00 (tony-omen): spec re-dispatch of completed work — verifying deliverables on master
+    + tony-dell harvest state before closing as no-op'
+- at: 2026-12-20 01:03
+  from: devin
+  text: 'no-op: spec already satisfied upstream (delivered 2026-12-12/13, merged to master via feat/set50-factsheets-wayback;
+    card was reaped to backlog 12-14 and re-dispatched). Verified 2026-12-20 on tony-omen: fetch_set_factsheets_wayback.py
+    + nuxt_extract.js on master; local pilot AOT/th limit=8 -> cdx_index.json + 8 snaps (6 ok) + panel JSONL all
+    emitted correctly. tony-dell data store intact: 1771 snap records (1346 ok, 164 with asOfDate), set50_factsheet_panel.jsonl
+    1771 rows, valuation_panel 156r'
+- at: 2026-12-20 01:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-010000-build-live-fetch-set-factsheet no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 01:06
+  from: chaba
+  text: 'merge-sweep: merged 1039a209 (dispatch/20261220-010000-build-live-fetch-set-factsheet from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-010000-build-live-fetch-set-factsheet.md)
+    — auto-closed'
+- at: 2026-12-20 01:06
+  from: local
+  text: 'pub milestone: card verified: set50-factsheet-wayback-history on idc03 — merged 1039a209 (dispatch/20261220-010000-build-live-fetch-set-factsheet
+    from tony-omen) -> origin/master — verified — a — merged 1039a209 (dispatch/20261220-010000-build-live-fetch-set-factsheet
+    from tony-omen) -> origin/master — verified — auto-closed [evt-966b248cda94228b]'
+- at: 2026-12-20 01:06
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-010000-build-live-fetch-set-factsheet,
+    branch dispatch/20261220-010000-build-live-fetch-set-factsheet on tony-omen'
+- at: 2026-12-20 01:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 01:11
+  from: chaba
+  text: pushed dispatch/20261220-010000-build-live-fetch-set-factsheet to origin
+- at: 2026-12-20 01:11
+  from: chaba
+  text: dispatch/20261220-010000-build-live-fetch-set-factsheet already in origin/master (ancestor check after merge
+    failure)
+action:
+  sweep:
+    stalled_claim: 2026-12-14 16:43
+    stale_running: 2026-12-20 01:06
+  type: dispatch
+  status: done
+  queued_at: 1797676203
+  lane: devin
+  lane_source: fallback
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261220-010000-build-live-fetch-set-factsheet
+  verified: true
+claim:
+  since: 2026-12-20 00:58
+spec_verified: '2026-12-19'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 01:06
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-010000-build-live-fetch-set-factsheet.md

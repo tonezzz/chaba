@@ -1,0 +1,10 @@
+[Unit]
+Description=Signal x horizon screen refresh — eligible-cell canon regeneration (job:signal-screen-refresh, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python research/signal_screen.py --data data --out data/signal_screen_grid.csv && .venv/bin/python research/signal_screen_intraday.py --data data/set_intraday --out data/set_intraday/signal_screen_intraday_grid.csv || true'
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/market_outlook.py refresh-eligible --data %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data --repo %h/CascadeProjects/chaba
+ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/trading/signal-screen-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job signal-screen-refresh --host tony_dell --unit %n

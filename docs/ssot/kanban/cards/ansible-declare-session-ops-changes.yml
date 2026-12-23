@@ -1,0 +1,138 @@
+id: ansible-declare-session-ops-changes
+title: 'Ansible: declare this session''s ad-hoc deploys — netdata stream.conf, gmail-netdata-hygiene units, devin-cap
+  drop-in, lab mirror'
+column: done
+updated: 2026-12-19 16:20
+brief: 'Four changes deployed ad-hoc 2026-12-16..18 are live-but-undeclared — reprovision or drift loses them: (1)
+  idc03 /etc/netdata/stream.conf chart filter (!app.* !user.* !usergroup.* !systemdunits_* !prometheus_* !chrony_*
+  !redis_* *) — netdata-alarm-tuning.yml only manages health.d, not streaming; (2) idc03 gmail-netdata-hygiene.py
+  + gmail-netdata-hygiene.{service,timer} user units — raw-deployed, audit-hosts may flag undeclared; (3) idc03
+  chaba-board-api.service.d/devin-cap.conf BOARD_API_DEVIN_CAP=3 — live-edited for cap trial, verdict pending ~2026-12-20;
+  (4) lab-data mirror tony-dell->idc03 '
+priority: medium
+spec: 'Extend ansible/: (a) netdata streaming config task or host_var owning stream.conf send-charts-matching per
+  host (idc03 = filtered set; others = current *), idempotent, backup before change; (b) files+tasks for gmail-netdata-hygiene
+  script and user units on idc03 (script lives at ~/.local/bin, units ~/.config/systemd/user — follow existing user-unit
+  patterns in repo if any); (c) template devin-cap drop-in with cap as host_var (idc03=3 pending trial verdict —
+  leave comment referencing DEV-0096 adaptive-cap card); (d) decide lab mirror: recurring pull timer vs documented
+  one-shot — implement whichever, document choice. Run --check --diff on idc03 before apply; report drift found.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797666309
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-155820-extend-ansible-a-netdata-strea
+  sweep:
+    stale_running: 2026-12-19 16:08
+  verified: true
+ref: OPS-0097
+comms:
+- at: 2026-12-18 14:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:51
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:57
+  from: con01
+  text: claimed
+- at: 2026-12-19 15:58
+  from: chaba
+  text: started devin-task-20261219-155820-extend-ansible-a-netdata-strea on con01 (dispatch executor=devin)
+- at: 2026-12-19 15:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): Live systemd units drift from stacks/ unit files — idc03 ada-embed-bench.service;
+    Repo unit files and live `~/.config/systemd/user` units drift independently — `s; Units migrated idc03→tony-omen
+    2026-11-18 lost ALL drop-ins (stagger + gates) — ; [gdrive-dr-backup-tier] FOLLOW-UP FIX (found during idc02-disk
+    card probe ~20:10; ansible `command` tasks skip in --check mode; read-only probes need `check_mode:; render-jobs.py
+    --install installs LOCALLY only — for remote h'
+- at: 2026-12-19 16:02
+  from: devin
+  text: 'in progress: live state gathered on idc03 (stream.conf filter, hygiene script+units, devin-cap drop-in)
+    + sibling hosts stream.conf (* on dell/idc02/mn01/con01; omen is receiver). Building playbooks+files now; will
+    run --check --diff on idc03.'
+- at: 2026-12-19 16:07
+  from: devin
+  text: done (commit 5d8ee85b6c4 on dispatch branch, not pushed). (a) playbooks/netdata-streaming.yml + host_var
+    netdata_send_charts_matching on con01/idc02/idc03/mn01/tony-dell — idc03 filtered, rest *; lineinfile+backup,
+    restart handler. (b) playbooks/idc03-gmail-netdata-hygiene.yml + verbatim files/idc03/{local-bin,user-units}
+    — byte-identical to live. (c) playbooks/board-api-devin-cap.yml + templates/board-api-devin-cap.conf.j2, cap=host_var
+    board_api_devin_cap (idc03=3, DEV-0096 comment). (d) lab m
+- at: 2026-12-19 16:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-155820-extend-ansible-a-netdata-strea no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 16:09
+  from: chaba
+  text: 'merge-sweep: merged ceb36f69 (dispatch/20261219-155820-extend-ansible-a-netdata-strea from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-155820-extend-ansible-a-netdata-strea.md)
+    — auto-closed'
+- at: 2026-12-19 16:09
+  from: local
+  text: 'pub milestone: card verified: ansible-declare-session-ops-changes on idc03 — merged ceb36f69 (dispatch/20261219-155820-extend-ansible-a-netdata-strea
+    from con01) -> origin/master — verified — auto- — merged ceb36f69 (dispatch/20261219-155820-extend-ansible-a-netdata-strea
+    from con01) -> origin/master — verified — auto-closed [evt-04fa4589c426ca7f]'
+- at: 2026-12-19 16:10
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-155820-extend-ansible-a-netdata-strea,
+    branch dispatch/20261219-155820-extend-ansible-a-netdata-strea on con01'
+- at: 2026-12-19 16:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 16:20
+  from: chaba
+  text: pushed dispatch/20261219-155820-extend-ansible-a-netdata-strea to origin
+- at: 2026-12-19 16:20
+  from: chaba
+  text: dispatch/20261219-155820-extend-ansible-a-netdata-strea already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 15:57
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 16:09
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-155820-extend-ansible-a-netdata-strea.md

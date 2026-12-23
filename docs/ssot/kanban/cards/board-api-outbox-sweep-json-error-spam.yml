@@ -1,0 +1,297 @@
+id: board-api-outbox-sweep-json-error-spam
+title: 'board-api outbox sweep: corrupt JSON entries retried forever (~3.4k host-logs docs/day on idc03)'
+column: review
+updated: 2026-12-22 22:58
+priority: medium
+tags:
+- board-api
+- host-logs
+- noise
+- outbox
+spec: 'Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/board/board-api.py _outbox_sweep() logs "board-api outbox sweep error on <file>.json: <err>" to stderr
+  every sweep for entries that raise. On idc03 the same ~4 outbox files fail with "Expecting value: line 1 column
+  1 (char 0)" (JSONDecodeError — corrupt/truncated snapshot) and the error repeats every OUTBOX_SWEEP_S cycle: ~3,400
+  shipped host-logs docs over 2026-12-18/19 UTC. The OUTBOX_FAIL_LIMIT quarantine path exists but either the count
+  resets (_outbox_fail_counts is in-memory — a board-api restart zeroes it, and idc03 restarts frequently) or the
+  exception happens before fail-count bookkeeping matters.
+
+
+  Fix direction: treat JSONDecodeError (and other permanent parse errors) as immediately quarantinable — move the
+  file to dead/ on first sight with a loud log once, instead of N sweeps of identical stderr spam. Also consider
+  rate-limiting identical (file, error) log lines.
+
+
+  Done-when: a corrupt outbox .json produces at most one sweep error line ever (then quarantined), verified by journald
+  count on idc03 chaba-board-api.service.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797930459
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691222-161011-found-2026-12-22-during-host-l
+  sweep:
+    stale_running: 2026-12-22 16:27
+    close_held: 2026-12-22 16:44
+    spec_cov_carded: board-api-outbox-sweep-json-error-spam-spec-gap
+  verified: true
+comms:
+- at: 2026-12-22 16:07
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-22 16:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 16:07
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, treat)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-sentinel-unchanged-log-spam-host-logs'' (backlog/queued shares
+    noise, spam)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 400)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares treat)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares utc)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares direction)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.93 > 0.8)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.57 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.18 > 1.5)'
+- at: 2026-12-22 16:09
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 16:10
+  from: chaba
+  text: started devin-task-25691222-161011-found-2026-12-22-during-host-l on tony-dell (dispatch executor=devin)
+- at: 2026-12-22 16:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [board-api-outbox-corrupt-quarantine] card stamped: spec_verified=2026-12-19
+    by ; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-mn01]
+    [job-health-sweep] NEW failure on mn01: log-shipper (Log ; [job-auto-health-mn01] [job-health-sweep] NEW failure
+    on mn01: log-shipper (Log ; Job-trail YAML under docs/ssot/jobs/ still needs `title:` + valid structure — `-;
+    board-api derives REPO from `__file__`, so bind-mounting the '
+- at: 2026-12-22 16:13
+  from: devin
+  text: 'dispatch picked up — fixing _outbox_sweep: permanent parse errors (JSONDecodeError/UnicodeDecodeError)
+    quarantine on first sight, identical (file,error) log lines rate-limited, outbox writes made atomic'
+- at: 2026-12-22 16:26
+  from: devin
+  text: 'done in dispatch/25691222-161011-found-2026-12-22-during-host-l (commit c2e9797fc14, merged origin/master
+    in). board-api.py: JSONDecodeError/UnicodeDecodeError outbox entries quarantine to dead/ on first sight (fresh-file
+    <OUTBOX_SWEEP_S guard for mid-write), identical (file,error) stderr lines deduped, outbox writes now atomic
+    tmp+os.replace, selftest updated+passing. Remaining: live journald verification on idc03 needs merge + chaba-board-api.service
+    restart — outside dispatch rails. Side-find'
+- at: 2026-12-22 16:27
+  from: chaba
+  text: 'merge-sweep: devin-task-25691222-161011-found-2026-12-22-during-host-l no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 16:27
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-161011-found-2026-12-22-during-host-l,
+    branch dispatch/25691222-161011-found-2026-12-22-during-host-l on tony-dell'
+- at: 2026-12-22 16:27
+  from: chaba
+  text: 'merge-sweep: merged bd0c9480 (dispatch/25691222-161011-found-2026-12-22-during-host-l from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md
+    declares not-done/partial: "Done-when: corrupt outbox .json produces at most one sweep e")'
+- at: 2026-12-22 16:27
+  from: local
+  text: 'pub milestone: card verified: board-api-outbox-sweep-json-error-spam on idc03 — merged bd0c9480 (dispatch/25691222-161011-found-2026-12-22-during-host-l
+    from tony-dell) -> origin/master — verified — h — merged bd0c9480 (dispatch/25691222-161011-found-2026-12-22-during-host-l
+    from tony-dell) -> origin/master — verified — held in review (spec coverage incomplete  [evt-765f708c359f2e2d]'
+- at: 2026-12-22 16:27
+  from: chaba
+  text: 'merge-sweep: dispatch/25691222-161011-found-2026-12-22-during-host-l already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md declares
+    not-done/partial: "Done-when: corrupt outbox .json produces at most one sweep e")'
+- at: 2026-12-22 16:27
+  from: local
+  text: 'pub milestone: card verified: board-api-outbox-sweep-json-error-spam on idc03 — dispatch/25691222-161011-found-2026-12-22-during-host-l
+    already in origin/master — verified — held in review (spec cover — dispatch/25691222-161011-found-2026-12-22-during-host-l
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-f66a94a37bc24967]'
+- at: 2026-12-22 16:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 16:42
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md
+    declares not-done/partial: "Done-when: corrupt outbox .json produces at most one sweep e")'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-22 16:44
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 17:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 17:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 17:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 18:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 18:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 18:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 18:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 19:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 19:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 19:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 20:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 20:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 20:43
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 20:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 21:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 21:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 21:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 22:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 22:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam — auto-card board-api-outbox-sweep-json-error-spam-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 22:58
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as board-api-outbox-sweep-json-error-spam-spec-gap
+    (1 item(s): Done-when: corrupt outbox .json produces at most one sweep error line ever (then quarantined), verified
+    by journald count on idc03 chaba-board-api.service)'
+ref: KNB-3036
+claim:
+  since: 2026-12-22 16:09
+review_kind: verify

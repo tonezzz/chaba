@@ -1,0 +1,280 @@
+id: ansible-systemd-resource-governance
+title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
+column: done
+updated: 2026-12-13 04:25
+priority: high
+tags:
+- ansible
+- systemd
+- capacity
+- idc03
+spec: 'INCIDENT CLASS (2026-12-03/04): idc03 CPU saturation from ollama llama-server + mddbd x3 + litellm starved
+  mddb-ops /v1/add writes to 140-400s fleet-wide. Mitigation was MANUAL systemctl set-property CPUWeight drop-ins
+  — host-local, invisible to SSOT, lost on reboot/rebuild. OPS-1654 carded the idc03 weights specifically; this
+  generalizes it.
+
+
+  GOAL: declared resource governance for heavyweight services fleet-wide.
+
+
+  SCOPE:
+
+  1. New ansible role or playbook section deploying systemd drop-ins (~/.config/systemd/system/<unit>.service.d/*.conf
+  for user units; /etc/systemd/system for system units) with CPUWeight, MemoryMax, IOWeight, ManagedOOMPreference
+  per service class.
+
+  2. Seed values from CURRENT live state — audit first: systemctl show <unit> -p CPUWeight,MemoryMax,IOWeight on
+  idc03 for ollama, mddb-*, litellm, plus tony-omen ollama and tony-dell job fleet. Codify what works, dont invent.
+
+  3. SSOT: extend ssot.jobs.yml or new ssot.systemd-governance.yml declaring per-host per-unit weights so converge-check
+  can detect drift.
+
+  4. Priority classes: inference (ollama) vs datastore (mddb) vs gateway (litellm) vs batch (job fleet) — idc03
+  lesson: datastore writes must never starve behind inference.
+
+
+  DONE WHEN: drop-ins rendered from SSOT on all managed hosts, converge-check covers them (or new audit pair), live
+  weights verified == declared, reboot-survival documented.
+
+
+  REFERENCES: OPS-1654 (idc03 weights), MEM-1701 (mddb-ops bloat), ADA-1697 (ollama offload — merged).'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  model: swe-2-flash-medium
+  attempts: 2
+  result: 20261205-070117-incident-class-2026-12-03-04-i finished (inactive) — see `devin-dispatch logs 20261205-070117-incident-class-2026-12-03-04-i`
+  sweep:
+    conflict_sig: 8de8a29d4a1b|docs/ssot/ssot.index.yml, scripts/ops/converge-check.py
+  runner: idc03
+  task_id: 20261205-070117-incident-class-2026-12-03-04-i
+  verified: true
+ref: OPS-1726
+comms:
+- at: 2026-12-04 14:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 14:04
+  from: chaba
+  text: classified as manual (jevos conf 0.70)
+- at: 2026-12-04 19:10
+  from: devin
+  text: 'UNBLOCKED 2026-12-04 — Tony delegated the weight decision ("unblock and dispatch them"). DECISION: codify
+    the differentiated weights, not live-state-verbatim — the all-1000 state IS the incident bug. Approved table:
+    datastore class (mddb, mddb-cms, mddb-ops) CPUWeight=2000; gateway (litellm, litellm-db)=1000; inference (ollama)=400;
+    batch/jobs stay 50. IOWeight mirrors CPUWeight. Audit live drop-ins first per spec, then implement via ansible
+    so it survives rebuilds. OPS-1654 (idc03-only codifica'
+- at: 2026-12-04 19:10
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.21 > 1.0)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.93 > 0.7)'
+- at: 2026-12-04 19:11
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-04 19:11
+  from: mn01
+  text: claimed
+- at: 2026-12-04 19:12
+  from: chaba
+  text: started devin-task-20261204-191214-incident-class-2026-12-03-04-i on mn01 (dispatch)
+- at: 2026-12-04 19:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): Units migrated idc03→tony-omen 2026-11-18 lost ALL drop-ins (stagger + gates)
+    — ; [ansible-mcp-scripts-converge] primer injected 8 lesson(s): [ansible-worktree-au; [ansible-fleet-service-drift]
+    CENSUS REFRESH LANDED + VERIFIED 2026-11-27: commi; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20
+    (idc02 controller, read; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; Repo
+    unit files and live `~/.config/systemd/user` units drift'
+- at: 2026-12-04 19:58
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.3953529994523283 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-04 20:28
+  from: devin
+  text: 'progress: SSOT+renderer+playbook+converge-check landed in worktree; live audit done (idc03 24x1000/39x50
+    verified, omen/dell/idc02/con01 unweighted); idc03 applied+verified (ollama=1000,mddb-ops=1000,job=50, idempotent
+    changed=0); applying remaining hosts now'
+- at: 2026-12-04 21:09
+  from: devin
+  text: 'DONE + APPLIED fleet-wide (commit 8de8a29d4a1 on dispatch branch). New ssot.systemd-governance.yml: 5 classes
+    — interactive/datastore/gateway/inference=1000, batch(ssot.jobs-derived)=50; playbook systemd-governance.yml
+    renders 99-cpu-*.conf drop-ins (user + system scope), converge-check covers all 7 hosts. Live-verified: idc03
+    115 drop-ins (ollama/mddb-ops=1000, jobs=50), dell sys-ollama=1000, omen/idc02/con01 heavyweight units=1000,
+    mn01+macbook job fleets=50. Idempotent (changed=0), drift-dete'
+- at: 2026-12-04 21:11
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261204-191214-incident-class-2026-12-03-04-i/transcript.json
+    | devin-task-20261204-191'
+- at: 2026-12-04 21:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-04 21:11
+  from: chaba
+  text: banked 1179 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-04 21:11
+  from: chaba
+  text: pushed dispatch/20261204-191214-incident-class-2026-12-03-04-i to origin
+- at: 2026-12-04 21:11
+  from: chaba
+  text: 'auto-merge conflicts: scripts/ops/converge-check.py — card stays in review for manual resolution'
+- at: 2026-12-04 21:11
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-04 21:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261204-191214-incident-class-2026-12-03-04-i conflicts with origin/master: docs/ssot/ssot.index.yml,
+    scripts/ops/converge-check.py — merge aborted, card stays for human resolution'
+- at: 2026-12-04 21:14
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261204-191214-incident-class-2026-12-03-04-i:
+    1 commit(s) conflict with origin/master '
+- at: 2026-12-05 06:54
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-05 06:54
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-05 06:59
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-05 06:59
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 07:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.93 > 0.7)'
+- at: 2026-12-05 07:01
+  from: chaba
+  text: dispatched 20261205-070117-incident-class-2026-12-03-04-i on chaba (provider=devin model=swe-2-flash-medium)
+- at: 2026-12-05 07:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): Units migrated idc03→tony-omen 2026-11-18 lost ALL drop-ins (stagger + gates)
+    — ; [ansible-mcp-scripts-converge] primer injected 8 lesson(s): [ansible-worktree-au; [ansible-systemd-resource-governance]
+    primer injected 8 lesson(s): Units migrate; [ansible-fleet-service-drift] CENSUS REFRESH LANDED + VERIFIED 2026-11-27:
+    commi; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; Repo unit files and
+    live `~/.config/systemd/user` units drift'
+- at: 2026-12-05 07:01
+  from: local
+  text: 'pub progress: card start: ansible-systemd-resource-governance on idc03 — dispatched 20261205-070117-incident-class-2026-12-03-04-i
+    on chaba — dispatched 20261205-070117-incident-class-2026-12-03-04-i on chaba [evt-48044607f8881e24]'
+- at: 2026-12-05 07:06
+  from: devin
+  text: 'attempt-3 resolve: cherry-picked prior work 8de8a29d4a1 onto current master as 503db49fe6d on dispatch/20261205-070117-incident-class-2026-12-03-04-i;
+    conflicts in ssot.index.yml + converge-check.py were purely additive (new mddb-retention index entries / ollama-models
+    converge pairs landed on master meanwhile) — resolved keeping BOTH sides. Rebased onto origin/master@98c7da48e2e;
+    final diff = the same clean 9-file +828 governance payload, verified: systemd-governance.py --check OK (7 hosts/5
+    cl'
+- at: 2026-12-05 07:08
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-05 07:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 07:10
+  from: chaba
+  text: banked 1209 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 07:10
+  from: chaba
+  text: pushed dispatch/20261205-070117-incident-class-2026-12-03-04-i to origin
+- at: 2026-12-05 07:10
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-05 07:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 07:10
+  from: chaba
+  text: 'session end: 2 commit(s) on dispatch/20261205-070117-incident-class-2026-12-03-04-i not in origin/master
+    — close will block until merged'
+- at: 2026-12-05 07:10
+  from: local
+  text: 'pub milestone: card finish: ansible-systemd-resource-governance on idc03 — finished (inactive) → review
+    — finished (inactive) → review [evt-a1fdd4337a9370d4]'
+- at: 2026-12-05 07:10
+  from: local
+  text: 'pub alert: card fail: ansible-systemd-resource-governance on idc03 — close-out merge failed: — close-out
+    merge failed: [evt-ffb79535a1324bc2]'
+- at: 2026-12-05 07:15
+  from: chaba
+  text: 'merge-sweep: merged 97e0e1ec (dispatch/20261205-070117-incident-class-2026-12-03-04-i from idc03) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-070117-incident-class-2026-12-03-04-i.md)
+    — auto-closed'
+- at: 2026-12-05 07:15
+  from: local
+  text: 'pub milestone: card verified: ansible-systemd-resource-governance on idc03 — merged 97e0e1ec (dispatch/20261205-070117-incident-class-2026-12-03-04-i
+    from idc03) -> origin/master — verified — auto- — merged 97e0e1ec (dispatch/20261205-070117-incident-class-2026-12-03-04-i
+    from idc03) -> origin/master — verified — auto-closed [evt-c33eeeef24e98bd0]'
+- at: 2026-12-05 07:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-070117-incident-class-2026-12-03-04-i,
+    branch dispatch/20261205-070117-incident-class-2026-12-03-04-i on idc03'
+- at: 2026-12-05 07:22
+  from: devin
+  text: 'LANDED PR #311 (squash 325408738). NOTE: dispatch encoded live-state-verbatim weights (all-1000) but the
+    approved decision on this card was differentiated — corrected before merge: datastore 2000 / interactive+gateway
+    1000 / inference 400 / batch 50 (IOWeight mirrors). Also trimmed the prose-smell-flagged notes block. Verified:
+    systemd-governance.py --check OK (7 hosts, 5 classes, 260 drop-ins), 24/24 converge tests, all CI green. APPLY
+    still manual-gated by design (MANUAL_PATTERNS .d/ rule) — n'
+- at: 2026-12-05 07:22
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261205-070117-incident-class-2026-12-03-04-i — nothing to
+    verify'
+- at: 2026-12-05 07:22
+  from: devin
+  text: closed by devin
+- at: 2026-12-05 07:22
+  from: chaba
+  text: session learned-banjo… hidden
+- at: 2026-12-05 08:15
+  from: devin
+  text: 'APPLIED fleet-wide 2026-12-05 ~08:10 (+07) with -e systemd_governance_apply=true. Validator: OK 7 hosts,
+    5 classes, 266 drop-ins. Enforcement verified at cgroup layer on idc03: mddb/mddb-ops cpu.weight=2000, ollama=400,
+    litellm=1000 — live NOW (systemd reapplied on daemon-reload, no unit restarts needed). Only delta written this
+    run: tony-dell system ollama 99-cpu-priority.conf 1000->400 (user-scope drop-ins were already converged). mn01/macbook:
+    no matching installed units. converge-check guard'
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-05 07:01
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261204-191214-incident-class-2026-12-03-04-i: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/ssot.index.yml, scripts/ops/converge-check.py. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261204-191214-incident-class-2026-12-03-04-i
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-04 21:14
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-05 queue
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 07:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-070117-incident-class-2026-12-03-04-i.md

@@ -1,0 +1,67 @@
+title: board-api outbox corrupt-JSON quarantine — live journald verification
+subtitle: spec-gap remainder — prove a corrupt outbox .json logs once then quarantines on idc03
+icon: clipboard-check
+version: 1
+
+card: board-api-outbox-sweep-json-error-spam-spec-gap
+parent_card: board-api-outbox-sweep-json-error-spam
+date: 2026-12-22
+dispatch: 20261222-171538-remainder-of-board-api-outbox-
+
+summary: |
+  The done-when for board-api-outbox-sweep-json-error-spam — "a corrupt
+  outbox .json produces at most one sweep error line ever (then
+  quarantined), verified by journald count on idc03
+  chaba-board-api.service" — was verified live on idc03 by injecting a
+  0-byte corrupt entry into the real outbox and counting journald.
+
+preconditions_verified:
+  service: >-
+    chaba-board-api.service is a systemd --user unit on idc03 running
+    /usr/bin/python3 ~/CascadeProjects/chaba-tony-dell/scripts/board/board-api.py
+    (the served checkout). MainPID 1174088.
+  code_is_fixed: >-
+    Served checkout contains the fix (bd0c9480 merged ~16:27 ICT;
+    board-api.py mtime 16:30:56, `_outbox_logged_err` present).
+  process_runs_fixed_code: >-
+    ActiveEnterTimestamp 2026-12-22 16:31:01 +07 — service restarted 5s
+    AFTER the fixed file landed, so the running process loaded the fix.
+  prior_state: >-
+    ~/.local/state/board-api-commit-outbox/ held zero *.json (the 4
+    original corrupt files were quarantined to dead/ manually on
+    2026-12-19 by card board-api-outbox-corrupt-quarantine, OPS-2738);
+    journald since the 16:31 restart showed 0 sweep errors — vacuous
+    without a live corrupt entry, hence the injection below.
+
+live_test:
+  injected: >-
+    ~/.local/state/board-api-commit-outbox/devin-specgap-verify-20261222.json
+    — 0-byte file (matches the original "Expecting value: line 1 column
+    1 (char 0)" failure mode), mtime backdated 10min to bypass the
+    <OUTBOX_SWEEP_S mid-write fresh guard. Injected 17:17:19 +07.
+  observed_journal: |
+    Dec 22 17:18:02 idc03 python3[1174088]: board-api outbox sweep error on devin-specgap-verify-20261222.json: Expecting value: line 1 column 1 (char 0)
+    Dec 22 17:18:02 idc03 python3[1174088]: board-api outbox: board-api commit-outbox entry devin-specgap-verify-20261222.json is permanently unparseable — quarantined to dead/devin-specgap-verify-20261222.json, bytes preserved. First error: Expecting value: line 1 column 1 (char 0)
+  recount_after_2_more_sweeps: >-
+    journalctl --user -u chaba-board-api.service --since "2026-12-22
+    17:15:00" | grep -c "outbox sweep error" => 1 (unchanged after
+    ~2 additional 60s sweep cycles); zero further outbox noise.
+  filesystem: >-
+    outbox *.json glob empty after the sweep; the entry now sits at
+    dead/devin-specgap-verify-20261222.json (0 bytes, forensic bytes
+    preserved per design). Left in place as verification evidence.
+
+side_effects:
+  - >-
+    The quarantine path posted its designed single focus-inbox alert:
+    docs/ssot/focus-inbox/2026-12-22-171802-board-api-outbox-quarantine.yml
+    on the idc03 served checkout (label "board-api outbox quarantine",
+    priority high, names the test file). Expected — it proves the loud
+    alert leg of the fix; safe to dismiss.
+
+interpretation: |
+  Done-when satisfied literally: exactly one "outbox sweep error" line
+  for the corrupt file, ever, followed immediately by the single loud
+  quarantine line, and the file left the *.json glob so no later sweep
+  can re-log it. The permanent-error bypass of OUTBOX_FAIL_LIMIT is
+  what made this a first-sweep quarantine instead of 5 retries.

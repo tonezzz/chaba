@@ -1,0 +1,84 @@
+id: jobs/bench/2026-12-05-bench-hardening-model-speed
+title: bench-hardening — server-side cgroup memory + load-gate in model-speed.py, apply-mode verify in ollama-tune.yml
+card: bench-hardening-model-speed
+ref: BEN-1780 (follow-up to BEN-1734 + SYS-1749)
+date: 2026-12-05
+host: tony-dell (controller), idc03/idc02/tony-dell/tony-omen (targets)
+session: devin-dispatch 25691205-094853-follow-up-to-ben-1734-sys-1749
+status: implemented — merges with this dispatch branch
+
+finding: >-
+  Three gaps exposed by the SYS-1749 KV-quant A/B on idc03:
+  (1) model-speed.py's peak_rss_mb was useless for remote targets —
+  client-side VmHWM, not the server's; (2) both A/B windows ran at
+  load 10-25 with ~10GB swap pressure and the JSON recorded no load
+  signal, so every delta was contention noise by construction; (3)
+  ollama-tune.yml apply mode ended at wait-for-api — env asserts only
+  ran in the separate verify mode, so SYS-1749's apply needed manual
+  `podman exec printenv` checks.
+
+decision: >-
+  model-speed.py now samples the model server's systemd unit cgroup
+  (~1 Hz memory.current/memory.swap.current/memory.peak via `sh -s`,
+  local or `ssh <host> sh -s`) resolved from `systemctl [--user] show
+  <unit> -p ControlGroup`. Per-target keys mem_unit (default
+  ollama.service for provider=ollama only), mem_cgroup (explicit
+  cgroupfs path), mem_ssh (probe host; default rss_ssh > ssh >
+  host_tag for non-loopback base_urls > localhost); global
+  --mem-cgroup overrides targets lacking their own. JSON gains
+  runs[].server_mem_mb (per-leg peak current), top-level server_mem
+  {probe_host, unit, cgroup, peak/last/peak_file/swap + sample count}
+  and summary.server_mem_peak_mb + summary.contention {load1/5/15,
+  mem_available_mb, swap_used_mb}. Every probe/sampler failure
+  degrades to nulls — observability never fails the bench.
+  --max-load N refuses the whole run up-front (exit 3, per-target
+  server-host 1-min loadavg probed once in pre-flight);
+  --allow-contended downgrades to a warning and stamps every run
+  contention_exceeded=true. ollama-tune.yml gained an
+  ollama_run_verify fact — verify-mode asserts now also run at the
+  tail of a real apply (post-restart env proof), still skipped under
+  --check so previews stay clean.
+
+artifacts:
+  - scripts/bench/model-speed.py — ServerMemSampler + _probe_load_mem
+    + _server_ssh/_target_base_url helpers; --max-load/--allow-contended/
+    --mem-cgroup flags; contention + server_mem in every result JSON.
+  - ansible/playbooks/ollama-tune.yml — ollama_run_verify gate; all 7
+    verify tasks run in apply mode (non-check); header documents it.
+  - docs/kb/ollama-tune.md — runbook updated (apply self-verify +
+    new bench JSON fields/flags).
+  - reports/model-bench/bench-hardening-idc03-llama3.2_3b-20261205-095923.json
+    — live idc03 proof (gitignored; snippet in card comms).
+
+measured: >-
+  Gate: `--max-load 4` vs idc03 (load1 ~10.8) refused pre-flight,
+  exit 3, zero bench work. Observability run vs idc03 (load1 15.78,
+  swap_used 11.1GB): server_mem cgroup resolved to
+  /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/
+  app.slice/ollama.service via host_tag->ssh fallback (no rss_ssh in
+  CLI args), 15 samples, peak_current 2069MB / peak_file 4731MB /
+  swap 617MB; per-leg server_mem_mb 2064-2069. All 3 suite legs
+  timed out at --timeout 5 (slots saturated) — honest contention
+  evidence, exactly the case the gate exists for. Apply-mode verify:
+  idc02 (quadlet) + tony-dell (system) + tony-omen (user) all green —
+  podman exec printenv / systemctl show asserts + /api/version +
+  /api/ps, changed=1 each (backup dir only, zero config drift, no
+  restarts). idc03 deliberately excluded from the real apply —
+  kv-quant env drift vs flag-off desired is intentional SYS-1749
+  state, reverting it is a separate decision.
+
+pitfalls: >-
+  - urllib timeout is per-read, not total: a trickling ollama stream
+    never times out — a contended idc03 leg can run for tens of
+    minutes (observed: short_qa leg >25min mostly queue-wait at
+    load ~12). --timeout N does NOT bound leg wall-time; it bounds
+    recv silence. For observability smoke-runs use a tiny --timeout.
+  - `systemctl --user show` needs XDG_RUNTIME_DIR on non-interactive
+    ssh — the resolve script sets it; falls back to the system
+    manager when the user manager has no such unit.
+  - For rootless quadlets the ollama.service cgroup covers the whole
+    container subtree (memory.current is hierarchical) — one path
+    captures api server + all runners.
+  - Apply-mode verify under `--check` MUST stay skipped
+    (ansible_check_mode) — env hasn't landed in a preview; the
+    ollama_run_verify fact encodes this.

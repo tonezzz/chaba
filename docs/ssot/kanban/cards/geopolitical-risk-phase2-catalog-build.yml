@@ -1,0 +1,115 @@
+id: geopolitical-risk-phase2-catalog-build
+title: Geopolitical risk Phase 2 — event catalog build 2015-2026 (100+ events) + exposure matrix scale-up to >=30
+  names
+column: done
+updated: 2026-12-19 12:37
+brief: 'Phase 2 of ops-geopolitical-risk-study. Phase 1 merged (PR #382): RUBRIC-GEO.md taxonomy, exposure-pilot.yaml
+  schema+5-name pilot, HYPOTHESES.md pre-registered H1-H7. This card builds the actual catalog and scales the exposure
+  matrix so Phase 3 can run the event studies.'
+priority: high
+tags:
+- research
+- geopolitics
+- risk
+- vi-quant
+spec: 'Per experiments/geopolitical-risk-events/ (merged master): (1) CATALOG — build events.jsonl 2015-2026 targeting
+  100+ events across the 6 rubric types; sources per RUBRIC-GEO hierarchy: GDELT primary discovery (geo/theme/tone),
+  ACLED for hot_conflict/political_tension, OFAC SDN + BIS entity-list diffs quarterly for sanctions_export_controls,
+  gazette/FR notices for trade_tax_wall, wires for accident_disaster/sovereign_stress. Every record: id GEO-NNNN,
+  date, type, severity 1-3, geography, sectors, source_url, note/confound flags (clustered-with, surprise). Append-mostly
+  JSONL like tech-shock catalog; quarterly source review note. (2) EXPOSURE MATRIX — scale exposure-pilot.yaml schema
+  to >=30 names: SET sector representatives + US comparators; VERIFY every pilot-estimate field against annual reports/10-Ks
+  (the pilot percentages are memory estimates — wrong map silently invalidates H1); add sectors: field per name
+  (pre-registered, needed for H4). (3) PRICES — decide SET daily source (check what sector-mom12 ledger / set-sector-paper
+  uses; yfinance .BK fallback) and extend fetch_prices.py pattern for SET tickers + ^SET.BK market model in event_study.py.
+  DONE WHEN: events.jsonl >=100 rubric-conformant records, exposure matrix >=30 verified names, price fetch works
+  for SET+US, catalog stats summary (per-type counts, severity dist) in the outcome doc. Constraints: cataloging
+  only — NO event-study runs in this card (Phase 3); hypotheses are frozen in HYPOTHESES.md.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797657099
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-121911-per-experiments-geopolitical-r
+  sweep:
+    stale_running: 2026-12-19 12:34
+  verified: true
+ref: OPS-2655
+comms:
+- at: 2026-12-19 12:11
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 12:11
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 12:12
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.20 > 0.7)'
+- at: 2026-12-19 12:12
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 12:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:12
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:14
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.84 > 1.5)'
+- at: 2026-12-19 12:18
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 12:19
+  from: chaba
+  text: started devin-task-25691219-121911-per-experiments-geopolitical-r on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01):
+    96-eve; [fdi-project-announcement-sector-impact-s-8a34d9] DONE attempt-1 retry: all 4 ph; OpenRouter `:free`
+    daily cap (1000/day high-balance) is ACCOUNT-wide across all ; [fdi-project-announcement-sector-impact-s-8a34d9]
+    attempt 3 (retry after rate-li; A total-return price layer can be A/B-clean if selections don''t depend on the
+    pr; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly '
+- at: 2026-12-19 12:20
+  from: devin
+  text: dispatch started on tony-dell worktree; recon done (rubric, pilot matrix, tech-shock fetch/event_study patterns,
+    set_pit_stocks source confirmed). Building events.jsonl next.
+- at: 2026-12-19 12:31
+  from: devin
+  text: 'DONE on tony-dell worktree (2 commits, no push). Deliverables in experiments/geopolitical-risk-events/:
+    catalog/events.jsonl = 138 rubric events 2015-2026 (trade 35, political 27, hot_conflict 25, sanctions 24, accident
+    15, sovereign 12; sev dist 8/84/46; clustered+surprise flags; wiki URLs verified via API); catalog/SOURCE-REVIEW.md
+    quarterly checklist; exposure-matrix.yaml schema v2 = 38 names (20 SET + 18 US) with pre-registered sectors
+    field — pilot percentages re-verified (PTT TH actually 5'
+- at: 2026-12-19 12:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-121911-per-experiments-geopolitical-r no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 12:35
+  from: chaba
+  text: 'merge-sweep: merged 060cbda6 (dispatch/25691219-121911-per-experiments-geopolitical-r from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-121911-per-experiments-geopolitical-r.md)
+    — auto-closed'
+- at: 2026-12-19 12:35
+  from: local
+  text: 'pub milestone: card verified: geopolitical-risk-phase2-catalog-build on idc03 — merged 060cbda6 (dispatch/25691219-121911-per-experiments-geopolitical-r
+    from tony-dell) -> origin/master — verified — a — merged 060cbda6 (dispatch/25691219-121911-per-experiments-geopolitical-r
+    from tony-dell) -> origin/master — verified — auto-closed [evt-0d62ad57a3588984]'
+- at: 2026-12-19 12:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-121911-per-experiments-geopolitical-r,
+    branch dispatch/25691219-121911-per-experiments-geopolitical-r on tony-dell'
+- at: 2026-12-19 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+claim:
+  since: 2026-12-19 12:18
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 12:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-121911-per-experiments-geopolitical-r.md

@@ -29,8 +29,17 @@ Env:
   COMMS_NARRATE_LANES       comma list, default all live lanes
   COMMS_NARRATE_PAGE_URL    detail link (default idc03 tailnet cms viewer)
   COMMS_NARRATE_SEND_<LANE> /send URL override per lane
-  COMMS_NARRATE_CHAT_<LANE> explicit chat_id per lane (default = relay's
-                            first allowed chat — Tony DM / KK-HA group)
+  COMMS_NARRATE_CHAT_<LANE> explicit chat_id per lane — when set it
+                            REPLACES the lane's chat list (single target;
+                            back-compat). Unset: each lane posts to its
+                            declared chats — ada = Tony DM (relay default)
+                            + ada-ha group -5410424865 (card
+                            ops-tg-research-digest: the research/VI digest
+                            section surfaces in the group via the ada
+                            persona), kaewta = KK-HA group (relay default).
+  COMMS_NARRATE_CHATS_<LANE> comma list of chat_ids replacing the lane's
+                            chat list entirely (e.g. "8960073266" for
+                            DM-only, "-5410424865" for group-only).
   MDDB_BASE_URL             default http://100.102.134.91:11027/v1
 """
 from __future__ import annotations
@@ -65,6 +74,10 @@ LANES = {
                   "a colleague catching him up. Mostly English; a natural "
                   "Thai phrase is fine. Brief, no fluff."),
         "link_lede": "full digest:",
+        # None = relay default chat (Tony DM); -5410424865 = ada-ha
+        # group — the research/VI digest surface (ssot.comms-digest.yml
+        # declares ada chats "Tony DM + group").
+        "chats": [None, -5410424865],
     },
     "kaewta": {
         "send": "http://127.0.0.1:8913/send",
@@ -73,6 +86,7 @@ LANES = {
                   "warm, gentle, family register. Write mostly in Thai, "
                   "short friendly lines."),
         "link_lede": "ดูฉบับเต็ม:",
+        "chats": [None],
     },
 }
 PENDING = {"chaba": "LINE lane blocked (Yomi token revoked); no TG relay"}
@@ -138,13 +152,42 @@ def compose(lane: str, text: str) -> str:
     return "\n".join(out)
 
 
-def send(lane: str, text: str) -> bool:
+def lane_chats(lane: str) -> list[int | None]:
+    """Resolved chat targets for a lane. COMMS_NARRATE_CHAT_<LANE> (single)
+    wins for back-compat; COMMS_NARRATE_CHATS_<LANE> (comma list) fully
+    replaces; else the lane's declared `chats` (None = relay default)."""
+    key = lane.upper()
+    single = os.environ.get(f"COMMS_NARRATE_CHAT_{key}", "").strip()
+    if single:
+        try:
+            return [int(single)]
+        except ValueError:
+            print(f"warn: bad COMMS_NARRATE_CHAT_{key} {single!r}",
+                  file=sys.stderr)
+            return list(LANES[lane]["chats"])
+    multi = os.environ.get(f"COMMS_NARRATE_CHATS_{key}", "").strip()
+    if multi:
+        out = []
+        for part in multi.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                out.append(int(part))
+            except ValueError:
+                print(f"warn: bad chat id {part!r} in "
+                      f"COMMS_NARRATE_CHATS_{key}", file=sys.stderr)
+        if out:
+            return out
+    return list(LANES[lane]["chats"])
+
+
+def send(lane: str, text: str, chat: int | None = None) -> bool:
     cfg = LANES[lane]
     url = os.environ.get(f"COMMS_NARRATE_SEND_{lane.upper()}",
                          cfg["send"])
     payload = {"text": text}
-    chat = os.environ.get(f"COMMS_NARRATE_CHAT_{lane.upper()}")
-    if chat:
+    if chat is not None:
         payload["chat_id"] = chat
     try:
         req = urllib.request.Request(
@@ -153,25 +196,35 @@ def send(lane: str, text: str) -> bool:
         with urllib.request.urlopen(req, timeout=15) as r:
             return r.status == 200
     except Exception as e:
-        print(f"warn: /send {lane} failed ({e})", file=sys.stderr)
+        print(f"warn: /send {lane} chat={chat} failed ({e})",
+              file=sys.stderr)
         return False
 
 
 def run_lane(lane: str, digest: str, edition: str,
              print_only: bool) -> bool:
-    """Generate + post for one lane. A failed lane posts '(digest
-    narration failed)' on its own channel — never silence."""
+    """Generate + post for one lane across its chat targets. A lane that
+    can't produce text posts '(digest narration failed)' on EVERY target
+    — never silence."""
     text = narrate(lane, digest, edition)
+    chats = lane_chats(lane)
     if text:
         msg = compose(lane, text)
     else:
         msg = (f"[{LANES[lane]['tag']}] (digest narration failed — "
                "model unavailable)")
     if print_only:
-        print(f"--- {lane} -> {LANES[lane]['send']} ---\n{msg}\n")
+        for chat in chats:
+            print(f"--- {lane} chat={chat} -> {LANES[lane]['send']} ---\n"
+                  f"{msg}\n")
         return text is not None
-    ok = send(lane, msg)
-    print(f"narrate {lane}: {'sent' if ok else 'FAILED'}")
+    results = [send(lane, msg, chat) for chat in chats]
+    ok = any(results)
+    detail = ",".join(
+        f"{c if c is not None else 'default'}:"
+        f"{'ok' if r else 'FAIL'}"
+        for c, r in zip(chats, results))
+    print(f"narrate {lane}: {'sent' if ok else 'FAILED'} ({detail})")
     return ok
 
 

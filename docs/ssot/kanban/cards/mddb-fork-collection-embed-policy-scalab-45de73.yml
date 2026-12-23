@@ -1,0 +1,42 @@
+id: mddb-fork-collection-embed-policy-scalab-45de73
+title: 'mddb-fork: collection embed policy + scalable stats walk (cms-scale DBs)'
+column: backlog
+updated: 2026-12-19 21:37
+tags:
+- mddb
+- idc03
+- performance
+- embed
+spec: 'Follow-up from card mddb-cms-cpu-saturation-embed-retry-stor-a6c528 (2026-12-18). Two mddb-fork changes for
+  cms-scale DBs:
+
+
+  1. COLLECTION-LEVEL EMBED POLICY — job-runs/telemetry collections queue vectors that add little value; during
+  the 2026-12-18 embed storm every failed embed requeued job-runs docs (maxAttempts=50) and churned the queue for
+  hours. skipEmbeddings exists only per-request today. Add a collection config flag (e.g. embeddings=off / embedPolicy)
+  honored by the embed worker, or an embed-on-read mode. Alternative without fork change: producers pass skipEmbeddings
+  — but job-emit.py and friends are many writers.
+
+
+  2. SCALABLE STATS WALK — db_stats.go walkStats() is O(all docs+revisions+meta-index) CRC32; on mddb-cms it takes
+  ~5min. MDDB_STATS_TTL=3600 (applied 2026-12-18) caps it at ~8% duty, but the walk itself should get cheaper: per-collection
+  stats, sampling, or excluding largest collections. Same rollout path as quantpersist: fork branch -> image build
+  on tony-dell -> staged quadlet rollout.'
+ref: MEM-0132
+comms:
+- at: 2026-12-18 18:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 21:37
+  from: devin
+  text: 'new evidence from mddb-embed-throughput-idc03 investigation (2026-12-19 ~21:45 ICT): DB now 39.0GB; /v1/stats
+    shows job-runs = 553,143 docs + 563,623 revisions + 5,201,756 metaIndexCount — the dominant DB mass driving
+    stats-walk cost (~5-6min), bbolt commit latency, and the ~3min/354k-vector rebuild on every restart (only chaba-glossary
+    has quantization=int8 so only it gets .ann checkpoints; flat indexes are not persistable). Host context: idc03
+    4-core/16GB at 0% idle, load ~10-12, mddbd ~165% C'
+spec_verified: '2026-12-19'

@@ -1,0 +1,78 @@
+title: tony-dell xrdp tailnet-only hardening — gated ansible apply (OPS-2947)
+date: 2026-12-21
+dispatch: 25691221-214220-run-exactly-this-gated-sequenc
+card: remote-access-xrdp-tailscale-hardening-apply
+ref: OPS-2947
+playbook_commit: f196a89a8b5   # PR #395, merged to master before apply (card brief requirement)
+playbook_card_id: phone-remote-access-tailscale-rdp
+
+problem: |
+  tony-dell ran xrdp with a broad `ufw allow 3389/tcp` — RDP reachable from
+  the whole LAN. Tony's direction (2026-12-21): phone remote access goes over
+  Tailscale + SSH/RDP apps, so 3389 only needs to be reachable on tailscale0.
+  Card remote-access-xrdp-tailscale-hardening-apply gated the apply behind a
+  probe -> plan --check --diff -> apply sequence with no improvisation.
+
+sequence: |
+  All runs via scripts/ansible-run.sh from the dispatch worktree
+  (git_rev 81d3e7ae11f, contains playbook commit f196a89a8b5):
+
+  1. Probe:  ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml --limit tony-dell
+     rc=0, ok=11 changed=0 — posture: tailscale_ip=100.68.142.13,
+     xrdp+xrdp-sesman loaded/active/running/enabled, listener *:3389 (pid 5377),
+     broad rules ['ufw allow 3389/tcp'], tailnet rules [].
+  2. Plan:   same + --check --diff -e remote_access_apply=true
+     -e card_id=phone-remote-access-tailscale-rdp
+     rc=0, changed=2 — exactly the two expected tasks:
+     'Ensure RDP is allowed only on tailscale0' and
+     'Remove the broad LAN RDP allow rule'; systemd tasks ok/no-change.
+  3. Apply:  same gate without --check
+     rc=0, ok=19 changed=2 failed=0; in-play verify assert passed
+     (0 broad 3389 rules, >0 tailnet 3389 rules). Ledger entry
+     apply=true check=false board_notified=true at 21:43:54+07.
+
+ufw_show_added_before: |
+  ufw allow 3389/tcp                                            # REMOVED
+  ufw allow in on tailscale0 comment 'Tailscale mesh network'   # kept (pre-existing, iface-wide)
+  ufw deny 6379 comment 'redis-tailnet-only'
+  ufw deny 9001 comment 'php-fpm-local'
+  ufw limit 22/tcp comment 'SSH rate limited'
+  ufw allow 8222/tcp ... (unchanged allow list: 6080,8083,8090,8125,8126,
+  1880,8300,8301,9584,9585,8791,8789,9005,11435,19584/tcp)
+  ufw allow from 192.168.2.0/24 to any port 80 proto tcp comment 'chaba-web LAN (cast media)'
+  ufw allow in on cni-podman0 comment 'Podman CNI network'
+
+ufw_show_added_after: |
+  (same as before, minus 'ufw allow 3389/tcp', plus appended line:)
+  ufw allow in on tailscale0 to any port 3389 proto tcp          # ADDED
+
+verification: |
+  Producer proof, all re-checked independently after apply via ansible ad-hoc:
+  - systemctl is-enabled xrdp.service xrdp-sesman.service -> enabled enabled
+  - systemctl is-active  xrdp.service xrdp-sesman.service -> active active
+  - tailscale ip -4 -> 100.68.142.13
+  - ufw status verbose -> Status: active; Default: deny (incoming),
+    allow (outgoing), deny (routed)
+  - ufw status 3389 lines: only '3389/tcp on tailscale0 ALLOW IN Anywhere'
+    (v4) and '3389/tcp (v6) on tailscale0 ALLOW IN Anywhere (v6)' —
+    no broad 3389/tcp allow remains.
+  - ss -ltnp -> LISTEN *:3389 users:(("xrdp",pid=5377,fd=13)) still present.
+  Active user sessions were NOT disturbed (no disconnect test, per spec).
+
+rollback: |
+  scripts/ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml \
+    --limit tony-dell -e remote_access_apply=true \
+    -e card_id=phone-remote-access-tailscale-rdp -e xrdp_tailnet_only=false
+  (playbook restores broad `ufw allow 3389/tcp`, deletes the tailscale0-scoped
+  rule, re-verifies LAN-mode rule shape.)
+
+notes: |
+  - No package installs, no edge/DNS changes, no unrelated restarts; only the
+    two UFW tasks changed (systemd tasks were already converged).
+  - Pre-existing 'ufw allow in on tailscale0' (iface-wide, all ports) remains —
+    it already made 3389 reachable on the tailnet; the new rule is the explicit
+    port-scoped allow the playbook's classifier keys on. Not touched: removing
+    it would be out of scope/improvisation.
+  - ansible-run.sh ledger posted its gated-apply comment to card_id
+    phone-remote-access-tailscale-rdp (the playbook's declared gate card),
+    separate from this card's comms.

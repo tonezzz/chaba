@@ -1,0 +1,119 @@
+title: NestTools single MCP health verdict — mcp-fleet owns drift + reachability + live-call
+subtitle: kanban card nesttools-mcp-health-verdict — one scheduled "is MCP
+  healthy" surface; the ansible live-probe lane folded into the fleet
+  producer; question->tool map + precedence declared in SSOT
+icon: gauge
+
+planning:
+  goal: |
+    Five overlapping MCP-health surfaces answered "is MCP healthy"
+    differently (mcp-inventory/mcp-fleet, ansible audit-mcp-verify +
+    verify-all-mcp-servers.py, mcp-health MCP, timer-alert-* cards), so
+    consumers could not tell which verdict to trust. Consolidate on ONE
+    scheduled verdict surface and document which tool owns which
+    question.
+
+processing:
+  status: done
+  last_updated: "2026-12-07"
+
+coverage_diff:
+  mcp_inventory:
+    answered: declared-vs-configured drift + host/config-surface
+      reachability + per-lane tool coverage
+    probe: none — reads config files + ps hints over SSH, never calls
+      the MCP protocol
+  verify_all_mcp_servers:
+    answered: live-call success — real MCP initialize + tools/list per
+      server in the host's devin mcp_config.json
+    runner: ansible/playbooks/audit-mcp-verify.yml per host (scheduled
+      on idc02 via ansible-audit-board until 2026-12-07), the dormant
+      GH workflow mcp-verify.yml, and now scripts/mcp-inventory.py
+  mcp_health_mcp:
+    answered: interactive on-demand service health (ssot.health.*
+      endpoints — ports, containers, HTTP); NOT MCP-protocol
+      verification and NOT scheduled
+  timer_alert_cards:
+    answered: scheduled unit/job health via timer-sentinel — a
+      different signal from MCP health
+
+decision:
+  verdict_surface: >-
+    mcp-fleet (scripts/mcp-inventory.py -> reports/mcp-fleet ->
+    Reports:Fleet-MCP-Inventory, job mcp-fleet-report on idc03, daily)
+    is THE scheduled MCP-health verdict. It already owned drift +
+    reachability; it now also owns live-call success by CALLING
+    verify-all-mcp-servers.py per reachable host (local fast-path or
+    SSH into the host's exec checkout ~/CascadeProjects/chaba) instead
+    of re-implementing the probe.
+  dedup: >-
+    audit-mcp-verify.yml removed from scripts/ops/ansible-audit-board.sh
+    PLAYBOOKS (eight playbooks remain) — the scheduled lane no longer
+    double-probes or files ansible-mcp-verify-alert. The playbook stays
+    for manual/ad-hoc fleet probes and its canonical HA endpoint play;
+    ansible-benchmark/mcp/*.yml artifacts are diagnostic, not a verdict.
+  scope_boundary: >-
+    Live probe covers the devin mcp_config.json surface only;
+    windsurf/codeium/opencode entries stay config-observed
+    (unprobed_expected count in artifacts). fleet_observation.hosts is
+    unchanged (tony_omen, tony_dell, mn01, idc02, idc03, michael-ha) —
+    tony-macbook/kk-mac/con01 carry no fleet verdict; probe ad-hoc.
+  precedence: >-
+    mcp-fleet wins for fleet MCP health; mcp-health for interactive
+    service health; timer-alert-* for unit failures. Declared at
+    ssot.mcp.yml fleet_observation.verdict_ownership.
+
+changes:
+  - scripts/mcp-inventory.py — live_probe()/probe_failures()/
+    live_probe_findings() added; _produce_host runs the probe when the
+    host is reachable (skipped for unreachable or --no-probe); L0
+    artifact + meta carry live_probe {ran, skipped, error, ok,
+    ok_count, total, servers, failing_expected, unprobed_expected};
+    live-probe-fail/live-probe-error warn findings flip the L1 status
+    to delta and the L2 rollup to delta; new "Live-call probe" section
+    in MCP-FLEET-REPORT.{md,wiki}; meta.extra.live_probe aggregate;
+    --no-probe flag for drift-only runs; MCP_INVENTORY_PROBE_TIMEOUT
+    env (default 240s/host).
+  - scripts/ops/ansible-audit-board.sh — audit-mcp-verify removed from
+    PLAYBOOKS; header documents the verdict consolidation.
+  - ansible/playbooks/audit-mcp-verify.yml — header marks the playbook
+    manual-only and points at mcp-fleet-report as the scheduled verdict.
+  - docs/ssot/infrastructure/ssot.mcp.yml — fleet_observation gains
+    verdict_ownership (question->owner map + precedence) and note
+    documents the live_probe artifact field; mcp-health notes point at
+    the verdict; decisions.mcp_health_verdict_2026_12_07 added.
+  - docs/ssot/infrastructure/ssot.mcp-tools.yml — new
+    policy.mcp_fleet_verdict entry; system_health.when_not_to_use
+    defers fleet questions to mcp-fleet.
+  - docs/ssot/infrastructure/ssot.jobs.yml — mcp-fleet-report gains
+    timeout 45m (live probes need headroom over the 300s default) and
+    an updated note; ansible-audit-board note records the removal.
+  - docs/ssot/infrastructure/ssot.reports.yml — mcp-fleet node purpose
+    names it the scheduled MCP-health verdict.
+  - systemd/generated/idc03/mcp-fleet-report.{service,timer} —
+    regenerated (TimeoutStartSec 300 -> 2700). Install on idc03 with
+    render-jobs.py --host idc03 --install after merge.
+  - AGENTS.md — new "MCP health verdicts" section.
+  - ansible/playbooks/nesttools-audit.yml + .github/workflows/
+    mcp-verify.yml — comments updated to name mcp-fleet the verdict.
+  - tests/test_mcp_inventory.py — probe_failures/live_probe_findings/
+    _parse_probe_json contract tests (20 pass).
+
+verification:
+  - pytest tests/test_mcp_inventory.py — 20 passed.
+  - python3 scripts/mcp-inventory.py --host tony_dell (live probe,
+    local) — 17/17 servers OK, artifact live_probe.ran=true,
+    status ok.
+  - python3 scripts/mcp-inventory.py --consolidate — Live-call probe
+    section renders per-host probe state.
+  - yaml.safe_load on all edited SSOT/playbook files — clean.
+
+followups:
+  - Install the re-rendered mcp-fleet-report unit on idc03
+    (render-jobs.py --host idc03 --install) so TimeoutStartSec=2700
+    takes effect before the next daily run; until then the live probes
+    could exceed the old 300s cap on a bad day.
+  - First scheduled run after install should be eyeballed — per-host
+    probe adds up to ~4min/host worst case.
+  - ansible-mcp-verify-alert card is now dormant — close it with a
+    pointer comms when convenient.

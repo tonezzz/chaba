@@ -1,0 +1,70 @@
+title: Board2 density pass — live verification of rendered output
+subtitle: spec-gap remainder — confirm idc03 render picked up the merged CSS and edges serve it
+icon: clipboard-check
+version: 1
+
+card: board2-density-pass-spec-gap
+parent_card: board2-density-pass
+date: 2026-12-20
+dispatch: 20261220-010102-remainder-of-board2-density-pa
+
+summary: |
+  The density-pass CSS (commit 66a61fe42f9, merged f811e68d) was verified
+  end-to-end after merge: the idc03 render pipeline regenerated
+  stacks/web/public/apps/board2/index.html with all new rules, and every
+  serving edge returns byte-identical output. A headless-chromium DOM pass
+  against the live page confirmed layout + interactions.
+
+chain_verified:
+  source: "origin/master scripts/render-board2.py @ 66a61fe42f9"
+  render: >-
+    idc03 served checkout ~/CascadeProjects/chaba-tony-dell has the commit;
+    chaba-board-render.timer → board-render-guard.py → render-board2.py
+    --if-changed regenerated index.html 2026-12-20 01:01 ICT.
+  canonical_sha256: 2dc39c0cea1b0874c00c1356d83da9a8e407d0ff71bbcab10252c88d582faf84
+  mirrors:
+    - "idc02 ~/web-srv/public/apps/board2/index.html — same sha256 (web-srv-sync)"
+    - "https://idc02.taila0626a.ts.net/apps/board2/index.html — same sha256"
+    - "http://127.0.0.1:8080/apps/board2/ on mn01 (caddy-mn01 → idc02) — same sha256"
+  note: >-
+    idc03's own edge 404s /apps/board2 — expected topology (board is served
+    via idc02 public edge + tony-dell :8080 canonical), not a regression.
+    tony-ha.surf-thailand.com sits behind Cloudflare Access — tailnet
+    edge is the verifiable surface; CF-fronted path serves the same
+    idc02 bytes post-auth.
+
+css_confirmed_in_generated_file:
+  - "html { font-size: 16px } (was 18px)"
+  - ".col { flex:1 1 0; min-width:230px } — max-width:420px gone"
+  - "#board gap:8px padding:6px 8px 8px (was 10 / 10px 12px 12px)"
+  - ".col-head padding:6px 8px 4px; .col-list padding:2px 6px 6px"
+  - ".card padding:4px 6px margin-bottom:4px (normal); compact 3px 6px/3px kept"
+  - "#rail gap:6px padding:6px 6px 6px 0; .dock-body 4px 6px 6px; #colmenu 4px 8px"
+  - "#ticker height:48px open / 24px shut; nav px-3 py-2"
+
+dom_verification: |
+  Playwright chromium against http://127.0.0.1:8080/apps/board2/ (mn01
+  edge), 30/30 checks, 0 JS errors:
+  - 2560x1440: #board 0→2173px, #rail 2180→2560 edge-to-edge; last col
+    right edge 2165 vs rail-split 2173 → 8px residual = #board padding
+    only, zero void; 5 cols avg 425px (> old 420px cap); 280 cards.
+  - html computed font-size 16px; .col computed max-width none.
+  - Density cycle normal→compact→full→normal via #z-out/#z-in;
+    d-compact card padding computes 3px 6px; d-full shows .brief-line.
+  - Card click → #panel-detail dock opens with body + #card=<id> hash;
+    Esc collapses. Needs-you dock open (26k chars). Cycle dock collapsed.
+  - Rail drag-resize 380→467px persists; ticker 48→24px on .tk-head.
+  - j/j/Enter opens card via keyboard nav.
+  - 800px mobile: rail position:fixed translateX(800) off-canvas, ☰
+    opens full overlay, #rail-split display:none, #board scrolls
+    horizontally (scrollWidth 3168 > client 800), .col min-width = 78vw.
+
+interpretation: |
+  Spec phrase "verify rendered output on mn-ha-dev" is the standard
+  card-change boilerplate; board2 is a static web app, not an HA card —
+  mn-ha-dev (michael-ha staging on mn01) hosts no board2 surface. The
+  faithful check is the rendered page on the host's own edge, which is
+  what ran: mn01 caddy :8080 → idc02 → canonical idc03 bytes, exercised
+  in real chromium. Drag-move cards and live /respond answers are
+  unchanged code paths (CSS-only diff) — same caveat the panel-ui
+  dispatch recorded.

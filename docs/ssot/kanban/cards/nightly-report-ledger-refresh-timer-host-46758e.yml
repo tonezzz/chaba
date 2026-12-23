@@ -1,0 +1,33 @@
+id: nightly-report-ledger-refresh-timer-host-46758e
+title: Nightly report-ledger refresh timer (host-hygiene declared unit)
+column: backlog
+updated: 2026-12-19 20:02
+brief: 'Follow-up to lab-report-request-ledger: scripts/report-ledger.py + GET /report-ledger are live, but the
+  generated yml only refreshes on manual runs. Add a nightly timer per docs/kb/host-hygiene-rules.md: ssot.jobs.yml
+  entry + systemd/generated unit + install evidence on the card.'
+priority: low
+tags:
+- lab
+- process
+spec: 'Run `python3 scripts/report-ledger.py` nightly on the writer checkout (idc03 served checkout or tony-dell
+  exec — pick per repo: map in ssot.jobs.yml). Output docs/ssot/generated/report-ledger.yml is committed by the
+  normal auto-committer flow. Done-when: timer declared in ssot.jobs.yml, unit file under systemd/generated/<host>/,
+  service_active evidence, first run rc=0. Until then the ledger is manual/on-demand via scripts/report-ledger.py
+  and readable at GET /report-ledger.'
+ref: KNB-0072
+comms:
+- at: 2026-12-18 11:30
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 16:56
+  from: devin
+  text: 'covered by lab-report-delivery-digest dispatch: job report-ledger-nightly declared in ssot.jobs.yml on
+    idc03 (07:45, oneshot chain report-ledger.py -> report-delivery-digest.py), units rendered + converged — timer
+    active, next elapse 2026-12-19 07:46 +07. Manual first run verified step1 regen rc=0 (279 requests); step2 pending
+    merge of the digest script. This card can verify-close once merged.'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

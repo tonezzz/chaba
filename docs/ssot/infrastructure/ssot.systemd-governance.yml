@@ -1,0 +1,147 @@
+title: Systemd Resource Governance
+subtitle: Declared CPUWeight/IOWeight drop-ins per service class — incident 2026-12-03/04 codified (OPS-1726, OPS-1654)
+icon: gauge
+version: 1
+notes: |
+  Incident class 2026-12-03/04: idc03 CPU saturation starved mddb-ops
+  writes; mitigation was host-local drop-ins. This file declares the
+  classes; ansible/playbooks/systemd-governance.yml renders them;
+  scripts/systemd-governance.py validates/drifts.
+
+  Classes (approved weight table 2026-12-04, Tony-delegated via card
+  comms — NOT live-state-verbatim; the all-1000 live state was the
+  incident bug): datastore -> 2000, interactive/gateway -> 1000,
+  inference -> 400, batch (job fleet) -> 50. Under contention mddb
+  gets ~2x inference's share instead of parity; per-class weights
+  stay declarable for future tuning.
+  MemoryMax/OOMPreference deliberately unmanaged here — owned by
+  60-idc03-memory.conf and unit drop-ins.
+
+  Drop-ins are plain files (~/.config/systemd/user + /etc/systemd/
+  system) — survive reboot, lost only on rebuild (this restores them).
+  Apply: converge-check --check --diff for drift; real apply via
+  playbooks/systemd-governance.yml -e systemd_governance_apply=true
+  (MANUAL_PATTERNS .d/ rule keeps auto-apply blocked — deliberate).
+  Detail: docs/ssot/jobs/infrastructure/2026-12-04-systemd-resource-
+  governance.yml.
+
+classes:
+  interactive:
+    cpu_weight: 1000
+    io_weight: 1000
+    dropin: 99-cpu-priority.conf
+  datastore:
+    cpu_weight: 2000
+    io_weight: 2000
+    dropin: 99-cpu-priority.conf
+  gateway:
+    cpu_weight: 1000
+    io_weight: 1000
+    dropin: 99-cpu-priority.conf
+  inference:
+    cpu_weight: 400
+    io_weight: 400
+    dropin: 99-cpu-priority.conf
+  batch:
+    cpu_weight: 50
+    io_weight: 50
+    dropin: 99-cpu-deprioritize.conf
+hosts:
+  idc03:
+    # Verified live state 2026-12-04 (OPS-1654 applied set + ada-stt
+    # user.control CPUWeight=1000). job_fleet derives ~89 enabled
+    # ssot.jobs systemd units — the 38 already at 50 converge clean,
+    # the rest gain the batch weight on first apply.
+    job_fleet: batch
+    units:
+      # datastore — writes must never starve (incident lesson)
+      mddb: datastore
+      mddb-ops: datastore
+      mddb-cms: datastore
+      mddb-panel: datastore
+      chaba-postgres: datastore
+      chaba-redis: datastore
+      doc-archive: datastore
+      litellm-db: datastore
+      # gateway
+      litellm: gateway
+      litellm-spend-hook: gateway
+      # inference
+      ollama: inference
+      embed-pool-shim: inference
+      llm-admission-shim: inference
+      gemini-ollama-proxy: inference
+      # interactive / edge / api
+      caddy-edge: interactive
+      camwall-edge: interactive
+      chaba-board-api: interactive
+      chaba-cms-render: interactive
+      nest-mgr: interactive
+      trade-api: interactive
+      yomi-api: interactive
+      input-bridge: interactive
+      kk-ha: interactive
+      tony-ha: interactive
+      michael-ha-via-omen-tunnel: interactive
+      ada-stt: interactive
+      # board-correctness hygiene — must-complete scans; at batch=50 they
+      # starved to 0% success under 2026-12-07 saturation (load ~25 on 4
+      # cores, CPU pressure ~90%): invariants killed at TimeoutStartSec=120
+      # every run, janitor ticks timing out at 300s. Tiny CPU footprint,
+      # interactive weight costs ~nothing but lets them finish.
+      board-invariants: interactive
+      board-janitor: interactive
+      # batch extras that are services, not ssot.jobs entries
+      device-telemetry: batch
+  idc02:
+    # Audited 2026-12-04: ollama/mddb-ops/open-jev/caddy-edge present,
+    # zero weights live. mddb.service is RETIRED here (MEM-1527) —
+    # mddb-ops carries the datastore class.
+    job_fleet: batch
+    units:
+      ollama: inference
+      open-jev: inference
+      mddb-ops: datastore
+      caddy-edge: interactive
+  con01:
+    # Audited via dell jump 2026-12-04: ollama/mddb-follower/caddy-edge
+    # user units, zero weights live. Sole healthy mddb follower.
+    # open-jev added 2026-12-05 — relocated idc02->con01 (OPS-1828).
+    job_fleet: batch
+    units:
+      ollama: inference
+      open-jev: inference
+      mddb-follower: datastore
+      caddy-edge: interactive
+  tony-omen:
+    # Audited 2026-12-04: GPU/inference host — zero CPU/IO weights live,
+    # MemoryMax only on open-jev/openjev-student/jevos/litellm.
+    job_fleet: batch
+    units:
+      ollama: inference
+      gpu-llama-worker: inference
+      open-jev: inference
+      openjev-student: inference
+      jev-student: inference
+      bge-rerank: inference
+      gemini-ollama-proxy: inference
+      # mddb.service is not-found on omen (verified 2026-12-04) — no
+      # mddb container in podman ps; do not declare it here.
+      weaviate-embed-proxy: datastore
+      weaviate-index: datastore
+      weaviate-search: datastore
+  tony-dell:
+    # Writer host. ollama is a SYSTEM unit (/etc/systemd/system) — the
+    # only system-scope entry fleet-wide today.
+    job_fleet: batch
+    units:
+      mddb: datastore
+      gemini-ollama-proxy: inference
+    system_units:
+      ollama: inference
+  mn01:
+    # Portable node — no heavyweight services; job fleet only.
+    job_fleet: batch
+  tony-macbook:
+    # Portable node — job fleet only (4 jobs).
+    job_fleet: batch

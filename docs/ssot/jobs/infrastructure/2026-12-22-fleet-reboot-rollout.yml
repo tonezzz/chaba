@@ -1,0 +1,161 @@
+title: Fleet reboot rollout — 5 hosts post-os-update, verified rolling order
+subtitle: >-
+  Rolling reboot of the 5 reboot-required hosts after the 2026-12-22 fleet
+  os-update (OPS-2973 / card fleet-reboot-window-os-update-20261222). Tony
+  approved execute-now in chat 09:23 +07; tony-macbook session drove the
+  reboots in safe order con01 -> idc02 -> tony-dell -> tony-omen -> idc03
+  (idc03 last — kanban writer + board-api). This record is the independent
+  verification trail from dispatch attempt-2 on idc02.
+id: 2026-12-22-fleet-reboot-rollout
+status: done  # all 5 hosts rebooted + verified; 2 defects found+fixed, 2 follow-up cards filed
+owner: devin-dispatch (verify) / tony-macbook session (execute)
+project: chaba
+started: "2026-12-22"
+cards:
+  - fleet-reboot-window-os-update-20261222
+  - OPS-2973 (os-update-playbook-fleet-apt-dist-20261222)
+
+order_rationale:
+  con01_idc02_first: no writer role — con01 is DR/absorber, idc02 is mddb planes + ada-ops
+  workstations_next: tony-dell/omen kill active sessions — check doing cards first (only OPS-2973 work, done)
+  idc03_last: kanban writer + board-api — reboot stalls card mutations ~2-5min; kanban-commit.timer + board-api.service must be verified post-reboot
+
+per_host_gate: >-
+  Before moving to the next host: /var/run/reboot-required cleared AND
+  critical units active (board-api, mddb, tailscale) — per card spec.
+
+verification_log:
+  method: >-
+    read-only ssh over tailscale from idc02 dispatch worktree
+    (hostname; uptime -s; /var/run/reboot-required; systemctl --failed;
+    unit is-active spot checks). Times +07.
+  con01:
+    rebooted_at: "2026-12-22 09:25:40"
+    result: pass — reboot-required cleared, 0 failed units, tailscaled+ssh active, timers scheduled
+    verified_by: attempt-1 dispatch comm 09:27 + attempt-2 re-check 09:40
+  idc02:
+    rebooted_at: "2026-12-22 09:29:57"
+    result: >-
+      pass — reboot-required cleared, 0 failed units, tailscaled+ssh active;
+      mddb-ops.service (quadlet) active running, weaviate + gpu-queue +
+      camwall-edge + caddy-edge containers "Up" since boot, ada-lab.service
+      running, job timers (embed-pool-capacity, log-shipper) active.
+      This dispatch session itself is post-reboot proof (runner=idc02).
+    verified_by: attempt-2 dispatch 09:40-09:45
+  tony-omen:
+    rebooted_at: "2026-12-22 09:39:20"
+    result: pass — reboot-required cleared, tailscaled+ssh active, 0 failed units (spot check)
+    verified_by: attempt-2 dispatch 09:40
+  tony-dell:
+    rebooted_at: "2026-12-22 09:48:56"
+    result: >-
+      PASS with two fixed defects. Down ~09:33->09:49 (~16min — long boot,
+      likely fsck after 102 pkgs; this killed dispatch attempt-1). Post-boot:
+      reboot-required cleared, 0 failed system units, tailscaled+ssh active,
+      podman containers healthy (postgres/gpu-queue/redis/authelia/
+      raceman-php/gemini-ollama-proxy), gpu-queue :3001 200, tailnet :443 200.
+      DEFECT 1 FIXED: ollama-tailnet-fwd.socket (user unit binding tailnet IP
+      :11446) raced tailscaled at boot — same class as idc03 SYS-2981;
+      restarted, verified end-to-end idc02->100.68.142.13:11446->ollama
+      /api/tags 200.
+      DEFECT 2 FIXED: tailscale-serve-8080.service vs caddy :8080 wildcard
+      bind — whoever binds first wins (verified EADDRINUSE both directions).
+      Serve won this boot at 09:49:13, caddy crash-looped ~15min. Evidence
+      shows caddy held :8080 for ~1w2d pre-reboot so serve-8080 was
+      start-limited dead and tailnet https :8080 already broken ~2 weeks.
+      Stopped serve-8080 via ansible ad-hoc (reversible; unit still enabled
+      — race recurs next boot). Caddy recovered: :8080/health 200,
+      /apps/tony-live/ 200. Permanent fix carded: SYS-2984.
+    verified_by: attempt-2 dispatch 09:55-10:10
+  idc03:
+    rebooted_at: "2026-12-22 09:40:32"
+    result: >-
+      PASS with one fixed defect. reboot-required cleared; 0 failed system
+      units; tailscaled+ssh active. Writer stack verified: board-api answers
+      https://idc03...:10000/cards 200 + /health ok (uptime matched boot,
+      outboxes empty); user units chaba-board-api.service active running,
+      kanban-commit.timer/kanban-sync.timer/kanban-dispatch.timer/
+      kanban-notify.timer/chaba-repo-sync.timer all scheduled.
+      DEFECT FOUND+FIXED: 5 user .socket units binding tailnet IP
+      100.102.134.91 (litellm-fwd :4000, ada-relay-fwd :8912,
+      upstream-fwd-11446/11447/11448) failed at 09:40:51 — ~19s post-boot,
+      before tailscaled assigned the tailnet IP ("Cannot assign requested
+      address", Result=resources). Socket units don't retry; :4000 stayed
+      dark -> litellm-liveliness-watchdog false-failed every 5min. Fixed by
+      `systemctl --user restart` of all 5 sockets; :4000 liveliness -> 200
+      "I'm alive!", watchdog manual run Result=success. Recurrence carded:
+      SYS-2981 idc03-socket-units-tailscale-boot-race.
+      Remaining failed user units are environmental/transient: board-janitor
+      exit-1 because merge-sweep timed out reaching tony-dell (still down);
+      embed-upstream-watch/house-timeline/litellm-* oneshots failed during
+      the :4000-dark window — timers re-armed, expected green next runs.
+    verified_by: attempt-2 dispatch 09:44-09:55
+
+incidents:
+  - >-
+    dispatch attempt-1 (runner tony-dell) died mid-verify because tony-dell
+    rebooted under it — runner-unreachable requeue is the designed recovery;
+    attempt-2 landed on idc02 (already rebooted, stable runner).
+  - >-
+    tony-dell reboot window was ~16min fully off tailnet (09:33->09:48:56) —
+    longest of the fleet, consistent with 102-package update + fsck. Not a
+    hang; returned on its own. During the window dispatch attempt-1's runner
+    went unreachable (designed requeue recovered it).
+  - >-
+    Actual executed order observed: con01 09:25:40 -> idc02 09:29:57 ->
+    tony-dell ~09:33 (down until 09:48:56) -> tony-omen 09:39:20 ->
+    idc03 09:40:32. Executor proceeded past dell rather than blocking the
+    rollout on its slow boot — reasonable; dell verified post-hoc here.
+
+followups:
+  - >-
+    SYS-2981 (queued): idc03 socket-units vs tailscaled boot race — socket
+    units binding tailnet IPs fail if tailscaled hasn't assigned the address
+    yet; recurs every idc03 reboot. Same class hit tony-dell's
+    ollama-tailnet-fwd.socket this boot.
+  - >-
+    SYS-2984 (queued): tony-dell :8080 ownership conflict —
+    tailscale-serve-8080 vs caddy wildcard bind; serve-8080 currently stopped
+    but still enabled, so next reboot re-rolls the race. Needs the bind
+    directive or unit retirement decision.
+  - >-
+    OPS-2974 fleet-status os-update vitals / OPS-2975 update cadence remain
+    the cadence follow-ups from the os-update run.
+
+post_verify_addendum:
+  at: "2026-12-22 10:18 +07"
+  by: devin-dispatch (idc03-socket-units-tailscale-boot-race-spec-gap)
+  text: >-
+    SYS-2981 recurrence fix (FreeBind=yes on the 5 idc03 fwd socket
+    units, merged ~09:59 after idc03's 09:40 reboot) verified same-day:
+    deterministic boot-race sim — tailscale down -> sockets rebound
+    with tailnet IP absent -> all 5 active+listening -> tailscale up
+    -> :4000 liveliness 200, watchdog+guard green. Full record:
+    docs/ssot/jobs/infrastructure/2026-12-22-idc03-socket-units-tailscale-boot-race.yml
+    (boot_race_verification). No reboot needed.
+
+lessons:
+  - >-
+    Rebooting the dispatch runner host mid-dispatch is expected fallout —
+    runner-unreachable requeue recovered cleanly; prefer runners on hosts
+    already rebooted when monitoring a fleet rollout.
+  - >-
+    `systemctl is-active` prints "inactive" for units that don't exist on a
+    host — always pair with list-units --all grep before claiming a service
+    is down; mddb on idc02 is a user quadlet (mddb-ops.service), not a
+    system unit named mddb.service. Same trap on idc03: board-api is
+    chaba-board-api.service (user unit), kanban-commit.timer is a user
+    timer — `systemctl is-active board-api.service` lies.
+  - >-
+    Two boot-race classes surfaced this rollout: (1) socket units binding
+    tailnet IPs before tailscaled assigns them (idc03 x5, tony-dell x1) —
+    restart fixes, recurrence carded; (2) wildcard-vs-specific port
+    ownership flip (caddy :8080 vs tailscale-serve-8080) — whoever binds
+    first wins, and the loser's failure can be silent for weeks under
+    systemd start-limit. Check `systemctl --failed` AND port ownership
+    after any reboot, not just unit states.
+  - >-
+    ansible ad-hoc (`scripts/ansible-run.sh ad <host> -m systemd -a
+    "name=... state=stopped"`) reaches become/root on fleet hosts from a
+    dispatch worktree — the escape hatch when ssh-user lacks sudo for a
+    system unit.

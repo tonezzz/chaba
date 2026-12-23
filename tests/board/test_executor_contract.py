@@ -76,12 +76,16 @@ class ClaimableContractTest(unittest.TestCase):
         self._saved = {k: getattr(m, k) for k in
                        ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
         self._saved_fn = {k: getattr(m, k) for k in
-                          ("opencode_bin", "push_capable", "shutil_which")}
+                          ("opencode_bin", "push_capable", "shutil_which",
+                           "task_runtime")}
         m.DISPATCH = str(SCRIPT)          # dispatch executor present
         m.push_capable = lambda repo: True
         m.shutil_which = lambda name: True
         m.HOST = "testhost"
         m.LABELS = set()
+        # host-runtime probe stays out — a launchd host takes a
+        # different claimable branch and flakes the contract
+        m.task_runtime = lambda: "systemd"
 
     def tearDown(self):
         m = self.mod
@@ -185,7 +189,7 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
                        ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("opencode_bin", "push_capable",
-                           "shutil_which")}
+                           "shutil_which", "task_runtime")}
         m.DISPATCH = str(SCRIPT)
         m.push_capable = lambda repo: True
         m.shutil_which = lambda name: True
@@ -193,6 +197,9 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         m.LABELS = set()
         m.OPENCODE_LANES = True
         m.opencode_bin = lambda: "/x/opencode"
+        # host-runtime probe stays out (same hermeticity guard as
+        # ClaimableContractTest)
+        m.task_runtime = lambda: "systemd"
 
     def tearDown(self):
         m = self.mod
@@ -210,6 +217,113 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope={"id": "env-1"})
         self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_staged_envelope_wrong_stage_defers_without_attempt(self):
+        """Lane below the staged window (S2 lane vs S3 envelope) must
+        defer at CLAIM — the 2026-12-08 idc02 burn: every claim launched
+        a unit whose admit() denied wrong_stage until fail 3/3.
+        KNB-2727: the transient-admit probe moved into _claimable, so
+        the card is not claimable at all (no attempt burned)."""
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "wrong_stage:job=S3 lane=S2", "quota_exceeded:S2 did 5/5"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("wrong_stage", r)
+            self.assertIn("no attempt burned", r)
+            self.assertEqual(self.mod.claimable(c), "")
+
+    def test_staged_envelope_quota_defers(self):
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "quota_exceeded:S3 did 20/20"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("quota_exceeded", r)
+            self.assertEqual(self.mod.claimable(c), "")
+
+    def test_staged_envelope_contract_denial_still_claims(self):
+        """Non-transient admit reasons (denied_class etc.) are real
+        misconfigurations — no defer, the claim fails loudly at start."""
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "denied_class:deploy"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_staged_envelope_foreign_host_no_defer(self):
+        """An envelope pinned OUTSIDE the lane pool is not pool-routed
+        — no admit probe, no defer; the start-time contract check
+        fails it loudly."""
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "tony-dell"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        with mock.patch.object(self.mod, "oc_profiles_module") as m:
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+            m.assert_not_called()
+
+    def test_staged_envelope_non_pool_host_defers(self):
+        """KNB-2727: a pool-routed envelope (target_host inside the
+        pool) is not claimable on a host outside the pool — the card
+        waits for idc02/con01 instead of burning an attempt."""
+        self.mod.HOST = "tony-dell"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        with mock.patch.object(self.mod, "oc_profiles_module") as m:
+            self.assertEqual(self.mod.claimable(c), "")
+            r = self.mod.executor_defer_reason(c)
+            self.assertIn("lane pool", r)
+            self.assertIn("no attempt burned", r)
+            m.assert_not_called()
+
+    def test_staged_envelope_pool_peer_claims(self):
+        """KNB-2727 done-condition: an envelope staged for idc02 is
+        claimed by con01 once con01's lane admits it — the admit
+        probe rebinds target_host to the serving host."""
+        self.mod.HOST = "con01"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        seen = {}
+
+        def admit(env2, **kw):
+            seen["target_host"] = env2.get("target_host")
+            return {"admit": True, "reasons": []}
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=admit))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.claimable(c), "dispatch")
+        self.assertEqual(seen["target_host"], "con01")
+
+    def test_staged_envelope_admitted_no_defer(self):
+        self.mod.HOST = "idc02"
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": True, "reasons": []}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
 
     def test_free_lane_card_without_envelope_held(self):
         """The exact ada-card-runner case: classifier-stamped free_lane
@@ -246,20 +360,18 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         c = _card(executor="devin", lane="free_lane")
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
-    def test_paid_frontier_without_profile_not_held(self):
-        """paid_frontier is in LANE_MODELS but has no LANE_PROFILES
-        mapping — without a declared profile it keeps the devin path."""
+    def test_paid_frontier_unapproved_held(self):
+        """OPS-2555: paid_frontier maps to paid-frontier-report via
+        LANE_PROFILES, but a bare lane pin without action.paid_approved
+        is held at claim — the billable lane never runs on a pin alone."""
         self.assertEqual(
-            self.mod.claimable(_card(lane="paid_frontier")),
-            "dispatch")
+            self.mod.claimable(_card(lane="paid_frontier")), "")
 
     def test_paid_frontier_with_profile_held(self):
-        """A declared profile routes even paid_frontier to opencode —
-        the same unstaged hold applies."""
+        """A declared profile + paid pin still holds without
+        paid_approved — approval is checked before envelope staging."""
         c = _card(lane="paid_frontier", agent_profile="ops-readonly")
         self.assertEqual(self.mod.claimable(c), "")
-        self.assertIn("lane_envelope",
-                      self.mod.executor_defer_reason(c))
 
     def test_declared_opencode_mapped_lane_without_profile_claims(self):
         """executor=opencode + lane=free_lane + staged envelope, no
@@ -270,16 +382,15 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         self.assertEqual(self.mod.claimable(c), "dispatch")
         self.assertEqual(self.mod.executor_defer_reason(c), "")
 
-    def test_declared_opencode_unmapped_lane_held(self):
-        """executor=opencode + lane=paid_frontier + staged envelope, no
-        agent_profile: no profile resolves — held at claim instead of
-        the ops-1244d-janitor-merge 'no task profile' start failure."""
+    def test_declared_opencode_paid_unapproved_held(self):
+        """OPS-2555: executor=opencode + lane=paid_frontier + staged
+        envelope now RESOLVES a profile (paid-frontier-report) — the
+        hold moved to the spend gate: no paid_approved, no claim."""
         c = _card(executor="opencode", lane="paid_frontier",
                   lane_envelope={"id": "env-1"})
         self.assertEqual(self.mod.claimable(c), "")
         r = self.mod.executor_defer_reason(c)
-        self.assertIn("agent_profile", r)
-        self.assertIn("paid_frontier", r)
+        self.assertIn("paid_approved", r)
         self.assertIn("no attempt burned", r)
 
     def test_declared_opencode_no_lane_no_profile_held(self):
@@ -300,6 +411,69 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
 
+# ------------------------------------------- admission-reject surfacing
+
+class ProfileAdmitRejectTest(unittest.TestCase):
+    """OPS-2200: a staged-profile unit refused by lane_gate.admit()
+    exits 2 and collect() only sees systemd's
+    'status=2/INVALIDARGUMENT'. finish_pass must surface the durable
+    profile-result.json reasons verbatim in the finish result + comms
+    instead of the bare exit-code label."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def _taskdir(self, td: Path, tid: str, payload) -> Path:
+        tdir = Path(td) / ".local/share/devin-dispatch/tasks" / tid
+        tdir.mkdir(parents=True)
+        if payload is not None:
+            (tdir / "profile-result.json").write_text(
+                payload if isinstance(payload, str)
+                else json.dumps(payload))
+        return tdir
+
+    def test_admit_false_reasons_surfaced_verbatim(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-x", {
+                "admit": False,
+                "reasons": ["wrong_stage:job=S3 lane=S2",
+                            "weak_verifier:stage requires "
+                            "independent_devin",
+                            "quota_exceeded:S2 did 5/5"]})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                out = self.mod._profile_admit_reject("tid-x")
+        self.assertIn("wrong_stage:job=S3 lane=S2", out)
+        self.assertIn("weak_verifier:stage requires independent_devin",
+                      out)
+        self.assertIn("quota_exceeded:S2 did 5/5", out)
+
+    def test_admit_true_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-y", {"admit": True, "reasons": []})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(self.mod._profile_admit_reject("tid-y"),
+                                 "")
+
+    def test_missing_or_malformed_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(
+                    self.mod._profile_admit_reject("no-such-tid"), "")
+            self._taskdir(td, "tid-bad", "{not json")
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(
+                    self.mod._profile_admit_reject("tid-bad"), "")
+                self.assertEqual(self.mod._profile_admit_reject(""), "")
+
+    def test_admit_false_without_reasons_still_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-z", {"admit": False})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                out = self.mod._profile_admit_reject("tid-z")
+        self.assertIn("admission refused", out)
+
+
 # ------------------------------------------------------------- routing
 
 class StartTaskContractTest(unittest.TestCase):
@@ -312,13 +486,29 @@ class StartTaskContractTest(unittest.TestCase):
     def setUp(self):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
-                       ("OPENCODE_LANES", "DISPATCH", "HOST")}
+                       ("OPENCODE_LANES", "DISPATCH", "HOST",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("sh", "classify_lane", "start_opencode_lane",
-                           "dr_module", "enforce_task_limits")}
+                           "dr_module", "enforce_task_limits",
+                           "devin_lane_acquire", "dt_module",
+                           "task_runtime", "api")}
         m.DISPATCH = str(SCRIPT)
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
+        # live-API leak guard: the fleet semaphore is a real POST —
+        # a live rate-limit hold/cap fails start_task before the
+        # routing path under test runs
+        m.DEVIN_LANE_ON = False
+        m.devin_lane_acquire = lambda cid: (True, "")
+        # dispatch_task's lesson primer rescans docs/ssot + MDDB —
+        # live/heavy state that has no bearing on the routing contract
+        m.dt_module = lambda: None
+        # host-runtime probe stays out — a launchd host refuses the
+        # devin-dispatch path before the routing under test runs
+        m.task_runtime = lambda: "systemd"
+        # board-api comments are a live POST — keep them off the wire
+        m.api = lambda *a, **k: {}
         self.calls = []
         m.sh = lambda argv, **kw: self.calls.append(argv) or _proc(
             0, "fake-tid-123\n")
@@ -543,7 +733,8 @@ class SelfStaleGateTest(unittest.TestCase):
                        ("DISPATCH", "LABELS", "HOST", "_SELF_STALE",
                         "__file__")}
         self._saved_fn = {k: getattr(m, k) for k in
-                          ("push_capable", "shutil_which", "_self_ref")}
+                          ("push_capable", "shutil_which", "_self_ref",
+                           "task_runtime")}
         self._home_old = os.environ.get("HOME")
         self.addCleanup(self._restore_home)
         m.DISPATCH = str(SCRIPT)
@@ -552,6 +743,8 @@ class SelfStaleGateTest(unittest.TestCase):
         m.HOST = "testhost"
         m.LABELS = set()
         m._SELF_STALE = None
+        # host-runtime probe stays out — claimable() branches on it
+        m.task_runtime = lambda: "systemd"
 
     def _restore_home(self):
         if self._home_old is None:
@@ -626,7 +819,7 @@ class StagedDispatchShellTest(unittest.TestCase):
             env = {"id": "job", "timeout_s": 60,
                    "verifier": {"ref": "v/verify.py"}}
             argv = []
-            with mock.patch.object(m.shutil, "which",
+            with mock.patch.object(m, "opencode_bin",
                                    return_value="/usr/bin/opencode"), \
                     mock.patch.object(m, "sh",
                                       return_value=_proc(0)) as sh:
@@ -665,6 +858,89 @@ class StagedProfileAdmissionTest(unittest.TestCase):
         # doc-draft declares stages:[S1,S2,S3] but has no S3 card approval
         with self.assertRaises(ValueError):
             self._try("doc-draft", "p1-ssot-research-idc02.yaml", "read_only")
+
+    def test_paid_frontier_admits_declared_s1_canary(self):
+        """OPS-2555 S1 canary: paid-frontier-report declares
+        stages:[S1,S2,S3], so an author-staged S1 envelope (the
+        supervised first-spend run while the lane re-climbs from the
+        OPS-2102 demotion) passes prepare_profile_dispatch. The
+        lane_gate admit() wrong_stage check still pins estage to the
+        lane's CURRENT stage at claim — this only widens which
+        declared stages the profile may carry."""
+        import dispatch_repos as dr
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("paid-frontier-report")
+        card = _card(executor="opencode", agent_profile="paid-frontier-report",
+                     lane="paid_frontier", paid_approved=True,
+                     model="litellm/or-claude-fable-5.1",
+                     target_host="idc02")
+        plan = dr.lane_envelope_plan(card, "paid_frontier", REPO)
+        self.assertIsNotNone(plan, "paid envelope must stage")
+        env = dict(plan["envelope"])
+        env["stage"] = "S1"  # author-staged canary: lane is at S1
+        card["action"].update(plan["action"])
+        card["action"]["lane_envelope"] = env
+        # _paid_spend_today() reads the LIVE lane metrics ledger
+        # (~/.local/state/opencode-lane) — a host that already spent the
+        # daily cap today would flake this admission check
+        with mock.patch.object(mod, "_paid_spend_today",
+                               return_value=0.0):
+            out = mod.prepare_profile_dispatch(
+                card, "actual-task", prof, env["model"], ocp)
+        self.assertEqual(out["profile"], "paid-frontier-report")
+        self.assertEqual(out["stage"], "S1")
+
+    def test_paid_cap_gates_start_but_not_closeout(self):
+        """OPS-2558 canary bug: a run that crosses the daily cap
+        mid-flight must still close out — the cap gates NEW spend,
+        not verification of sunk spend. prepare_profile_dispatch
+        refuses over-cap at start (closeout=False) but admits the
+        same card with closeout=True."""
+        import dispatch_repos as dr
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("paid-frontier-report")
+        card = _card(executor="opencode", agent_profile="paid-frontier-report",
+                     lane="paid_frontier", paid_approved=True,
+                     model="litellm/or-claude-fable-5.1",
+                     target_host="idc02")
+        plan = dr.lane_envelope_plan(card, "paid_frontier", REPO)
+        env = dict(plan["envelope"])
+        card["action"].update(plan["action"])
+        card["action"]["lane_envelope"] = env
+        with mock.patch.object(mod, "_paid_spend_today",
+                               return_value=mod.PAID_FRONTIER_DAILY_CAP_USD
+                               + 1.0):
+            with self.assertRaises(ValueError):
+                mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                             env["model"], ocp)
+            out = mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                               env["model"], ocp,
+                                               closeout=True)
+        self.assertEqual(out["profile"], "paid-frontier-report")
+
+    def test_undeclared_stage_still_rejected(self):
+        """The stage check is profile-declared, not a free pass: an
+        admitted profile carrying a stage it never declared (S5 —
+        branch-code territory) stays refused at prepare."""
+        mod = _load("runner-agent.py")
+        mod.HOST = "idc02"
+        ocp = mod.oc_profiles_module()
+        prof = ocp.load_profile("ops-readonly")
+        env = ocp.lane_gate.load_envelope(
+            REPO / "evals/opencode-lane/jobs/p1-ops-readonly-idc02.yaml")
+        env.update(id="job", card="ex-card", stage="S5",
+                   profile="ops-readonly")
+        card = _card(executor="opencode", agent_profile="ops-readonly",
+                     model=env["model"], task_class="report",
+                     target_host="idc02",
+                     artifact=env["artifact"]["path"], lane_envelope=env)
+        with self.assertRaises(ValueError):
+            mod.prepare_profile_dispatch(card, "actual-task", prof,
+                                         env["model"], ocp)
 
 
 class RemoteReadAdmissionTest(unittest.TestCase):
@@ -953,6 +1229,31 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertEqual(a["target_host"], "idc02")
         self.assertEqual(a["model"], "litellm/gemini-3.5-flash-lite")
 
+    def test_create_note_truncation_is_visible(self):
+        """card note-truncation-spec-gap-20261222: dispatch task text
+        falls back to title+note when spec is absent — a silently cut
+        note is a silently cut spec (ops-mddb-cms-vector-search-
+        latency-recall-20261222 lost its done-conditions mid-word and
+        auto-carded a phantom spec-gap). Over-cap notes get a '...'
+        marker plus a comms warning instead of a silent cut."""
+        self.mod.do_create(
+            {"id": "c-note-long", "title": "t", "note": "x" * 600},
+            "devin")
+        saved = self.mod.load(Path(self.td.name) / "c-note-long.yml")
+        self.assertEqual(len(saved["note"]), 500)
+        self.assertTrue(saved["note"].endswith("..."))
+        warns = [c for c in saved["comms"]
+                 if "note truncated" in str(c.get("text"))]
+        self.assertEqual(len(warns), 1)
+        self.assertIn("100 dropped", warns[0]["text"])
+
+        self.mod.do_create(
+            {"id": "c-note-ok", "title": "t", "note": "short"}, "devin")
+        saved2 = self.mod.load(Path(self.td.name) / "c-note-ok.yml")
+        self.assertEqual(saved2["note"], "short")
+        self.assertFalse(any("note truncated" in str(c.get("text"))
+                             for c in saved2["comms"]))
+
     def test_create_preserves_typed_lane_envelope(self):
         runner = _load("runner-agent.py")
         ocp = runner.oc_profiles_module()
@@ -1135,7 +1436,7 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertTrue(card.get("awaiting_action"))
 
     def test_claim_persists_executor_fields(self):
-        card = {"id": "c-claim",
+        card = {"id": "c-claim", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card,
                           {"host": "h1", "executor": "opencode",
@@ -1147,7 +1448,7 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertEqual(a["target_host"], "h1")
 
     def test_claim_refuses_executor_change(self):
-        card = {"id": "c-lock",
+        card = {"id": "c-lock", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued",
                            "executor": "opencode"}}
         try:
@@ -1158,7 +1459,7 @@ class BoardApiContractTest(unittest.TestCase):
         raise AssertionError("expected ValueError")
 
     def test_claim_rejects_bad_executor(self):
-        card = {"id": "c-bex",
+        card = {"id": "c-bex", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         try:
             self.mod.do_claim(card, {"host": "h1", "executor": "gandalf"})
@@ -1177,6 +1478,10 @@ class KanbanDispatchContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = _load("kanban-dispatch.py")
+        # runner-agent's import leaks BOARD_API=<live idc03> into
+        # os.environ — the module's /devin-lane status POST would hit
+        # the real fleet semaphore and a live hold exits main() early.
+        cls.mod.DEVIN_LANE_ON = False
 
     def _run(self, *cards):
         m = self.mod
@@ -1192,7 +1497,8 @@ class KanbanDispatchContractTest(unittest.TestCase):
                 _write_card(Path(td), cid,
                             **{"column": "backlog", **fields})
             saved = (m.load_policy, m.overloaded, m.active_tasks,
-                     m.push_capable, m.start_pending)
+                     m.push_capable, m.push_capable_locked,
+                     m.start_pending)
             self.started = []
             m.load_policy = lambda: {
                 "kill_switch": str(Path(td) / "k"),
@@ -1201,6 +1507,10 @@ class KanbanDispatchContractTest(unittest.TestCase):
             m.overloaded = lambda: False
             m.active_tasks = lambda: 0
             m.push_capable = lambda repo: True
+            # audit S9: the in-flock claim path reads the probe CACHE
+            # via push_capable_locked (None = defer, never probe) —
+            # warm it so the claim tests exercise the real gates
+            m.push_capable_locked = lambda repo: True
             m.start_pending = lambda p: (self.started.append(p.stem)
                                          or "started")
             try:
@@ -1209,7 +1519,8 @@ class KanbanDispatchContractTest(unittest.TestCase):
                     m.main()
             finally:
                 (m.load_policy, m.overloaded, m.active_tasks,
-                 m.push_capable, m.start_pending) = saved
+                 m.push_capable, m.push_capable_locked,
+                 m.start_pending) = saved
             return buf.getvalue()
 
     def test_opencode_executor_skipped(self):
@@ -1356,12 +1667,14 @@ class KkMacExecutorContractTest(unittest.TestCase):
     def setUp(self):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
-                       ("KK_MAC_LANES", "DISPATCH", "LABELS", "HOST")}
+                       ("KK_MAC_LANES", "DISPATCH", "LABELS", "HOST",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("push_capable", "shutil_which",
                            "kk_mac_probe", "start_kk_mac_lane", "api",
                            "sh", "classify_lane", "dr_module",
-                           "enforce_task_limits")}
+                           "enforce_task_limits", "dt_module",
+                           "task_runtime")}
         m.DISPATCH = str(SCRIPT)
         m.push_capable = lambda repo: True
         m.shutil_which = lambda name: True
@@ -1369,6 +1682,20 @@ class KkMacExecutorContractTest(unittest.TestCase):
         m.LABELS = set()
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
+        # live-API leak guard: the /devin-lane fleet semaphore is a
+        # real POST — a live rate-limit hold/cap fails start_task's
+        # devin fallback before the kk_mac contract under test runs
+        m.DEVIN_LANE_ON = False
+        # kk_mac_probe() is a live heartbeat/MDDB probe (60s cache) —
+        # default the lane ineligible; tests that need 'live elsewhere'
+        # override per-test
+        m.kk_mac_probe = lambda: {"eligible": False}
+        # dispatch_task's lesson primer rescans docs/ssot + MDDB —
+        # live/heavy state that has no bearing on the contract
+        m.dt_module = lambda: None
+        # host-runtime probe stays out — a launchd host takes a
+        # different claimable/start branch and flakes the contract
+        m.task_runtime = lambda: "systemd"
         self.comments = []
         m.api = lambda path, body=None: (
             self.comments.append((path, body)) or {})
@@ -1812,7 +2139,7 @@ class KkMacBoardApiTest(unittest.TestCase):
     def test_claim_persists_kk_mac_route(self):
         """The claim-time auto-route persists executor+task_class
         atomically with the claim."""
-        card = {"id": "c-kkclaim",
+        card = {"id": "c-kkclaim", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card, {"host": "h1",
                                  "executor": "kk_mac_local",
@@ -1827,7 +2154,7 @@ class KkMacBoardApiTest(unittest.TestCase):
                       "task_class": "summary"},
                      {"host": "h1", "executor": "kk_mac_local",
                       "task_class": "code_mutation"}):
-            card = {"id": "c-kkclaim-bad",
+            card = {"id": "c-kkclaim-bad", "column": "backlog",
                     "action": {"type": "dispatch", "status": "queued"}}
             try:
                 self.mod.do_claim(card, body)
@@ -1862,6 +2189,11 @@ class KkMacBoardApiTest(unittest.TestCase):
         """kanban-dispatch (devin-only claimer) never serves it — the
         card waits for a runner host, like every non-devin executor."""
         kd = _load("kanban-dispatch.py")
+        # live-API leak guard: a fresh module load resets
+        # DEVIN_LANE_ON — without this the /devin-lane status POST
+        # hits the real fleet semaphore and a live hold/cap makes
+        # main() exit before the skip log under test
+        kd.DEVIN_LANE_ON = False
         with tempfile.TemporaryDirectory() as td:
             kd.CARD_DIR = Path(td)
             kd.LOCK = Path(td) / "lock"
@@ -1874,11 +2206,15 @@ class KkMacBoardApiTest(unittest.TestCase):
                                 "task_class": "summary"})
             started = []
             saved = (kd.load_policy, kd.overloaded, kd.active_tasks,
-                     kd.push_capable, kd.start_pending)
+                     kd.push_capable, kd.push_capable_locked,
+                     kd.start_pending)
             kd.load_policy = lambda: {"kill_switch": str(Path(td) / "k")}
             kd.overloaded = lambda: False
             kd.active_tasks = lambda: 0
             kd.push_capable = lambda repo: True
+            # audit S9: in-flock claims read push_capable_locked —
+            # delegate so the probe mock still drives the gate
+            kd.push_capable_locked = lambda repo: kd.push_capable(repo)
             kd.start_pending = lambda p: (started.append(p.stem)
                                           or "started")
             try:
@@ -1887,7 +2223,8 @@ class KkMacBoardApiTest(unittest.TestCase):
                     kd.main()
             finally:
                 (kd.load_policy, kd.overloaded, kd.active_tasks,
-                 kd.push_capable, kd.start_pending) = saved
+                 kd.push_capable, kd.push_capable_locked,
+                 kd.start_pending) = saved
             self.assertIn("executor=kk_mac_local", buf.getvalue())
             self.assertEqual(started, [])
 
@@ -1917,10 +2254,13 @@ class ClaudeExecutorContractTest(unittest.TestCase):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
                        ("OPENCODE_LANES", "CLAUDE_LANES", "DISPATCH",
-                        "CLAUDE_DISPATCH", "HOST", "LABELS")}
+                        "CLAUDE_DISPATCH", "HOST", "LABELS",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("opencode_bin", "push_capable", "shutil_which",
-                           "sh", "dr_module", "enforce_task_limits")}
+                           "sh", "dr_module", "enforce_task_limits",
+                           "dt_module", "task_runtime", "api",
+                           "claude_lane_ready")}
         m.DISPATCH = str(SCRIPT)
         # distinct existing path so argv[0] proves which wrapper ran
         m.CLAUDE_DISPATCH = str(REPO / "scripts/board/kanban-dispatch.py")
@@ -1930,6 +2270,24 @@ class ClaudeExecutorContractTest(unittest.TestCase):
         m.LABELS = set()
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
+        # live-API leak guard: the /devin-lane fleet semaphore is a
+        # real POST — a live rate-limit hold/cap fails start_task's
+        # devin path (test_devin_path_unchanged) before the routing
+        # under test runs. DEVIN_LANE_ON=False covers every lane op
+        # (acquire/release/presence/status), not just acquire.
+        m.DEVIN_LANE_ON = False
+        # dispatch_task's lesson primer rescans docs/ssot + MDDB —
+        # live/heavy state that has no bearing on the contract
+        m.dt_module = lambda: None
+        # host-runtime probe stays out — a launchd host refuses the
+        # devin-dispatch path before the routing under test runs
+        m.task_runtime = lambda: "systemd"
+        # board-api comments are a live POST — keep them off the wire
+        m.api = lambda *a, **k: {}
+        # claude_lane_ready() shells out to `claude auth status` —
+        # unreachable for declared pins, stubbed so an auto-route
+        # regression can't reach the live probe either
+        m.claude_lane_ready = lambda: False
         self.calls = []
         m.sh = lambda argv, **kw: self.calls.append((argv, kw)) or _proc(
             0, "fake-tid-123\n")
@@ -2026,15 +2384,27 @@ class ClaudeAutoRouteContractTest(unittest.TestCase):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
                        ("OPENCODE_LANES", "CLAUDE_LANES", "DISPATCH",
-                        "CLAUDE_DISPATCH", "HOST", "LABELS")}
+                        "CLAUDE_DISPATCH", "HOST", "LABELS",
+                        "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("opencode_bin", "push_capable", "shutil_which",
                            "sh", "dr_module", "enforce_task_limits",
                            "api", "dt_module", "claude_lane_ready",
-                           "start_opencode_lane", "classify_lane")}
+                           "start_opencode_lane", "classify_lane",
+                           "devin_lane_acquire", "task_runtime")}
         m.DISPATCH = str(SCRIPT)
         m.CLAUDE_DISPATCH = str(REPO / "scripts/board/kanban-dispatch.py")
         m.push_capable = lambda repo: True
+        # live-API leak guard (same class as DEVIN_LANE_ON=False in the
+        # kanban-dispatch tests): the fleet semaphore is a real POST —
+        # a live rate-limit hold/cap fails start_task before the
+        # fallback path under test runs. DEVIN_LANE_ON=False covers
+        # every lane op, not just acquire.
+        m.DEVIN_LANE_ON = False
+        m.devin_lane_acquire = lambda cid: (True, "")
+        # host-runtime probe stays out — a launchd host takes a
+        # different claimable/start branch and flakes the contract
+        m.task_runtime = lambda: "systemd"
         m.shutil_which = lambda name: True
         m.HOST = "testhost"
         m.LABELS = set()
@@ -2202,7 +2572,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
             "action.task_class")
 
     def test_claim_persists_claude_auto_route(self):
-        card = {"id": "c-auto",
+        card = {"id": "c-auto", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card, {"host": "h1", "executor": "claude",
                                  "task_class": "repo_fix",
@@ -2216,7 +2586,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
         """executor_source may not be stamped onto a card that already
         declares executor=claude without one — that would silently
         weaken the fail-closed contract."""
-        card = {"id": "c-decl",
+        card = {"id": "c-decl", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued",
                            "executor": "claude"}}
         self.rejects(
@@ -2226,7 +2596,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
             "invalid action executor_source")
 
     def test_claim_rejects_source_without_claude(self):
-        card = {"id": "c-dev",
+        card = {"id": "c-dev", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
@@ -2235,7 +2605,7 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
             "invalid action executor_source")
 
     def test_claim_rejects_bad_source_value(self):
-        card = {"id": "c-src",
+        card = {"id": "c-src", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
@@ -2245,19 +2615,19 @@ class ClaudeAutoRouteBoardTest(unittest.TestCase):
 
     def test_claim_task_class_pairing(self):
         # claude pairs only with admitted claude classes
-        card = {"id": "c-tc",
+        card = {"id": "c-tc", "column": "backlog",
                 "action": {"type": "dispatch", "status": "queued"}}
         self.mod.do_claim(card, {"host": "h1", "executor": "claude",
                                  "task_class": "verify_only"})
         self.assertEqual(card["action"]["task_class"], "verify_only")
-        card2 = {"id": "c-tc2",
+        card2 = {"id": "c-tc2", "column": "backlog",
                  "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(
                 card2, {"host": "h1", "executor": "claude",
                         "task_class": "summary"}),
             "claim task_class")
-        card3 = {"id": "c-tc3",
+        card3 = {"id": "c-tc3", "column": "backlog",
                  "action": {"type": "dispatch", "status": "queued"}}
         self.rejects(
             lambda: self.mod.do_claim(

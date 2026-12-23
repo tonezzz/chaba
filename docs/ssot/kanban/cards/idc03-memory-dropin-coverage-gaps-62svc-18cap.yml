@@ -1,0 +1,74 @@
+id: idc03-memory-dropin-coverage-gaps-62svc-18cap
+title: 'idc03 memory drop-in coverage: 18/62 units capped, infra gaps + ops-compact lane broken'
+column: backlog
+updated: 2026-12-23 10:57
+priority: medium
+spec: 'Audit 2026-12-23 (idc03, 15G RAM, user@1000 OOM-restart 12-22 09:40 SIGKILLed prune-old-docs/yomi-api/input-bridge/chaba-postgres):
+
+
+  COVERED (18 units, via ansible idc03-memory-guard.yml + manual drop-ins): mddb leader (Min=2048/High=3800/Max=4500/OOMScoreAdjust=-500,
+  GOMEMLIMIT=2800MiB in quadlet), mddb-cms (512/2048/2500), mddb-ops (256/1536/2048), jevos (High=1200/Max=1600
+  — RSS already 1.26G, permanently throttled), litellm, runner-agent, chaba-board-api (High=1600/Max=2200), ada-*
+  fleet (Max=2G each).
+
+
+  UNCAPPED infra/mid-tier (44 units): chaba-postgres, chaba-redis, ollama (512M RSS), yomi-api, mddb-panel, embed-pool-shim,
+  gemini-ollama-proxy, upstream-fwd x3, litellm-fwd, vcast-headless@2/@4, tony-ha/kk-ha/michael-ha bridges, input-bridge,
+  obsidian-vault, doc-archive, nest-mgr, sidecar-collector, phone-watchdog, devnest-tg-relay, chaba-cms-render.
+
+
+  RECOMMENDATION: extend idc03-memory-guard.yml drop-in set — MemoryMax on ollama (~1G), yomi-api, mddb-panel, embed/gemini
+  proxies; OOMScoreAdjust=-500 on chaba-postgres/chaba-redis (protect DBs like mddb leader already is); consider
+  MemoryHigh on the 3 upstream-fwd + vcast units (unbounded python). Do NOT cap user.slice globally — would throttle
+  mddb leader equally.
+
+
+  SEPARATE BUG found same audit: mddb-ops-compact.service failed 2026-12-23 08:51+08:52 exit-code — golang:1.23
+  container go-run compact died "file not found" after downloading bbolt (path resolution broken in ansible compact
+  lane). Triggered manually/dispatch, not timer. If this is the same lane as the Sun 06:30 schedule, next run will
+  fail identically — verify before Sunday. Related: MEM-0071 (compact gate unreachable on skewed banks).'
+ref: MEM-3132
+comms:
+- at: 2026-12-23 10:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares leader,
+    memoryhigh, recommendation)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, quadlet, related, unreachable, user)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bug,
+    container, old, quadlet)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container, postgre,
+    unreachable)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bridge, input,
+    vcast)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares like, max,
+    min)'
+- at: 2026-12-23 10:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares drop, jevo)'

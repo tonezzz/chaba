@@ -1,0 +1,138 @@
+id: fleet-heartbeat-coverage-gap
+title: 'Fleet heartbeat coverage gap: con01/mn01/tony-macbook show board_only while actively working'
+column: done
+updated: 2026-12-19 16:51
+brief: 'Found 2026-12-18 via /host-status: con01 holds active dispatch leases (daily-trading-loop-v2-shadow-book,
+  deploy-map-conformance-report) but heartbeat_age=12d, online=False, confidence=board_only. mn01 and tony-macbook
+  also board_only. Root cause: ssot.jobs.yml declares ada-nest-heartbeat-{tony-dell,idc02,idc03,tony-omen} only
+  — con01, mn01, tony-macbook were never enrolled (kk-mac covered by kk_mac_lane_probe instead). Effect: fleet monitoring
+  blind to real work; host-status online=False is a false negative that could mask real outages.'
+priority: medium
+spec: 'Add ada-nest-heartbeat-{con01,mn01,tony-macbook} jobs to docs/ssot/infrastructure/ssot.jobs.yml cloning the
+  existing pattern (exec scripts/ops/ada-nest-heartbeat.sh, 300s interval, MDDB ada-nest-heartbeats collection).
+  con01 reachable via ssh from idc03 (verified today). Render/install units per host repo-sync/ansible path. Verify:
+  /host-status?host=con01 flips to confidence=live with fresh heartbeat_age. Note: macbook may need the probe path
+  checked separately if it lacks the jobs runtime.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797666314
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-164031-add-ada-nest-heartbeat-con01-m
+  sweep:
+    stale_running: 2026-12-19 16:49
+  verified: true
+ref: OPS-0116
+comms:
+- at: 2026-12-18 16:05
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:54
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:39
+  from: con01
+  text: claimed
+- at: 2026-12-19 16:40
+  from: chaba
+  text: started devin-task-20261219-164031-add-ada-nest-heartbeat-con01-m on con01 (dispatch executor=devin)
+- at: 2026-12-19 16:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units
+    em; [ansible-host-software-alert] ansible verify-host-software: 6 host(s) alerting. ; [conformance-devin-desktop-capability]
+    DONE (option a): devin_desktop capability; [jobrun-regress-ansible-audit-board-idc02] root cause: jobs-render-drift
+    phase-1; Remote unit install that worked: scp scripts/render-jobs.py + ssot.jobs.yml to /; editing `ssot.jobs.yml`
+    requires re-running `scripts/render-j'
+- at: 2026-12-19 16:44
+  from: devin
+  text: 'progress: 3 jobs declared + rendered + installed + verified live. con01/mn01/tony-macbook all beat rc=0;
+    /host-status flips confidence=live (con01 74s, mn01 52s, macbook 35s). Committing worktree diff + jobs trail
+    doc next.'
+- at: 2026-12-19 16:44
+  from: devin
+  text: 'DONE: ada-nest-heartbeat-{con01,mn01,tony-macbook} declared in ssot.jobs.yml, manifests rendered+committed
+    (systemd/generated/{con01,mn01,macbook}/), units installed on all 3 hosts — first runs rc=0, beats landing in
+    MDDB ada-nest-heartbeats. Verified: /host-status?host=con01 confidence=live heartbeat_age=74s (was board_only/12d);
+    mn01 live 52s; tony-macbook live 35s. Notes: macbook caveat moot — tony-macbook is Ubuntu 26.04 with systemd
+    user runtime; host key stays macbook, hostname is tony-mac'
+- at: 2026-12-19 16:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-164031-add-ada-nest-heartbeat-con01-m no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 16:49
+  from: chaba
+  text: 'merge-sweep: merged 0a7670f0 (dispatch/20261219-164031-add-ada-nest-heartbeat-con01-m from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-164031-add-ada-nest-heartbeat-con01-m.md)
+    — auto-closed'
+- at: 2026-12-19 16:49
+  from: local
+  text: 'pub milestone: card verified: fleet-heartbeat-coverage-gap on idc03 — merged 0a7670f0 (dispatch/20261219-164031-add-ada-nest-heartbeat-con01-m
+    from con01) -> origin/master — verified — auto- — merged 0a7670f0 (dispatch/20261219-164031-add-ada-nest-heartbeat-con01-m
+    from con01) -> origin/master — verified — auto-closed [evt-b24d2814c95ff537]'
+- at: 2026-12-19 16:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-164031-add-ada-nest-heartbeat-con01-m,
+    branch dispatch/20261219-164031-add-ada-nest-heartbeat-con01-m on con01'
+- at: 2026-12-19 16:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 16:51
+  from: chaba
+  text: 'session-end checkpoint 1522b711: 1 leftover file(s) committed'
+- at: 2026-12-19 16:51
+  from: chaba
+  text: pushed dispatch/20261219-164031-add-ada-nest-heartbeat-con01-m to origin
+- at: 2026-12-19 16:51
+  from: chaba
+  text: dispatch/20261219-164031-add-ada-nest-heartbeat-con01-m already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 16:39
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 16:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-164031-add-ada-nest-heartbeat-con01-m.md

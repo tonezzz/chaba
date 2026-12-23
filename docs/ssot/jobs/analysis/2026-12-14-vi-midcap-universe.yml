@@ -1,0 +1,70 @@
+title: 'VI mid-cap universe expansion audit + eval — edge does NOT extend to liquidity ranks 81-150'
+subtitle: coverage audit (Yahoo timeseries) + vi-backtest --thai 150 + tier-split replay vs top-80 baseline
+icon: flask
+
+card: vi-mid-cap-universe-expansion-score-flag-080f5f
+date: 2026-12-14
+
+decision:
+  summary: >
+    Audited fundamentals coverage for the next SET liquidity tier
+    (siamchart turnover ranks 81-150) and ran the full eval pipeline
+    on the expanded universe. VERDICT: the VI edge does NOT extend —
+    and coverage was never the constraint. Yahoo
+    fundamentals-timeseries covers 67/70 tier-2 names well enough to
+    score (65 with >=5/10 key fields at >=3FY). But the score fails in
+    the tier: quintile spread is NEGATIVE at 3/6/12m (-1.9/-2.7/-4.5%
+    vs core80 +1.8/+6.1/+8.9%), mid-caps pass the absolute gate MORE
+    often (9.1% vs 8.8% of obs) because the Phase-0 score is
+    miscalibrated across size tiers (mean score 58.5 vs 54.7), and the
+    rule-faithful replay degrades from +19.7pp excess (core80,
+    reproduces the committed baseline exactly) to -10.3pp (all150) and
+    -17.6pp (mid70-only). Recommendation: keep scorecard/gate
+    universe at ~top-80-100; revisit mid-caps only after fixing
+    score calibration. Flag layer CAN extend today for free
+    (vi-flags --thai 150) — TOA.BK-class "flags-not-computed" was
+    universe scope, not missing data (smoke test: 6/6 mid-cap names
+    fully scored).
+  coverage_findings: >
+    (1) tier2 ranks 81-150: 70/70 return annual timeseries; 67/70
+    scored in backtest (CIMBT no bars, GLD/TFFIF are fund/ETF).
+    (2) set_pit_stocks tail (167 PIT syms outside top-288 turnover):
+    77 deep coverage incl. delisted names, 90 nothing — Yahoo
+    coverage effectively ends ~rank 227-288. (3) vi-flags reads the
+    SAME timeseries endpoint as vi-backtest — flag coverage ==
+    fundamentals coverage; gap is the --thai 80 default only.
+  cost_to_cover: >
+    ~$0 marginal for ranks <=~227 (same free Yahoo path, minutes of
+    fetch). Beyond that a fundamentals harvest (SET factsheets/XBRL
+    or paid feed) would be needed — not justified while the score
+    shows no edge in the tier.
+  files:
+    - scripts/vi-backtest.py  (new --no-us flag only; v1 scorer untouched)
+    - docs/reports/vi-midcap-universe-2026-12-14.md
+    - docs/reports/vi-midcap-universe-2026-12-14.json
+    - docs/reports/vi-backtest-midcap150-2026-12-14.{md,json}
+    - docs/reports/vi-replay-midcap-{core80,all150,mid70}-2026-12-14.{md,json}
+    - docs/reports/vi-flags-midcap-smoke-2026-12-14.{md,json}
+    - docs/ssot/jobs/analysis/2026-12-14-vi-midcap-universe.yml
+  note: >
+    Full numbers + per-name coverage table in
+    docs/reports/vi-midcap-universe-2026-12-14.{md,json}. Replay
+    subsets were produced by filtering the midcap150 backtest obs on
+    liquidity rank (rank map = siamchart turnover order, deterministic
+    given the same EOD zip). Owner snapshot regenerated for top-150
+    (data/vi-paper/owner-snapshot.json, host-local).
+  verify: >
+    python3 scripts/vi-backtest.py --thai 150 --no-us --no-layer2
+    --out-prefix /tmp/check  # reproduces fetch+score; obs then split
+    by rank. Replay subsets: filter obs by liq_rank<=80 / 81-150 and
+    run scripts/vi-paper-replay.py --backtest <subset.json>.
+    Headline check: core80 replay must print +46.1% vs +26.4% bench.
+  caveats:
+    - Single window 2022-06..2026-09; mid-tier -1.15% mean 12m fwd
+      return may be regime-specific, but negative quintile spread is
+      a score-quality result.
+    - Survivorship bias unchanged (today's liquid names only);
+      relative tier verdict robust, absolutes overstated.
+    - Absolute-score miscalibration is the actionable finding — if
+      mid-caps are ever reconsidered, recalibrate Phase-0 thresholds
+      per size tier first, then re-run this eval.

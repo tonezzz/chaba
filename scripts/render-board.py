@@ -309,8 +309,10 @@ def _outcome_file_slug(idx: dict, slug: str):
     return None
 
 
-# devin-task-<id> recovery — mirrors merge-sweep.TASK_ID_RE. Runner-agent
-# claims never stamp action.task_id or claim.session (the git chips went
+# devin-task-<id> recovery — mirrors dispatch_repos.TASK_ID_RE /
+# comms_task_id (canonical home; merge-sweep delegates there). Runner-agent
+# claims never stamped action.task_id or claim.session until
+# board-api-session-delivery-task-id (the git chips went
 # dead when the runner-agent era replaced kanban-dispatch's
 # start_pending), so the task id is recovered from card-local evidence
 # only: comms 'started devin-task-<id>' lines (every lane posts one at
@@ -690,9 +692,17 @@ let DATA = null;
 let lang = 'en';
 let filter_q = '';
 let openCard = null;
-let busy = false;
+// per-card in-flight guard (KNB-2976): actions on DIFFERENT cards run
+// concurrently — the board-api flock serializes writes server-side;
+// the old global flag made one slow action toast 'still working…' and
+// freeze every other card's buttons for up to the 60s timeout.
+const busyCards = new Set();
 let nyCollapsed = false;
 try {{ nyCollapsed = localStorage.getItem('board-ny-collapsed') === '1'; }} catch (e) {{}}
+// signature gates (2026-12-23, same fix board2 got 2026-10-22): the poll
+// rebuilds innerHTML every POLL_SECONDS — identical html skips the swap so
+// scroll position, focus and half-typed answers survive the tick.
+let sigCols = null, sigList = null, sigNy = null, sigWip = null, modalSig = null;
 
 const esc = s => String(s == null ? '' : s)
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -914,9 +924,17 @@ function isVerified(c) {{
                     : 'no verification entry in comms'}};
 }}
 // automation-generated card ids — collapsed under per-column groups
-const AUTO_RE = /^(cms|logs|gev|vcast|disk|job)-auto-|-auto-health$/;
+const AUTO_RE = /^(cms|logs|gev|vcast|disk|hw|runner|audit|cast|eye|job|deploymap|backup)-auto-|-auto-health$|^timer-alert-|^job-chronic-|^jobrun-regress-/;
+// ops-disk lane (kanban-review-heap-auto-triage): disk-space + drive-health
+// alerts need human hands — own group, open by default, ahead of the
+// collapsed automation box
+const OPS_DISK_RE = /^(disk|hw)-auto-/;
+const isOpsDisk = c => OPS_DISK_RE.test(c.id || '') || ((c.tags || []).includes('ops-disk'));
 let autoOpen = {{}};
 try {{ autoOpen = JSON.parse(localStorage.getItem('board-auto-open') || '{{}}'); }} catch (e) {{}}
+// ops-disk group toggle — absent/true = open (surfaced), false = closed
+let diskOpen = {{}};
+try {{ diskOpen = JSON.parse(localStorage.getItem('board-disk-open') || '{{}}'); }} catch (e) {{}}
 const REVIEW_RE = /(?:->|→|—|–)\\s*review\\b/i;
 
 function tsOf(s) {{
@@ -1017,6 +1035,8 @@ function render() {{
     const all = DATA.cards.filter(c => (c.column || 'backlog') === col.id);
     const norm = all.filter(c => !AUTO_RE.test(c.id));
     const autos = all.filter(c => AUTO_RE.test(c.id));
+    const diskAutos = autos.filter(isOpsDisk);
+    const restAutos = autos.filter(c => !isOpsDisk(c));
     let body;
     if (col.id === 'review') {{
       // review is three jobs in one column — group by review_kind so
@@ -1030,16 +1050,23 @@ function render() {{
     }} else {{
       body = norm.map(cardHtml).join('');
     }}
-    if (autos.length) {{
-      // an active filter also uncollapses groups with matching cards so
-      // automation hits stay reachable without a manual toggle (view-only —
-      // does not write autoOpen)
-      const fq = filter_q.toLowerCase();
-      const open = !!autoOpen[col.id] ||
-        (fq !== '' && autos.some(c => ((c.title || '') + ' ' + c.id).toLowerCase().includes(fq)));
+    // an active filter also uncollapses groups with matching cards so
+    // automation hits stay reachable without a manual toggle (view-only —
+    // does not write autoOpen/diskOpen)
+    const fq = filter_q.toLowerCase();
+    const fqHit = list => fq !== '' && list.some(c => ((c.title || '') + ' ' + c.id).toLowerCase().includes(fq));
+    if (diskAutos.length) {{
+      const dopen = diskOpen[col.id] !== false || fqHit(diskAutos);
+      body += `<div class="border border-amber-700/50 rounded p-2 mt-1">` +
+        `<div class="auto-tog disk-tog text-xs text-amber-200/80 cursor-pointer select-none" data-col="${{esc(col.id)}}">${{dopen ? '▾' : '▸'}} 💾 ops-disk (${{diskAutos.length}})</div>` +
+        (dopen ? `<div class="mt-1.5">${{diskAutos.map(cardHtml).join('')}}</div>` : '') +
+        '</div>';
+    }}
+    if (restAutos.length) {{
+      const open = !!autoOpen[col.id] || fqHit(restAutos);
       body += `<div class="border border-slate-700/50 rounded p-2 mt-1 opacity-75">` +
-        `<div class="auto-tog text-xs text-slate-500 cursor-pointer select-none" data-col="${{esc(col.id)}}">${{open ? '▾' : '▸'}} automation (${{autos.length}})</div>` +
-        (open ? `<div class="mt-1.5">${{autos.map(cardHtml).join('')}}</div>` : '') +
+        `<div class="auto-tog text-xs text-slate-500 cursor-pointer select-none" data-col="${{esc(col.id)}}">${{open ? '▾' : '▸'}} automation (${{restAutos.length}})</div>` +
+        (open ? `<div class="mt-1.5">${{restAutos.map(cardHtml).join('')}}</div>` : '') +
         '</div>';
     }}
     if (!body) body = '<div class="text-slate-500 text-sm italic">—</div>';
@@ -1047,42 +1074,47 @@ function render() {{
       `<span class="col-title" data-en="${{esc(col.title)}}" data-th="${{esc(col.title)}}">${{esc(col.title)}}</span> · ${{counts[col.id] || 0}}</div>` +
       `<div class="bg-slate-800/40 border border-slate-700/60 rounded-lg p-2 min-h-[80px]">${{body}}</div></div>`;
   }}
-  document.getElementById('board-cols').innerHTML = cols;
+  if (cols !== sigCols) {{
+    document.getElementById('board-cols').innerHTML = cols;
+    sigCols = cols;
+  }}
 
   // needs-you band
-  const nyInVals = {{}};
-  let nyFocus = null;
-  document.querySelectorAll('#needs-you .rq-in,#needs-you .ask-in').forEach(i => {{
-    const key = i.dataset.id + '|' + (i.dataset.rq || 'ask');
-    nyInVals[key] = i.value;
-    if (document.activeElement === i) nyFocus = key;
-  }});
   const nyItems = needsYou();
   const nyEl = document.getElementById('needs-you');
-  if (!nyItems.length) {{
-    nyEl.innerHTML = '';
-  }} else {{
-    const n = nyItems.length;
-    nyEl.innerHTML =
-      `<div class="bg-amber-900/40 border border-amber-600/60 rounded mb-3">` +
-      `<button id="ny-toggle" class="w-full text-left px-2.5 py-2 text-amber-100 text-sm flex items-center gap-2">` +
-      `<span id="ny-caret">${{nyCollapsed ? '▸' : '▾'}}</span>` +
-      `<b>${{n}} thing${{n === 1 ? '' : 's'}} need${{n === 1 ? 's' : ''}} you</b></button>` +
-      `<div id="ny-body" class="px-2.5 pb-2.5 space-y-2${{nyCollapsed ? ' hidden' : ''}}">` +
-      nyItems.map(nyItemHtml).join('') + '</div></div>';
-    document.getElementById('ny-toggle').onclick = () => {{
-      nyCollapsed = !nyCollapsed;
-      try {{ localStorage.setItem('board-ny-collapsed', nyCollapsed ? '1' : '0'); }} catch (e) {{}}
-      document.getElementById('ny-body').classList.toggle('hidden', nyCollapsed);
-      document.getElementById('ny-caret').textContent = nyCollapsed ? '▸' : '▾';
-    }};
+  const n = nyItems.length;
+  const nyHtml = !n ? '' :
+    `<div class="bg-amber-900/40 border border-amber-600/60 rounded mb-3">` +
+    `<button id="ny-toggle" class="w-full text-left px-2.5 py-2 text-amber-100 text-sm flex items-center gap-2">` +
+    `<span id="ny-caret">${{nyCollapsed ? '▸' : '▾'}}</span>` +
+    `<b>${{n}} thing${{n === 1 ? '' : 's'}} need${{n === 1 ? 's' : ''}} you</b></button>` +
+    `<div id="ny-body" class="px-2.5 pb-2.5 space-y-2${{nyCollapsed ? ' hidden' : ''}}">` +
+    nyItems.map(nyItemHtml).join('') + '</div></div>';
+  if (nyHtml !== sigNy) {{
+    sigNy = nyHtml;
+    const nyInVals = {{}};
+    let nyFocus = null;
     document.querySelectorAll('#needs-you .rq-in,#needs-you .ask-in').forEach(i => {{
-      const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
-      if (k in nyInVals) {{
-        i.value = nyInVals[k];
-        if (nyFocus === k) {{ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }}
-      }}
+      const key = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+      nyInVals[key] = i.value;
+      if (document.activeElement === i) nyFocus = key;
     }});
+    nyEl.innerHTML = nyHtml;
+    if (n) {{
+      document.getElementById('ny-toggle').onclick = () => {{
+        nyCollapsed = !nyCollapsed;
+        try {{ localStorage.setItem('board-ny-collapsed', nyCollapsed ? '1' : '0'); }} catch (e) {{}}
+        document.getElementById('ny-body').classList.toggle('hidden', nyCollapsed);
+        document.getElementById('ny-caret').textContent = nyCollapsed ? '▸' : '▾';
+      }};
+      document.querySelectorAll('#needs-you .rq-in,#needs-you .ask-in').forEach(i => {{
+        const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+        if (k in nyInVals) {{
+          i.value = nyInVals[k];
+          if (nyFocus === k) {{ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }}
+        }}
+      }});
+    }}
   }}
 
   let list = '';
@@ -1095,11 +1127,18 @@ function render() {{
     }}
     if (!any) list += '<div class="text-slate-600 text-xs px-2">—</div>';
   }}
-  document.getElementById('card-list').innerHTML = list;
+  if (list !== sigList) {{
+    document.getElementById('card-list').innerHTML = list;
+    sigList = list;
+  }}
 
-  document.getElementById('wip-warn').innerHTML = (DATA.over_limit || []).length
+  const wipHtml = (DATA.over_limit || []).length
     ? `<div class="bg-amber-900/50 border border-amber-600 rounded p-3 mb-4 text-amber-200 text-sm">WIP limit exceeded (doing > ${{DATA.doing_limit}}/session): ${{esc(DATA.over_limit.join(', '))}}</div>`
     : '';
+  if (wipHtml !== sigWip) {{
+    document.getElementById('wip-warn').innerHTML = wipHtml;
+    sigWip = wipHtml;
+  }}
   document.getElementById('gen-note').textContent =
     `Rendered ${{DATA.generated}} — cards in docs/ssot/kanban/cards/ · live (polls ${{POLL_SECONDS}}s) · v${{BUILT}}`;
 
@@ -1114,13 +1153,17 @@ function render() {{
   const rqVals = {{}};
   document.querySelectorAll('#card-modal .rq-in,#card-modal .ask-in').forEach(i => {{ if (i.value) rqVals[i.dataset.rq || 'ask'] = i.value; }});
   if (openCard && !typing) {{
-    showCard(openCard);
-    if (cmtVal) {{ const i = document.getElementById('cm-comment'); if (i) i.value = cmtVal; }}
-    for (const rq in rqVals) {{
-      const sel = rq === 'ask' ? '#card-modal .ask-in'
-        : `#card-modal .rq-in[data-rq="${{CSS.escape(rq)}}"]`;
-      const i = document.querySelector(sel);
-      if (i) i.value = rqVals[rq];
+    const mc = DATA.cards.find(x => x.id === openCard);
+    const msig = mc ? JSON.stringify(mc) : null;
+    if (msig !== modalSig) {{
+      showCard(openCard);
+      if (cmtVal) {{ const i = document.getElementById('cm-comment'); if (i) i.value = cmtVal; }}
+      for (const rq in rqVals) {{
+        const sel = rq === 'ask' ? '#card-modal .ask-in'
+          : `#card-modal .rq-in[data-rq="${{CSS.escape(rq)}}"]`;
+        const i = document.querySelector(sel);
+        if (i) i.value = rqVals[rq];
+      }}
     }}
   }}
 }}
@@ -1164,12 +1207,13 @@ function showCard(id) {{
   }};
   document.getElementById('cm-comment').onkeydown = e => {{ if (e.key === 'Enter') document.getElementById('cm-send').click(); }};
   wire(); // modal buttons (.abtn/.mv-btn/.rq-*) are injected after render — bind them now
+  modalSig = JSON.stringify(c);
   modal.classList.remove('hidden');
 }}
 
 async function doAct(id, verb, extra) {{
-  if (busy) {{ toast('still working on previous action…', true); return; }}
-  busy = true;
+  if (busyCards.has(id)) {{ toast('still working on that card…', true); return; }}
+  busyCards.add(id);
   try {{
     const r = await api('/action', Object.assign({{id, do: verb}}, extra || {{}}));
     toast(r.message || 'ok', /^blocked/i.test(r.message || ''));
@@ -1177,7 +1221,7 @@ async function doAct(id, verb, extra) {{
   }} catch (e) {{
     toast('error: ' + (e.name === 'AbortError' ? 'request timed out — click again' : e.message), true);
   }}
-  busy = false;
+  busyCards.delete(id);
 }}
 
 function scrollToCard(id) {{
@@ -1187,9 +1231,14 @@ function scrollToCard(id) {{
   const c = DATA && DATA.cards.find(x => x.id === id);
   if (c && AUTO_RE.test(c.id)) {{
     const col = c.column || 'backlog';
-    if (!autoOpen[col]) {{
-      autoOpen[col] = true;
-      try {{ localStorage.setItem('board-auto-open', JSON.stringify(autoOpen)); }} catch (e) {{}}
+    let dirty = false;
+    if (!isOpsDisk(c) && !autoOpen[col]) {{ autoOpen[col] = true; dirty = true; }}
+    if (isOpsDisk(c) && diskOpen[col] === false) {{ diskOpen[col] = true; dirty = true; }}
+    if (dirty) {{
+      try {{
+        localStorage.setItem('board-auto-open', JSON.stringify(autoOpen));
+        localStorage.setItem('board-disk-open', JSON.stringify(diskOpen));
+      }} catch (e) {{}}
       render();
     }}
   }}
@@ -1270,8 +1319,13 @@ function wire() {{
   document.querySelectorAll('.auto-tog').forEach(el =>
     el.onclick = e => {{
       e.stopPropagation();
-      autoOpen[el.dataset.col] = !autoOpen[el.dataset.col];
-      try {{ localStorage.setItem('board-auto-open', JSON.stringify(autoOpen)); }} catch (err) {{}}
+      if (el.classList.contains('disk-tog')) {{
+        diskOpen[el.dataset.col] = diskOpen[el.dataset.col] === false;
+        try {{ localStorage.setItem('board-disk-open', JSON.stringify(diskOpen)); }} catch (err) {{}}
+      }} else {{
+        autoOpen[el.dataset.col] = !autoOpen[el.dataset.col];
+        try {{ localStorage.setItem('board-auto-open', JSON.stringify(autoOpen)); }} catch (err) {{}}
+      }}
       render();
     }});
 }}

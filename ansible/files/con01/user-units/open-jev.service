@@ -1,0 +1,14 @@
+[Unit]
+Description=open-jev — /v1/systemone decision service (gemma-3-4b-it)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/CascadeProjects/open-jev
+ExecStart=%h/CascadeProjects/open-jev/.venv/bin/openjev serve --backend torch --device cpu --host 100.72.146.39 --port 8777 --model models/gemma-3-4b-it
+Restart=always
+RestartSec=10
+MemoryMax=12G
+MemorySwapMax=2G
+
+[Install]
+WantedBy=default.target

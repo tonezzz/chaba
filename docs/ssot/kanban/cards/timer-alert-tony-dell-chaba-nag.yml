@@ -1,0 +1,34 @@
+id: timer-alert-tony-dell-chaba-nag
+title: Timer chaba-nag on tony-dell disabled
+column: backlog
+updated: 2026-12-19 20:02
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`chaba-nag.timer` on `tony-dell` is disabled but expected active (audit census / critical list). Deliberate?
+  If not: `systemctl --user enable --now chaba-nag.timer`. See CMS `timer-timeline`.'
+ref: OPS-2465
+comms:
+- at: 2026-12-14 20:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:48
+  from: devin
+  text: '[still suspicious] `chaba-nag.timer` on `tony-dell` is disabled but expected active (audit census / critical
+    list). Deliberate? If not: `systemctl --user enable --now chaba-nag.timer`. See CMS `timer-timeline`.'
+- at: 2026-12-15 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec: 'Goal: Ensure `chaba-nag.timer` is enabled and active on `tony-dell`. Host: tony-dell. Repo: chaba. Constraints:
+  Verify if the disabled state is deliberate per CMS `timer-timeline`; if not, execute `systemctl --user enable
+  --now chaba-nag.timer`. Testable done-condition: `systemctl --user is-active chaba-nag.timer` and `systemctl --user
+  is-enabled chaba-nag.timer` both return active/enabled status on `tony-dell` or the state is confirmed as a documented
+  deliberate exception.'
+spec_verified: '2026-12-19'

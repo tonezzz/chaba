@@ -15,6 +15,13 @@ until the board is back under the cap. Only column=done is ever touched,
 cards with unanswered requests are skipped, and archive is reversible
 (do=unarchive; files stay in git under cards/archive/).
 
+Archive-exempt (2026-12-18, card fixture-archive-guard-durable-flag):
+cards tagged 'eval-fixture' or carrying archive_exempt:true are skipped
+on BOTH passes regardless of request state — mirrors board-api
+_archive_exempt. The cap path used to rely on an unanswered request for
+fixture immunity, which is one answered request away from archiving a
+permanent eval fixture (ada-ocb-eval-fixture rot 2026-12-14).
+
 Run on a host with repo access; default transport is the local board-api
 (BOARD_API env, default http://127.0.0.1:8787 — idc03 served checkout).
 
@@ -47,6 +54,13 @@ API = os.environ.get("BOARD_API", "http://127.0.0.1:8787")
 TZ = dt.timezone(dt.timedelta(hours=7))  # board-api now() stamp
 
 
+def _exempt(c: dict) -> bool:
+    """Mirror of board-api _archive_exempt — tag 'eval-fixture' or
+    archive_exempt:true never archives (verified or cap pass)."""
+    return ("eval-fixture" in (c.get("tags") or [])
+            or bool(c.get("archive_exempt")))
+
+
 def scan(days: float) -> tuple[int, list[dict]]:
     """(total board cards, aged done cards oldest-first). Eligibility
     mirrors board-api do_archive so dry-run matches what the door accepts."""
@@ -73,6 +87,7 @@ def scan(days: float) -> tuple[int, list[dict]]:
                        if isinstance(r, dict))
         out.append({"id": c.get("id") or p.stem, "file": p.name,
                     "updated": upd, "open_req": open_req,
+                    "exempt": _exempt(c),
                     "verified": bool((_act(c)).get("verified")),
                     "title": str(c.get("title") or "")[:70]})
     out.sort(key=lambda c: c["updated"])
@@ -81,9 +96,10 @@ def scan(days: float) -> tuple[int, list[dict]]:
 
 def plan(days: float, cap: int) -> tuple[int, list[dict], list[dict]]:
     total, aged = scan(days)
-    verified = [c for c in aged if c["verified"]]
+    verified = [c for c in aged if c["verified"] and not c["exempt"]]
     over = total - len(verified) - cap
-    capped = [c for c in aged if not c["verified"] and not c["open_req"]]
+    capped = [c for c in aged
+              if not c["verified"] and not c["open_req"] and not c["exempt"]]
     return total, verified, capped[:max(over, 0)]
 
 
@@ -118,7 +134,7 @@ def main() -> int:
     print(f"{len(verified)} verified candidate(s) (done+verified, "
           f">{args.days}d)")
     print(f"{len(capped)} cap candidate(s) (oldest done, >{args.days}d, "
-          f"no open requests)")
+          f"no open requests, not archive-exempt)")
     for c in verified + capped:
         tag = "verified" if c["verified"] else "cap"
         print(f"  [{tag:<8}] {c['id']:<40} {c['updated']}  {c['title']}")

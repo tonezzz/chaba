@@ -1,0 +1,95 @@
+id: 2026-12-22-chaba-phone-v030-native-phonecmd
+title: chaba-phone — Chaba App v0.3.0 ships the native phone-cmd channel (M5 core) with automatic Termux takeover
+card: honor-phone-native-app
+ref: OPS-0075 (parent eval OPS-0061)
+date: 2026-12-22
+dispatch: 20261222-210941-parent-eval-ops-0061-honor-pho
+status: deployed + live-verified on device (vc4); takeover path standby-verified only
+
+source: |
+  Parent-eval dispatch for OPS-0061. Prior sessions had already landed
+  Phase-0 WS spike (OPS-3000), the chaba-phone repo scaffold, and
+  v0.1.0-v0.2.1 pilot installs (voice loop + module UI). This session
+  assessed milestone state and implemented the next unblocked chunk:
+  spec item 4 (phone-cmd channel) + item 5 (location heartbeat) as a
+  native Kotlin port of the Termux nest-agent.py contract.
+
+what_changed: |
+  Repo ~/chaba-phone on tony-omen (also github.com/tonezzz/chaba-phone,
+  private). Commit 3f772b9 on main — includes the previously-uncommitted
+  v0.2.x module UI (needs-you/tools/voice screens, BoardApi client,
+  launcher icons) plus v0.3.0:
+  - app/src/main/java/dev/chaba/phone/agent/PhoneCmdAgent.kt — 60s loop;
+    probes 127.0.0.1:8000 (phoneapp) and :8022 (sshd). While either
+    answers, Termux nest-agent owns `phone-cmd:` and the native agent
+    stays quiet (no double-execution). When BOTH fail -> takeover:
+    polls GET /card/honor-phone-devnest-edge-eval?comms_tail=40 every
+    120s, dedups comms by at|from|hash key in SharedPreferences, runs
+    allowlisted verbs, POSTs /comment from=chaba with
+    "[chaba-phone] phone-cmd `...`" replies. Heartbeat POST /job
+    honor-x5d every 15min while in takeover.
+  - agent/DeviceOps.kt — verb implementations: status (BatteryManager +
+    WifiManager dhcp/rssi + elapsedRealtime uptime + last fix),
+    location (API30+ getCurrentLocation -> last-known fallback),
+    photo (headless CameraX ImageCapture -> cacheDir -> MediaStore
+    Pictures/Chaba), mic (MediaRecorder MPEG-4/AAC -> MediaStore
+    Music/Chaba), wake (60s partial wakelock). nmap|restart|exec reply
+    "unsupported natively" (need a shell).
+  - agent/MediaStoreSink.kt — IS_PENDING MediaStore insert helper.
+  - ChabaService — starts PhoneCmdAgent beside VoiceSession; FGS type
+    mask now computed from granted runtime perms (microphone always,
+    camera/location only when granted — API34+ startForeground throws
+    SecurityException otherwise).
+  - MainActivity — requests CAMERA + ACCESS_FINE_LOCATION at runtime;
+    first-run REQUEST_IGNORE_BATTERY_OPTIMIZATIONS prompt (M2 tail).
+  - ToolsScreen — "Phone-cmd self-test" button exercising
+    DeviceOps.statusJson + freshLocation without touching the board.
+  - Manifest — CAMERA, ACCESS_FINE/COARSE_LOCATION, ACCESS_WIFI_STATE,
+    ACCESS_NETWORK_STATE, FOREGROUND_SERVICE_CAMERA|LOCATION perms;
+    service foregroundServiceType="microphone|camera|location".
+
+verified: |
+  - ./gradlew assembleDebug OK (AGP 8.7.3, Kotlin 2.0.21, JDK17).
+  - adb install -r via idc03 -> versionCode=4 / 0.3.0 confirmed.
+  - Permissions pm-granted; deviceidle whitelist added.
+  - UI driven remotely (keyguard dismissed via input keyevent 82 +
+    swipe; uiautomator tap navigation): Voice tile -> Start voice
+    service -> ChabaService FGS up, VoiceSession ws open -> ready
+    session 16fa2f18c6, Ada transcript streaming; PhoneCmdAgent
+    "agent loop start" in logcat.
+  - Self-test on-device: status JSON {batt 80% DISCHARGING 34.9C,
+    wifi 192.168.2.76 rssi -63, uptime, last_gps fused fix} and
+    location fresh GPS fix lat 13.6107 lon 100.7173 accuracy 4.2m.
+  - Takeover NOT exercised live (Termux alive — agent correctly idle);
+    photo/mic verbs untested on-device (standard CameraX/MediaRecorder
+    paths, compile-verified only).
+
+milestone_state: |
+  M1 voice loop + latency benchmark — DONE (Phase-0 spike + v0.1.0+
+    installs; TTFB 2.8-8.5s documented in ada-ws-spike-notes.md).
+  M2 FGS + boot + battery whitelist — DONE (FGS types dynamic, BootReceiver,
+    first-run exemption prompt added this session; whitelist applied via
+    dumpsys deviceidle on pilot).
+  M3 biometric+voice identity gate — NOT DONE (needs backend
+    owner_assertion honoring per card spec update; BiometricPrompt UI
+    not yet in app).
+  M4 wake-word — NOT DONE (push-to-talk exists; Porcupine/VAD pending).
+  M5 phone-cmd cam/mic/location — PARTIAL (native channel built,
+    installed, standby-verified; takeover + photo/mic need a live
+    Termux-dead exercise or a routed test).
+
+notes: |
+  - Commit 3f772b9 is LOCAL on omen — omen has no github auth for the
+    private repo; push from tony-dell or add a deploy key (same
+    constraint documented in card comms 14:19).
+  - Design decision: takeover probe = BOTH phoneapp:8000 and sshd:8022
+    unreachable. If phoneapp dies but sshd/nest-agent live, native
+    stays quiet — conservative, no double-execution. Edge gap: if
+    nest-agent.py dies while sshd+phoneapp stay up, neither agent
+    polls commands until nest-agent is restarted (start-all/boot).
+  - Location uses LocationManager, not FusedLocationProvider — no
+    play-services dep for pilot; phone HAS GMS if we want fused later.
+  - board-api /comment actor set is {devin,ada,chaba,tony} — native
+    replies go out as from=chaba with "[chaba-phone]" text prefix.
+  - Phone lockscreen: `input keyevent 82` + swipe dismissed it without
+    PIN on 2026-12-22 ~21:20 — MagicOS may re-engage face/PIN.

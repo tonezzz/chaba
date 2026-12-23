@@ -1,0 +1,59 @@
+id: timer-alert-tony-dell-set-factsheet-harvest
+title: Timer set-factsheet-harvest on tony-dell disabled
+column: backlog
+updated: 2026-12-22 13:55
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`set-factsheet-harvest.timer` on `tony-dell` is disabled but expected active (audit census / critical list).
+  Deliberate? If not: `systemctl --user enable --now set-factsheet-harvest.timer`. See CMS `timer-timeline`.'
+ref: OPS-2269
+comms:
+- at: 2026-12-13 10:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 10:26
+  from: devin
+  text: '[still suspicious] `set-factsheet-harvest.timer` on `tony-dell` is disabled but expected active (audit
+    census / critical list). Deliberate? If not: `systemctl --user enable --now set-factsheet-harvest.timer`. See
+    CMS `timer-timeline`.'
+- at: 2026-12-13 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 17:06
+  from: devin
+  text: 'closed in timer-alert cleanup sweep: live-verify shows the underlying timer now Result=success — the alert
+    condition healed. timer-sentinel live-verifies before any reopen, so this stays closed unless the failure genuinely
+    recurs.'
+- at: 2026-12-13 17:06
+  from: tony
+  text: closed by tony
+- at: 2026-12-20 10:22
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-20 10:32
+  from: devin
+  text: '[still suspicious] Last run (12-20 10:02) of `set-factsheet-harvest.service` on `tony-dell` result=timeout
+    — investigate journal: `journalctl --user -u set-factsheet-harvest.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-dell-set-factsheet-harvest (backlog, OPS-2269) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-dell-set-factsheet-harvest (backlog, OPS-2269) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+spec: 'Goal: Ensure `set-factsheet-harvest.timer` on host `tony-dell` is active and enabled as required by the critical
+  audit census list. Host: tony-dell. Repo: chaba. Constraints: Verify whether the disabled state is deliberate
+  per CMS `timer-timeline`; if not deliberate, enable and start the timer using `systemctl --user enable --now set-factsheet-harvest.timer`.
+  Done-condition: `systemctl --user is-active --quiet set-factsheet-harvest.timer` and `systemctl --user is-enabled
+  --quiet set-factsheet-harvest.timer` both return exit code 0 on `tony-dell` (or confirmation from CMS `timer-timeline`
+  that the disabled state is deliberate).'
+action:
+  status: done

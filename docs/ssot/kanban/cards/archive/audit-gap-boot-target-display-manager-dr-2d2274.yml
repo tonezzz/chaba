@@ -1,0 +1,217 @@
+id: audit-gap-boot-target-display-manager-dr-2d2274
+title: 'Audit gap: boot target / display-manager drift on workstation hosts'
+column: done
+updated: 2026-12-20 04:23
+priority: medium
+tags:
+- ansible
+- audit
+- fleet
+spec: 'FOUND 2026-12-02: tony-omen ran multi-user.target (text screen) for ~3 weeks — /etc/systemd/system/default.target
+  symlink dated Oct 23, gdm inactive. Nothing in ansible/SSOT manages boot target, and no audit check covers it:
+  verify-host-software probes binaries, audit-fleet-services checks declared services, site.yml converges packages.
+  A workstation silently falling back to text mode is invisible to all of them.
+
+
+  FIXED manually via ansible: set-default graphical.target + isolate graphical.target (gdm active now).
+
+
+  PROPOSED: add a boot-target/display-manager capability check — e.g. a probe in ssot.host-software.yml or audit-fleet-services
+  asserting `systemctl get-default` == expected target per host role (graphical for primary/secondary workstations
+  with displays, multi-user OK for declared-headless like GPU compute hosts), plus display-manager.service active
+  where graphical. Declare expected target per host so deliberate headless (e.g. idc0*) is codified, not drift.'
+ref: AUD-1640
+comms:
+- at: 2026-12-02 16:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 07:05
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-05 07:05
+  from: chaba
+  text: queued for processing
+- at: 2026-12-05 07:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.56 > 0.7)'
+- at: 2026-12-05 07:06
+  from: chaba
+  text: '[auto-dispatch] wave 46 (2026-12-05 07:06): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-05 07:07
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 07:07
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:08
+  from: chaba
+  text: started devin-task-25691205-070759-found-2026-12-02-tony-omen-ran on tony-dell (dispatch)
+- at: 2026-12-05 07:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but
+    ome; [fleet-health-check-playbook] DONE 2026-12-02 — committed 3e7bd7817ff on master.; `unit_active()`-style
+    liveness probes must be runtime-aware: systemd-only checks; no chaba-audit.service/chaba-audit-full.service
+    entries exist in ssot.audit.host; [config-drift-audit] 2026-12-02 drift-audit parser fix (e8ce966e48a): ansible''s
+    ; [idle-qa-and-backups-idc] primer injected 8 lesson(s): no cha'
+- at: 2026-12-05 07:14
+  from: devin
+  text: 'picked up — implementing the check in the audit layer (ssot.audit.hosts.yml per-host expected_boot_target/expected_display_manager
+    + both engines: audit-hosts.py daily and audit-fleet-services.yml ansible port). Verified live state first:
+    all seat hosts graphical.target+DM active; idc02/03/con01 run graphical.target with NO display-manager unit
+    (will declare multi-user.target per card model — expect drift deltas until converged or amended).'
+- at: 2026-12-05 07:18
+  from: devin
+  text: 'DONE on dispatch branch (commit 9e177a453d8, not pushed). Implemented in the audit layer — ssot.audit.hosts.yml
+    per-host expected_boot_target + expected_display_manager, enforced by BOTH engines: scripts/audit-hosts.py (daily,
+    auto-files audit-auto cards) and ansible audit-fleet-services.yml + service-audit-deltas.j2 (1:1 delta-string
+    parity verified — same-host runs produce identical delta lists). Seat hosts (dell/omen/macbook/mn01) declare
+    graphical.target+DM active; VPS (idc02/03/con01) decla'
+- at: 2026-12-05 07:26
+  from: tony-dell
+  text: 'finished (ok): exit=0 ks/25691205-070759-found-2026-12-02-tony-omen-ran/transcript.json | devin-task-25691205-070759-found-2026-12-02-t'
+- at: 2026-12-05 07:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 07:26
+  from: chaba
+  text: banked 1211 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 07:26
+  from: chaba
+  text: pushed dispatch/25691205-070759-found-2026-12-02-tony-omen-ran to origin
+- at: 2026-12-05 07:26
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-12-05 07:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-070759-found-2026-12-02-tony-omen-ran,
+    branch dispatch/25691205-070759-found-2026-12-02-tony-omen-ran'
+- at: 2026-12-05 07:30
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-25691205-070759-found-2026-12-02-t'
+- at: 2026-12-07 13:16
+  from: chaba
+  text: 'merge-sweep: action.repo unset -> ''chaba'' (session meta.repo) for devin-task-25691205-070759-found-2026-12-02-tony-omen-ran'
+- at: 2026-12-07 13:16
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691205-070759-found-2026-12-02-tony-omen-ran on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-08 21:11
+  from: devin
+  text: 'triage 2026-12-08: dispatch work exists but is STRANDED — branch/commits never merged to master. Needs
+    merge-sweep pickup or manual merge before this card can close; leaving in review, not re-queueing (work would
+    duplicate).'
+- at: 2026-12-12 17:12
+  from: tony
+  text: retry requested
+- at: 2026-12-12 17:13
+  from: mn01
+  text: claimed
+- at: 2026-12-12 17:14
+  from: chaba
+  text: started devin-task-20261212-171338-found-2026-12-02-tony-omen-ran on mn01 (dispatch)
+- at: 2026-12-12 17:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but
+    ome; [audit-gap-boot-target-display-manager-dr-2d2274] primer injected 8 lesson(s): D; [ssot-audit-hosts-yml-catch-up-expected-s-8826b4]
+    primer injected 8 lesson(s): n; systemd_service tasks and notified handlers both fail in --check on a host where;
+    systemd_service tasks and notified handlers both fail in --check on a host where; [converge-post-apply-functional-probes]
+    primer injected 8 les'
+- at: 2026-12-12 17:16
+  from: devin
+  text: 're-dispatch 2026-12-12: prior work was STRANDED (commit 9e177a453d8 pushed to origin dispatch branch but
+    never merged; merge-sweep lost the session). Re-landed via cherry-pick onto current master as 52bdadbbfc2 —
+    only conflict was scripts/audit-hosts.py where local-bin census probes landed upstream meanwhile; kept both.
+    Re-verified live: seat hosts all graphical.target+DM active (omen fix held); idc02/03/con01 still boot graphical.target
+    vs declared multi-user.target — raising a converge/amend r'
+- at: 2026-12-12 17:16
+  from: devin
+  text: 'raised request vps-boot-target-drift-idc02-idc03-con01-1299f7: VPS boot-target drift: idc02/idc03/con01
+    all boot graphical.target (verified live 2026-12-12) but the new contract decla'
+- at: 2026-12-12 17:17
+  from: devin
+  text: 'DONE — re-landed the stranded 2026-12-05 implementation on this dispatch branch (commits 52bdadbbfc2 +
+    8964b7754b0, not pushed). Deliverables: ssot.audit.hosts.yml per-host expected_boot_target/expected_display_manager
+    on all 7 audited Linux hosts; probes + deltas in BOTH engines (scripts/audit-hosts.py and ansible audit-fleet-services.yml/service-audit-deltas.j2,
+    byte-identical delta strings); trail doc docs/ssot/jobs/infrastructure/2026-12-05-boot-target-display-manager-audit.yml
+    (amended with'
+- at: 2026-12-12 17:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-171338-found-2026-12-02-tony-omen-ran no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 17:21
+  from: chaba
+  text: 'merge-sweep: merged e876b049 (dispatch/20261212-171338-found-2026-12-02-tony-omen-ran from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-171338-found-2026-12-02-tony-omen-ran.md)
+    — held in review (open request(s) [''vps-boot-target-drift-idc02-id''] block close)'
+- at: 2026-12-12 17:21
+  from: local
+  text: 'pub milestone: card verified: audit-gap-boot-target-display-manager-dr-2d2274 on idc03 — merged e876b049
+    (dispatch/20261212-171338-found-2026-12-02-tony-omen-ran from mn01) -> origin/master — verified — held i — merged
+    e876b049 (dispatch/20261212-171338-found-2026-12-02-tony-omen-ran from mn01) -> origin/master — verified — held
+    in review (open request(s) [''vps-boot-tar [evt-b5e807064876b565]'
+- at: 2026-12-12 17:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-171338-found-2026-12-02-tony-omen-ran,
+    branch dispatch/20261212-171338-found-2026-12-02-tony-omen-ran on mn01'
+- at: 2026-12-12 17:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 17:22
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:22
+  from: chaba
+  text: pushed dispatch/20261212-171338-found-2026-12-02-tony-omen-ran to origin
+- at: 2026-12-12 17:22
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261212-171338-found-2026-12-02-tony-omen-ran - not something
+    we can merge — close will block until merged'
+- at: 2026-12-12 17:25
+  from: tony
+  text: 'answered vps-boot-target-drift-idc02-idc03-con01-1299f7: proceed'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 17:33
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  attempts: 1
+  sweep:
+    no_repo: 2026-12-05 07:30
+    repo_repaired: 2026-12-07 13:16
+    session_gone: 2026-12-07 13:16
+    stale_running: 2026-12-12 17:21
+  repo: chaba
+  runner: mn01
+  verified: true
+claim:
+  since: 2026-12-12 17:13
+review_kind: verify
+requests:
+- id: vps-boot-target-drift-idc02-idc03-con01-1299f7
+  ask: 'VPS boot-target drift: idc02/idc03/con01 all boot graphical.target (verified live 2026-12-12) but the new
+    contract declares multi-user.target+inactive per the card headless model — the audit will flag `boot target
+    drift` on each until resolved. A) converge: run `systemctl set-default multi-user.target` on the three VPS (recommended
+    — zero behavioral change, no DM unit installed, fully reversible) or B) amend ssot.audit.hosts.yml declarations
+    to graphical.target+inactive. Which?'
+  status: answered
+  at: 2026-12-12 17:16
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:33
+  note: verified — evidence checks green, closing itself

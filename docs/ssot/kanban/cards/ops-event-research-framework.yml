@@ -1,0 +1,168 @@
+id: ops-event-research-framework
+title: 'Event-research framework: taxonomy registry + canonical event store + reusable pipeline + coverage matrix'
+column: done
+updated: 2026-12-19 18:04
+brief: 'Generalize the event-study program: (1) docs/ssot/event-taxonomy.yml master checklist of every event class
+  with status/verdict/n/cards; (2) canonical events store (one schema, announcement vs effective dates, dedupe);
+  (3) reusable pipeline extracted from event_study.py+anomaly_sweep prereg pattern so new classes are config-not-code;
+  (4) generated coverage matrix answering ''what''s unstudied''. Must run classes in PARALLEL as independent cards
+  and reuse tools across assets (SET stocks, XAU, USDTHB, sectors).'
+priority: high
+tags:
+- lab,infrastructure,event-study,research-
+spec: 'Tony-approved design (chat 2026-12-19). Build the framework that makes event-class exploration systematic,
+  parallelizable, and reusable.
+
+
+  LAYER 1 — TAXONOMY: docs/ssot/event-taxonomy.yml, one row per event class. Fields: class, status (untested|harvested|cataloged|studied|verdict),
+  verdict (NULL|MONITOR|KILL|PROMOTE|n/a), n_events, sources[], cards[], last_studied. Seed rows: earnings_surprise(tested-NULL
+  OPS-0137), fdi_boi_news(tested-NULL OPS-2643), macro_fomc, macro_bot, macro_cpi_gdp, exec_change, product_launch,
+  ma_announcemnt, dividend_declaration, rights_issue, buyback, index_review, election, no_confidence, budget_reading,
+  set_filing_catchall, gold_politics(central-bank buying), fx_intervention. ~20 rows.
+
+
+  LAYER 2 — CANONICAL STORE: experiments/event-store/ (or data tier per OPS-1742 if landed) — events.jsonl or sqlite,
+  unified schema {class, ann_date, effective_date, entity, direction, source, confidence, card_ref, first_seen}.
+  PIT rule: ann_date and effective_date are separate fields, never conflated (learned: MOC print 25d stale, NVDR
+  latest-day-only). Dedupe key (class, entity, ann_date, source-hash). Migrate existing catalog/news_events_*.jsonl
+  + macro_events_th.jsonl + GDELT pool slices as first imports — do NOT break the per-study files, write a sync/import
+  script.
+
+
+  LAYER 3 — REUSABLE PIPELINE: extract research/event_pipeline.py from experiments/fdi-sector-impact/event_study.py
+  + anomaly_sweep.py prereg discipline into a class-parameterized tool: input = class slice from store + entity
+  map + price panel; stages = prereg-yml -> CAR window -> era-split -> placebo -> verdict vocab {NULL,MONITOR,KILL,PROMOTE}.
+  Each new event class = a CONFIG ROW (harvest cmd, schema mapping, entity resolver, CAR windows), not new code.
+  Keep old scripts working; pipeline imports their functions.
+
+
+  LAYER 4 — COVERAGE MATRIX: scripts/event-coverage.py reads taxonomy + store -> docs/ssot/generated/event-coverage.yml:
+  classes x stages heatmap + ''cataloged-not-studied'' backlog list + thin-n flags. Run in nightly job or on-demand.
+
+
+  GENERALIZATION REQUIREMENTS (Tony''s explicit ask):
+
+  - PARALLEL: every event class is an independent card — spec template generates from taxonomy row; fleet drains
+  in parallel. The framework must NOT serialize classes.
+
+  - REUSE: pipeline + store must be asset-agnostic — same machinery runs on SET stocks, XAUUSD, USDTHB, sector baskets.
+  Parameterize asset (price panel path, entity universe) not hardcode SET.
+
+  - EXPANSION: new sources drop into harvest stage only; new classes = taxonomy row + harvest config + pipeline
+  config. Adding the 21st class should be <1 hour.
+
+  - The store is READ-mostly for studies; harvesters are the only writers (single-writer per class).
+
+
+  Done-when: taxonomy yml committed with all seed rows; store schema + import script migrated existing catalogs
+  (counts reported); event_pipeline.py runs ONE existing class end-to-end reproducing its known verdict (regression
+  check); coverage script generates the matrix; docs/kb/event-research-framework.md runbook written (how to add
+  a class, how to run a study, verdict vocabulary).
+
+
+  Constraints: pandas .venv; reuse event_study.py/backtest.py/anomaly_sweep.py — extract don''t fork; no new paid
+  data; store location follows OPS-1742 data-tier if merged else experiments/event-store/; board-api for any card
+  mutations.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797675889
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-173543-tony-approved-design-chat-2026
+  result: 'exit=0 ners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-173543-tony-approved-design-chat-2026.service:
+    Consumed 8min 57.952s CPU time over 19min 47.251s wall clock time, 1.4G memory peak, 654.2M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-19 17:24
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-19 17:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.48 > 0.7)'
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:26
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:35
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 17:35
+  from: chaba
+  text: started devin-task-25691219-173543-tony-approved-design-chat-2026 on tony-dell (dispatch)
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/data-assets-db-catalog.md: Database-tier catalog (lab-database-c;
+    Sparse dispatch worktrees lack `set_pit_stocks/` — sector/stock-panel scorers mu; [fdi-project-announcement-sector-impact-s-8a34d9]
+    attempt 3 (retry after rate-li; "Stale CSV" on tony-dell exec checkout → check `git reflog` for `rescue/*-wip-*`;
+    "The render_job writer" is NOT in chaba — writers are ada-voice tools; chaba onl; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-19 17:39
+  from: devin
+  text: 'dispatch started (tony-omen? worktree). Recon done: event_study/news_event_study/scheduled_events_lib/anomaly_sweep
+    + event_classes.yml mapped; data tier populated ($DATA_DIR). Building taxonomy -> store -> pipeline -> coverage
+    -> runbook.'
+- at: 2026-12-19 17:55
+  from: devin
+  text: 'DONE — 4-layer framework committed (10f50acfe63). L1 taxonomy: 28 classes w/ verdicts. L2 store: 7,876
+    canonical events across 11 shards (12,076 imported, 6,013 deduped) + 10k news-pool snapshot. L3 pipeline: research/event_pipeline.py
+    class-config CAR study reusing event_study/anomaly_sweep (no forks); regression run macro_moc_trade reproduced
+    known NULL (57ev/2220obs/42cells). L4 coverage: scripts/event-coverage.py -> generated/event-coverage.yml (6
+    cataloged-not-studied backlog, thin-n flags)'
+- at: 2026-12-19 18:01
+  from: tony-dell
+  text: 'finished (ok): exit=0 ners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-173543-tony-approved-design-c'
+- at: 2026-12-19 18:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 18:01
+  from: chaba
+  text: 'session-end checkpoint 51243105: 1 leftover file(s) committed'
+- at: 2026-12-19 18:01
+  from: chaba
+  text: pushed dispatch/25691219-173543-tony-approved-design-chat-2026 to origin
+- at: 2026-12-19 18:01
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 18:01
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 18:01
+  from: chaba
+  text: auto-merged 87f2d61b (dispatch/25691219-173543-tony-approved-design-chat-2026) → origin/master
+- at: 2026-12-19 18:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-173543-tony-approved-design-chat-2026,
+    branch dispatch/25691219-173543-tony-approved-design-chat-2026'
+- at: 2026-12-19 18:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2705
+claim:
+  since: 2026-12-19 17:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 18:04
+  note: verified — evidence checks green, closing itself

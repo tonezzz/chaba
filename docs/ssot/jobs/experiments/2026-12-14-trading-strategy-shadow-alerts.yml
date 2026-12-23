@@ -1,0 +1,126 @@
+title: Trading strategy — Wave-1 shadow alerts job (journal + staged TG/wiki)
+subtitle: Card trading-strategy-evaluation-program — shadow_alerts.py, trading-shadow-alerts job, Reports journal page
+icon: bell
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-strategy-evaluation-program
+  summary: |
+    Tony approved the shadow-alerts lane on 2026-12-14 16:32: build shadow
+    opportunity alerts + wiki/DevNest/Telegram journal automation for the
+    Wave 1 Gods in paper/advisory mode only. This slice adds
+    experiments/trading-strategy-eval/shadow_alerts.py and declares the
+    daily trading-shadow-alerts job (tony_dell, 07:45 ICT).
+
+    Per run the script: (1) upserts data/set100_stocks from the siamchart
+    current-year EOD zip (same convention as set-stock-screen); (2)
+    recomputes the registry wave_1 signals through the score_wave1.py
+    engines — no re-implemented rules; (3) diffs run state and, on material
+    transitions (month-end basket membership changes for
+    neglect-liquidity, MAI BUY/SELL flips for mai-dual-momentum), appends
+    trading-opportunity-journal/v1 records to
+    ~/set-eval/shadow-alerts/journal.jsonl (entry/exit records share
+    journal_id, latest record wins on fold) and POSTs a staged alert to
+    board-api /publish kind=milestone — fan-out to the Telegram 'SET
+    stocks' topic (project=set-stocks), board comms, and the json ledger;
+    (4) rebuilds wiki page
+    Reports:Trading-Strategy-Evaluation-Program/Journal via the guarded
+    /wiki/page door whenever the folded content changed (sha256 digest
+    gate). Bootstrap semantics: the first run captures state and opens
+    journal entries for already-held positions but emits zero alerts, so
+    history never spams the Telegram topic.
+
+    Alert card format follows the wiki opportunity-alert contract
+    ([SETUP] H?/God/TICKER/conviction + OBSERVE/PREPARE/CONFIRM/ENTRY/
+    INVALIDATION/EXIT/REVIEW + evidence links). Every event is stamped
+    advisory_only in publish meta.
+
+  deployment: |
+    Job declared in docs/ssot/infrastructure/ssot.jobs.yml and units
+    rendered to systemd/generated/tony_dell/trading-shadow-alerts.{service,
+    timer} via scripts/render-jobs.py --host tony_dell --ids
+    trading-shadow-alerts. After merge + chaba-repo-sync, the units were
+    installed on tony-dell with the same scoped render-jobs --install
+    command. The timer is enabled for daily 07:45 ICT plus up to five
+    minutes randomized delay; first scheduled elapse shown after install
+    was 2026-12-15 07:45:57 +07.
+
+    Runtime state already bootstrapped on tony-dell at
+    ~/set-eval/shadow-alerts/{state.json,journal.jsonl} by a manual run of
+    the worktree copy — 10 open basket episodes for the current
+    neglect-liquidity basket (as_of 2026-11-30), MAI FLAT, zero alerts
+    emitted. Wiki page Reports:Trading-Strategy-Evaluation-Program/Journal
+    (pageid 529) is live with the folded journal table.
+
+  verification: |
+    - python3 -c yaml.safe_load ssot.jobs.yml — OK; render-jobs.py
+      --check — OK 491 jobs, 8 hosts.
+    - render-jobs.py --host tony_dell --ids trading-shadow-alerts — wrote
+      trading-shadow-alerts.{service,timer}; timer OnCalendar
+      *-*-* 07:45:00, RandomizedDelaySec=5min, Persistent=true,
+      Type=oneshot, TimeoutStartSec=600.
+    - Bootstrap run (real data, scratch then production state dir):
+      set100_stocks refresh +0 rows (year zip already warm),
+      neglect-liquidity as_of 2026-12-11 basket
+      [MOSHI,QH,GFPT,AURA,MEGA,JTS,STGT,TOA,CHG,MRDIYT],
+      mai-dual-momentum FLAT; 10 open journal entries with correct
+      entry_weight=0.10 / basket_size=10 and streak-start entry dates.
+    - Transition logic unit-tested with synthetic picks: basket diff emits
+      basket-exit/basket-entry/basket-rebalance events, closes the dropped
+      episode with actual_net_return_pct, keeps continuing tickers on the
+      same journal_id; MAI diff verified across bootstrap (no events),
+      idempotent rerun (no events), and a new SELL (mai-exit event +
+      closed journal record, correct net return).
+    - Wiki push verified end-to-end: first attempt failed HTTP 400
+      ('from must be an actor or a host/daemon name' — /wiki/page routes
+      through job_actor and needs an explicit daemon 'from'); fixed by
+      sending from=trading-shadow-alerts on both /publish and /wiki/page.
+      Live page fetched back via MediaWiki API: pageid 529, open-setups
+      table populated with real marks (e.g. MOSHI entry 40.25 -> last
+      34.30, -14.78% unrealized).
+    - Second consecutive run: zero events, zero journal appends, wiki
+      digest unchanged -> push skipped (idempotent).
+    - Post-merge install verification 2026-12-14: preflight
+      render-jobs.py --host tony_dell --check reported OK 491 jobs, 8
+      hosts; scoped --ids trading-shadow-alerts --install wrote the
+      service/timer and created the timers.target.wants symlink.
+    - Manual activation verification 2026-12-14 19:13:51 +07:
+      trading-shadow-alerts.service finished 19:14:02 +07 with
+      Result=success and ExecMainStatus=0; job emission rc=0 / mddb 200.
+      Runtime log: set100_stocks refresh +0 rows, neglect-liquidity basket
+      unchanged, mai-dual-momentum FLAT, zero events/alerts, wiki journal
+      pushed revid 1646. systemctl list-timers showed next elapse
+      2026-12-15 07:45:57 +07.
+
+  post_retirement_closeout_2026_12_14: >-
+    Registry correction after the neglect-liquidity true-PIT retirement:
+    origin/master commit f31137d524e removes neglect-liquidity from the
+    active registry wave_1 list, leaving mai-dual-momentum as the sole
+    active Wave-1 shadow strategy. The retired strategy definition remains
+    in strategies[] for provenance. This intentionally uses the narrower
+    registry-only fix: wave_1 is the active evaluation set; the Jev
+    decision-layer verdict was re-propose and is recorded in
+    evals/results/jev/code-decision-live.jsonl.
+
+    Master-page repair during the same cleanup: revision 1650 of
+    Reports:Trading-Strategy-Evaluation-Program was discovered as an
+    empty page (size 0) after the retirement update. The page was
+    restored from the last good revision 1643, the retirement/shadow-alert
+    updates were reapplied, and the guarded /wiki/page write succeeded as
+    revision 1653. Authenticated readback verified pageid 519, revid
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+lessons:
+  - Wiki page replacement writes are not done when the API returns
+    success — read back size/content markers because a bad update can
+    blank a high-value report page (master program page revid 1650 was
+    size 0 and had to be restored from revid 1643).
+  - board-api /publish and /wiki/page both validate 'from' via job_actor —
+    daemon callers MUST send an explicit lowercase daemon name
+    (e.g. trading-shadow-alerts); omitting it falls back to the tailnet
+    login (contains '@') and 400s.
+  - MediaWiki table wikitext closes with a single |} AFTER all rows — an
+    early |} after the ! header silently truncates the table body.
+  - Bootstrap-then-diff jobs need the 'key in seen -> skip' check BEFORE
+    marking seen, or every run re-emits the full history as events.

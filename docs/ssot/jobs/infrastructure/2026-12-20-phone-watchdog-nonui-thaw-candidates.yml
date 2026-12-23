@@ -1,0 +1,65 @@
+id: 2026-12-20-phone-watchdog-nonui-thaw-candidates
+title: chaba-phone — non-UI thaw candidates exhausted; every adb-reachable path to com.termux is permission-walled
+date: 2026-12-20
+card: phone-watchdog-v33-live-verify-deploy (OPS-2866)
+dispatch: 25691220-192619-tony-reported-chaba-phone-keep
+parent_card: chaba-phone-find-a-non-foreground-keepalive-8426bb
+status: verified-negative; candidates tested live, all denied — see follow-up card for remaining ideas
+
+context: |
+  Follow-up to the v3.3 live-verify negative (dispatch
+  25691220-192318, jobs record
+  2026-12-20-phone-watchdog-v33-live-verify-negative). Tony asked (card
+  comms 19:38) to test narrower non/less-UI thaw candidates before
+  closing. The second candidate's text was truncated in the card comms;
+  this record covers every non-UI surface reachable via `adb shell`
+  (uid 2000) on the device.
+
+findings: |
+  Device: chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15 (SDK 35),
+  adb endpoint 100.92.65.6:5555. Tests run from idc03 against frozen
+  state (cgroup.freeze=1, ssh :8022 down) with the v3.2 watchdog live.
+
+  - `am startservice -a com.termux.RUN_COMMAND -n
+    com.termux/.app.RunCommandService --es com.termux.RUN_COMMAND_PATH
+    /data/data/com.termux/files/usr/bin/true --ei
+    com.termux.RUN_COMMAND_BACKGROUND 1` →
+    `Error: Requires permission com.termux.permission.RUN_COMMAND`.
+    RunCommandService exists (Service Resolver Table) but the permission
+    is self-defined by com.termux and not held by shell.
+  - `content query/call --uri content://com.termux.documents/...` →
+    SecurityException (requires ACTION_OPEN_DOCUMENT flow).
+  - `content query/call --uri content://com.termux.files/...` →
+    SecurityException (requires com.termux.permission.RUN_COMMAND).
+    Both registered providers (TermuxOpenReceiver$ContentProvider,
+    TermuxDocumentsProvider) are permission-walled.
+  - Direct thaw: `echo 0 >
+    /sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze` → Permission
+    denied (file owned system:system; shell uid 2000 cannot write).
+  - `cmd -l`/service list shows a `powergenius` service but no shell
+    command surface (`cmd powergenius` → no implementation, per
+    attempt-1's check).
+  - com.termux has NO static exported broadcast receivers (no Receiver
+    Resolver Table entries); the only exported entry points are
+    TermuxActivity (UI focus steal), RunCommandService and the two
+    ContentProviders (all permission-walled).
+  - com.termux.api is a separate process (`com.termux.api`, own pid
+    cgroup under uid_10218) — waking it cannot thaw the main
+    com.termux process cgroup where sshd lives.
+  - Continuous NONFOCUS_THAW simulation (`am unfreeze --sticky` +
+    startservice every ~5s for ~4min, 19:33–19:37 +07): cgroup.freeze
+    stayed 1 for ~45s+ across ~9 applications while Termux was
+    backgrounded; only the v3.2 watchdog's TermuxActivity foreground
+    pokes cleared it. Even if sticky unfreeze were honored, Honor
+    re-freezes faster than the poke cadence can hold.
+
+  Conclusion: there is no non-UI thaw reachable from `adb shell` on
+  MagicOS 9. The only verified thaw remains foregrounding
+  TermuxActivity (v3.1/v3.2 path). Remaining fix paths live on the
+  follow-up card (Honor UI settings are Tony-only; powergenius has no
+  adb surface).
+
+rollback: |
+  No host changes made; read-only adb probes plus one manual
+  `am unfreeze --sticky` (later cleared with plain `am unfreeze`) and
+  one KEYCODE_HOME. v3.2 watchdog untouched and active throughout.

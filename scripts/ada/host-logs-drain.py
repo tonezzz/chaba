@@ -20,7 +20,11 @@ Usage:
   host-logs-drain.py keys --ndjson host-logs.ndjson --days 3 \
       --out expired-keys.jsonl [--collection host-logs] [--ts-key ts]
   host-logs-drain.py delete --keys expired-keys.jsonl \
-      --dst http://100.102.134.91:11026/v1 [--chunk 1000]
+      --dst http://100.102.134.91:11026/v1 [--chunk 1000] [--delay 0]
+
+--delay sleeps N seconds between chunks — keeps delete-batch txs from
+monopolizing the single bbolt write lock so live /v1/add writes keep
+getting slots (write-latency stability while draining, MEM-1701).
 """
 
 import argparse
@@ -108,6 +112,8 @@ def cmd_delete(a) -> int:
             if errs:
                 failed += len(errs) - (r.get("failed") or 0)
         i += a.chunk
+        if a.delay:
+            time.sleep(a.delay)
         if calls % 20 == 0 or i >= total:
             rate = deleted / max(time.monotonic() - t0, 0.001)
             print(f"  {i}/{total} sent, deleted={deleted} "
@@ -140,6 +146,8 @@ def main() -> int:
                    help="mddb base URL, e.g. http://host:11026/v1")
     d.add_argument("--collection", default="host-logs")
     d.add_argument("--chunk", type=int, default=1000)
+    d.add_argument("--delay", type=float, default=0.0,
+                   help="seconds to sleep between chunks")
     d.set_defaults(fn=cmd_delete)
 
     a = p.parse_args()

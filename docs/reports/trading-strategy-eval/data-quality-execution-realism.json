@@ -1,0 +1,130 @@
+{
+  "schema_version": "trading-data-quality-execution-realism/v1",
+  "card": "trading-data-quality-execution-realism",
+  "date": "2026-12-14",
+  "window": ["2016-01-04", "2026-12-11"],
+  "missing_close_policy": {
+    "schema": "basket-position-ledger/v3",
+    "carry_limit_rows": 60,
+    "scorer": "last close carried forward across ticker-absent benchmark days for at most 60 rows; blank beyond (unmarkable series break); lots with unmarkable entry excluded and counted",
+    "oracle": "carried marks (is_ffilled=1) are never entry/exit candidates; close_oracle fills remaining internal gaps unbounded-in-lot for endpoint/MFE/MAE continuity",
+    "metric": "position_lots_skipped_unmarkable_entry"
+  },
+  "source_panel_audit": {
+    "set100_stocks": {"n_tickers": 100, "missing_close_rows": 0, "nonpositive_close_rows": 0, "benchmark_days_absent": 1981},
+    "set50_stocks": {"n_tickers": 51, "missing_close_rows": 0, "nonpositive_close_rows": 0, "benchmark_days_absent": 2121},
+    "note": "gaps are absent rows (halts/suspensions/delist/feed death), never NaN closes in source CSVs",
+    "key_cases": {
+      "THAI": "halt 2021-02-25..04-15; delisted/suspended 2021-05-17..2025-08-04 (basis break 3.32->10.50)",
+      "THCOM": "series ends 2026-09-25, ~52 trading days before panel end (feed death)",
+      "short_gaps": ["JTS", "BANPU", "GULF", "TRUE", "TIDLOR", "SCB", "AEONTS", "EA", "PLANB", "VGI", "WHA"]
+    }
+  },
+  "path_artifact_v3": {
+    "rows": 54046,
+    "is_ffilled_rows": 164,
+    "close_used_blank_rows": 11,
+    "close_used_blank_lots": ["neglect-liquidity-set100_stocks-l00434"],
+    "lots_with_ffilled_rows": 34,
+    "stale_carried_by_universe": {"set100_stocks": 144, "set50_stocks": 20}
+  },
+  "scorer_impact": {
+    "newly_marked_ticker_days": {
+      "neglect-liquidity/set100_stocks": {"total": 208, "top": {"THAI": 93, "THCOM": 50, "JTS": 16, "BANPU": 10, "GULF": 9, "TRUE": 9, "SCB": 6, "TIDLOR": 7, "AEONTS": 4}},
+      "neglect-liquidity/set50_stocks": {"total": 43}
+    },
+    "unmarkable_interior_ticker_days": {"set100_THAI": 961},
+    "skipped_entry_lots": {
+      "neglect-liquidity/set100_stocks": {
+        "legacy": ["2021-03-31", "2021-05-31", "2021-06-30", "2021-08-31", "2021-09-30"],
+        "policy_v3": ["2021-08-31", "2021-09-30"],
+        "note": "all THAI picks; legacy silently skipped all 5, v3 marks 3 and counts 2"
+      }
+    }
+  },
+  "scorecard_deltas": {
+    "neglect-liquidity": {
+      "total_ret_pct": [650.5, 586.87],
+      "cagr_pct": [20.24, 19.27],
+      "sharpe": [1.11, 1.06],
+      "maxdd_pct": [-63.66, -63.8],
+      "position_lots": [865, 868],
+      "position_episodes": [69, 68],
+      "position_path_rows": [26903, 26986],
+      "position_lots_skipped_unmarkable_entry": [null, 2],
+      "excess_total_vs_benchmark_pct": [632.18, 568.55]
+    },
+    "mai-dual-momentum": "identical",
+    "sector-mom12": "identical",
+    "liquidity-gated-momentum": "retired; not regenerated (stale ledgers kept for provenance)"
+  },
+  "ledger_daily_deltas": {
+    "file": "ledger_neglect-liquidity_set100_stocks.csv",
+    "days_with_meaningful_delta": 13,
+    "all_divergence_complete_by": "2022-05-23",
+    "final_equity_ratio_new_over_old": 0.9152,
+    "top_days": [
+      {"date": "2021-04-16", "delta_pp": -4.118, "cause": "THAI halt resumption -41% on ~10% weight"},
+      {"date": "2022-05-18", "delta_pp": -2.338, "cause": "JTS gap resumption"},
+      {"date": "2020-08-17", "delta_pp": -1.192, "cause": "THAI COVID-era gap resumption"},
+      {"date": "2016-09-26", "delta_pp": -0.241, "cause": "JTS 16-day gap resumption"}
+    ],
+    "set50_ledger": "byte-identical"
+  },
+  "position_artifacts": {
+    "basket-position-lots.csv": {"before": 1735, "after": 1738, "dropped": 0, "added": "3 THAI lots (entries 2021-03-31/05-31/06-30)"},
+    "basket-position-episodes.csv": {"before": 128, "after": 127},
+    "wave1-oracle-episodes.csv": {"before": 824, "after": 162, "note": "661 stale liquidity-gated-momentum rows removed (retired); evidence persists in git history + respec-liqgate/"}
+  },
+  "oracle_deltas": {
+    "neglect-liquidity": {
+      "episodes": [59, 58],
+      "actual_return_pct_median": [10.78, 9.73],
+      "hindsight_capture_pct_median": [24.02, 23.23],
+      "hindsight_capture_pct_mean": [6.68, 4.93],
+      "constrained_capture_pct_median": [86.56, 85.03],
+      "constrained_capture_pct_mean": [66.22, 65.44],
+      "hindsight_oracle_return_pct_mean": [1910.38, 1942.17],
+      "constrained_oracle_return_pct_mean": [574.79, 586.61]
+    },
+    "mai-dual-momentum": "identical",
+    "stale_oracle_fills": {"v2_artifacts": 1, "v2_example": "neglect-liquidity-set100_stocks-THAI-e00060 constrained exit 2021-05-24", "v3_artifacts": 0, "v3_episodes_checked": 107}
+  },
+  "pit_rescore_v3": {
+    "artifact_dir": "docs/reports/neglect-liquidity-pit-universe-2026-12-14/",
+    "pit_set100": {"total_ret_pct": [-23.54, -22.87], "sharpe": [-0.04, -0.03], "oracle_episodes": [175, 174], "lots_skipped_unmarkable_entry": 0},
+    "pit_set50": {"total_ret_pct": [-1.22, -1.22], "sharpe": [0.08, 0.08], "lots_skipped_unmarkable_entry": 0},
+    "verdict": "PIT-collapse conclusion unchanged; retirement stands"
+  },
+  "execution_realism_gaps": {
+    "liquidity_participation": {
+      "status": "carded",
+      "card": "trading-execution-realism-capacity",
+      "facts": "LIQUIDITY_FLOOR=50M gates only retired liquidity-gated-momentum; neglect-liquidity selects lowest-turnover names (pick median 19.8M THB/day, p10 5.8M); TOPN=10 equal weight = 10%/name; no participation cap; flat 0.15%/side cost",
+      "capacity_estimate": "p10 pick at 20% ADV single-day caps book ~11.6M THB; multi-day slicing still low single-digit M THB"
+    },
+    "corporate_actions_total_return": {
+      "status": "carded",
+      "card": "trading-corporate-action-total-return",
+      "facts": "unadjusted siamchart closes; no dividend/split/corp-action adjustment anywhere; THAI delist->relist +216% is a basis break (not realizable); SET corp-action API behind Incapsula (fetch_set_bulk.py path exists, never harvested); dividends ignored -> price-return only, relative comparison less biased but absolute levels understated (~2-4%/yr yield over 10.9y)"
+    },
+    "feed_freshness": {
+      "status": "carded",
+      "card": "trading-data-feed-freshness-monitor",
+      "facts": "THCOM series ends 2026-09-25 silently; 33 PIT symbols have zero archive rows; nothing distinguishes feed death from halt at source"
+    },
+    "engine_approximations": {
+      "status": "documented",
+      "items": ["fixed-weight daily returns between monthly rebalances (no drift)", "month-end-close execution convention", "lot net returns use flat 0.15%/side not portfolio-attributed costs", "current-constituent survivorship bias (resolved for neglect-liquidity via PIT retire; applies to future current-universe scoring)"]
+    }
+  },
+  "registry_untouched": true,
+  "god_status_changes": "none (neglect-liquidity retire predates session: dedc903)",
+  "artifacts": {
+    "report_md": "docs/reports/trading-strategy-eval/data-quality-execution-realism.md",
+    "audit_json": "docs/reports/trading-strategy-eval/data-quality-audit-missing-closes.json",
+    "audit_script": "experiments/trading-strategy-eval/audit_missing_closes.py",
+    "schema": "experiments/trading-strategy-eval/basket-position-schema.json (v3)",
+    "job_evidence": "docs/ssot/jobs/experiments/2026-12-14-trading-data-quality-execution-realism.yml"
+  }
+}

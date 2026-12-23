@@ -1,0 +1,222 @@
+# Anomaly survivor validation — PRE-REGISTRATION
+# (card lab-anomaly-survivor-validation, follow-up to lab-anomaly-sweep)
+#
+# Parent: research/anomaly_sweep.yml + docs/reports/anomaly-sweep-2026-12-19.md
+# (6 survivors: H1a 5d reversal, H1b/H2 21d momentum+52w-high, H3 TOM,
+#  H4 DOW, H9 SPX->SET lead-lag, H10 XAU January).
+#
+# ALL gates below are fixed BEFORE any scoring run. The scoring script
+# (experiments/fdi-sector-impact/research/anomaly_survivor_gauntlet.py)
+# reads this file; deviations discovered mid-run are documented in the
+# report, not silently patched.
+#
+# Design: OPS-1743-style gauntlet (docs/reports/lowvol-promotion-2026-12-19.md)
+# — every survivor gets the same battery before ANY promotion talk.
+
+meta:
+  card: lab-anomaly-survivor-validation
+  registered_at: "2026-12-19"
+  parent_sweep_report: docs/reports/anomaly-sweep-2026-12-19.md
+  gauntlet_template: docs/reports/lowvol-promotion-2026-12-19.md (OPS-1743)
+  seed: 7
+
+universe:
+  panel: set_pit_stocks_tr           # 290 names, tr_close, delisted incl.
+  bench: SET index                   # sweep convention for cross-sectional cells
+  note: >-
+    Identical loaders to anomaly_sweep.py (research/ functions imported,
+    not copied) for signal/sort-level stats; microstructure_factor_study.py
+    (mfs) imported verbatim for the share-count portfolio sim, turnover
+    panels, eligibility and metrics — same engine as the lowvol gauntlet.
+
+cost_model:
+  engine: "mfs.simulate_np share-count sim (monthly/step rebalance, EW,
+           weights drift, delist=frozen tr_close, drop at next rebalance)"
+  convention: "cost_side per side; RT-on-traded-notional = 2*cost_side"
+  levels_pct_side: [0.25, 0.35, 0.50, 0.75]   # = 0.5/0.7/1.0/1.5% RT
+  base: 0.0035                                  # ~0.70% RT (lowvol card)
+
+eras:
+  portfolio: "OPS-0133 fixed eras E1 2001-10..2010-12 / E2 2011-01..2018-12 /
+              E3 2019-01..end (mfs.all_metrics)"
+  sort_stats: "median-date split of each cell's own sample (sweep convention)"
+
+rebal_schedules:
+  H1a_5d:   "primary = every 5th trading day (horizon-matched, ~50/yr,
+             always invested); robustness = month-end"
+  H1b_21d:  "primary = every 21st trading day (~12/yr); robustness = month-end"
+  H2_52w:   "month-end (slow signal; matches sweep + George-Hwang convention)"
+
+survivors:
+
+  - id: H1a_rev5
+    expression: "long EW bottom-decile by trailing-5td tr log-return"
+    score: "-(roll_sum(R,5))  # higher = bigger loser"
+    gates: [G1,G2,G3,G4,G5,G6]
+
+  - id: H1b_mom21
+    expression: "long EW top-decile by trailing-21td tr log-return"
+    score: "+roll_sum(R,21)   # higher = bigger winner"
+    gates: [G1,G2,G3,G4,G5,G6]
+
+  - id: H2_near52w
+    expression: "long EW top-decile by nearness-to-52w-high (P/max252-1)"
+    score: "P/rolling_max(P,252,min200)-1  # higher = nearer high"
+    gates: [G1,G2,G3,G4,G5,G6]
+
+  - id: H3_tom
+    expression: "index-level: long SET (and SET50 vehicle check) over
+                 turn-of-month window"
+    gates: [I1,I2,I3,I4]
+
+  - id: H4_dow
+    expression: "execution-timing overlay only (NOT standalone)"
+    gates: [I1,I2,I3]
+
+  - id: H9_spx_leadlag
+    expression: "daily SET exposure conditioned on prior-SPX-session return"
+    gates: [I1,I2,I3,I4]
+
+  - id: H10_xau_jan
+    expression: "long gold in January (USD, THB, DXY-adjusted variants)"
+    gates: [I1,I2,I3,I5]
+
+# --------------------------------------------------------------- gates --
+# Cross-sectional gates (G*) apply to H1a/H1b/H2. Index/timing gates (I*)
+# apply to H3/H4/H9/H10.
+
+gates:
+
+  G1_beta_adjust:
+    applies: [H1a_rev5, H1b_mom21, H2_near52w]
+    method: >-
+      Per-name trailing-126td OLS beta vs SET daily returns (min 60 obs,
+      on the stock's own-calendar returns). Forward residual per name per
+      rebalance = fwd_i - beta_i * fwd_bench (log-ret sums over the
+      sweep's forward window). Decile spread recomputed on residuals with
+      the sweep's own eligibility (min_hist=126, >=80% fwd coverage,
+      >=30 names). Report mean beta per decile (documents the tilt),
+      raw vs residual spread, median-era halves.
+    pass: "residual spread keeps hypothesized sign AND |mean resid| >= 50%
+           of |raw spread| AND sign-consistent across both era halves"
+    weak: "sign preserved but retention 25-50%, or era halves disagree on
+           sign only in magnitude"
+    fail: "sign flip, retention <25%, or era-inconsistent sign"
+
+  G2_liquidity_floor:
+    applies: [H1a_rev5, H1b_mom21, H2_near52w]
+    method: >-
+      Score masked where trailing-63td median daily turnover
+      (raw_close*volume, THB/day, ffilled to cal — mfs convention) <
+      floor. Floors: 10M and 50M THB/day. Portfolio sim re-run at base
+      cost on each floored variant.
+    pass: "at 50M floor: median n_pick >= 10 AND net excess_pp > 0"
+    weak: "positive at 10M but fails 50M, or median n_pick < 10 at 50M"
+    fail: "floored-variant net excess <= 0 at base cost (0.35%/side)"
+
+  G3_net_of_cost:
+    applies: [H1a_rev5, H1b_mom21, H2_near52w]
+    method: "simulate_np cost sweep {0.25,0.35,0.50,0.75}%/side on the
+             primary (unfloored, primary-schedule) variant; excess_pp vs
+             SET buy-and-hold reported per level. Floored variants also
+             run at 0.35 and 0.75%/side."
+    pass: "excess_pp > 0 at cost_side 0.75 (1.5% RT)"
+    weak: "excess_pp > 0 at 0.35 but <= 0 at 0.75"
+    fail: "excess_pp <= 0 at base 0.35%/side"
+
+  G4_capacity:
+    applies: [H1a_rev5, H1b_mom21, H2_near52w]
+    method: >-
+      Per-pick trailing-63d median turnover distribution (p10/p25/p50/
+      p75/p90) + participation math at NAV {1M,5M,10M} THB: avg position
+      vs p10 name turnover. Also max deployable THB at 10% and 20%
+      participation of p10 name turnover x n_pick.
+    pass: "participation at p10 < 10% at NAV=1M AND < 35% at NAV=5M"
+    weak: "participation at p10 < 68% at NAV=10M"
+    fail: "beyond that, or median pick turnover < 1M THB/day"
+
+  G5_concentration:
+    applies: [H1a_rev5, H1b_mom21, H2_near52w]
+    method: >-
+      Fixed top-K {5,10,15,20,25,30,40,50} of the same score (masked_topk
+      convention from lowvol_implementability.py), base cost, primary
+      schedule. Reference = the primary variant's excess_pp.
+    pass: "top-20 retains >= 50% of reference excess_pp"
+    weak: "top-20 retains 25-50%"
+    fail: "top-20 retains < 25% (OPS-1743 lesson: diffuse premia need
+           breadth)"
+
+  G6_era_stability:
+    applies: [H1a_rev5, H1b_mom21, H2_near52w]
+    method: "primary variant excess_pp > 0 in >= 2 of 3 OPS eras at base
+             cost (mfs.all_metrics E1/E2/E3)"
+    pass: ">=2 eras positive"
+    weak: "exactly 1 era positive but full-window > 0"
+    fail: "0 eras positive, or full-window <= 0"
+
+  I1_effect_recheck:
+    applies: [H3_tom, H4_dow, H9_spx_leadlag, H10_xau_jan]
+    method: "recompute the headline stat on the validated/extended data
+             (spliced XAU 1991+ for H10; tradeable-window variant for H3;
+             overlay rules for H4/H9); sign must match the sweep's claim"
+    pass: "sign preserved on re-specified series"
+    fail: "sign flip -> KILL outright"
+
+  I2_net_of_cost:
+    applies: [H3_tom, H4_dow, H9_spx_leadlag, H10_xau_jan]
+    method: >-
+      H3: monthly switch ~12/yr, cost {0.10,0.25}% RT per switch
+          (SET50-ETF-class vehicle).
+      H4: standalone weekday-rotation variants net of {0.10,0.20}%/side;
+          overlay variant cost ~= 0 (execution timing only).
+      H9: exposure-switch cost {0.05,0.10,0.20}%/side on actual switches.
+      H10: gold ETF/unit-trust proxy ~0.30% RT per January entry/exit
+           (2 trades/yr -> ~0.6%/yr drag).
+    pass: "net > 0 at the middle cost level"
+    weak: "net > 0 only at the lowest cost level"
+    fail: "net <= 0 at lowest cost level"
+
+  I3_era_stability:
+    applies: [H3_tom, H4_dow, H9_spx_leadlag, H10_xau_jan]
+    method: "median-split (calendar tests) or OPS-era (H9 2014+ split
+             into halves) sign consistency of the primary stat"
+    pass: "same sign both halves"
+    weak: "one half ~0, other drives it"
+    fail: "opposite signs -> KILL"
+
+  I4_vehicle_capacity:
+    applies: [H3_tom, H9_spx_leadlag]
+    method: "name the realistic vehicle + rough capacity: SET/SET50 ETF,
+             futures, or unit trust (Thai ETF shelf per lowvol report:
+             TDEX=SET50, BSET100, 1DIV, sector ETFs — no factor ETFs);
+             index-level -> capacity non-binding at book scale"
+    pass: "a listed/thin-but-real vehicle exists"
+    weak: "vehicle exists but costly/illiquid"
+    fail: "no vehicle"
+
+  I5_sample_thickness:
+    applies: [H10_xau_jan]
+    method: >-
+      Re-run on xau_usd_spliced.csv (perth_mint 1991-06 -> GC=F 2000-08,
+      documented splice) -> n_Jan ~34 vs sweep's 15; plus XAU-THB
+      (xau*usd_thb_extended 1991+) and DXY-adjusted (XAU-DXY monthly
+      differential, dxy.csv 2010+) variants.
+    pass: "Jan-vs-rest diff > 0, p_placebo < 0.05, and positive in BOTH
+           pre-2011 and post-2011 subsamples on the spliced series"
+    weak: "sign positive but p >= 0.05 or one subsample negative"
+    fail: "effect disappears on the longer series"
+
+verdict_rule: >-
+  PROMOTE-TO-PAPER: every applicable gate PASS.
+  MONITOR: no FAIL but >=1 WEAK (real but fragile/thin/overlay-only).
+  KILL: any FAIL. Kills get recorded in docs/ssot/idea-register.yml as
+  closed entries; PROMOTE-TO-PAPER survivors get paper-portfolio card
+  follow-ups (no real trades anywhere in this card).
+
+multiple_testing_note: >-
+  6 survivors x up to 6 gates = up to 36 gate evaluations, but gates are
+  robustness checks on ALREADY-selected survivors (the selection event
+  was the sweep's 12-hypothesis screen, Bonferroni-noted there). Gate
+  p-values are not independent tests; the family-wise risk is concentrated
+  in the sweep's survivor selection, disclosed there. This gauntlet can
+  only DOWNGRADE survivors, never mint new ones.

@@ -2,6 +2,23 @@
 runner_cap: 1
 health_expect_zram: false  # no swap by design — fleet-health.yml
 runner_max_load_pc: 0.75
+# opencode executor lane (card ops-opencode-lanes-mn01-omen, deployed
+# 2026-12-20): OPENCODE_LANES=1 marks mn01 opencode-capable — groundwork
+# only. mn01 is NOT in the staged-dispatch pool (STAGED_LANE_HOSTS =
+# idc02+con01) and has no lane stage.json (S0), so it cannot claim
+# lane_envelope work until a pool-membership + stage-promotion program
+# lands; until then it also HOLDS unstaged free_lane cards for staging
+# instead of running them on devin. OPENCODE_BIN pins the v2 binary —
+# ~/.opencode/bin is not on the systemd user PATH (idc02 opencode-v2.conf
+# / con01 opencode-lane.conf precedent).
+runner_lane_dropins:
+  opencode-lane.conf:
+  - OPENCODE_LANES=1
+  - OPENCODE_BIN=%h/.opencode/bin/opencode
+# Netdata streaming: send every chart to the tony-omen parent (fleet
+# default — only idc03 filters, see its host_vars). Managed by
+# playbooks/netdata-streaming.yml.
+netdata_send_charts_matching: '*'
 secrets_slots:
 - name: ada-google-calendar-token.json
   format: raw
@@ -26,12 +43,18 @@ secrets_slots:
   consumers: []
 - name: icloud-mcp.env
   consumers: []
+# litellm-chaba.env hand-placed 2026-12-20 (ops-opencode-lanes-mn01-omen)
+# so the opencode lane's LITELLM_KEY source exists; declared here so
+# secrets-converge owns the file — vault seed still pending.
+- name: litellm-chaba.env
+  consumers: []
 - name: notebooklm-rest-api.env
   format: raw
   consumers:
   - ada-ha-michael.service
   - ada-ha-tony.service
 - name: openrouter.env
+  format: raw
   consumers: []
 - name: restic-fleet.env
   consumers: []

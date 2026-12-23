@@ -1,0 +1,117 @@
+---
+title: "mddb-cms CPU saturation — MDDB_STATS_TTL=3600 + oneshot catch-up"
+subtitle: >
+  2026-12-18 ~17:00-18:45 ICT: mddb-cms on idc03 pinned ~122% CPU for 7h+
+  (load5/core ~1.6 on 4 cores), starving kanban-dispatch claims. Root
+  cause was the database-statistics walk, not the embed storm: walks took
+  4m27s-5m8s and the 5min TTL (MDDB_STATS_TTL default 300s) is shorter than
+  the walk itself, so refreshes ran back-to-back = ~100% of one core
+  continuously. Set MDDB_STATS_TTL=3600 on the quadlet; embed upstream
+  (tony-omen ollama via embed-pool-shim) recovered on its own; both
+  disk-full casualties (mddb-backup, mddb-ops-daily-restart) re-run green.
+icon: database-check
+date: 2026-12-18
+card: mddb-cms-cpu-saturation-embed-retry-stor-a6c528
+ref: MEM-0131
+host: idc03 (mddb-cms :11027), mn01 (dispatch)
+status: applied-verified
+
+problem: >
+  idc03 load5/cpu ~1.8, kanban-dispatch claims starved. mddb-cms at
+  122% CPU for 7h+. Two candidate causes in the card spec: (1) embed
+  retry storm — embed-pool-shim :11436 returning 504 "no upstream
+  answered in time" while tony-omen ollama /api/embed hung >20s
+  (saturated llama-server, /api/version still 200); every failed embed
+  requeued job-runs docs with maxAttempts=50; (2) stats duty cycle —
+  journal showed "database statistics computed" took=4m38s-5m8s every
+  ~5min.
+
+findings:
+  - "STATS = the CPU hog. db_stats.go cachedWalk() refreshes an expensive
+    walk (took >= cheapWalk=1s) at most every MDDB_STATS_TTL (default
+    300s) — but the walk itself takes ~5min, so computedAt is already
+    past TTL when each walk ends and the next stats call re-walks
+    immediately. Net duty cycle ~100% of one core, 24/7, for as long as
+    the DB stays big. The previous container logged 'Consumed 9h 1min
+    CPU' across its 7h uptime."
+  - "MDDB_STATS_TTL is a real envconf knob in the deployed image
+    (localhost/mddb:2.19.14-quantpersist, fork persist-quantized
+    @906cea45 on tony-dell) and is allowlisted cfgPublic in
+    config_allowlist.go — safe to set per-quadlet. Walks still run on
+    stats-endpoint demand; TTL only gates the background refresh."
+  - "EMBED STORM was real but transient and NOT the main CPU cost.
+    embed-pool-shim /health at ~18:41 showed tony-omen primary
+    consec=0 last_ms=458 — recovered. Deferred upstreams
+    100.72.146.39 + 127.0.0.1:11447 also winning; three deferred
+    upstreams in dead-cooldown (11446, :11440, idc02 :11434 — idc02's
+    ollama does not answer /api/version at all). A manual
+    POST /api/embed through the shim returned 200 in 3.4s. mddb-cms
+    circuit breaker was already backing off 30s->8m; queue drains on
+    its own once upstreams answer."
+  - "job-runs has NO collection-level embed opt-out in mddb-fork —
+    skipEmbeddings exists only per-request (ingest profile). Excluding
+    telemetry collections from embedding needs either producer-side
+    skipEmbeddings across every job-emit writer or a new collection
+    config flag + image rebuild — follow-up, not this fix."
+  - "Both failed oneshots were disk-full casualties, not script bugs.
+    idc03 / hit 100% roughly Dec 17 -> Dec 18 ~08:52 (merge-sweep tmp
+    leak, card idc03-tmp-has-no-reaper-disk-backed-but-669183); the
+    user journal has a hole for that whole window so the original
+    failure logs are gone. mddb-backup exited 125 at 02:32 (podman-exec
+    class failure under ENOSPC; no backup artifacts since Dec 16) and
+    mddb-ops-daily-restart exited 1 at 04:34 (mddb-ops crash-looping,
+    health never came up in the 60s poll — matches the ~08:52 recovery
+    in job-auto-health notes)."
+
+applied:
+  - "stacks/idc03/mddb-cms/mddb-cms.container + live
+    ~/.config/containers/systemd/mddb-cms.container on idc03:
+    +Environment=MDDB_STATS_TTL=3600 (was unset = 300s default).
+    Live file backed up to mddb-cms.container.bak-20261218.
+    daemon-reload + systemctl --user restart mddb-cms.service at
+    18:43:18; HTTP listening again 18:44:06 (~48s, same as the 11:20
+    wedge restart); /v1/health 200."
+  - "mddb-ops-daily-restart.service re-run manually 18:43:26 ->
+    status=0/SUCCESS; mddb-ops restarted, :11026/health 200."
+  - "mddb-backup.service started manually 18:45:15 -> SUCCESS rc=0
+    19:28:12, all three banks (see verification)."
+
+verification:
+  - "APPLIED + VERIFIED: journal 18:51:59 'database statistics computed
+    took=6m2s nextAfter=1h0m0s' — TTL live; stats refresh capped ~6min/h
+    vs continuous before. mddb-cms restarted 18:43:18, serving 18:44:06,
+    /v1/health 200."
+  - "mddb-ops-daily-restart re-run 18:43:26 -> status=0/SUCCESS,
+    :11026/health 200."
+  - "mddb-backup catch-up run COMPLETE rc=0 at 19:28:12 — leader 2.1G
+    (18:54), ops 1.1G (19:06), cms 2.3G (19:28; cms leg had a 14m28s
+    in-server integrity check on the ~11G staged file). 'backup run
+    complete — 15G'. Disk 63-66% throughout."
+  - "Embed path: manual POST :11436/api/embed -> 200 in 3.4s (18:41);
+    shim /health primary consec=0. Intermittent 504s stopped ~19:25 —
+    1106 embeds completed by 19:38 (~37/min catch-up), zero failed
+    attempts since. Upstream tony-omen recovered; residual dead-
+    cooldown upstreams (11446, :11440, idc02:11434) never won."
+  - "CPU after (19:38): mddb-cms ~95%, idc03 load5 3.97 falling
+    (1min 3.39) vs 122%/6.80 at 18:38 — residual is embed+index churn
+    on the 351k-doc job-runs collection (MEM-0132 scope), not stats:
+    ZERO 'statistics computed' lines in the 47min since the 18:51:59
+    walk."
+
+followups:
+  - "mddb code: collection-scoped embed policy (e.g. collection config
+    embeddings=off) so job-runs/telemetry stops queueing vectors —
+    candidates: embed-on-read or producer skipEmbeddings. Needs
+    mddb-fork change + image rebuild + staged rollout."
+  - "mddb code: incremental/excludable stats walk — the walk is
+    O(all docs+revisions+meta) CRC32; on multi-GB cms DBs even hourly
+    is 5min of a core. Per-collection stats or sampling would be
+    better long-term."
+  - "embed-pool-shim: capacity weighting already deprioritizes
+    saturated upstreams (CAP_DEFER_S=4s) and dead-cooldown evicts
+    hard-down ones; the residual gap is ALL-upstreams-saturated —
+    consider a global 'pool saturated' fast-fail so mddb backs off
+    instead of burning 16s timeouts per doc."
+  - "idc03 journal hole Dec 17->Dec 18 morning means ENOSPC-era
+    forensics are impossible — journald Persistence/limits could be
+    revisited, but disk-headroom guards now exist on the writers."

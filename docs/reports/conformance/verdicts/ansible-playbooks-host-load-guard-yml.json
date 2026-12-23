@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/host-load-guard.yml",
+ "purpose": "Deploys the bounded CPU-job guard fleet-wide: scripts/ada/run-cpu-job.sh -> ~/.local/bin, aggregate cpu-jobs.slice (CPUQuota=600%, MemoryMax=16G), ~/.config/chaba/thermal.env policy, plus tony-omen-only netdata load/RAM alarms and an HA telemetry mirror.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Idempotent converge playbook per the change procedure: all tasks are copy/file/template with fixed content, header documents --check --diff usage and always-pass---limit policy",
+  "Declared-artifact symmetry verified: run-cpu-job.sh deployment is registered in scripts/devin/local-bin-deploys.manifest.json (deploy: ansible:host-load-guard.yml, all 7 Linux hosts); ~/.config/chaba/thermal.env is auto-declared in ssot.secrets.yml live catalog; the design decision is recorded as tony-omen-cpu-job-guard-2026-11-25 in ssot.technical-decisions.yml with evidence",
+  "Scope discipline: hosts all:!macos!disabled respects portable/macos exclusions; become:false at play level with become:true only on the two root-owned netdata tasks (tony-omen-only via when:)",
+  "vars_files vars/thermal.yml and templates/thermal.env.j2 resolve playbook-relative and both exist in tree",
+  "Incident-driven design is documented inline (2026-11-25 load ~57-63/12CPU, open-jev OOM) including rollback note",
+  "Netdata alarm choice is correct per its own header: stock used_swap already notifies so only load/RAM custom alarms are added; precedent cited in docs/ssot/jobs/monitoring/2026-12-12-netdata-alert-email-flood-idc02.yml"
+ ],
+ "drift_or_risk": [
+  "cpu-jobs.slice (a user .slice, not .service/.timer) is not listed in ssot.audit.hosts.yml expected units for any host — the audit surface tracks services/timers so this may be out of its declared scope, but there is no declaring-SSOT entry for the slice itself beyond the technical-decisions record",
+  "Hardcoded /home/tony paths for netdata_health_dir and the telemetry-ha-push deploy target assume ansible_user=tony on tony-omen — true today per ssot.host-software census note, brittle if the omen account changes",
+  "The telemetry-ha-push.py task writes into ~/CascadeProjects/chaba on tony-omen (the exec checkout) — a second writer into a synced checkout; acceptable because the file is identical to repo source, but it bypasses chaba-repo-sync freshness"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs + declaring SSOTs (local-bin-deploys.manifest.json, ssot.secrets.yml, ssot.technical-decisions.yml, ssot.jobs.yml, ssot.audit.hosts.yml); yaml.safe_load OK; verified scripts/ada/run-cpu-job.sh, scripts/home-assistant/telemetry-ha-push.py, ansible/playbooks/vars/thermal.yml, ansible/playbooks/templates/thermal.env.j2 exist",
+ "at": "2026-12-16T21:47:00+07:00",
+ "actor": "devin"
+}

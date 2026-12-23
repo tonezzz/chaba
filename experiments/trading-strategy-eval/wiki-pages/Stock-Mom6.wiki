@@ -1,0 +1,70 @@
+= Stock-Level Momentum Factor (mom6 top-10) — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: dead — p-it-artifact (retired from scoring 2026-12-14)''' — horizon H3 months · asset class thai-equities (SET50). Registry id <code>stock-mom6</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Monthly: rank SET50 stocks by 126-trading-day close-to-close momentum, hold top 10 equal weight with drift; 0.15%×turnover cost. Source: <code>set_factor_paper.py --score mom6</code>.
+
+== 2. Edge hypothesis — why it should work ==
+
+Past 6-month winners among SET50 stocks keep winning (momentum premium).
+
+== 3. When it fails ==
+
+On the true point-in-time universe the basket collapses from +183%/Sharpe 0.58 (current constituents) to +28.9%/0.22 (SET50 PIT) and +38.2%/0.25 (SET100 PIT); the liquidity-gated variant is ~flat (+10.1%).
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+PIT rescore docs/reports/2026-12-13-set-momentum-pit-universe.md — same rules, membership gated by set_constituents_pit.csv + 45d liveness.
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Canonical example of the survivorship lesson
+
+'''Cons'''
+* Edge was a p-it-artifact — do not re-test on current-constituent data
+
+== 15. Known failure modes ==
+
+* Survivorship/lookahead through index membership (confirmed)
+* Delisted names absent from current-constituent data
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: DEAD — no stock-level factor survives PIT.'''
+
+None — kept for provenance only; excluded from wave scoring.
+
+== Sources ==
+
+* <code>docs/reports/2026-12-13-set-momentum-pit-universe.md</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

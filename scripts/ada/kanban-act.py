@@ -30,10 +30,20 @@ Check kinds are the whole vocabulary — no arbitrary commands ever:
                                   reads action.verified (merge-sweep /
                                   close_out) or top-level verified.
                                   No arg = this card.
+    job_green:<job>@<host>[:N]    the job's last N run envelopes on the
+                                  MDDB job-runs plane are all
+                                  non-failure AND the newest run is
+                                  fresh relative to the job's own
+                                  cadence (alert producers' self-close
+                                  backstop — card
+                                  kanban-review-heap-auto-triage).
+                                  N defaults to 3, capped at 10.
 
 Eligibility gates (safety — spec'd on kanban-act-loop): only
 column:review cards are considered, review_kind:decide cards are never
-auto-closed, and any open request or unanswered ask blocks the close.
+auto-closed, any open request or unanswered ask blocks the close, and
+a fresh answered apply-type ask with no observed execution blocks it
+too (merge-sweep's approved-apply hold, KNB-2689).
 
 Runs from the chaba-tony-dell checkout (single-writer rule) — the
 kanban-commit timer persists the card edits.
@@ -50,19 +60,21 @@ Usage:
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "board"))
 import card_io
+import verify_contract as vc
 
 REPO = Path(os.environ.get("REPO") or Path(__file__).resolve().parents[2])
 CARDS_DIR = REPO / "docs/ssot/kanban/cards"
@@ -188,6 +200,90 @@ def check_verified_true(arg: str, by_id: dict[str, dict],
     return False
 
 
+_JR = None
+_JR_TRIED = False
+
+
+def _jobruns():
+    """Lazy import of scripts/lib/jobruns.py — the MDDB job-runs reader.
+    None when the module can't load; job_green then fails closed."""
+    global _JR, _JR_TRIED
+    if _JR_TRIED:
+        return _JR
+    _JR_TRIED = True
+    cand = REPO / "scripts" / "lib" / "jobruns.py"
+    if not cand.exists():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location("jobruns", cand)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _JR = mod
+        return _JR
+    except Exception:
+        return None
+
+
+_JOB_GREEN_DEFAULT_N = 3
+_JOB_GREEN_MAX_N = 10
+_JOB_GREEN_FRESH_FLOOR_S = 2 * 86400     # weekly+ cadences still count
+_JOB_GREEN_FRESH_CAP_S = 30 * 86400      # but a month-silent job isn't green
+_JOB_GREEN_WINDOW_S = 45 * 86400         # fetch horizon for the pair
+
+
+def check_job_green(arg: str, _by_id, _card=None) -> bool:
+    """job_green:<job_id>@<host>[:N] — trailing N run envelopes for the
+    (job_id, host) pair on the MDDB job-runs plane are all non-failure,
+    and the newest run is fresh relative to the job's own cadence:
+    newest_ts - previous_ts gaps give the median interval; the newest
+    run may be at most max(3x median gap, 2d) old, capped at 30d. A job
+    that stopped emitting fails the freshness bound — silence is not
+    green (job-health-sweep owns never-fires detection)."""
+    if not arg:
+        return False
+    head, _, tail = arg.rpartition(":")
+    n = _JOB_GREEN_DEFAULT_N
+    if tail.isdigit():
+        n = min(max(int(tail), 1), _JOB_GREEN_MAX_N)
+        arg = head
+    jid, _, host = arg.partition("@")
+    if not jid or not host:
+        return False
+    jr = _jobruns()
+    if jr is None:
+        return False
+    try:
+        since = datetime.now(timezone.utc) - timedelta(
+            seconds=_JOB_GREEN_WINDOW_S)
+        runs = jr.fetch_runs(since=since, job_id=jid, host=host,
+                             timeout=45, max_pages=8)
+    except Exception:
+        return False
+    if len(runs) < n:
+        return False
+    tail_runs = runs[-n:]
+    if any(jr.is_failure(e) for e in tail_runs):
+        return False
+    stamps = []
+    for e in tail_runs:
+        ts = jr._parse_ts(e.get("ts_end"))
+        if ts is None:
+            return False
+        stamps.append(ts)
+    newest = stamps[-1]
+    if len(stamps) >= 2:
+        gaps = sorted(
+            (stamps[i] - stamps[i - 1]).total_seconds()
+            for i in range(1, len(stamps)))
+        med = gaps[len(gaps) // 2]
+        bound = min(max(3 * med, _JOB_GREEN_FRESH_FLOOR_S),
+                    _JOB_GREEN_FRESH_CAP_S)
+    else:
+        bound = _JOB_GREEN_FRESH_CAP_S
+    age = (datetime.now(timezone.utc) - newest).total_seconds()
+    return age <= bound
+
+
 CHECKS = {
     "card_done": check_card_done,
     "file_exists": check_file_exists,
@@ -195,7 +291,39 @@ CHECKS = {
     "page_exists": check_page_exists,
     "git_merged": check_git_merged,
     "verified_true": check_verified_true,
+    "job_green": check_job_green,
 }
+
+
+_MS = None
+_MS_TRIED = False
+
+
+def _merge_sweep():
+    """Lazy import of scripts/board/merge-sweep.py for its
+    pending_apply_answer() — the approved-apply hold must gate EVERY
+    verified->done path, not just merge-sweep's own drain
+    (merge-sweep-auto-close-pending-approved-apply, KNB-2689): a card
+    this layer closes would otherwise bypass the hold merge-sweep just
+    put it in review for. None when the module can't load — the gate
+    degrades open, same as the other optional imports here."""
+    global _MS, _MS_TRIED
+    if _MS_TRIED:
+        return _MS
+    _MS_TRIED = True
+    cand = Path(__file__).resolve().parents[2] \
+        / "scripts" / "board" / "merge-sweep.py"
+    if not cand.exists():
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "merge_sweep", cand)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _MS = mod
+    except Exception:
+        _MS = None
+    return _MS
 
 
 def gate_hold_reason(c: dict) -> str | None:
@@ -206,6 +334,8 @@ def gate_hold_reason(c: dict) -> str | None:
       checks passing early is not proof the work ran)
     * review_kind:decide is a human judgment call, always
     * an open request or unanswered ask blocks the close
+    * a fresh answered apply-type ask with no observed execution
+      blocks too — merge-sweep's approved-apply hold (KNB-2689)
     """
     if c.get("column") != "review":
         return f"column={c.get('column')!r} — only review drains"
@@ -223,6 +353,25 @@ def gate_hold_reason(c: dict) -> str | None:
         blockers.append("ask")
     if blockers:
         return f"open request(s) {blockers} block close"
+    ms = _merge_sweep()
+    if ms is not None:
+        try:
+            pend = ms.pending_apply_answer(c)
+        except Exception:
+            pend = ""
+        if pend:
+            return (f"answered apply request {pend} — approved apply "
+                    "has no observed execution (needs triage)")
+        # spec-coverage gate (dispatch-closeout-spec-coverage-gate):
+        # same hold merge-sweep's drain applies — a verified card whose
+        # outcome doc declares uncovered spec items (or can't prove
+        # coverage on a multi-item spec) never auto-closes here either
+        try:
+            cov = ms.spec_coverage_hold_reason(c)
+        except Exception:
+            cov = ""
+        if cov:
+            return cov
     return None
 
 
@@ -299,6 +448,11 @@ def main() -> int:
         if c.get("column") == "done" or not when:
             continue
         cid = c.get("id") or c["_file"].stem
+        # OPS-1893: structured verify: cards are closed by
+        # verify-closeout via /verify-close — auto_done_when must not
+        # race it to done.
+        if vc.is_structured(c):
+            continue
         # Safety gates — the close must be boring (gate_hold_reason).
         if c.get("column") != "review":
             continue

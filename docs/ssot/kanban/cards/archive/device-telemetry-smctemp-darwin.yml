@@ -1,0 +1,123 @@
+id: device-telemetry-smctemp-darwin
+title: 'device-telemetry: use smctemp for Darwin numeric temp (kk-mac)'
+column: done
+updated: 2026-12-09 04:24
+priority: medium
+tags:
+- device-telemetry
+- kk-mac
+- darwin
+- telemetry
+spec: 'kk-mac numeric temp was read two weeks ago via ~/.local/bin/smctemp -c (user-built arm64 Mach-O, no root)
+  — same probe used by kk_mac_admission ssh fallback, nest-queue-health kk_thermal, and ada-nest-heartbeat cpu_temp_c/gpu_temp_c.
+  Current scripts/device-telemetry/agent.py _temps() Darwin path only tries /opt/homebrew/bin/osx-cpu-temp (returns
+  0.0C on Apple Silicon -> parse fails -> temp_c/temp_zones empty) plus _thermal_pressure() (Nominal/Moderate only).
+  Add a Darwin probe order: try `smctemp -c` then `~/.local/bin/smctemp -c` first for numeric cpu temp (and gpu
+  temp if the binary exposes it), keep osx-cpu-temp as fallback and keep thermal_pressure. This restores sensor.<dev>_temp/_temps
+  numeric state on tony-ha hosts card and gives HA a real temp alongside the 55C admission gate. Done when device-telemetry/kk-mac/latest
+  carries temp_c and HA sensor.kk_mac_temp(s) show a numeric value; verify on tony-ha chaba-admin/hosts.'
+ref: OPS-1571
+comms:
+- at: 2026-12-01 12:49
+  from: devin
+  text: found while answering 'how did we read kk-mac numeric temp two weeks ago' — it was smctemp, not osx-cpu-temp/powermetrics.
+- at: 2026-12-01 18:26
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-01 18:26
+  from: tony
+  text: queued for processing
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-01 18:26
+  from: mn01
+  text: claimed
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-01 18:27
+  from: chaba
+  text: started devin-task-20261201-182731-kk-mac-numeric-temp-was-read-t on mn01 (dispatch)
+- at: 2026-12-01 18:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-mcp-verify-alert] TRIAGE 2026-11-27 13:11-13:14 re-run (idc02 controlle;
+    [install-device-telemetry-beacon-on-kk-ma-126d1f] DONE 2026-11-14: beacon instal; [ada-capability-verb-wiring]
+    primer injected 8 lesson(s): [board-api-wiki-read-s; "Only en/th supported" was never the MDDB store — verify
+    the store layer first; ; `unit_active()`-style liveness probes must be runtime-aware: systemd-only checks; idc02''s
+    kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-01 18:28
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-01 18:31
+  from: devin
+  text: 'Verified: smctemp probe already merged to master (ad9ffa2702, 2026-11-26) — agent.py tries ~/.local/bin/smctemp
+    then smctemp, osx-cpu-temp fallback, gpu via -g, thermal_pressure kept. Live check: MDDB device-telemetry/kk-mac/latest
+    temp_c=43.3 zones {cpu:40,gpu:43.3} source=live; HA sensor.kk_mac_temp=42.2C numeric + sensor.kk_mac_temp_cpu/gpu
+    + sensor.kk_mac_temps. Done-condition met; no code change needed.'
+- at: 2026-12-01 18:33
+  from: mn01
+  text: 'finished (ok): exit=0 tcome doc written to `dispatch-outcome-20261201-182731-kk-mac-numeric-temp-was-read-t.md`.
+    | devin-task-20261201-'
+- at: 2026-12-01 18:33
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-01 18:33
+  from: chaba
+  text: 'session-end checkpoint ac400585: 1 leftover file(s) committed'
+- at: 2026-12-01 18:33
+  from: chaba
+  text: banked 1100 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-01 18:33
+  from: chaba
+  text: pushed dispatch/20261201-182731-kk-mac-numeric-temp-was-read-t to origin
+- at: 2026-12-01 18:33
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-01 18:33
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-01 18:43
+  from: chaba
+  text: 'merge-sweep: merged b78ef2db (dispatch/20261201-182731-kk-mac-numeric-temp-was-read-t from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261201-182731-kk-mac-numeric-temp-was-read-t.md)
+    — auto-closed'
+- at: 2026-12-01 18:43
+  from: local
+  text: 'pub milestone: card verified: device-telemetry-smctemp-darwin on idc03 — merged b78ef2db (dispatch/20261201-182731-kk-mac-numeric-temp-was-read-t
+    from mn01) -> origin/master — verified — auto-c — merged b78ef2db (dispatch/20261201-182731-kk-mac-numeric-temp-was-read-t
+    from mn01) -> origin/master — verified — auto-closed [evt-40ffc09348b1a8d3]'
+- at: 2026-12-01 18:43
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261201-182731-kk-mac-numeric-temp-was-read-t,
+    branch dispatch/20261201-182731-kk-mac-numeric-temp-was-read-t on mn01'
+- at: 2026-12-01 18:45
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
+  result: 'exit=0 tcome doc written to `dispatch-outcome-20261201-182731-kk-mac-numeric-temp-was-read-t.md`. | devin-task-20261201-182731-kk-mac-numeric-temp-was-read-t.service:
+    Consumed 13.722s CPU time over 4min 20.887s wall clock time, 465.4M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-01 18:26
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-01 18:43
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261201-182731-kk-mac-numeric-temp-was-read-t.md

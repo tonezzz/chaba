@@ -1,0 +1,36 @@
+id: timer-alert-idc03-news-event-feeds
+title: Timer news-event-feeds on idc03 failing
+column: done
+updated: 2026-12-19 06:21
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-18 06:09) of `news-event-feeds.service` on `idc03` result=exit-code — investigate journal: `journalctl
+  --user -u news-event-feeds.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: OPS-0035
+comms:
+- at: 2026-12-18 08:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 08:50
+  from: devin
+  text: '[still suspicious] Last run (12-18 06:09) of `news-event-feeds.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u news-event-feeds.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 01:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 06:21
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-19 06:08 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 06:21
+  from: tony
+  text: closed by tony
+spec: 'Investigate the systemd journal failure for `news-event-feeds.service` on host `idc03`, which failed with
+  exit-code on 12-18 06:09. Target host is `idc03` and the repo is `chaba`. Constraints: use read-only inspection
+  of `journalctl --user -u news-event-feeds.service` and review CMS `timer-timeline-idc03` as referenced in the
+  card. Testable done-condition: log the root cause of the exit-code failure found in the journal and post the finding
+  back to the card context.'
+action:
+  status: done

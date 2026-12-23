@@ -1,0 +1,424 @@
+---
+# jobs-units-converge.yml — fleet converge of rendered ssot.jobs.yml units
+# (card jobs-units-converge-playbook / OPS-2079, 2026-12-08).
+#
+# Job-unit installs were per-host manual: findings-sync (--gc-days 90),
+# data-census and systemd-governance drop-ins were scp/systemctl'd by
+# hand on 5 hosts in one week. render-jobs.py already renders units
+# deterministically from docs/ssot/infrastructure/ssot.jobs.yml into the
+# COMMITTED manifests under systemd/generated/<host>/ — and
+# scripts/ops/jobs-render-drift.py already FAILs when a committed
+# manifest differs from a fresh render or when an installed unit drifts.
+# This playbook is the missing install half: it copies the committed
+# manifest for each host's jobs_host key into ~/.config/systemd/user/,
+# daemon-reloads, enables+starts the rendered .timer units, and verifies
+# every timer reports a next elapse.
+#
+# It deliberately consumes the committed manifests, NOT a live render —
+# the controller checkout may lag origin and a live render would
+# converge hosts to unreviewed state. Drift between manifest and
+# ssot.jobs.yml is gated upstream by jobs-render-drift (repo lane) and
+# ci-standard's gate.jobs-render.
+#
+# Scope: the `jobs_units` inventory group — every ssot.jobs.yml
+# config.repo host that exists in inventory, minus retired idc01
+# (disabled group, never targeted). Portable laptops (mn01,
+# tony-macbook) are included; unreachable hosts are skipped by
+# converge-check, never carded.
+#
+# Apply model (same shape as systemd-governance.yml / the omen unit
+# plays), split into two contracts (card
+# jobs-units-converge-new-unit-autocapply / OPS-2320, 2026-12-14):
+#
+#   COPY — ungated, always runs. Unit files under
+#   ~/.config/systemd/user/ are INERT: systemd does not load, enable or
+#   start anything from a file merely existing there (activation needs
+#   daemon-reload + enable + start). The copy module is whitelist-safe
+#   and manifest paths never trip MANUAL_PATTERNS, so file drift —
+#   including BRAND-NEW units — is always auto-apply eligible for
+#   converge-check. This is what lets a merged ssot.jobs.yml job reach
+#   every host within one daily check cycle instead of waiting for a
+#   manual render-jobs --install. A remote sha256 probe picks the drift
+#   set first: small drift copies per-file (fast --check, per-file
+#   diffs), large drift or probe failure falls back to ONE recursive
+#   copy — per-item loops over ~320 files could not finish --check on
+#   idc03/con01 inside converge-check's 420s timeout (OPS-2320).
+#
+#   ACTIVATE — timer enable/start gated on jobs_units_apply=true so a
+#   bare run can never activate scheduled jobs. converge-check passes
+#   the var on both --check and apply, so detected drift (new units
+#   included) lands AND activates in the same auto-apply run. Before
+#   the 2026-10/12 stat-probe fix, new units made the play exit rc!=0
+#   under --check so converge-check read status=error and auto-apply
+#   never fired (market-news-refresh/wp-news-retention sat ~5h dark —
+#   card idc02-unit-drift-converge-4-emit-jobs-un).
+#
+# daemon-reload contract: ONE `systemctl --user daemon-reload` per
+# apply run (scope: user — these are user units; a system-scope
+# reload does NOT see ~/.config/systemd/user). It runs whenever
+# jobs_units_apply=true, before the enable loop, so changed AND
+# previously-unreloaded unit files are picked up; per-item
+# daemon_reload was removed 2026-12-14 after ~160 reloads/run hit
+# 'Reload daemon failed: Method call timed out' under load (OPS-2320).
+# In --check mode the reload reports changed=false, so it never
+# inflates the converge-check change set.
+#
+# Scale contract (OPS-2320): every remote-touching step is ONE batched
+# call — file-drift probe, delta-or-bulk copy, single enable/start
+# delta probe, single verify probe. The enable loop iterates only
+# timers the probe reports as not-enabled/not-active — zero module
+# calls on a converged host.
+#
+# Orphan prune is OPT-IN at the playbook level (-e jobs_units_prune=true)
+# but converge-check passes it on every invocation since 2026-12-18 (card
+# enable-jobs-units-prune-in-converge-chec-8fa596): removes installed
+# unit files that carry the ssot.jobs.yml render marker (or are the
+# chaba-jobs dispatcher meta-units) but are absent from this host's
+# committed manifest — i.e. jobs removed/disabled/moved. Never deletes
+# hand-written units (no marker). Prune runs daemon-reload after.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   ansible-playbook playbooks/jobs-units-converge.yml --check --diff \
+#     --limit idc03 -e jobs_units_apply=true
+#   scripts/ansible-run.sh playbooks/jobs-units-converge.yml \
+#     --limit idc03 -e jobs_units_apply=true
+#   scripts/ansible-run.sh playbooks/jobs-units-converge.yml \
+#     -e jobs_units_apply=true -e jobs_units_prune=true   # fleet + orphans
+# Rollback: re-run render-jobs.py --host <key> --install on the host, or
+# git-revert the manifest change and re-converge; unit files are
+# reproducible from systemd/generated/ at any commit.
+
+- name: Converge rendered ssot.jobs.yml units fleet-wide
+  hosts: jobs_units
+  gather_facts: false
+  become: false
+
+  vars:
+    jobs_units_apply: false
+    jobs_units_prune: false
+    jobs_units_src: '{{ playbook_dir }}/../../systemd/generated/{{ jobs_host }}'
+    jobs_units_dest: '/home/{{ ansible_user }}/.config/systemd/user'
+    # Per-file copy items above this count switch to one recursive copy
+    # task — each loop item is a separate remote module exec and a few
+    # hundred of them cannot finish --check inside converge-check's
+    # 420s timeout on loaded hosts (OPS-2320).
+    jobs_units_copy_loop_max: 30
+    # name -> sha256 map source for the remote drift probe, computed
+    # once per host on the controller (q()/pipe always runs
+    # controller-side). One sha256sum call replaces N per-file copy
+    # stat+checksum round-trips — see the probe task comment below.
+    # join('\n'): q()/pipe returns a LIST (one element = whole stdout);
+    # without the join the env var would carry the list repr and the
+    # remote parser would see zero expected hashes -> silent fallback.
+    jobs_units_hashes: >-
+      {{ q('ansible.builtin.pipe',
+           'cd ' ~ jobs_units_src ~ ' && sha256sum -- *') | join('\n') }}
+
+  tasks:
+    - name: Resolve this host's jobs manifest file list (controller-side)
+      # q() (query) returns a real list — lookup('fileglob') comma-joins
+      # matches into one string and downstream loops would iterate chars.
+      ansible.builtin.set_fact:
+        jobs_units_names: "{{ q('ansible.builtin.fileglob', jobs_units_src ~ '/*') | map('regex_replace', '.*/', '') | list }}"
+      # fileglob runs on the CONTROLLER — systemd/generated/ is committed
+      # repo state, identical on every checkout at the same commit.
+
+    - name: Nothing rendered for this host — skip
+      ansible.builtin.meta: end_host
+      when: jobs_units_names | length == 0
+
+    - name: Ensure user systemd unit directory exists
+      ansible.builtin.file:
+        path: '{{ jobs_units_dest }}'
+        state: directory
+        owner: '{{ ansible_user }}'
+        group: '{{ ansible_user }}'
+        mode: '0755'
+
+    # File-drift probe — ONE remote python call computes which manifest
+    # files are missing or differ on the host (content sha256 + mode +
+    # owner, mirroring what copy would rewrite). Read-only
+    # (check_mode: false so --check still sees real state). On ANY
+    # failure the play falls back to copying the whole manifest via the
+    # bulk path — slow but correct, never silently 'clean'.
+    - name: Probe manifest file drift on host
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import hashlib, json, os, pathlib, stat as statmod
+        dest = pathlib.Path.home() / ".config/systemd/user"
+        expected = {}
+        for line in os.environ.get("JOBS_UNIT_HASHES", "").splitlines():
+            parts = line.split(None, 1)
+            if len(parts) == 2 and len(parts[0]) == 64:
+                expected[parts[1].strip()] = parts[0]
+        if not expected:
+            # empty/failed hash source — signal fallback, never 'clean'
+            print(json.dumps({"ok": False, "error": "no expected hashes"}))
+            raise SystemExit(0)
+        drift = []
+        for name, want in expected.items():
+            p = dest / name
+            try:
+                st = os.lstat(p)
+            except OSError:
+                drift.append(name)
+                continue
+            bad = (not statmod.S_ISREG(st.st_mode)
+                   or (st.st_mode & 0o7777) != 0o644
+                   or st.st_uid != os.getuid()
+                   or st.st_gid != os.getgid())
+            if not bad:
+                h = hashlib.sha256()
+                with open(p, "rb") as f:
+                    for chunk in iter(lambda: f.read(65536), b""):
+                        h.update(chunk)
+                bad = h.hexdigest() != want
+            if bad:
+                drift.append(name)
+        print(json.dumps({"ok": True, "drift": sorted(drift)}))
+        PYEOF
+      environment:
+        JOBS_UNIT_HASHES: '{{ jobs_units_hashes }}'
+      register: jobs_units_file_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # NB: registered shell results have no .json attribute — parse
+    # stdout explicitly (same contract as the enable probe below).
+    - name: Parse manifest drift probe output
+      ansible.builtin.set_fact:
+        jobs_units_file_probe_json: >-
+          {{ jobs_units_file_probe.stdout | default('{}', true)
+             | from_json }}
+
+    - name: Resolve copy drift list (probe result, else all files)
+      ansible.builtin.set_fact:
+        jobs_units_file_drift: >-
+          {{ (jobs_units_file_probe_json.drift | default([]))
+             if jobs_units_file_probe_json.ok | default(false)
+             else jobs_units_names }}
+
+    # Two copy shapes, same whitelist-safe module:
+    #   delta — per-file loop over just the drifted names. Each item is
+    #     one remote exec, so this is the fast path for the common
+    #     small-drift case and gives per-file --diff detail.
+    #   bulk — ONE recursive copy for large drift (or probe fallback):
+    #     a few hundred per-item execs could not finish --check inside
+    #     converge-check's 420s timeout on idc03/con01 (OPS-2320).
+    # Both stay ungated: the files are inert until the gated
+    # enable/start below runs, so new-unit drift is always
+    # auto-apply eligible.
+    - name: Install rendered job units (delta)
+      ansible.builtin.copy:
+        src: '{{ jobs_units_src }}/{{ item }}'
+        dest: '{{ jobs_units_dest }}/{{ item }}'
+        owner: '{{ ansible_user }}'
+        group: '{{ ansible_user }}'
+        mode: '0644'
+      loop: '{{ jobs_units_file_drift }}'
+      loop_control:
+        label: '{{ item }}'
+      when: >-
+        jobs_units_file_drift | length
+        <= (jobs_units_copy_loop_max | int)
+
+    - name: Install rendered job units (bulk)
+      ansible.builtin.copy:
+        src: '{{ jobs_units_src }}/'
+        dest: '{{ jobs_units_dest }}/'
+        owner: '{{ ansible_user }}'
+        group: '{{ ansible_user }}'
+        mode: '0644'
+        directory_mode: '0755'
+      when: >-
+        jobs_units_file_drift | length
+        > (jobs_units_copy_loop_max | int)
+
+    # Orphan probe — read-only census of installed units carrying the
+    # render marker, same contract as scripts/ops/jobs-render-drift.py
+    # REMOTE_PROBE. Only runs when prune was requested.
+    - name: Probe installed rendered units on host
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, pathlib
+        d = pathlib.Path.home() / ".config/systemd/user"
+        out = []
+        if d.is_dir():
+            for p in sorted(d.iterdir()):
+                if p.suffix not in (".service", ".timer") or not p.is_file():
+                    continue
+                if p.name in ("chaba-jobs.service", "chaba-jobs.timer"):
+                    hit = True
+                else:
+                    try:
+                        hit = b"rendered from ssot.jobs.yml" in p.read_bytes()
+                    except OSError:
+                        hit = False
+                if hit:
+                    out.append(p.name)
+        print(json.dumps(out))
+        PYEOF
+      register: jobs_units_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: jobs_units_prune | bool
+
+    - name: Compute orphan rendered units (installed but not in manifest)
+      ansible.builtin.set_fact:
+        jobs_units_orphans: >-
+          {{ (jobs_units_probe.stdout | from_json)
+             | difference(jobs_units_names) }}
+      when: jobs_units_prune | bool
+
+    - name: Remove orphan rendered units
+      ansible.builtin.file:
+        path: '{{ jobs_units_dest }}/{{ item }}'
+        state: absent
+      loop: '{{ jobs_units_orphans }}'
+      loop_control:
+        label: '{{ item }}'
+      register: jobs_units_prune_result
+      when: >-
+        jobs_units_prune | bool
+        and (jobs_units_orphans | default([]) | length) > 0
+
+    # Single user-manager daemon-reload before enable — scope: user is
+    # REQUIRED (default scope=system reloads the system manager and
+    # never sees ~/.config/systemd/user; render-jobs.py --install does
+    # `systemctl --user daemon-reload`). Fires on every apply run, not
+    # just copy-changed: a prior run can copy files then die before/at
+    # reload, leaving systemd stale while the next copy is all-ok —
+    # one reload per run closes that edge for ~0 cost. Via the systemd
+    # module (whitelisted) so converge-check's module classifier keeps
+    # the apply path auto-apply eligible; reports changed=false under
+    # --check so it never appears in drift digests.
+    - name: Reload user systemd before enabling timers
+      ansible.builtin.systemd:
+        daemon_reload: true
+        scope: user
+      when: jobs_units_apply | bool
+
+    # Probe which installed rendered timers actually need enable/start —
+    # ONE batched remote call instead of ~160 per-item stat + systemd
+    # module execs (idc03's 161-timer manifest could not finish --check
+    # inside converge-check's 420s timeout; OPS-2320). A timer needs
+    # action when its file exists on the host AND systemd reports it
+    # not-enabled or not-active; on a converged host the delta is empty
+    # and the enable loop below runs zero module calls. Manifest units
+    # absent on the host are skipped (os.path.isfile) — in --check mode
+    # the copy above does not write files, so NEW units are invisible
+    # here exactly like the old stat probe (they are already flagged as
+    # drift by the copy task itself); in a real apply run the copy +
+    # reload above have landed, so every rendered timer is present and
+    # gets enabled — new units self-heal on the next converge-check
+    # cycle without a manual install.
+    - name: Probe rendered timers needing enable/start
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, subprocess
+        d = os.path.expanduser(
+            "~/.config/systemd/user")
+        timers = {{ (jobs_units_names
+                     | select('match', '.*\.timer$')) | to_json }}
+        need = []
+        for t in timers:
+            if not os.path.isfile(os.path.join(d, t)):
+                continue
+            r = subprocess.run(
+                ["systemctl", "--user", "show", t,
+                 "-p", "ActiveState", "-p", "UnitFileState"],
+                capture_output=True, text=True)
+            props = dict(
+                line.split("=", 1) for line in r.stdout.splitlines()
+                if "=" in line)
+            en = props.get("UnitFileState", "?")
+            ac = props.get("ActiveState", "?")
+            if en != "enabled" or ac != "active":
+                need.append({"timer": t, "enabled": en,
+                             "active": ac})
+        print(json.dumps(need))
+        PYEOF
+      register: jobs_units_timer_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # Enable + start rendered .timer units that need it — same contract
+    # as render-jobs.py --install (`enable --now` on the .timer names,
+    # never the bare ids which would resolve to .service). state:
+    # started on a .timer starts the TIMER only; oneshot .service files
+    # are never started directly. Apply-gated: a bare run installs files
+    # but cannot activate schedules. No per-item daemon_reload — the
+    # single user-scope reload above already ran after the last file
+    # change; ~160 reloads/run timed out under load (OPS-2320).
+    - name: Enable and start rendered timers
+      ansible.builtin.systemd:
+        name: '{{ item }}'
+        scope: user
+        enabled: true
+        state: started
+      loop: >-
+        {{ (jobs_units_timer_probe.stdout | default('[]', true)
+            | from_json) | map(attribute='timer') | list }}
+      loop_control:
+        label: '{{ item }}'
+      when: jobs_units_apply | bool
+
+    # Verify: every rendered timer should be active with a next elapse.
+    # Read-only probe (check_mode: false so --check runs still see real
+    # state); reported, not failed — presence/active-state drift is
+    # already gated daily by audit-fleet-services expected_services, and
+    # a check-mode run legitimately shows pre-apply state.
+    - name: Probe timer state + next elapse
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, subprocess
+        timers = {{ (jobs_units_names
+                     | select('match', '.*\.timer$')) | to_json }}
+        problems = []
+        states = {}
+        for t in timers:
+            r = subprocess.run(
+                ["systemctl", "--user", "show", t,
+                 "-p", "ActiveState", "-p", "UnitFileState",
+                 "-p", "NextElapseUSecRealtime",
+                 "-p", "NextElapseUSecMonotonic"],
+                capture_output=True, text=True)
+            props = dict(
+                line.split("=", 1) for line in r.stdout.splitlines()
+                if "=" in line)
+            active = props.get("ActiveState", "?")
+            enabled = props.get("UnitFileState", "?")
+            # every:-cadence timers are monotonic — their next elapse is
+            # NextElapseUSecMonotonic, not Realtime.
+            nxt = next(
+                (c for c in (props.get("NextElapseUSecRealtime"),
+                             props.get("NextElapseUSecMonotonic"))
+                 if c and c != "0"), "0")
+            states[t] = {"active": active, "enabled": enabled,
+                         "next": nxt}
+            if active != "active":
+                problems.append(f"{t}: not active ({active}/{enabled})")
+            elif nxt in ("", "0"):
+                problems.append(f"{t}: active but no next elapse")
+        print(json.dumps({"total": len(timers),
+                          "states": states, "problems": problems}))
+        PYEOF
+      register: jobs_units_verify
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report timer verification
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ jobs_units_verify_parsed.total }}
+          rendered timer(s);
+          {{ jobs_units_verify_parsed.problems | length }} problem(s)
+          {%- if jobs_units_verify_parsed.problems %}:
+          {{ jobs_units_verify_parsed.problems | join('; ') }}{%- endif %}
+      vars:
+        jobs_units_verify_parsed: '{{ jobs_units_verify.stdout | from_json }}'
+      when: jobs_units_verify.stdout is defined

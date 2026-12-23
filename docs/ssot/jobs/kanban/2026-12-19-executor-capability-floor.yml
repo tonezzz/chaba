@@ -1,0 +1,121 @@
+title: executor capability floor — repo-code specs never route to small executors; zero-commit retries bump tier on capability mismatch
+subtitle: classify-time floor inside kk_mac_route/claude_route + retry-time re-route in merge-sweep's OPS-1741 path (OPS-2658/lab-database-catalog burn)
+icon: 🧱
+id: 2026-12-19-executor-capability-floor
+status: done
+owner: devin-dispatch
+project: chaba
+card: ops-executor-capability-floor
+evidence:
+  card: OPS-2658 (lab-database-catalog)
+  symptom: >
+    lab-database-catalog self-routed to kk_mac_local/qwen3:8b at queue
+    time because 'cash_summary.json' substring-matched the 'summar'
+    class keyword — a ~2min/1951-token run that committed nothing,
+    merge-sweep failed it, and OPS-1741's zero-commit auto-retry
+    re-ran the SAME executor (deterministic re-failure for a
+    capability mismatch). Manual executor=devin pin + retry was needed.
+changes:
+  scripts/board/dispatch_repos.py:
+    - >
+      lane_code_intent refactored: the verb+surface/path proximity
+      body extracted to _verb_code_surface_hit(t, verb_re,
+      surfaces=True) so the floor can reuse the vetted window logic
+      with its own verb set.
+    - >
+      Capability floor (POINT 1): EXECUTOR_FLOOR_EXCLUDE (env
+      EXECUTOR_FLOOR_EXCLUDE, default {kk_mac_local}) members lose
+      repo-work specs. repo_work_strength returns strong (bare
+      build/implement, lane_code_intent hits, write-verb+code-path
+      with no report-noun between) or weak (repo path mention only).
+      Strong always floors; weak floors unless EXECUTOR_FLOOR_RO_RE
+      marks the spec read-only/probe/report-only/verify-only — the
+      mirror guard keeps bounded text work eligible, and it only
+      applies to weak signals so 'Extend scripts/x.py' floors even
+      when a method note says 'psql read-only' (the OPS-2658 card did
+      exactly that). executor_floor_reason only fires on a route the
+      executor would otherwise win (_executor_would_route), so class
+      misses never post spurious floor comms. kk_mac_route/claude_route
+      became thin floor-aware wrappers over _kk_mac_route_impl/
+      _claude_route_impl — BOTH stamping doors inherit the floor:
+      board-api's queue-time classify and runner-agent's claim
+      backstop. Author-declared executor pins are never floored.
+    - >
+      Retry re-route (POINT 2): zero_commit_reroute classifies a
+      zero-commit finish as capability_mismatch when the resolved
+      executor is a small lane (EXECUTOR_FLOOR_EXCLUDE or
+      EXECUTOR_TIER_UP member, devin excluded) AND the spec is
+      repo-touching AND the session was trivially small (tokens <
+      EXECUTOR_FLOOR_TOKEN_CAP=10000 or duration <
+      EXECUTOR_FLOOR_SESSION_S=600, env-overridable). Token sources:
+      probe.usage (opencode input/output, kk_mac ollama
+      prompt_eval_count/eval_count), probe.transcript
+      final_metrics, the lane-savings {"tokens":{...}} fragment in
+      action.result, meta token fields. Duration sources:
+      meta.started_at->finished_at, probe.exit_mtime, card comms
+      started/finished stamps. EXECUTOR_TIER_UP maps
+      kk_mac_local->devin, opencode-lite->devin; missing evidence
+      defaults to provider_flake (same executor).
+      apply_executor_reroute stamps the new executor and drops stale
+      contract fields (task_class, mismatched lane_envelope,
+      opencode agent_profile/profile, invalid-namespace model).
+  scripts/board/board-api.py:
+    - >
+      _apply_classify_at_queue posts 'capability floor: kk_mac_local
+      ineligible (repo-code spec) — falls through to lane routing'
+      when kk_mac_route misses BECAUSE of the floor (class misses
+      stay silent).
+  scripts/board/merge-sweep.py:
+    - >
+      fail_attempt gains probe= and, inside the zero-commit retry
+      branch only, calls dr.zero_commit_reroute +
+      dr.apply_executor_reroute — the comm records
+      'capability floor: executor X -> Y (capability_mismatch;
+      dropped: ...)'. provider_flake and the OPS-1741 streak/cap
+      escalation are unchanged.
+    - >
+      REMOTE_SESSION_PROBE and _local_exit_evidence now also return
+      exit_mtime (exit_code file mtime ~ finish moment), usage
+      (usage.json), and transcript (final_metrics token totals) —
+      the session-size evidence the re-route heuristic reads.
+  tests/board/test_executor_capability_floor.py:
+    - >
+      New: 21 tests — OPS-2658 replay (repo spec never routes
+      kk_mac_local, impl would have), probe/report-about specs stay
+      eligible, floor set configurable via env+fresh module load,
+      do_action queue stamp + floor comm, zero_commit_reroute
+      mismatch/provider-flake/devin/no-evidence boundaries,
+      apply_executor_reroute contract drops.
+  tests/board/test_merge_sweep.py:
+    - >
+      +3 integration tests in the zero-commit section: OPS-2658
+      replay reroutes kk_mac_local->devin with contract drops and
+      floor comm; big-session same-executor retry keeps
+      kk_mac_local; devin stays devin.
+  scripts/board/dispatch_repos.py REPO_TESTS['chaba']:
+    - >
+      Added test_executor_capability_floor.py to the merge-gate file
+      list (~1s runtime) so the floor coverage runs at merge time.
+verify: >
+  python3 -m pytest tests/board/test_executor_capability_floor.py
+  tests/board/test_merge_sweep.py tests/board/test_queue_time_classify.py
+  -x -q  -> 160 passed; merge-gate remainder 181 passed.
+  Replay check: docs/ssot/kanban/cards/lab-database-catalog.yml with
+  routing fields stripped -> repo_work_strength=strong,
+  _kk_mac_route_impl='summary', kk_mac_route='', floor_reason=
+  'repo-code spec'.
+notes: >
+  Jev code-decision door consulted before writing (verdict
+  gates-ood-suspect; choice backend picked floor-inside-route-fns,
+  applied). runner-agent claim backstop inherits the floor silently
+  through kk_mac_route — no per-claim comm (claim_pass would spam);
+  the resolved executor still lands in the started-devin-task comm.
+  test_runner_agent_lane.py has pre-existing environment flakes on
+  this host (live devin-lane semaphore denies while this session
+  holds the fleet slot; one host-load-gated script test) — unrelated
+  to this diff; runner-agent.py untouched.
+lessons:
+  - "kk_mac_route/claude_route are called by BOTH board-api queue classify and runner-agent claim backstop — put shared routing vetoes inside the route fns (as _impl + floor-aware wrapper) and both doors inherit them."
+  - "KK_MAC_MUTATING_RE lacks edit/extend/write/build/create — repo-work verbs slip past it; that's exactly the gap a spec-intent floor must cover."
+  - "An incidental 'read-only' method note ('psql read-only') must not exempt a BUILD deliverable — gate the mirror guard on signal STRENGTH (weak path-mention vs strong mutation intent), not on marker presence alone."
+  - "usage.json nests ollama counts under usage.usage {prompt_eval_count,eval_count}; opencode writes flat input/output_tokens; devin tokens live in transcript.json final_metrics — the probes must carry all three shapes for the retry heuristic."

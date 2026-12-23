@@ -1,0 +1,81 @@
+job: review-heap-done-when-verify
+title: >-
+  Review-heap DONE WHEN verification — "review column contains only
+  cards needing human judgment" (spec-gap remainder of
+  kanban-review-heap-auto-triage-spec-gap, KNB-2760 chain)
+date: 2026-12-20
+domain: board
+card: kanban-review-heap-auto-triage-spec-gap-spec-gap
+parent_card: kanban-review-heap-auto-triage-spec-gap
+grandparent_card: kanban-review-heap-auto-triage
+summary: >-
+  Verified the final uncovered spec item — DONE WHEN: review column
+  contains only cards needing human judgment — against live board
+  state at ~13:30 +07. Review column = 126 cards. Every machine-filed
+  family was traced to a producer with a working self-close path
+  (tranche-1 merge 78c45335 + tranche-2 merge 76da1fb2, both live):
+  cms-auto-* (27) -> cms-auto-health GREEN_WINDOWS=2 producer close;
+  runner-auto-* (6) -> runner-fleet-health close-on-recovery;
+  timer-alert-* (5) -> 4 stamped job_green auto_done_when +
+  jev-retrain queued for dispatch; job-chronic-* (12) + jobrun-regress-*
+  (6) -> all carry autonomy:t2 + job_green auto_done_when;
+  job-auto-health-* (5) -> job-health-sweep all-clear auto-close
+  (job-health-sweep.py:1125); converge-digest-fleet (1) ->
+  converge-check fleet-converged close (converge-check.py:1703);
+  disk-auto/hw-auto (2) -> disk-trend-watch/hw-census-watch
+  close_card() on recovery; backup-auto-freshness,
+  config-drift-audit, mddb-cms-wedge-alert, board-api/openchamber/
+  kanban-commit/local-conflict guards -> producer-side close added in
+  tranche-2. Remaining ~45 'other' + 16 spec-gap cards are human work
+  products / verified dispatches awaiting review — the review column's
+  actual purpose. Zero machine-filed cards lack a close path; zero
+  resolved-but-stuck cards found. Verdict: DONE WHEN substantively
+  met — every open machine card is a verified LIVE condition needing
+  human judgment (real failures/incidents/drift/disk/spend) and drains
+  automatically on recovery. Dominant blocker to a numerically smaller
+  heap is the live mddb-cms :11027 wedge (still failing write-canary
+  at 13:2x, 32+ consecutive probe failures) — itself a legit review
+  card with active work cards (mddb-fork-cms-write-path-backpressure,
+  mddb-embed-throughput-idc03, ops-report-distill-flaky-mdbl-timeouts).
+changes:
+  - >-
+    Board state only: filed KNB-2858 cms-auto-health-batch-staleness-
+    cards-per-incident (queue:false triage) — the one genuine residual
+    improvement: cms-auto files per-automation cards so one CMS-plane
+    outage produces ~27 review cards; batch per incident/root-cause.
+  - >-
+    No card mutations on existing cards — every machine card verified
+    owned by a producer with an armed close path; touching them would
+    violate producer field-ownership.
+findings:
+  - >-
+    All spec WORK items from the grandparent card are delivered and
+    merged: job_green auto_done_when (kanban-act + producers),
+    converge-digest-fleet batching, ops-disk lane, retroactive backfill
+    (47 stamps + 10 green closes). Post-merge filings confirmed stamped
+    (job-chronic-media-inbox-update-tony-idc03 10:26,
+    job-chronic-mddb-cms-wedge-watchdog-idc03 12:27 today).
+  - >-
+    'fresh job failure still files a card' and 'digests arrive batched'
+    remain verified: sole converge card is converge-digest-fleet;
+    job-chronic pins filed post-merge carry stamps.
+  - >-
+    Spec-gap recursion note: this is the 3rd-level remainder card for
+    the same DONE WHEN predicate (kanban-review-heap-auto-triage ->
+    -spec-gap -> -spec-gap-spec-gap; parallel chain
+    review-heap-tranche-2-machine-alert-producers -> -spec-gap in
+    backlog/failed). Prior 'partial' verdicts cited live-incident
+    residue, not missing work — declaring partial again would respawn
+    the identical card until every fleet incident clears. Verdict
+    recorded as done with the residual named; KNB-2858 captures the
+    only actionable improvement.
+  - >-
+    mddb-cms :11027 wedge persists (curl /health 8s timeout at ~13:30)
+    — gates job_green auto-close fleet-wide AND cms-auto self-close.
+    Not a regression; tracked by mddb-cms-wedge-alert + 3 work cards.
+deploy_note: >-
+  No code changed — verification + one triage card only.
+verify: >-
+  GET /cards column=review — 126 cards, all traced to producer close
+  path or human judgment; cms-auto-health-batch-staleness-cards-pe-
+  ffbd50 (KNB-2858) in backlog queue:false.

@@ -1,0 +1,37 @@
+== Foreign-stock rails for Thai residents (researched 2026-12-13) ==
+
+Context: VI Value Investor project exploring a US-equity leg. Card: <code>vi-us-expansion</code> (OPS-2275).
+
+=== 1. Paotang (เป๋าตัง) = Krungthai Bank app — the product Tony meant ===
+
+* Investment arm: '''NEXT INVEST / "เป๋าลงทุน" (Pao Invest)''' + WealthFolio aggregator (live since 2025-06-18).
+* Coverage: Thai + foreign stocks, mutual funds, gov bonds, corp bonds, gold — one account. Min ~100 THB, ~2-min onboarding.
+* '''W-8BEN fee waived''' for US stocks (normally 2,000 THB / 3 yrs).
+* In-wallet extras: Gold Wallet, USD Digital Bond, municipal bonds ( Bonds ตร.ว.header), stock warrants — 24h.
+* Global Savings = foreign-currency savings account (USD etc.) with Krungthai.
+* '''Krungthai DR80''': 49 foreign underlyings as SET-listed Depositary Receipts traded in THB, no foreign account needed. Krungthai holds >50% of Thai DR market cap (Oct 2025).
+
+=== 2. Thanachart alternative rail: TNS Global / Think+ Global ===
+
+* App "Thanachart Think+ Global" (dev listed as TTB Wealth Securities) + web SPA <code>global-investment.thanachartsec.com</code>.
+* Markets: US, China, HK, Vietnam; marketed as 9–10 countries (Jun-2026 Wayback says 9, Dec-2025 promo says 10). Stocks, ETFs, US fractional shares.
+* No minimum, ~24h trading, free transfer fees in/out, US tax-filing service ~1,000 THB.
+* Commission/FX tables are client-rendered from an API gateway — needs live site or in-app read (site was unreachable 2026-12-13).
+* Account path: existing TNS acct → activate global-investment; docs = ID + house reg + bank book + 3-mo statements + W-8BEN; ~3 business days.
+
+=== 3. SETTRADE Open API (big find — official, not scraping) ===
+
+* <code>settrade-v2</code> on PyPI (v2.3.0 released 2026-12-03). Official SDK from developer.settrade.com; Python/Amibroker/Excel; prod+uat envs, sandbox for order testing.
+* Investor client gives account info, portfolio, orders, market quotes, candlesticks — could replace email-parsing on card <code>settrade-email-ingestion-extract-tns-tra-d10bbc</code>.
+* Refs: github.com/settrade/stt-open-api-sdk-example, github.com/OteEnded/ThaiCompany_DataScraping_Experiment (real usage), Boom Field Lab guide (lab.boomleverage.com).
+* <code>lumduan/settfex</code> — Python lib over the same set.or.th /api/set/* endpoints our collectors use; good reference.
+
+=== 4. Open questions ===
+
+* Which broker executes NEXT INVEST foreign trades (likely Krungthai Securities)? Direct US equity vs fund-wrapped?
+* Fee schedule for NEXT INVEST foreign trades (commission, FX spread, custody).
+* Data export: does either rail give CSV/email trade confirms for ingestion (like settrade-email pipeline)?
+
+=== 5. Why it matters for VI project ===
+
+US equities have far cheaper data (alphavantage MCP already wired + free fundamentals APIs) than SET scraping. If the SET VI screen proves out, a US leg via Paotang/NEXT INVEST or TNS Global is mostly data plumbing + a broker decision.

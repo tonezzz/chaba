@@ -1,0 +1,111 @@
+id: llm-key-residuals-macbook-dead-itsa
+title: llm-key residual — tony-macbook dead key …ItTsXA (ada-keys.env + tony-gem-yomi-free-TsXA.env)
+column: done
+updated: 2026-12-19 06:03
+brief: 'Found by verify-llm-keys during SEC-1706 closeout (2026-12-18): two macbook slots hold a dead Gemini/OR
+  key fp …ItTsXA returning 401 invalid.'
+priority: medium
+tags:
+- secrets
+- security
+- llm-keys
+spec: 'verify-llm-keys --limit tony-omen:tony-dell:tony-macbook (2026-12-18) reported: ada-keys.env:content fp=…ItTsXA
+  models=401(invalid) gen=401(invalid); tony-gem-yomi-free-TsXA.env:content fp=…ItTsXA same. Same dead-key class
+  as SEC-1696 (PRs #291/#292/#376). DONE WHEN: determine whether …ItTsXA is a Google AIStudio key or OR key (check
+  vault slot contents on tony-dell controller); if dead and consumers=[] remove slot from tony-macbook/vars.yml
+  + vault.yml + live files on tony-macbook + any ssot.secrets.yml catalog entries (pattern: PR #376); if a consumer
+  needs it, rotate to a live key instead. verify-llm-keys --limit tony-macbook clean afterwards.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797600270
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-202817-verify-llm-keys-limit-tony-ome
+  sweep:
+    stale_running: 2026-12-18 20:36
+  verified: true
+ref: SEC-1706
+comms:
+- at: 2026-12-18 20:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 20:24
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 20:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.57 > 0.7)'
+- at: 2026-12-18 20:24
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:25
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:25
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:25
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 20:28
+  from: chaba
+  text: started devin-task-25691218-202817-verify-llm-keys-limit-tony-ome on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 20:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): litellm.env on idc02 is live-only (not a secrets slot); idc03''s IS vault-declare;
+    [conformance-devin-desktop-capability] DONE (option a): devin_desktop capability; converge-check runs on tony-dell
+    from ~/CascadeProjects/chaba — non-controller h; [secrets-subdir-env-vault-gap] DONE (attempt 2) — committed
+    a80dcd47e00 on dispa; "Dormant" labels in ssot.model-routing.yml drifted: idc02 open-jev had live prod; A card''s
+    "likely also affects X" hypothesis needs a live chec'
+- at: 2026-12-18 20:34
+  from: devin
+  text: 'DONE. …ItTsXA = Google AIStudio key (AQ. prefix, vault-verified on tony-dell) — dead 401, consumers=[].
+    Removed both named slots (ada-keys.env, tony-gem-yomi-free-TsXA.env) plus two sibling dead consumer-free slots
+    the clean-run gate exposed: cline-or-key.txt (OR …7a70) and or-chaba-daily.env (OR …f031). vars.yml + vault.yml
+    + ssot.secrets.yml + live files on tony-macbook all cleaned; commit 172a0120d0f. verify-llm-keys --limit tony-macbook
+    now fully clean (7 LiteLLM 200, 9 Google 200/429, 0 OR/'
+- at: 2026-12-18 20:36
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-202817-verify-llm-keys-limit-tony-ome no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 20:36
+  from: chaba
+  text: 'merge-sweep: merged 9108ec02 (dispatch/25691218-202817-verify-llm-keys-limit-tony-ome from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-202817-verify-llm-keys-limit-tony-ome.md)
+    — auto-closed'
+- at: 2026-12-18 20:36
+  from: local
+  text: 'pub milestone: card verified: llm-key-residuals-macbook-dead-itsa on idc03 — merged 9108ec02 (dispatch/25691218-202817-verify-llm-keys-limit-tony-ome
+    from tony-dell) -> origin/master — verified — a — merged 9108ec02 (dispatch/25691218-202817-verify-llm-keys-limit-tony-ome
+    from tony-dell) -> origin/master — verified — auto-closed [evt-acdafffc71ffd269]'
+- at: 2026-12-18 20:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-202817-verify-llm-keys-limit-tony-ome,
+    branch dispatch/25691218-202817-verify-llm-keys-limit-tony-ome on tony-dell'
+- at: 2026-12-18 20:39
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 20:39
+  from: chaba
+  text: pushed dispatch/25691218-202817-verify-llm-keys-limit-tony-ome to origin
+- at: 2026-12-18 20:39
+  from: chaba
+  text: dispatch/25691218-202817-verify-llm-keys-limit-tony-ome already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (9f8cc82) [2026-12-18T13:22]
+    — maps to SEC-1706'
+claim:
+  since: 2026-12-18 20:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 20:36
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-202817-verify-llm-keys-limit-tony-ome.md

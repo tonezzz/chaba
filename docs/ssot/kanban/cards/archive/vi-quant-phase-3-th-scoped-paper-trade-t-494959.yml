@@ -1,0 +1,126 @@
+id: vi-quant-phase-3-th-scoped-paper-trade-t-494959
+title: 'vi-quant phase 3: TH-scoped paper-trade tracker'
+column: done
+updated: 2026-12-21 04:21
+spec: 'GO verdict from OPS-2268 backtest (docs/reports/vi-backtest-2026-12-13.md): TH top-quintile beats equal-weight
+  liquid-SET universe ~+7pp/yr gross at 12m (per-date Spearman +0.166, positive 13/14 dates) — but decayed to +0.06
+  in 2025, edge carried by valuation/balance-sheet/dividends NOT the quality pillars, US sleeve has no edge.
+
+
+  BUILD: a paper-trading tracker that operationalizes the validated ranking.
+
+
+  SCOPE (from verdict report — follow exactly):
+
+  - Universe: TH names ONLY (the 80 liquid SET names from vi-score.py''s siamchart-turnover universe). NO US names.
+
+  - Selection: re-run scripts/vi-score.py live each refresh; take names passing score>=60 AND price <= 0.77*IV (the
+  Phase-0 gate), rank by score; if fewer than ~5 pass, widen to top quintile of TH score distribution. Document
+  which rule fired each refresh.
+
+  - Portfolio: equal-weight (or score-weighted — pick one, document) across gated names, paper positions only, quarterly
+  rebalance aligned to score dates.
+
+  - Benchmark: equal-weight mean of the TH scored universe (same names, same dates) — NOT an index.
+
+  - Costs: model ~0.15% TH round-trip per rebalance.
+
+  - Output: paper ledger (positions, entries, mark-to-market vs benchmark) persisted in-repo (e.g. docs/reports/vi-paper-*.json/md
+  or data dir — follow repo conventions for generated state); a refresh script scripts/vi-paper.py (stdlib, reusing
+  vi-score.py + vi-backtest.py fetchers); card comms or report update each refresh.
+
+
+  KILL CRITERIA (write into the tracker output): two consecutive quarters where paper portfolio trails the equal-weight
+  TH universe, OR live score-vs-forward Spearman <=0 for 2+ refreshes (2025 decay continuing = edge gone -> recommend
+  retirement).
+
+
+  EXPLICIT EXCLUSIONS: US names; the VI+/VI- /200d-SMA/ADX Layer-2 entry trigger as an entry filter (backtest: inconclusive-negative,
+  underperformed buy-and-hold on all 6 gated names).
+
+
+  KNOWN CAVEATS to carry in every report: survivorship-biased universe, overlapping forward windows, ~5y fundamentals
+  depth, score semantics = rank-based (Phase-0 absolute gate is for selection only).
+
+
+  DELIVERABLE: scripts/vi-paper.py + initial ledger + first refresh report; comms on this card with first portfolio
+  snapshot. NO real money, no broker integration — paper only.'
+ref: OPS-2286
+comms:
+- at: 2026-12-13 12:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 12:56
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-13 12:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 12:57
+  from: con01
+  text: claimed
+- at: 2026-12-13 12:57
+  from: chaba
+  text: started devin-task-20261213-125731-go-verdict-from-ops-2268-backt on con01 (dispatch)
+- at: 2026-12-13 12:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): `lane_gate.py review` is safe to run every attempt: it writes the dated report
+    p; [vi-quant-phase-2-walk-forward-backtest-o-d89943] GATE-LEAK FINDING from RCL.BK ; Live mcp_config.json conventions
+    differ from generate-mcp-config.py defaults: bl; The correct output of a duplicate dispatch is itself a demonstration
+    of the stan; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; queue-runner''s
+    requires gate reads <pack>/preflight.json verd'
+- at: 2026-12-13 13:00
+  from: devin
+  text: 'dispatch started on con01 worktree. Read verdict report + vi-score.py/vi-backtest.py. Building scripts/vi-paper.py
+    (TH-only paper tracker: Phase-0 gate selection, quintile fallback, equal-weight, 0.15% RT cost, EW-universe
+    benchmark, kill criteria). First refresh will fetch ~80 TH names live (no caches in this worktree) — expect
+    several minutes.'
+- at: 2026-12-13 13:06
+  from: devin
+  text: 'Phase-3 paper tracker SHIPPED (commit 6fae4a77aef on dispatch branch). scripts/vi-paper.py: TH-only (siamchart
+    top-80), Phase-0 gate score>=60 & P<=0.77*IV with top-quintile fallback, equal-weight paper lots, EW-scored-universe
+    benchmark (79 names, gross), 0.15% TH RT cost, kill criteria persisted in docs/reports/vi-paper-ledger.json.
+    FIRST REFRESH 2026-12-13: rule=gate fired — same 6 names as Phase-0: RCL(74) TOP(69) AEONTS(65) SIRI(62) BBL(61)
+    SPALI(60), ~166.7k THB each of 1M NAV. NAV 998,500'
+- at: 2026-12-13 13:07
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-125731-go-verdict-from-ops-2268-backt no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 13:08
+  from: chaba
+  text: 'merge-sweep: merged c663923c (dispatch/20261213-125731-go-verdict-from-ops-2268-backt from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-125731-go-verdict-from-ops-2268-backt.md)
+    — auto-closed'
+- at: 2026-12-13 13:08
+  from: local
+  text: 'pub milestone: card verified: vi-quant-phase-3-th-scoped-paper-trade-t-494959 on idc03 — merged c663923c
+    (dispatch/20261213-125731-go-verdict-from-ops-2268-backt from con01) -> origin/master — verified — auto- — merged
+    c663923c (dispatch/20261213-125731-go-verdict-from-ops-2268-backt from con01) -> origin/master — verified —
+    auto-closed [evt-58fed967ae8900ec]'
+- at: 2026-12-13 13:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-125731-go-verdict-from-ops-2268-backt,
+    branch dispatch/20261213-125731-go-verdict-from-ops-2268-backt on con01'
+- at: 2026-12-13 13:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 13:07
+  verified: true
+claim:
+  since: 2026-12-13 12:57
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-125731-go-verdict-from-ops-2268-backt.md

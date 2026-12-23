@@ -19,24 +19,47 @@ requires:
   - "unit:kkmac-admission-shim.service — Ada Nest gate on :11447 fronting the kk-mac legs (user unit, not a quadlet)"
   - "net: outbound https to generativelanguage.googleapis.com + openrouter.ai"
 state:
-  - "~/.config/litellm/config.yaml — router config (canonical copy in this dir)"
-  - "~/.config/systemd/user/kkmac-admission-shim.service — canonical copy in this dir"
-  - "podman volume litellm-pgdata — virtual keys + spend ledger"
+  - "~/.config/litellm/config.yaml — STALE rollback snapshot (canonical route truth is stacks/idc02/litellm/config.yaml)"
+  - "podman volume litellm-pgdata — virtual keys + spend ledger (pre-migration copy; live DB is on idc02)"
+  - "user units: litellm-ledger.service/.timer — rollback artifacts only (job moved to idc02, ssot.jobs.yml)"
 restore: >-
-  run ./deploy.sh (installs quadlets, config, generates secrets env on
-  first run); re-mint virtual keys if pgdata lost.
-related_cards: [llm-gateway-litellm, ada-gemini-free-tier-quota, or-key-expiry-2026-10-17]
-status: deployed
+  FROZEN — rollback use only. Run ansible/playbooks/deploy-litellm-gateway.yml
+  with -e litellm_frozen_ack=true after deciding the config (sync from
+  stacks/idc02/litellm/config.yaml + re-localize upstreams, or accept this
+  stale snapshot knowingly); then disable litellm-fwd.socket on idc03 and
+  enable+start litellm/litellm-db. deploy.sh still works but scp's this
+  same stale config — prefer the ack-gated playbook.
+related_cards: [llm-gateway-litellm, ada-gemini-free-tier-quota, or-key-expiry-2026-10-17, idc03-memory-oversubscription-litellm-flap]
+status: rollback
+status_note: >-
+  FROZEN-ROLLBACK-DO-NOT-CONVERGE since 2026-12-22 (card
+  litellm-idc03-stack-frozen-rollback-marker). DORMANT since 2026-12-06
+  (MEM-1879): gateway relocated to idc02 — canonical stack is
+  stacks/idc02/litellm/ and its config.yaml is the route truth. This
+  config.yaml is a STALE pre-migration snapshot (pre-OPS-1930 upstreams,
+  pre-OpenRouter-consult/free-key/cache changes) — do NOT deploy or edit
+  it as if live. All gateway units disabled here; only
+  litellm-fwd.socket remains active as the consumer-edge forwarder
+  (100.102.134.91:4000 -> idc02). ansible/playbooks/
+  deploy-litellm-gateway.yml is ack-gated (litellm_frozen_ack) and exists
+  ONLY for a deliberate rollback. Unit ownership post-freeze:
+  litellm-ledger/-restart/-budget-watch MOVED to idc02 (ssot.jobs.yml
+  host: idc02 rendered units; idc03 copies retired by
+  litellm-idc02-migration.yml); kkmac-admission-shim.service stays ACTIVE
+  on idc03 (kk-mac leg gate — idc02 reaches it via upstream-fwd-11447)
+  and kkmac-ollama-tunnel.service stays as the disabled fallback — both
+  are idc03-local kk-mac infra, canonical unit files now in
+  ansible/files/idc03/user-units/, converged by
+  litellm-idc02-migration.yml.
 deployed: 2026-10-11
 endpoints:
   openai: http://100.102.134.91:4000/v1
   gemini_native: http://100.102.134.91:4000/v1beta   # routed — aliases + fallbacks
   gemini_passthrough: http://100.102.134.91:4000/gemini
   admin_ui: http://100.102.134.91:4000/ui
-ledger:
+ledger: >-
   daily-ledger.py --publish writes ada-cms-pages/llm-gateway-spend-ledger.
-  litellm-ledger.timer enabled 2026-11-25 (card litellm-ledger-timer-enable)
-  — daily 07:10 +07; units live in ~/.config/systemd/user (deploy.sh installs
-  them there — plain user units do NOT belong in the containers/systemd
-  quadlet dir, where they sat inert from 2026-11-04). ExecStart points at
-  ~/CascadeProjects/chaba.
+  MOVED to idc02 2026-12-06 (MEM-1879): litellm-ledger/-restart/
+  budget-watch are ssot.jobs.yml jobs with host idc02 (rendered units
+  in systemd/generated/idc02/). The litellm-ledger.service/.timer files
+  kept in this dir are rollback artifacts only — disabled on idc03.

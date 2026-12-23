@@ -3,5 +3,6 @@ Description=Device telemetry beacon (lost-device locate) (job:device-telemetry, 
 
 [Service]
 Type=oneshot
-TimeoutStartSec=30
+TimeoutStartSec=120
 ExecStart=/usr/bin/python3 %h/.local/share/device-telemetry/agent.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job device-telemetry --host tony_omen --unit %n

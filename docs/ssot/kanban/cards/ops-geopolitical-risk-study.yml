@@ -1,0 +1,549 @@
+id: ops-geopolitical-risk-study
+title: Geopolitical risk factor study — event taxonomy, country-exposure matrix, hypothesis battery
+column: done
+updated: 2026-12-19 16:07
+priority: high
+tags:
+- research
+- geopolitics
+- risk
+- vi-quant
+spec: 'Tony ask 2026-12-15: wars/conflict/accidents/sanctions/tax-walls/tensions — how to find country-business
+  relations, define theory, and test thoroughly. Same catalog->event-study machinery as OPS-2490 (tech-shock, done)
+  but a full risk-factor framework.
+
+
+  PART 1 — EVENT TAXONOMY (the catalog schema):
+
+  - hot_conflict (war, military strike, blockade)
+
+  - sanctions/export_controls (OFAC SDN additions, entity lists, export bans)
+
+  - trade_tax_wall (tariffs, import duties, VAT/excise changes, local-content rules)
+
+  - political_tension (diplomatic incidents, elections, coups-adjacent, regulatory whiplash)
+
+  - accident_disaster (industrial accident, fire, spill, outage, mine/plant closure)
+
+  - sovereign_stress (capital controls, debt distress, currency crisis)
+
+  - Each event: date, type, severity 1-3, geography, affected sectors/countries, source_url, catalog_id.
+
+
+  PART 2 — COUNTRY/BUSINESS RELATION MAPPING (the exposure matrix, company x country/sector):
+
+  - revenue_geography: segment reporting % by region (SET annual reports, US 10-K geographic segments)
+
+  - trade_exposure: export destinations + import sources (UN Comtrade, Thai customs); import-dependent vs export-dependent
+  flag
+
+  - sanction_sensitivity: entity-list exposure (OFAC/EU/UN), dual-use goods, banking corridors
+
+  - asset_location: factories/mines/HQ geography
+
+  - ownership_political: REUSE group registry OPS-2525 (state/military/foreign_controller tags already being harvested)
+
+  - fx_commodity: USD/THB, oil, gold sensitivity
+
+  - Deliverable: exposure matrix YAML/JSON + per-company exposure scores; pilot hand-map 5 names (PTT, AOT, CPALL,
+  DELTA, one US name) to validate the schema before scaling.
+
+
+  PART 3 — THEORY/HYPOTHESES (each pre-registered before testing):
+
+  - H1 mapping validity: direct-exposure names show CAR on event day, non-exposed don''t
+
+  - H2 sanctions: targeted-country firms underperform global peers post-listing
+
+  - H3 trade war: import-dependent sectors (TH auto parts, electronics assembly) hurt by tariff events
+
+  - H4 conflict proximity: defense names up, tourism/leisure down on Middle-East/East-Asia events
+
+  - H5 accident: company-specific drop but sector peers positive (capacity reallocation — same shape as tech-shock
+  peer finding)
+
+  - H6 Thailand transmission: SET beta/foreign-flow sensitivity to global political events (weaker expected — test
+  honestly)
+
+  - H7 regulatory shocks: sector re-rating with lag, not day-0
+
+
+  PART 4 — SYSTEM:
+
+  - Event catalog: GDELT (free, global, geo/theme/tone metadata) as primary source + ACLED for conflict + OFAC SDN
+  diffs for sanctions; JSONL append-mostly like tech-shock catalog; quarterly source reviews
+
+  - Event-study engine: reuse existing CAR machinery (abnormal returns, pre-window [-10d,0] for anticipation, mechanical-baseline
+  correction, random-pair controls)
+
+  - Phases: (1) taxonomy+exposure pilot, (2) catalog build 2015-2026 target 100+ events, (3) hypothesis battery,
+  (4) wiki lesson + benchmark (catalog size vs % events with detectable impact)
+
+
+  HONEST CAVEATS to bake in: wars are telegraphed (anticipation window mandatory), events overlap/confound, small-n
+  per type, Thailand transmission likely weak (tech-shock precedent). Report negative results as findings.
+
+
+  Refs: experiments/tech-shock-events/ (OPS-2490 catalog+report pattern), docs/reports/tech-shock-events-2026-12-14.md,
+  OPS-2525 group registry, ssot for GDELT/ACLED access notes.'
+ref: OPS-2558
+comms:
+- at: 2026-12-15 15:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 15:30
+  from: devin
+  text: 'SCOPE ADDITION per Tony 2026-12-15 — catalog completeness for cross-testing:
+
+
+    - Coverage audit metric: % of GDELT/ACLED/sanctions-list events that pass the rubric into the catalog (recall
+    tracking per quarter — a catalog that misses events can''t cross-test them)
+
+    - Cross-test matrix: every event {type x geography x severity} x every hypothesis x every exposure class — the
+    deliverable isn''t just per-hypothesis results, it''s the full matrix so NO combination goes untested
+
+    - Every cataloged event mu'
+- at: 2026-12-15 17:50
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 17:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.63 > 0.7)'
+- at: 2026-12-15 17:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 17:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-15 17:51
+  from: chaba
+  text: 'tony-dell defers: lane paid_frontier resolves to the opencode executor but action.lane_envelope is not
+    staged — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not
+    attempt-burned)'
+- at: 2026-12-15 17:51
+  from: tony
+  text: put on hold
+- at: 2026-12-15 17:51
+  from: chaba
+  text: staged lane_envelope (profile=paid-frontier-report model=litellm/or-claude-fable-5.1 stage=S3 host=idc02
+    executor=opencode)
+- at: 2026-12-15 17:51
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 17:51
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.66 > 1.5)'
+- at: 2026-12-15 17:55
+  from: devin
+  text: PINNED as first paid_frontier run (OPS-2555 acceptance). action.lane=paid_frontier + action.paid_approved=true;
+    queue staged lane_envelope profile=paid-frontier-report model=litellm/or-claude-fable-5.1 stage=S3 host=idc02
+    executor=opencode. idc02 runner evaluated and deferred on host-load gate (1.66 > 1.5) — will claim when load
+    settles. Spend bounded by PAID_FRONTIER_DAILY_CAP_USD=$10/day.
+- at: 2026-12-15 18:02
+  from: idc02
+  text: claimed
+- at: 2026-12-15 18:02
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797332541 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-15 18:03
+  from: chaba
+  text: 'merge-sweep: devin-task-ops-geopolitical-risk-study-1797332541 no longer active on idc02 but card still
+    says running — sweeping its branch'
+- at: 2026-12-15 18:03
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 18:03
+  from: chaba
+  text: 'profile admission refused — reasons: profile_lint:profile_artifact_dir_outside_roots:experiments/'
+- at: 2026-12-15 18:03
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 18:33'
+- at: 2026-12-15 20:03
+  from: idc02
+  text: claimed
+- at: 2026-12-15 20:03
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797339826 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-15 20:04
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 y staged read-only
+    profile. | devin-task-ops-ge — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 21:04'
+- at: 2026-12-15 20:27
+  from: tony
+  text: retry requested
+- at: 2026-12-15 20:28
+  from: idc02
+  text: claimed
+- at: 2026-12-15 20:29
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797341326 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-15 20:29
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 y staged read-only
+    profile. | devin-task-ops-ge — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 20:59'
+- at: 2026-12-15 20:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:52
+  from: devin
+  text: 'S1 canary armed: lane_envelope author-staged stage=S1 (lane current_stage=S1 post-OPS-2102 demotion). runner-agent
+    now admits profile-declared stages — merge fc686f8475e deployed to idc02 bin+checkout. paid_approved + daily
+    cap unchanged; queue-time staging still writes S3 for future unattended paid cards. Tony supervising — human_minutes
+    attestable post-run counts toward S1->S2 promote gate.'
+- at: 2026-12-15 21:00
+  from: idc02
+  text: claimed
+- at: 2026-12-15 21:00
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797343219 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-15 21:06
+  from: idc02
+  text: 'finished (ok): exit=0 k-ops-geopolitical-risk-study-1797343219.service - runner ops-geopolitical-risk-study
+    staged read-only profile. |'
+- at: 2026-12-15 21:06
+  from: chaba
+  text: 'staged profile closeout held: paid_frontier daily cap reached: $11.60 >= $10.00 (PAID_FRONTIER_DAILY_CAP_USD)'
+- at: 2026-12-15 21:14
+  from: devin
+  text: 'S1 canary COMPLETE + VERIFIED. Run devin-task-ops-geopolitical-risk-study-1797343219: exit=0, held-out
+    verifier recheck PASS, artifact sha256=ade6c03e, provider_cost_usd=11.60 (first real paid_frontier spend). Closeout
+    was initially held by a bug — the daily-cap re-check counted this run own spend against the cap; fixed in 955b806ca2a
+    (closeout=True skips cap, start/claim gates unchanged) and closeout re-driven manually on idc02: VERIFIED True.
+    Artifact: evals/opencode-lane/out/ops-geopolitical-'
+- at: 2026-12-15 21:21
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-16 00:22
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-16 00:23
+  from: idc02
+  text: claimed
+- at: 2026-12-16 00:23
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797355385 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-16 00:25
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797355385.s
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-16 00:25
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-16 00:55'
+- at: 2026-12-16 00:55
+  from: idc02
+  text: claimed
+- at: 2026-12-16 00:55
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797357327 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-16 00:56
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797357327.s
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-16 00:56
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-16 01:56'
+- at: 2026-12-16 03:56
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-16 03:56
+  from: chaba
+  text: 'idc02 defers: disk headroom 150MB < 2048MB floor'
+- at: 2026-12-16 03:57
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.33 > 1.5)'
+- at: 2026-12-16 04:08
+  from: idc02
+  text: claimed
+- at: 2026-12-16 04:08
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797368887 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-16 04:09
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797368887.s
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-16 04:09
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-16 04:09
+  from: chaba
+  text: 'idc02 defers: disk headroom 517MB < 2048MB floor'
+- at: 2026-12-16 04:31
+  from: chaba
+  text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-16 06:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-16 07:09
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-16 07:09
+  from: idc02
+  text: claimed
+- at: 2026-12-16 07:09
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797379781 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-16 07:10
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797379781.s
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-16 07:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-16 07:40'
+- at: 2026-12-16 08:50
+  from: tony
+  text: retry requested
+- at: 2026-12-16 08:51
+  from: idc02
+  text: claimed
+- at: 2026-12-16 08:51
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797385867 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-16 08:52
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797385867.s
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-16 08:52
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-16 09:22'
+- at: 2026-12-16 08:55
+  from: devin
+  text: put on hold
+- at: 2026-12-18 17:32
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 23:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-19 10:09
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:09
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797649762 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-19 10:10
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: supervised_required:stage admits supervised runs
+    only (unattended:false) | exit=2 y — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-19 10:10
+  from: chaba
+  text: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)'
+- at: 2026-12-19 10:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 10:40'
+- at: 2026-12-19 10:16
+  from: tony
+  text: retry requested
+- at: 2026-12-19 10:17
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:17
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797650241 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-19 10:17
+  from: tony
+  text: retry requested
+- at: 2026-12-19 10:21
+  from: chaba
+  text: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)'
+- at: 2026-12-19 10:21
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 10:51'
+- at: 2026-12-19 10:33
+  from: tony
+  text: retry requested
+- at: 2026-12-19 10:59
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:59
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797652748 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-19 10:59
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5 | exit=2  — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:59
+  from: chaba
+  text: 'profile admission refused — reasons: weak_verifier:stage requires independent_devin; quota_exceeded:S2
+    did 5/5'
+- at: 2026-12-19 10:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 11:29'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall: envelope ops-geopolitical-risk-study unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall: lane=paid_frontier has no auto fallback — parked for triage (/action do=retry re-arms; /card-set
+    re-routes)'
+- at: 2026-12-19 11:49
+  from: local
+  text: 'pub alert: card stalled: ops-geopolitical-risk-study on idc03 — lane stall parked — lane=paid_frontier
+    has no auto fallback — lane stall parked — lane=paid_frontier has no auto fallback [evt-a7adecc9f4738bbc]'
+- at: 2026-12-19 12:07
+  from: devin
+  text: Taking Phase 1 (taxonomy schema + exposure-matrix pilot + pre-registered hypothesis battery) in-session
+    on tony-dell — the paid_frontier lane is parked after profile-admission refusal (weak_verifier requires independent_devin).
+    Phases 2-4 (catalog build, event-study run, benchmark) remain dispatch-sized follow-ons; will card/split when
+    Phase 1 lands.
+- at: 2026-12-19 12:11
+  from: devin
+  text: 'PHASE 1 COMPLETE — merged PR #382 (ccbfd64). Deliverables in experiments/geopolitical-risk-events/: RUBRIC-GEO.md
+    (6-type taxonomy, event schema, inclusion rules, GDELT/ACLED/OFAC source hierarchy), exposure-pilot.yaml (schema
+    + PTT/AOT/CPALL/DELTA/TSLA hand-map, all fields conf=pilot-estimate pending verification), HYPOTHESES.md (H1-H7
+    pre-registered with kill criteria + DSR deflation). Report: docs/reports/2026-12-19-geopolitical-risk-phase1.md.
+    Phase 2 carded+queued: geopolitical-risk-phase2-'
+- at: 2026-12-19 12:42
+  from: idc02
+  text: claimed
+- at: 2026-12-19 12:43
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797658977 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-19 12:43
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797658977.s
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-19 13:43'
+- at: 2026-12-19 13:33
+  from: tony
+  text: retry requested
+- at: 2026-12-19 13:34
+  from: idc02
+  text: claimed
+- at: 2026-12-19 13:34
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797662070 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-19 13:35
+  from: idc02
+  text: 'finished (failed): exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ops-geopolitical-risk-study-1797662070.s
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 13:35
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 14:05'
+- at: 2026-12-19 13:43
+  from: tony
+  text: retry requested
+- at: 2026-12-19 13:50
+  from: devin
+  text: 'Phase chain now carded separately: Phase 1 done in-session (PR #382), Phase 2 done via dispatch (060cbda6),
+    Phase 3 = geopolitical-risk-phase3-event-study (OPS-2667, queued) — the H1-H7 battery run with frozen hypotheses.
+    This parent card''s paid_frontier action stays parked (profile-admission refused); recommend treating it as
+    the program umbrella — close it when Phase 3 report lands, or repurpose for Phase 4 (wiki lesson + benchmark).'
+- at: 2026-12-19 14:14
+  from: chaba
+  text: 'lane stall: envelope ops-geopolitical-risk-study unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 14:14
+  from: chaba
+  text: 'lane stall: lane=paid_frontier has no auto fallback — parked for triage (/action do=retry re-arms; /card-set
+    re-routes)'
+- at: 2026-12-19 15:45
+  from: idc02
+  text: claimed
+- at: 2026-12-19 15:45
+  from: chaba
+  text: started devin-task-ops-geopolitical-risk-study-1797669912 on idc02 (dispatch executor=opencode profile=paid-frontier-report)
+- at: 2026-12-19 15:46
+  from: idc02
+  text: 'finished (failed): exit=2 y staged read-only profile. | devin-task-ops-geopolitical-risk-study-1797669912.service:
+    Main process exited, cod — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 15:46
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 16:16'
+- at: 2026-12-19 16:07
+  from: devin
+  text: 'PHASE 4 DONE — program complete. Wiki lesson filed: Education:Geopolitical-Events-Stock-Impact (id lesson-af8d3092d8c3).
+    Full chain: Phase 1 taxonomy+pilot+hypotheses (PR #382, in-session), Phase 2 catalog+matrix+prices (060cbda6),
+    Phase 3 battery (b8b97e00 — 34.4k CAR obs, 0/42 cells survive Bonferroni; H6 SET-weak-transmission SUPPORTED
+    p~1e-7; H2 refuted-as-split-artifact; verdicts in docs/reports/geopolitical-risk-event-study-2026-12-19.md).
+    Reusable assets: experiments/geopolitical-risk-eve'
+- at: 2026-12-19 16:07
+  from: devin
+  text: moved backlog -> done
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  paid_approved: true
+  executor: opencode
+  agent_profile: paid-frontier-report
+  task_class: report
+  artifact: evals/opencode-lane/out/ops-geopolitical-risk-study.json
+  target_host: idc02
+  lane_envelope:
+    id: ops-geopolitical-risk-study
+    card: ops-geopolitical-risk-study
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: paid-frontier-report
+    model: litellm/or-claude-fable-5.1
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/ops-geopolitical-risk-study.json
+      schema: 'evals/opencode-lane/profiles/paid-frontier-report/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/paid-frontier-report/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-15 18:03
+    zero_commit: 2026-12-15 21:21
+  last_failure: 'exit=2 y staged read-only profile. | devin-task-ops-geopolitical-risk-study-1797669912.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ops-geopolitical-risk-study-1797669912.service:
+    Failed with result ''exit-code''.'
+  queued_at: 1797669971
+  lane_stall:
+    qts: 1797662596
+    parked: true
+    at: 1797664489
+  result: 'exit=2 y staged read-only profile. | devin-task-ops-geopolitical-risk-study-1797669912.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ops-geopolitical-risk-study-1797669912.service:
+    Failed with result ''exit-code''.'
+claim:
+  since: 2026-12-19 15:45
+review_kind: verify

@@ -24,12 +24,12 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | Path | Body | Writes |
 |---|---|---|
 | `/card` | `{id?, title, column?, spec?, report?, action?, queue?, ...}` | new card YAML + commit |
-| **`/card-set`** | `{id, set:{lane?, executor?, tags?}, from, reason}` | routing-field edit on an existing card (see note) |
+| **`/card-set`** | `{id, set:{lane?, executor?, model?, tags?, paid_approved?, spec_verified?, priority?, auto_done_when?, autonomy?, ref?}, from, reason}` | routing-field edit on an existing card; `spec_verified`/`priority`/`auto_done_when`/`autonomy`/`ref` are card-level fields admitted on any card (see note) |
 | `/comment` | `{id, from, text}` | card comms append |
 | **`/attach`** | `{id, filename, payload|b64|data, from?}` (alias `/upload`) | file/photo evidence → `docs/ssot/kanban/attachments/<id>/<file>` + comms link |
 | `/request` | `{id, ask, options?, suggested?, to?}` | card `requests[]` |
 | `/respond` | `{id, request_id?, answer|option}` | answer a request/ask — idempotent: re-posting the same answer returns `already answered` (200), a different one needs `reopen:true` |
-| `/action` | `{id, do: queue|close|hold|retry|claim|move|finish}` | card state |
+| `/action` | `{id, do: queue|close|hold|retry|claim|move|finish|session}` | card state |
 | `/pipeline` | `{id, opt_in?|pipeline?|stage+status}` | CI status block |
 | `/patch-relay` | `{id, head, branch?, bundle}` | git bundle spool |
 | **`/lesson`** | `{topic, content, level?, source?, next_review?, status?, no_th?, from?}` | WP `lesson` CPT upsert by slug `lesson-<md5(topic)>` + auto-Thai section |
@@ -38,17 +38,94 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | **`/inbox`** | `{text, label?, priority?, tags?, missing_info?, subtasks?, session?, owner?, safe_to_parallel?}` | `docs/ssot/focus-inbox/<ts>-<slug>.yml` + commit |
 | **`/publish`** | canonical `PublicationEvent` (below) \| `{op:"sinks"}` \| `{op:"drain"}` | fan-out to sink adapters: `job`/`lesson`/`report`/`news`/`telegram`/`board`/`json` |
 | **`/opencode-command`** | `{op: preview\|validate\|publish\|sync\|verify, name: ada, content?, confirm?, expect_sha?}` | allowlisted OpenCode command file — canonical write + commit queue + atomic idc02 deploy + sha verify (runbook: `docs/kb/opencode-command-publisher.md`) |
-| **`/wiki/page`** | `{title|wiki_title, wikitext|text, summary?}` | guarded raw wiki page write — `Education:`/`Reports:`/`Infrastructure:` titles + configured support templates only |
+| **`/wiki/page`** | `{title|wiki_title, wikitext|text, summary?, markers?}` | guarded raw wiki page write — `Education:`/`Reports:`/`Infrastructure:` titles + configured support templates + pinned UI templates (`Template:Panel`, `Template:PanelChart` + Thai aliases) only; mandatory non-empty readback verify (OPS-2450) |
+| **`/wiki/upload`** | `{filename|title, content_b64|text, description?, summary?, comment?}` | MediaWiki `action=upload` — **File: namespace only**, raster+SVG exts, ≤8 MB; imageinfo readback verify (OPS-2450 analog). Chart pipeline: `scripts/wiki-chart-render.py --upload` (card `wiki-rich-docs-standard-charts-media`) |
 | **`/wiki/extension`** | `{action: list\|install\|enable\|disable, name?, confirm?}` | MediaWiki extension control via wiki-side Springboard — allowlisted names only, `confirm:true` on mutations, Special:Version + receipt per change |
+| **`/wp`** | `{op, post_type?, ...}` — `get`/`list`/`tags` reads, `create`/`upsert`/`update`/`upload_media` writes | wp-boards REST content door (card `nesttools-door-wp-cms-writes`) — posts/pages/place/trip/render_job/expense/contact/reminder/asset; agents never hold WP creds |
 
 ## Endpoint notes
 
+- **`/wp` — the wp-boards content door** (card
+  `nesttools-door-wp-cms-writes`, SEC-1901): the SEC-1901 audit found
+  ada-voice's WP writers (`wp_post`, `wp_update`, `cpt_post`,
+  `wp_chat_page`, `cms_publish_page`, `cms_edit`, and the read-declared
+  `wp_read`/`cms_read` WP leg) all holding `wp-boards.env` on the
+  backend hosts and calling WP REST directly — the exact credential
+  posture this door exists to eliminate. `POST /wp` is the generalized
+  version of `/lesson`: one op-dispatched endpoint covering every
+  agent-writable post type.
+  - **Ops:** `get {post_type, id|slug, fields?}` · `list
+    {post_type, slug?|search?|status?|tags?|person?|parent?|
+    per_page?|page?|orderby?|order?|fields?}` · `tags
+    {slug|name|search}` (read-only) · `create {post_type, title?,
+    slug?, content?|content_html?, status?, meta?, parent?,
+    featured_media?, tags?|person?}` · `upsert` (same + `slug`
+    required — update-or-create by slug) · `update` (same + `id`
+    required) · `upload_media {filename, content_b64, mime?, alt?}`.
+  - **post_type** is the WP REST base, allowlisted to
+    `posts|pages|place|trip|render_job|expense|contact|reminder|asset`
+    (singular `post`/`page` accepted; `render_job` added
+    2026-12-07 for the ada_render_video ops log — card
+    `cms-wp-client-door-bypass`). Types with dedicated doors —
+    `lesson`, `nest_job`, `report`, `news`, `activity`, `ops_error`,
+    `score`, `repeat_ask`, `xlate`, `bench`, `cam`,
+    `ops-event` — are refused; their writers stay on `/lesson`,
+    `/job`, `/report`, `/publish`.
+  - **Private-first:** `status` defaults to `private` on create and
+    upsert-create; `publish`/`draft`/`pending`/`trash` are explicit
+    opt-ins. On `update`/`upsert`-update an absent `status` leaves the
+    current status alone — a meta-only edit never demotes a published
+    post.
+  - **Content:** `content_html` passes through verbatim (callers that
+    already build HTML); `content` is plain text → `<p>`/`<br>`
+    paragraphs server-side. Cap 200 KB.
+  - **meta** is a string map (keys `^[a-z][a-z0-9_]{0,60}$`, ≤40 keys,
+    ≤4 KB values) — shape-validated here; the chaba-boards plugin's
+    registered-meta table stays the semantic gate (unregistered keys
+    400 with `rest_invalid_meta`, same as today).
+  - **tags/person** resolve name → tag id server-side: ensure-create
+    on writes (`wp.ensure_tag` semantics), read-only lookup on `list`
+    (a missing tag is a 400, never a silent create).
+  - **`upload_media`** takes base64 bytes (≤15 MiB, `BOARD_API_WP_MEDIA_
+    MAX_BYTES`), posts binary to `/wp/v2/media`, and returns
+    `{id, source_url}` for `featured_media` on a follow-up write;
+    `alt` sets `alt_text` best-effort.
+  - **Identity:** same as every remote door — transport identity +
+    self-asserted `from` ∈ {devin, ada, chaba, tony}. The `confirmed`/
+    `owner_only` tiers stay lane-side per the audit's identity
+    contract; the door cannot tell Tony's voice from a secondary
+    speaker's. `op:"upsert"` is naturally idempotent (slug-keyed);
+    `op:"create"` is not — callers that retry must upsert.
+  - **Client:** ada-voice lanes call it through `backend/wp_door.py`
+    (staged drop `integrations/ada-voice`, Drop 25); chaba-side callers
+    like `scripts/ada/trip-calendar.py` POST directly with
+    `BOARD_API`/`WP_DOOR_FROM` envs.
+
 - **`/card-set` — the routing-field door** (card
   `board-api-card-lane-executor-edit`): corrects `action.lane`,
-  `action.executor`, and `tags` on an existing card — no other card
-  fields are admitted (workflow fields — `column`, `requests`, `comms`
-  — are human/producer-owned and move via `/action`, `/request`,
-  `/comment`). `lane` must be in the `/card` whitelist
+  `action.executor`, `action.model`, `paid_approved`, and `tags` on an
+  existing card — no other card fields are admitted (workflow fields —
+  `column`, `requests`, `comms` — are human/producer-owned and move via
+  `/action`, `/request`, `/comment`). `spec_verified`, `priority`,
+  `auto_done_when`, `autonomy` and `ref` are the exceptions: they are
+  card-level fields, so they are admitted
+  on ANY card (including manual/backlog cards with no dispatch action —
+  the ones the spec-freshness lint nags about and the ones humans used
+  to bump by hand-editing served-checkout YAML) and may be set while a
+  dispatch runs; `spec_verified` must be `YYYY-MM-DD`, a real date, not
+  in the future (`''` clears); `priority` must be in `PRIORITIES`
+  `high|medium|low` (`''` clears; case-normalized — card
+  `ops-priority-door-and-dedupe` FIX 1, implementing
+  `board-api-priority-edit-door`). `auto_done_when` is a string or
+  list of ≤10 close-out exprs (≤160 chars each), `autonomy` is
+  `t1|t2|t3`, and `ref` is `CAT-NNNN`/`'next'` — refused when another
+  card (live or archived) already carries it. `priority` is a human workflow
+  field: the door admits it for any actor but every edit is audited in
+  comms (`... by <from>: <reason>`), matching `/action`'s self-asserted
+  actor model — there is no per-lane auth, so the audit line IS the
+  control. Routing fields still require a dispatch action and refuse
+  while running/claimed — a mixed `{spec_verified, lane}` or
+  `{priority, lane}` set on a non-dispatch card fails closed. `lane` must be in the `/card` whitelist
   (`LANE_MODELS ∪ LANE_EXECUTORS`, minus lanes the catalog
   `infrastructure/ssot.devnest-lanes.yml` marks removed/retired) —
   **`devin` is NOT a lane**: `executor=devin` is how you pin devin.
@@ -62,7 +139,24 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   An explicit `lane` set drops `lane_source`, making it author-set —
   it wins over `_apply_classify_at_queue` instead of being
   re-classified on the next queue. CLI:
-  `board-cli.py card-set CARD --reason "why" [--lane L|''] [--executor E|''] [--tags a,b|--tag-add a --tag-remove b]`.
+  `board-cli.py card-set CARD --reason "why" [--lane L|''] [--executor E|''] [--tags a,b|--tag-add a --tag-remove b] [--spec-verified DATE|''] [--priority high|medium|low|clear] [--ref CAT-NNNN|'next']`.
+- **`/card` create — coverage-aware dedupe comms** (card
+  `ops-priority-door-and-dedupe` FIX 2, 2026-12-19): after a card is
+  built, board-api runs an advisory overlap scan and appends
+  `possible duplicate/overlap: <ref>` comms (from `chaba`) — it never
+  blocks creation. Two signals: (1) the card's id/title/spec tokens hit
+  an `event-taxonomy.yml` class that is already `cataloged`/`studied`/
+  `verdict` or has owning cards (the comm names the class, its
+  status/verdict, and up to 3 owning card ids); (2) the card shares
+  ≥2 "rare" tokens (document-frequency ≤15 across all cards, crude
+  de-pluralized, ops-boilerplate stopworded) or an id-prefix with a
+  live card (`column != done`). Born from the OPS-2704 collision —
+  auto-filed event-study cards 17-19 overlapped in-flight scope
+  because nobody checked the taxonomy first. Matching is a cheap
+  line-scan (no yaml.load of the ~1000-card dir; signature-cached),
+  fail-open on any error. Expect ~1-2 advisory refs on a typical
+  create; treat them as "look before you dispatch", not proof of a
+  duplicate.
 - **`action.verify_*` — the held-out verifier contract** (card
   `doc-draft-verifier-semantic-gap`, 2026-11-24): `/card` admits
   `verify_contains`, `verify_sections`, `verify_regex`, and
@@ -103,6 +197,23 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   button. `board-invariants.py` Q1 flags any `status=queued` card that
   can never be claimed — manual executor/lane/type, unknown executor,
   unserved type — after the 24h grace window.
+- **`/card` queue default — agent-filed follow-ups auto-arm** (card
+  `ops-loop-closure-batch` FIX 1 / OPS-2688, 2026-12-20): `queue` absent
+  no longer always means unarmed. A create with `from=devin` (dispatch
+  rails and interactive sessions share the actor), `column` backlog
+  (the default), and a non-empty `spec:` lands
+  `action.status=queued` in the same locked write — the OPS-2688
+  follow-up shape that used to sit invisible until a human queued it
+  (~2h dark on `lab-set-52w-high-paper`). `queue:false` is the explicit
+  opt-out; `from=tony|ada|chaba` filings, spec-less cards, and
+  non-backlog columns keep the old explicit `queue:true` contract.
+  The same guards apply — a manual/human-owned action is refused to
+  `idle`+`awaiting_action`, and an auto-arm the queue-time classifier
+  resolves to `manual` parks identically; the "auto-armed at create"
+  audit comm only lands when the card actually stays queued. Daemons
+  that file triage cards as `from=devin` with a spec
+  (`opencode_session_audit.py`, `ada/session-audit.py`) pass
+  `queue:false` explicitly to keep filing unarmed.
 - **`/action do:queue|retry|close|hold` — verify-or-loud** (card
   `board-api-queue-write-verify-lost-race-f85f2f`, 2026-11-24): the
   response no longer fires on write-and-hope. After the flock releases,
@@ -127,6 +238,20 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   failures. Ops note: a `503` from `/action` means "mutation may or may
   not have landed — retry"; `queue`/`retry` are idempotent so a retry
   converges (`already queued` verifies trivially).
+- **`/action do=session {host, task_id}`** — the claiming runner's
+  launch report (card `board-api-session-delivery-task-id`,
+  2026-12-13): runner-agent posts it right after `start_task` returns
+  so `action.task_id` + `claim.session` carry the session binding.
+  `task_id` is board-owned — `ACTION_KEYS` refuses it at the spawn
+  door — so this is the only post-claim write for it. Refused (400)
+  unless `action.status=running`, the posting `host` canon-matches
+  `action.runner`, and `task_id` matches `[A-Za-z0-9_-]{1,120}`; a
+  second, different tid is refused (`session already attached`), the
+  same tid re-posts idempotently. Without the stamp,
+  `_deliver_to_session` (/respond + tony/ada /comment) falls back to
+  merge-sweep's resolution order — `claim.session` → newest comms
+  `devin-task-<id>` → runner-agent `state.json` on the runner — via
+  the shared `dispatch_repos.session_task_id`.
 - **`/attach`** — card file/photo evidence
   (`board-attachments-photo-image-evidence`, 2026-11-17). `payload` is
   base64 (a `data:` URI prefix is stripped); `filename` is sanitized to
@@ -177,6 +302,13 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   helper accepts a per-call gateway URL override so this path does not
   depend on a process-global `GEMINI_BASE_URL`. Missing key, gateway error,
   or free-tier quota exhaustion still degrades to an English-only lesson.
+  Rich-docs slots (2026-12-19, card `wiki-rich-docs-standard-charts-media`):
+  `meta.diagram` / `meta.chart` pass wikitext through to
+  `Template:Education`'s optional params — use them for a
+  `{{#mermaid:…}}` diagram or a `[[File:Chart-….svg]]` embed uploaded via
+  `/wiki/upload`; bodies may also embed `{{Panel}}` callouts directly.
+  Every explainer/evidence page should follow the panel anatomy +
+  source/verified footer in `docs/kb/wiki-panel-ui-standard.md`.
 - **`/report`** — the report-integration duty: `mode` optional, inferred
   from fields. `query` → candidate slugs; `slug+note` → session-log append
   (reuses `cms-report-note.py` logic — managed block + writer-contract
@@ -197,7 +329,16 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   for host pages like `Infrastructure:Hosts/tony-dell/Backup-and-Recovery`;
   it's Lockdown-protected, so the write only succeeds because the door's
   wiki account sits in the inhouse/sysop group — the allowlist is a
-  guard, not an ACL grant.
+  guard, not an ACL grant. Since 2026-12-19 (card
+  `wiki-rich-docs-standard-charts-media`) the door also admits the
+  pinned panel-UI templates `Template:Panel`, `Template:PanelChart`
+  (+ `แม่แบบ:` aliases) via `WIKI_UI_TEMPLATES` — still no generic
+  `Template:` writes. Every write is followed by a mandatory
+  non-empty readback (OPS-2450, `pub.verify_wiki_readback` — size>0,
+  submitted-text match, optional `markers[]` ≤20×300 chars); a blank or
+  divergent stored revision returns 502 instead of 'success'. Same
+  helper guards every `/publish` wiki sink — runbook:
+  `docs/kb/wiki-write-readback.md`.
 - **`/wiki/extension`** — the controlled extension-management door
   (card `wiki-extension-control-plane`). `action` is
   `list|install|enable|disable`; `list` needs no confirm and returns

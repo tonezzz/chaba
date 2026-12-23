@@ -143,5 +143,96 @@ class VerdictTests(unittest.TestCase):
                             "ok:true (sessions=0)")), 0)
 
 
+class RemoteModeTests(unittest.TestCase):
+    """--live-url remote provider mode + REST canary — card
+    ada-scenario-smoke-failure-loop (2026-12-07): the smoke quadlet
+    targets ada-dev on tony-omen; the remote gate must see upstream
+    death the way the journal probe sees it locally."""
+
+    def _env(self, base="http://gw:4000", key="k", model=""):
+        def _fake(path, name):
+            return {"ADA_GEMINI_REST_BASE_URL": base,
+                    "ADA_GEMINI_REST_API_KEY": key,
+                    "ADA_TEXT_MODEL": model}.get(name, "")
+        return _fake
+
+    def test_remote_alive_http_error_still_alive(self):
+        import urllib.error
+        err = urllib.error.HTTPError("http://h/", 404, "nf", {}, None)
+        with patch("urllib.request.urlopen", side_effect=err):
+            alive, _ = gate.check_remote_alive("http://h:8005")
+        self.assertTrue(alive)
+
+    def test_remote_alive_refused_is_infra(self):
+        import urllib.error
+        with patch("urllib.request.urlopen",
+                   side_effect=urllib.error.URLError("refused")):
+            alive, detail = gate.check_remote_alive("http://h:8005")
+        self.assertFalse(alive)
+        self.assertIn("unreachable", detail)
+
+    def test_canary_ok_on_200(self):
+        with patch.object(gate, "_env_value", self._env()), \
+             patch("urllib.request.urlopen",
+                   return_value=FakeResp({"model": "served-x"})):
+            status, detail = gate.check_rest_canary(
+                Path("/nonexistent.env"), "or-free-nemotron-nano")
+        self.assertEqual(status, "ok")
+        self.assertIn("served-x", detail)
+
+    def test_canary_http_error_is_upstream_dead(self):
+        import urllib.error
+        err = urllib.error.HTTPError(
+            "http://gw:4000/v1/chat/completions", 429, "rl", {},
+            io.BytesIO(b'{"error":"rate limited"}'))
+        with patch.object(gate, "_env_value", self._env()), \
+             patch("urllib.request.urlopen", side_effect=err):
+            status, detail = gate.check_rest_canary(
+                Path("/nonexistent.env"), "m")
+        self.assertEqual(status, "upstream-dead")
+        self.assertIn("429", detail)
+
+    def test_canary_timeout_is_upstream_dead(self):
+        import urllib.error
+        with patch.object(gate, "_env_value", self._env()), \
+             patch("urllib.request.urlopen",
+                   side_effect=urllib.error.URLError("timed out")):
+            status, _ = gate.check_rest_canary(
+                Path("/nonexistent.env"), "m")
+        self.assertEqual(status, "upstream-dead")
+
+    def test_canary_skips_without_rest_env(self):
+        with patch.object(gate, "_env_value", self._env(base="", key="")):
+            status, detail = gate.check_rest_canary(
+                Path("/nonexistent.env"), "m")
+        self.assertEqual(status, "skip")
+        self.assertIn("not probed", detail)
+
+    def _run_remote(self, canary):
+        argv = ["scenario-provider-gate.py", "--unit", "ada-dev",
+                "--live-url", "http://100.75.102.88:8005",
+                "--env-file", "/nonexistent.env", "--dry-run"]
+        with patch.object(sys, "argv", argv), \
+             patch.object(gate, "check_remote_alive",
+                          return_value=(True, "answered")), \
+             patch.object(gate, "check_free_lane",
+                          return_value=("ok", "live key = free lane")), \
+             patch.object(gate, "check_paid_allow", return_value=""), \
+             patch.object(gate, "check_rest_canary",
+                          return_value=canary), \
+             patch.object(gate, "churn_scan", return_value={}):
+            return gate.main()
+
+    def test_dead_chain_gates_upstream_dead(self):
+        # the 2026-12-07 evidence shape: backend answers, REST lane
+        # 429s -> skip-quota path, exit 1 (clean skip, zero sessions)
+        self.assertEqual(
+            self._run_remote(("upstream-dead", "chat probe HTTP 429")), 1)
+
+    def test_live_chain_proceeds(self):
+        self.assertEqual(
+            self._run_remote(("ok", "200 via or-free-nemotron-nano")), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

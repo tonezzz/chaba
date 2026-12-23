@@ -1,0 +1,10 @@
+[Unit]
+Description=BOI/OSOS primary-source feed — e-News items -> news candidates (job:primary-source-boi, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/primary_source_feeds.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 primary_source_feeds.py --leg boi --sink file
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job primary-source-boi --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact

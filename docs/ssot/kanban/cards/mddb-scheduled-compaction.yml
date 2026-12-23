@@ -1,0 +1,123 @@
+id: mddb-scheduled-compaction
+title: Schedule mddbd -compact-db via ansible — size-triggered, no manual approval gate
+column: done
+updated: 2026-12-18 14:11
+brief: '2026-12-18: mddb-cms hit 74G (39G live) and needed a manual mddbd -compact-db approved by Tony (~1-1.5h
+  downtime, ~60G reclaim). Compaction must be routine, not an incident.'
+priority: medium
+tags:
+- infra
+- mddb
+- ansible
+spec: 'ANSIBLE-ASSISTED: extend playbooks/mddb-ops-maintenance.yml (already runs against idc03 on a schedule — last
+  runs 12-14/12-16 via ansible-run) or add a sibling playbook that runs mddbd -compact-db per store when size exceeds
+  threshold (e.g. cms >50G or >30% bloat) OR on a monthly cadence. Key design points: (1) pre-check live-vs-file
+  size to skip compaction when bloat is low; (2) drain/quiet window or accept the ~1h cms downtime — schedule off-peak;
+  (3) post-verify health + df reclaim logged to job-runs.jsonl; (4) keep a manual escape hatch. The 2026-12-18 retention/GC
+  policy card (idc03-disk-full-mddb-growth) defines retention — this card wires enforcement. Done when: a scheduled
+  ansible run performs compaction without human approval and logs result.'
+ref: SYS-0067
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 13:27
+  from: chaba
+  text: classified as codemod (kw:schedule conf 1.00)
+- at: 2026-12-18 13:27
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 13:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.40 > 0.7)'
+- at: 2026-12-18 13:28
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-18 13:28
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 13:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:29
+  from: chaba
+  text: started devin-task-25691218-132858-ansible-assisted-extend-playbo on tony-dell (dispatch)
+- at: 2026-12-18 13:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): ansible-playbook is NOT installed on con01 — the fleet controller is idc02
+    for t; [con01-mddb-follower-compaction] DONE + verified live (devin ~21:00): new playbo; [idc02-disk-97-12g-free-backup-container-a7a6d2]
+    mddb-backups-idc03 retention SH; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] progress: restic-offsite prune
+    ; [liq-momentum-demote-or-respec] primer injected 8 lesson(s): When a card offers ; [logs-auto-con01-add-failed]
+    [triage 2026-11-26] Still active'
+- at: 2026-12-18 13:35
+  from: devin
+  text: 'progress: card spec pulled from board (YAML not yet on master). Found existing weekly compact timers (ops
+    Sun/cms Mon/leader Wed, all firing rc=0) — gap vs spec: no size/bloat trigger (12-14 cms run skipped on headroom
+    while DB was bloated; 12-18 needed manual approval). Implementing: per-bank size floor/hard ceiling + live-vs-file
+    bloat gate (baseline = last compact-to size, persisted on idc03), est-based headroom check, kill-switch file,
+    result JSON -> reports/mddb-compact -> emit_metrics into'
+- at: 2026-12-18 14:01
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1365s
+    git=134015ff1c8 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 14:02
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=16s
+    git=134015ff1c8 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 14:04
+  from: devin
+  text: 'DONE — commits 9a80ffd + 045a89b on dispatch branch (not pushed). Compact lane now size/bloat-gated: per-bank
+    floor/hard ceilings + est-reclaim vs last-compact live baseline (~/var/chaba/mddb-compact-state.json on idc03),
+    est-live headroom bound (fixes the 12-14 cms false-skip), mddb-compact.off kill-switch + force/size_gate=false
+    escapes, result JSON -> reports/mddb-compact -> emit_metrics into job-runs.jsonl (no unit reinstall needed).
+    VERIFIED live: ops bank compacted unattended via timer exe'
+- at: 2026-12-18 14:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-132858-ansible-assisted-extend-playbo no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 14:07
+  from: chaba
+  text: 'merge-sweep: merged cdbc79f1 (dispatch/25691218-132858-ansible-assisted-extend-playbo from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-132858-ansible-assisted-extend-playbo.md)
+    — auto-closed'
+- at: 2026-12-18 14:07
+  from: local
+  text: 'pub milestone: card verified: mddb-scheduled-compaction on idc03 — merged cdbc79f1 (dispatch/25691218-132858-ansible-assisted-extend-playbo
+    from tony-dell) -> origin/master — verified — a — merged cdbc79f1 (dispatch/25691218-132858-ansible-assisted-extend-playbo
+    from tony-dell) -> origin/master — verified — auto-closed [evt-f9a3694a1ca9806f]'
+- at: 2026-12-18 14:07
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-132858-ansible-assisted-extend-playbo,
+    branch dispatch/25691218-132858-ansible-assisted-extend-playbo on tony-dell'
+- at: 2026-12-18 14:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 14:11
+  from: chaba
+  text: pushed dispatch/25691218-132858-ansible-assisted-extend-playbo to origin
+- at: 2026-12-18 14:11
+  from: chaba
+  text: dispatch/25691218-132858-ansible-assisted-extend-playbo already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797575241
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-132858-ansible-assisted-extend-playbo
+  sweep:
+    stale_running: 2026-12-18 14:06
+  verified: true
+claim:
+  since: 2026-12-18 13:28
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 14:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-132858-ansible-assisted-extend-playbo.md

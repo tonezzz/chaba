@@ -174,11 +174,21 @@
         path: "{{ env_path }}"
         regexp: "^{{ env_key }}="
         state: absent
-      register: env_line_result
+      register: env_unset_result
       no_log: "{{ env_secret | bool }}"
       when:
         - env_key_apply | bool
         - env_unset | bool
+
+    # SEC-1841: register results on their own vars — a skipped task still
+    # overwrites `register`, so sharing env_line_result made the restart gate
+    # read changed=false forever. env_file_changed is the single source the
+    # restart tasks below must consult.
+    - name: Combine set/unset change flags
+      ansible.builtin.set_fact:
+        env_file_changed: >-
+          {{ ((env_line_result | default({})).changed | default(false)) or
+             ((env_unset_result | default({})).changed | default(false)) }}
 
     # ---- consumer restarts (only when the file actually changed) ---------
     # Mirrors the secrets role: check is-active first so a stopped consumer
@@ -199,7 +209,7 @@
       when:
         - env_key_apply | bool
         - not ansible_check_mode
-        - env_line_result is defined and env_line_result.changed | default(false)
+        - env_file_changed | default(false)
 
     - name: Restart active user consumer units
       ansible.builtin.command:
@@ -213,7 +223,7 @@
       when:
         - env_key_apply | bool
         - not ansible_check_mode
-        - env_line_result is defined and env_line_result.changed | default(false)
+        - env_file_changed | default(false)
         - item.rc == 0
 
     # ---- verify -----------------------------------------------------------

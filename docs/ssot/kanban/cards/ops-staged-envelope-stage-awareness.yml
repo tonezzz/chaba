@@ -1,0 +1,59 @@
+id: ops-staged-envelope-stage-awareness
+title: 'Stage-aware lane_envelope staging: free_lane dead while lane < S3'
+column: done
+updated: 2026-12-22 07:23
+priority: high
+tags:
+- opencode-lane
+- dispatch
+- bug
+spec: 'OPS-2555 S1 canary (2026-12-15) exposed a fleet-wide gap: _lane_envelope_plan hardcodes stage=S3 (STAGED_LANE_STAGE)
+  and lane_gate.admit() requires estage==lane.current_stage. idc02 lane sits at S1 re-climbing post-OPS-2102, so
+  EVERY queue-staged envelope fails wrong_stage at claim — free_lane staged dispatch is dead fleet-wide, not just
+  paid_frontier. Evidence: metrics.jsonl rows 2026-12-15T13:59Z + 14:07Z show ops-readonly S3 envelopes refused
+  wrong_stage:job=S3 lane=S1; political-alignment-classification-pilot burned fail 2/3, bge-education-shadow fail
+  1/3. Partial fix landed: prepare_profile_dispatch now admits profile-declared stages (merge fc686f8475e) so AUTHOR-STAGED
+  envelopes can carry S1/S2 — but nothing auto-stages at the lane current stage. Options: (a) board-api stages envelope
+  at the lane host current_stage (needs host state visibility — stage.json lives on idc02, board-api on idc03; could
+  poll via runner heartbeat or SSOT), (b) lane_gate.admit() accepts estage<=cur (semantically safe: lower-stage
+  bounds are a subset of higher), (c) status quo + manual author-staging per card (does not scale). Recommend (b)
+  as smallest correct change + (a) as follow-up. Done: free_lane cards claim again while lane<S3 without burning
+  attempts.'
+action:
+  type: manual
+  status: done
+ref: OPS-2626
+comms:
+- at: 2026-12-15 21:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 14:47
+  from: devin
+  text: SHIPPED to master (8fb4863f648, worktree dispatch-wt-ops2626-stagefloor). admit() envelope stage is now
+    a floor (estage<=cur, all other checks vs current stage); queue-staging writes each profile's min declared stage
+    instead of hardcoded S3; new supervised_required deny at S1 (unattended envelopes can't poison the human-watch
+    gate — the Dec-15 paid canary did exactly this); runner-agent defer treats supervised_required+weak_verifier
+    as transient; metrics/jobs_completed record the admitted lane s
+- at: 2026-12-19 14:26
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 14:26
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:35
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-22 07:23
+  from: devin
+  text: 'verified closeout sweep: 8fb4863f648 is merged. The staged-envelope stage floor, queue-stage profile-stage
+    selection, supervised_required S1 deny, and runner defer treatment all landed as specified. Closing.'
+- at: 2026-12-22 07:23
+  from: devin
+  text: closed by devin
+spec_verified: '2026-12-19'
+review_kind: verify

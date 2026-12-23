@@ -1,0 +1,8 @@
+[Unit]
+Description=LiteLLM liveliness watchdog (:4000 wedge probe -> deduped board card) (job:litellm-liveliness-watchdog, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/liveliness-watchdog.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job litellm-liveliness-watchdog --host idc03 --unit %n

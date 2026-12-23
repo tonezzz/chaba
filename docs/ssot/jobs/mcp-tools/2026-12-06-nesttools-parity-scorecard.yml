@@ -1,0 +1,193 @@
+title: NestTools parity scorecard — repeatable coverage/parity/utilization benchmark
+subtitle: kanban card nesttools-parity-bench — first full run produced
+  reports/nesttools-parity/2026-12-06.{json,md}; fixture suite + runner
+  re-runnable via scripts/nesttools/parity-scorecard.py
+icon: gauge
+
+planning:
+  goal: |
+    A repeatable parity scorecard for the NestTools layer
+    (docs/ssot/infrastructure/ssot.tools.yml catalog of record; design
+    docs/kb/agent-tool-federation.md). Three required metrics — coverage
+    (declared surface vs live probe per lane), parity (same canonical task
+    per lane reaches same backend with equivalent policy-gate behavior),
+    utilization (tool-call census per lane from real logs). Fixture suite
+    one task per tool domain; output reports/nesttools-parity/<date>.{json,md}
+    published via board-api /publish to Reports:NestTools-Parity.
+
+processing:
+  status: done
+  last_updated: "2026-12-06"
+
+artifacts:
+  runner: scripts/nesttools/parity-scorecard.py
+  fixtures: evals/nesttools-parity/fixtures.yml  # 13 fixtures, 6 lanes
+  report_node: docs/ssot/infrastructure/ssot.reports.yml#nesttools-parity
+  first_run: reports/nesttools-parity/2026-12-06.{json,md} (+meta.yml;
+    reports/ live artifacts are gitignored — regenerate via the runner)
+  rerun: python3 scripts/nesttools/parity-scorecard.py run
+    [--date D] [--window-days N] [--lanes a,b] [--skip-parity|--skip-util]
+    stages coverage|parity|utilization|report compose through
+    reports/nesttools-parity/.<date>.partial.json (v:2 stamp)
+
+probe_surfaces:
+  ada-voice/ada-dev: "GET /api/tools + POST /api/tools/call on idc03
+    loopback (ports 8002/8005); x-api-key sourced from remote
+    ~/.config/secrets/*.env — keys never leave the host; SSH banner
+    stripped; JSON decoded via raw_decode (banner lines tolerated)"
+  ada-voice-guest: "CHABA_ALLOW ∪ CHABA_DECLARATIONS names extracted from
+    realtime_provider.py by regex segment-walk (ast.literal_eval breaks on
+    non-literal decl values) — guest surface = 12 names"
+  ada-ocb: "@mcp.tool fn names in opencode/ada_mcp.py (coverage);
+    parity via direct fn call on idc03 with a FastMCP stub"
+  devin: "~/.config/devin/mcp_config.json mcpServers keys per host
+    (con01,tony_omen,tony_dell,idc02,idc03,mn01,tony-macbook); disabled:
+    true servers excluded; keys only — tokens never leave host"
+  antigravity: "agy mcp list on mn01 (zero configured)"
+  utilization: "ada call-logs jsonl (function_call/function_result),
+    ada-control calls.jsonl across 4 ocb hosts, devin sessions.db
+    tool_call_state per host; as-called names mapped to canonical rows
+    via surfaces + tool_runner _ALIASES"
+
+first_run_results_2026_12_06:
+  coverage: |
+    ada-voice 90.1% (64/71) · ada-dev 0% (lane down — ada-dev-lane-down-since-1127) ·
+    ada-voice-guest 100% (9/9) · ada-ocb 92.9% (26/28) ·
+    devin 95.7% raw / 100% effective (22/23; host.status proven by fixture)
+    · antigravity 0% (zero MCP servers — lane has no NestTools surface)
+  parity: |
+    ada-voice 11 pass / 1 fail (memory.search — MDDB bank timeout,
+    ada-memory-search-mddb-timeout) / 1 no_surface (inbox) · ada-dev all probe_error (down) ·
+    guest 3 declared-surface · ada-ocb 5 pass / 8 no_surface ·
+    devin 12 pass / 0 fail · antigravity all no_surface
+  utilization_14d: |
+    ada-voice 1443 calls / 36 canonical tools (top:
+    avatar.facial_expression 351, media.cast_to_screen 177,
+    memory.search 155) · ada-ocb 3523 calls / 24 tools (top: ssot.get
+    584, dev.context_pack 584, board.preflight 556) · devin sessions.db
+    census per host (MCP calls ride the mcp_call_tool meta-tool — not
+    separately metered)
+  gates_verified_live: |
+    kanban move refused without confirm (needs_confirm + NOT EXECUTED),
+    wiki_extension two-call confirm_flow (denied -> +confirmed=true ok,
+    real extension list returned), cms_publish_page/ada_lesson/
+    control_entity confirmed-tier refusals, device_acl owner_only read.
+
+registry_repairs_made:
+  - "ssot.tools.yml surfaces.devin corrected to real mcp_config.json keys
+    on 13 provider rows (gpu->mcp-gpu, llama->mcp-llama, debug->mcp-debug,
+    docs_trade->docs-trade, weaviate->mcp-weaviate, health->mcp-health,
+    ha_home->home-assistant, ha_mn_ha_dev->mn-ha-dev, ha_michael->
+    michael-ha, google_home->google-home, google_home_lan->google-home-lan,
+    colab_upstream->colab-mcp, colab->mcp-colab) — devin coverage
+    45.8% -> 95.7%"
+  - "coverage now excludes status:disabled rows from the denominator
+    (mcp.google_home) and resolves ada-lane as-called names through
+    tool_runner _ALIASES — guest lane went 0% -> 100%, ada-voice
+    live-unmapped 87 -> 12 names"
+
+gate_semantics_verified:
+  - "kanban move: refused without confirm (needs_confirm + NOT
+    EXECUTED); confirm_token single-use 300s flow"
+  - "wiki_extension: confirmed-tier for ALL actions — two-call
+    confirm_flow verified end-to-end (denied -> +confirmed=true -> real
+    extension list)"
+  - "cms_publish_page / ada_lesson: confirmed-tier refusals verified"
+  - "control_entity: catalog policy=confirmed but live gate is
+    danger-scoped — _check_control_allowed requires confirmed=true only
+    for memory._safety=='dangerous' entities; ordinary actuations pass
+    under ACL + rate-limit. Verified live (input_boolean.cast_enabled
+    toggled ungated, restored). No dangerous entity exists on tony-ha —
+    danger-confirm branch unprobeable; noted on nesttools-parity-registry-drift. Fixture uses a
+    nonexistent-entity handled-error probe instead of a real actuation"
+  - "device_acl: owner_only read verified (identities list returned)"
+
+cards_filed:
+  - nesttools-parity-registry-drift (backlog) — declared-not-live (7
+    ada-voice + 2 ocb + host.status), live-undeclared (12 ada-voice +
+    2 ocb + mcp-focus/michael-dev/colab devin keys), missing focus-inbox
+    canonical row
+  - ada-dev-lane-down-since-1127 (backlog) — unit disabled/dead since
+    2026-11-27, port 8005 no listener; restart-or-retire decision
+  - ada-memory-search-mddb-timeout (backlog) — 8s bank-search timeouts +
+    circuit breaker; MDDB /health healthy, memory-collection path slow
+  - nesttools-parity-probe-target-throwaway-0340b3 (backlog) — throwaway
+    mutation target for parity fixtures (never the bench card)
+
+known_limits:
+  - "ada-dev utilization shares the ada-voice call-log dir — per-lane
+    split needs session->lane attribution (follow-up)"
+  - "voice parity is probed via /api/tools/call (text-mode), not a real
+    voice session — realtime-only paths stay declared-not-probed"
+  - "mcp_provider probes verify provider configured + backend reachable;
+    inner-tool parity per provider is a follow-up"
+  - "ada_render_video bypasses session call-logs (direct
+    /api/tools/call) — utilization undercounts render calls"
+  - "weekly timer candidate: scorecard cadence is on-demand today;
+    register a systemd timer when the report proves stable"
+
+delta_consumer_2026_12_06:
+  script: scripts/nesttools/parity-delta.py  # third ExecStart in the job
+  card: nesttools-scorecard-delta-findings (KNB-1924)
+  contract: |
+    Loads the two newest reports/nesttools-parity/<date>.json artifacts
+    (current vs previous dated report) and emits findings ONLY on
+    meaningful week-over-week transitions: lane coverage_pct drop >=5pp,
+    parity fixture pass->fail (or no_surface/declared->fail), lane going
+    dark (probe_failed / zero matched with declared rows), NEW
+    policy_bypass or policy_drift verdicts.
+    BEN-1923 contract: policy-conformance fixtures MUST emit a distinct
+    bypass verdict (status/verdict containing 'bypass', or
+    policy_bypass:true on the lane result) for ungated mutations —
+    plain 'fail' pages as warning parity_regress, bypass pages as
+    critical.
+  dedupe: |
+    Signature = sha256 over canonical finding identities
+    (kind/severity/lane/fixture + rounded coverage bucket) persisted in
+    ~/var/chaba/nesttools-parity-delta.json — same pattern as
+    podman-census-audit/socket-census-audit. Identical finding set ->
+    no inbox, no card. Successive >=5pp coverage drops re-page (bucket
+    changes); sub-point jitter dedupes. State always advances, so a
+    resolved-then-recurring regression pages again.
+  severity: |
+    critical = policy_bypass verdict, all_lanes_dark -> auto-card via
+    board-api /card (deterministic id nesttools-parity-bypass-<fx>-<lane>
+    / nesttools-parity-all-lanes-dark; existing card gets a comms
+    comment, done cards reopen to backlog). Everything else is
+    inbox-level via POST /inbox (label nesttools-parity-delta).
+    Producer boundary: reads artifacts only — never writes triage
+    state, card workflow fields it did not create, or fixture results.
+  verified: |
+    Seeded two-report fixture against a stub board-api: regression ->
+    exactly 1 /inbox POST; identical rerun -> 0 requests; critical
+    (bypass + all-dark) -> 1 /inbox + 2 /card creates; no-change ->
+    silent; missing previous report -> baseline no-op.
+
+status:
+  done:
+    - fixture suite evals/nesttools-parity/fixtures.yml (13 fixtures)
+    - runner scripts/nesttools/parity-scorecard.py (coverage+parity+
+      utilization+report stages, crash-resumable via .partial.json)
+    - first full run artifact reports/nesttools-parity/2026-12-06.{json,md}
+    - ssot.reports.yml nesttools-parity node + publish block
+      (wiki-reports / Reports:NestTools-Parity via board-api /publish)
+    - registry repairs: devin surface keys, disabled-row exclusion, _ALIASES resolution in coverage
+    - gaps carded: nesttools-parity-registry-drift, ada-dev-lane-down-since-1127, ada-memory-search-mddb-timeout
+    - delta consumer scripts/nesttools/parity-delta.py wired as third
+      ExecStart (card nesttools-scorecard-delta-findings) — deduped
+      /inbox findings on meaningful deltas + critical auto-card
+
+fixture_rot_fix_2026_12_06:
+  trigger: |
+    Tony answered the auto-seeded parity-probe-gate request on
+    nesttools-parity-probe-target-throwaway-0340b3 with "proceed". The
+    board-respond-gate fixture needs a LIVE open request (ada_respond
+    validates request_id before the confirm check), and board-api has no
+    un-answer path — duplicate request ids are rejected, so
+    _ensure_open_request could never re-seed. Next run would have failed
+    the gate row with "no open request with that id".
+  fix: |
+    scripts/nesttools/parity-scorecard.py _ensure_open_request now
+    detects an answered/closed seed and mints a run-unique
+    <id>-<timestamp> request, re-pointing spec.args.request_id at it.
+    Open/missing seeds behave exactly as before.

@@ -45,6 +45,40 @@ def apply_patch(patch: Path, cwd) -> str:
     return "diverged"
 
 
+def _added_lines(patch: Path) -> dict[str, list[str]]:
+    """Distinctive '+' lines per target file (hunk bodies only)."""
+    files: dict[str, list[str]] = {}
+    cur = None
+    for line in patch.read_text(errors="replace").splitlines():
+        if line.startswith("+++ b/"):
+            cur = line[len("+++ b/"):]
+            files.setdefault(cur, [])
+        elif cur and line.startswith("+") and not line.startswith("+++"):
+            text = line[1:].strip()
+            if len(text) >= 8:  # skip blank/trivial lines that match anywhere
+                files[cur].append(text)
+    return files
+
+
+def content_merged(patch: Path, cwd) -> bool:
+    """Merged-then-drifted fallback for the reverse-apply check.
+
+    Once merged code keeps evolving upstream, `git apply -R --check`
+    stops matching even though the drop landed long ago (observed
+    2026-12-06: cms-slug-derivation + write-fidelity merged, then drifted).
+    A pending drop whose base rotted adds lines that are simply not in
+    the checkout, so content presence separates the two: count the
+    distinctive added lines already present, mostly-present = merged.
+    """
+    total = present = 0
+    for rel, lines in _added_lines(patch).items():
+        target = Path(cwd) / rel
+        body = target.read_text(errors="replace") if target.exists() else ""
+        total += len(lines)
+        present += sum(1 for line in lines if line in body)
+    return total > 0 and present * 2 >= total
+
+
 def check_patch(patch: Path, cwd) -> str:
     """Same tri-state, read-only: 'applies' | 'merged' | 'diverged'."""
     if subprocess.run(["git", "apply", "--check", str(patch)],
@@ -52,6 +86,8 @@ def check_patch(patch: Path, cwd) -> str:
         return "applies"
     if subprocess.run(["git", "apply", "-R", "--check", str(patch)],
                       cwd=cwd, capture_output=True).returncode == 0:
+        return "merged"
+    if content_merged(patch, cwd):
         return "merged"
     return "diverged"
 

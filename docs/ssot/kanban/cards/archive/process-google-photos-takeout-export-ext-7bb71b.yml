@@ -1,0 +1,178 @@
+id: process-google-photos-takeout-export-ext-7bb71b
+title: Process Google Photos Takeout export — extract 2026 gold trading slips to Drive
+column: done
+updated: 2026-12-13 04:25
+priority: medium
+tags:
+- photos
+- takeout
+- gold
+- gdrive
+spec: 'Follow-up from 2026-12-04 session (gold trading data hunt).
+
+
+  CONTEXT: Google Photos Library API library-wide read scopes (photoslibrary.readonly etc.) were removed by Google
+  effective 2025-03-31 — verified live: consent + token OK but albums.list/mediaItems:search return 403 insufficient
+  scopes. Takeout is the only bulk path. Tony started a Takeout export on 2026-12-04 delivered to Google Drive.
+
+
+  WHEN gdrive:Takeout/ zips appear (check via rclone on tony-macbook):
+
+  1. rclone lsl gdrive:Takeout — confirm archives landing
+
+  2. Extract .json metadata sidecars -> build 2026 date index of all photos
+
+  3. Identify gold-trading slip candidates (Dec 2025 trades documented in gdrive:Gold Trading Slips/ report + gdrive:2026/2026
+  Tony Investment.xlsx; user says MANY more slips exist from 2026)
+
+  4. Extract slip images into gdrive:Gold Trading Slips/Buy Slips (สลิปซื้อทอง)/ and Sell Slips (สลิปขายทอง)/ (currently
+  EMPTY)
+
+  5. Report counts + update the PnL xlsx/docx if new transactions found
+
+
+  NOTE: library size vs 15GB shared quota unknown — if Drive delivery fails, fallback is Takeout download-to-disk
+  then selective upload. Token ada-google-photos-token.json on tony-dell (~/.config/secrets/) is valid but useless
+  for reads (deprecated scope) — keep or delete, no action needed.'
+ref: OPS-1732
+comms:
+- at: 2026-12-04 14:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 16:42
+  from: devin
+  text: '2026-12-04 progress: Takeout export confirmed landing on gdrive:Takeout/ — ~40+ zips x ~2.1GB seen so far,
+    still streaming (latest 16:34 ICT). Est. total ~90GB+. idc02 rclone gdrive remote verified working (rclone at
+    ~/.local/bin/rclone). PLAN: (1) wait for export-complete email, (2) stream-extract zips to a working host —
+    mn01 (138G free) preferred over idc02 (112G, tight) and tony-dell (45G, no), preserving Takeout/Google Photos/Photos
+    from YYYY/ tree, (3) build photos-index.sqlite from JSON s'
+- at: 2026-12-04 18:51
+  from: devin
+  text: '2026-12-04 ~19:00 ICT — fleet extraction RUNNING. Design changed after inspecting real zip: this Takeout
+    export is ALBUM-organized (Google Photos/<Album>/) with *.supplemental-metadata.json sidecars, and sidecars
+    are SPLIT ACROSS ZIPS — so two-phase pipeline: (1) 46 idx packs build global photo index (member path -> taken
+    ts + GPS) into gdrive:takeout-nest/index/, (2) barrier pack, (3) 46 med packs extract media taken>=2025-01-01
+    into takeout-nest/extracted/photos/<album>/ with content-hash suff'
+- at: 2026-12-04 19:56
+  from: devin
+  text: '2026-12-04 ~20:00 ICT — EXTRACTION DONE: 46/46 idx + 45/46 med complete, 0 unresolved failures (1-022-med
+    hit transient disk-quota on tony-dell, failed marker cleared, auto-requeued). Extracted tree: gdrive:takeout-nest/extracted/photos/Google
+    Photos/<24 albums>/ = 1,742 files / 10.2 GiB (media taken>=2025-01-01, hash-suffixed names). CLASSIFICATION
+    phase staged: tools/classify.py (Gemini vision via LiteLLM proxy gemini-3.5-flash-lite, structured JSON verdicts)
+    + takeout-media-barrier + 24 cls-*'
+- at: 2026-12-05 07:20
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 07:20
+  from: chaba
+  text: queued for processing
+- at: 2026-12-05 07:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.73 > 0.7)'
+- at: 2026-12-05 07:21
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:21
+  from: chaba
+  text: '[auto-dispatch] wave 47 (2026-12-05 07:21): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-05 07:22
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:25
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.92 > 1.5)'
+- at: 2026-12-05 07:25
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 07:34
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 07:44
+  from: mn01
+  text: claimed
+- at: 2026-12-05 07:44
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-05 07:45
+  from: chaba
+  text: started devin-task-20261205-074535-follow-up-from-2026-12-04-sess on mn01 (dispatch executor=claude)
+- at: 2026-12-05 07:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [process-google-photos-takeout-export-ext-7bb71b] 2026-12-04 ~20:00 ICT —
+    EXTRAC; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, rea; [gemini-live-cap-rekey]
+    REKEY DONE 2026-12-02 (Devin): new paid-project key ente; [omen-maintenance-preflight-back-up-ha-st-b3738f]
+    Dispatch started on tony-macbo; runbook docs/kb/kk-mac-worker-idle-schedule.md: KK-Mac kk-llm worker — idle
+    poll; A card''s "likely also affects X" hypothesis needs a live chec'
+- at: 2026-12-05 08:07
+  from: devin
+  text: '2026-12-05 ~08:10 ICT — GOLD SLIPS DONE. Prior session classification had finished overnight (1,484 imgs,
+    331 slip hits, 39 gold_shop rows). This session: deduped to 33 unique YLG slips, ran 2nd VLM pass (OpenRouter
+    gemini-2.5-flash-lite) for side/weight(BG)/price/status/order-id, filed all 33 into gdrive:Gold Trading Slips/Buy
+    Slips (21) + Sell Slips (12) with date_side_status_weight_price names. PnL xlsx gained sheet Takeout Slips 2025-2026
+    (orig sheet untouched); docx gained appendix table; r'
+- at: 2026-12-05 08:09
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261205-074535-follow-up-from-2026-12-04-sess/transcript.json
+    | devin-task-20261205-0'
+- at: 2026-12-05 08:09
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 08:09
+  from: chaba
+  text: 'session-end checkpoint 0d8765fd: 3 leftover file(s) committed'
+- at: 2026-12-05 08:09
+  from: chaba
+  text: banked 28 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 08:09
+  from: chaba
+  text: pushed dispatch/20261205-074535-follow-up-from-2026-12-04-sess to origin
+- at: 2026-12-05 08:09
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-05 08:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 08:20
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-074535-follow-up-from-2026-12-04-sess no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 08:22
+  from: chaba
+  text: 'merge-sweep: merged fdd68899 (dispatch/20261205-074535-follow-up-from-2026-12-04-sess from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-074535-follow-up-from-2026-12-04-sess.md)
+    — auto-closed'
+- at: 2026-12-05 08:22
+  from: local
+  text: 'pub milestone: card verified: process-google-photos-takeout-export-ext-7bb71b on idc03 — merged fdd68899
+    (dispatch/20261205-074535-follow-up-from-2026-12-04-sess from mn01) -> origin/master — verified — auto-c — merged
+    fdd68899 (dispatch/20261205-074535-follow-up-from-2026-12-04-sess from mn01) -> origin/master — verified — auto-closed
+    [evt-7de913f4eda8ecf2]'
+- at: 2026-12-05 08:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-074535-follow-up-from-2026-12-04-sess,
+    branch dispatch/20261205-074535-follow-up-from-2026-12-04-sess on mn01'
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: mn01
+  attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261205-074535-follow-up-from-2026-12-04-sess/transcript.json | devin-task-20261205-074535-follow-up-from-2026-12-04-sess.service:
+    Consumed 34.734s CPU time over 21min 52.111s wall clock time, 408.7M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-05 08:20
+claim:
+  since: 2026-12-05 07:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 08:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-074535-follow-up-from-2026-12-04-sess.md

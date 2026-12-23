@@ -1,0 +1,238 @@
+---
+# earlyoom-deploy.yml — install + arm the earlyoom userspace OOM daemon.
+#
+# Context (card idc03-earlyoom-parity / OPS-1782, 2026-12-05): the SYS-1749
+# memory dig found earlyoom INACTIVE on idc03 while idc02, tony-dell, mn01
+# and tony-omen all run it. idc03 took 19-20 kernel OOM kills on 2026-12-04
+# during CPU saturation — OOMScoreAdjust steers kernel victims correctly but
+# there was no userspace early-warning valve. MEM-1763's MemorySwapMax bounds
+# cap the cgroup path; this adds the missing daemon for fleet parity.
+#
+# Fleet parity config: every host runs `earlyoom -r 3600` (hourly memory
+# report to the journal). Host-specific exemptions exist on top of that:
+# idc02 carries --avoid '(^|/)(jev)$' (OPS-1516) and tony-dell carries
+# --avoid '(^|/)(devin-desktop|devin)$' (OPS-1603). This playbook defaults to
+# the bare fleet args and REFUSES to strip existing --avoid/--prefer flags —
+# re-running it blind against idc02/tony-dell would remove their exemptions.
+# Pass -e earlyoom_args='<full args>' (or earlyoom_args_override=true) for
+# those hosts.
+#
+# Victim selection on idc03 needs NO --prefer/--avoid: earlyoom picks by
+# /proc/*/oom_score badness, which already includes oom_score_adj. The
+# idc03-memory-guard drop-ins set OOMScoreAdjust=500 on litellm/jevos/
+# runner-agent (sacrificial) and -400/-500 on mddb/mddb-cms/mddb-ops
+# (protected), so earlyoom's default ordering prefers exactly the services
+# the cgroup design marks sacrificial — no fighting, no extra flags.
+# Thresholds stay at upstream defaults (-m 10 -s 10: SIGTERM once BOTH
+# MemAvailable and SwapFree are at/below 10%, SIGKILL at half those values).
+# idc03's swap arm is real (4G swapfile + 8G zram0), not permanently-true
+# like pre-zram idc02, so the AND-gate behaves as designed.
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/earlyoom-deploy.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/earlyoom-deploy.yml --limit idc03 \
+#     -e earlyoom_deploy_approved=true -e card_id=idc03-earlyoom-parity
+#
+# Disruption: installs a small daemon and enables+starts earlyoom.service
+# (DynamicUser, MemoryMax=50M, ~zero footprint). Restarts earlyoom.service
+# once only if EARLYOOM_ARGS changes on a host that already runs it.
+# Rollback: `apt remove earlyoom` (or `systemctl disable --now
+# earlyoom.service` + restore /etc/default/earlyoom.<timestamp> backup and
+# restart earlyoom.service).
+
+- name: Deploy earlyoom userspace OOM daemon
+  hosts: "{{ earlyoom_deploy_hosts | default('idc03') }}"
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    earlyoom_deploy_approved: false
+    earlyoom_args_override: false
+    earlyoom_pkg: earlyoom
+    earlyoom_defaults: /etc/default/earlyoom
+    earlyoom_args: '-r 3600'
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - earlyoom_deploy_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          This is a PREP preview. Re-run with
+          -e earlyoom_deploy_approved=true -e card_id=<card>. Rollback:
+          apt remove earlyoom, or restore the /etc/default/earlyoom
+          timestamped backup and restart earlyoom.service.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Read current EARLYOOM_ARGS line (empty if unset/absent)
+      ansible.builtin.shell: |
+        grep -E '^EARLYOOM_ARGS=' {{ earlyoom_defaults }} 2>/dev/null | tail -1 || true
+      args:
+        executable: /bin/bash
+      register: earlyoom_current_args
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [guard]
+
+    - name: Refuse to strip host-specific earlyoom exemptions
+      ansible.builtin.assert:
+        that:
+          - >-
+            (('--avoid' not in earlyoom_current_args.stdout) and
+             ('--prefer' not in earlyoom_current_args.stdout))
+            or ('--avoid' in earlyoom_args) or ('--prefer' in earlyoom_args)
+            or (earlyoom_args_override | bool)
+        fail_msg: >-
+          {{ inventory_hostname }} already carries earlyoom exemptions in
+          {{ earlyoom_defaults }}: '{{ earlyoom_current_args.stdout }}'.
+          Re-run with -e earlyoom_args='<full args including the
+          exemptions>' or -e earlyoom_args_override=true to force the
+          fleet default.
+      tags: [guard]
+
+    - name: Install the earlyoom package
+      ansible.builtin.apt:
+        name: "{{ earlyoom_pkg }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      register: earlyoom_pkg_result
+      tags: [guard]
+
+    - name: Write fleet-standard /etc/default/earlyoom (timestamped backup)
+      # Whole-file manage: the package may not ship the conffile on every
+      # release, and lineinfile cannot create a missing destination — copy
+      # keeps --check clean on a not-yet-installed host. Host exemptions
+      # (--avoid/--prefer) are set per-host via the guard above + the
+      # earlyoom-avoid-*.yml pattern; do not run this against idc02 or
+      # tony-dell without -e earlyoom_args carrying their exemptions.
+      ansible.builtin.copy:
+        dest: "{{ earlyoom_defaults }}"
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+        content: |
+          # Managed by ansible (chaba/ansible playbooks/earlyoom-deploy.yml).
+          # Sourced by systemd from earlyoom.service (EnvironmentFile=-).
+          # Fleet parity args: hourly memory report. Host-specific victim
+          # exemptions live in per-host EARLYOOM_ARGS — see
+          # playbooks/earlyoom-avoid-devin-desktop.yml (tony-dell) and
+          # playbooks/archive/earlyoom-avoid-jev.yml (idc02) for the pattern.
+          #
+          # Options to pass to earlyoom
+          EARLYOOM_ARGS="{{ earlyoom_args }}"
+          #
+          # Examples (upstream):
+          #   EARLYOOM_ARGS="-m 15 -s 5"     # looser SIGTERM thresholds
+          #   EARLYOOM_ARGS="--avoid '(^|/)(init|X|sshd)$'"
+      register: earlyoom_args_line
+      notify: Restart earlyoom
+      tags: [guard]
+
+    - name: Probe earlyoom.service unit-file presence
+      # Read-only probe so --check on a not-yet-installed host can skip the
+      # systemd task cleanly instead of failing on a missing unit (same
+      # pattern as zram-swap-deploy.yml's check-mode preview).
+      ansible.builtin.command: systemctl list-unit-files earlyoom.service --no-legend --no-pager
+      register: earlyoom_unit_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [guard]
+
+    - name: Enable and start earlyoom.service
+      ansible.builtin.systemd_service:
+        name: earlyoom.service
+        enabled: true
+        state: started
+        daemon_reload: "{{ earlyoom_pkg_result.changed or earlyoom_args_line.changed }}"
+      when: >-
+        (earlyoom_unit_probe.stdout is search('earlyoom\\.service'))
+        or (not ansible_check_mode)
+      tags: [guard]
+
+    - name: Flush handlers so earlyoom restarts before verification
+      ansible.builtin.meta: flush_handlers
+      tags: [verify]
+
+    - name: Syntax-check the defaults file
+      ansible.builtin.command: /bin/sh -n {{ earlyoom_defaults }}
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Check earlyoom service state
+      ansible.builtin.command: systemctl is-active earlyoom.service
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: earlyoom_state
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert earlyoom is active after converge
+      ansible.builtin.assert:
+        that:
+          - earlyoom_state.stdout == 'active'
+        fail_msg: >-
+          earlyoom.service is '{{ earlyoom_state.stdout }}' after converge;
+          check `journalctl -u earlyoom.service -n 50` on the host.
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Read the running earlyoom argv
+      ansible.builtin.command: pgrep -a earlyoom
+      changed_when: false
+      check_mode: false
+      register: earlyoom_argv
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the running earlyoom carries the configured args
+      ansible.builtin.assert:
+        that:
+          - earlyoom_expected_argv in earlyoom_argv.stdout
+        fail_msg: >-
+          Running earlyoom argv '{{ earlyoom_argv.stdout }}' does not
+          carry the configured args '{{ earlyoom_args }}' — the unit may
+          not have reloaded /etc/default/earlyoom.
+      vars:
+        earlyoom_expected_argv: >-
+          {{ earlyoom_args | regex_replace("['\"]", "") }}
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Capture earlyoom journal tail (armed evidence)
+      ansible.builtin.command: journalctl -u earlyoom.service -n 15 --no-pager
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: earlyoom_journal
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report verification summary
+      ansible.builtin.debug:
+        msg: >-
+          earlyoom={{ earlyoom_state.stdout | default('n/a') }}
+          argv={{ earlyoom_argv.stdout | default('n/a') }}
+          journal_tail={{ earlyoom_journal.stdout_lines | default([]) | last | default('n/a') }}
+      tags: [verify]
+
+  handlers:
+    - name: Restart earlyoom
+      ansible.builtin.systemd_service:
+        name: earlyoom.service
+        state: restarted
+      # Skip in --check on a not-yet-installed host (no unit to restart);
+      # a real run always executes so a missing unit fails loudly.
+      when: >-
+        (earlyoom_unit_probe.stdout is search('earlyoom\\.service'))
+        or (not ansible_check_mode)
+      tags: [guard]

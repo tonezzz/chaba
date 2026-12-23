@@ -1,0 +1,39 @@
+id: lab-data-gold-thb-usd-lab-job-not-append-ebd950
+title: 'Lab data: gold-thb-usd-lab job not appending on tony-dell — usd_thb.csv stale since 2026-12-14'
+column: done
+updated: 2026-12-19 14:33
+brief: 'Found 2026-12-19 during USD/THB change-point analysis: data/usd_thb.csv ends 2026-12-14 but Yahoo THB=X
+  has rows through 2026-12-19 (verified live). No gold-thb-usd-lab.timer under systemd user OR system on tony-dell
+  — generated unit exists at systemd/generated/tony_dell/gold-thb-usd-lab.{service,timer} but appears not installed/enabled.
+  gold-eval/paper exists so the pipeline ran historically. Distinct from lab-usd-thb-stale-since-1206 (that was
+  repo-sync-recover reset; rescue branch tony-dell-wip-1797120121 only has through 12-11).'
+priority: medium
+tags:
+- lab
+- data-quality
+- gold
+spec: 'Verify where gold-thb-usd-lab actually runs (host? kanban-dispatch? dead install?). If dead: install/enabled
+  per host-hygiene rules or update ssot.jobs.yml host field. If alive elsewhere: explain why tony-dell exec checkout
+  data/ does not get fresh rows (job writes %h/CascadeProjects/chaba — which checkout does %h resolve to on the
+  real runner?). Done-when: usd_thb.csv on the canonical checkout appends daily again OR job retirement documented.'
+ref: OPS-2671
+comms:
+- at: 2026-12-19 13:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 13:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 14:33
+  from: devin
+  text: 'CORRECTION — card premise was wrong. This session ran on tony-macbook, not tony-dell: the macbook exec
+    checkout data/ is stale because tony-dell job outputs are uncommitted WIP there (repo-sync-recover cadence,
+    SYS-2330 territory). Verified on tony-dell: gold-thb-usd-lab.timer fired today 06:30, exit 0; usd_thb.csv there
+    ends 2026-12-18 fresh; news_sentiment_{xau,thb,set}.csv + news_headlines jsonl exist. Real weakpoint found instead:
+    today''s run logged HTTP 429 from Google News RSS for ALL thre'
+- at: 2026-12-19 14:33
+  from: tony
+  text: closed by tony
+action:
+  status: done

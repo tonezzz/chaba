@@ -1,0 +1,377 @@
+id: ada-hub-persona-media-pwa-spec-gap-spec-gap
+title: 'ada-hub-persona-media-pwa-spec-gap: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-22 22:57
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-135502-remainder-of-ada-hub-persona-m covered only part of
+  ada-hub-persona-media-pwa-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-hub-persona-media-pwa-spec-gap — spec_coverage gap declared by dispatch 25691222-135502-remainder-of-ada-hub-persona-m
+  (outcome doc dispatch-outcome-25691222-135502-remainder-of-ada-hub-persona-m.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-hub-persona-media-pwa-spec-gap.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN — Tony opens /apps/ada/ on phone+macbook, switches personas, plays KK track with viz, browses Immich
+  recents, all tailnet, no passwords in page source
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of ada-hub-persona-media-pwa — spec_coverage gap declared by dispatch 25691222-130512-goal-one-ada-hub-pwa-top-tabs-
+  (outcome doc dispatch-outcome-25691222-130512-goal-one-ada-hub-pwa-top-tabs-.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-hub-persona-media-pwa.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - P4 hub-native ws voice client, cross-persona handoff, now-playing → viz/screens cast
+
+  - DONE WHEN — Tony opens /apps/ada/ on phone+macbook, switches personas, plays KK track with viz, browses Immich
+  recents, all tailnet, no passwords in page source
+
+
+  --- parent spec (context) ---
+
+  GOAL: one ''Ada Hub'' PWA — top tabs [Voice | Chat | Music | Photos | Personas] — that fronts the live Ada personas
+  plus shared media libraries. Tony 2026-12-22: ''integrate photos and musics into ada apk; top menu for voice,
+  available ai&persona, chat, music&photo ui''. Decisions locked with Tony: (1) host on tony-dell edge /apps/ada/
+  ; (2) auth = device-entered creds v1 (localStorage), server-side cred proxy later; (3) voice/chat embed persona
+  PWAs via iframe v1, native hub ws client later; PWA first, TWA/APK wrap optional later.
+
+
+  EXISTING (verified 2026-12-22): personas = separate ada-voice backends, keep per-instance isolation — Chaba/tony
+  idc03:8002 (/apps/ha/ada-tony/), Ada-Michael idc03:8003 (/apps/ha/ada-michael/), Kaewta idc03:8007 (/apps/ha/ada-kk/);
+  ada-dev excluded (lab). Music = navidrome tony-dell :4533, Subsonic API same-origin /apps/navidrome/rest/* (getAlbumList2/getAlbum/search3/stream.view
+  token-auth s+t=md5(pw+salt), 206 range OK, 60 tracks gdrive:KK-Music); creds ~/.config/secrets/navidrome.env on
+  dell. Photos = Immich v3.4.2 con01 tailnet :2283, 2529 assets, own API key auth; public edge pending card immich-public-edge-photos.
+  Chat = ada-chat-card web component in ada-voice pwa/cards/ (parameterizable per backend). Voice = existing ws
+  flow + per-lane issued-key unlock.
+
+
+  BUILD:
+
+  P0 hub shell /apps/ada/ static on dell (stacks/web/public/apps/ada/): tab bar + persona cards (live /api/health
+  ping per persona, name/avatar, set-active) + deep-links. routes.yml entry + apps.yml catalog.
+
+  P1 Music tab: navidrome Subsonic client — album grid -> tracklist -> HTMLAudio queue; unlock = enter kk password
+  once (localStorage); per-track ''visualize'' -> /apps/viz/?src=<stream-url> (OPS-2690 tie-in); optional ''send
+  to screens'' via /api/input-bridge/viz.
+
+  P2 Photos tab: Immich REST (/api/assets, /api/albums) with user-supplied API key unlock; recent grid + album view;
+  tailnet-only v1.
+
+  P3 Voice+Chat tabs: iframe embed selected persona''s existing PWA (zero new voice code); chat tab reuses ada-chat-card
+  pointed at persona backend.
+
+  P4 hub-native ws voice client (replace iframe), cross-persona handoff, now-playing -> viz/screens cast.
+
+
+  LATER (not this card): server-side cred proxy (board-api/input-bridge injects navidrome+immich creds so nothing
+  secret touches the client); public edge via kk-music-public-edge/immich-public-edge-photos OAuth cards; TWA wrap
+  for real APK.
+
+
+  DONE WHEN: Tony opens /apps/ada/ on phone+macbook, switches personas, plays a KK track with viz, browses Immich
+  recents — all tailnet, no passwords in page source.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797930182
+  lane: devin
+  lane_source: fallback
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-22 15:12
+    close_held: 2026-12-22 15:27
+    spec_cov_carded: ada-hub-persona-media-pwa-spec-gap-spec-gap-spec-gap
+  runner: tony-dell
+  task_id: 25691222-170314-remainder-of-ada-hub-persona-m
+  result: 'exit=0 github/github-mcp-server, org.opencontainers.image.description=GitHub''s official MCP Server)
+    | devin-task-25691222-170314-remainder-of-ada-hub-persona-m.service: Consumed 26.114s CPU time over 2min 36.077s
+    wall clock time, 1.1G memory peak.'
+  verified: true
+comms:
+- at: 2026-12-22 14:42
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-22 14:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares app, chat, front,
+    hub, immich, kaewta)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa-spec-gap'' (review/done shares 130512,
+    25691222, goal, hub, media, persona)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares 4533, auth, music,
+    navidrome, oauth, photo)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares hub, md5,
+    media, nothing, persona, pwa)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, immich,
+    library, music, photo, proxy)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bridge, cast,
+    input)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares ping, stream)'
+- at: 2026-12-22 14:43
+  from: con01
+  text: claimed
+- at: 2026-12-22 14:43
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: started devin-task-20261222-144442-remainder-of-ada-hub-persona-m on con01 (dispatch)
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-hub-persona-media-pwa] primer injected 8 lesson(s): ada-ha-tony invite
+    API ; Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; [phone-remote-screen-icon]
+    spec-gap-of-spec-gap cards can see the state change m; [ada-hub-persona-media-pwa-spec-gap] primer injected
+    8 lesson(s): [ada-hub-perso; [phone-node-chaba] verified closeout sweep: original onboarding spec items are
+    n; "tony-dell `tony` sudo has NOPASSWD for `/usr/sbin/shutdown` '
+- at: 2026-12-22 14:46
+  from: devin
+  text: 'Picked up DONE-WHEN remainder on con01. Plan: (1) verify merged code is actually live on edges now (merge
+    ~14:27 + hourly syncs), (2) headless end-to-end pass of every DONE-WHEN clause (persona switch, KK track+viz,
+    Immich recents, no secrets in source), (3) raise Tony request for the literal phone+macbook acceptance pass
+    if headless coverage is complete.'
+- at: 2026-12-22 14:53
+  from: devin
+  text: 'raised request done-when-needs-your-hands-on-pass-every-024dd6: DONE WHEN needs your hands-on pass — everything
+    else verified headlessly today. Please open https://tony-dell.taila0626a'
+- at: 2026-12-22 14:53
+  from: devin
+  text: 'Headless DONE-WHEN sweep (con01 dispatch): personas all healthy (health/PWA/chat 200 x3 incl ada-kk on
+    idc03); navidrome full flow verified via edge — getAlbumList2 15 albums, getAlbum 9 songs, stream.view Range=206
+    audio/x-wav, getCoverArt 200 png, search3 ok; Immich via /apps/immich proxy — ping pong, search/metadata real
+    recents, 44 albums, thumbnails 200 webp; input-bridge viz-now live both edges; ws probe all 3 lanes — no-key=403,
+    admin key=ready+session (tony+michael clean). NO secrets in '
+- at: 2026-12-22 15:07
+  from: devin
+  text: 'Post-sync live verification on tony-dell edge (canonical host): /apps/ada/ serves NEW build — index.html
+    refs app.js+voice.js, all 5 tabs; app.js 26024B voice.js 25906B; viz/app.js crossOrigin fix live; /apps/immich
+    ping=pong + search/albums/thumbs verified earlier; input-bridge viz-now live; navidrome 206 stream + ACAO:*
+    verified. Only gap: /apps/ha/ada-kk 404 on edge — stale Caddyfile inode in web container (same OPS-3014 hazard,
+    now confirmed on tony-dell; flagged on that card). Non-fatal: vo'
+- at: 2026-12-22 15:08
+  from: devin
+  text: 'DONE — verification sweep complete, commit 102806d47f5 on dispatch/20261222-144442-remainder-of-ada-hub-persona-m
+    (outcome doc + trail docs/ssot/jobs/ada/2026-12-22-ada-hub-donewhen-verify.yml). Every machine-checkable DONE-WHEN
+    clause verified LIVE on tony-dell edge post-15:04 sync: new hub build serving (app.js+voice.js, 5 tabs), 3 personas
+    healthy + ws handshake verified (403 no-key / ready+session with key), navidrome albums→206 stream→cover→search
+    + ACAO:* verified, Immich recents/albums/th'
+- at: 2026-12-22 15:12
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-144442-remainder-of-ada-hub-persona-m no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 15:12
+  from: chaba
+  text: 'merge-sweep: merged 302f0bd8 (dispatch/20261222-144442-remainder-of-ada-hub-persona-m from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-144442-remainder-of-ada-hub-persona-m.md)
+    — held in review (open request(s) [''done-when-needs-your-hands-on-''] block close)'
+- at: 2026-12-22 15:12
+  from: local
+  text: 'pub milestone: card verified: ada-hub-persona-media-pwa-spec-gap-spec-gap on idc03 — merged 302f0bd8 (dispatch/20261222-144442-remainder-of-ada-hub-persona-m
+    from con01) -> origin/master — verified — held — merged 302f0bd8 (dispatch/20261222-144442-remainder-of-ada-hub-persona-m
+    from con01) -> origin/master — verified — held in review (open request(s) [''done-when-n [evt-cf05d7097120614c]'
+- at: 2026-12-22 15:13
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-144442-remainder-of-ada-hub-persona-m already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-144442-remainder-of-ada-hub-persona-m.md)
+    — held in review (open request(s) [''done-when-needs-your-hands-on-''] block close)'
+- at: 2026-12-22 15:13
+  from: local
+  text: 'pub milestone: card verified: ada-hub-persona-media-pwa-spec-gap-spec-gap on idc03 — dispatch/20261222-144442-remainder-of-ada-hub-persona-m
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261222-144442-remainder-of-ada-hub-persona-m
+    already in origin/master (ancestor check — landed mid-sweep) — verified — held in review (open request(s [evt-dd7ae73861ca5ea2]'
+- at: 2026-12-22 15:13
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-144442-remainder-of-ada-hub-persona-m,
+    branch dispatch/20261222-144442-remainder-of-ada-hub-persona-m on con01'
+- at: 2026-12-22 15:18
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 15:18
+  from: chaba
+  text: pushed dispatch/20261222-144442-remainder-of-ada-hub-persona-m to origin
+- at: 2026-12-22 15:18
+  from: chaba
+  text: dispatch/20261222-144442-remainder-of-ada-hub-persona-m already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 15:27
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''done-when-needs-your-hands-on-''] block close)'
+- at: 2026-12-22 15:27
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-hub-persona-media-pwa-spec-gap-spec-gap-spec-gap
+    (1 item(s): DONE WHEN — Tony opens /apps/ada/ on phone+macbook, switches personas, plays KK track with viz,
+    browses Immich recents, all tailnet, no passwords in page source)'
+- at: 2026-12-22 15:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on ada-hub-persona-media-pwa-spec-gap-spec-gap — auto-card ada-hub-persona-media-pwa-spec-gap-spec-gap-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-22 15:35
+  from: tony
+  text: 'answered done-when-needs-your-hands-on-pass-every-024dd6: Verified — all flows work on my devices'
+- at: 2026-12-22 15:35
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 15:50
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: spec refs re-verified live 2026-12-22 (same infra identifiers
+    as root card ada-hub-persona-media-pwa which is stamped; edges re-checked by dispatch 154500)'
+- at: 2026-12-22 16:03
+  from: chaba
+  text: classified as devin (fallback conf 0.10)
+- at: 2026-12-22 16:03
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 16:03
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 16:03
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:03
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:03
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 16:04
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.54 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.18 > 1.5)'
+- at: 2026-12-22 16:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:32
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:56
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-22 17:02
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 17:03
+  from: chaba
+  text: started devin-task-25691222-170314-remainder-of-ada-hub-persona-m on tony-dell (dispatch)
+- at: 2026-12-22 17:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-hub-persona-media-pwa] primer injected 8 lesson(s): ada-ha-tony invite
+    API ; Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; [phone-remote-screen-icon]
+    spec-gap-of-spec-gap cards can see the state change m; [ada-hub-persona-media-pwa-spec-gap] primer injected
+    8 lesson(s): [ada-hub-perso; [phone-node-chaba] verified closeout sweep: original onboarding spec items are
+    n; "mn01 cannot ssh to con01 (publickey denied) — board-api comm'
+- at: 2026-12-22 17:03
+  from: devin
+  text: 'Picked up DONE-WHEN remainder on tony-dell. Tony already answered the hands-on request on this card at
+    15:35 (+07): "Verified — all flows work on my devices"; grandchild spec-gap-spec-gap-spec-gap auto-closed 16:12.
+    Re-checking live edges for regressions, then recording acceptance.'
+- at: 2026-12-22 17:05
+  from: devin
+  text: 'DONE — no code needed; DONE WHEN was already satisfied. Tony answered this card''s hands-on request 15:35
+    +07: "Verified — all flows work on my devices" (phone+macbook pass: persona switch, KK track+viz, Immich recents).
+    This dispatch re-verified live ~17:05 +07 for regressions: /apps/ada/ 200 both edges (app.js 26024B/voice.js
+    25906B), persona /api/health+/api/auth/status 200 x3 on idc03, ws no-key 403, /apps/immich ping pong + key-gated
+    API (401 w/o x-api-key = correct, key is client-side local'
+- at: 2026-12-22 17:10
+  from: tony-dell
+  text: 'finished (ok): exit=0 github/github-mcp-server, org.opencontainers.image.description=GitHub''s official
+    MCP Server) | devin-task-2569122'
+- at: 2026-12-22 17:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 17:10
+  from: chaba
+  text: pushed dispatch/25691222-170314-remainder-of-ada-hub-persona-m to origin
+- at: 2026-12-22 17:10
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 17:10
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 17:10
+  from: chaba
+  text: auto-merged f0ff180c (dispatch/25691222-170314-remainder-of-ada-hub-persona-m) → origin/master
+- at: 2026-12-22 17:10
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-170314-remainder-of-ada-hub-persona-m,
+    branch dispatch/25691222-170314-remainder-of-ada-hub-persona-m'
+- at: 2026-12-22 17:12
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 22:57
+  from: chaba
+  text: auto-carded from ada-hub-persona-media-pwa-spec-gap's spec_coverage gap — dispatch 25691222-135502-remainder-of-ada-hub-persona-m
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691222-135502-remainder-of-ada-hub-persona-m.md)
+    carry the context
+ref: OPS-3021
+claim:
+  since: 2026-12-22 17:02
+requests:
+- id: done-when-needs-your-hands-on-pass-every-024dd6
+  ask: 'DONE WHEN needs your hands-on pass — everything else verified headlessly today. Please open https://tony-dell.taila0626a.ts.net/apps/ada/
+    on phone+macbook: switch personas (Chaba/Michael/Kaewta), play a KK track with viz, browse Immich recents. Note:
+    Kaewta voice lane is currently provider-capped (Gemini billing cap, known kk-ha degraded-mode pattern) — persona
+    switch + chat still route fine. Reply with the result.'
+  status: answered
+  at: 2026-12-22 14:53
+  from: devin
+  options:
+  - Verified — all flows work on my devices
+  - Issues found — details in comment
+  - Not tested yet — keep in review
+  suggested: Verified — all flows work on my devices
+  answer: Verified — all flows work on my devices
+review_kind: verify
+spec_verified: '2026-12-22'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 17:12
+  note: verified — evidence checks green, closing itself

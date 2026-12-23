@@ -1,0 +1,42 @@
+title: "opencode-lane spec-gap reverify — both items confirmed done, consumer-proof artifact preserved (2026-12-23)"
+date: 2026-12-23
+dispatch: 20261223-074431-remainder-of-opencode-lane-ena
+card: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+ref: OPS-2781 / OPS-3061 / KNB-2780
+
+context: |
+  Stale re-run: card queued 06:33, parallel dispatch 070237 closed the
+  spec gap at 07:17 (commit 07448e7bb83 — lane_gate fast-track, runner
+  opencode_bin() fix, con01 S1->S3, OPS-3061 consumer proof). This
+  session (claimed 07:43 on mn01) independently re-verified live state
+  and preserved the stranded artifact.
+
+verified_state: |
+  - con01 stage.json current_stage=S3 (by:tony fast-track, attestation
+    sha256 862a2263...8b32 recorded; jobs_completed {S0:6,S3:1}).
+  - con01 runner-agent env: OPENCODE_LANES=1, OPENCODE_BIN set,
+    JEV_LANE=1.
+  - OPS-3061 (opencode-lane-con01-consumer-proof): con01 claimed 07:14,
+    unit devin-task-...-1797984846 ran executor=opencode
+    profile=ops-readonly, finished ok 07:15 — journal verified live.
+    Claim came through the normal queued->claim path (no manual
+    routing); card's target_host=con01 was set at author time.
+  - idc02 stage.json S3, jobs {S0:5,S1:1,S2:5,S3:17}, OPENCODE_LANES=1.
+  - Fleet actually-serving executor=opencode: 2 hosts (idc02+con01).
+    mn01/tony-omen have OPENCODE_LANES=1 groundwork but S0/non-pool.
+
+changes: |
+  - evals/opencode-lane/reports/2026-12-23-con01-consumer-proof-artifact.json —
+    OPS-3061 artifact copied byte-identical from con01 claim worktree
+    dispatch-wt-opencode-lane-con01-consumer-proof-1797984846 (merge-
+    sweep fetch from idc03 failed 07:29; worktree intact on con01).
+    Previously existed only on con01 local disk — now durable in git.
+    (reports/ not out/: evals/*/out/ is gitignored per OPS-0037.)
+
+open_items: |
+  - OPS-3061 card in review, verified=false: merge-sweep withheld the
+    stamp (artifact verdict / profile-verified.json incomplete); the
+    runner closeout owns that card. Artifact landing here may satisfy
+    its artifact_landed check on next sweep.
+  - -spe truncated duplicate card = merge-sweep 60-char bug (OPS-3074);
+    covered-by-parent, safe to close.

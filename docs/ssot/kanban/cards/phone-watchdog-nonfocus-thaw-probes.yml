@@ -1,0 +1,184 @@
+id: phone-watchdog-nonfocus-thaw-probes
+title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
+column: done
+updated: 2026-12-20 20:13
+priority: high
+tags:
+- phone-node
+- watchdog
+- live-verification
+spec: 'Follow-up to OPS-2866 / PR #392. Do NOT deploy anything and do NOT merge PR #392. Live facts already established
+  on chaba-phone (Honor NAA-LX2, MagicOS 9, Android 15): `am unfreeze --sticky com.termux` is accepted but does
+  not prevent/thaw PowerGenie CachedFreezer; direct cgroup.freeze write is permission-denied; TermuxService is non-exported;
+  RunCommandService and Termux ContentProviders are denied because adb shell lacks com.termux.permission.RUN_COMMAND;
+  only starting TermuxActivity is currently proven to thaw. Goal now is to find a lifecycle-event thaw that does
+  not visibly steal focus.
+
+
+  Runs on: tony-omen. Use existing ssh access to idc03, then idc03''s authorized adb access to the phone. This is
+  a read/diagnostic probe except for one explicitly authorized reversible file creation below. Do not edit kanban
+  YAML directly. Do not disable PowerGenie or make system-level changes.
+
+
+  Test in priority order and report exact command/output/evidence:
+
+  1. Determine whether installed Termux is debuggable: `adb shell run-as com.termux id` or equivalent. If run-as
+  works, test whether run-as can start TermuxService/RunCommandService without UI and whether that thaws cgroup.freeze
+  / restores ssh. If run-as is denied, record it and move on.
+
+  2. FileShareReceiverActivity exported-activity poke. During a normal v3.2 thaw/ssh window, backup any existing
+  `/data/data/com.termux/files/home/bin/termux-url-opener` and create a tiny executable no-op shell script there
+  (`#!/data/data/com.termux/files/usr/bin/sh` + `exit 0`, correct owner/mode) so the receiver finishes immediately.
+  Then test: `am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT
+  http://127.0.0.1/ -n com.termux/.app.api.file.FileShareReceiverActivity` from idc03 adb. Measure cgroup.freeze
+  before/during/after, ssh banner/ssh command result, and `dumpsys window` focused app before/immediately/after.
+  Important: determine whether the user sees a persistent Termux screen, a brief flash, or no visible UI. If the
+  component name is wrong because it is an activity-alias, inspect `cmd package resolve-activity`/`dumpsys package
+  com.termux` and use the correct exported alias/component.
+
+  3. Test wake-lock state: whether TermuxService is actually foreground (`dumpsys activity services com.termux`
+  / notification state), whether `termux-wake-lock` is held, and if not whether acquiring it during ssh changes
+  time-to-freeze. Do not leave a new wake lock held unless it clearly prevents freezing; otherwise release/restore
+  prior state.
+
+  4. Read-only PowerGenie surface: `cmd -l`, `dumpsys`/settings keys/services mentioning powergenie/freezer/cached/background,
+  looking for a supported per-app exemption or nondestructive command. Do not `pm disable`/`uninstall` powergenie
+  and do not change settings globally.
+
+
+  Done-condition: a ranked verdict for v3.4 candidates: (a) direct run-as/service poke, (b) FileShareReceiverActivity
+  poke, (c) wake-lock/service-state fix, (d) no viable non-UI mechanism. Include enough exact commands that the
+  parent session can implement the winning watchdog poke. If a probe would visibly disturb the phone user, keep
+  it as short as possible and restore the prior focused app/state.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-omen
+  status: done
+  queued_at: 1797770968
+  runner: tony-omen
+  attempts: 1
+  task_id: 20261220-195112-follow-up-to-ops-2866-pr-392-d
+  sweep:
+    stale_running: 2026-12-20 20:10
+  verified: true
+ref: OPS-2868
+comms:
+- at: 2026-12-20 19:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 19:49
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa, node, phone)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares foreground, node, phone, sticky, unfreeze)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, background,
+    honor, phone)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares edit, installed,
+    output, prevent, yaml)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v33-live-verify-deploy'' (doing/running shares focu,
+    node, phone, unfreeze, verification)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, reversible)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, order,
+    yaml)'
+- at: 2026-12-20 19:50
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 19:51
+  from: chaba
+  text: started devin-task-20261220-195112-follow-up-to-ops-2866-pr-392-d on tony-omen (dispatch executor=devin)
+- at: 2026-12-20 19:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Honor MagicOS freezes the whole Termux UID cgroup on lock+sleep regardless
+    of FG; "ansible.builtin.shell/command skip under --check unless `check_mode: false` — a; `ansible.builtin.script`
+    does not support check mode — a playbook that documents; phone-watchdog.sh lives ONLY on idc03 (~/.local/bin/,
+    not repo-tracked) — change; sync-runner-tools.sh reverts hand-synced ~/.local/bin dispatch scripts to origin;
+    runbook docs/kb/android-honor-freezer-recovery.md: Honor NAA-'
+- at: 2026-12-20 19:51
+  from: devin
+  text: dispatch 20261220-195112 started on tony-omen — probing run-as, FileShareReceiverActivity poke, wake-lock
+    state, powergenius surface via idc03->adb
+- at: 2026-12-20 20:00
+  from: devin
+  text: 'Extra reversible candidates if FileReceiver/run-as fail: `cmd deviceidle whitelist +com.termux` (record
+    prior whitelist, revert with `-com.termux` if no benefit); `cmd appops get/set com.termux RUN_IN_BACKGROUND`
+    and `RUN_ANY_IN_BACKGROUND`; `cmd usagestats set-standby-bucket com.termux active` if supported; `am set-inactive
+    com.termux false`. These are still adb-shell surfaces and may be safer than a companion APK. Do not make global
+    app_standby/freezer changes.'
+- at: 2026-12-20 20:06
+  from: devin
+  text: 'Tony confirmed at 20:06 that he ran the copy-paste setup in Termux: ~/bin/termux-url-opener exists as the
+    authorized no-op (`exit 0`) and sshd is running. Please distinguish the installed receiver implementation exactly:
+    test both `com.termux/.app.api.file.FileShareReceiverActivity` (current upstream alias) and `com.termux/.filepicker.TermuxFileReceiverActivity`
+    (older installed path if present). The spec-gap pass tested `.filepicker...` and saw persistent TermuxActivity
+    focus; the open question'
+- at: 2026-12-20 20:08
+  from: devin
+  text: 'DONE — winner found: candidate (b). Correct component on Termux 0.118.3 is com.termux/.filepicker.TermuxFileReceiverActivity
+    (noHistory; the .app.api.file.FileShareReceiverActivity name is newer master only). Verified live: poke = `am
+    start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/"
+    -n com.termux/.filepicker.TermuxFileReceiverActivity` thaws cgroup.freeze 1->0 in ~1s warm / ~6s cold, mFocusedApp
+    never left the user''s app (tested w'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-195112-follow-up-to-ops-2866-pr-392-d no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep: merged aef3ddc0 (dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-195112-follow-up-to-ops-2866-pr-392-d.md)
+    — auto-closed'
+- at: 2026-12-20 20:10
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-nonfocus-thaw-probes on idc03 — merged aef3ddc0 (dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d
+    from tony-omen) -> origin/master — verified — a — merged aef3ddc0 (dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d
+    from tony-omen) -> origin/master — verified — auto-closed [evt-f6ebf9555b7a9a96]'
+- at: 2026-12-20 20:10
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-195112-follow-up-to-ops-2866-pr-392-d,
+    branch dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d on tony-omen'
+- at: 2026-12-20 20:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 20:13
+  from: chaba
+  text: pushed dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d to origin
+- at: 2026-12-20 20:13
+  from: chaba
+  text: dispatch/20261220-195112-follow-up-to-ops-2866-pr-392-d already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-20 19:50
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 20:10
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-195112-follow-up-to-ops-2866-pr-392-d.md

@@ -1,0 +1,83 @@
+---
+title: "job-runs growth policy — retention 21d + producer-side skipEmbeddings (idc03 disk-full follow-up)"
+subtitle: >
+  2026-12-20: card job-runs-growth-policy-retention-30d-21d-6a2e6e.
+  job-runs is the mddb-cms regrowth engine (~15k docs/day, was 484-553k
+  docs at the 2026-12-18 disk-full postmortem). Policy landed as option
+  (c) — both levers — after verifying the embed side was already covered
+  server-side.
+icon: database-check
+date: 2026-12-20
+card: job-runs-growth-policy-retention-30d-21d-6a2e6e
+status: applied-in-repo (takes effect on next prune run + next job-emit deploy via repo sync)
+
+findings:
+  - "NO consumer vector-searches job-runs — verified. Every reader
+    (scripts/lib/jobruns.py iter_docs/fetch_runs, job-run-distill.py,
+    job-runs.py, fleet-jobs-report.py, job-health-sweep.py,
+    kanban-act.py) uses POST /v1/search with query=\"\" + meta filters
+    (ts/job_id/host/kind). No /v1/vector-search or embed-query call
+    targets the collection anywhere in scripts/, apps/, tools/,
+    mcp*/, stacks/."
+  - "Option (b) was ALREADY half-done server-side: the cms quadlet
+    (stacks/idc03/mddb-cms/mddb-cms.container) sets
+    MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs on image
+    localhost/mddb:2.19.14-embedstorm (card
+    mddb-embed-storm-resilience-jobruns-breaker, applied+verified
+    2026-12-18). Live vector-stats on 2026-12-19 showed 221,423
+    unembedded of 553,143 — the skip is live; the ~331k embedded docs
+    are pre-skip legacy that age out under retention."
+  - "All MDDB job-runs writes funnel through ONE function:
+    scripts/ops/job-emit.py _mirror_mddb (systemd ExecStopPost for
+    every emit_run job + the ansible-ledger bridge which imports the
+    same module). One body edit covers the whole fleet."
+
+applied:
+  - "docs/ssot/infrastructure/ssot.mddb-retention.yml: job-runs sweep
+    max_age_days 30 -> 21 (option a). 21d = 1.5x the distill 14d
+    window; still covers job-runs.py stats (7d) and fleet-jobs-report
+    (24h). Steady-state ~315k vs ~450k docs at ~15k/day inflow."
+  - "scripts/ops/job-emit.py: /v1/add body gains
+    options:{skipEmbeddings:true} — producer-side intent so the docs
+    stay vector-free even if the quadlet env is ever dropped
+    (defense-in-depth; same flag github-repo-assess.py uses on
+    /v1/add-batch)."
+  - "docs/ssot/infrastructure/ssot.jobs.yml: emit_run doc updated to
+    record the skipEmbeddings contract."
+
+verification:
+  - "python3 -m py_compile scripts/ops/job-emit.py OK; yaml.safe_load
+    on both SSOT files OK; render-jobs.py --check: OK 557 jobs."
+  - "Simulated _mirror_mddb with a stubbed urlopen: request body
+    carries options={\"skipEmbeddings\": true} alongside
+    collection/key/lang/contentMd/meta."
+  - "NOT verified live: mddb-cms :11027 did not answer /health or
+    /v1/stats within 60s from mn01 during this dispatch (consistent
+    with the 2026-12-19 embed-path wedge record) — the first real
+    skipEmbeddings write and the first 21d sweep are unproven until
+    the bank recovers."
+
+rollout_notes:
+  - "Retention: prune-old-docs.py loads ssot.mddb-retention.yml at
+    run time — the 21d window applies on the next daily 09:30 +07
+    run after the idc03 served checkout syncs. FIRST sweep will be a
+    catch-up: docs aged 21-30d (~135k at 15k/day) all become eligible
+    at once — ~9x a normal daily drain. deleteWhere caps 1000/call
+    and commits per chunk, so a budget/timeout mid-sweep loses
+    nothing; expect the first run(s) to take hours, not minutes."
+  - "skipEmbeddings: takes effect per-host as each exec checkout
+    syncs (chaba-repo-sync.timer) and jobs next fire ExecStopPost.
+    No unit reinstall needed — job-emit.py is invoked by path from
+    the checkout."
+  - "Other high-volume ledger collections assessed: none qualify.
+    ada-ha-bank-devin-handoff ledger prefixes already carry scoped
+    bulk sweeps; devin-lesson-bank is bounded/small; host-logs is at
+    3d; infrastructure-ssot is ~20k docs. job-runs was the only
+    unbounded high-volume append-only ledger on an embed bank.
+    ada-*-bank memory collections untouched per spec."
+
+followups:
+  - "If the 21d->30d steady-state math changes (inflow grows),
+    revisit — the file's own note: doc-count retention does not slow
+    bbolt file regrowth; weekly compaction is the byte-reclaim
+    mechanism."

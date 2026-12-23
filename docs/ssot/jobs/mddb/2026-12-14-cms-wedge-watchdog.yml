@@ -1,0 +1,92 @@
+title: mddb-cms accept-queue wedge — watchdog auto-recovery + backup-failure forensics
+subtitle: 2026-12-14 dispatch — 28h silent wedge on :11027; new 2-min
+  health watchdog with gated auto-restart installed on idc03
+icon: heart-pulse
+
+card: mddb-cms-wedge-healthcheck
+date: 2026-12-14
+dispatch: 25691214-093414-incident-mddb-cms-service-acti (tony-dell)
+status: DONE — watchdog live on idc03 (timer active, 2min cadence,
+  first natural runs rc=0), simulated-wedge drill verified alert +
+  auto-restart + recovery end-to-end
+
+# ------------------------------------------------------------- context
+context: |
+  Card brief (MEM-2364): mddb-cms.service on idc03 stayed
+  active(running) ~28h while its TCP accept queue filled (8193/8192) —
+  every client (fleet MDDB_BASE_URL default http://100.102.134.91:11027,
+  board-api mirrors, market-sentiment publish) timed out. Detected via
+  job mddb_error URLError timeouts, not any monitor. Manual
+  `systemctl --user restart` recovered in <1min.
+
+# ------------------------------------------------------------- findings
+findings: |
+  WEDGE SIGNATURE: process alive + port bound but accept queue full —
+  TCP connects complete (kernel backlog) yet no HTTP response ever
+  arrives. `curl --max-time` on /health catches it; systemd shows
+  active(running) throughout. Same class as the 2026-12-05 litellm :4000
+  wedge (OPS-1808) and the mddb-ops :11026 ~31h wedge in KNOWN_PITFALLS.
+
+  BACKUP FORENSICS (card item c — verified): journalctl --user -u
+  mddb-backup.service shows leader leg ok 02:43, ops leg ok 03:09, then
+  the mddb-cms leg ran 03:09 -> 06:30:14 where TimeoutStartSec=4h SIGTERM
+  killed it ('timeout'). Healthy baseline (Dec 13): cms leg ~14min ->
+  1.8G .db.gz. The wedge onset was ~03:0x — ~6h before the ~09:26 manual
+  restart, and the entire fleet-visible timeout storm. Verdict: YES, this
+  morning's mddb-backup failure was caused by the wedge. Tonight's
+  02:30 timer is the ongoing confirmation; no rerun needed.
+
+  /health SEMANTICS (new, drill-verified): mddb-cms /health returns 503
+  through the post-restart bbolt replay + vector-index rebuild (~60-110s
+  observed 09:46->09:48 restart) then 200. systemd READY (Type=notify)
+  fires BEFORE /health is green — unit shows active while health is
+  still 503. Probe treats any non-200 as failure (correct); the
+  activating-guard plus 20min restart cooldown prevent restart loops
+  during the rebuild window.
+
+# ------------------------------------------------------------- changes
+changes: >-
+  (a) HEALTHCHECK/AUTO-RESTART — new repo script
+  scripts/mddb/cms-wedge-watchdog.py modeled on
+  scripts/litellm/liveliness-watchdog.py (probe -> consecutive-failure
+  state -> deduped board-api alert card) plus the auto-restart semantics
+  of the temporary litellm-liveliness-guard.sh pattern (fail threshold,
+  daily restart budget). Differences from litellm watchdog: it DOES
+  restart — this card's done-when requires auto-recovery.
+
+  (c) BACKUP FAILURE — verified caused by the wedge (see findings);
+  tonight's 02:30 mddb-backup.timer confirms recovery end-to-end.
+
+  (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+# ------------------------------------------------------------- verification
+verification: |
+  DRILL (simulated wedge, 2026-12-14 ~09:46-09:48 +07): timer stopped,
+  script run manually on idc03 with MDDB_CMS_HEALTH_URL pointed at a
+  dead port + isolated state file. Run 1-2: consecutive_failures 1->2,
+  alert card mddb-cms-wedge-alert auto-created + WEDGE SUSPECTED
+  comment. Run 3: AUTO-RESTART fired `systemctl --user restart
+  mddb-cms.service` (rc ok, ActiveEnterTimestamp 09:46:36),
+  POST-RESTART STILL FAILING comment (dead URL never recovers —
+  expected). Real service recovered on its own schedule: /health 503
+  during rebuild -> 200 by ~09:48. Recovery run with the real URL:
+  RECOVERED comment, episode closed. Card comms show the full sequence.
+
+  LIVE: mddb-cms-wedge-watchdog.timer enabled+active on idc03, natural
+  2-min runs rc=0 (journal: probe ok http=200, job-emit
+  service_result=success). Real state file clean
+  (~/.local/state/mddb-cms-wedge-watchdog/state.json).
+
+  DONE-WHEN mapping: "simulated wedge auto-recovers without manual
+  restart" — PROVEN by the drill (the only manual step was stopping the
+  timer to isolate state; the restart itself was the watchdog's). "The
+  detection path alerts before clients pile up" — 2min cadence alerts
+  at ~4min of wedge vs the ~6h this incident took.
+
+# ------------------------------------------------------------- trails
+trails:
+  - scripts/mddb/cms-wedge-watchdog.py (new)
+  - docs/ssot/infrastructure/ssot.jobs.yml job mddb-cms-wedge-watchdog
+  - systemd/generated/idc03/mddb-cms-wedge-watchdog.{service,timer}
+  - board-api card mddb-cms-wedge-alert (auto-card, drill episode logged)
+  - idc03 exec checkout carries the script ahead of merge (scp-installed,
+    same content as committed — repo-sync will converge post-merge)

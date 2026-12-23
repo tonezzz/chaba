@@ -1,0 +1,159 @@
+id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
+title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
+column: backlog
+updated: 2026-12-23 13:34
+priority: medium
+tags:
+- ops
+- litellm
+- gemini
+- resilience
+spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a4 / OPS-2731, doc docs/ssot/jobs/infrastructure/2026-12-23-gemini-paid-cap-pause-assessment.yml):
+  while the paid Gemini project gen-lang-client-0854236591 is spend-capped, LiteLLM model groups gemini-3.1-pro
+  (~1368 fails), gemini-3.5-flash (~1368), and gemini-3.1-flash-lite-image (~1368) log "no fallback model group
+  was found" — direct callers of these raw model_names hard-fail while the job-class aliases (chat, tool-call, eval-judge,
+  image, etc.) degrade through their configured chains.
+
+
+  What: add router_settings.fallbacks entries in stacks/idc02/litellm/config.yaml for the raw paid model_names so
+  they inherit sane degraded chains instead of hard-failing: gemini-3.5-flash -> mirror the chat-class $0-first
+  ordering; gemini-3.1-pro -> or-gemini-3.1-pro-preview + free/local legs (it is pro-tier, no free gemini leg —
+  check ssot.llm-gateway.yml job_classes for the intended chain); gemini-3.1-flash-lite-image -> the image-class
+  chain. Follow the existing dict-leg disable_fallbacks:true convention so legs do not recursively expand. Redeploy
+  litellm on idc02 (config lives stacks/idc02/litellm/config.yaml — repo-managed, surgical .bak precedent exists),
+  then verify: a raw gemini-3.1-pro call through the gateway returns a fallback-served 200 (or a clean error) instead
+  of the no-fallback error, and SpendLogs shows the fallback leg served.
+
+
+  Done when: fallbacks entries committed, litellm redeployed on idc02, one live raw-name probe per added group shows
+  fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798001850
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  result: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
+    clock time, 201.5M memory peak.'
+  last_failure: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
+    clock time, 201.5M memory peak.'
+comms:
+- at: 2026-12-23 11:19
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-23 11:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 11:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-api-paused-by-spend-caps-gcp-budg-a771a4'' (doing/running
+    shares a771a4, budg, gcp, gemini, paused, spend)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares lang, pro)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, gcp, gen,
+    lang)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares etc, managed)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak, stack)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    their)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares chain,
+    etc)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares group,
+    precedent)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.65 > 0.7)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.75 > 1.5)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 11:20
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.06 > 0.8)'
+- at: 2026-12-23 11:22
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 11:30
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-23 11:55
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 11:57
+  from: chaba
+  text: started devin-task-20261223-115710-evidence-2026-12-23-card-gemin on tony-omen (dispatch executor=claude)
+- at: 2026-12-23 11:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): "LiteLLM absorbs upstream failure only for model_names WITH router_settings.fall;
+    gemini-3.1-pro (1368 fails), gemini-3.1-pro-free (936 — free-pool daily caps, se; litellm router fallbacks recurse:
+    bare model_name legs re-expand their own chain; LiteLLM 1.105 resolves fallbacks recursively — a bare leg naming
+    a model with it; LiteLLM `resp_model` shows the actually-served deployment, not the requested ali; Some litellm
+    model-list entries (or-free-north-code, gemini-2'
+- at: 2026-12-23 11:57
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 11:57
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 12:27'
+- at: 2026-12-23 12:01
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-23 13:34
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: OPS-3134
+claim:
+  since: 2026-12-23 11:55

@@ -1,0 +1,69 @@
+title: Wiki education — publish the Cape Town 2027 trip education hub and leaves
+subtitle: >
+  The trip wiki's 30_learn_before_you_go overview and five leaf briefings
+  published to the Education namespace through the board-api wiki-education
+  door (private, wikitext), for review before the January 2027 trip.
+icon: education
+version: 1
+
+card: trip-cape-town-education-wiki-2026-12-06  # OPS-1853
+date: 2026-12-06
+source_session: "2026-12-06 OpenChamber session — Cape Town trip wiki consolidation and education restructure"
+
+delivered:
+  pages:
+    - topic: trip-cape-town-2027
+      wiki_title: Education:Trip-Cape-Town-2027
+      pageid: 411
+      revid: 1131
+      event_id: trip-education-2026-12-06-hub
+      role: "hub: reading order, how to use, keeping current"
+    - topic: trip-cape-town-2027-windsurf-wingfoil
+      wiki_title: Education:Trip-Cape-Town-2027-Windsurf-Wingfoil
+      pageid: 412
+      revid: 1132
+      event_id: trip-education-2026-12-06-windsurf
+    - topic: trip-cape-town-2027-safari-etiquette
+      wiki_title: Education:Trip-Cape-Town-2027-Safari-Etiquette
+      pageid: 413
+      revid: 1133
+      event_id: trip-education-2026-12-06-safari
+    - topic: trip-cape-town-2027-place-culture-language
+      wiki_title: Education:Trip-Cape-Town-2027-Place-Culture-Language
+      pageid: 414
+      revid: 1134
+      event_id: trip-education-2026-12-06-culture
+    - topic: trip-cape-town-2027-driver-briefing
+      wiki_title: Education:Trip-Cape-Town-2027-Driver-Briefing
+      pageid: 415
+      revid: 1135
+      event_id: trip-education-2026-12-06-driver
+    - topic: trip-cape-town-2027-practicalities
+      wiki_title: Education:Trip-Cape-Town-2027-Practicalities
+      pageid: 416
+      revid: 1136
+      event_id: trip-education-2026-12-06-practical
+  source_wiki: "Drive: 2027/South Africa - Cape Town 2027/30_learn_before_you_go/"
+  publisher: /tmp/opencode/publish_education.py (copied to the Drive _sources/)
+
+design_notes:
+  why_education: >
+    The trip wiki already carries the long-form plan; the Education namespace
+    holds the short "learn before you go" briefings Tony reads on any device,
+    with the standard review date and template. Private visibility keeps the
+    trip material inside the staff-only namespace.
+  series_convention: >
+    "trip-cape-town-2027" is the hub topic. Leaves use trip-cape-town-2027-*
+    titles; upsert the hub and leaves in place rather than forking new topics.
+  privacy: >
+    No PNR, seat, passport or contact details in the wiki lessons. The Drive
+    trip wiki remains the detailed source and is Restricted-shared.
+
+activation_gate:
+  - "DONE 2026-12-06: card trip-cape-town-education-wiki-2026-12-06 (OPS-1853) created in backlog via board-cli."
+  - "DONE 2026-12-06: POST /publish kind=lesson, from=tony, card=OPS-1853, visibility=private, meta format=wikitext, sinks=['wiki-education'] -> 6/6 delivered."
+  - "DONE 2026-12-06: fresh event ids per page (trip-education-2026-12-06-*)."
+
+verify:
+  - "DONE 2026-12-06: /lesson {op:get, source:wiki} for all six topics returns the Education: title and content (hub pageid 411 revid 1131)."
+  - "DONE 2026-12-06: node scripts/ssot-validate-all.mjs -> 0 errors (84 pre-existing warnings)."

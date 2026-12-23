@@ -1,0 +1,67 @@
+title: Comms/requests history rotation for kanban cards (KNB-0083)
+card: card-comms-rotation-standing-cards
+date: 2026-12-18
+decision: >-
+  Option (a) from the card spec — per-card append-log archive at
+  docs/ssot/kanban/card-archive/<id>.yml, bound to the existing
+  card-union merge driver. Rejected (b) MDDB (adds a service dependency
+  to the write path and isn't greppable in-repo) and (c) monthly
+  rotation (still needs a merge-safe format; append-log + union driver
+  already solves the conflict case).
+
+what_changed:
+  - >-
+    scripts/board/board-api.py: comms_add now caps card.comms at
+    BOARD_API_COMMS_CAP (default 200) and card.requests resolved
+    entries (status answered|closed) at BOARD_API_REQUESTS_CAP (200).
+    Overflow is appended to card-archive/<id>.yml BEFORE the live list
+    is truncated — a failed archive write leaves the card untouched,
+    so the audit trail is never dropped, only relocated. Open requests
+    are never rotated. Rotation mutates the live list in place
+    (entries[:] = kept) so callers holding the list reference stay
+    correct. Every requests mutation is accompanied by a comms_add, so
+    the single hook covers both histories.
+  - >-
+    Archive files mirror card shape ({id: <cid>-history, kind:
+    card-history-archive, comms: [...], requests: [...]}) so
+    merge-card-yaml's merge_cards unions comms (dedup on
+    at|from|text) and requests (by id) on concurrent appends.
+  - >-
+    .gitattributes + scripts/git-safe-pull.sh + scripts/install-hooks.sh:
+    docs/ssot/kanban/card-archive/*.yml bound to merge=card-union and
+    self-armed into info/attributes alongside the cards/*.yml line.
+  - >-
+    tests/board/test_board_api_history_rotate.py: 4 tests — 250 comms
+    cap+archive, cross-call archive append, resolved-only request
+    rotation with open-request survival, under-cap no-op.
+  - >-
+    Migration: 34 existing cards over cap rotated in this branch
+    (job-auto-health-idc03 1017->200 comms, runner-tool-drift-fleet
+    1444->200, timer-alert-tony-omen-log-shipper 1225->200, etc.).
+    Total entries preserved: card keeps newest CAP, archive holds the
+    rest; verified counts sum to originals.
+
+verification:
+  - >-
+    python3 -m unittest tests.board.test_board_api_history_rotate — 4/4
+    pass; test_board_api_reads + mutations + action_persistence +
+    claim_gates + card_date_serialization all green (113 tests).
+  - >-
+    Live /card GET keeps returning the newest CAP comms; archive is
+    plain YAML greppable via `git grep` / `rg` under
+    docs/ssot/kanban/card-archive/.
+
+notes:
+  - >-
+    card-archive/ is a sibling of cards/, not under it — every consumer
+    (load_cards, render-board2, kanban-stats, lesson_qc, report-ledger,
+    board-janitor) globs cards/*.yml only, so archives never render as
+    phantom cards.
+  - >-
+    Deploy note: rotation activates when the served checkout on idc03
+    pulls this merge; until then live board-api keeps appending
+    unbounded (next comms_add after deploy trims back to CAP).
+  - >-
+    Archive files grow unboundedly by design (audit trail); if a card
+    archives >~10k entries the per-append yaml rewrite cost may want a
+    revisit (e.g. monthly shard) — not needed at current volumes.

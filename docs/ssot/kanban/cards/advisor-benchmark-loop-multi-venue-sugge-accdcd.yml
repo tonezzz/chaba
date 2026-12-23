@@ -1,0 +1,645 @@
+id: advisor-benchmark-loop-multi-venue-sugge-accdcd
+title: Advisor benchmark loop — multi-venue suggestion ledger + scoring
+column: done
+updated: 2026-12-23 00:13
+program: OPS-2547
+tags:
+- trading
+- advisor
+- benchmark
+spec: 'Tony spec (2026-12-15 chat): keep his idea as template, refine as we progress. Wants suggestion/correction
+  cadence — NOT hourly (scores are regime flags, hourly = noise); daily digest + transition alerts only. Suggestions
+  must be concrete: buy/sell gold on jump signal, or set buying/selling steps to reduce risk; same for stocks —
+  what to buy, at what price, how to buy (price levels + size tranches). Then benchmark EACH advisor vs realized
+  outcomes, and backtest all advisors on the historical data we already have BEFORE giving more advice.
+
+
+  ARCHITECTURE (discovered 2026-12-15): the forecast-vs-reality ledger already exists — forecast_ledger.py (append-only
+  predictions.jsonl), forecast_resolve.py (resolves at 12h/1d/3d/5d/10d/21d/63d with cost model + MFE/MAE), forecast_report.py
+  (scoreboard -> ~/gold-eval/forecast/report.{md,json} + CMS market-theory-benchmark + TG summary), theories.json
+  registry (pre-registered spec_version/horizons/cost_model/baselines/kill_criteria), gold-forecast-eval job 08:10
+  daily. Gold bias-ladder already emits predictions every 30m (theory gold-bias-ladder-trend).
+
+
+  BUILD:
+
+  1. theories.json += gold-jump-hazard-regime (ensx/ext regime -> ACCUMULATE/DISTRIBUTE/HOLD, assets XAU_USD + XAU_THB_BG,
+  horizons 1d-21d) and set-buy-zone-ladder (SET screen BUY_ZONE names, mechanical -3/-6/-9% bids, assets SET:<T>).
+
+  2. live/advisor_emit.py — daily producer: gold regime rules on latest jump_hazard_{,thb_}abs2.csv row (HOT_EXT:
+  ensx_h5>=0.9 & ext_h5>=0.9 -> DISTRIBUTE w/ +0.4/+0.8/+1.2% offer rungs; COLD: ensx_h5<0.5 -> ACCUMULATE w/ 0/-0.4/-0.8%
+  bid rungs; else HOLD); SET buy-zone emits per-ticker BUY w/ bid offsets, state-file dedupe (emit on entry, refresh
+  >=10d); VI informational only v1. Levels stored as offset_pct so resolution anchors to prediction start price
+  — no live px needed, clean backtest replay.
+
+  3. forecast_resolve.py += level-fill outcomes: predictions carrying forecast.levels get per-level filled/first_fill_date
+  over each horizon window (close-only, conservative — misses intra-day wicks, disclosed); SET:<T> asset support
+  via data/set50_stocks/<T>.csv.
+
+  4. live/advisor_backtest.py — replay hazard-score history through the same regime rules -> synthetic predictions
+  -> same resolution logic -> scoreboard report (docs/reports or lab). Gold legs first; SET screen history shorter,
+  note coverage.
+
+  5. Wire advisor_emit into gold-forecast-eval exec chain (before resolve, 08:10 ICT — after 06:30 lab collect +
+  06:48 SET screen).
+
+  6. Pulse MD: small advisors section (open/resolved counts per theory, link benchmark).
+
+
+  HONEST CAVEATS: ~105 gold episodes/35y — edges need months of live suggestions; close-only fills undercount; suggestions
+  are advisory, user discretion stays theirs; no promotion/automation.'
+ref: BEN-2588
+comms:
+- at: 2026-12-15 18:11
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 18:19
+  from: devin
+  text: 'v1 loop SHIPPED + first backtest run (2026-12-15).
+
+
+    DEPLOYED: theories.json +2 theories (gold-jump-hazard-regime, set-buy-zone-ladder, pre-registered); live/advisor_emit.py
+    emits daily predictions w/ offset_pct rung levels (no live px needed); forecast_resolve.py += level_fills +
+    level_pnl_bp_vs_end + SET:<T> asset support; forecast_report.py += level-fills section; advisor_backtest.py
+    replays regime_action() over all history; wired into gold-forecast-eval 08:10 chain. First live emit verified: '
+- at: 2026-12-15 18:19
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-15 19:16
+  from: devin
+  text: 'v2 shadow candidates QUEUED + first variant backtest (2026-12-15, commit 44e239d0161 + report docs/reports/advisor-backtest-2026-12-15.md).
+
+
+    EMITTING LIVE (verified on dell): gold-jump-hazard-regime (v1 champion, 2 legs) + 3 shadows — regime-wide (sell
+    +1/+2/+3%, buy 0/-1/-2%), regime-thb (THB leg only, v1 rungs), regime-flat (no levels, direction-only). 7 gold
+    preds + 17 SET preds/day; dedupe verified.
+
+
+    BACKTEST VERDICT (147k cells, ~16s):
+
+    - regime-wide: still negative everywhere BUT ~half the '
+- at: 2026-12-15 19:32
+  from: devin
+  text: 'v3 candidates tested (2026-12-15, commits c68cd1f7e8c + 46ef146509e; reports docs/reports/jh-trade-eval-2026-12-15.md
+    + set-screen-backtest-2026-12-15.md).
+
+
+    NON-DIRECTIONAL OVERLAY (the ''tighten stops when hot'' idea, scored on risk not direction):
+
+    - trail3_hot = FIRST rule ever to beat buy&hold on USD leg: logret +2.477 vs +2.302, calmar 0.122 vs 0.118,
+    ep_saved 16/lost 4 (best asymmetry of all rules). Mechanism: -3% trailing stop armed ONLY during hot+ext regimes,
+    re-enter on peak reclaim — kee'
+- at: 2026-12-15 19:42
+  from: devin
+  text: 'Trail-overlay sensitivity sweep done (research/jh_trail_sweep.py, report docs/reports/jh-trail-sweep-2026-12-15.md).
+    175 cells/leg (K{2,3,4,5,7}% x 7 gates x 5 re-entries). USD: 46% of cells beat bh — family edge is real, not
+    a lucky point — BUT nearly all gain is h1 (pre-~2008); h2 flat/negative = era decay. Production config neighbourhood
+    all-positive on USD (+0.03..+0.20). THB: only 14% beat bh, production config loses under EVERY re-entry — earlier
+    THB trail optimism does not survive the swe'
+- at: 2026-12-15 20:14
+  from: devin
+  text: Trail-overlay workstream shipped (commits 476183c7e04 + 8e1c0675207 + report 3457069d287). (1) live/trail_overlay.py
+    shadows trail3_hot + trail3_cool equity vs bh daily into ~/gold-eval/forecast/trail_shadow.jsonl — first rows
+    reproduce sweep deltas exactly (USD +0.175/+0.122, THB -0.252/-0.120). State rides every gold prediction snapshot;
+    pulse advisors section shows LONG/FLAT + stop distance. theories.json gold-jump-hazard-trail-overlay registered
+    shadow. (2) SET per-name trail backtest (live/
+- at: 2026-12-15 21:03
+  from: devin
+  text: 'Two follow-ups shipped. (1) evt-saturation gate A/B (research/jh_gate_eval.py, docs/reports/jh-gate-eval-2026-12-15.md):
+    discovered production gate ensx&ext is mathematically IDENTICAL to ext alone — ensx=max(evt,ext)>=ext pointwise
+    makes the evt conjunct redundant; saturation never hurt the gate. Real upgrade found: evt&ext@.9 AND streak_evt>=5
+    — USD +0.277 / THB +0.077 delta_vs_bh, positive BOTH halves BOTH legs (ext-only loses -0.120 THB). Now shadowed
+    live as trail3_perst (trail_overlay VARI'
+- at: 2026-12-15 21:22
+  from: devin
+  text: 'Bear-gate + SET trail shadow shipped (96dd146509d). (1) Two shadow variants gold-jump-hazard-regime-bearveto
+    (ACCUMULATE->HOLD when bear_comp>=0.9) and -beargate (ACCUMULATE only when bear_comp<0.5), same rungs otherwise;
+    bear_comp now rides every gold prediction snapshot. Backtest (advisor-backtest-2026-12-15.md): THB ACCUMULATE
+    improves monotonically with gating — base dec +20.1bp/ladder -19.7 -> veto@.9 +29.2bp/-8.3 (n 824->685, vetoed
+    139d fwd -0.13% correctly sat out) -> gate@.5 +29.0bp hit'
+- at: 2026-12-16 09:28
+  from: devin
+  text: 'Hygiene pass (6eb4549ea81): (1) TG hazard line now carries e=ext x=ensx per leg — evt saturation made ext
+    the discriminator; live render: U 1.00/1.00/0.96 e0.03 x1.00 = pinned-ensx/cold-ext readable at a glance. (2)
+    forecast_report regime_cells — scoreboard now splits hit%/dec.bp by context: gold regime|bear_lo/mid/hi (bear_comp
+    buckets), SET idx_above/below SMA200, legacy preds fall back to snapshot regime; new Regime splits MD section
+    + report.json key, verified live (cells thin until new pred'
+- at: 2026-12-16 10:30
+  from: devin
+  text: 'CRITICAL FIX (70819335991): status-check caught that advisor_emit was NEVER wired into a schedule — gold-forecast-eval
+    ExecStart only ran forecast_resolve+forecast_report, so all 42 ledger predictions came from manual runs; daily
+    accumulation never actually started. Fixed: advisor_emit prepended to the 08:10 chain in ssot.jobs.yml (emit->resolve->report),
+    manifest re-rendered, converged to tony-dell via ansible playbooks/jobs-units-converge.yml --limit tony-dell
+    -e jobs_units_apply=true, install'
+- at: 2026-12-18 08:34
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-18 08:36
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-18 12:12
+  from: devin
+  text: 'Live-break fix (80250b9a60c): regime_cells keys used "regime|bear_bucket" — the inner | broke tid|rk|h
+    split, render_md ValueError killed forecast_report for 2026-12-17+18 (resolve kept working; report.json/TG/CMS
+    stale 2d). Separator now /. Verified: report regenerated, CMS published (timeout flake did not recur), regime
+    splits render. ALSO a live finding from the splits: every regime advisor emits HOLD — ACCUMULATE requires ensx<0.5
+    but evt saturation pins ensx=1.0, so the cold-accumulate path'
+- at: 2026-12-18 13:43
+  from: devin
+  text: 'TG desk digest shipped (commit 0e3bd660626, pushed). forecast_report.render_tg now emits the consolidated
+    morning surface: GOLD per-leg verdict (NEUTRAL/HOT_EXT/COLD + ext + bear_comp), trail overlay positions + delta-vs-bh
+    per leg, today advisor actions (HOLDx11), SET buy-zone count + SMA200 hostility, set-trail book (ZT12 37L KBANK
+    +84%), then pooled forecast hit% + ledger counts + CMS link. Live-verified on dell: tg=sent, cms=published.
+    Sample: [desk] GOLD USD NEUTRAL (ext0.03 bear0.97) | THB'
+- at: 2026-12-18 14:34
+  from: devin
+  text: 'Desk digest +top-3 SET buy-zone names (commit 9ed167c34ff, pushed). Ranked by mom6 desc, same ordering
+    as the SET screen card. Verified live: SET 22 buy-zone (BANPU, BJC, CRC) | index BELOW sma200 (hostile). First
+    send with names goes out tomorrow 08:10 ICT.'
+- at: 2026-12-18 15:13
+  from: devin
+  text: 'Desk digest v2 shipped (commit 6609dd03f63, pushed, verified live on dell): (1) Wiki table — set_stock_screen
+    now upserts Reports:SET-BuyZone-Screen via /wiki/page at 07:20 ICT daily: full 22-name table with px/r5/6m/SMA200/-3/-6/-9%
+    rungs/SMA-sits-vs-ladder + market-context section; SET card footer + digest link to it (login-gated like other
+    Reports: pages). (2) Digest top-3 ladder lines inline: BANPU 12.25 L11.88/11.51/11.15 sup 9.59 etc. (3) Macro
+    line US+AU: SPX/VIX/DXY/US10Y + ASX200/AUDUSD'
+- at: 2026-12-18 15:47
+  from: devin
+  text: 'CMS mirror shipped (commit 67c65031639, pushed, verified live). set_stock_screen now writes BOTH surfaces
+    daily at 07:20: wiki Reports:SET-BuyZone-Screen (login-gated, canonical editable) + ada-cms-pages/set-buyzone-screen
+    (markdown, public via cms.surf-thailand.com/p/set-buyzone-screen behind CF Access — same auth as other cms pages
+    Tony already uses). TG surfaces (SET card footer + desk digest ''table:'' line) now link the CMS URL. Shared
+    _bz_rows/_header_lines/_context_lines builders keep wiki '
+- at: 2026-12-18 16:51
+  from: devin
+  text: 'Macro board shipped — all 3 tiers (commit 5bb7e33a479, pushed, verified live on dell). TIER1 info layer:
+    macro_ctx v2 = 41 series (19 regional idx + 5 FX + commodities + rates/credit), breadth gauge, COT z, GLD tonnes,
+    sentiment, GSR. Digest gains ''Board'' line + ''breadth X/22''; wiki/CMS market-context now lists ANCHOR/IDX/FX/CMD/RATE
+    groups + extras. TIER2 fetch: +24 wave2 series in fetch_global_indexes (idx_/fx_ files), all backfilled ~4k
+    bars; stooq shared-opener fix (PoW once per run — was he'
+- at: 2026-12-18 16:59
+  from: devin
+  text: 'extgate variant shipped (d8e081fc895, deployed+live on dell): ACCUMULATE dead-path revived — cold gate
+    moved ensx->ext (same 0.5 thr, ~44% hist fire vs ensx ~19-25% pre-saturation). regime_action gains cold-mode
+    param shared emit/backtest; theories.json spec 2026-12-18.1 pre-registered. Live emit verified: extgate/usd+thb
+    = ACCUMULATE(cold_ext) today while all ensx variants HOLD. Full-history backtest running on dell now; ledger
+    accumulates from tomorrow 08:10.'
+- at: 2026-12-18 17:01
+  from: devin
+  text: 'extgate backtest verdict (full history, /tmp/advisor_backtest_extgate.md on dell): 21d dec bp — USD -0.5
+    (BEST of all variants: champ -5.9, bearveto -13.2, beargate -8.3), THB +38.6 n=1331 hit57.5% (vs beargate +44.3
+    but n=172 — extgate matches the edge at 7.7x coverage). THB dec turns positive from 5d (+4.1->+38.6). Ladder
+    bp still negative all variants (rung fills lag end-mark). Next iteration candidate: extgate+bearveto combo (extgate
+    currently accumulates into deep-bear days beargate would s'
+- at: 2026-12-18 17:16
+  from: devin
+  text: 'cost-model realism resolved (c5d68e8ed8e): correction to earlier concern — 0.12% roundtrip IS the measured
+    YLG board spread (docs/kb/gold-trading-ylg.md, 70-75THB on ~60.3k mid, verified 2 snapshots). Real gap was unmeasured
+    legs: app-vs-board quote, Paotang THB<->USD settlement, off-peak widening. Fix: forecast_report now re-scores
+    every directional resolution on the eval_steps COSTS_RT ladder (0.15% measured+margin / 0.5% / 1.0% stress)
+    — new ''Cost sensitivity'' section in report.md + cost_sens'
+- at: 2026-12-18 17:18
+  from: devin
+  text: 'V5 extgate-bearveto shipped (cf6830d4ec0, spec 2026-12-18.2): extgate cold gate + bearveto suppression.
+    Live-verified today — perfect contrast: extgate ACCUMULATE(cold_ext) both legs while extgate-bearveto HOLD(cold_bear>=0.9)
+    both legs (bear 0.97/0.98 pinned). Ledger now scores accumulate-into-bear vs accumulate-when-bear-cold postures
+    head-to-head. Also shipped: digest forecast line now shows dir<hit>% alongside pooled hit% (flat HOLD calls
+    were making ''1d 0.0%'' look broken — they score direct'
+- at: 2026-12-18 17:41
+  from: devin
+  text: 'Tier-1 efficiency audit clean: (1) crypto lane verified live — BTC/ETH on macro board, card crypto-bars-lane-verify
+    closed (84d1d07b5be); (2) global-index-bars now 28s wall for 33 series (was ~18min pre-stooq-fix) — timeout
+    risk gone; (3) resolution coverage audited — set-buy-zone-ladder 0 res is EXPECTED not a leak: SET horizons
+    are 5d/10d/21d/63d only, first resolutions due ~Dec 20-23, stock CSVs fresh through 12-17. No producer leaks
+    found.'
+- at: 2026-12-18 17:51
+  from: devin
+  text: 'gdxgate backtest verdict (advisor_backtest_2026-12-18b.md): ACCUMULATE cold_ext 21d dec bp — USD +15.7
+    (FIRST positive USD accumulate variant: extgate -0.5, bearveto +10.6), THB +68.5 hit61.1% (vs extgate +38.6,
+    bearveto +45.6). THB ladder bp +16.7 — first variant where rung fills beat the end-mark. Coverage holds: n=2340/1122
+    (gate binds ~11% of days). Live today: gdxgate correctly vetoed to HOLD(gdx_rich>=0.0) both legs — GDX/XAU pos
+    +0.039. Flow-version analysis (rotation momentum, down-day d'
+- at: 2026-12-18 18:28
+  from: devin
+  text: 'rotation-level sweep complete (flow-vs-level framework applied to all board pairs): GDX/XAU = champion
+    ~220bp both legs (gdxgate live). XAU/DXY moderate ~95bp USD-leg only, THB weak — not variant-worthy yet. real10y
+    rate-regime DEAD ~0bp all buckets — killed. XAU/BTC intriguing OPPOSITE sign (gold-cheap-vs-BTC accumulate days
+    -474bp USD/-406bp THB n~75/52) but only ~1yr of BTC data — retest after Monday''s --years 5 backfill deepens
+    history; if it holds it''s a crypto-beta regime gate. Pattern con'
+- at: 2026-12-18 19:50
+  from: devin
+  text: 'Consultant-lane review ran (via litellm bench key, gemini-3.5-flash-free — consult tier still unprovisioned).
+    Verdict: strong operational hygiene (pre-reg specs, ledger scoring) but alpha generation unproven; gold walkforward
+    loses to BH; MAI dual-mom independently confirmed as single-trade anomaly (matches our QC finding). Actionable
+    items carded: AUD-0139 macro PIT/lookahead audit (COT lag + FRED revisions), OPS-0140 portfolio risk overlay
+    (sizing/concentration/vol-target — real gap). Consulta'
+- at: 2026-12-18 20:15
+  from: devin
+  text: 'Tony decisions 2026-12-18: (1) both-tiny probe approved — gld_probe + set_trail_probe live in daily chain
+    (OPS-0140 comment has detail). (2) Consult lane live: LITELLM_KEY_CONSULT minted, consult-flash/pro/claude verified
+    end-to-end via idc02 LiteLLM; ADA_CONSULT_* envs set; ada-dev still the only declaring instance — prod lanes
+    do not declare it yet (v1-soak decision pending). (3) DR80 build approved: all 50 DR tickers backfilled to data/set50_stocks/,
+    daily refresh via WATCH; dr80_screen.py cl'
+- at: 2026-12-18 20:52
+  from: devin
+  text: 'SESSION HANDOFF PACKET (2026-12-18 ~21:00 ICT, devin-portfolio-pulse-advisor-bench)
+
+
+    OBJECTIVE: process Tony''s consultant-review decisions end-to-end — probes, DR80, overlay.
+
+
+    STATE @as_of: all shipped+pushed+verified on dell. Ledger 111 preds/55 res.
+
+
+    DONE TODAY: consult lane live (LITELLM_KEY_CONSULT minted, 3 tiers verified); external critique carded (AUD-0139
+    closed w/ 2 PIT fixes, OPS-0140); extgate/extgate-bearveto/extgate-gdxgate variants live (gdxgate best: THB
+    +68.5bp); gld_probe + set_'
+- at: 2026-12-19 09:43
+  from: devin
+  text: 'report-request (2026-12-19): paper-trade replay of SET+DR80 buy-zone entries on stored history.
+
+
+    SET (set_screen_backtest.py, 20,492 entries / 56 tickers, full history): zone entries UNDERPERFORM SET50 at
+    5/10/21d (excess -0.62/-0.50/-0.27%), only +0.54% at 63d; ladder bp negative at every horizon (-19 to -37bp).
+    Regime split @21d: entries while index BELOW sma200 had +0.24% excess vs -0.44% above — dips do relatively better
+    in hostile tape but absolute fwd is lower (+0.55% vs +1.06%). Per-ticke'
+- at: 2026-12-19 09:54
+  from: devin
+  text: 'deep-dive follow-up (2026-12-19): per-name autopsy + dist_sma-at-entry conditioning.
+
+
+    OUTLIER CHECK (ex-best-trade mean fwd21): KCE +2.96->+2.83 robust; COM7 +2.10->+1.97; BJC +2.26->+2.05; CBG
+    +1.26->+1.07; BANPU +1.48->+1.40. BTS +1.64->-0.10 EXPOSED (entire edge = one +558% 2012 trade — mirage). GULF
+    +1.06->+0.82 marginal. CRC negative outright.
+
+
+    MAE/MFE @21d: shallow-dip/high-hit names = BRKB80 MAE med 0.0% hit87%, AAPL80 -1.8%/68%, BJC -2.2%/53%, RATCH
+    -1.6%/52%. Deep-dip/coin-flip = PANW80'
+- at: 2026-12-19 10:00
+  from: devin
+  text: 'decisive cut (2026-12-19): zone-vs-random control + regime decomposition — answers ''does the screen actually
+    time entries?''
+
+
+    CONTROL (SET universe, zone entries vs random same-stock dates, 21d/63d via production resolver):
+
+    21d: zone +0.95% vs rand +0.41% (edge +0.53pp, hit 49.9 vs 47.6)
+
+    63d: zone +2.89% vs rand +2.09% (edge +0.80pp, hit 51.4 vs 49.0)
+
+    126d raw close-close: zone +9.16% vs rand +5.38% (edge +3.8pp — edge COMPOUNDS with horizon)
+
+
+    DECOMPOSITION @63d (isolates trend-filter vs dip-cond'
+- at: 2026-12-19 10:08
+  from: devin
+  text: 'cuts 2-3 (2026-12-19): DR80 control + breadth + r5xregime.
+
+
+    DR80 ZONE-VS-RANDOM — NEGATIVE EDGE: 21d zone +0.50% vs rand +1.99%; 63d zone +3.25% vs rand +4.14%; hit 49%
+    vs 55-57%. Buying DR80 zone transitions is WORSE than random entry — consistent with stretch-hurts gradient
+    (above-SMA200 marks local tops in DR80). dr80-buy-zone-ladder prior now negative; live ledger arbitrates (single-regime
+    ~18mo sample, directional not fatal). Lesson updated: lesson-fc16e6297d6c.
+
+
+    r5xREGIME sweet spot (both '
+- at: 2026-12-19 13:42
+  from: devin
+  text: 'trail edge decomposition (2026-12-19, ZT12_stop n=2722):
+
+
+    ENTRY FEATURES at trail entry:
+
+    - dist_sma DEAD ZONE 30-60%: +0.95%/trade, 33% win (n=333) — extended names get stopped out; non-monotonic (60%+
+    +8.21% n=159). Live probe cohort CLEAN: all 8 entries at dist 0.1-16.6%.
+
+    - r5 sweet spot DIFFERS from screen: trails want MODERATE dips r5 -3..-1% (+7.68%/41%win); deep <-5% only +4.18%/34%
+    (crashes keep falling into the stop). Screen''s 63d preferred deep dips — strategy-specific entry physics.
+
+
+    R'
+- at: 2026-12-19 13:55
+  from: devin
+  text: 'Trail entry-filter variant test — NEGATIVE result (the QC layer earning its keep).
+
+
+    Tested ZT12_stop with entry filters derived from today''s decomposition (dist_sma 30-60% dead zone, r5 -3..-1%
+    sweet spot), full history, net of 0.3% RT:
+
+
+    | variant | n | mean/trade | win% | PF | ex-best5 keep |
+
+    |---|---|---|---|---|---|
+
+    | baseline | 2651 | +5.31% | 38% | 1.89 | 86% |
+
+    | combo dist<30 & r5-3..-1 | 1682 | +6.45% | 40% | 2.19 | 83% |
+
+    | r5 -3..-1 only | 1982 | +6.24% | 40% | 2.11 | 85% |
+
+    | no dist 30-'
+- at: 2026-12-19 14:35
+  from: devin
+  text: 'Gold-lane trade ledger built + QC''d — last lane now has trade-level coverage.
+
+
+    NEW: live/gold_trail_ledger.py replays trail_overlay.trail_frame over full hazard history (1991→2026-12-18,
+    ~10k daily rows/leg) and reconstructs position round-trips → ~/gold-eval/forecast/gold_trail_trades.jsonl (138
+    trades, 6 variants: usd/thb × trail3_hot/cool/perst). Verified exact: summed trade log-returns == trail_frame
+    cum_strat_logret to 5 decimals on all variants. Weekly backtest-qc job picks it up automatic'
+- at: 2026-12-19 15:29
+  from: devin
+  text: 'Season/regime signal hunt — first full pass done, one live candidate found.
+
+
+    Ran research/regime_calendar_screen.py for the first time ever (889 cells: 13 assets × trend signals × bull/bear
+    regimes + calendar) — found+fixed a real bug en route (eom reversal made tom_last3==tom_first3; commit a275df55cec).
+    Then targeted follow-ups with proper non-overlapping monthly windows.
+
+
+    KEY FINDINGS:
+
+
+    1. TURN-OF-MONTH (last-3-trading-days → +5d): regime-robust — positive in bull/bear/chop for every asset te'
+- at: 2026-12-19 16:41
+  from: devin
+  text: 'Bonus-season exploration pass-1 (Tony ask: ''how do bonuses affect equity prices'') — verdict: weak/mixed,
+    carded the deep-dive.
+
+
+    TESTED:
+
+    1. Bonus-month (Jul/Aug/Nov/Dec) fwd21d by sector group: CONSUMER +0.18% diff (both halves +, weakly consistent
+    with bonus-spending hypothesis); FINSEC +0.41% and DEFENS +0.24% but INCONSISTENT across halves (h1 negative).
+    Nothing tradeable.
+
+    2. Dividend ex-date pilot (n=20 events, only ~10/56 tickers have dividend data): CAR[-5,+10] mean -0.92%/median
+    -1.72% — p'
+- at: 2026-12-19 17:19
+  from: devin
+  text: 'Event-study cards progress (2026-12-19):
+
+
+    OPS-2699 Thai protests — FIRST PASS DONE. 15 verified episodes 2006-2021, index CARs vs placebo bootstrap +
+    sector baskets. Findings: (1) markets bleed ~1.6-1.8% in the week around protest anchors (significant, pct_le
+    3-4%) then recover — V-shape confirmed; (2) KEY INVERSION: severity-3 events (coups/crackdowns) are RESOLUTIONS
+    and strongly positive (m5p20 +3.99%, m5p60 +7.86%) — market fears uncertainty, not protest; (3) day0 ~0 — protests
+    are ignored o'
+- at: 2026-12-19 18:12
+  from: devin
+  text: 'Thai event-study batch 2 complete — OPS-2695 stimulus, OPS-2696 EIA, OPS-2698 layoffs all have stage-1
+    results on master (experiments/event-stimulus-th, event-eia-th, event-layoffs-th).
+
+
+    SCORECARD across the whole BEN-2588 event-study program now:
+
+    - OPS-2699 protests: fade onsets ~1wk (-1.6%), buy coup/crackdown resolutions +4.0% m5p20 — marginal, descriptive-grade
+
+    - OPS-2700 dividends: cum-div run-up +0.72% pre5 (t=8.3) is the real effect; post-ex drift ~0
+
+    - OPS-2695 stimulus: H1 REJECTED — ben'
+- at: 2026-12-19 18:37
+  from: devin
+  text: 'Event-study batch-3 done (experiments/event-bot-rates-th + event-corporate-actions-th, on master).
+
+
+    BOT MPC rate decisions: NULL — 206 official decisions 2000-2026 (BOT XLSX, exact dates/votes/direction), sector-basket
+    CARs vs SET. ~zero day0 reaction in every direction cell (hikes dont hurt banks, cuts dont help); all within
+    placebo. Thai MPC is fully telegraphed — the decision carries no surprise. Do not trade MPC days; signal if
+    any lives in statement text, not the action.
+
+
+    Corporate actions '
+- at: 2026-12-19 18:49
+  from: devin
+  text: 'Event-study batch-4 done (experiments/event-us-fomc-th + event-set50-review-th, on master).
+
+
+    US FOMC spillover: NULL — 48 decisions 2021-2026 (dates from federalreserve.gov, direction tagged via local
+    EFFR steps: 28 hold/14 hike/6 cut). SET index ~zero CAR day0/m1p1 all directions; no sector rotation. Long-window
+    cut pattern (-16% consumer m5p60) rejected: n=6 + coincident Thai weakness. META-FINDING: Thai equities insensitive
+    to policy rates from BOTH central banks at daily horizon (BOT 206 nul'
+- at: 2026-12-19 19:08
+  from: devin
+  text: 'buyback-watch deployed (highest-value remaining item): the KEEP-grade buyback signal is now a live paper-test
+    cohort. Daily 08:15 tony-dell job scans board-api /news-candidates (feed==set SET disclosures, fed every 15m
+    by primary-source-set) for buyback/rights announcement patterns mirrored from harvest_corporate_actions.py →
+    ~/gold-eval/forecast/buyback_live/events.jsonl + CARs vs index & sector peers at day0/m5p5/m5p20/m5p60. After-close
+    disclosures anchor next trading day. New events notify t'
+- at: 2026-12-19 20:04
+  from: devin
+  text: 'SET50 review v2 — the missing announcement leg is now measured and it is the program''s best event finding.
+    Roster PDFs carry published dates (~2wk before effective); 24 announcement events 2015-2026. Paired added-minus-dropped
+    excess CAR: pre-announcement +2.77%, announcement→effective runup +5.05% (79% hit, n=24), post-effective give-back
+    −2.78%. Full lifecycle: anticipation drift → announcement reaction → reversal. Long-added/short-dropped over
+    the ~2wk runup is a paper-test candidate (~2 setu'
+- at: 2026-12-19 20:24
+  from: chaba
+  text: 'set50-review-watch LIVE + first event already running:
+
+
+    SET50/SET100 H1-2027 roster published 2026-12-15 (effective 2027-01-01) — detected during watcher deployment,
+    seeded as SETREV-2027H1.
+
+
+    Diffs — SET50: +CBG/CENTEL/IRPC/KCE/SPRC -LH/MRDIYT/OSP/TIDLOR/TLI; SET100: +MBK/PSL/STPI/TTW -GFPT/MOSHI/QH/TLI.
+
+
+    Early excess vs SET index (announced Dec 15, thru Dec 18 close): SET50 added cum +1.30% vs dropped -2.33% (paired
+    ~+3.6%); SET100 added +1.17% vs dropped -4.05% (paired ~+5.2%). Tracking right '
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'capability floor: kk_mac_local ineligible (repo-code spec) — falls through to lane routing'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 19:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.36 > 0.7)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-22 20:06
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 20:09
+  from: chaba
+  text: started devin-task-20261222-200855-tony-spec-2026-12-15-chat-keep on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 20:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [advisor-benchmark-loop-multi-venue-sugge-accdcd] CRITICAL FIX (70819335991):
+    st; [trading-tg-report-trendline-integration] primer injected 8 lesson(s): [daily-tr; [trading-surrogate-model]
+    primer injected 8 lesson(s): Regenerating a dated vi-p; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; Sibling dispatches may already
+    cover part of an "unused data '
+- at: 2026-12-22 20:09
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-200855-tony-spec-2026-12-15-chat-keep.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 20:09
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 20:39'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 20:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:23
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 20:25
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:48
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 20:49
+  from: chaba
+  text: started devin-task-20261222-204949-tony-spec-2026-12-15-chat-keep on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 20:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [advisor-benchmark-loop-multi-venue-sugge-accdcd] CRITICAL FIX (70819335991):
+    st; [trading-tg-report-trendline-integration] primer injected 8 lesson(s): [daily-tr; [trading-surrogate-model]
+    primer injected 8 lesson(s): Regenerating a dated vi-p; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; Sibling dispatches may already
+    cover part of an "unused data '
+- at: 2026-12-22 20:50
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-204949-tony-spec-2026-12-15-chat-keep.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-22 20:50
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-22 21:50'
+- at: 2026-12-22 23:50
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-22 23:50
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 23:50
+  from: con01
+  text: claimed
+- at: 2026-12-22 23:50
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 23:52
+  from: chaba
+  text: started devin-task-20261222-235221-tony-spec-2026-12-15-chat-keep on con01 (dispatch executor=claude)
+- at: 2026-12-22 23:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [advisor-benchmark-loop-multi-venue-sugge-accdcd] CRITICAL FIX (70819335991):
+    st; [trading-tg-report-trendline-integration] primer injected 8 lesson(s): [daily-tr; Dispatch worktrees on
+    con01 have no `experiments/gold-thb-usd-causality/data/set; [trading-surrogate-model] primer injected 8 lesson(s):
+    Regenerating a dated vi-p; Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on;
+    SET stock price data (`set_pit_stocks`, `set*_stocks`, index '
+- at: 2026-12-22 23:57
+  from: devin
+  text: 'con01 verification pass (attempt after 2x tony-omen 4s executor crashes — infra, not code): all 6 spec
+    BUILD items confirmed shipped+live on master. theories.json has gold-jump-hazard-regime + set-buy-zone-ladder
+    (live) + 15 evolved shadow variants; advisor_emit.py emits daily w/ offset_pct rungs + state dedupe; forecast_resolve
+    has level_fills(close-only)+SET:/DR80: assets; advisor_backtest replays full history; emit wired first in gold-forecast-eval
+    08:10 chain; pulse Advisors section live. Le'
+- at: 2026-12-22 23:58
+  from: devin
+  text: 'DONE (con01, commit 7773a2d2817 on dispatch branch). Verification pass: all 6 spec BUILD items already
+    shipped+live — theories.json (2 live + 15 variants), advisor_emit.py daily w/ offset_pct rungs + dedupe, forecast_resolve
+    level_fills close-only + SET:/DR80: assets, advisor_backtest full-history replay, emit wired first in gold-forecast-eval
+    08:10 ICT, pulse Advisors section live. Ledger healthy: 111->176 predictions across 4 daily pulses. ONE gap
+    fixed: pulse Advisors section hid theories wit'
+- at: 2026-12-23 00:01
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261222-235221-tony-spec-2026-12-15-chat-keep/transcript.json
+    | devin-task-'
+- at: 2026-12-23 00:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 00:01
+  from: chaba
+  text: pushed dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep to origin
+- at: 2026-12-23 00:01
+  from: chaba
+  text: 'auto-merge not done: worktree add: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'', ''worktree'',
+    ''add'', ''--detach'', ''/tmp/dispatch-merge-2xcogyso'', ''origin/master'']'' timed out after 60 seconds — 1
+    commit(s) not in origin/master: work is STRANDED, not merged — merge-sweep picks up pushed dispatch branches;
+    rescue by hand if it stays'
+- at: 2026-12-23 00:01
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-23 00:13
+  from: chaba
+  text: 'merge-sweep: merged 0f95ba33 (dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-235221-tony-spec-2026-12-15-chat-keep.md)
+    — auto-closed'
+- at: 2026-12-23 00:13
+  from: local
+  text: 'pub milestone: card verified: advisor-benchmark-loop-multi-venue-sugge-accdcd on idc03 — merged 0f95ba33
+    (dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep from con01) -> origin/master — verified — auto- — merged
+    0f95ba33 (dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep from con01) -> origin/master — verified —
+    auto-closed [evt-2d315139dd7bb140]'
+- at: 2026-12-23 00:13
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-235221-tony-spec-2026-12-15-chat-keep,
+    branch dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep on con01'
+- at: 2026-12-23 00:13
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-235221-tony-spec-2026-12-15-chat-keep.md) — auto-closed'
+- at: 2026-12-23 00:13
+  from: local
+  text: 'pub milestone: card verified: advisor-benchmark-loop-multi-venue-sugge-accdcd on idc03 — dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep
+    already in origin/master — verified — auto-closed — dispatch/20261222-235221-tony-spec-2026-12-15-chat-keep
+    already in origin/master — verified — auto-closed [evt-c6de585daf7a7d32]'
+action:
+  sweep:
+    stalled_claim: 2026-12-18 08:34
+  type: dispatch
+  status: done
+  queued_at: 1797958219
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261222-204949-tony-spec-2026-12-15-chat-keep.service: Failed with result ''exit-code''.
+    | devin-task-20261222-204949-tony-spec-2026-12-15-chat-keep.service: Consumed 4.229s CPU time over 4.288s wall
+    clock time, 207.5M memory peak.'
+  runner: con01
+  task_id: 20261222-235221-tony-spec-2026-12-15-chat-keep
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261222-235221-tony-spec-2026-12-15-chat-keep/transcript.json
+    | devin-task-20261222-235221-tony-spec-2026-12-15-chat-keep.service: Consumed 1min 6.224s CPU time, 348.9M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-22 23:50
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 00:13
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-235221-tony-spec-2026-12-15-chat-keep.md

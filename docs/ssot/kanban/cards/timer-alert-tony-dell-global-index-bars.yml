@@ -1,0 +1,44 @@
+id: timer-alert-tony-dell-global-index-bars
+title: Timer global-index-bars on tony-dell failing
+column: backlog
+updated: 2026-12-23 07:21
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-19 06:57) of `global-index-bars.service` on `tony-dell` result=timeout — investigate journal:
+  `journalctl --user -u global-index-bars.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-1728
+comms:
+- at: 2026-12-19 07:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 07:11
+  from: devin
+  text: '[still suspicious] Last run (12-19 06:57) of `global-index-bars.service` on `tony-dell` result=timeout
+    — investigate journal: `journalctl --user -u global-index-bars.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-19 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 07:03
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-22 06:56 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 07:03
+  from: tony
+  text: closed by tony
+- at: 2026-12-23 07:21
+  from: tony
+  text: moved done -> backlog
+spec: 'Goal: Investigate the timeout failure of `global-index-bars.service` on `tony-dell` using systemd journal
+  logs. Host: tony-dell. Repo: chaba. Constraints: Only inspect logs via `journalctl --user -u global-index-bars.service`
+  on the host and cross-reference CMS `timer-timeline-tony-dell`. Done-condition: A logged summary of the journal
+  investigation identifying the cause of the timeout is posted to the card or resolved.'
+spec_verified: '2026-12-19'
+action:
+  status: done

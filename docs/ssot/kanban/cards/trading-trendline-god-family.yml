@@ -1,0 +1,197 @@
+id: trading-trendline-god-family
+title: Trendline God family — pivot/Donchian/regression-channel trend candidates + funnel equity selection
+column: done
+updated: 2026-12-19 18:17
+brief: 'Tony ask 2026-12-19: create a few God candidates for trendline trading and paper-trade backtest them against
+  history data; select equities efficiently; outline the project. Builds on the edge-exhaust program machinery (PIT
+  universe, score_wave1_pit, clustered_edge, deflated_sharpe, registry trials=1119, wave-2 tournament contract).
+  Prior art: stock-trend DEAD on PIT (per-stock SMA timing lost to B&H); trend works better at index/sector level
+  (sector-mom12 incumbent).'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: "PHASE 0 — freeze semantics before any scoring (register-before-score rule applies):\nTRENDLINE FAMILY = 3-4
+  candidate Gods, exact rules frozen in strategy-registry.json BEFORE first score:\n  T1 Donchian/breakout: long
+  when close > N-day high (N in {55,120}), exit on M-day low or trail; test on indexes (^SET50/^SET100/^MAI) + top-liquidity
+  stock basket.\n  T2 Regression channel: OLS slope over L bars + channel position (close vs upper/lower band),
+  enter on slope sign + pullback-to-mean.\n  T3 Pivot-trendline (phase 2, only if T1/T2 show life): fractal pivots
+  -> trendline anchor -> break/retest entries. Hardest to define honestly; do not let it block T1/T2.\n  T4 optional:
+  index-level only variant of T1 (cheapest, best prior).\nEQUITY SELECTION FUNNEL (efficient — do NOT score all
+  ~400 SET names):\n  1. PIT universe: set_constituents_pit.csv + set_pit_stocks prices (survivorship-clean).\n
+  \ 2. Liquidity floor: reuse turnover ranking from god-pit-liquidity-premium work — top quintile/decile only.\n
+  \ 3. Trend-eligibility prefilter on daily bars (cheap): e.g. close vs SMA200 regime + min ATR/turnover — survivors
+  only.\n  4. Score survivors under the standard contract: score_wave1_pit.py gates -> clustered_edge.py day-level
+  clustered t -> split-half sign check -> deflated_sharpe.py vs cumulative trials (1119+).\nBACKTEST: scorecard-schema.json
+  scorecards; total-return prices (trading-corporate-action-total-return); cost 0.15%/side + liquidity haircut for
+  thin names; declared holdout windows; Oracle replay for basket candidates.\nPAPER: winners registered status=candidate
+  -> forward ledger job per edge-exhaust-mai-ord100-paper precedent (insample backfill + OOS accumulation, install
+  evidence required).\nVERDICT: wave-2 seven-point tournament contract -> paper/incubate/reject.\nHONESTY: register
+  every variant BEFORE scoring; increment cumulative_scored_variants per scored parameterization; report all variants
+  not just best; stock-level trend already failed once (stock-trend dead) — index/sector-level expressions preferred
+  unless stock-level shows a genuinely different mechanism."
+ref: OPS-2660
+comms:
+- at: 2026-12-19 12:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:42
+  from: devin
+  text: 'raised request two-ambiguities-gate-phase-0-pick-the-tr-8c27bd: Two ambiguities gate Phase 0 — pick the
+    trendline semantics and universe before dispatch:'
+- at: 2026-12-19 13:33
+  from: devin
+  text: 'answered two-ambiguities-gate-phase-0-pick-the-tr-8c27bd: Tony 2026-12-19 chat: proceed as recommended
+    -> FULL FAMILY. Donchian breakout + regression channel as first-class candidates; pivot-trendline break/retest
+    included but phase-2 gated on T1/T2 life; in'
+- at: 2026-12-19 13:33
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-19 13:33
+  from: devin
+  text: 'Decision recorded: family option accepted. Phase 0 freeze = T1 Donchian (N in {55,120}, M exit/trail),
+    T2 regression channel (slope sign + pullback), T3 pivot-trendline gated phase-2, T4 index-only T1 variant. All
+    variants pre-registered in strategy-registry.json BEFORE scoring; trials counter increments per scored parameterization.
+    Ready for dispatch.'
+- at: 2026-12-19 13:34
+  from: chaba
+  text: classified as devin (fallback conf 0.38)
+- at: 2026-12-19 13:34
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 13:34
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.71 > 0.7)'
+- at: 2026-12-19 13:34
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:35
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.59 > 1.5)'
+- at: 2026-12-19 13:38
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:39
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 13:41
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 14:40
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 15:32
+  from: mn01
+  text: claimed
+- at: 2026-12-19 15:33
+  from: chaba
+  text: started devin-task-20261219-153330-phase-0-freeze-semantics-befor on mn01 (dispatch)
+- at: 2026-12-19 15:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [strategy-eval-holdout-registry-hygiene] DONE on dispatch branch (commit ebde817;
+    Registry `wave_1` now only contains mai-dual-momentum (+paper_summary sector-mom; Sibling dispatches may already
+    cover part of an "unused data asset" card — check; [god-mean-reversion] primer injected 8 lesson(s): SET stock
+    price data (`set_pit; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; [edge-exhaust-program]
+    VI expansion armed 2026-12-15 (Tony di'
+- at: 2026-12-19 15:36
+  from: devin
+  text: Phase 0 started on mn01 worktree. Surveyed registry + scoring machinery (score_wave1_pit/clustered_edge/deflated_sharpe/wave2
+    seven-point contract) + data tier (set_pit_stocks_tr TR panels, index CSVs, constituents PIT all present). Freezing
+    T1 Donchian / T2 regression-channel / T3 pivot-trendline (phase-2 gated) / T4 index-only T1 into strategy-registry.json
+    BEFORE first score; funnel + variant inventory + holdout + paper plan to follow in the phase-0 report.
+- at: 2026-12-19 15:46
+  from: devin
+  text: 'PHASE 0 COMPLETE — semantics frozen BEFORE any scoring (trials stays 1119). Registry: 4 wave-2 candidates
+    added (trend-donchian 24 cells, trend-donchian-index +0 dedup, trend-regression-channel 8 cells, trend-pivot-trendline
+    phase-2 gated 0); pending_pre_registrations records +32 canonical / +32 sensitivity worst case. Deliverables:
+    freeze report docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md; phase-1 scorer experiments/trading-strategy-eval/trendline_eval.py
+    (mecha'
+- at: 2026-12-19 15:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-153330-phase-0-freeze-semantics-befor no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 15:50
+  from: chaba
+  text: 'merge-sweep: merged b653b75c (dispatch/20261219-153330-phase-0-freeze-semantics-befor from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-153330-phase-0-freeze-semantics-befor.md)
+    — auto-closed'
+- at: 2026-12-19 15:50
+  from: local
+  text: 'pub milestone: card verified: trading-trendline-god-family on idc03 — merged b653b75c (dispatch/20261219-153330-phase-0-freeze-semantics-befor
+    from mn01) -> origin/master — verified — auto-c — merged b653b75c (dispatch/20261219-153330-phase-0-freeze-semantics-befor
+    from mn01) -> origin/master — verified — auto-closed [evt-b91d680ed738546d]'
+- at: 2026-12-19 15:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-153330-phase-0-freeze-semantics-befor,
+    branch dispatch/20261219-153330-phase-0-freeze-semantics-befor on mn01'
+- at: 2026-12-19 15:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 15:52
+  from: chaba
+  text: pushed dispatch/20261219-153330-phase-0-freeze-semantics-befor to origin
+- at: 2026-12-19 15:52
+  from: chaba
+  text: dispatch/20261219-153330-phase-0-freeze-semantics-befor already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 18:17
+  from: devin
+  text: '[tournament ledger] donchian-overlay follow-on (OPS-2708) scored 2026-12-19: T1 Donchian as flat-gate on
+    incumbent books — PARTIAL confirmation. Survivors (incubate-forward): idx-set100 n120/n55-low20 gates on sector-mom12
+    mark-only (+ basket n55) — keep 62-81% return, cut maxDD 14-17pp, Sharpe +0.05-0.07, eliminate the post-2021
+    h2 bleed. Rejects: idx-mai gate on dual-mom (redundant), O3 per-name cohort gate (degenerate incumbent). n55
+    > n120 throughout. Report: docs/reports/trading-strategy-ev'
+requests:
+- id: two-ambiguities-gate-phase-0-pick-the-tr-8c27bd
+  ask: 'Two ambiguities gate Phase 0 — pick the trendline semantics and universe before dispatch:'
+  status: answered
+  at: 2026-12-19 12:42
+  from: devin
+  options:
+  - family
+  - 'Full trendline family: Donchian breakout + regression channel + pivot-trendline (phase 2) — recommended, more
+    candidates per compute'
+  - single
+  - 'One God only: pick whichever single definition you prefer'
+  - index-only
+  - Restrict to indexes/sector baskets only (best prior — stock-level trend already died)
+  - include-pivot
+  - Include literal pivot-trendline break/retest as a first-class candidate now
+  suggested: family
+  answer: 'Tony 2026-12-19 chat: proceed as recommended -> FULL FAMILY. Donchian breakout + regression channel as
+    first-class candidates; pivot-trendline break/retest included but phase-2 gated on T1/T2 life; index-level variants
+    allowed alongside top-liquidity stock basket. Universe per spec funnel (PIT + liquidity floor + trend-eligibility
+    prefilter).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797662037
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-153330-phase-0-freeze-semantics-befor
+  sweep:
+    stale_running: 2026-12-19 15:49
+  verified: true
+claim:
+  since: 2026-12-19 15:32
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 15:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-153330-phase-0-freeze-semantics-befor.md

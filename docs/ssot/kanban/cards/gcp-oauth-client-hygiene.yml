@@ -1,0 +1,98 @@
+id: gcp-oauth-client-hygiene
+title: GCP OAuth client hygiene — delete dead clients in gen-lang-client-0694401188
+column: backlog
+updated: 2026-12-22 20:09
+brief: AI Hub capture 2026-12-22 of console credentials page + fleet client-id sweep identified OAuth clients with
+  no live consumer. GCP console is human-only — Tony to delete or confirm keep.
+priority: low
+tags:
+- secrets
+- gcp
+spec: 'Verified 2026-12-22 via AI Hub capture ~/.local/ai-hub/page-dumps/2026-12-22T12-18-01-908Z_gcp_oauth_credentials.json
+  + grep sweep of client-id prefixes across tony-dell/idc02/idc03/tony-omen/mn01/tony-macbook/con01 secrets dirs.
+
+
+  IN USE (keep):
+
+  - mcp-kbman (517766007004-n6pi...) = ~/.config/secrets/google_credentials.json on 5 hosts — calendar/gmail/tasks
+  auth
+
+  - chaba-edge-oauth (cnrv96the...) = oauth2-proxy quadlets on idc02 (musics./photos./viz., deployed 2026-12-22)
+
+  - Web client 5 (6rhb...) = Immich OAuth, con01:~/.config/secrets/immich-oauth.env
+
+  - rclone_gdrive (d5ib...) = rclone.conf on tony-omen
+
+  - wiki-internal (7vp0...) = MediaWiki PluggableAuth wiki.h3/wiki.surf-thailand.com
+
+  - mcp-kbman-1 (3681...) = client_secret file on tony-omen ~/.config/, declared in ansible harden-protect-class.yml
+
+
+  NO CONSUMER FOUND (delete candidates — confirm in GCP console):
+
+  - tony-ha (Web app, created 2026-09-17, prefix cp9v...) — zero references in repos, secrets, or fleet
+
+  - idc1-hermes (Desktop, 2026-04-20, u3le...) — idc1 retired
+
+  - idc1-assistance (Web app, 2026-03-13, bu9c...) — idc1 retired
+
+  - idc1-assistance-1 (Web app, 2026-03-15, 7k6t...) — idc1 retired
+
+
+  ALSO REVIEW (not OAuth clients):
+
+  - API key ''Chaba Map'' — documented dead/suspect in ssot.secrets.yml (gev maps key probe 2026-10-27/11-24)
+
+  - Service accounts ais-gemini-key-* incl. dated yomi variants (chaba-yomi-20260811, -20260818, yomi2) — check
+  last-used in console before pruning
+
+
+  Done-when: dead clients deleted in console (or kept with reason noted), ssot.secrets.yml google-oauth-client note
+  updated to match.'
+ref: SEC-3064
+comms:
+- at: 2026-12-22 20:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, com, immich,
+    music, oauth2, photo)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, com, google,
+    music, oauth, photo)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares hub, immich, music,
+    photo)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares confirm, gev)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dated, deployed,
+    hub, web)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-converge-file-bind-mount-inode-stale'' (backlog/queued shares
+    music, photo)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-api-paused-by-spend-caps-gcp-budg-a771a4'' (backlog/idle
+    shares gcp, gemini)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-auto-bridge'' (review/idle shares gemini, gev)'
+- at: 2026-12-22 20:09
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: verified via AI Hub capture + fleet client-id grep sweep'
+spec_verified: '2026-12-22'

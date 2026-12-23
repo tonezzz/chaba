@@ -1,0 +1,51 @@
+id: 2026-12-21-phone-watchdog-v39-natural-lock-verify
+title: chaba-phone — v3.9 natural-lock production verification passed
+card: phone-watchdog-v39-widget-deploy (OPS-2934)
+parent_cards: phone-watchdog-widget-thaw-v39-decision (OPS-2930), phone-watchdog-v39-widget-deploy-spec-gap
+date: 2026-12-21
+status: verified
+
+window:
+  start: '2026-12-21T21:42:35+07:00'
+  end: '2026-12-21T21:55:31+07:00'
+  duration: 12m56s
+  source: natural operator lock; no keyguard forcing or bypass
+  sampler: /tmp/v39-locked-sampler.sh on idc03
+  raw_csv: docs/ssot/jobs/infrastructure/2026-12-21-phone-watchdog-v39-natural-lock-verify.csv
+  raw_csv_sha256: e2d248f525ea3168477d8d955a1c5b12573decab85152777b6bbca9fff9ecd31
+
+aggregate:
+  data_rows: 48
+  lockscreen_true: 48/48
+  notification_shade_focus: 48/48
+  termux_or_widget_focus: 0/48
+  ssh_ok: 48/48
+  phoneapp_http_200: 48/48
+  uid_cgroup_unfrozen: 48/48
+  max_stamp_age_seconds: 8
+  wakefulness_counts:
+    Awake: 31
+    Asleep: 14
+    Dozing: 3
+
+first_sample: '2026-12-21T21:42:35+07:00,Awake,true,Window{1447e2f u0 NotificationShade},2,ok,200,0,0/3'
+last_sample: '2026-12-21T21:55:31+07:00,Asleep,true,Window{1447e2f u0 NotificationShade},3,ok,200,0,2/3'
+
+interpretation: |
+  This completes the remaining v3.9 production stress item. The widget
+  helper executed throughout the locked window: stamp age stayed within 8s
+  at the ~15s sample cadence. The keyguard UI held focus in every sample;
+  neither Termux nor Termux:Widget became visible. ssh and phoneapp stayed
+  reachable in every sample, including 14 samples where wakefulness was
+  Asleep. The frozen-pid numerator occasionally showed non-critical cached
+  Termux-api processes, but uid_10218 itself remained cgroup.freeze=0 in
+  all samples and node reachability never dropped.
+
+outage_context: |
+  The earlier 18:46 transport outage is not evidence against this verdict:
+  the widget helper had executed successfully up to the final live sample,
+  while adbd, tailscale, ssh, and phoneapp all disappeared together. The
+  phone's last observed network then was TONY-IP 172.20.10.3 rather than
+  the home wifi; after it returned to TONY-WIFI_5G the same deployed v3.9
+  build passed the natural-lock window above. Treat that outage as a
+  phone/network transport event, not a widget-thaw regression.

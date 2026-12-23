@@ -1,0 +1,22 @@
+title: KAsset Recon — Consolidated Statements Are ABPIF-Account, Not Era-A Anchors
+subtitle: Card kasset-recon-harvest-10-monthly-consolid-4a6881 (OPS-2276)
+  — premise corrected, ABPIF monthly snaps parsed, 2026-12-13
+icon: check
+
+report:
+  status: completed
+  completed_at: "2026-12-13"
+  summary: |
+    Card spec (from OPS-2256) assumed the 10 monthly "Consolidated    Statement" emails were position snapshots of K-Cyber trading account    000006865051954, adding ~16 era-A anchors past 2016-12. Verified on    tony-dell (all pdf+txt already harvested): ALL 10 statements plus the    Jun-2017 "Statement of Outstanding Units" are account    000004025199969-000, the ABPIF structured fund (single position,    ABPIF only); the trading account appears in none of them (grep over    all 11 txt extracts). So era A cannot be extended by these PDFs and    the 2017→2024 trading-account gap stays uncovered (no KAsset    statement emails after May-2018). The "~16 anchors" estimate was    wrong.
+    Delivered instead:    - trading_account_snaps.json: abpif_account upgraded from prose to a      structured 11-month snap series (2017-06-30 → 2018-04-30,      {date, nav_date, funds{ABPIF{units,nav,value}, total}}); trading      snaps[] untouched; ABPIF NAV is struck quarterly (footnote (a)).    - README.md known-gaps corrected (consolidated statements are      harvested-but-ABPIF; era A anchor status stated plainly).    - Recon re-run standalone: byte-identical to baseline (era A realized      -390,084.61, K-GOLD -409,018.59, n_snaps=5; era B empty without      pdf-index.db on tony-macbook).
+    ABPIF highlights: 2,000 units → 3,000 from Aug-2017; NAV 9.7282 →    9.5659 → 9.1189 → 8.9589; value ฿19,456.40 → ฿28,697.70 → ฿27,356.70 →    ฿26,876.70. abpif_account is metadata only (no consumer changes).
+files:
+  - experiments/kasset-fund-recon/inputs/kasset-stmts/trading_account_snaps.json
+  - experiments/kasset-fund-recon/README.md
+
+verify: |
+  cd experiments/kasset-fund-recon
+  BANK_HARVEST_DIR=$(mktemp -d) python3 kasset-recon.py
+  # expect eraA realized total: -390,084.61 (unchanged); era B zeros
+  # on hosts without ~/bank-harvest/pdf-index.db.
+  python3 -c "import json;d=json.load(open('inputs/kasset-stmts/trading_account_snaps.json'));print(len(d['snaps']),len(d['abpif_account']['snaps']))"  # 5 11

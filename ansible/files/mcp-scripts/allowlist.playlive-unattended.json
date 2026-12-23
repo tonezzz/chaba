@@ -1,0 +1,27 @@
+{
+  "comment": "SEC-2125 item 6 — unattended/dispatch shadow of allowlist.playlive.json: identical 13-tool surface minus playlive_eval. playlive_eval is arbitrary JS inside the browser session and chrome-live reuse_context can attach to logged-in profiles, so eval is denied by omission for headless sessions. devin-dispatch.sh writes .devin/mcp_config.local.json shadowing the 'playlive' key when this file is deployed. Operator/interactive sessions keep the full allowlist.playlive.json.",
+  "command": [
+    "/home/tony/.config/devin/mcp-scripts/mcp-single-instance.sh",
+    "playlive-hosts-loader.py",
+    "python3",
+    "/home/tony/.config/devin/mcp-scripts/playlive-hosts-loader.py"
+  ],
+  "env": {
+    "PLAYLIVE_HOSTS_FILE": "/home/tony/CascadeProjects/chaba-tony-dell/docs/ssot/infrastructure/playlive-hosts.yml"
+  },
+  "allow": [
+    "playlive_create_chrome_live",
+    "playlive_create_playwright_chrome",
+    "playlive_create_playwright",
+    "playlive_list_sessions",
+    "playlive_status",
+    "playlive_close_session",
+    "playlive_navigate",
+    "playlive_click",
+    "playlive_fill",
+    "playlive_select",
+    "playlive_state",
+    "playlive_screenshot",
+    "playlive_screenshot_image"
+  ]
+}

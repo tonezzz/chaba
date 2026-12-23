@@ -1,0 +1,140 @@
+id: devins-lane-serialization-global-concurr-9b0ff1
+title: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
+column: done
+updated: 2026-12-23 04:24
+priority: high
+tags:
+- dispatch
+- rate-limit
+- ops
+spec: 'Tony directive 2026-12-15: ''what if we test by doing devin lane one by one, and hold out when hit the limit.''
+
+
+  PROBLEM (evidence 2026-12-14/15): fleet-shared Devin API quota trips ~30min holds; during holds ALL hosts defer
+  devin-lane claims; when hold expires every queued card claims at once -> thundering herd -> quota trips again
+  -> repeat. Cards burn retry attempts on rate-limit ''failures'' (OPS-2463 hit cap, OPS-2439/2448/2459/2460 all
+  cycled). Effective throughput is lower than serial would be because dead 30-min windows dominate.
+
+
+  DESIGN: global semaphore for executor=devin dispatches — max N concurrent devin sessions fleet-wide (config, default
+  start 1-2). On provider rate-limit signature: stop issuing NEW devin claims for the cooldown window (existing
+  hold logic), and when resuming STAGGER releases (jitter 1-5min) instead of releasing the whole queue at once.
+  Non-devin lanes (paid_frontier/free_lane/deterministic/script/kk_mac) unaffected — they keep flowing. Investigate
+  existing knobs first: kanban-dispatch.py / runner-agent.py may already have per-host or global claim caps — extend,
+  don''t duplicate.
+
+
+  MEASURE (the ''test'' part): log per-day {devin claims issued, rate-limit events, cards completed, hours-in-hold};
+  compare 3 days before/after. If serial-1 still stalls >2h continuously, that''s the trigger evidence for the OPS-2523
+  paid_frontier fallback decision — the two cards are complementary: serialize first, fallback only if serial proves
+  insufficient.
+
+
+  DONE WHEN: global devin concurrency cap live (config flag, default conservative), staggered release on cooldown,
+  measurement logging in place, dispatch-outcome doc with before/after numbers after >=48h soak OR documented early
+  verdict. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: tony-macbook
+  attempts: 1
+  task_id: 20261215-115801-tony-directive-2026-12-15-what
+  result: 'exit=0 devin-dispatch/tasks/20261215-115801-tony-directive-2026-12-15-what/transcript.json | devin-task-20261215-115801-tony-directive-2026-12-15-what.service:
+    Consumed 9min 19.805s CPU time over 38min 43.547s wall clock time, 1015.8M memory peak.'
+  verified: true
+ref: OPS-2527
+comms:
+- at: 2026-12-15 11:57
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 11:57
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-15 11:57
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 11:57
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.70 > 1.5)'
+- at: 2026-12-15 11:57
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 2.09 > 0.7)'
+- at: 2026-12-15 11:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.56 > 0.7)'
+- at: 2026-12-15 11:57
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 11:58
+  from: chaba
+  text: started devin-task-20261215-115801-tony-directive-2026-12-15-what on tony-macbook (dispatch)
+- at: 2026-12-15 11:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): Provider rate-limit exit=1 consumes the 2-attempt dispatch cap; the claim
+    cooldo; devin lane probes tony-macbook too — macbook-only mcp_config keys (michael-dev, ; Auto-filed fleet-finding
+    cards burn dispatch attempts on admission refusals for ; idc02''s kanban-dispatch.service was a linked unit
+    running a stale scripts/-only ; [news-jobs-duplicate-timers-cleanup] VERIFY DONE on idc02 dispatch. Live state
+    c; Always read the card''s comms first on a retry: a parallel dis'
+- at: 2026-12-15 12:06
+  from: devin
+  text: 'attempt 1 in progress: mapped the claim lanes — kanban-dispatch (idc03, file-claim) + runner-agent (fleet,
+    /action claim) both funnel to devin-dispatch; fleet brake (/brake) exists but kanban-dispatch neither posts
+    nor reads it, and no global concurrency cap exists. Implementing: board-api /devin-lane semaphore (cap+staggered
+    release+daily metrics), wired into both claim lanes.'
+- at: 2026-12-15 12:35
+  from: devin
+  text: 'implementation complete + tests green: board-api /devin-lane semaphore (cap=1 default, per-host sha1 stagger
+    60-300s after brake expiry, devin-family /brake mirror with hold_s accounting, per-ICT-day metrics), runner-agent
+    acquire-before-claim + presence/release, kanban-dispatch slot gate + acquire/revert. 22 new tests pass; claim_pass
+    suites made hermetic vs live fleet brake. committing next.'
+- at: 2026-12-15 12:36
+  from: devin
+  text: 'DONE (attempt 1, commits 25e3b0b3994 + 17e0061f4d1 on dispatch/20261215-115801-tony-directive-2026-12-15-what).
+    Fleet devin semaphore live in code: board-api /devin-lane (cap=1 default via BOARD_API_DEVIN_CAP, 60-300s per-host
+    sha1 stagger after brake expiry, devin-family /brake mirror w/ hold_s accounting, per-ICT-day stats claims/denied_*/completed/failed/rate_limits/hold_s
+    14d); runner-agent acquire-before-claim + presence/release; kanban-dispatch slot gate + acquire/_lane_defer_revert
+    + phas'
+- at: 2026-12-15 12:37
+  from: tony-macbook
+  text: 'finished (ok): exit=0 devin-dispatch/tasks/20261215-115801-tony-directive-2026-12-15-what/transcript.json
+    | devin-task-20261215-115801-'
+- at: 2026-12-15 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 12:37
+  from: chaba
+  text: pushed dispatch/20261215-115801-tony-directive-2026-12-15-what to origin
+- at: 2026-12-15 12:37
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 12:37
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 12:49
+  from: chaba
+  text: 'merge-sweep: merged c3d3fbf3 (dispatch/20261215-115801-tony-directive-2026-12-15-what from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-115801-tony-directive-2026-12-15-what.md)
+    — auto-closed'
+- at: 2026-12-15 12:49
+  from: local
+  text: 'pub milestone: card verified: devins-lane-serialization-global-concurr-9b0ff1 on idc03 — merged c3d3fbf3
+    (dispatch/20261215-115801-tony-directive-2026-12-15-what from tony-macbook) -> origin/master — verified — merged
+    c3d3fbf3 (dispatch/20261215-115801-tony-directive-2026-12-15-what from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-3826a7d3db5603f7]'
+- at: 2026-12-15 12:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-115801-tony-directive-2026-12-15-what,
+    branch dispatch/20261215-115801-tony-directive-2026-12-15-what on tony-macbook'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 11:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 12:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-115801-tony-directive-2026-12-15-what.md

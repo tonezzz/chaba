@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/emergency-brake.yml",
+  "purpose": "MANUAL-ONLY panic lever: stop ssot.systemd-governance.yml-classed units (brake-batch/inference/full) or run non-destructive cleanup on saturated hosts",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Class-derived, not hand-picked: unit plan comes from scripts/systemd-governance.py --host rendered against ssot.systemd-governance.yml (OPS-1726) — new jobs/units inherit the right class automatically",
+    "Safety layering is exemplary: dry-run default, brake_apply required for ANY mutation, datastore class needs a SECOND key (brake_include_datastore), orphan kills need brake_apply AND brake_kill_orphans, exact stop-list printed BEFORE acting, before/after status snapshots bracket every run",
+    "Mode resolution is fail-safe: explicit brake_mode var OR matching --tags, validated against brake_valid_modes with a refuse-to-guess assert",
+    "Correctly absent from converge-check CONVERGES (grep-verified) — matches header 'NEVER scheduled, NEVER auto-applied'; absent from playbook_registry is fine (curated list, and a panic lever arguably should not be a first-reach converge target)",
+    "Targets systemd_governed inventory group (7 hosts declared in hosts.yml ~line 96) which mirrors the governance SSOT; end_host on hosts with no declared plan",
+    "cleanup lane is genuinely non-destructive (image prune -f unused only, journal vacuum, cache cleans, orphan LIST-then-double-gated kill — no rm anywhere)",
+    "Degradation documented: tony-macbook has no systemd, probes degrade to empty lists",
+    "Rollback is honest: runtime stops, not config — restart units; drop-ins untouched so no drift created"
+  ],
+  "drift_or_risk": [
+    "None material. Informational: playbook not in playbook_registry — acceptable since registry is curated/non-exhaustive and this is deliberately manual-only."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "full read (397 lines); converge-check.py CONVERGES grep (absent, correct); inventory systemd_governed group verified; scripts/systemd-governance.py exists; yaml.safe_load OK"
+}

@@ -1,0 +1,125 @@
+--- a/tests/test_speaker_id.py
++++ b/tests/test_speaker_id.py
+@@ -521,3 +521,122 @@
+                           return_value=tony):
+             name, score = self.ident.identify(self._pcm)
+         self.assertEqual(name, "Tony")
++
++
++class SpeakerReloadTest(unittest.TestCase):
++    """Out-of-band speaker_profiles.json edits must be loadable into the
++    live process — card speaker-profiles-live-write-race. reload() is the
++    state swap behind SIGHUP and POST /api/speakers/reload; a missing or
++    invalid file must never wipe in-memory profiles."""
++
++    def setUp(self):
++        import tempfile
++        self._td = tempfile.TemporaryDirectory()
++        self.addCleanup(self._td.cleanup)
++        self.path = os.path.join(self._td.name, "speaker_profiles.json")
++        self.ident = speaker_id.SpeakerIdentifier()
++        self.ident._profiles_path = speaker_id.Path(self.path)
++        self.ident._enrolled = {}
++        self.ident._prints = {}
++        self.ident._metadata = {}
++        self.ident._profiles_sig = None
++
++    def _write_profiles(self, specs):
++        """specs: list of (name, vec_seed) — one print per profile."""
++        import base64, json
++        data = {}
++        for name, seed in specs:
++            v = _vec(seed)
++            enc = base64.b64encode(v.tobytes()).decode("ascii")
++            data[name] = {
++                "embedding": enc,
++                "dim": int(v.shape[0]),
++                "ha_person": f"person.{name.lower()}",
++                "prints": [enc],
++            }
++        with open(self.path, "w") as f:
++            json.dump(data, f)
++
++    def test_reload_picks_up_out_of_band_delete(self):
++        # The incident shape: a second process deletes KK + merges a name
++        # while this process holds stale in-memory profiles.
++        self._write_profiles([("Tony", 70), ("KK", 71)])
++        out = self.ident.reload()
++        self.assertTrue(out["changed"])
++        self.assertEqual(self.ident.enrolled_names(), ["KK", "Tony"])
++        self.assertEqual(
++            self.ident.get_ha_person("Tony"), "person.tony")
++        # Out-of-band edit: KK deleted, โทนี่ renamed to tony.
++        self._write_profiles([("tony", 70)])
++        out = self.ident.reload()
++        self.assertTrue(out["changed"])
++        self.assertEqual(self.ident.enrolled_names(), ["tony"])
++        self.assertIsNone(self.ident.get_ha_person("KK"))
++
++    def test_reload_unchanged_file_reports_no_change(self):
++        self._write_profiles([("Tony", 72)])
++        self.ident.reload()
++        out = self.ident.reload()
++        self.assertFalse(out["changed"])
++        self.assertEqual(out["loaded"], 1)
++
++    def test_reload_garbage_file_keeps_state(self):
++        self._write_profiles([("Tony", 73), ("KK", 74)])
++        self.ident.reload()
++        with open(self.path, "w") as f:
++            f.write('{"Tony": {"embedding": "!!!not-base64')
++        out = self.ident.reload()
++        self.assertEqual(out["loaded"], 2)
++        self.assertFalse(out["changed"])
++        self.assertIn("error", out)
++        self.assertEqual(self.ident.enrolled_names(), ["KK", "Tony"])
++
++    def test_reload_missing_file_keeps_state(self):
++        self._write_profiles([("Tony", 75)])
++        self.ident.reload()
++        os.remove(self.path)
++        out = self.ident.reload()
++        self.assertEqual(out["loaded"], 1)
++        self.assertEqual(self.ident.enrolled_names(), ["Tony"])
++
++    def test_save_roundtrip_and_drift_warning(self):
++        import json
++        self.ident._enrolled = {"Tony": _vec(76)}
++        self.ident._prints = {"Tony": [_vec(76)]}
++        self.ident._metadata = {"Tony": {"samples": 1}}
++        self.ident._save_enrolled()
++        self.assertTrue(os.path.exists(self.path))
++        self.assertIsNotNone(self.ident._profiles_sig)
++        # Simulate the second process editing the file, then this process
++        # saving again — the drift warning must fire (the overwrite
++        # itself is the documented hazard reload() exists to fix).
++        self._write_profiles([("KK", 77)])
++        with self.assertLogs("voice.speaker_id", level="WARNING") as cm:
++            self.ident._save_enrolled()
++        self.assertTrue(any("changed on disk" in m for m in cm.output))
++        # Our save won — file now holds this process's state.
++        with open(self.path) as f:
++            data = json.load(f)
++        self.assertIn("Tony", data)
++        self.assertNotIn("KK", data)
++        # After our save the sig is fresh — a second save stays quiet.
++        with self.assertNoLogs("voice.speaker_id", level="WARNING"):
++            self.ident._save_enrolled()
++
++    def test_sighup_install_and_handle(self):
++        import signal
++        cls = speaker_id.SpeakerIdentifier
++        prev_handler = signal.getsignal(signal.SIGHUP)
++        old = (cls._sighup_installed, cls._sighup_previous,
++               cls._instance)
++        try:
++            cls._instance = self.ident
++            cls._install_sighup_reload()
++            self.assertTrue(cls._sighup_installed)
++            self._write_profiles([("Tony", 78), ("KK", 79)])
++            cls._handle_sighup(signal.SIGHUP, None)
++            self.assertEqual(self.ident.enrolled_names(), ["KK", "Tony"])
++        finally:
++            signal.signal(signal.SIGHUP, prev_handler)
++            (cls._sighup_installed, cls._sighup_previous,
++             cls._instance) = old

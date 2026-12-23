@@ -1,0 +1,75 @@
+title: 'TRL weekly sweep job — stage map, stall detection, auto-advance, digest (trl-sweep-job)'
+subtitle: >
+  The TRL actuator (OPS-2599, program trading-lifecycle-program
+  OPS-2597): weekly ansible-deployed sweep that maps every in-scope
+  trading card to its TRL stage, verifies frontier artifacts against
+  the stage gates, auto-files owed next-stage dispatch cards, flags
+  stalls, regenerates the stage-map/scoreboard feed, and posts one
+  digest to the program card.
+icon: radar
+
+decision:
+  summary: >
+    scripts/trading/trl_sweep.py is the sweep engine — board read via
+    board-api GET /cards (loopback, tailnet fallback), artifacts from
+    the repo checkout, gates via trl_stage.py, lifecycle spec
+    docs/ssot/trading-lifecycle.yml. Scope = id prefixes
+    trading-|edge-exhaust-|signal-geom-|vi-|trl-; program/machine
+    cards classify 'infra' (id-slug keyword match + program field —
+    card titles deliberately excluded, prose false-positives), done
+    cards without artifacts classify 'legacy' (pre-TRL completions),
+    live cards without artifacts classify 'awaiting-entry' (stage 0).
+    Stall = owed work (next-stage or inter-artifact gap) with
+    days_in_stage > stall_days (default 7, measured from the frontier
+    artifact's created date). Inter-artifact gaps follow the schema
+    report's known-gaps rule: retrofit covers stages BEFORE the
+    earliest emitted artifact; a dead verdict at n<6 plus a stage-6
+    artifact excuses the shortcut span; a dead/terminal frontier
+    owes nothing downstream.
+    Auto-advance files ONE card per strategy per run — the lowest
+    owed stage only (sequential pipeline; next sweep files the
+    following stage once the artifact lands) — via trl_stage.py
+    next_stage_payload (deterministic trl-<strategy>-s<n>-<hash6>
+    ids; ids already on the board are skipped, done-column hits are
+    flagged 'exists-done-anomaly' rather than resurrected). Stage-8
+    LIVE is never auto-filed (human gate). TRIPWIRE (card comms
+    2026-12-15): runtime >30min OR stall_ratio >50% of mapped cards
+    => stages 1-5 render collapsed as 'eval' and decision card
+    trl-stage-collapse-eval is filed (manual action; map stays
+    collapsed until the card is resolved).
+    Deployed as ssot.jobs.yml job trading-lifecycle-sweep on idc03,
+    Sun 08:00 Asia/Bangkok (after vi-paper-monitor Sun 06:00, clear
+    of monthly vi-eval-refresh on the 16th), exec chain
+    trl_sweep.py --apply -> trl-sweep-commit.sh (pathspec commit+push
+    of sweep-*.{md,json} + stage-map.json, CHABA_ROLE_COMMIT_OK exec
+    escape, git-safe-push). stage-map.json is the stable latest
+    pointer consumed by trl-scoreboard-page (KNB-2600, still backlog).
+
+usage:
+  - 'python3 scripts/trading/trl_sweep.py                    # dry-run stage map'
+  - 'python3 scripts/trading/trl_sweep.py --apply            # POST cards+digest, write reports'
+  - 'ansible-playbooks playbooks/trading-lifecycle-sweep.yml --limit idc03            # read-only check'
+  - 'ansible-playbooks playbooks/trading-lifecycle-sweep.yml --limit idc03 -e trl_sweep_apply=true -e card_id=trl-sweep-job'
+
+artifacts:
+  script: scripts/trading/trl_sweep.py
+  commit: scripts/trading/trl-sweep-commit.sh
+  playbook: ansible/playbooks/trading-lifecycle-sweep.yml
+  role: ansible/roles/trading-lifecycle-sweep/
+  units: systemd/generated/idc03/trading-lifecycle-sweep.{service,timer}
+  reports: 'docs/reports/trading-lifecycle/sweep-<date>.{md,json} + stage-map.json'
+  digest_target: trading-lifecycle-program (board-api /comment)
+  tests: tests/test_trl_sweep.py (25 tests)
+
+verification:
+  - 'python3 -m unittest tests.test_trl_sweep tests.test_trl_stage  # 54 pass'
+  - 'python3 scripts/trading/trl_sweep.py   # 2026-12-19 dry-run: 74 scanned, 5 mapped, 0 stalled; would-file trl-sector-mom12-s4-d19648 (BOOK) — matches schema report known-gap'
+  - 'python3 scripts/render-jobs.py --check  # 528 jobs OK; --host idc03 renders the timer pair'
+  - 'first live fire pending: units committed but NOT installed — jobs-units-converge activates after merge + repo-sync on idc03'
+
+notes:
+  - 'mapped=5 of 74 scanned is correct, not a bug: TRL is 4 days old — most in-scope cards are legacy (done pre-TRL) or infra (program/tooling). The map table lists all non-infra rows; JSON carries all 74.'
+  - 'sector-mom12-pit (column=done) stays in-progress: its stage-7 PAPER marginal gates on min_paper_days, and stages 4-5 (BOOK/STRESS) are owed — the first --apply files trl-sector-mom12-s4-d19648.'
+  - 'awaiting-entry cards are never stalls (no owed work yet); their days_in_stage is card.updated age, shown for transparency.'
+  - 'board writes all go through board-api — the sweep never edits card YAML.'
+  - 'install evidence pending merge: this dispatch commits units + manifest only; timer activation needs jobs-units-converge on idc03 (see card outcome).'

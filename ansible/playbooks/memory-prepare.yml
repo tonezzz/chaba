@@ -1,0 +1,147 @@
+---
+# memory-prepare.yml -- render Chaba memory context on schedule hosts.
+#
+# Companion to memory-verify.yml (which asserts freshness/budgets/units
+# read-only). This playbook is the "prepare" half of the memory-recall
+# benchmark spec (card memory-recall-benchmark, MEM-1852): it guarantees
+# each session_capture host has a FRESH L0 render and that the periodic
+# schedule is armed.
+#
+# Per session_capture host (tony-dell, tony-omen, idc03):
+#   1. chaba-render-memory.timer is enabled + active  (the schedule)
+#   2. one forced render-memory.py run in the host's chaba checkout
+#      (no --if-stale: prepare means fresh NOW, not "fresh enough")
+#   3. context.md / report.yml exist afterwards and the render report
+#      carries no errors/over-hard profiles
+#
+# Safe to run on a schedule (e.g. before audits/dispatches) or ad-hoc:
+# render-memory is idempotent and emits its normal inject event to the
+# host recall ledger. Nothing else is mutated.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/memory-prepare.yml
+#   ansible-playbook playbooks/memory-prepare.yml --limit idc03
+#   ansible-playbook playbooks/memory-prepare.yml --check   # asserts only
+
+- name: Prepare Chaba memory context (render now, arm schedule)
+  hosts: session_capture
+  gather_facts: true
+  become: false
+
+  vars:
+    chaba_memory_dir: "{{ ansible_facts.env.HOME }}/.local/share/chaba"
+    chaba_systemd_user_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    chaba_render_service_name: chaba-render-memory
+
+  pre_tasks:
+    - name: Verify chaba repo path is configured
+      ansible.builtin.assert:
+        that:
+          - chaba_repo_path is defined
+          - chaba_repo_path | length > 0
+        fail_msg: "chaba_repo_path must be set (group_vars/session_capture.yml or host_vars)."
+      tags: [always]
+
+    - name: Resolve chaba repo path (expand ~ against remote HOME fact)
+      ansible.builtin.set_fact:
+        chaba_repo_path_resolved: >-
+          {{ chaba_repo_path
+             | regex_replace('^~(?=/|$)', ansible_facts.env.HOME) }}
+      tags: [always]
+
+    - name: Check chaba repo/scripts availability
+      ansible.builtin.stat:
+        path: "{{ chaba_repo_path_resolved }}/scripts/chaba/render-memory.py"
+      register: chaba_render_script
+      tags: [always]
+
+    - name: Fail when the render script is missing
+      ansible.builtin.assert:
+        that: chaba_render_script.stat.exists
+        fail_msg: >-
+          {{ chaba_repo_path_resolved }} has no scripts/chaba/render-memory.py
+          on {{ inventory_hostname }} — sync the checkout before preparing.
+      tags: [always]
+
+  tasks:
+    - name: Ensure render timer is enabled on the schedule
+      ansible.builtin.command: >-
+        systemctl --user enable {{ chaba_render_service_name }}.timer
+      register: chaba_timer_enable
+      changed_when: "'Created symlink' in (chaba_timer_enable.stdout | default('') + chaba_timer_enable.stderr | default(''))"
+      failed_when: false
+      when:
+        - chaba_render_timer_enabled | default(true) | bool
+        - not ansible_check_mode
+      tags: [schedule]
+
+    - name: Ensure render timer is active
+      ansible.builtin.command: >-
+        systemctl --user start {{ chaba_render_service_name }}.timer
+      changed_when: false
+      failed_when: false
+      when:
+        - chaba_render_timer_enabled | default(true) | bool
+        - not ansible_check_mode
+      tags: [schedule]
+
+    - name: Force a fresh memory render (no --if-stale)
+      ansible.builtin.command: >-
+        /usr/bin/env python3 scripts/chaba/render-memory.py
+      args:
+        chdir: "{{ chaba_repo_path_resolved }}"
+      register: chaba_render_run
+      changed_when: true
+      failed_when: chaba_render_run.rc != 0
+      when: not ansible_check_mode
+      tags: [render]
+
+    - name: Check rendered artifacts exist
+      ansible.builtin.stat:
+        path: "{{ chaba_memory_dir }}/{{ item }}"
+      loop:
+        - context.md
+        - report.yml
+        - memory-report.json
+      register: chaba_render_outputs
+      tags: [render]
+
+    - name: Assert render outputs exist
+      ansible.builtin.assert:
+        that: item.stat.exists
+        fail_msg: "{{ chaba_memory_dir }}/{{ item.item }} missing on {{ inventory_hostname }} after prepare"
+      loop: "{{ chaba_render_outputs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      tags: [render]
+
+    - name: Read render report for errors/over-hard
+      ansible.builtin.slurp:
+        src: "{{ chaba_memory_dir }}/memory-report.json"
+      register: chaba_report_b64
+      tags: [render]
+
+    - name: Parse render report
+      ansible.builtin.set_fact:
+        chaba_report: "{{ chaba_report_b64.content | b64decode | from_json }}"
+      tags: [render]
+
+    - name: Report prepare result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: rendered {{ chaba_report.profiles.devin.chars | default('?') }}
+          chars (devin), errors={{ chaba_report.errors | default([]) }},
+          over_hard={{ chaba_report.over_hard | default([]) }},
+          dropped={{ chaba_report.dropped | default([]) | length }} section(s)
+      tags: [render]
+
+    - name: Assert render report is clean
+      ansible.builtin.assert:
+        that:
+          - chaba_report.errors | default([]) | length == 0
+          - chaba_report.over_hard | default([]) | length == 0
+        fail_msg: >-
+          memory-report.json on {{ inventory_hostname }} after prepare:
+          errors={{ chaba_report.errors | default([]) }}
+          over_hard={{ chaba_report.over_hard | default([]) }}
+      tags: [render]

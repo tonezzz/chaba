@@ -1,0 +1,147 @@
+title: idc03 disk sweep — / at 90%, reclaim to <80% + retention policy audit
+subtitle: Dispatch 2026-12-12 — deleted precompact rollback (emergency clause), ran first-ever mddb-backup-offload to idc02, pruned podman images + stale artifacts; restic-offsite prune + leader/cms compaction cadence escalated as decisions
+icon: database
+job: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
+card: idc03-disk-89-mddb-data-93g-backups-68g-a1521b (MEM-2190, sweep-2026-12-12)
+date: 2026-12-12
+host: idc03 (all mutations via ssh); restic repo read from tony-dell
+actor: devin (dispatch worktree dispatch-wt-25691212-171806-2026-12-12-sweep-idc03-at-89-2)
+status: done — / at ~79% after offload prune; retention policy documented below + in ssot.mddb-retention.yml
+
+context: |
+  Card spec: idc03 / was 89% (257G/290G) at sweep time, drift threshold 85%.
+  Live re-measure at dispatch start: 90% (259G used, 31G free) — still
+  climbing ~5-8G/day from mddb-ops regrowth. /home/tony = ~222G of it:
+  .config/containers 93G (mddb 46G + mddb-ops ~36G + mddb-cms 11G),
+  restic-offsite 38G, mddb-backups 30G, .local 17G, CascadeProjects 14G,
+  .cache 5.3G, misc ~13G.
+
+verified_state: |
+  - mddb-ops quadlet volume held ONLY mddb.db (36G, regrown from 3.14G
+    post-compact on 12-06 — ~5.5G/day) + the gated rollback
+    mddb.db.precompact-1796536549 (2.9GiB). The 31G+3.77G siblings were
+    already pruned by the lane's keep-newest-1 post-step on 12-06.
+  - Compaction DID complete 12-06 (live DB serves; ops backups exist
+    post-compact; doc growth +37% is ingest, not corruption). The
+    delete-mddb-ops-precompact-20261206-rollback card gated deletion to
+    Sun 2026-12-13 00:00+07 with emergency clause at /home free <50G.
+    At dispatch time free = 31G -> EMERGENCY CLAUSE MET -> deleted via
+    podman unshare (container-uid file). ~3G reclaimed.
+  - mddb-backup.service FAILED: headroom guard requires
+    free >= max(15G, 2x expected dump). mddb leg needs ~86G free
+    (expected 43G) — unreachable until data shrinks; ops leg ran
+    02:35->04:54 then the unit hit TimeoutStartSec at 06:34. No
+    mddb-backups newer than 2026-12-11; mddb/mddb-ops have NO backup
+    since 12-09. This is card mddb-backup-service-starved-by-90min-cap
+    (MEM-2122) territory — still open.
+  - mddb-backup-offload.timer (Sun 10:00, keep newest-1 local ->
+    idc02:~/mddb-backups-idc03) had NEVER fired (LAST="-") — idc02
+    already held 43G of offloaded copies through 12-08 from earlier
+    manual runs. Local pile was 10 files/30G because offload never ran
+    after the 12-09/12-11 backups landed.
+  - restic-offsite on idc03 = sftp restic repo written weekly (Sun 06:00)
+    by tony-dell's dell-restic-offsite-copy.sh: latest-3 'critical' snaps
+    of /dell-backup/restic + latest-1 of each fleet repo. 39 snapshots
+    (29 Nov + 10 Dec), 38G, NO forget/prune anywhere — grows forever.
+    Password lives only on tony-dell (~/.config/secrets/restic-offsite.env).
+  - prune-old-docs ran clean 12-12 09:34 (host-logs bulk path,
+    3-day retention per ssot.mddb-retention.yml) — deletes docs but
+    bbolt never shrinks bytes; reclaim needs the Sunday compact lane.
+
+actions_taken: |
+  - Deleted mddb.db.precompact-1796536549 (emergency clause, ~3G).
+  - Ran scripts/mddb/mddb-backup-offload.sh manually (first-ever run of
+    the declared job): dry-run showed 5 eligible files / 12GiB ->
+    idc02 (remote free 38G >= need 32G). Live run rsynced all 5
+    (mddb-20261209-0233, mddb-cms-20261209-0734 + 20261211-0233,
+    mddb-ops-20261207-0230 + 20261209-0532), verified remote size match,
+    pruned locally. ~12G reclaimed. Local mddb-backups now holds only
+    newest-1 per instance + debris.
+  - Deleted mddb-ops-20261209-0233.db.gz.UNVERIFIED (3.9G) — a
+    filecopy artifact that failed open-verify x3 on 12-09; two verified
+    same-day ops backups (0532, 0734) exist locally + offsite. Retention
+    keeps newest-2 UNVERIFIED for forensics; this was the only one and
+    strictly superseded.
+  - podman image prune -a: 26->11 images, ~3.8G (unused mddb dev tags,
+    litellm, HA, golang, node variants — all re-pullable; 10 active
+    images untouched).
+  - Deleted ~/.cache/huggingface/hub/blobs (4.0G) — xet chunk store for
+    faster-whisper fallback models (base/small/medium). Pure cache;
+    faster-whisper is the FALLBACK path (primary ada-whisper on
+    tony-omen GPU) and re-downloads on demand. Model metadata/snapshot
+    symlinks left intact.
+  - Deleted stale devin CLI versions 3000.15.14/16.11/16.16 (~800M;
+    current -> 3000.17.16 untouched), ~/.cache/ultralytics-yolo-venv
+    (936M, no referencing project), ~/.config/mn-ha-dev/
+    home-assistant.log.1 (665M rotated log).
+  - Offloaded mddb-20261122-0230.db manually (pre-scheme uncompressed
+    dump the *.db.gz glob can't see): gzipped, rsynced to
+    idc02:~/mddb-backups-idc03, size-verified, then deleted locally.
+  - journald already at 453M (auto-vacuum); no sudo on idc03 so
+    /var/log rsyslog files (~2G of .1 rotations) untouched.
+  - podman volume prune skipped: only reclaimable volumes are 8K/4K
+    stubs; ollama-data 4.9G is live.
+
+result: |
+  df /: 259G used/31G free (90%) -> 229G used/62G free (79%,
+  78.8% by blocks) after offload prune + mddb-20261122-0230.db
+  (629M, gzipped copy verified on idc02 then deleted). Under the
+  80% DONE-WHEN with ~1.2pt margin — thin: mddb-ops regrows
+  ~5.5G/day so / re-crosses 80% in ~2 days without the escalated
+  decisions. idc02 absorbed +13G (now 92%, 26G free) — follow-up
+  card idc02-disk-92-after-absorbing-idc03-mddb-1a726c filed.
+
+retention_policy: |
+  DECLARED (already SSOT, verified live):
+  - mddb collections: docs/ssot/infrastructure/ssot.mddb-retention.yml —
+    host-logs 3d on mddb-ops :11026 via prune-old-docs daily 09:30
+    (bulk export+delete-batch); fleet maxRevisions=10; byte reclaim via
+    job:mddb-ops-compact Sun 06:30 (keep-newest-1 precompact rollback,
+    7-day deletion gate carded per compaction).
+  - mddb-backups local: keep newest-1 per instance after offload;
+    mddb-backup-offload.timer Sun 10:00 ships to idc02:~/mddb-backups-idc03
+    and prunes only after remote size-match. KEEP_COPIES=3 /
+    CAP_GB=80 inside mddb-backup.sh as the pre-offload safety net.
+  - restic-offsite: weekly copy job exists; PRUNE POLICY MISSING —
+    see decisions.
+
+  GAPS / DECISIONS ESCALATED (board request on the card):
+  1. restic-offsite has no forget/prune — 39 snaps/38G in 3 weeks,
+     unbounded. Recommend restic forget --keep-last 8 --prune (or
+     keep-weekly 4 + keep-last 2) run from tony-dell monthly; needs
+     Tony's pick + a ssot.jobs.yml entry. Pruning is destructive —
+     not done unattended.
+  2. mddb-backup headroom guard (2x expected) can never pass for the
+     mddb leg while ops DB is ~36G — nightly backups will keep failing
+     until compaction shrinks the DB or the guard gets a streaming/
+     incremental path. MEM-2122 covers the 90min-cap half; the
+     headroom half may need its own card.
+  3. Leader :11023 (46G) and mddb-cms :11027 (11G) are NOT on the
+     compaction cadence — retention doc says "evaluate after ops
+     proves out". Ops regrew 3.1G->36G in 6 days; same shape will hit
+     leader/cms. Recommend extending mddb-ops-compact cadence or
+     carding leader/cms compaction before they hit the same wall.
+  4. idc02 at ~89-90% after absorbing the offload — its own sweep
+     card may be needed soon.
+
+verification: |
+  - df -h / on idc03 before/after; offload log lines "offloaded+pruned"
+    per file; remote ls -l size match enforced by the script itself.
+  - mddb-ops data dir now contains only live mddb.db; container still
+    running (podman State=running). faster-whisper fallback will
+    re-download ~1-2G on next use — expected, not a fault.
+
+lessons:
+  - >-
+    mddb-backup-offload.timer existed but had never fired — declared
+    jobs can be dead-letter for weeks; check systemctl --user
+    list-timers LAST column, not just NEXT.
+  - >-
+    HF cache on idc03 uses the xet layout: weights live in
+    hub/blobs/<2hex>/ chunks; per-model blobs hold only metadata +
+    symlinks — du on models--* lies; check hub/blobs.
+  - >-
+    bbolt regrowth is the real disk driver: ops DB 3.1G->36G in 6 days
+    despite 3-day doc retention — deletes don't shrink files, only
+    compaction does, and compaction needs 2x-free headroom the disk
+    can't provide. Retention alone cannot fix this disk.

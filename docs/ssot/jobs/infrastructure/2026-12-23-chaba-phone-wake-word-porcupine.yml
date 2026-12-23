@@ -1,0 +1,86 @@
+id: 2026-12-23-chaba-phone-wake-word-porcupine
+title: chaba-phone v0.5.0 — wake-word phase 2 (Porcupine detector + 3-mode mic input); code-complete, awaits PORCUPINE_KEY + phone unlock
+card: honor-phone-native-app-spec-gap-spec-gap
+parent_card: honor-phone-native-app
+spec_item: "6. WAKE-WORD (phase 2): push-to-talk first, then Porcupine or server VAD"
+ref: OPS-0061
+date: 2026-12-23
+dispatch: 20261223-000015-remainder-of-honor-phone-nativ
+status: code delivered + build-verified; runtime activation gated on credential + physical phone
+
+repo: |
+  tonezzz/chaba-phone branch dispatch/20261223-wake-word-porcupine
+  (commit 901ea78, vc6/versionName 0.5.0), based on unmerged
+  dispatch/v040-identity-location-ptt (d36b429). Merge order: v040
+  first, then this branch, then main — Tony's call as before.
+  Built tree lives at omen ~/chaba-phone (rsync mirror, not a git
+  checkout of this branch).
+
+what_changed: |
+  - agent/WakeWord.kt: scaffold -> real WakeWordDetector over
+    ai.picovoice:porcupine-android:3.0.1 (Maven Central). Low-level
+    Porcupine API (not PorcupineManager — we already own the
+    AudioRecord): Builder.setAccessKey/setKeyword/setSensitivity(0.5)
+    .build(context), process(short[]) per frameLength frame,
+    delete() on close. Custom assets/porcupine/*.ppn beats built-in
+    JARVIS keyword. Auto-disables after 10 consecutive
+    PorcupineExceptions.
+  - VoiceSession.captureLoop: feeds detector real mic PCM every chunk,
+    SKIPPED while assistantSpeaking (TTS can't self-trigger — the
+    2026-12-22 echo-loop lesson). syncWakeDetector() lazily
+    creates/tears down on inputMode change, max 3 init retries.
+  - ChabaService: pttMode bool -> inputMode "open"|"ptt"|"wake"
+    (loadInputMode migrates ptt_mode pref). Wake window: 15s base on
+    detection, +8s per server speech_started (noteUserActivity), +3s
+    tail while Ada speaks, 60s cap per wake — barge-in/follow-ups
+    survive. pttHeld still overrides in gated modes.
+  - UI: Voice screen Mic-mode chips (Open mic / Push-to-talk /
+    Wake word) + per-mode hints; PTT surface in both gated modes;
+    Tools -> Wake word shows armed/disabled + live mode. README
+    v0.5.0 section documents AccessKey + custom .ppn flow.
+
+spec_branch_coverage: |
+  - push-to-talk first: done earlier (v0.4.0, verified on-device).
+  - server-side VAD on streamed audio: live since v0.1.0 continuous
+    stream; now an explicit named mode ("Open mic").
+  - Picovoice Porcupine: implemented end-to-end; activates when
+    PORCUPINE_KEY is baked (free Picovoice Console AccessKey — only
+    Tony can create; decision card
+    chaba-phone-porcupine-wake-word-decision still open). Same
+    build-secret model as ADA_API_KEY.
+
+verified: |
+  - assembleDebug on tony-omen (JAVA_HOME=~/tools/jdk-17.0.21.1+2,
+    sdk.dir=~/Android/Sdk): BUILD SUCCESSFUL, app-debug.apk vc6
+    (~63MB — Porcupine .so for all ABIs). Two compile errors found
+    and fixed (private WakeWord.TAG, missing Switch import).
+  - NOT runtime-verified: chaba-phone tailnet-offline since the
+    FBE-gated reboot 2026-12-22 ~23:11 (physical power+unlock
+    pending — open board request on parent card). No PORCUPINE_KEY
+    exists yet anywhere (checked omen gradle.properties + chaba
+    secrets dir).
+
+first_run_checklist: |
+  1. Tony powers on + unlocks chaba-phone (FBE gate — everything
+     self-restores on unlock).
+  2. If Porcupine chosen: create free AccessKey at
+     console.picovoice.ai, add PORCUPINE_KEY=... to omen
+     ~/.gradle/gradle.properties, optional custom "chaba" .ppn into
+     app/src/main/assets/porcupine/, rsync tree, rebuild, install via
+     idc03 adb (ssh idc03 -> ~/platform-tools/adb connect
+     100.92.65.6:5555 -> adb install -r).
+  3. On device: Voice screen shows Mic-mode chips; "wake" without key
+     degrades to hold-to-talk (hint says so); with key, say "Jarvis"
+     -> mic opens ~15s -> command -> Ada answers; logcat tags
+     WakeWord/VoiceSession/ChabaService.
+
+lessons: |
+  - rsync file-list + --relative into a remote dir nests the full
+    source path (stray app/src/... duplicates broke Kotlin compile);
+    sync whole trees or use -R correctly.
+  - rsync --delete to omen's build tree wiped gitignored
+    local.properties (sdk.dir) — restore after any tree sync.
+  - Porcupine built-in keyword models ship inside the AAR — AccessKey
+    is the only credential; custom .ppn optional.
+  - Low-level Porcupine.process needs EXACT frameLength samples —
+    re-chunk the 100ms capture buffer, carry the remainder.

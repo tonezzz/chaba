@@ -1,7 +1,17 @@
 ---
 runner_cap: 2
 runner_max_load_pc: 0.7
+# Netdata streaming: send every chart to the tony-omen parent (fleet
+# default — only idc03 filters, see its host_vars). Managed by
+# playbooks/netdata-streaming.yml.
+netdata_send_charts_matching: '*'
 secrets_slots:
+- name: dob.txt
+  format: raw
+  consumers: []
+- name: ktb.txt
+  format: raw
+  consumers: []
 - name: ada-pi-pwa.env
   consumers:
   - ada-pi-pwa.service
@@ -21,6 +31,13 @@ secrets_slots:
   consumers:
   - dell-restic-critical.service
   - dell-restic-home.service
+- name: ada-gmail-token.json
+  format: raw
+  consumers:
+  - gmail-mail-archive.service
+  - gmail-mail-watch.service
+  - gmail-statement-index.service
+  - gmail-bank-fetch.service
 - name: ada-google-calendar-token.json
   format: raw
   consumers: []
@@ -44,6 +61,11 @@ secrets_slots:
   consumers: []
 - name: github-mcp.env
   consumers: []
+- name: gold-tg-bot.env
+  consumers:
+  - gold-tg-report.service
+  - gold-watch.service
+  - gold-report-watchdog.service
 - name: google_credentials.json
   format: raw
   consumers: []
@@ -53,6 +75,10 @@ secrets_slots:
   consumers: []
 - name: home-assistant-token.env
   consumers: []
+- name: hotmail-graph.env
+  consumers: []
+  rotating_vars:
+  - HOTMAIL_REFRESH_TOKEN
 - name: ipcam65.env
   consumers: []
 - name: kk-ha-bootstrap.env
@@ -70,6 +96,9 @@ secrets_slots:
   consumers: []
 - name: litellm-keys.env
   consumers: []
+- name: litellm-ocb.env
+  consumers:
+  - openchamber.service
 - name: mddb-gemini.env
   consumers: []
 - name: nodered-credential-secret.txt
@@ -89,6 +118,16 @@ secrets_slots:
 - name: oswe-eval.env
   consumers: []
 - name: postgres-mcp.env
+  consumers: []
+# rclone.conf lives in the rclone tool dir, not secrets_dir — dest key is
+# the secrets role's GAP2 extension (card
+# ansible-coverage-gaps-restic-secrets-jobs). Audit-only for now: the
+# live conf predates the slot; vault seeding of
+# secrets_vault['rclone.conf'] (or src_host fetch on a rebuild) makes it
+# converge-managed.
+- name: rclone.conf
+  format: raw
+  dest: /home/tony/.config/rclone/rclone.conf
   consumers: []
 - name: report-api.env
   consumers: []
@@ -139,6 +178,31 @@ secrets_slots:
 - name: openchamber.env
   consumers:
   - openchamber.service
+- name: litellm-ocb.env
+  consumers:
+  - openchamber.service
+
+- name: authelia.env
+  consumers:
+  - authelia.container
+
+- name: authelia-login.env
+  consumers:
+  - authelia.container
+  - authelia-deploy.yml
+
+- name: ha-michael-dev.env
+  consumers: []
+
+- name: ada-google-photos-token.json
+  format: raw
+  consumers: []
+
+- name: ansible-vault-password
+  format: raw
+  consumers:
+  - ansible-controller
+
 host_role:
   description: Secondary workstation and primary headless browser target
   tags:

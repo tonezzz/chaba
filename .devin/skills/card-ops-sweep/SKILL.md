@@ -33,3 +33,34 @@ the board, executor, and artifact without repeating full scans or status polls.
 
 The procedure's authoritative read and cost details are in
 `docs/kb/card-status-and-processing.md`.
+
+## Queue planning for batch dispatches
+
+When queueing or dispatching >=2 cards at once (batch queue, wave, sweep
+close-out), plan the order before pushing — the goal is maximum parallel
+safe work, not just a bigger queue. Proven pattern (2026-12-18):
+
+1. **Extract the collision surface.** From each card's `spec:`/`action:`,
+   list the files it will touch (paths, globs, generated files) and the
+   hosts it targets (hostnames, units, services, inventory groups).
+2. **Build the collision matrix.** Two cards collide when they touch the
+   same file path (union-merge helps card YAML but not code), the same
+   generated artifact, or the same host resource (unit, port, lockfile,
+   shared inventory). Different trees/hosts = parallel-safe.
+3. **Sequence same-path cards.** Cards that must touch the same file or
+   the same host state run one at a time: queue the second with a comms
+   note `queue after <id> merges` so the dispatcher holds it until the
+   first is merged/verified — or bundle them into one card/dispatch when
+   the edits are tightly coupled.
+4. **Parallel wave the rest.** Independent cards go out together; state
+   the wave grouping in comms so the order is auditable.
+5. **Recurrence-preventers first.** Cards that fix the mechanism that
+   caused sibling failures (gates, hygiene, sync) go before the cards
+   that work around it — otherwise the workaround work may be redone.
+6. **Run trivial work inline.** A read-only investigation or one-command
+   check (<~15 min, single host) is done in-session, not dispatched —
+   dispatch overhead exceeds the work (reference: kk-mac-disk-91).
+
+Mark the intended order on each card via comms (`wave N`, `queue after
+<id> merges`, `inline`) — the board, not the dispatcher's memory, is the
+source of truth for sequencing.

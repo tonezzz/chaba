@@ -1,0 +1,85 @@
+id: board-api-wedge-watchdog
+title: board-api wedge watchdog — probe /health, comms alert after N failures
+column: backlog
+updated: 2026-12-19 21:03
+brief: board-api is THE write door (cards/lessons/reports/inbox/publish) on idc03 with no health watchdog of its
+  own — mddb has wedge-watchdog, board-api doesn't. A silent stall freezes the whole mutation surface.
+priority: medium
+program: chaba-ops
+tags:
+- board-api
+- monitoring
+- resilience
+spec: 'Context: board-api.service on idc03:10000 is the single mutation door per AGENTS.md unified-mutation-door.
+  mddb-cms has mddb-cms-wedge-watchdog (OPS-2736 exists for its alert log). board-api has outbox-retry (OPS-2738
+  fixes quarantine) but nothing probes whether the service itself is alive/responsive. WORK: (1) Check whether board-api
+  already exposes /health or /status — if not add a trivial health endpoint returning {ok, uptime, outbox_depth}
+  (cheap, no deps). (2) Declare a watchdog job in ssot.jobs.yml following the mddb-cms-wedge-watchdog pattern: probe
+  http://127.0.0.1:10000/health (or the tailnet URL) every 5min from idc03 itself; after 3 consecutive failures
+  file ONE comms alert (deduped — don''t spam per failure) and auto-resolve when healthy again. (3) Render the unit
+  via the normal jobs pipeline (render-jobs-catalog / systemd render) — do NOT hand-install; declared-or-dead. (4.
+  COVER the degraded-but-alive case: health endpoint should include outbox pending count + last successful WP write
+  timestamp so a wedged-outbox state alerts even when HTTP 200s. DONE WHEN: unit declared + rendered + active on
+  idc03, a forced failure (stop the service briefly in a maintenance window OR point watchdog at a dead port in
+  test) produces exactly one comms alert, recovery produces one resolve note, PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: idle
+  queued_at: 1797688854
+ref: AUD-2763
+comms:
+- at: 2026-12-19 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'schema: program ''chaba-ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug
+    (unregistered programs mint phantom sections on program-grouped surfaces)'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.38 > 0.7)'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1348MB < 2048MB floor'
+- at: 2026-12-19 21:02
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-19 by tony: spec-refs-verify 2026-12-19: refs ok (hosts/units/entities
+    declared)'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'schema: program ''chaba-ops'' is not in docs/ssot/ssot.programs.yml — register it there or fix the slug
+    (unregistered programs mint phantom sections on program-grouped surfaces)'
+- at: 2026-12-19 21:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:03
+  from: tony
+  text: 'retired from backlog: duplicate of AUD-2765 — unregistered program slug'
+- at: 2026-12-19 21:03
+  from: devin
+  text: 'Re-filed as AUD-2765 (board-api-wedge-watchdog-v2): program slug chaba-ops was unregistered and /card-set
+    does not admit program edits. Retiring — spec identical, see AUD-2765.'
+spec_verified: '2026-12-19'
+retired:
+  at: 2026-12-19 21:03
+  by: tony
+  from_column: backlog
+  action_status: queued
+  reason: duplicate of AUD-2765 — unregistered program slug
+claim: {}

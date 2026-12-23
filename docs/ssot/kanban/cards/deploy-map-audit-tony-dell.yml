@@ -1,0 +1,39 @@
+id: deploy-map-audit-tony-dell
+title: 'Deploy-map drift on `tony-dell`: 3 finding(s)'
+column: backlog
+updated: 2026-12-19 20:01
+spec: 'Daily read-only deploy-map conformance audit (scripts/deploy/deploy-map-audit.py, card deploy-map-conformance-report).
+  A deploy path''s declared unit map disagrees with this host''s systemctl reality — a deploy would print MISSING,
+  skip the unit, or leave a live service unverified. Findings are in card comms; full report: reports/deploy-map-audit/
+  on con01. Remediation (fix the map or retire the unit) is a separate decision — this card only reports.'
+action:
+  type: manual
+ref: AUD-0104
+comms:
+- at: 2026-12-18 15:10
+  from: chaba
+  text: card captured via board-api
+- at: 2026-12-18 15:10
+  from: chaba
+  text: '[deploy-map-fp 51f0528f4af0] deploy-map audit 2026-12-18:
+
+    - MAPPED-MISSING unit `chaba-guest.service` on tony-dell (script-refs, ansible-refs, deploy-ada.sh, stacks)
+    — unit file absent on host — deploy prints MISSING or silently skips it
+
+    - LIVE-UNMAPPED `chaba-nag` on tony-dell (chaba-nag.service; static) — live fleet unit no deploy map mentions
+    — deploys neither update nor verify it
+
+    - LIVE-UNMAPPED `chaba-repeat-asks-sync` on tony-dell (chaba-repeat-asks-sync.service; static) — live fleet
+    unit '
+- at: 2026-12-18 17:57
+  from: chaba
+  text: 'HOST ATTRIBUTION CORRECTION: chaba-nag does not exist on tony-dell (unit-lifecycle probe: ''tony-dell:
+    unit chaba-nag (user scope) is not loaded''). chaba-nag is on idc03 (static, inactive) — its LIVE-UNMAPPED finding
+    belongs to the idc03 card. chaba-guest MAPPED-MISSING on tony-dell stands (not loaded there); chaba-guest is
+    enabled+running on tony-omen (live-unmapped there).'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

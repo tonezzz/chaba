@@ -1,10 +1,19 @@
-title: LLM Gateway (LiteLLM on idc03)
+title: LLM Gateway (LiteLLM on idc02, edge-forwarded via idc03)
 subtitle: Single API point for all LLM calls — job-class routing, ordered fallbacks, virtual keys, spend ledger
 icon: "\U0001f9e1"
 version: 1
 card: llm-gateway-litellm
 status: deployed
 deployed: "2026-10-11"
+host_note: >-
+  Backend moved idc03 -> idc02 2026-12-06 (MEM-1879 — idc03 memory
+  overcommit OOM-killed the proxy). Consumers still hit
+  100.102.134.91:4000 unchanged: litellm-fwd.socket on idc03 proxyds to
+  idc02 100.123.163.11:4000. Rollback = disable litellm-fwd.socket +
+  enable the idc03 stack (stacks/idc03/litellm/ — FROZEN
+  ROLLBACK-DO-NOT-CONVERGE snapshot since 2026-12-22; deploy via the
+  ack-gated deploy-litellm-gateway.yml -e litellm_frozen_ack=true,
+  OPS-1931 playbook codifies the forwarders).
 
 endpoint:
   base: http://100.102.134.91:4000
@@ -12,7 +21,9 @@ endpoint:
   gemini_native: http://100.102.134.91:4000/v1beta   # routed endpoint — model aliasing + fallbacks apply
   gemini_passthrough: http://100.102.134.91:4000/gemini # provider-native forward, still spend-logged
   admin_ui: http://100.102.134.91:4000/ui
-  bind: tailnet-only (host net, --host 100.102.134.91); idc03 public IP never serves :4000
+  bind: >-
+    tailnet-only. Gateway binds idc02 host net --host 100.123.163.11:4000;
+    consumer surface stays idc03 :4000 via litellm-fwd proxyd.
 
 auth:
   master_key: "~/.config/secrets/litellm.env (LITELLM_MASTER_KEY) — admin only, never in client env"
@@ -68,14 +79,38 @@ budgets:
     LITELLM_KEY_MICHAEL: "live $5 / 30d (matches) — michael lane REST"
     LITELLM_KEY_MDDB: "live $10 / 30d (matches) — gemini-ollama-proxy,
       ada-embed-bench, board-api /lesson translation"
-    LITELLM_KEY_BENCH: "live UNCAPPED, no duration, no allowlist (SSOT
-      previously claimed $2/30d) — legacy raw bench key; the capped,
-      allowlisted `bench` alias ($4/30d) is the gated surface. Waived in
-      key_contract below. Spend $1.20 as of 2026-11-30."
+    LITELLM_KEY_BENCH: "CORRECTED 2026-12-09 (litellm-leg-hygiene-20261208):
+      the litellm-keys.env var LITELLM_KEY_BENCH resolves to the capped,
+      allowlisted `bench` alias ($4/30d, 19-model list) — NOT the uncapped
+      raw key this entry used to describe. The uncapped row still exists
+      in LiteLLM_VerificationToken under key_alias 'LITELLM_KEY_BENCH'
+      (spend $1.20, models={}) but no declared secrets slot maps to it —
+      orphaned legacy. SSOT previously claimed $2/30d; both figures were
+      wrong for the env var consumers actually use."
     LITELLM_KEY_KK: "live $5 / 30d (matches) — kk lane side-tools"
     ada-dev-2: "live $25 / 30d, model-allowlisted — dev lane. Raised
       $10->$20 on 2026-11-26 then $20->$25 on 2026-11-30 to unblock until
       the 2026-12-01 reset; watch for repeat hits before the next reset."
+    LITELLM_KEY_CONSULT: "live $10 / 30d, model-allowlisted to
+      {consult-flash,consult-pro,consult-claude} — minted 2026-12-18
+      (card ada-expert-consult-tool go-live, Tony-approved incl paid
+      tiers). Env in ada-dev.env: key + ADA_CONSULT_* per-model rates
+      (conservative upper bounds) + ADA_CONSULT_MAX_USD=0.50/call.
+      consult-flash/pro REPOINTED to OpenRouter 2026-12-18 — native
+      Gemini legs 429'd on the paid project's monthly spend cap;
+      consult-claude was already OR. Revert to gemini/* upstreams when
+      the AI Studio cap resets if OR markup matters."
+    devnest: "live $20 / 30d, unrestricted models — DevNest dispatch lanes
+      (SEC-1689 P2, minted 2026-12-05). Consumed via
+      action.llm_key_alias=devnest -> LITELLM_KEY_DEVNEST in
+      litellm-keys.env on idc02/tony-dell/idc03 (runner-agent opencode
+      lanes). Splits automated-lane spend off the shared ADA key so a
+      lane storm can't starve interactive opencode."
+    ocb: "live $10 / 30d, unrestricted models — OpenChamber pane
+      (SEC-1689 P2, minted 2026-12-05). openchamber.service drop-in
+      10-litellm-env.conf -> litellm-ocb.env (LITELLM_KEY=LITELLM_KEY_OCB)
+      on idc02 primary + tony-dell soak; was on the shared ADA key before
+      2026-12-05."
   key_contract:
     # Machine-readable budget contract. ansible/playbooks/verify-litellm-gateway.yml
     # reads this and gates every declared alias on cap, reset window and model
@@ -91,11 +126,86 @@ budgets:
     - {alias: bench, max_budget: 4, budget_duration: "30d", allowlist_required: true}
     - {alias: eval-judge, max_budget: 10, budget_duration: "30d", allowlist_required: true}
     - {alias: mddb, max_budget: 10, budget_duration: "30d", allowlist_required: false}
+    - {alias: ada-consult, max_budget: 10, budget_duration: "30d", allowlist_required: true}
     - {alias: michael, max_budget: 5, budget_duration: "30d", allowlist_required: false}
     - {alias: kk, max_budget: 5, budget_duration: "30d", allowlist_required: true}
     - {alias: cline, max_budget: 1, budget_duration: null, allowlist_required: true}
+    - {alias: devnest, max_budget: 20, budget_duration: "30d", allowlist_required: false}
+    - {alias: ocb, max_budget: 10, budget_duration: "30d", allowlist_required: false}
     - {alias: LITELLM_KEY_BENCH, max_budget: null, budget_duration: null, allowlist_required: false,
        waiver: "legacy raw bench key; capped+allowlisted `bench` alias is the gated surface"}
+  key_model_allowlists:
+    # Verified live 2026-12-09 (litellm-leg-hygiene-20261208) from
+    # LiteLLM_VerificationToken.models on idc02 + sha256(env value)->token
+    # join + live probes. CRITICAL semantics (proven live): the models
+    # allowlist is enforced PER FALLBACK HOP, not just on the requested
+    # model_name — a bench-keyed model=bench call logged "Fallback to
+    # gemini-3.5-flash-lite-free, cf-qwen38-27b, ollama-qwen7b,
+    # or-free-nemotron-nano, or-free-gemma31b, gemini-3.5-flash-lite,
+    # or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2 was skipped
+    # because the caller is not authorized to call them." Any chain leg
+    # missing from a key's list is silently skipped for that key.
+    env_var_to_alias:
+      # litellm-keys.env var name -> VerificationToken key_alias (idc02,
+      # canonical per SEC-2047 vault reconcile 2026-12-08). Names differ!
+      LITELLM_KEY_ADA: ada-sec1286        # NOT `ada` — unrestricted {}
+      LITELLM_KEY_ADA_DEV: ada-dev-2      # $25/30d, 9-model list
+      LITELLM_KEY_BENCH: bench            # $4/30d, 19-model list (see note above)
+      LITELLM_KEY_CHABA: chaba            # $40/30d, 50-model list post-fix
+      LITELLM_KEY_CLINE: cline            # $1/no-duration, 13-model list
+      LITELLM_KEY_EVAL_JUDGE: eval-judge  # $10/30d, {eval-judge} only
+      LITELLM_KEY_KK: kk                  # $5/30d, 8-model list
+      LITELLM_KEY_MDDB: mddb              # $10/30d, 19-model list
+      LITELLM_KEY_MICHAEL: michael        # $5/30d, 14-model list
+      litellm-chaba.env LITELLM_KEY: chaba
+    coverage_notes:
+      chaba: >-
+        50 models after 2026-12-09 fix: all job classes, all gemini
+        real/free names it had, all ollama-*/colab-gemma3, all or-free-*,
+        or-deepseek-v4-flash, or-gemini-embedding-2, cf family. STILL
+        EXCLUDED BY DESIGN (paid-OR spend isolation, verified
+        2026-11-07): or-gemini-*-chat names, or-claude-fable-5.1,
+        or-gemini-3.1-pro-preview, consult-*, eval-judge, gemini-3.1-pro*.
+        FIXED 2026-12-09: added cf-qwen38-27b + cf-llama4-scout +
+        cf-gemma4-26b — the live CF names from the 2026-11-20 upstream
+        repoint; the list still carries dead cf-qwen3-30b/cf-llama-8b/
+        cf-nemotron-120b (inert — not in model_list). Pre-migration
+        (idc03) the key could call cf-qwen38-27b directly (278 successes
+        <=2026-12-06) so the idc02 list was rename-drift, not intent.
+      bench: >-
+        19 models: bench + job classes {chat,classify,summary,tool-call,
+        vision,voice-aux} + embedding/image + partial cf family (has
+        dead cf-qwen3-30b/cf-llama-8b/cf-nemotron-120b; MISSING all 3
+        live repointed names cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b)
+        + or-free-{nemotron-35, nemotron-ultra,north-code} only. NO
+        ollama-*, NO chat-local/agent-local, NO colab-gemma3, NO
+        cache-pilot, NO or-free-gemma31b/nemotron-nano, NO gemini
+        real/free names — most $0 chain legs are skipped for
+        bench-keyed calls (live-verified 503 probe 2026-12-09).
+        Extension scope is a spend-policy decision — board request
+        raised on litellm-leg-hygiene-20261208.
+      cline: >-
+        13 models, $1/no-duration (KNB-0932 free lane). Same stale
+        cf-qwen3-30b (missing live cf-qwen38-27b/cf-llama4-scout/
+        cf-gemma4-26b); has or-free-* + ollama-qwen7b.
+      unrestricted: >-
+        ada-sec1286 (env LITELLM_KEY_ADA), ada, devnest, ocb, and the
+        orphaned LITELLM_KEY_BENCH-alias row all carry models={} —
+        every model_name callable, including paid or-* legs.
+      stale_entries: >-
+        Allow lists carry names removed from model_list (harmless —
+        router 404s before ACL matters): chaba has dead
+        ollama-qwen25vl7b/qwen32b/qwen330b-a3b/gptoss20b/llama32-3b-kkmac
+        + or-free-north-code; bench/cline have cf-qwen3-30b;
+        mddb/michael have or-gemini-flash-free/or-deepseek-free/
+        ollama-llama32-3b names not in config.
+      known_gaps: >-
+        cache-pilot is in NO restricted allowlist (bench, chaba, cline,
+        kk, mddb, michael, ada-dev-2, eval-judge all 403 it) — only
+        unrestricted keys reach the pilot alias even though
+        response_cache docs call it "any virtual key" and name
+        LITELLM_KEY_BENCH (which resolves to the bench alias) as the
+        intended caller. Fold into the same extension decision.
   live_audit: >-
     2026-10-28 (card model-key-usage-control): LiteLLM_AuditLog is EMPTY
     — proxy audit logging off, cap changes attributable only via journal
@@ -104,11 +214,18 @@ budgets:
     keys ada/chaba/mddb/michael have models={} (unrestricted model
     access); only bench/kk are allowlisted. FIXED 2026-11-07 for chaba
     (allowlist live, verified); ada/mddb/michael still unrestricted.
-    Live config.yaml drifts
-    from repo: or-claude-fable-5.1, omen/colab/groq legs, groq legs in
-    voice-aux+classify chains, custom_callbacks — never written back.
-    Policy decision pending: codify live caps vs revert post-reset.
-    Report: docs/reports/2026-10-28-model-key-usage-audit.md.
+    SUPERSEDED 2026-12-07 (litellm-response-cache-pilot): backend moved
+    to idc02 2026-12-06 (OPS-1931) — live ~/.config/litellm/config.yaml
+    on idc02 verified byte-identical to stacks/idc02/litellm/config.yaml
+    (md5 b5069d6a…), custom_callbacks.py identical too; the idc03-era
+    drift items (or-claude-fable-5.1, omen/colab/groq legs, groq legs,
+    custom_callbacks) were reconciled INTO the idc02 stack at migration.
+    stacks/idc03/litellm/ remains the disabled rollback copy and drifts
+    from idc02 by design — FROZEN-ROLLBACK-DO-NOT-CONVERGE since
+    2026-12-22 (its config.yaml is a stale pre-migration snapshot, NOT
+    route truth; deploy-litellm-gateway.yml is ack-gated). The
+    pre-migration audit detail lives in
+    docs/reports/2026-10-28-model-key-usage-audit.md.
     Near-cap monitor: scripts/litellm/budget-watch.py (timer pending).
   spend_anatomy_2026_11: >-
     Ledger 2026-10-11..11-07 = $69.64 global. Two storm days carry ~68%:
@@ -126,11 +243,44 @@ providers:
   gemini-paid: "gemini/* via GEMINI_API_KEY_PAID (billing project — no 20/day wall)"
   gemini-free: "gemini/* via GEMINI_API_KEY_FREE (free tier — 20 req/day/model; use only as fallback)"
   openrouter: "openrouter/<id> via OPENROUTER_API_KEY (weekly-rotated; :free variants for vision/bench)"
-  ollama: "ollama_chat/* + ollama/* @ http://100.102.134.91:11434 — llama3.2:3b, moondream, nomic-embed-text"
+  openrouter_bench_key: >-
+    OPENROUTER_BENCH_API_KEY (litellm.env on idc02) serves the 7 paid
+    or-* chat/model entries (or-gemini-2.5/3.5-flash{,-lite},
+    or-claude-fable-5.1, or-gemini-3.1-pro-preview, or-deepseek-v4-flash).
+    consult-claude stays on the fleet OPENROUTER_API_KEY. RESTORED
+    2026-12-15 (card re-mint-exhausted-openrouter-bench-key): prior key
+    sk-or-v1-0e2…579 exhausted 2026-12-08 ($30.002 lifetime cap,
+    limit_reset=null despite weekly intent, exp 2026-12-25) — all bench
+    or-* legs 403'd fleet-wide. Re-minted via OR provisioning API
+    (POST /api/v1/keys, or-management.txt on idc03) — new key
+    sk-or-v1-f1a…1a8, hash d1a8d396, $30 limit with limit_reset=weekly
+    VERIFIED applied via /api/v1/auth/key (the 2026-11-25 mint's weekly
+    reset silently did not take — always re-check), expires 2027-06-30.
+    Old key deleted via DELETE /api/v1/keys/{hash}. litellm.env updated
+    on idc02 (live) + idc03 (dormant rollback copy); litellm restarted,
+    6/7 or-* legs probed 200 — or-gemini-2.5-flash 404s upstream
+    ("no longer available", OR model deprecation — key-independent,
+    pre-existing dead route). Re-mint path:
+    ssot.secrets.yml openrouter-litellm-bench rotate steps (provisioning
+    API + litellm.env rewrite + litellm restart on idc02).
+  ollama: >-
+    ollama/nomic-embed-text @ http://100.102.134.91:11434 DIRECT (embed
+    LB leg 1 of 2; sibling = gated tony-dell leg). Briefly wired through
+    llm-admission-shim :11450 on 2026-12-07 then reverted same day
+    (card llm-admission-shim-prod-wiring): idc03 is chronically
+    load1/core >1.5 so the gate denies ~always, and LiteLLM surfaces a
+    denied same-name deployment's 503 to embedding callers instead of
+    failing over in-request — embed-lane.py pins this model and fails
+    hard, so the gated leg caused intermittent client 503s. The :11450
+    listener stays live for future consumers (see ssot.llm-admission.yml
+    consumer map). Env via ansible/playbooks/ollama-tune.yml (quadlet):
+    NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=3. (Chat models
+    llama3.2/moondream moved to omen 2026-12-04 — see ollama-omen.)
   ollama-kkmac: >-
-    ollama_chat/* @ http://127.0.0.1:11447 on idc03 —
-    kkmac-admission-shim.service, an Ada Nest admission gate in front of
-    kkmac-ollama-tunnel.service (:11445 -> kk-mac:11434). Reuses
+    ollama_chat/* @ http://100.102.134.91:11447 reached from idc02 —
+    upstream-fwd-11447 proxyd on idc03 -> kkmac-admission-shim :11447
+    (Ada Nest gate, unchanged on idc03 localhost) -> kkmac-ollama-tunnel
+    :11445 -> kk-mac:11434. Reuses
     scripts/devnest/kk_mac_admission.snapshot(): 503s instantly when the
     heartbeat is stale (>900s), ollama unhealthy, disk <20G, load above
     the per-core ceiling, max(cpu_temp_c,gpu_temp_c) >55C (the HOLD), or
@@ -161,23 +311,79 @@ providers:
     overcommitted (edge + OpenCode runner + two inference stacks).
     chat-local/qwen7b moved to ollama-tonydell; the nomic-embed LB
     leg moved to tony-dell too. idc02 ollama stays running for
-    direct/local consumers only — clamped
-    (MAX_LOADED_MODELS=1, KEEP_ALIVE=5m, NUM_PARALLEL=2).
+    direct/local consumers only — env via ansible/playbooks/ollama-tune.yml
+    (NUM_PARALLEL=2, KEEP_ALIVE=-1, MAX_LOADED_MODELS=2; MEM-1576 pin).
   ollama-tonydell: >-
-    ollama_chat/* + ollama/* @ http://127.0.0.1:11446 on idc03 —
-    ssh tunnel tonydell-ollama-tunnel.service -> tony-dell:11434
-    (loopback-bound, same pattern as kkmac-ollama-tunnel). Serves
-    qwen2.5:7b-instruct (chat-local, ollama-qwen7b) +
-    nomic-embed-text (ollama-nomic-embed LB leg). 8c/14G batch host.
+    ollama_chat/* + ollama/* @ llm-admission-shim :11451 (idc03 tailnet
+    100.102.134.91) -> upstream http://100.68.142.13:11446 reached from
+    idc02 — ollama-tailnet-fwd.{socket,service} on tony-dell proxyds
+    tailnet :11446 -> 127.0.0.1:11434 (OPS-1930; replaced the idc03 ssh
+    -L tunnel — dell sshd refuses idc02 forwarding). Repointed at the
+    shim 2026-12-07 ~13:58 +07 (card llm-admission-shim-prod-wiring,
+    pilot leg): api_base was the direct :11446, now :11451. GATED:
+    load1/core>1.5, resident>3, mem<1024MB, disk<5GB -> fast 503 sheds
+    to the next chain leg. Serves qwen2.5:7b-instruct (chat-local
+    primary, ollama-qwen7b fallback leg) + nomic-embed-text
+    (ollama-nomic-embed LB leg 2). 8c/14G batch host.
     Route dies when tony-dell sleeps — chat-local keeps its
     llama3.2@ollama fallback; embed leg failures surface as LB errors.
+    Env via ansible/playbooks/ollama-tune.yml: NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=2 (2026-12-04).
+  ollama-omen: >-
+    ollama_chat/* + ollama/* @ llm-admission-shim :11452 (idc03 tailnet
+    100.102.134.91) -> upstream http://100.75.102.88:11434 (tony-omen
+    tailnet bind, GTX 1650). Repointed at the shim 2026-12-07 (card
+    llm-admission-shim-prod-wiring); api_base was the direct
+    100.75.102.88:11434 since ADA-1697 (2026-12-04, off saturated idc03
+    CPU). GATED: load1/core>1.5, resident>4, mem<2048MB — the
+    2026-12-07 omen load-67 incident class now sheds. Serves
+    llama3.2:3b (ollama-llama3.2 chain tail + cache-pilot alias) +
+    moondream (vision fallback). Member device is owner-first: gates
+    shed ADMITTED traffic only — embed-pool and other direct consumers
+    are unaffected. timeout:120 already on ollama-llama3.2 +
+    ollama-moondream since OPS-1931 codify (verified repo+live
+    2026-12-09) — the 315s SpendLogs max in the 2026-12-08 leg probe
+    happened WITH the cap live: timeout is per-attempt and
+    num_retries:1 + queue time can still produce >120s rows.
   colab: >-
-    ollama_chat/gemma3:12b @ http://127.0.0.1:11434 — ephemeral Colab T4 worker,
-    reverse-SSH'd onto idc03 loopback by scripts/colab/colab-serve-worker.ipynb
-    (keypair authorized on colabtun@idc03: nologin + permitopen :11434 only).
-    Deployed as model colab-gemma3, chain entry just before ollama-llama3.2 —
-    when the session dies the chains fall through, zero regression. First
-    verified end-to-end 2026-10-12.
+    ollama_chat/gemma3:12b @ http://100.102.134.91:11448 reached from
+    idc02 — upstream-fwd-11448 proxyd on idc03 -> idc03 loopback :11434,
+    where the ephemeral Colab T4 worker is reverse-SSH'd by
+    scripts/colab/colab-serve-worker.ipynb (keypair on colabtun@idc03:
+    nologin + permitopen :11434 only). Model colab-gemma3, chain entry
+    just before ollama-llama3.2 — dead session falls through, zero
+    regression. First verified end-to-end 2026-10-12.
+
+free_key_pool:
+  # GEMINI_FREE_KEYS_* slots in ~/.config/secrets/mddb-gemini.env on
+  # idc02 (litellm quadlet EnvironmentFile). Quota is PER-PROJECT, not
+  # per-key — multiple keys in one AI Studio project share one daily
+  # pool; each new project = one fresh pool. Measured 2026-12-19 during
+  # the opencode-lane S0 climb (OPS-2102, 15 epochs):
+  #   gemini-3.5-flash-free      ~20 req/day/project — ONE agentic
+  #     fixture run needs ~15-25 calls, so ≈1 fixture/project/day.
+  #   gemini-3.5-flash-lite-free bigger bucket, but lite models fail
+  #     held-out truthfulness checks (summary totals inconsistent) —
+  #     only full flash passes lane verification.
+  #   litellm cooldown does NOT park 429'd deployments reliably — a
+  #     dead-key leg keeps absorbing ~most requests. Keep dead-key
+  #     legs OUT of a model group rather than relying on cooldown.
+  # slot -> project -> provenance (audited via AI Studio 2026-12-19;
+  # _01.._04 predates key-inventory discipline, projects unrecorded
+  # until this audit — they are the mddb lane's own keys being pooled):
+  slots:
+    _01.._04: "mddb01..mddb04 AI Studio projects (free tier) — embed lane keys, pooled fleet-wide since 2026-12-03"
+    _05: "MN-Free project (free tier) — orphaned key ...yJIg found deployed nowhere, wired 2026-12-19; opencode-lane quota pool"
+    _06: "michael-paid project free tier — orphaned key ...1Cng found deployed nowhere, wired 2026-12-19"
+    _07/_08: "empty — reserved for new AI Studio project mints (user is at the 10-project cap; free slots first)"
+    _09: "Ada Free project (...24617) dev-lane key ...2K7CmQ (rotated 2026-12-03 after ...dRUCiA leak); shares quota with _10 and 3 sibling keys in same project"
+    _10: "Ada Free project (...24617) michael-lane key ...VPnw (project gen-lang-client-0722326417 verified 2026-11-24)"
+  pooling_policy: >-
+    Every *-free model group carries the same key legs (uniform pool).
+    flash-free is the exception since 2026-12-19: {_05,_06} ONLY while
+    _01.._04/_09/_10 projects are quota-dead — restore siblings after
+    the ~07:00Z daily reset proves them healthy. Lane keys (_09/_10)
+    are borrowed capacity: lane traffic can starve the dev/michael
+    lanes they belong to — SEC-0081 tracks the dedicated-budget fix.
 
 google_ai_pro:
   status: "verified 2026-11-06"
@@ -193,7 +399,9 @@ google_ai_pro:
     subscription quota. Consumer-side benefits now in use: 5 TB storage,
     higher NotebookLM limits (nlm/notebooklm MCP, devin-extract-sessions).
 
-# canonical routing table — mirrors stacks/idc03/litellm/config.yaml
+# canonical routing table — mirrors stacks/idc02/litellm/config.yaml
+# (idc03 copy at stacks/idc03/litellm/ is the FROZEN stale rollback
+# snapshot — do not treat as route truth or deploy)
 # (model_name = what callers send; chain = ordered upstream fallbacks)
 # 2026-12-04 reorder (card litellm-fallback-reorder-free-legs-20261204,
 # incident ADA-1720): $0-capable legs now precede paid or-* legs.
@@ -241,17 +449,30 @@ job_classes:
       scripts/ada/litellm_chat.py (mddb-gemini.env creds) — every adopter
       keeps a deterministic/gemini fallback so a dead lane never stalls a
       job.
-      Throughput reality (tuned 2026-10-22, host moved 2026-11-07): idc02 = 4 CPU cores, qwen7b
-      evals ~20 tok/s → full-size digest payloads ran 5-7min and every
-      caller timed out. Ollama now OLLAMA_NUM_PARALLEL=2 (short calls
-      interleave instead of head-of-line blocking; ollama.container);
-      news-digest bounds its local payload to ~8 items x 400 chars +
-      max_tokens 600 + 600s timeout (measured ~4.4min contended);
+      Throughput reality (tuned 2026-10-22, host moved 2026-11-07):
+      qwen7b evals ~20 tok/s on 4 cores -> full-size digest payloads
+      ran 5-7min and every caller timed out. OLLAMA_NUM_PARALLEL=2
+      interleaves short calls; news-digest bounds its local payload
+      to ~8 items x 400 chars + max_tokens 600 + 600s timeout
+      (measured ~4.4min contended);
       kanban-brief caps total llm_why time at KANBAN_BRIEF_LLM_BUDGET=100s
       so a jammed lane can't starve the 300s unit; classify timeout 90s.
   bench:
     chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, colab-gemma3, llama3.2:3b@ollama]
     note: "benchmark traffic on its own virtual key — spend isolated by design. kk-mac leg-1 since 2026-11-13 via the admission shim (see summary). 2026-12-04: $0 legs precede paid or-*."
+  cache-pilot:
+    chain: [llama3.2:3b@ollama-omen]
+    note: >-
+      Response-cache pilot alias (card litellm-response-cache-pilot,
+      2026-12-07). Single deployment, NO fallbacks — llama3.2:3b on
+      tony-omen ollama (100.75.102.88:11434, same upstream as the
+      ollama-llama3.2 leg) so every cached response comes from one cheap
+      $0 leg and hit-rate/latency attribution stays clean. This is the
+      ONLY model_name the proxy response cache will serve/store —
+      enforced by custom_callbacks._ResponseCacheGate (see
+      response_cache below), not by config alone. Any virtual key can
+      call it; the raw uncapped LITELLM_KEY_BENCH is the intended
+      caller for pilot traffic.
   vision:
     chain: [google/gemma-4-31b-it:free@openrouter, moondream@ollama]
     note: ada ADA_VISION_* default reroutes here (ADA_VISION_BASE_URL=<base>/v1).
@@ -304,8 +525,96 @@ batch_opt_in:
   enable_example: >-
     job env_file (e.g. devin-bank-distill on idc02): add
     GEMINI_BASE_URL=http://100.102.134.91:4000 and point GEMINI_API_KEY
-    at LITELLM_KEY_CHABA (~/.config/secrets/litellm-keys.env on idc03).
+    at LITELLM_KEY_CHABA (~/.config/secrets/litellm-keys.env on idc02 — gateway host since 2026-12-06).
     Default remains direct-Google — opt-in per job.
+
+response_cache:
+  status: >-
+    staged rollout live (2026-12-07 stage-1, 2026-12-09 stage-2):
+    _CACHEABLE_MODELS = {cache-pilot, classify, summary, chat-local}.
+    24-48h readout 2026-12-08 approved stage-2 for chat-local only;
+    deployed under card litellm-cache-stage2-chat-local. bench held
+    (benchmark contamination — repeated probe prompts would poison
+    latency/quality measurement), no ttl change pending InMemoryCache
+    ttl-wiring verification. chat/tool-call/agent-local/eval-judge/
+    voice-aux never.
+  mechanism: >-
+    litellm_settings.cache=true + cache_params{type:local, ttl:300,
+    supported_call_types:[acompletion]} in stacks/idc02/litellm/config.yaml.
+    type:local = InMemoryCache (litellm 1.112.2) — NO redis in this stack,
+    so no new service; bounded 200 items x <=1MB, wiped on every restart.
+    Once litellm.cache exists the router injects caching=True into EVERY
+    call (router_rust sets "caching" before **kwargs), so per-model safety
+    is enforced by custom_callbacks._ResponseCacheGate: every model
+    outside _CACHEABLE_MODELS gets caching:false (blocks reads) +
+    cache:{no-cache, no-store} (blocks writes —
+    should_store_result_in_cache ignores caching:false).
+    supported_call_types pins acompletion so embeddings/
+    responses/rerank/transcription can never cache even if the hook is
+    bypassed. Cache keys namespace by model_group, so entries cannot
+    collide across aliases sharing an upstream.
+  ttl_reasoning: >-
+    300s: the idempotent batch lanes this cache exists for (classify,
+    summary, bench, chat-local slices) re-run or retry within minutes;
+    5min captures that window without holding answers long enough to go
+    stale. In-memory anyway — restarts (weekly litellm-restart.timer +
+    the current memory-flap cycle) are a clean wipe.
+  safety_classes:
+    cache_ok: "classify, summary, bench, chat-local — idempotent-ish batch lanes; a repeated identical prompt SHOULD get the same answer"
+    never_cache: "chat, tool-call, agent-local, eval-judge, voice-aux — session corruption / judge independence; also anything realtime or per-request-unique"
+  verification: >-
+    LiteLLM_SpendLogs.cache_hit ('true' on hits) + cache_key columns;
+    hit latency ~0ms vs upstream; /cache/settings admin endpoint shows
+    the local backend. Rollback = remove cache/cache_params from
+    litellm_settings AND the callbacks entry (one config edit + restart);
+    the gate alone (cache:false everywhere) is also a valid kill-switch.
+  prod_enable_recommendation: >-
+    Per-class rollout order if pilot metrics hold: (1) classify+summary
+    first — highest volume, most idempotent, already $0-led chains;
+    (2) bench/chat-local — same class, add their model_names to
+    _CACHEABLE_MODELS; (3) NEVER chat/tool-call/agent-local/eval-judge/
+    voice-aux without a per-request opt-in design (session state makes
+    exact-match unsafe even at 300s). Semantic cache (redis_semantic /
+    qdrant) SKIP — no redis/qdrant in stack; embedding-backed variant
+    could reuse cf-embed-m3/bge-m3 but that is a build, not a flag —
+    carded separately if wanted.
+    STAGE 1 DONE 2026-12-07 (litellm-cache-prod-enable): classify+summary
+    added to _CACHEABLE_MODELS. Traffic reality check at enable time:
+    classify alias has ~zero gateway calls (doc-ingest classify does not
+    route through model=classify), summary ~23 calls/14d, while
+    chat-local carries ~3.1k calls/14d (kanban-brief llm_why,
+    news-digest, wp-comment-sync) — the 24-48h readout should weigh
+    chat-local on its own volume, not wait for classify/summary data
+    that will not arrive.
+  stage2_decision_2026_12_08: >-
+    24-48h readout recorded in
+    docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+    (readout_24_48h). classify+summary hit rate ~62% since enable
+    (315 hits / 512 calls), ~56min router-side latency avoided, zero
+    hits on never-cache aliases, no stale-answer reports. DECISION —
+    add chat-local to _CACHEABLE_MODELS (highest-volume $0 batch lane,
+    ~25% would-hit at ttl=300); HOLD bench (duplicate rate is a
+    benchmark-probe artifact — caching would contaminate latency/quality
+    measurement); NO ttl change (observed hits persist beyond 300s, so
+    ttl is not the binding constraint — verify InMemoryCache ttl wiring
+    first). DEPLOYED 2026-12-09 under card
+    litellm-cache-stage2-chat-local — see
+    docs/ssot/jobs/infrastructure/2026-12-09-litellm-cache-stage2-chat-local.yml.
+  pilot_metrics: >-
+    Verified 2026-12-07 12:04-12:07 +07 (job SSOT
+    docs/ssot/jobs/infrastructure/2026-12-07-litellm-response-cache-pilot.yml).
+    Synthetic 5-request window on live gateway: identical cache-pilot
+    replay -> LiteLLM_SpendLogs.cache_hit='true', router dur 0.001s,
+    e2e 0.42s vs 14.3-58.8s upstream misses, byte-identical response id;
+    different-prompt -> miss (new id, upstream call); non-pilot control
+    (ollama-llama3.2, same upstream) x2 identical -> both misses
+    (cache_hit NULL, fresh ids) proving the gate. Hit rate in-window
+    1/3 eligible = 33% (synthetic; real classify/summary batch lanes
+    should exceed this — they re-issue identical prompts). Latency
+    saved ~14s/hit; spend avoided $0 (llama3.2:3b is $0 upstream — the
+    pilot measures mechanism + latency, dollars matter once paid
+    aliases join _CACHEABLE_MODELS). In-memory cache wiped by the
+    ongoing litellm OOM-flap restarts — expected, ttl_reasoning covers it.
 
 free_lane_aliases:
   # standalone $0 routes added 2026-11-13 — no fallback chains, no job-class

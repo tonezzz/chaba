@@ -1,0 +1,98 @@
+title: mddb-cms wedge watchdog — write canary + embed-queue depth (MEM-2549 follow-up)
+subtitle: 2026-12-19 dispatch — health=200 masked a 5h /v1/add wedge;
+  watchdog now probes the write path and surfaces cms embed-queue depth
+icon: heart-pulse
+
+card: ops-mddb-watchdog-write-probe
+date: 2026-12-19
+dispatch: 20261219-044646-follow-up-to-mem-2534-mddb-cms (con01)
+status: DONE in repo — drill-verified; live pickup is automatic via
+  chaba-repo-sync on idc03 after merge (script path unchanged, units
+  only re-described)
+
+# ------------------------------------------------------------- context
+context: |
+  Follow-up to MEM-2534 / ops-mddb-write-storm (2026-12-15): mddb-cms
+  :11027 /v1/add handlers took 18-32min for ~5h (ssot-mddb-sync retry
+  flood on tony-omen) while GET /health stayed 200 — the wedge watchdog
+  added after the 2026-12-14 accept-queue incident probes only /health,
+  so it stayed green through the entire write wedge. Embed queue was
+  pinned 4000/4000 the whole time; embed-probe measured it but its
+  ops-events never reached the board.
+
+# ------------------------------------------------------------- changes
+changes: >-
+  scripts/mddb/cms-wedge-watchdog.py gained two probes per 2-min run:
+  (1) write canary — POST /v1/add to dedicated collection
+  mddb-cms-wedge-watchdog, fixed key `canary` upserted every run, curl
+  --max-time MDDB_CMS_WRITE_TIMEOUT_S=10s (TOTAL wall time — urllib
+  timeout is per-read and a trickling wedged handler never trips it).
+  No skipEmbeddings: the embed-queue wait inside /v1/add IS the wedge
+  signal. (2) queue stats — GET /v1/vector-stats (same endpoint
+  scripts/ada/embed-probe.py reads), observational only, never a probe
+  failure. A run now FAILS when EITHER probe fails, feeding the existing
+  consecutive_failures -> deduped board alert -> gated auto-restart
+  episode (backup guard, 20min cooldown, 6/day cap unchanged);
+  post-restart wait requires /health 200 AND a successful canary write.
+  Queue depth >=3000 posts a deduped EMBED QUEUE SATURATED comment on
+  mddb-cms-wedge-alert; <500 posts EMBED QUEUE DRAINED; depth rides
+  every alert comment + state.last_queue + --check output.
+  ssot.jobs.yml note/env list updated; generated units re-rendered
+  (Description only — ExecStart/env unchanged).
+
+# ------------------------------------------------------------- verification
+verification: |
+  LIVE (con01 -> idc03 :11027, 2026-12-19 ~04:50): --dry-run rc=0 —
+  /health 200, /v1/add canary 200 in 1.1s (collection
+  mddb-cms-wedge-watchdog auto-created), /v1/vector-stats queue
+  depth=0/4000 dropped=0 surfaced in output.
+
+  DRILL A (dead port, isolated state + dead BOARD_API): 3 runs —
+  consecutive_failures 1->3, alert+restart path fired, restart attempt
+  rc=5 (unit absent on con01, expected), state.last_error names BOTH
+  failing probes.
+
+  DRILL B (the incident class — stub :18081 /health 200 + /v1/add hangs
+  + queue 4000/4000, stub board-api :18082): run 1 FAIL rc=1 with
+  write-canary curl rc=28 timeout while /health ok; EMBED QUEUE
+  SATURATED + WEDGE SUSPECTED (names write-canary) comments posted;
+  runs 2-3 AUTO-RESTART + POST-RESTART STILL FAILING ("health ok,
+  write ..."). Stub flipped to fast-add + depth 120: run rc=0,
+  EMBED QUEUE DRAINED + RECOVERED posted, episode closed.
+
+  DONE-WHEN mapping: "alert when write canary fails/times out even if
+  /health is 200" — PROVEN by drill B (health green, write red, alert +
+  restart fired). "surface embed-queue depth" — depth in every comment,
+  state.last_queue, --check, plus dedicated saturation/drained alerts.
+
+# ------------------------------------------------------------- trails
+trails:
+  - scripts/mddb/cms-wedge-watchdog.py (write_probe, queue_stats,
+    wait_ready; main probes health+write+stats)
+  - docs/ssot/infrastructure/ssot.jobs.yml job mddb-cms-wedge-watchdog
+  - systemd/generated/idc03/mddb-cms-wedge-watchdog.{service,timer}
+    (Description refresh only)
+  - "docs/ssot/generated/jobs.*.yml (catalog regen; also picked up
+    pre-existing tony_dell drift — market-calls-score,
+    signal-screen-refresh)"
+  - MDDB collection mddb-cms-wedge-watchdog key `canary` on :11027
+    (first live canary write landed 2026-12-19 ~04:50)
+
+# ------------------------------------------------------------- deploy note
+deploy: >-
+  No ansible converge needed for behavior: the timer's ExecStart path is
+  unchanged and all new knobs default correctly; idc03's exec checkout
+  picks the script up via chaba-repo-sync.timer (~15min cadence) after
+  merge. The regenerated unit Description diff is cosmetic — refresh
+  whenever jobs-units-converge next runs for idc03.
+
+lessons:
+  - pgrep/pkill -f self-matches the invoking shell's own cmdline when the
+    pattern text appears in the command — use a bracket trick
+    ('wd-stub[.]py') or the kill takes out your own exec.
+  - "A single-threaded python http.server stub can't simulate
+    health-ok/write-wedged — the hanging POST blocks /health too;
+    ThreadingHTTPServer is required for per-endpoint fault injection."
+  - curl -w '%{http_code} %{time_total}' appended after the body gives
+    status+elapsed in one shot; rsplit on the last newline separates
+    them cleanly.

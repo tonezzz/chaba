@@ -1,0 +1,108 @@
+id: god-session-intraday-h0
+title: 'God: Session/Intraday H0 — first evaluation once collector history suffices'
+column: review
+updated: 2026-12-20 00:43
+brief: The only untouched horizon class (H0 minutes-hours). SET intraday collector went live 2026-12-14 — 318 series/day
+  (106 symbols x 5m/15m/1h) accumulating on tony-dell. Yahoo trailing window means backfill is limited; forward
+  accumulation is the only honest path. Register the God now, define candidate H0 setups, schedule first eval when
+  ~4-6 weeks of bars exist.
+priority: medium
+tags:
+- trading
+- set
+spec: 'Register Session/Intraday God in strategy-registry.json + wiki. Data: experiments/gold-thb-usd-causality/data/set_intraday/
+  (per-series 5m/15m/1h CSVs + _quote_snapshots + _market_summary + _manifest; daily 17:15 ICT job set-intraday-collect
+  on tony-dell). Candidate H0 setups to pre-register (pick at eval time, freeze before looking): opening-range breakout
+  on SET50 constituents, first-hour momentum continuation vs reversal, lunch-gap fade, close-auction drift. Requirements:
+  define exact entry/exit/invalidation rules BEFORE evaluating (prevents HARKing); spread/liquidity model honest
+  for intraday (quote snapshots give day range/volume, no bid/ask — flag as caveat); walk-forward on accumulated
+  bars. Done-when: God registered with frozen candidate rules + data-sufficiency checkpoint card/comment (e.g. eval
+  eligible at N bars or date), wiki updated. This card is registration + plan; the eval itself is a follow-up when
+  data suffices.'
+ref: OPS-2789
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: idc03
+  text: claimed
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale) — running the next lane'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: run ended with no exit record (not surveyed) — the verified gate decides from the deliverable
+- at: 2026-12-14 19:49
+  from: chaba
+  text: run finished (unknown) → review
+- at: 2026-12-14 19:49
+  from: local
+  text: 'pub milestone: card finish: god-session-intraday-h0 on idc03 — finished (unknown) → review — finished (unknown)
+    → review [evt-09881a5744f0ea97]'
+- at: 2026-12-14 19:51
+  from: chaba
+  text: started devin-task-20261214-195044-register-session-intraday-god- on idc03 (dispatch executor=kk_mac_local)
+- at: 2026-12-14 19:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    [trading-session-intraday-god-baseline] primer injected 8 lesson(s): [gold-step-; Dispatch worktrees lack the
+    live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch worktrees lack `experiments/gold-thb-usd-causality/data/`
+    (gitignored) ; [backup-second-copy-sdb] primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [backup-second-copy-sdb]
+    primer injected 8 lesson(s): [gdrive'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-195044-register-session-intraday-god- (rate limit)
+    — idc03 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'idc03 retry backoff: fail 1/3 — next claim not before 12-14 20:26'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-195044-register-session-intraday-god-,
+    branch dispatch/20261214-195044-register-session-intraday-god- on idc03'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'merge-sweep: dispatch/20261214-195044-register-session-intraday-god- already in origin/master but verified
+    withheld — branch is merged (149 file(s) changed vs base) but the unit did not exit 0 (exit_code=1) — needs
+    a human look'
+- at: 2026-12-14 19:59
+  from: local
+  text: 'pub alert: card unverified: god-session-intraday-h0 on idc03 — verified withheld — branch is merged (149
+    file(s) changed vs base) but the unit did not exit 0 (exit_code=1) — needs a h — verified withheld — branch
+    is merged (149 file(s) changed vs base) but the unit did not exit 0 (exit_code=1) — needs a human look [evt-c6b6ad93032889d5]'
+- at: 2026-12-14 20:02
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261214-195044-register-session-intraday-god- on
+    idc03 — if the work was never pushed it may be gone'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-20 00:43
+  from: devin
+  text: 'ref renumbered OPS-2453 -> OPS-2789: duplicate-ref burndown (card kanban-ref-duplicate-burndown) — old
+    ref stays on the terminal card as history'
+action:
+  type: dispatch
+  status: done
+  task_class: summary
+  executor: kk_mac_local
+  runner: idc03
+  repo: chaba
+  attempts: 1
+  result: ' finished (unknown) — see `devin-dispatch logs `'
+  sweep:
+    verify_hold: 2026-12-14 19:58
+    session_gone: 2026-12-14 20:02
+claim:
+  since: 2026-12-14 19:48
+review_kind: verify
+spec_verified: '2026-12-19'

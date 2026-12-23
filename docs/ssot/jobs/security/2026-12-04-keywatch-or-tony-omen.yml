@@ -1,0 +1,92 @@
+icon: shield
+title: key-watch or-tony-omen 401 — dead ocb temp key + rogue sqlite profile, resynced to fleet key
+card: keywatch-or-tony-omen
+date: 2026-12-04
+ref: SEC-1722
+context: >-
+  key-watch flagged or-tony-omen at 12:10 ICT: OR key sk-or-…b810 rejected
+  (HTTP 401). Attempt 1 (con01 dispatch ~18:55 ICT) found TWO dead stores on
+  tony-omen and synced both to the live fleet key — its full runbook landed
+  on master as docs/ssot/jobs/infrastructure/
+  2026-12-04-keywatch-or-tony-omen-or-key-sync.yml — but its dispatch
+  branch carried no commits, so merge-sweep failed the verified gate
+  ("branch head == base tip"). This run (idc02, attempt 2) verified the
+  host-side fix end-to-end and closed the remaining hole: the ansible vault
+  slot still held the dead key, so the next secrets-converge apply would
+  have silently reverted the repair.
+root_cause: >-
+  tony-omen ~/.config/secrets/openrouter.env held sk-or-v1-e55…b810 (fp
+  7c41d550) — the "or-new-key" temp key minted during the 12-03/04 ocb
+  openrouter→litellm incident and deleted via the OR management API after the
+  panes reverted. ~/.openclaw/state/openclaw.sqlite
+  config_machine_state/authProfiles.store → profiles."openrouter:manual".key
+  held rogue …76fb (fp from SEC-1530-class bypass, same family removed from
+  idc03 mddb-gemini.env on 11-30). Neither matched the declared fleet slot.
+fix:
+  host_side_attempt1: >-
+    Both live stores overwritten with the fleet key idc03-litellm-fleet
+    (sk-or-v1-ca7…8545, sha256 fp 1a80999d, $5/week, expires_at=null) per
+    ssot.secrets.yml openrouter-ada-safety slots; dead env preserved as
+    openrouter.env.bak-20261204-185447; ghostroute-watcher.service +
+    openclaw-gateway.service restarted 18:55 ICT (ExecStartPre re-sources the
+    env file; gateway reads sqlite at call time).
+  vault_side_this_run: >-
+    ansible/inventory/host_vars/tony-omen/vault.yml secrets_vault
+    openrouter.env.vars.OPENROUTER_API_KEY re-keyed …b810 (fp 7c41d550) →
+    fleet key (fp 1a80999d). Decrypted → block-scoped single-line replace →
+    re-encrypted with the default vault id; masked diff confirms no other
+    plaintext changed. Without this, secrets-converge --limit tony-omen
+    secrets_apply=true would have restored the dead key.
+verification:
+  - "key-watch probe path (scripts/ops/key-watch.py probe_all over ssh):
+    or-tony-omen status=valid masked sk-or-…8545 fp=1a80999d label
+    sk-or-v1-ca7...545 limit=5 remaining≈5.0 expires_at=None; judge=ok."
+  - "or-idc03 (litellm.env) same fp 1a80999d → or_drift_finding=None; no
+    or-fp-drift warn."
+  - "key-watch --dry-run --hosts tony-omen,idc03: 0 alert / 0 warn (the single
+    'unknown' is or-mgmt-key — or-management.txt lives on idc03/tony-dell,
+    not the idc02 dispatch host; canonical runner is idc03)."
+  - "openclaw.sqlite full config_machine_state scan: exactly ONE sk-or-*
+    value fleet-wide in the DB — fp 1a80999d in authProfiles.store; no …76fb
+    remnant."
+  - "omen ~/.config + ~/.config/secrets walk for sk-or-*: live stores hold
+    only fp 1a80999d; dead …b810 survives only in the deliberate .bak-20261204
+    file (plus a truncated editor-history artifact, not a credential store)."
+  - "Consumers live on the new credential: ghostroute-watcher +
+    openclaw-gateway active since 18:55:05 ICT, post-fix."
+  - "Vault post-edit decrypt check: openrouter.env OPENROUTER_API_KEY fp =
+    1a80999d; masked old-vs-new plaintext diff identical outside values."
+residual:
+  - "idc03 host_vars vault openrouter.env slot still holds dead …b810 while
+    the live file was deliberately emptied 2026-12-04 ('OPENROUTER_API_KEY
+    removed — or-new-key deleted after ocb panes reverted to LiteLLM'). A
+    converge apply would resurrect a dead key there; correct vault end-state
+    (fleet key vs keyless slot) is a decision — flagged on the card."
+  - "idc02 host_vars vault openrouter.env also holds …b810; live file absent,
+    consumers=[] — dormant until a converge apply creates it."
+  - "mn01 openrouter.env + ada-ha-tony.env hold sk-or-v1-2…ba3d (fp
+    eea8dade), vault↔live consistent; attempt-1's mgmt-API check shows it
+    is a VALID dedicated key ('Ada HA text-mode LLM responses', expires
+    2027-02) — outside key-watch's OR watchlist by design."
+  - "ssot.secrets.yml openrouter-ada-safety note previously claimed the
+    2026-11-23 key sk-or-v1-74d…f6c (exp 2026-12-23) was current — corrected
+    to idc03-litellm-fleet ca7…8545 (no expiry, $5/wk)."
+rollback: >-
+  Vault: git-revert the vault.yml hunk (whole-file re-encrypt, so revert the
+  file). Host: openrouter.env.bak-20261204-185447 on tony-omen restores the
+  prior (dead) env — not recommended; the fleet key is the declared slot
+  value.
+lessons:
+  - "Host-side secret fixes are incomplete until the ansible vault slot is
+    re-keyed too — secrets-converge apply renders slots WHOLE-FILE from
+    secrets_vault and will silently revert live edits. Check vault↔live fp
+    parity, not just the live file."
+  - "key-watch's or-* watchlist probes only litellm/openrouter.env slots —
+    the openclaw.sqlite authProfiles.store is explicitly 'var-less, not
+    probed'; rogue profiles there die silently until something reads them."
+  - "Attempt-1 dispatches that fix state OUTSIDE the repo still fail the
+    merge-sweep verified gate (branch head == base tip) — leave a committed
+    trail (job record + vault/SSOT update) even when the fix is host-side."
+  - "Vault whole-file re-encrypt makes every ciphertext line diff; verify
+    edits by decrypting old vs new and diffing MASKED plaintext, never by
+    eyeballing the git diff."

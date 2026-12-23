@@ -1,0 +1,92 @@
+title: Session/Intraday God baseline — first SET intraday hypothesis screen
+subtitle: Card trading-session-intraday-god-baseline — 7 hypotheses tested on the 2y 1h archive; 1 incubate candidate, rest rejected
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-session-intraday-god-baseline
+  summary: |
+    First Session/Intraday God baseline for the trading-strategy-
+    evaluation-program. New reproducible script
+    experiments/trading-strategy-eval/session_intraday_baseline.py builds
+    a per-symbol-day feature panel (49,890 symbol-days, 106 symbols,
+    2024-12-16..2026-12-14) from the gitignored set_intraday 1h archive
+    under the explicit SET session calendar (verified against set.or.th:
+    trading I 10:00-12:30 ICT, intermission, trading II ~14:30-16:30,
+    open/close auctions). All seven card hypotheses were tested with
+    split-half IS/OOS, day-level statistics (symbol-days on one date are
+    cross-correlated), and the registry 0.15%-per-side cost model (~30bp
+    same-day round trip).
+
+    Verdicts: (1) morning/first-hour -> afternoon REJECTED (per-symbol
+    r~0.05, spread ~9bp gross); (2) on strong-breadth days buying morning
+    WEAKNESS does not beat strength — direction inverted, strength tilt
+    survives; (3) after |am move|>=3% the pm session CONTINUES (+26bp/day
+    gross, t=5.3 day-level) but net of cost ~-4bp — rejected as a retail
+    trade, kept as execution-sensitive effect; (4) close strength ->
+    next day REJECTED (all predictors ~0); (5) neglect-tier names show
+    worse intraday drift and stronger jump continuation but worse costs —
+    no verdict flip; (6) global overnight direction (SPX/FTSE/Bovespa/
+    MSCI EM) orders the overnight gap but adds no intraday edge —
+    rejected as signal, kept as regime covariate; (7) same-day hindsight
+    Oracle earns +140bp/day net while every simple executable rule loses
+    (-2.7bp/day best) — huge unattainable bound, no simple capture.
+
+    Single INCUBATE candidate for forward paper testing:
+    breadth-conditioned afternoon momentum tilt — on days where >=60-65%
+    of covered stocks are up at midday (knowable ~12:35 ICT), buy the
+    top-tercile morning winners at ~14:30, exit at close. +42bp gross,
+    ~+12bp net of 30bp RT on 31-74 event days depending on threshold;
+    smooth across 0.55-0.70 thresholds, positive both years but decaying.
+    A second watch-list item (jump continuation) needs <=~20bp RT
+    execution to survive and is not a candidate yet.
+
+    Deliverables: session-intraday-baseline.{md,json} +
+    session-intraday-day-panel.csv under docs/reports/trading-strategy-
+    eval/; README pointer added; no wave-1 registry rules changed; no
+    alert implementation (per card scope).
+
+  deployment: |
+    Research-only card — no units, no deploys, no live mutation. The
+    script and report artifacts are committed; the input data
+    (set_intraday archive, set100_stocks panel, daily index/global CSVs)
+    is gitignored runtime data copied read-only from the tony-dell lab
+    checkout for this run. Global series ftse/bovespa/msci_em/
+    msci_world were fetched into the worktree data dir via
+    live/fetch_global_indexes_wave2.py --only (us_spx.csv already
+    existed). Reproduction path is documented in the report and README.
+
+  verification: |
+    - python3 -m py_compile session_intraday_baseline.py — OK.
+    - Full run on idc02 (pandas 3.1.2/numpy 2.5.5 venv): panel build
+      ~4.5min first pass, ~30s with --panel-csv reuse; wrote
+      session-intraday-baseline.json (all 7 question blocks populated).
+    - Panel sanity: 106 symbols, 49,890 symbol-days, span
+      2024-12-16..2026-12-14; only GST.BK below MIN_DAYS (51d, recent
+      listing) — noted in JSON coverage_short_history.
+    - Session calendar verified against set.or.th trading-hours page
+      (2026-12-14) and cross-checked on 15m bars: no bars 12:30-13:45,
+      afternoon volume builds from ~14:30.
+    - Window-proxy check on 15m data: the 14:00-bar pm_open proxy is
+      conservative (~6bp understatement vs honest >=14:30 entry), so the
+      CAND-1 edge is not inflated by window choice.
+    - Statistical honesty: headline claims use day-level t-stats and
+      split-half sign agreement; pooled symbol-day t-stats retained as
+      secondary only (documented anti-conservative).
+    - Breadth-threshold sensitivity for CAND-1 rerun at 0.55/0.60/0.65/
+      0.70/0.75 — positive net-of-cost 0.55-0.70, decays >=0.75;
+      recorded in q2 threshold_sensitivity.
+
+lessons:
+  - Pandas .isin() is exact-match, not prefix — filtering "^"-prefixed
+    index symbols needs str.startswith; a bad filter silently admits
+    indexes into stock universes (caught here via empty ^SET100 frame).
+  - Cross-sectional intraday strategies must aggregate to per-day means
+    before t-stats — ~100 symbol-days per date share the market factor
+    and pooled t overstates significance by ~sqrt(N_per_day).
+  - Yahoo 1h bars around the SET lunch are misleading — the 14:00 ICT
+    bar's open is a pre-14:30 print, not the afternoon auction open;
+    verify window proxies on the finer interval before trusting edges.
+  - scipy is not guaranteed on dispatch hosts — spearman via
+    Series.rank().corr() avoids the dependency entirely.

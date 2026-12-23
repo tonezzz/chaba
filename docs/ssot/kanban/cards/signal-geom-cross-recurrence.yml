@@ -1,0 +1,130 @@
+id: signal-geom-cross-recurrence
+title: 'Cross-recurrence lead-lag screen: CRQA measures between asset pairs — nonlinear complement to the TE screen'
+column: done
+updated: 2026-12-19 05:49
+brief: Named child of the signal-geometry program that was never carded. Cross-recurrence quantification (CRQA)
+  on delay-embedded asset pairs tests lead-lag through recurrence structure rather than information theory — the
+  nonlinear-dynamics complement to signal-geom-causality (transfer entropy + wavelet coherence, OPS-2577).
+priority: medium
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- recurrence
+- crqa
+- lead-lag
+- nonlinear
+spec: 'On tony-dell. Gate order per program parent edge-exhaust-signal-geometry: screen -> clustered_edge inference
+  -> verdict; survivors get PIT-universe/cost/tournament cards, not promotion from this screen.
+
+
+  DATA: same lab dir as siblings — ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data (the EXEC checkout;
+  dispatch worktrees lack it — read from that absolute path). Series: set index (set.csv), mai.csv, xau_usd.csv,
+  usd_thb_extended.csv (thb), dxy_1d.csv, goldthb composite = xau*thb log returns — the 6 nodes of experiments/trading-strategy-eval/causality_screen.py.
+
+
+  METHOD: cross-recurrence quantification analysis. For each ORDERED pair (X->Y) and lag L in -63..+63 trading days
+  (step 1d for |L|<=10, step 5d beyond): delay-embed both daily log-return series (Takens m in {3,5}, tau in {1,5},
+  z-scored each; test sensitivity to m/tau), build the cross-recurrence matrix R_ij = 1[||x_i - y_{i+L}|| < eps]
+  with eps fixed by a target recurrence rate (~5-10%, sweep {3,5,10}%), compute CRQA measures per cell: RR, DET
+  (determinism), LAM (laminarity), mean diagonal line length, mean vertical line length, trapping time TT. Directional
+  asymmetry — measure(X->Y at +L) vs measure(Y->X at -L) — is the lead-lag readout.
+
+
+  TOOLS: pyunicorn 1.0.0 is already in the gold-lab venv on tony-dell (experiments/gold-thb-usd-causality/.venv)
+  — check whether it exposes CrossRecurrencePlot; if not, the measures are ~100 lines of line-counting on a binary
+  matrix, implement directly (nolitsa is an acceptable alternative for embedding utilities).
+
+
+  INFERENCE: clustered_edge-style — every claimed cell must beat phase-shift + amplitude-preserving surrogates (reuse
+  surrogate machinery from causality_screen.py / determinism_screen.py). BH-FDR across the full pair x lag x measure
+  x embedding grid; IS/OOS split mandatory (last 30% holdout).
+
+
+  HEAD-TO-HEAD: pairs where causality found leads are the positive controls — dxy->thb (TE=0.034), xau->thb, dxy->mai,
+  goldthb->thb (docs/reports/edge-exhaust/causality-screen-2026-12-15.md). Does CRQA confirm, extend, or contradict?
+  Also test the card-interest pairs thb->goldthb and dxy->xau (both refuted by TE — does nonlinear recurrence disagree?).
+
+
+  VERDICTS per pair: leads / coincident / none, plus an adds-over-TE flag where CRQA finds structure TE missed (or
+  vice versa). Report docs/reports/edge-exhaust/cross-recurrence-<date>.md + .json; script experiments/trading-strategy-eval/cross_recurrence.py.
+  Register the trial count in multiple_testing_census.py per convention.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797630584
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691219-052623-on-tony-dell-gate-order-per-pr
+  result: 'exit=0 25691219-052623-on-tony-dell-gate-order-per-pr/transcript.json | devin-task-25691219-052623-on-tony-dell-gate-order-per-pr.service:
+    Consumed 1min 59.121s CPU time over 14min 7.443s wall clock time, 1.2G memory peak, 341.5M memory swap peak.'
+  verified: true
+ref: OPS-1714
+comms:
+- at: 2026-12-19 04:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:25
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 05:26
+  from: chaba
+  text: started devin-task-25691219-052623-on-tony-dell-gate-order-per-pr on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 05:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lab CSVs (set.csv, mai.csv, xau_usd.csv, usd_thb.csv) are gitignored and absent
+    ; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch worktrees lack
+    gitignored lab data (set50/set100/mai index CSVs, set_pi; Dispatch worktrees for this program need NO data copy
+    when the task is a verdict; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs;
+    Dispatch worktrees need the gitignored `experiments/gold-thb-'
+- at: 2026-12-19 05:31
+  from: devin
+  text: 'dispatch started: recon done — pyunicorn 1.0.0 has NO recurrence module (implementing CRQA directly). Plan:
+    C-extension line-counting kernel + numpy distance matrices; observed grid on IS(70%)/OOS(30%), phase-shift null
+    via exact lag-shift evaluation + AAFT surrogate confirmation on survivors; BH-FDR across full grid. Building
+    cross_recurrence.py now.'
+- at: 2026-12-19 05:45
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691219-052623-on-tony-dell-gate-order-per-pr/transcript.json | devin-task-25691219-052623-on-tony-dell-gate-ord'
+- at: 2026-12-19 05:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 05:45
+  from: chaba
+  text: 'session-end checkpoint 4b130e85: 1 leftover file(s) committed'
+- at: 2026-12-19 05:45
+  from: chaba
+  text: pushed dispatch/25691219-052623-on-tony-dell-gate-order-per-pr to origin
+- at: 2026-12-19 05:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 05:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 05:45
+  from: chaba
+  text: auto-merged 93a11089 (dispatch/25691219-052623-on-tony-dell-gate-order-per-pr) → origin/master
+- at: 2026-12-19 05:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-052623-on-tony-dell-gate-order-per-pr,
+    branch dispatch/25691219-052623-on-tony-dell-gate-order-per-pr'
+- at: 2026-12-19 05:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-19 05:25
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:49
+  note: verified — evidence checks green, closing itself

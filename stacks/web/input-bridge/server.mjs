@@ -494,8 +494,10 @@ function readBody(req, limit = 65536) {
 // ---------------------------------------------------------------------------
 const NODES_FILE = process.env.ENROLL_REGISTRY ||
   path.join(path.dirname(REGISTRY_FILE), "nodes.json");
+// ada-ha-events-* is ops-plane (:11025) since the mddb split — :11023 is
+// memory-plane only and would silently park these docs as residue.
 const ENROLL_MDDB = (process.env.ENROLL_MDDB_URL ||
-  "http://100.102.134.91:11023/v1").replace(/\/+$/, "");
+  "http://100.123.163.11:11025/v1").replace(/\/+$/, "");
 const ENROLL_COLLECTION =
   process.env.ENROLL_COLLECTION || "ada-ha-events-tony";
 // Re-posts of the same host+tailnet inside this window update the registry
@@ -522,6 +524,29 @@ function saveNodes() {
 loadNodes();
 const enrollDedupe = new Map(); // "host|tailnet_ip" -> last emit ts
 const enrollHits = new Map();   // client ip -> [ts, ...] rolling hour
+
+// ---------------------------------------------------------------------------
+// Viz director state (OPS-2690) — the "send to screen" channel for
+// /apps/viz/ display pages. GET /viz-now returns the current assignment;
+// POST /viz sets it. Same trust model as /pub: tailnet/loopback reachability
+// is the guard (BIND is tailnet-only on idc03). Persisted next to the
+// registry so restarts don't lose the last assignment.
+// ---------------------------------------------------------------------------
+const VIZ_FILE = path.join(path.dirname(REGISTRY_FILE), "viz-now.json");
+let vizNow = null;
+function loadViz() {
+  try { vizNow = JSON.parse(fs.readFileSync(VIZ_FILE, "utf8")); }
+  catch (e) { /* none yet */ }
+}
+function saveViz() {
+  try {
+    fs.mkdirSync(path.dirname(VIZ_FILE), { recursive: true });
+    fs.writeFileSync(VIZ_FILE, JSON.stringify(vizNow, null, 2));
+  } catch (e) {
+    console.error("[input-bridge] viz save failed:", e.message);
+  }
+}
+loadViz();
 
 function enrollIp(v) {
   const m = String(v || "").replace(/^::ffff:/, "")
@@ -714,6 +739,49 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && url.pathname === "/displays") {
     return json(res, 200, displaysSnapshot());
+  }
+
+  // Viz director (OPS-2690): displays poll GET /viz-now and follow the
+  // assignment; senders POST /viz {src|tracks, theme?, viz?}. Keyless like
+  // /pub — the tailnet bind is the auth boundary.
+  if (req.method === "GET" && url.pathname === "/viz-now") {
+    return json(res, 200, vizNow || {});
+  }
+  if (req.method === "POST" && url.pathname === "/viz") {
+    let body;
+    try {
+      body = await readBody(req);
+    } catch (e) {
+      return json(res, 400, { error: e.message });
+    }
+    const src = typeof body.src === "string" && body.src.trim()
+      ? body.src.trim().slice(0, 500) : null;
+    const tracks = Array.isArray(body.tracks)
+      ? body.tracks
+          .filter((t) => typeof t === "string" && t.trim())
+          .map((t) => t.trim().slice(0, 500))
+          .slice(0, 50)
+      : null;
+    if (!src && !(tracks && tracks.length))
+      return json(res, 400, { error: "src or tracks required" });
+    const themes = ["bars", "wave", "spectrum", "orb", "matrix"];
+    vizNow = {
+      ...(src ? { src } : {}),
+      ...(tracks && tracks.length ? { tracks } : {}),
+      ...(themes.includes(body.theme) ? { theme: body.theme } : {}),
+      ...(typeof body.viz === "boolean" ? { viz: body.viz } : {}),
+      at: new Date().toISOString(),
+      by: clientIp(req),
+    };
+    saveViz();
+    logEvent("viz", {
+      src: src || null,
+      tracks: tracks ? tracks.length : null,
+      theme: vizNow.theme || null,
+      viz: vizNow.viz ?? null,
+      by: vizNow.by,
+    });
+    return json(res, 200, { ok: true, viz: vizNow });
   }
 
   // Capture leases: {screen -> {source, ch?, active, since, by}} — ground
@@ -1783,7 +1851,7 @@ wss.on("connection", (ws, req) => {
 
 server.on("upgrade", (req, socket, head) => {
   const pathname = new URL(req.url, "http://x").pathname;
-  if (["/pub", "/displays", "/claim", "/health", "/pair-info", "/frame", "/camwall"].includes(pathname)) {
+  if (["/pub", "/displays", "/claim", "/health", "/pair-info", "/frame", "/camwall", "/viz", "/viz-now"].includes(pathname)) {
     socket.destroy();
     return;
   }
@@ -1795,6 +1863,7 @@ server.listen(PORT, BIND, () => {
   console.log(`[input-bridge] http+ws listening on ${BIND}:${PORT}`);
   console.log(`[input-bridge] rooms: default; join via {type:"join", room:"..."}`);
   console.log(`[input-bridge] vcast: GET /displays POST /pub POST /claim GET /pair-info`);
+  console.log(`[input-bridge] viz: GET /viz-now POST /viz -> ${VIZ_FILE}`);
   console.log(`[input-bridge] enroll: POST /enroll GET /nodes -> ${NODES_FILE} + ${ENROLL_MDDB}`);
   console.log(`[input-bridge] registry: ${REGISTRY_FILE}`);
   console.log(`[input-bridge] ada auth: ${ADA_AUTH_URL || "(disabled)"}`);

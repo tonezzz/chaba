@@ -1,0 +1,222 @@
+id: board2-density-pass
+title: 'Board2 webui: spacing/density pass — use horizontal space efficiently'
+column: done
+updated: 2026-12-21 21:44
+brief: 'Follow-up to KNB-1738 (panel UI landed). Tighten spacing and reclaim dead space in scripts/render-board2.py
+  output: columns cap at max-width:420px leaving a void on wide screens next to the panel rail; html font-size is
+  18px inflating all rem-based Tailwind sizing.'
+priority: medium
+program: chaba-ci
+tags:
+- webui
+- board2
+spec: 'Source: Tony chat 2026-12-19 — "can we reduce padding&margin to use all space efficiently?" after approving
+  KNB-1738 panel UI.
+
+
+  SOURCE OF TRUTH: scripts/render-board2.py embeds the CSS/HTML — edit THAT, not stacks/web/public/apps/board2/index.html
+  (generated artifact). KNB-1738 dispatch proved this path works.
+
+
+  Current spacing audit (render-board2.py, ~line numbers on master post-e8aa2403):
+
+  - html { font-size: 18px } — biggest lever: inflates every rem-based Tailwind utility (text-sm, px-*, py-*)
+
+  - #board { gap:10px; padding:10px 12px 12px }
+
+  - .col { min-width:230px; max-width:420px; flex:1 1 0 } — 5 cols cap at ~2100px; on wide viewports + right panel
+  rail there is dead space
+
+  - .col-head { padding:7px 10px 5px }; .col-list { padding:2px 8px 8px }
+
+  - .card { padding:5px 7px; margin-bottom:5px } (compact density: 3px 6px / 3px)
+
+  - nav px-4 py-2.5; dock/dock-body paddings ~4-8px; #ticker 54px open / 24px shut
+
+  - Density modes already exist: #board.d-compact|d-normal|d-full + zoom +/- — preserve them; this pass is about
+  layout efficiency, not removing the modes.
+
+
+  Candidate changes (implement what measurably helps, keep it tasteful):
+
+  1. Columns: let .col flex to fill available width (raise/remove max-width or scale it with viewport), or distribute
+  extra space — eliminate the right-side void beside the rail.
+
+  2. html font-size 18px → 16px (or scope the reduction) — reclaims vertical+horizontal chrome everywhere at once;
+  check nothing breaks (modals, colmenu, badges).
+
+  3. #board padding/gap: 10/12 → ~6/8, gap 10 → 8.
+
+  4. .col-head/.col-list: shave 1-2px each side where it doesn''t hurt click targets.
+
+  5. .card margin-bottom 5px → 4px in normal density (compact already 3px).
+
+  6. Optional: slightly slimmer #ticker open height (54px) and nav py.
+
+
+  Constraints:
+
+  - Vanilla CSS/JS inside render-board2.py; keep delegated-listener pattern; no new deps.
+
+  - Mobile @media fallback must still work (rail-split hidden <860px).
+
+  - Verify rendered output on mn-ha-dev before promoting; after merge, confirm idc03 render picks it up (render-board2
+  --if-changed path already proven by KNB-1738).
+
+
+  Done when: board columns fill the viewport width without a void, overall chrome is visibly tighter, all densities
+  + panel rail + drag/drop + needs-you answers still work, verified on mn-ha-dev.'
+ref: KNB-2734
+comms:
+- at: 2026-12-19 19:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:10
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 19:10
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: spec infra refs verified against served render-board2.py
+    post-KNB-1738'
+- at: 2026-12-19 19:11
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 19:11
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 19:11
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.72 > 0.7)'
+- at: 2026-12-19 19:11
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:12
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:14
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:56
+  from: con01
+  text: claimed
+- at: 2026-12-19 22:57
+  from: chaba
+  text: started devin-task-20261219-225739-source-tony-chat-2026-12-19-ca on con01 (dispatch)
+- at: 2026-12-19 22:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): 12 tests/board failures on this host are environmental, not code: missing
+    genera; `.render-state-board2` conflicts on every merge of an aged dispatch branch — res; gitignored generated
+    files (stacks/web/public/apps/board2/index.html) fail tests; tests/board/test_control_pane_projection.py fails
+    in fresh worktrees because sta; [timer-alert-tony-omen-chaba-pytest-suite] FIXED 2026-12-05 ~14:1x ICT: nightly
+    ; "tests/board/test_control_pane_projection.py fails in dispatc'
+- at: 2026-12-19 23:01
+  from: devin
+  text: 'dispatch started — editing scripts/render-board2.py PAGE template (index.html is generated). Plan: drop
+    .col max-width cap so columns flex-fill the board, html 18px→16px, tighten #board/.col-head/.col-list/.card/#rail/.dock-body/#ticker/nav
+    paddings. Density modes + rail + dnd untouched.'
+- at: 2026-12-19 23:02
+  from: devin
+  text: 'done — commit 66a61fe42f9 on dispatch/20261219-225739-source-tony-chat-2026-12-19-ca. CSS-only pass in
+    scripts/render-board2.py: .col max-width:420px removed (columns now flex-fill #board — kills the right-side
+    void beside the rail on wide viewports), html 18→16px, #board gap/padding 10/12→8/6-8, col-head/col-list/card/rail/dock-body/colmenu
+    shaved 1-2px, ticker 54→48px, nav px-4 py-2.5→px-3 py-2. Density modes, rail drag, collapsed strips, mobile
+    @media, dnd and needs-you all untouched (no JS c'
+- at: 2026-12-19 23:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-225739-source-tony-chat-2026-12-19-ca no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 23:04
+  from: chaba
+  text: 'merge-sweep: merged f811e68d (dispatch/20261219-225739-source-tony-chat-2026-12-19-ca from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-225739-source-tony-chat-2026-12-19-ca.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261219-225739-source-tony-chat-2026-12-19-ca.md
+    declares not-done/partial: "Verify rendered output on mn-ha-dev before promoting; confir")'
+- at: 2026-12-19 23:04
+  from: local
+  text: 'pub milestone: card verified: board2-density-pass on idc03 — merged f811e68d (dispatch/20261219-225739-source-tony-chat-2026-12-19-ca
+    from con01) -> origin/master — verified — held — merged f811e68d (dispatch/20261219-225739-source-tony-chat-2026-12-19-ca
+    from con01) -> origin/master — verified — held in review (spec coverage incomplete — di [evt-388e1e41601e01de]'
+- at: 2026-12-19 23:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-225739-source-tony-chat-2026-12-19-ca,
+    branch dispatch/20261219-225739-source-tony-chat-2026-12-19-ca on con01'
+- at: 2026-12-19 23:07
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261219-225739-source-tony-chat-2026-12-19-ca.md
+    declares not-done/partial: "Verify rendered output on mn-ha-dev before promoting; confir")'
+- at: 2026-12-19 23:07
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as board2-density-pass-spec-gap
+    (1 item(s): Verify rendered output on mn-ha-dev before promoting; confirm idc03 render picks it up)'
+- at: 2026-12-19 23:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 23:11
+  from: chaba
+  text: pushed dispatch/20261219-225739-source-tony-chat-2026-12-19-ca to origin
+- at: 2026-12-19 23:11
+  from: chaba
+  text: dispatch/20261219-225739-source-tony-chat-2026-12-19-ca already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-21 21:44
+  from: devin
+  text: 'verified closeout sweep: terminal remainder board2-density-pass-spec-gap is done/verified; live board2
+    render verified byte-identical across idc03/idc02/mn01 and headless DOM pass 30/30 in dispatch-outcome-20261220-010102.
+    Closing this card because the spec-gap chain has no remaining actionable item.'
+- at: 2026-12-21 21:44
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-225739-source-tony-chat-2026-12-19-ca — nothing to
+    verify'
+- at: 2026-12-21 21:44
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 21:44
+  from: chaba
+  text: session bumpy-cheque… hidden on con01
+spec_verified: '2026-12-19'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797682234
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-225739-source-tony-chat-2026-12-19-ca
+  sweep:
+    stale_running: 2026-12-19 23:04
+    close_held: 2026-12-19 23:07
+    spec_cov_carded: board2-density-pass-spec-gap
+  verified: true
+claim:
+  since: 2026-12-19 22:56
+review_kind: verify

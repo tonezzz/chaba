@@ -1,0 +1,101 @@
+title: NestTools phase 4b — ada-voice lane consumes generated tool surfaces
+subtitle: kanban card nesttools-phase-4b-ada-voice-lane-consum-9e2458 —
+  tools_loader merges the generated tools.d.manifest.yml fragment over
+  manifest.yml at load time (ada-voice repo, dispatch branch)
+icon: plug
+
+planning:
+  goal: |
+    Phase 4 follow-on to nesttools-phase-4-wire-gen-tool-surfaces-382494.
+    The devin lane already consumes generated mcpServers artifacts;
+    this card makes the ada-voice lane consume
+    docs/ssot/generated/tool-surfaces/ada-voice/ rows instead of relying
+    on hand-synced manifest.yml rows. DONE WHEN: ada-voice loads
+    generated manifest rows (build/deploy merge or sync-under-markers),
+    hand-edits outside generated markers stay legal, and the
+    declared_not_live staged drops have a decided merge order.
+
+processing:
+  status: done-pending-merge
+  last_updated: "2026-12-19"
+
+context:
+  prior_state: |
+    gen-tool-surfaces.py --check already diffs the live idc03 ada-voice
+    manifest/decls against the generated artifacts; drift gate passes
+    with declared_not_live WARNs for asset_save, kk_places, wp_read,
+    wp_update (registry rows ahead of their tools.d modules). Channel
+    decls were already consumed: realtime_provider reads
+    channel-decls.yml (card nesttools-channel-aware-decls) with an env
+    override + inline fallback.
+
+changes:
+  ada_voice_repo:
+    branch: dispatch/20261219-nesttools-phase4b-ada-voice
+    commit: 9cd0254 (on origin/main 6d720f1 — NOT pushed, NOT merged)
+    files:
+      - backend/tools_loader.py
+      - tests/test_tools_loader.py
+    design: >-
+      Chose runtime overlay over a sync-script/marker-block approach:
+      load() merges the generated fragment's `tools:` rows over
+      manifest.yml per-name — generated keys win on collision,
+      manifest-only keys (enabled:false kill-switch, daily_cap_usd,
+      hand extras) survive, manifest names absent from the registry
+      stay legal during transition. No manifest.yml rewrite means the
+      chaba --check drift gate (live FILE vs generated) is untouched
+      and hand-edits remain legal everywhere.
+    staged_drop_order: >-
+      Decided: overlay-first, module-presence-gated. Generated-only
+      rows whose module file is absent skip at info level (not the
+      usual load error) and auto-activate when the module ships — the
+      four declared_not_live tools need zero manifest edits later.
+      Rows present in BOTH manifest and fragment keep error-on-missing
+      behavior so genuine breakage still surfaces.
+    config: >-
+      ADA_TOOL_SURFACES_MANIFEST env overrides the fragment path
+      (default ~/CascadeProjects/chaba/docs/ssot/generated/tool-surfaces/
+      ada-voice/tools.d.manifest.yml, same convention as
+      ADA_CHANNEL_DECLS_YML); "off"/empty disables. Explicit non-default
+      tools_dir (tests, custom seats) opts out unless the env var is
+      set. Hosts without a chaba checkout get no overlay — graceful.
+      registry() mtime cache now covers manifest + fragment.
+    decl_stubs: >-
+      realtime_provider.decls.yml remains a drift/coverage baseline by
+      design (generator comment: "full schemas stay at
+      backend/realtime_provider.py until phase-4 adoption") — this
+      change consumes the manifest surface only; decl schema adoption
+      is a separate, larger decision.
+  chaba_repo:
+    - docs/kb/agent-tool-federation.md — phase-4 section gained the
+      2026-12-19 ada-voice adoption note (merge semantics, staged-drop
+      order, env knobs, --check unchanged).
+    - this file — job trail.
+
+verification:
+  - >-
+    ada-voice-wt: .venv python -m unittest tests.test_tools_loader —
+    19 tests OK (5 new GeneratedOverlayTest cases: add/override/skip/
+    off/manifest-only).
+  - >-
+    Live load smoke on mn01: overlay on == off (36 tools, 0 errors);
+    staged drops correctly absent pending modules.
+  - >-
+    scripts/tool-lint.py clean (68 pre-existing warnings).
+  - >-
+    NOT yet verified on idc03: needs ada-voice branch merge + deploy
+    (deploy-ada.sh) before the served lanes pick it up; chaba --check
+    drift gate unaffected since no live file changed.
+
+remaining:
+  - >-
+    Merge dispatch/20261219-nesttools-phase4b-ada-voice into ada-voice
+    main and deploy via deploy-ada.sh on idc03 (staging verify on
+    idc02 first per AGENTS.md).
+  - >-
+    ada-ocb lane still unconsumed: opencode.json mcp block +
+    ada_mcp.py bridge vs ada-ocb/*.json artifacts — separate card.
+  - >-
+    When asset_save/kk_places/wp_read/wp_update modules ship, they
+    activate with no further wiring — watch the first tools.d load log
+    for the info-level skip lines disappearing.

@@ -1,0 +1,198 @@
+{
+ "host": "tony-dell",
+ "platform": "Linux-7.0.0-22-generic-x86_64-with-glibc2.43",
+ "cpu_count": 8,
+ "loadavg": [
+  1.38,
+  1.56,
+  1.76
+ ],
+ "cpu_model": "Intel(R) Core(TM) i7-6700 CPU @ 3.40GHz",
+ "mem_total_kb": 15722560,
+ "stress_workers": 8,
+ "reps": 5,
+ "ts": "2026-12-19T09:27:18+0700",
+ "kernels": {
+  "gbdt_fit": {
+   "shape": [
+    1260,
+    30
+   ],
+   "nan_frac": 0.242,
+   "impls": {
+    "sklearn-HGB": {
+     "median_s": 5.3423,
+     "min_s": 1.4421,
+     "all_s": [
+      5.3423,
+      1.4421,
+      19.4476,
+      10.2293,
+      1.7271
+     ]
+    },
+    "xgboost-cpu": {
+     "median_s": 72.1974,
+     "min_s": 69.0929,
+     "all_s": [
+      72.1974,
+      69.6331,
+      72.9218,
+      69.0929,
+      75.4839
+     ]
+    },
+    "xgboost-cuda": {
+     "skipped": "no NVIDIA GPU (nvidia-smi absent/failed)"
+    }
+   },
+   "parity_spearman_vs_first": {
+    "xgboost-cpu": 0.7513
+   },
+   "parity_gate": {
+    "pass": true,
+    "metric": "spearman",
+    "worst": 0.7513,
+    "min_required": 0.6
+   }
+  },
+  "knn_predict": {
+   "shape": [
+    [
+     8000,
+     6
+    ],
+    [
+     400,
+     6
+    ]
+   ],
+   "impls": {
+    "sklearn-NN": {
+     "median_s": 0.0485,
+     "min_s": 0.0448,
+     "all_s": [
+      0.0485,
+      0.0484,
+      0.0545,
+      0.0448,
+      0.0518
+     ]
+    },
+    "numpy-brute": {
+     "median_s": 0.5922,
+     "min_s": 0.4363,
+     "all_s": [
+      0.4363,
+      0.4845,
+      0.8049,
+      0.5922,
+      0.6039
+     ]
+    },
+    "faiss-cpu": {
+     "median_s": 0.0245,
+     "min_s": 0.0215,
+     "all_s": [
+      0.0245,
+      0.0225,
+      0.0266,
+      0.0215,
+      0.0289
+     ]
+    }
+   },
+   "parity_maxabsdist": 0.0,
+   "parity_gate": {
+    "pass": true,
+    "metric": "maxabsdist",
+    "value": 0.0,
+    "max_allowed": 0.0001
+   }
+  },
+  "data_load": {
+   "file": "load_matrix.csv",
+   "size_mb": 3.93,
+   "impls": {
+    "pandas": {
+     "median_s": 0.0422,
+     "min_s": 0.0306,
+     "all_s": [
+      0.0306,
+      0.0422,
+      0.0564
+     ]
+    },
+    "polars": {
+     "median_s": 0.0373,
+     "min_s": 0.0316,
+     "all_s": [
+      0.0394,
+      0.0373,
+      0.0316
+     ]
+    }
+   },
+   "parity": {
+    "nrows_equal": true,
+    "mean_rel_diff": 0.0
+   },
+   "parity_gate": {
+    "pass": true,
+    "metric": "mean_rel_diff",
+    "value": 0.0,
+    "nrows_equal": true,
+    "max_allowed": 1e-09
+   }
+  },
+  "rolling_feats": {
+   "n": 10986,
+   "impls": {
+    "pandas": {
+     "median_s": 0.0008,
+     "min_s": 0.0008,
+     "all_s": [
+      0.0008,
+      0.001,
+      0.0008,
+      0.0008,
+      0.0036
+     ]
+    },
+    "bottleneck": {
+     "median_s": 0.0001,
+     "min_s": 0.0001,
+     "all_s": [
+      0.0001,
+      0.0001,
+      0.0001,
+      0.0001,
+      0.0001
+     ]
+    },
+    "numpy-cumsum": {
+     "median_s": 0.0002,
+     "min_s": 0.0002,
+     "all_s": [
+      0.0002,
+      0.0002,
+      0.0002,
+      0.0002,
+      0.0002
+     ]
+    }
+   },
+   "pandas_ref": [
+    -0.0024257951086728903,
+    0.016292447627309675
+   ],
+   "parity_maxdiff": 0.0001363409,
+   "parity_gate": {
+    "pass": true,
+    "metric": "maxdiff",
+    "value": 0.0001363409,
+    "max_allowed": 0.01
+   }
+  }
+ }
+}

@@ -62,8 +62,8 @@ sections:
       - label: Tailnet IPv4
         text: 100.77.76.112 (machine name 'tony-macbook' — new tailnet node; old macOS node 'kk-macbook' 100.124.59.112 still registered, pending revoke in admin console)
       - label: WiFi
-        text: "BCM43602 via brcmfmac — interface wlp3s0 UP, driver/firmware fine, but no AP associated yet. macOS backup has SSID list only (no PSKs) — needs one manual join to TONY-WIFI."
-        status: pending
+        text: "BCM43602 via brcmfmac — wlp3s0 associated to TONY-WIFI_5G (192.168.2.98/24, primary default route) since 2026-12-12. Known failure fixed same day: brcmfmac msgbuf commonring exhaustion (scan error -12, zero SSIDs) on kernel 7.0.0-48 + linux-firmware 20260319 — workaround intel_iommu=off pci=noaer in GRUB cmdline (codified in ansible/playbooks/tony-macbook-wifi.yml; Desktop 'WiFi First-Aid' icon for manual recovery). Apple NVRAM txt already in /lib/firmware/brcm (md5 98a55f7e…)."
+        status: active
       - label: Bluetooth
         text: hci0 present, unblocked
       - label: Network Status
@@ -88,6 +88,10 @@ sections:
       - label: Chrome Remote Desktop
         text: "chrome-remote-desktop 155.0.8059.19 deb installed; XFCE virtual session (Wayland-only GNOME — no X11 GNOME session on Ubuntu 26.04), ~/.chrome-remote-desktop-session → startxfce4, HandleLidSwitch=ignore drop-in for lid-closed headless. Pairing staged 2026-10-11 — awaiting one-time --code (kanban tony-macbook-crd). Runs as chrome-remote-desktop@tony.service under tonezzzz@gmail.com."
         status: staged
+      - label: RDP / Remmina
+        text: "xrdp + xorgxrdp serving the XFCE session on :3389 (user tony, ~/.xsession=xfce4-session, colord polkit allow-rule) — installed 2026-12-12 via ansible/playbooks/tony-macbook-remmina.yml (also installs the remmina client locally). tony-dell ~/.config/remmina has 'tony-macbook (SSH)' and 'tony-macbook (RDP)' profiles -> 100.77.76.112; :3389 verified on LAN + tailnet."
+        status: active
+        tags: [rdp, remmina, remote-desktop]
       - label: Tailscale Funnel
         text: Old landing page/funnel config died with macOS — none configured on Linux
         status: removed
@@ -108,7 +112,7 @@ sections:
       - label: GPU tooling
         text: vulkan-tools, clinfo, mesa-utils, glmark2 (bench done 2026-10-10 — see hardware doc)
       - label: Not yet installed
-        text: "devin CLI login (auth status = not logged in — needs one `devin auth login` browser round), podman (no container/script container tasks yet), redis (was macOS-only, no backup), PlayLive/CDP headless endpoint, device-telemetry agent, WiFi profile (no PSK in backup)"
+        text: "devin CLI login (auth status = not logged in — needs one `devin auth login` browser round), podman (no container/script container tasks yet), redis (was macOS-only, no backup), PlayLive/CDP headless endpoint, device-telemetry agent"
 
   - title: Power & Sleep
     icon: 🔋

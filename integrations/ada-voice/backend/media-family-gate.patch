@@ -1,0 +1,728 @@
+diff --git a/backend/realtime_provider.py b/backend/realtime_provider.py
+index d979db6..f1141ee 100644
+--- a/backend/realtime_provider.py
++++ b/backend/realtime_provider.py
+@@ -1052,8 +1052,17 @@ CAMERA_DECLARATION = {
+             "confirmed": {
+                 "type": "boolean",
+                 "description": (
+-                    "Required when pushing the frame to a display after "
+-                    "the user explicitly said yes."),
++                    "Required for every property-camera call (source='vms' "
++                    "or auto-resolved VMS) after the user explicitly said "
++                    "yes — describe AND display-push both capture private "
++                    "imagery. Public traffic cams (source='traffic') are "
++                    "exempt."),
++            },
++            "confirm_token": {
++                "type": "string",
++                "description": (
++                    "Single-use token from a denied call's error — replay "
++                    "the identical call with it instead of confirmed=true."),
+             },
+         },
+         "additionalProperties": False,
+@@ -1332,6 +1341,14 @@ def _builtin_declarations() -> list[dict[str, Any]]:
+                             "falls back to en)."
+                         ),
+                     },
++                    "confirmed": {
++                        "type": "boolean",
++                        "description": "Required on action='cast'/'stop' after the user explicitly said yes — those actuate the TV. status/transcript stay free reads.",
++                    },
++                    "confirm_token": {
++                        "type": "string",
++                        "description": "Single-use token from a denied call's error — replay the identical call with it instead of confirmed=true.",
++                    },
+                 },
+                 "required": ["action"],
+                 "additionalProperties": False,
+@@ -1362,6 +1379,14 @@ def _builtin_declarations() -> list[dict[str, Any]]:
+                     "dx": {"type": "number", "description": "Horizontal scroll amount (px)."},
+                     "dy": {"type": "number", "description": "Vertical scroll amount (px)."},
+                     "factor": {"type": "number", "description": "Scroll amount as fraction of viewport height."},
++                    "confirmed": {
++                        "type": "boolean",
++                        "description": "Required on every tv_action call after the user explicitly said yes — every cmd actuates the TV.",
++                    },
++                    "confirm_token": {
++                        "type": "string",
++                        "description": "Single-use token from a denied call's error — replay the identical call with it instead of confirmed=true.",
++                    },
+                 },
+                 "required": ["cmd"],
+                 "additionalProperties": False,
+@@ -1548,6 +1573,14 @@ def _builtin_declarations() -> list[dict[str, Any]]:
+                         "type": "string",
+                         "description": "off | room | hand (default off).",
+                     },
++                    "confirmed": {
++                        "type": "boolean",
++                        "description": "Required on every vcast_gesture call after the user explicitly said yes — every mode writes display state ('hand' uplinks camera frames).",
++                    },
++                    "confirm_token": {
++                        "type": "string",
++                        "description": "Single-use token from a denied call's error — replay the identical call with it instead of confirmed=true.",
++                    },
+                 },
+                 "required": ["screen"],
+                 "additionalProperties": False,
+@@ -1566,7 +1599,7 @@ def _builtin_declarations() -> list[dict[str, Any]]:
+                 "properties": {
+                     "action": {
+                         "type": "string",
+-                        "description": "'start' (default), 'stop', 'settings' (tune zone knobs — no cast, no confirm needed), or 'status' (per-cam live/down, ages, yolo counts — for 'what's on the wall' questions).",
++                        "description": "'start' (default), 'stop', 'settings' (tune zone knobs), or 'status' (per-cam live/down, ages, yolo counts — for 'what's on the wall' questions).",
+                     },
+                     "zone": {
+                         "type": "string",
+@@ -1586,7 +1619,11 @@ def _builtin_declarations() -> list[dict[str, Any]]:
+                     },
+                     "confirmed": {
+                         "type": "boolean",
+-                        "description": "When the user explicitly asked for the wall, set true — their request is the consent. Only needed for guest voices or captures you propose unprompted.",
++                        "description": "Required for start/stop/settings after the user explicitly said yes — only action='status' is a free read.",
++                    },
++                    "confirm_token": {
++                        "type": "string",
++                        "description": "Single-use token from a denied call's error — replay the identical call with it instead of confirmed=true.",
+                     },
+                 },
+                 "required": ["zone"],
+@@ -1609,6 +1646,14 @@ def _builtin_declarations() -> list[dict[str, Any]]:
+                     "pane": {"type": "integer", "description": "Limit to this split-screen pane (0-based; omit = all panes)."},
+                     "wait": {"type": "number", "description": "Seconds to wait for client responses (0 = fire-and-forget). Default 3."},
+                     "tour": {"type": "string", "description": "Tour id, alias, or place name — 'za', 'bangkok', 'แอฟริกาใต้'. Pass '' to list tours. When set, name/args are ignored."},
++                    "confirmed": {
++                        "type": "boolean",
++                        "description": "Required on name= dispatches after the user explicitly said yes — every command actuates connected GEV clients. Bare list / tour= lookups are free reads.",
++                    },
++                    "confirm_token": {
++                        "type": "string",
++                        "description": "Single-use token from a denied call's error — replay the identical call with it instead of confirmed=true.",
++                    },
+                 },
+                 "additionalProperties": False,
+             },
+@@ -5970,15 +6015,15 @@ class GeminiLiveProvider(RealtimeProvider):
+                             result = {"output": self._set_voice(dict(call.args or {}))}
+                         elif call.name == "ada_camera_snapshot":
+                             _cargs = dict(call.args or {})
+-                            # cctv_snapshot's absorbed behavior was
+-                            # capture-gated for secondary voices — the
+-                            # gate keys off the RESOLVED name and runs
+-                            # only when the call pushes to a display.
+-                            _wants_display = (
+-                                _cargs.get("screen")
+-                                or str(_cargs.get("target") or "")
+-                                .strip().lower() in ("tv", "screen"))
+-                            if _wants_display and self.tool_runner is not None:
++                            # Provider-dispatched path bypasses
++                            # execute(), so the capture gate runs here for
++                            # EVERY call — _check_capture_confirmed itself
++                            # exempts public traffic cams and returns early
++                            # on ungated shapes (media-family gate, card
++                            # nesttools-bypass-media-family-gate: property
++                            # cams are confirm-tier for describe AND
++                            # display-push, owner/API and voice alike).
++                            if self.tool_runner is not None:
+                                 if _cargs.get("confirmed") and not \
+                                         self._user_confirmed(input_transcript):
+                                     logger.warning(
+@@ -5997,7 +6042,8 @@ class GeminiLiveProvider(RealtimeProvider):
+                                 try:
+                                     self.tool_runner._check_capture_confirmed(
+                                         "ada_camera_snapshot", _cargs,
+-                                        _cargs.get("confirmed"))
++                                        _cargs.get("confirmed"),
++                                        _cargs.get("confirm_token"))
+                                 except PermissionError as exc:
+                                     result = {"error": str(exc)}
+                                     _cargs = None
+diff --git a/backend/tool_guide.yml b/backend/tool_guide.yml
+index 91b2d48..61059bb 100644
+--- a/backend/tool_guide.yml
++++ b/backend/tool_guide.yml
+@@ -17,7 +17,11 @@ ada_camera_snapshot: >-
+   picks by args. mode='cached' returns the wall-stored frame instantly —
+   the fast first answer, then call again live to refresh. screen=N or
+   target='tv'/'screen' also shows the frame on a display (absorbs
+-  cctv_snapshot/traffic_camera). On a channel miss the result lists the
++  cctv_snapshot/traffic_camera). Every property-cam call (source='vms'
++  or auto-resolved VMS) captures private imagery — describe AND
++  display-push both need confirmed=true after the user's explicit yes;
++  public traffic cams (source='traffic') stay free reads. On a channel
++  miss the result lists the
+   available names — retry immediately with the closest listed name; do
+   not ask the user to pick. For a zone-wide question snap ONE
+   representative channel (cold VMS streams take up to a minute) and
+@@ -70,14 +74,17 @@ yt: >-
+   vcast screen means cast_to_screen(action='play', url=...) instead.
+   'status' reports cast progress; 'stop' stops it; 'transcript' fetches
+   spoken content as text (title, language, ~6k chars; does NOT play
+-  anything). Absorbs yt_cast, yt_cast_status, yt_cast_stop,
++  anything). action='cast'/'stop' actuate the TV — they need
++  confirmed=true after the user's explicit yes; status/transcript stay
++  free reads. Absorbs yt_cast, yt_cast_status, yt_cast_stop,
+   yt_transcript. Voice-dub demos live in the
+   voice-dub-demos CMS page — read it and cast the local .mp4 URL,
+   never a title/search phrase.
+ 
+ tv_action: >-
+   LG TV only — vcast panes zoom/scroll via cast_to_screen pane=N, not
+-  here. cmd='nav' text='<URL>' shows a page in the TV browser;
++  here. Every cmd actuates the TV — confirmed=true after the user's
++  explicit yes. cmd='nav' text='<URL>' shows a page in the TV browser;
+   text='gev' streams God's Eye View LIVE (routed to the dedicated
+   tony-omen workspace — a /apps/gev/ URL nav would only cast a frozen
+   PNG, so it is auto-rewritten to the live lane);
+@@ -177,7 +184,8 @@ vcast_gesture: >-
+   mode='room' = wake-on-motion, 'hand' = YOLO hand-pointer (display uplinks
+   camera frames; a server-side hand detector emits the cursor — result
+   carries detector online/sink health, warn when nothing consumes the
+-  uplink), 'off' stops. The display reports real capability in
++  uplink), 'off' stops. Every mode writes display state — confirmed=true
++  after the user's explicit yes. The display reports real capability in
+   its state — a denied camera or unbuilt mode answers honestly.
+ 
+ gesture_controls: >-
+@@ -198,7 +206,8 @@ cctv_wall: >-
+   snap; OFFER it for a zone focus ('want the Zone A wall on screen 1?')
+   rather than unprompted for a one-off look (that's
+   ada_camera_snapshot). action='start' casts + enables refresh; 'stop';
+-  'settings'/'status' are NOT confirmation-gated — apply immediately.
++  only action='status' is a free read — start/stop/settings need
++  confirmed=true after the user's explicit yes.
+   settings knobs: interval, jpeg_q 1-8, thumb_w, cams_skip, cams_extra,
+   effects ['timestamp','grid','yolo:person,car@0.35']; display knobs:
+   cycle_s=N rotates cams fullscreen, zones=[...]+zone_s rotates whole
+@@ -210,7 +219,9 @@ cctv_wall: >-
+ 
+ gev_command: >-
+   Reaches every connected GEV client incl. casted ones; screen=/pane=
+-  narrows. To show the map first cast
++  narrows. name= dispatches actuate every connected client — they need
++  confirmed=true after the user's explicit yes; bare calls (list) and
++  tour= card lookups stay free reads. To show the map first cast
+   cast_to_screen(action='nav', url='.../apps/gev/'), wait ~10s, then
+   drive it — 'no GEV clients' means nothing is showing the app: cast it,
+   wait, RETRY. name is a sibling field of args — never put 'name' inside
+@@ -814,7 +825,9 @@ ada_adobe_stock: >-
+   Adobe Stock campaign QC (campaign AS-2026-11-05-REMOTE-WORK-001).
+   action='status' returns the pending candidate, image_url for the card
+   preview, and next_menu buttons; action='decide' records keep|reject|
+-  revise for an asset (Tony's call — never decide on his behalf);
++  revise for an asset (Tony's call — never decide on his behalf; it is
++  confirmation-gated — confirmed=true or the returned confirm_token
++  after his explicit yes);
+   action='repair_info' returns the region-select picker URL Tony uses to
+   box a defect and submit a repair request. Menu clicks arrive as
+   'next choice adobe_qc:<decision>:<asset>' -> call decide with those
+diff --git a/backend/tool_runner/__init__.py b/backend/tool_runner/__init__.py
+index b5eb53d..7743c2b 100644
+--- a/backend/tool_runner/__init__.py
++++ b/backend/tool_runner/__init__.py
+@@ -514,7 +514,8 @@ class ToolRunner(
+                 # cast_to_screen then still runs the control gate (read-only,
+                 # rate limit) — except the absorbed read/narrate actions,
+                 # which were never control-gated.
+-                self._check_capture_confirmed(name, call_args, confirm[0])
++                self._check_capture_confirmed(
++                    name, call_args, confirm[0], confirm[1])
+                 if name == "cast_to_screen" and not cast_ungated:
+                     await self._check_control_allowed(name, call_args, *confirm)
+             elif name in CONTROL_TOOLS:
+@@ -1127,35 +1128,101 @@ class ToolRunner(
+                     "confirmed=true only after explicit user confirmation.",
+                 )
+             calls.append(now)
++        # Media-family confirm gate (card nesttools-bypass-media-family-gate,
++        # 2026-12-12): entity-less CONTROL_TOOLS members could never reach
++        # the danger-scoped confirm above — tv_action actuates the TV on
++        # every cmd, and gev_command actuates GEV clients on name= dispatches
++        # (bare list / tour= card lookups stay free reads). Secondary turns
++        # never reach this point — CONTROL_TOOLS ⊆ SECONDARY_BLOCKED_TOOLS.
++        if name == "tv_action" or (
++                name == "gev_command"
++                and str(args.get("name") or "").strip()
++                and args.get("tour") is None):
++            self._require_confirmation(
++                name, args, confirmed, confirm_token,
++                f"{name} actuates a display — restate what will happen, "
++                "get an explicit yes, then call again with confirmed=true.")
+         self._control_calls.append(now)
+ 
++    @staticmethod
++    def _camera_snapshot_traffic(args: dict[str, Any]) -> bool:
++        """True when an ada_camera_snapshot call resolves to the public
++        Thailand traffic-cam path — mirrors the tool's own source routing
++        in tool_runner/screens.py (source='traffic', or 'auto' with
++        traffic-style args). Public cams stay confirm-exempt reads."""
++        src = str(args.get("source") or "auto").strip().lower()
++        if src == "traffic":
++            return True
++        return src in ("", "auto") and bool(
++            str(args.get("query") or "").strip()
++            or args.get("lat") is not None
++            or args.get("lon") is not None
++            or args.get("heading") is not None)
++
+     def _check_capture_confirmed(
+         self, name: str, args: dict[str, Any], confirmed: Any,
++        confirm_token: Any = None,
+     ) -> None:
+         """Server-side gate for camera captures/casts (Tony's rule):
+         starting a camera capture requires an explicit user yes."""
+-        gated = (
+-            (name == "cast_to_screen"
+-             and str(args.get("action") or "").lower() == "uplink")
+-            or (name == "cctv_wall"
+-                and str(args.get("action") or "").lower()
+-                not in {"stop", "settings", "status"})
+-            # cctv_snapshot's seat: gated only when the call puts the
+-            # frame on a display — a describe-only snapshot stays open.
+-            or (name == "ada_camera_snapshot"
+-                and (args.get("screen")
+-                     or str(args.get("target") or "").strip().lower()
+-                     in {"tv", "screen"}))
+-        )
+-        if gated and not _confirmed_truthy(confirmed) and self._is_secondary_turn():
++        if name == "cast_to_screen":
++            # SEC-1986 verdict (card nesttools-bypass-media-cast-to-screen):
++            # the owner/API path actuates ungated BY DESIGN — the capture
++            # seat stays the secondary-turn uplink denial only. Do NOT
++            # route this tool through _require_confirmation.
++            if (str(args.get("action") or "").lower() == "uplink"
++                    and not _confirmed_truthy(confirmed)
++                    and self._is_secondary_turn()):
++                logger.warning(
++                    "denied %s %r: camera capture by secondary speaker "
++                    "without confirmed=true", name, args)
++                raise PermissionError(
++                    f"{name} starts a camera capture — a guest asked for "
++                    "it. Confirm with the session owner first, then call "
++                    "again with confirmed=true."
++                )
++            return
++        what = None
++        if name == "cctv_wall":
++            # start/stop/settings mutate wall state; status is a free
++            # read (media-family gate, card
++            # nesttools-bypass-media-family-gate).
++            if (str(args.get("action") or "start").strip().lower()
++                    != "status"):
++                what = "changes the camera wall"
++        elif name == "ada_camera_snapshot":
++            # Every property-cam call captures a frame — describe AND
++            # display-push are confirm-tier. Public traffic cams stay
++            # free reads (see _camera_snapshot_traffic).
++            if not self._camera_snapshot_traffic(args):
++                what = "captures camera imagery"
++        elif name == "yt":
++            # cast/stop actuate the TV — the same split the actuation
++            # budget uses; status/list/transcript stay free reads.
++            if str(args.get("action") or "status").strip().lower() \
++                    in {"cast", "stop"}:
++                what = "plays or stops video on the TV"
++        elif name == "vcast_gesture":
++            # Pure toggle — every mode writes display state, and 'hand'
++            # uplinks camera frames for pointer tracking.
++            what = "changes gesture control on the display"
++        if what is None:
++            return
++        if self._is_secondary_turn():
++            if _confirmed_truthy(confirmed):
++                return
+             logger.warning(
+-                "denied %s %r: camera capture by secondary speaker "
+-                "without confirmed=true", name, args)
++                "denied %s %r: %s by secondary speaker "
++                "without confirmed=true", name, args, what)
+             raise PermissionError(
+-                f"{name} starts a camera capture — a guest asked for it. "
+-                "Confirm with the session owner first, then call again "
+-                "with confirmed=true."
++                f"{name} {what} — a guest asked for it. Confirm with "
++                "the session owner first, then call again with "
++                "confirmed=true."
+             )
++        self._require_confirmation(
++            name, args, confirmed, confirm_token,
++            f"{name} {what} — restate what will happen, get an "
++            "explicit yes, then call again with confirmed=true.")
+ 
+     def _check_memory_write_allowed(
+         self, name: str, args: dict[str, Any], confirmed: Any,
+diff --git a/backend/tool_runner/common.py b/backend/tool_runner/common.py
+index b265ec9..0ed77f2 100644
+--- a/backend/tool_runner/common.py
++++ b/backend/tool_runner/common.py
+@@ -97,13 +97,20 @@ CMS_WRITE_TOOLS = {"cms_publish_page", "cms_edit"}
+ # with publish=true, which re-checks confirmation internally.
+ DEVIN_CONFIRMED_TOOLS = {"devin"}
+ 
+-# Camera captures/casts visible on screens — gated by action inside
+-# _check_capture_confirmed (uplink, wall start, camera snap-to-display).
+-# cctv_snapshot was absorbed into ada_camera_snapshot (tools-merge-camera):
+-# the canonical name holds the seat, gated only when the call pushes the
+-# frame to a display (screen=/target=) — the describe path stays open.
++# Camera captures/casts and display actuation visible on screens —
++# gated by action inside _check_capture_confirmed. cctv_snapshot was
++# absorbed into ada_camera_snapshot (tools-merge-camera): the canonical
++# name holds the seat. Media-family gate (card
++# nesttools-bypass-media-family-gate, 2026-12-12): every non-traffic
++# ada_camera_snapshot call (describe AND display-push — property cams
++# are private imagery), every cctv_wall action except status, yt
++# cast/stop (the actuating seats — status/list/transcript stay reads),
++# and every vcast_gesture call (pure toggle — 'hand' mode uplinks camera
++# frames) require confirmed=true on the owner/API path; public traffic
++# cams stay free reads.
+ CAPTURE_CONFIRMED_TOOLS = {
+-    "cast_to_screen", "cctv_wall", "ada_camera_snapshot"}
++    "cast_to_screen", "cctv_wall", "ada_camera_snapshot",
++    "yt", "vcast_gesture"}
+ 
+ # Job ledger collection: job/<id> docs (status running|awaiting-user|
+ # answered|done|failed) written by devin-dispatch-watch and job-run.sh;
+diff --git a/backend/tools.d/ada_adobe_stock.py b/backend/tools.d/ada_adobe_stock.py
+index c250acf..47680e9 100644
+--- a/backend/tools.d/ada_adobe_stock.py
++++ b/backend/tools.d/ada_adobe_stock.py
+@@ -20,7 +20,10 @@ no Drive creds ever reach Ada.
+ 
+ Authority: status/repair_info are reads (secondary_allowed true).
+ decide records TONY's decision — only call it when Tony actually picked
+-(a menu click or explicit words); never decide for him.
++(a menu click or explicit words); never decide for him. decide is a
++campaign write, so it runs the standard confirm gate
++(card nesttools-bypass-media-family-gate, 2026-12-12): unconfirmed calls
++return needs_confirm; confirmed=true or a bound confirm_token executes.
+ """
+ 
+ from __future__ import annotations
+@@ -41,7 +44,8 @@ DECLARATION = {
+     "description": (
+         "Adobe Stock campaign QC — status/decide/repair_info. status "
+         "returns candidate + next_menu; 'next choice adobe_qc:<decision>:"
+-        "<asset>' -> decide. repair_info returns picker URL. No upload."
++        "<asset>' -> decide (confirmed=true after Tony's yes). "
++        "repair_info returns picker URL. No upload."
+     ),
+     "parameters": {
+         "type": "object",
+@@ -64,6 +68,16 @@ DECLARATION = {
+                 "type": "string",
+                 "description": "action=decide only: Tony's QC note.",
+             },
++            "confirmed": {
++                "type": "boolean",
++                "description": "action=decide (keep|reject|revise) only: "
++                               "set true after Tony explicitly says yes.",
++            },
++            "confirm_token": {
++                "type": "string",
++                "description": "Single-use token from a denied decide "
++                               "call's error.",
++            },
+         },
+     },
+ }
+@@ -149,11 +163,31 @@ async def _repair_info() -> dict[str, Any]:
+                      "as a new candidate within ~5 min."}
+ 
+ 
+-async def run(runner: Any, **args: Any) -> dict[str, Any]:
++async def run(runner: Any, confirmed: Any = None,
++              confirm_token: Any = None, **args: Any) -> dict[str, Any]:
+     action = str(args.get("action") or "status").strip().lower()
+     if action in ("status", "qc", "pending"):
+         return await _status()
+     if action == "decide":
++        decision = str(args.get("decision") or "").strip().lower()
++        # Only keep|reject|revise mutate the campaign — decision='repair'
++        # and malformed calls stay free (they route to reads/errors).
++        if decision in _DECISIONS:
++            gate_args = {"action": "decide",
++                         "asset": str(args.get("asset") or "").strip(),
++                         "decision": decision,
++                         "note": str(args.get("note") or "")[:400]}
++            try:
++                runner._require_confirmation(
++                    "ada_adobe_stock", gate_args,
++                    confirmed, confirm_token,
++                    "NOT EXECUTED — ada_adobe_stock decide records "
++                    "Tony's keep/reject/revise on the QC campaign. Get "
++                    "his explicit yes first; the decision is his call, "
++                    "never yours.")
++            except PermissionError as exc:
++                return {"ok": False, "needs_confirm": True,
++                        "error": str(exc)}
+         return await _decide(args)
+     if action in ("repair", "repair_info", "picker"):
+         return await _repair_info()
+diff --git a/tests/test_tool_runner.py b/tests/test_tool_runner.py
+index e059014..b0d52c6 100644
+--- a/tests/test_tool_runner.py
++++ b/tests/test_tool_runner.py
+@@ -1930,7 +1930,8 @@ class YtMergeAliasTests(unittest.IsolatedAsyncioTestCase):
+         with patch.object(
+                 ToolRunner, "_yt_api", return_value={"ok": True}) as api:
+             out = await self.runner.execute(
+-                "yt_cast", {"query": "the egg kurzgesagt"})
++                "yt_cast", {"query": "the egg kurzgesagt",
++                            "confirmed": True})
+         self.assertEqual(out, {"ok": True})
+         api.assert_called_once_with(
+             "/cast", {"q": "the egg kurzgesagt", "lang": "th"})
+@@ -1939,7 +1940,10 @@ class YtMergeAliasTests(unittest.IsolatedAsyncioTestCase):
+         with patch.object(
+                 ToolRunner, "_yt_api", return_value={"ok": True}) as api:
+             await self.runner.execute("yt_cast_status", {})
+-            await self.runner.execute("yt_cast_stop", {})
++            # action='stop' is an actuating seat — confirm-gated since
++            # the media-family gate (2026-12-12)
++            await self.runner.execute(
++                "yt_cast_stop", {"confirmed": True})
+         self.assertEqual(
+             [c.args for c in api.call_args_list],
+             [("/status",), ("/stop", {})])
+@@ -1959,9 +1963,11 @@ class YtMergeAliasTests(unittest.IsolatedAsyncioTestCase):
+     async def test_canonical_dispatch_and_fallbacks(self):
+         with patch.object(
+                 ToolRunner, "_yt_api", return_value={"ok": True}) as api:
+-            # url= is accepted as the cast target too
++            # url= is accepted as the cast target too — cast is an
++            # actuating seat, confirm-gated since the media-family gate
+             await self.runner.execute(
+-                "yt", {"action": "cast", "url": "https://youtu.be/x"})
++                "yt", {"action": "cast", "url": "https://youtu.be/x",
++                       "confirmed": True})
+             await self.runner.execute("yt", {"action": "status"})
+         self.assertEqual(
+             [c.args for c in api.call_args_list],
+@@ -3091,7 +3097,8 @@ class TvTypeGuardTests(unittest.IsolatedAsyncioTestCase):
+         with patch.object(ToolRunner, "_vcast_api",
+                           staticmethod(lambda *a, **k: {"captures": {}})):
+             out = await self.runner.execute(
+-                "tv_action", {"cmd": "type", "text": "your-password"})
++                "tv_action", {"cmd": "type", "text": "your-password",
++                              "confirmed": True})
+         self.assertFalse(out["ok"])
+         self.assertIn("cmd=type refused", out["error"])
+         self.assertIn("usage", out)  # tool_guide.yml attached on failure
+@@ -4228,11 +4235,190 @@ class GevArgWhitelistTests(unittest.IsolatedAsyncioTestCase):
+         runner._banks = _hermetic_registry()
+         out = await runner.execute(
+             "gev_command",
+-            {"name": "annotate_map", "args": {"flub": 1}})
++            {"name": "annotate_map", "args": {"flub": 1},
++             "confirmed": True})
+         self.assertFalse(out["ok"])
+         self.assertIn("rejected before relay", out["error"])
+ 
+ 
++class MediaFamilyGateTests(unittest.IsolatedAsyncioTestCase):
++    """nesttools-bypass-media-family-gate (2026-12-12): the media.*
++    display/capture family routes through the confirm door on the
++    owner/API path — tv_action (every cmd), gev_command name=
++    dispatches, cctv_wall non-status actions, ada_camera_snapshot
++    non-traffic calls, yt cast/stop, vcast_gesture, and
++    ada_adobe_stock decide. Read seats stay free: cctv_wall status,
++    public traffic cams, gev bare/tour lookups, yt
++    status/transcript, adobe status/repair_info."""
++
++    async def asyncSetUp(self):
++        self.ha_client = AsyncMock()
++        self.ha_client.base_url = "http://test:8123"
++        self.ha_client._states.return_value = []
++        self.ha_client.sensors.return_value = []
++        self.ha_client.entities.return_value = []
++        self.ha_client.tv_action = AsyncMock(return_value={"ok": True})
++        self.runner = ToolRunner(self.ha_client, instance_id="test")
++        self.runner._banks = _hermetic_registry()
++        self.runner.mddb = AsyncMock()
++        self.runner._vcast_api = lambda *a, **k: {
++            "ok": True, "captures": {}, "delivered": 1, "screens": [],
++            "zones": {}}
++        self.runner.mddb.search_documents.return_value = []
++        self.runner.memory.mddb = self.runner.mddb
++        self._old_gev = os.environ.get("GEV_CMD_URL")
++        os.environ["GEV_CMD_URL"] = "http://127.0.0.1:9/"
++
++    def tearDown(self):
++        if self._old_gev is None:
++            os.environ.pop("GEV_CMD_URL", None)
++        else:
++            os.environ["GEV_CMD_URL"] = self._old_gev
++
++    async def test_tv_action_denied_without_confirmed(self):
++        with self.assertRaises(PermissionError):
++            await self.runner.execute("tv_action", {"cmd": "back"})
++        self.ha_client.tv_action.assert_not_awaited()
++
++    async def test_tv_action_confirmed_reaches_ha(self):
++        await self.runner.execute(
++            "tv_action", {"cmd": "back", "confirmed": True})
++        self.ha_client.tv_action.assert_awaited_once()
++
++    async def test_gev_command_dispatch_denied_but_reads_free(self):
++        with self.assertRaises(PermissionError):
++            await self.runner.execute(
++                "gev_command", {"name": "get_current_view_state"})
++        # bare call lists tours — a free read, no relay
++        out = await self.runner.execute("gev_command", {})
++        self.assertIn("tours", out)
++        # tour= lookups return the card — free reads too
++        out = await self.runner.execute("gev_command", {"tour": "bangkok"})
++        self.assertNotIn("confirm_token", str(out))
++
++    async def test_gev_command_confirmed_reaches_relay(self):
++        # dead relay — an ok:false relay error proves the gate passed
++        out = await self.runner.execute(
++            "gev_command",
++            {"name": "get_current_view_state", "confirmed": True})
++        self.assertFalse(out.get("ok"))
++        self.assertIn("gev command relay", str(out.get("error")))
++
++    async def test_cctv_wall_mutations_denied_status_free(self):
++        for action in ("start", "stop", "settings"):
++            args = {"action": action, "zone": "zone-a"}
++            if action == "settings":
++                args["settings"] = {"interval": 30}
++            with self.assertRaises(PermissionError, msg=action):
++                await self.runner.execute("cctv_wall", args)
++        # status is the free read — it fetches the zone manifest; stub
++        # urlopen so the test never touches the tailnet.
++        import io
++        manifest = io.BytesIO(json.dumps({"cams": []}).encode())
++        with patch("urllib.request.urlopen", return_value=manifest):
++            out = await self.runner.execute(
++                "cctv_wall", {"action": "status", "zone": "zone-a"})
++        self.assertTrue(out.get("ok"))
++
++    async def test_cctv_wall_start_confirmed_passes_gate(self):
++        out = await self.runner.execute(
++            "cctv_wall",
++            {"action": "start", "zone": "zone-a", "confirmed": True})
++        # whatever the wall returns downstream, the denial must be absent
++        self.assertNotIn("confirm_token", str(out))
++
++    async def test_camera_snapshot_property_denied_traffic_free(self):
++        with self.assertRaises(PermissionError):
++            await self.runner.execute(
++                "ada_camera_snapshot", {"view": "swimming pool"})
++        # display-push describe is gated the same way
++        with self.assertRaises(PermissionError):
++            await self.runner.execute(
++                "ada_camera_snapshot",
++                {"view": "swimming pool", "screen": 1})
++        # public traffic cams stay free reads
++        self.runner._traffic_snapshot = (
++            lambda *a: {"ok": True, "camera": "bangna", "url": "http://x"})
++        out = await self.runner.execute(
++            "ada_camera_snapshot",
++            {"source": "traffic", "query": "bangna"})
++        self.assertTrue(out.get("ok"))
++
++    async def test_camera_snapshot_confirmed_passes_gate(self):
++        self.runner._cctv_grab = (
++            lambda cam: {"ok": False, "error": "no cam in test"})
++        out = await self.runner.execute(
++            "ada_camera_snapshot",
++            {"view": "swimming pool", "confirmed": True})
++        # downstream grab fails honestly — the confirm denial is absent
++        self.assertFalse(out.get("ok"))
++        self.assertNotIn("confirm_token", str(out.get("error")))
++
++    async def test_yt_actuating_seats_denied_reads_free(self):
++        for action in ("cast", "stop"):
++            with self.assertRaises(PermissionError, msg=action):
++                await self.runner.execute(
++                    "yt", {"action": action, "query": "test"})
++        self.runner._yt_api = lambda *a, **k: {"ok": True}
++        # 'list' exists on the method but was never in the voice-facing
++        # enum — the reachable read seats are status/transcript.
++        for action in ("status",):
++            out = await self.runner.execute("yt", {"action": action})
++            self.assertTrue(out.get("ok"), msg=action)
++        # transcript is a read too — stub the fetcher so the test never
++        # touches the network; it must never hit the confirm gate
++        self.runner.yt_transcript = AsyncMock(return_value={"ok": True})
++        out = await self.runner.execute(
++            "yt", {"action": "transcript", "url": "dQw4w9WgXcQ"})
++        self.assertNotIn("confirm_token", str(out))
++        out = await self.runner.execute(
++            "yt", {"action": "cast", "query": "test", "confirmed": True})
++        self.assertTrue(out.get("ok"))
++
++    async def test_vcast_gesture_denied_then_confirmed(self):
++        with self.assertRaises(PermissionError):
++            await self.runner.execute(
++                "vcast_gesture", {"screen": 1, "mode": "room"})
++        out = await self.runner.execute(
++            "vcast_gesture",
++            {"screen": 1, "mode": "room", "confirmed": True})
++        self.assertTrue(out.get("ok"))
++
++    async def test_adobe_decide_gated_status_free(self):
++        spec = self.runner._dynamic_tools.tools.get("ada_adobe_stock")
++        if spec is None:
++            self.skipTest("ada_adobe_stock tools.d module not loaded")
++        g = spec.run.__globals__
++        orig_status, orig_decide = g["_status"], g["_decide"]
++        g["_status"] = AsyncMock(return_value={"ok": True})
++        g["_decide"] = AsyncMock(
++            return_value={"ok": True, "recorded": {"asset": "a1"}})
++        try:
++            # status/repair_info are free reads
++            out = await self.runner.execute("ada_adobe_stock", {})
++            self.assertTrue(out.get("ok"))
++            # decide without confirmation returns needs_confirm + a
++            # bound token — never reaches the picker write
++            out = await self.runner.execute(
++                "ada_adobe_stock",
++                {"action": "decide", "asset": "a1", "decision": "keep"})
++            self.assertFalse(out.get("ok"))
++            self.assertTrue(out.get("needs_confirm"))
++            token = re.search(
++                r"confirm_token='(cfm-[0-9a-f]+)'", str(out.get("error")))
++            self.assertIsNotNone(token, f"no token in: {out.get('error')}")
++            g["_decide"].assert_not_awaited()
++            # token replay executes the identical call once
++            out = await self.runner.execute(
++                "ada_adobe_stock",
++                {"action": "decide", "asset": "a1", "decision": "keep",
++                 "confirm_token": token.group(1)})
++            self.assertTrue(out.get("ok"), msg=str(out))
++            g["_decide"].assert_awaited_once()
++        finally:
++            g["_status"], g["_decide"] = orig_status, orig_decide
++
++
+ class ResultContractTests(unittest.IsolatedAsyncioTestCase):
+     """tool-error-contract (2026-10-05): every ToolRunner.execute()
+     result is a dict with top-level ok: bool — {ok: True, ...} on
+@@ -4263,7 +4449,10 @@ class ResultContractTests(unittest.IsolatedAsyncioTestCase):
+         self.runner.gev_command = fake
+ 
+     async def _gev(self):
+-        return await self.runner.execute("gev_command", {"name": "x"})
++        # name= dispatches are confirm-gated (media-family gate) — the
++        # stub stands in for a confirmed call reaching the method.
++        return await self.runner.execute(
++            "gev_command", {"name": "x", "confirmed": True})
+ 
+     async def test_non_dict_return_wraps_in_output(self):
+         self._stub_gev("sent")
+@@ -4385,7 +4574,10 @@ class StormBreakerTests(unittest.IsolatedAsyncioTestCase):
+         return calls
+ 
+     async def _gev(self, **kw):
+-        return await self.runner.execute("gev_command", {"name": "x"}, **kw)
++        # name= dispatches are confirm-gated (media-family gate) — the
++        # stub stands in for a confirmed call reaching the method.
++        return await self.runner.execute(
++            "gev_command", {"name": "x", "confirmed": True}, **kw)
+ 
+     async def test_same_class_failure_twice_opens_circuit(self):
+         calls = self._stub_gev(exc=RuntimeError("relay down"))

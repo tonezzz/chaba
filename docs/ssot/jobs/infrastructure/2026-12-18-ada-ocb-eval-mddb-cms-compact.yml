@@ -1,0 +1,28 @@
+title: ada-ocb-eval idc02 exit-code — root cause is mddb-cms :11027 on idc03 (wedged, now mid-compaction)
+subtitle: runner-agent redeploy verified; eval fails only on ssot-host-spec-tony-macbook while CMS is down
+card: timer-alert-idc02-ada-ocb-eval
+date: 2026-12-18
+host: idc02
+
+summary: >-
+  Re-verified for card timer-alert-idc02-ada-ocb-eval (attempt re-run
+  after Tony re-queued at 10:31):
+
+  Follow-up already carded: ada-ocb-eval-flake-ssot-cases-fail-while-b7b456
+  (backlog) — make the eval degrade-not-fail on transient CMS refusal.
+  mddb-cms-wedge-alert (review) tracks the wedge/auto-restart side.
+
+  (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+open_questions:
+  - Who launched the 10:30 ad-hoc compaction (tony interactive? another
+    dispatch?) — and does that session own the post-compact swap +
+    service start? If it was manual, someone must `mv
+    mddb-compact-1797564631.db mddb.db` (after verifying) and
+    `systemctl --user start mddb-cms` on idc03 when it finishes.
+  - mddb-cms DB grew 11G->74G in ~6 days — worth a card on write-path
+    hygiene (which collection is bloating; possibly the same
+    /v1/add flood that wedged writes).
+
+action_items:
+  - "Confirm compact owner + completion; verify mddb-cms :11027 /v1/stats 200 after swap."
+  - "ada-voice: implement degrade-not-fail for CMS connection errors (card ada-ocb-eval-flake-ssot-cases-fail-while-b7b456)."

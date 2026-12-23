@@ -1,0 +1,153 @@
+id: openchamber-ada-ocb-wedged-silently-add-e659b5
+title: openchamber (ada-ocb) wedged silently — add auto-restart on health-check timeout
+column: done
+updated: 2026-12-18 17:38
+brief: '2026-12-15: openchamber.service on idc02 was systemd-active and listening on 127.0.0.1:3000 but HTTP hung
+  indefinitely — the 10-day-old OpenCode child wedged (Transport timeouts, periodic health check failed class=timeout).
+  Manual `systemctl --user restart` fixed it. The built-in lifecycle health check detected the failure but nothing
+  restarted the service.'
+priority: medium
+program: chaba-ci
+tags:
+- openchamber
+- ada-ocb
+- watchdog
+- idc02
+spec: 'Add a watchdog so a wedged-but-active openchamber self-heals: (a) a timer/cron on idc02 that curls http://127.0.0.1:3000/health
+  with a short timeout and restarts openchamber.service after N consecutive failures (follow existing watchdog patterns
+  — check ssot.jobs.yml for similar units e.g. memory-guard or host-ready-check timers); or (b) wire the existing
+  [lifecycle] periodic health check failure signal into a restart. Declare the unit in ssot.jobs.yml + render under
+  systemd/generated/idc02/ per host-hygiene rules (declared-or-dead). Verify: kill -STOP the serve process or block
+  the port, confirm watchdog restarts within its interval.'
+ref: ADA-2606
+comms:
+- at: 2026-12-15 19:57
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 16:01
+  from: chaba
+  text: classified as devin (fallback conf 0.14)
+- at: 2026-12-18 16:01
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'idc02 defers: disk headroom 306MB < 2048MB floor'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.81 > 0.7)'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-18 16:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 16:09
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:23
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-12-18 16:24
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 17:15
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 17:16
+  from: chaba
+  text: started devin-task-25691218-171625-add-a-watchdog-so-a-wedged-but on tony-dell (dispatch)
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-cms-wedge-alert] [2026-12-14 09:46] AUTO-RESTART — 3 consecutive /health
+    f; [mddb-cms-wedge-alert] [2026-12-18 08:38] AUTO-RESTART — 3 consecutive /health f; [mddb-cms-wedge-alert]
+    [2026-12-18 10:35] AUTO-RESTART — 3 consecutive /health f; OnCalendar values like `*:*:36:00` pass YAML/render
+    but are unparseable by syste; [tony-dell-timer-unit-repairs] primer injected 8 lesson(s): [job-auto-health-idc;
+    Duplicate systemd units survive job migrations: ssot.jobs.yml'
+- at: 2026-12-18 17:18
+  from: devin
+  text: 'dispatch started — going with option (a): dedicated wedge-watchdog script + ssot.jobs.yml timer on idc02,
+    modeled on mddb-cms-wedge-watchdog (probe /health, deduped board alert, gated auto-restart). Option (b) would
+    mean patching openchamber node_modules — fragile vs the managed-patch flow.'
+- at: 2026-12-18 17:22
+  from: devin
+  text: 'watchdog INSTALLED + live on idc02: openchamber-wedge-watchdog.timer enabled (2min cadence, first run rc=0,
+    /health probe ok). Script+units copied to exec checkout ahead of merge (git-safe-pull will aside-move the untracked
+    script when the tracked file lands — identical content). Now running the card''s verify drill: kill -STOP the
+    serve process, expect auto-restart at 3rd consecutive failed probe (~6min) + RECOVERED on openchamber-wedge-alert.'
+- at: 2026-12-18 17:32
+  from: devin
+  text: 'DONE — option (a) shipped + verified live. Commits on dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but
+    (not pushed): scripts/openchamber/wedge-watchdog.py (cms-wedge-watchdog contract: probe /health 8s, alert card
+    openchamber-wedge-alert @2 fails, gated auto-restart openchamber.service @3 fails — openchamber-update guard
+    + 20min cooldown + 6/day cap + activating-skip + post-restart poll), ssot.jobs.yml job openchamber-wedge-watchdog
+    (idc02, every 2min), rendered systemd/generated/idc02/ u'
+- at: 2026-12-18 17:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-171625-add-a-watchdog-so-a-wedged-but no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 17:34
+  from: chaba
+  text: 'merge-sweep: merged ed992814 (dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-171625-add-a-watchdog-so-a-wedged-but.md)
+    — auto-closed'
+- at: 2026-12-18 17:34
+  from: local
+  text: 'pub milestone: card verified: openchamber-ada-ocb-wedged-silently-add-e659b5 on idc03 — merged ed992814
+    (dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but from tony-dell) -> origin/master — verified — a — merged
+    ed992814 (dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but from tony-dell) -> origin/master — verified
+    — auto-closed [evt-be38714642e937e2]'
+- at: 2026-12-18 17:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-171625-add-a-watchdog-so-a-wedged-but,
+    branch dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but on tony-dell'
+- at: 2026-12-18 17:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 17:38
+  from: chaba
+  text: pushed dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but to origin
+- at: 2026-12-18 17:38
+  from: chaba
+  text: dispatch/25691218-171625-add-a-watchdog-so-a-wedged-but already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797584498
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691218-171625-add-a-watchdog-so-a-wedged-but
+  sweep:
+    stale_running: 2026-12-18 17:34
+  verified: true
+claim:
+  since: 2026-12-18 17:15
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-171625-add-a-watchdog-so-a-wedged-but.md

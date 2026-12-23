@@ -180,6 +180,83 @@ def _run(cmd: list[str], timeout: int) -> tuple[int, str, str]:
         return e.stdout or "", e.stderr or "", 124
 
 
+# Remote probe for launcher integrity — runs under the login user's
+# python3 (fleet Linux hosts all have it; ansible itself needs it).
+# Output lines:
+#   D|name|target            dangling symlink under ~/.local/bin
+#   E|file|status|fragile|exe  .desktop Exec first-token check
+#                            (scans ~/.local/share/applications,
+#                            ~/Desktop and ~/*.desktop)
+#                            status = ok|missing, fragile = cascade|""
+#   @@NOPY@@                 remote python3 missing (probe skipped)
+_LAUNCHER_INTEGRITY_PROBE = r'''
+command -v python3 >/dev/null 2>&1 || { echo '@@NOPY@@'; exit 0; }
+python3 - <<'PYEOF'
+import glob
+import os
+import shlex
+import shutil
+
+home = os.path.expanduser("~")
+bindir = os.path.join(home, ".local", "bin")
+try:
+    for name in sorted(os.listdir(bindir)):
+        p = os.path.join(bindir, name)
+        if os.path.islink(p) and not os.path.exists(p):
+            print("D|%s|%s" % (name, os.readlink(p)))
+except OSError:
+    pass
+
+# PATH for bare-command Exec resolution: augment the ssh PATH with the
+# dirs a graphical session actually has.
+path = os.environ.get("PATH", "") + ":" + bindir \
+    + ":/usr/local/bin:/usr/bin:/bin"
+
+desktop_globs = [
+    os.path.join(home, ".local", "share", "applications", "*.desktop"),
+    os.path.join(home, "Desktop", "*.desktop"),
+    os.path.join(home, "*.desktop"),
+]
+desktop_files = []
+for g in desktop_globs:
+    desktop_files.extend(glob.glob(g))
+for d in sorted(set(desktop_files)):
+    exe = None
+    try:
+        with open(d, errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith("Exec="):
+                    exe = line[5:]
+                    break
+    except OSError:
+        continue
+    if exe is None:
+        continue
+    try:
+        toks = shlex.split(exe, comments=False)
+    except ValueError:
+        toks = exe.split()
+    i = 0
+    if toks and os.path.basename(toks[0]) == "env":
+        i = 1
+        while i < len(toks) and (toks[i].startswith("-")
+                                 or "=" in toks[i]):
+            i += 1
+    if i >= len(toks):
+        continue
+    target = toks[i]
+    if target.startswith("/"):
+        ok = os.path.exists(target)
+    else:
+        ok = bool(shutil.which(target, path=path))
+    flag = "cascade" if "/CascadeProjects/" in target else ""
+    print("E|%s|%s|%s|%s" % (
+        os.path.basename(d), "ok" if ok else "missing", flag, target))
+PYEOF
+'''
+
+
 def linux_services(host: str, ssh: bool) -> dict:
     def _run(cmd: str, timeout: int = 30):
         return run_ssh(host, cmd, timeout) if ssh else run_local(cmd, timeout)
@@ -216,6 +293,58 @@ def linux_services(host: str, ssh: bool) -> dict:
     oom_sys, _err_oom_sys, _ = run(
         "journalctl --since '-24 hours ago' --no-pager -o cat 2>/dev/null | grep -ciE 'oom-kill|OOM killer|Out of memory'"
     )
+    # ~/.local/bin census probe (local-bin drift guard, card
+    # local-bin-census-inventory-local-bin-fle-68ebd7): type + sha256
+    # (<=64MiB) + size + shebang for the unmanaged-script check in
+    # diff_against_ssot. Symlinks emit their target, never followed.
+    local_bin, _err_lb, _ = run(
+        "cd ~/.local/bin 2>/dev/null && for f in *; do "
+        "[ -e \"$f\" ] || [ -L \"$f\" ] || continue; "
+        "if [ -L \"$f\" ]; then printf 'L|%s|%s\\n' \"$f\" \"$(readlink \"$f\")\"; "
+        "elif [ -f \"$f\" ]; then "
+        "sz=$(stat -c%s \"$f\"); "
+        "if [ \"$sz\" -lt 67108864 ]; then h=$(sha256sum \"$f\" | cut -d' ' -f1); "
+        "else h=-; fi; "
+        "if [ \"$(head -c2 \"$f\" 2>/dev/null)\" = '#!' ]; then "
+        "sb=$(head -1 \"$f\" | cut -c1-200); else sb=-; fi; "
+        "printf 'F|%s|%s|%s|%s\\n' \"$f\" \"$h\" \"$sz\" \"$sb\"; fi; done"
+    )
+    # Unit->script refs: which ~/.local/bin basenames each on-disk unit
+    # file (user + system) points at. The drift guard intersects these
+    # with the host's declared expected_services — catches scripts like
+    # sidecar-collector whose unit is declared in ssot.audit.hosts.yml
+    # but has no ssot.jobs/services ExecStart trail.
+    local_bin_refs, _err_lbr, _ = run(
+        "for d in ~/.config/systemd/user /etc/systemd/system; do "
+        "[ -d \"$d\" ] || continue; "
+        "for u in \"$d\"/*.service \"$d\"/*.timer \"$d\"/*.path; do "
+        "[ -f \"$u\" ] || continue; "
+        "un=$(basename \"$u\"); "
+        "grep -oE '/\\.local/bin/[^ ]+' \"$u\" 2>/dev/null | "
+        "while read -r p; do printf 'R|%s|%s\\n' "
+        "\"$(basename \"$p\")\" \"$un\"; done; "
+        "done; done | sort -u"
+    )
+    # Boot contract probes (card audit-gap-boot-target-display-manager):
+    # get-default catches a seat host silently on multi-user.target (the
+    # 2026-12-02 tony-omen text-screen incident — no service delta fires
+    # for that); display-manager.service is the DM-agnostic alias.
+    boot_target, _err_bt, _ = run("systemctl get-default")
+    display_manager, _err_dm, _ = run(
+        "systemctl is-active display-manager.service")
+
+    # Launcher integrity probe (card
+    # audit-dangling-desktop-launcher-paths): the 2026-12-22 Chrome icon
+    # sat dead ~3 weeks because a ~/.local/bin symlink dangled into the
+    # retired scripts/mcp-scripts tree — a click is a SILENT no-op, no
+    # service delta ever fires. Checks (a) every symlink under
+    # ~/.local/bin resolves, (b) every Exec= first-token path in user
+    # .desktop files (~/.local/share/applications, ~/Desktop, ~)
+    # resolves, (c) flags Exec
+    # paths into ~/CascadeProjects/* (mutable checkouts — the fragile
+    # class that caused the incident).
+    launcher_integrity, _err_li, _ = run(_LAUNCHER_INTEGRITY_PROBE,
+                                         timeout=60)
 
     return {
         "active_user_services": _parse_kv(active),
@@ -225,12 +354,88 @@ def linux_services(host: str, ssh: bool) -> dict:
         "unit_files_user": _parse_unit_files(unit_files_user),
         "unit_files_system": _parse_unit_files(unit_files_sys),
         "oom_kills_24h": {"user": _to_int(oom_user), "system": _to_int(oom_sys)},
+        "boot_target": boot_target.strip(),
+        "display_manager": display_manager.strip(),
         "memory": _parse_free(free),
         "disk": _parse_df(df),
         "load": _parse_uptime(uptime),
         "uptime": _raw_uptime(uptime),
         "top_processes": _parse_ps(ps),
+        "local_bin": _parse_local_bin(local_bin),
+        "local_bin_unit_refs": _parse_local_bin_refs(local_bin_refs),
+        "launcher_integrity": _parse_launcher_integrity(launcher_integrity),
     }
+
+
+def _parse_local_bin(text: str) -> dict:
+    """Parse the ~/.local/bin probe dump -> {name: entry}.
+
+    Lines: 'L|name|target' for symlinks, 'F|name|sha256|size|shebang'
+    for regular files (sha256 is '-' when the file exceeded the 64MiB
+    probe cap). shebang keeps everything after the 4th '|' verbatim.
+    """
+    out = {}
+    for line in (text or "").splitlines():
+        if line.startswith("L|"):
+            parts = line.split("|", 2)
+            if len(parts) == 3 and parts[1]:
+                out[parts[1]] = {"type": "link",
+                                 "link_target": parts[2],
+                                 "size": None, "sha256": None,
+                                 "shebang": None}
+        elif line.startswith("F|"):
+            parts = line.split("|", 4)
+            if len(parts) < 5:
+                continue
+            _, name, sha, size, sb = parts
+            try:
+                sz = int(size)
+            except ValueError:
+                sz = None
+            out[name] = {"type": "file",
+                         "sha256": None if sha in ("-", "") else sha,
+                         "size": sz,
+                         "shebang": sb if sb.startswith("#!") else None}
+    return out
+
+
+def _parse_launcher_integrity(text: str) -> dict:
+    """Parse the launcher-integrity probe ->
+    {dangling_links: [{name, target}], desktop_exec: [{file, status,
+    fragile, exec}], python_missing: bool}."""
+    out = {"dangling_links": [], "desktop_exec": [], "python_missing": False}
+    for line in (text or "").splitlines():
+        if line.strip() == "@@NOPY@@":
+            out["python_missing"] = True
+        elif line.startswith("D|"):
+            f = line.split("|", 2)
+            if len(f) == 3 and f[1]:
+                out["dangling_links"].append({"name": f[1], "target": f[2]})
+        elif line.startswith("E|"):
+            f = line.split("|", 4)
+            if len(f) == 5 and f[1]:
+                out["desktop_exec"].append({
+                    "file": f[1], "status": f[2],
+                    "fragile": f[3] == "cascade", "exec": f[4]})
+    return out
+
+
+def _parse_local_bin_refs(text: str) -> dict:
+    """Parse the unit->script probe -> {script_name: [unit_name, ...]}.
+
+    Lines: 'R|script|unit' (one per unit file / script basename pair,
+    already deduped by sort -u on the remote side).
+    """
+    out = {}
+    for line in (text or "").splitlines():
+        if not line.startswith("R|"):
+            continue
+        parts = line.split("|", 2)
+        if len(parts) == 3 and parts[1] and parts[2]:
+            units = out.setdefault(parts[1], [])
+            if parts[2] not in units:
+                units.append(parts[2])
+    return out
 
 
 # One remote pass that enumerates the launchd surface an unprivileged
@@ -533,6 +738,122 @@ def _is_local(host: str) -> bool:
     return bool(hn) and hn.split(".")[0].lower() == host.lower()
 
 
+_CODE_CHECKOUT_SCRIPT = r'''
+TO=""
+command -v timeout >/dev/null 2>&1 && TO="timeout 25"
+probe() {
+  i="$1"; d="$2"; ref="$3"
+  if [ ! -d "$d/.git" ]; then
+    printf 'CO|%s|missing||||||\n' "$i"
+    return
+  fi
+  ( cd "$d" && GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes" $TO git fetch -q --no-tags origin ) >/dev/null 2>&1 || true
+  head=$(git -C "$d" rev-parse --short HEAD 2>/dev/null)
+  om=$(git -C "$d" rev-parse --short "$ref" 2>/dev/null)
+  if [ -z "$om" ]; then
+    printf 'CO|%s|noref||||||\n' "$i"
+    return
+  fi
+  br=$(git -C "$d" branch --show-current 2>/dev/null)
+  behind=$(git -C "$d" rev-list --count "HEAD..$ref" 2>/dev/null)
+  ahead=$(git -C "$d" rev-list --count "$ref..HEAD" 2>/dev/null)
+  gd=$(git -C "$d" rev-parse --absolute-git-dir 2>/dev/null)
+  inp=""
+  if [ -n "$gd" ]; then
+    for n in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD; do
+      [ -e "$gd/$n" ] && inp="${inp}${n} "
+    done
+  fi
+  printf 'CO|%s|ok|%s|%s|%s|%s|%s|%s\n' "$i" "$head" "$om" "$br" "${behind:-0}" "${ahead:-0}" "${inp% }"
+}
+'''
+
+
+def _code_checkout_decls(ssot_path: Path, host: str) -> list[dict]:
+    """code_checkouts declarations for one host, path-filtered."""
+    try:
+        ssot = yaml.safe_load(ssot_path.read_text()) or {}
+    except Exception:
+        return []
+    decls = ((ssot.get("hosts", {}) or {}).get(host, {}) or {}) \
+        .get("code_checkouts") or []
+    out = []
+    for d in decls:
+        p = str((d or {}).get("path") or "").strip()
+        if not p:
+            continue
+        out.append({
+            "path": p,
+            "ref": str(d.get("ref") or "origin/master"),
+            "role": str(d.get("role") or "code"),
+            "behind_max": d.get("behind_max"),
+            "ahead_max": d.get("ahead_max"),
+        })
+    return out
+
+
+def _remote_checkout_path(path: str) -> str:
+    """Expand a leading ~ to $HOME so the REMOTE shell resolves it."""
+    if path == "~":
+        return "$HOME"
+    if path.startswith("~/"):
+        return "$HOME/" + path[2:]
+    return path
+
+
+def _probe_code_checkouts(host: str, observed: dict, ssh: bool | None,
+                          ssot_path: Path) -> None:
+    """Populate observed['code_checkouts'] — one extra ssh/local pass
+    over the host's declared code_checkouts (card
+    checkout-divergence-alarm-wiring, OPS-0084): services execute code
+    straight from these trees, so checkout staleness IS service-code
+    staleness. Best-effort: a failed probe lands as per-entry obs,
+    never crashes the audit."""
+    decls = _code_checkout_decls(ssot_path, host)
+    if not decls or observed.get("unreachable"):
+        return
+    if ssh is None:
+        ssh = not _is_local(host)
+    script = [_CODE_CHECKOUT_SCRIPT]
+    for i, d in enumerate(decls):
+        script.append(
+            f'probe {i} "{_remote_checkout_path(d["path"])}" "{d["ref"]}"')
+    cmd = "\n".join(script)
+    out, _err, rc = (run_ssh(host, cmd, timeout=180) if ssh
+                     else run_local(cmd, timeout=180))
+    obs = [None] * len(decls)
+    for line in (out or "").splitlines():
+        if not line.startswith("CO|"):
+            continue
+        f = line.split("|")
+        f += [""] * (9 - len(f))
+        try:
+            idx = int(f[1])
+        except (ValueError, IndexError):
+            continue
+        if not (0 <= idx < len(decls)):
+            continue
+        d = decls[idx]
+        obs[idx] = {
+            "path": d["path"], "role": d["role"], "ref": d["ref"],
+            "status": f[2] or "unprobed",
+            "exists": f[2] not in ("", "missing"),
+            "head": f[3] or None,
+            "origin_ref": f[4] or None,
+            "branch": f[5] or "",
+            "behind": int(f[6]) if f[6].isdigit() else None,
+            "ahead": int(f[7]) if f[7].isdigit() else None,
+            "in_progress": f[8].strip() or None,
+            "probe_rc": rc,
+        }
+    for i, d in enumerate(decls):
+        if obs[i] is None:
+            obs[i] = {"path": d["path"], "role": d["role"],
+                      "ref": d["ref"], "status": "unprobed",
+                      "exists": False, "probe_rc": rc}
+    observed["code_checkouts"] = obs
+
+
 def audit_host(host: str, ssh: bool | None = None) -> dict:
     if ssh is None:
         ssh = not _is_local(host)
@@ -625,6 +946,26 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
                     mb *= 1024
                 if cfg.get("min_free_ram_mb") and mb < cfg["min_free_ram_mb"]:
                     deltas.append(f"free RAM {avail} below threshold {cfg['min_free_ram_mb']} MiB")
+
+    # Boot target / display-manager contract — declared per host via
+    # expected_boot_target / expected_display_manager (graphical.target +
+    # active DM on seat hosts, multi-user.target + inactive on declared-
+    # headless VPS). Undeclared = unchecked (macOS/HAOS have no systemctl).
+    # Keep delta strings in sync with service-audit-deltas.j2.
+    want_target = host_ssot.get("expected_boot_target")
+    if want_target:
+        got_target = (observed.get("boot_target") or "").strip()
+        if got_target != want_target:
+            deltas.append(
+                f"boot target drift: expected {want_target}, "
+                f"observed {got_target or 'unknown'}")
+    want_dm = host_ssot.get("expected_display_manager")
+    if want_dm:
+        got_dm = (observed.get("display_manager") or "unknown").strip()
+        if got_dm != want_dm:
+            deltas.append(
+                f"display-manager.service expected {want_dm}, "
+                f"observed {got_dm}")
 
     # `present` = unit listed in any state (failed counts — the failed-unit
     # loop reports it separately). `running` = ACTIVE column is "active".
@@ -823,7 +1164,191 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
             f"(user={oom_user_n}, system={oom_sys_n}, tolerance={oom_tolerance})"
         )
 
+    # local-bin drift guard (card local-bin-census-...-68ebd7, phase 3):
+    # a ~/.local/bin script referenced by a declared unit/job but absent
+    # from ansible/files, not repo-synced and not tool-installed is an
+    # unmanaged straggler — the OPS-1788 class this census exists to kill.
+    if HOSTS.get(host, {}).get("os") == "linux" and \
+            observed.get("local_bin"):
+        deltas.extend(_local_bin_drift(
+            host, observed["local_bin"],
+            observed.get("local_bin_unit_refs") or {},
+            expected_names))
+
+    # Launcher integrity (card
+    # audit-dangling-desktop-launcher-paths): dangling ~/.local/bin
+    # symlinks and .desktop Exec targets that don't resolve are SILENT
+    # no-ops on click — no unit fails, no log line, nothing in the
+    # service diff. The Chrome icon sat dead ~3 weeks this way
+    # (2026-12-22 incident) before anyone noticed.
+    li = observed.get("launcher_integrity") or {}
+    for l in li.get("dangling_links", []):
+        deltas.append(
+            f"Dangling ~/.local/bin symlink: {l['name']} -> "
+            f"{l['target']} — running it is a silent no-op; repoint "
+            "the link or remove it")
+    for e in li.get("desktop_exec", []):
+        if e.get("status") == "missing":
+            deltas.append(
+                f"Desktop launcher Exec target missing: {e['file']} "
+                f"Exec={e['exec']} — menu click is a silent no-op")
+        elif e.get("fragile"):
+            deltas.append(
+                f"Desktop Exec points into mutable checkout: "
+                f"{e['file']} Exec={e['exec']} (under "
+                "~/CascadeProjects — retarget to a stable path before "
+                "the checkout moves or is retired)")
+    if li.get("python_missing"):
+        deltas.append("launcher-integrity probe skipped: remote "
+                      "python3 not found — symlink/desktop checks blind")
+
+    # code-checkout freshness (card checkout-divergence-alarm-wiring,
+    # OPS-0084): expected services execute code straight from these
+    # checkouts — a stale/diverged tree means the RUNNING code is not
+    # origin/master (board-api served pre-OPS-2612 code ~2 days while
+    # the served checkout sat 258 behind / 1936 ahead).
+    deltas.extend(_code_checkout_deltas(host_ssot, observed))
+
     return deltas
+
+
+def _code_checkout_deltas(host_ssot: dict, observed: dict) -> list[str]:
+    decls = {(d.get("path") or ""): d
+             for d in (host_ssot.get("code_checkouts") or [])}
+    deltas = []
+    for co in observed.get("code_checkouts") or []:
+        decl = decls.get(co.get("path") or "", {})
+        path = co.get("path") or "?"
+        role = co.get("role") or decl.get("role") or "code"
+        ref = co.get("ref") or "origin/master"
+        label = f"{path} ({role})"
+        status = co.get("status") or "unprobed"
+        if status == "missing":
+            deltas.append(
+                f"Declared code checkout missing: {label} — the tree "
+                "services execute from is gone")
+            continue
+        if status == "unprobed" or co.get("exists") is False:
+            deltas.append(
+                f"Declared code checkout unprobed: {label} "
+                f"(status={status}) — service-code freshness is blind "
+                "here; verify the path and ssh reachability")
+            continue
+        if status == "noref":
+            deltas.append(
+                f"Code checkout has no {ref}: {label} — fetch/upstream "
+                "broken or repo moved")
+            continue
+        if co.get("in_progress"):
+            deltas.append(
+                f"Code checkout mid-operation: {label} "
+                f"({co['in_progress']}) — a pull/rebase is in progress; "
+                "verify it completes")
+            continue
+        behind = co.get("behind")
+        ahead = co.get("ahead")
+        if behind is None or ahead is None:
+            deltas.append(
+                f"Code checkout metrics unreadable: {label} "
+                f"(behind={behind} ahead={ahead})")
+            continue
+        bmax = int(decl.get("behind_max")
+                   if decl.get("behind_max") is not None
+                   else host_ssot.get("code_behind_max", 50))
+        amax = int(decl.get("ahead_max")
+                   if decl.get("ahead_max") is not None
+                   else host_ssot.get("code_ahead_max", 50))
+        branch = co.get("branch") or ""
+        if branch and branch != "master" and ref.endswith("/master"):
+            deltas.append(
+                f"Code checkout on unexpected branch: {label} on "
+                f"'{branch}' (expected master)")
+        if ahead > 0 and behind > 0:
+            deltas.append(
+                f"Code checkout diverged: {label} {behind} behind / "
+                f"{ahead} ahead of {ref} — running code matches neither "
+                "side (OPS-0084 split-brain signature)")
+        elif behind > bmax:
+            deltas.append(
+                f"Code checkout stale: {label} {behind} behind {ref} "
+                f"(max {bmax}) — services execute pre-merge code")
+        elif ahead > amax:
+            deltas.append(
+                f"Code checkout unpushed: {label} {ahead} ahead of "
+                f"{ref} (max {amax}) — local commits not reaching "
+                "origin (push/split-brain signature)")
+    return deltas
+
+
+_LOCAL_BIN_MOD = None
+
+
+def _local_bin_report_mod():
+    """Lazy import of scripts/ops/local-bin-census-report.py (dash-named
+    -> importlib, same pattern as _render_jobs_mod). Owns the
+    managed_by/referenced_by classification so audit and the weekly
+    census agree on what 'unmanaged' means."""
+    global _LOCAL_BIN_MOD
+    if _LOCAL_BIN_MOD is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "local_bin_census_report",
+            REPO_ROOT / "scripts" / "ops" / "local-bin-census-report.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["local_bin_census_report"] = mod
+        spec.loader.exec_module(mod)
+        _LOCAL_BIN_MOD = mod
+    return _LOCAL_BIN_MOD
+
+
+_LOCAL_BIN_CTX = None
+
+
+def _local_bin_ctx():
+    """Shared RepoContext — the repo indexes are built once per audit
+    run, not once per host."""
+    global _LOCAL_BIN_CTX
+    if _LOCAL_BIN_CTX is None:
+        _LOCAL_BIN_CTX = _local_bin_report_mod().RepoContext(REPO_ROOT)
+    return _LOCAL_BIN_CTX
+
+
+def _local_bin_drift(host: str, local_bin: dict, unit_refs: dict,
+                     declared_units: set) -> list[str]:
+    try:
+        lbr = _local_bin_report_mod()
+        ctx = _local_bin_ctx()
+    except Exception as e:
+        return [f"local-bin drift check skipped ({e})"]
+    out = []
+    for name, e in sorted(local_bin.items()):
+        entry = {"name": name, "type": e.get("type") or "file",
+                 "size": e.get("size"), "mtime": None, "mode": None,
+                 "sha256": e.get("sha256"),
+                 "link_target": e.get("link_target"),
+                 "shebang": e.get("shebang")}
+        refs = lbr.referenced_by(ctx, host, name)
+        # Live unit evidence: on-disk unit files naming this script,
+        # intersected with the host's declared expected_services. Covers
+        # declared user units that have no ssot.jobs/services ExecStart
+        # trail (e.g. sidecar-collector.service).
+        live_declared = sorted(
+            u for u in (unit_refs.get(name) or []) if u in declared_units)
+        refs = refs + [f"unit:{u}" for u in live_declared]
+        if not refs:
+            continue
+        try:
+            managed = lbr.classify(ctx, host, dict(entry))["managed_by"]
+        except Exception:
+            managed = "host-local"
+        if managed == "host-local":
+            out.append(
+                f"Unmanaged local-bin script referenced by declared "
+                f"unit: ~/.local/bin/{name} ({', '.join(refs[:3])}) — "
+                "not in ansible/files, not repo-synced, not "
+                "tool-installed; codify into ansible/files/<host>/"
+                "local-bin/ + *-base.yml deploy or document the owner")
+    return out
 
 
 # ---------------------------------------------------------- kanban cards
@@ -1085,6 +1610,7 @@ def run_one(host: str, args) -> int:
         ssh = False
 
     observed = audit_host(host, ssh)
+    _probe_code_checkouts(host, observed, ssh, args.ssot)
     deltas = diff_against_ssot(host, observed, args.ssot)
     observed["deltas"] = deltas
 
@@ -1181,6 +1707,8 @@ def save_to_ssot(host: str, observed: dict, ssot_path: Path):
         "failed_user_services": observed.get("failed_user_services", []),
         "failed_system_services": observed.get("failed_system_services", []),
         "oom_kills_24h": observed.get("oom_kills_24h", {}),
+        "boot_target": observed.get("boot_target"),
+        "display_manager": observed.get("display_manager"),
         "memory": observed.get("memory", {}),
         "swap": observed.get("swap", {}),
         "disk": disk,

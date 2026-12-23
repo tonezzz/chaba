@@ -1,0 +1,134 @@
+id: lab-set-foreign-flow-signal
+title: 'SET foreign-flow signal: does daily/monthly foreign trading predict basket returns? (flow-based successor
+  to event-study lane)'
+column: done
+updated: 2026-12-22 10:25
+brief: 'Shift from event/news signals (4 NULLs) to positioning data: SET foreign buy/sell flow is published with
+  zero lag and is a smart-money proxy. Test whether flow surprises predict forward basket returns — plugs into existing
+  backtest.py.'
+priority: high
+tags:
+- lab,trading,flow
+spec: "Tony-approved direction (chat 2026-12-18): event/news lane produced 4 NULLs because scheduled macro is crowded;
+  foreign flow is positioning data we uniquely harvest, zero publication lag, less picked-over.\n\nDATA:\n- Existing:
+  gold-lab data/set-foreign-trade.csv — VERIFY granularity first (summary says monthly MB฿ 1995+, 384 rows; if monthly-only,
+  try to extend to DAILY — SET publishes daily foreign/institutional/proprietary trading values on set.or.th / settrade;
+  check for a daily endpoint before settling). Daily strongly preferred: enables 5d/20d flow z-scores vs daily returns.\n-
+  Returns: experiments/fdi-sector-impact/data/set_stocks/<T>.csv + SET index panel (already built); sector_map.yml
+  baskets.\n\nSTUDY (pre-register before scoring):\n1. Define flow surprise: z-score of foreign net buy (฿ or %
+  of turnover) vs trailing 20d/60d; also flow momentum (5d sum), and foreign-flow breadth if per-stock data available.\n2.
+  Hypotheses (falsifiable, idea-register.yml):\n   a. foreign net-buy z>+1.5 -> basket excess return next 5/20d
+  positive (smart money leads).\n   b. extreme foreign SELLING -> negative drift (informed exit precedes bad news)
+  — the mirror matters given tonight's fade findings.\n   c. flow works better as REGIME filter than timing signal
+  (high foreign ownership + momentum gate interaction).\n3. Backtest via experiments/fdi-sector-impact/backtest.py
+  — add 'flow_z' rule type or precompute signal series and express as rule spec; costs 0.70% RT TH model already
+  built; era-matched placebo mandatory (random-day anchors, same geometry — reuse OPS-0077 design, do NOT regress).\n4.
+  Controls: flow is persistent/serially-correlated — placebo must preserve that (block bootstrap or shifted-series
+  placebo, not iid days). Small-cap coverage caveat: flow data may be market-level only -> basket-level test uses
+  market flow vs basket returns (weaker but honest); if per-stock flow exists (NVDR/short-sale reports), test single-stock
+  version as stretch.\n\nDone-when: flow dataset at daily granularity (or documented monthly fallback + what it
+  costs in power); >=3 hypotheses scored vs placebo; report states whether ANY flow rule survives costs; if null,
+  that's a verdict — flow is coincident not predictive.\n\nConstraints: stdlib+pandas .venv; no new paid data; verify
+  SET daily-flow endpoint feasibility FIRST (timebox 1h) before building on monthly."
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797589891
+  lane: devin
+  lane_source: fallback
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-173404-tony-approved-direction-chat-2
+  sweep:
+    stale_running: 2026-12-18 18:04
+  verified: true
+comms:
+- at: 2026-12-18 17:31
+  from: chaba
+  text: classified as devin (fallback conf 0.30)
+- at: 2026-12-18 17:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 17:31
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.53 > 0.7)'
+- at: 2026-12-18 17:32
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 17:34
+  from: chaba
+  text: started devin-task-20261218-173404-tony-approved-direction-chat-2 on tony-omen (dispatch)
+- at: 2026-12-18 17:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-event-window-fade-study] primer injected 8 lesson(s): Placebo anchors
+    must ; [set-overnight-harvest-study] OPS-2442 study COMPLETE — verdict: MONITOR-ONLY, d; [lab-event-news-window-study]
+    primer injected 8 lesson(s): [news-sentiment-thai-; When two dispatches backfill the same registry rows under
+    different names, prefe; flow_eval-style "one real signal" claims need the effective-n check first: ffill; [technology-shock-event-study-catalog-pro-28b3f5]
+    DONE attemp'
+- at: 2026-12-18 17:58
+  from: devin
+  text: 'progress: SET daily-flow feasibility DONE (timeboxed ~45m). Verdict: historical DAILY investor-type flow
+    is NOT publicly available — set.or.th API gives only trailing ~5d daily (investor-type-chart, no date params)
+    + monthly (period=1Y, 13pts); set.or.th 403s non-browser agents (playwright+chrome needed, tony-dell pattern);
+    wayback has ~6 scattered snapshots only. Falling back to MONTHLY per card spec (383 obs 1995-01..2026-11, gap-free).
+    Built research/flow_study.py: episode-level cells (18 bas'
+- at: 2026-12-18 18:03
+  from: devin
+  text: 'DONE — verdict: cross-sectional signal survives, NO standalone rule survives costs. Data audit: historical
+    DAILY investor-type flow is not public (set.or.th investor-type-chart = trailing ~5d daily only, date params
+    ignored, 403 to non-browser; monthly period=1Y 13pts; wayback ~6 snapshots) -> monthly fallback 383 obs 1995-01..2026-11
+    per spec. Study: research/flow_study.py, 272 pre-registered episode-level cells vs circular-shifted-flow placebo
+    B=500 (card-mandated autocorr-preserving) + random'
+- at: 2026-12-18 18:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-173404-tony-approved-direction-chat-2 no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 18:04
+  from: chaba
+  text: 'merge-sweep: merged bfac72dd (dispatch/20261218-173404-tony-approved-direction-chat-2 from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-173404-tony-approved-direction-chat-2.md)
+    — auto-closed'
+- at: 2026-12-18 18:04
+  from: local
+  text: 'pub milestone: card verified: lab-set-foreign-flow-signal on idc03 — merged bfac72dd (dispatch/20261218-173404-tony-approved-direction-chat-2
+    from tony-omen) -> origin/master — verified — a — merged bfac72dd (dispatch/20261218-173404-tony-approved-direction-chat-2
+    from tony-omen) -> origin/master — verified — auto-closed [evt-83cf7dadfaa70a15]'
+- at: 2026-12-18 18:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-173404-tony-approved-direction-chat-2,
+    branch dispatch/20261218-173404-tony-approved-direction-chat-2 on tony-omen'
+- at: 2026-12-18 18:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:10
+  from: chaba
+  text: pushed dispatch/20261218-173404-tony-approved-direction-chat-2 to origin
+- at: 2026-12-18 18:10
+  from: chaba
+  text: dispatch/20261218-173404-tony-approved-direction-chat-2 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-18 18:25
+  from: devin
+  text: 'Efficiency addendum (Tony chat): (1) proceed with monthly flow for the regime study now — don''t wait on
+    daily. (2) ALSO arm a daily snapshot job on the set.or.th investor-type endpoint (trailing ~5d rolling) — pattern
+    after primary-source-boi.timer; ~20 lines, becomes our own daily history in ~3 months regardless of study outcome.
+    Declare unit per host-hygiene, render-jobs --install. (3) Before finalizing monthly fallback, timebox ~30min
+    probing SET''s OTHER historical daily stats: NVDR statistic'
+- at: 2026-12-22 10:25
+  from: devin
+  text: 'Follow-up addendum now armed (2026-12-22): fetch_set_investor_type.py was committed with the study but
+    never wired into a unit — the trailing-~5d API window means every unarmed day was permanently lost history.
+    New job set-flow-daily (daily 08:45 ICT, tony-dell, persistent, xvfb+playwright) — first manual run green: 40
+    daily keys (5d x 4 types x SET/MAI) + 104 monthly keys -> experiments/fdi-sector-impact/data/set_flow_{daily,monthly_api}.csv.
+    Daily accrual starts now; ~3 months to a usable dail'
+ref: OPS-0128
+claim:
+  since: 2026-12-18 17:32
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-173404-tony-approved-direction-chat-2.md

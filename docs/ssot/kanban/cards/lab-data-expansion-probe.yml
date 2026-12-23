@@ -1,0 +1,166 @@
+id: lab-data-expansion-probe
+title: 'Data expansion probe: MAI index, market breadth, turnover, BOT macro, DXY/real-yield, WGC CB gold — recon
+  then collect what exists'
+column: done
+spec_verified: '2026-12-19'
+updated: 2026-12-19 16:22
+brief: Extend the DB with high-value missing series. Timeboxed endpoint recon per source (OPS-0138 pattern), collectors
+  for what exists, negative results documented.
+priority: medium
+tags:
+- lab,data,probe
+spec: 'Tony-approved (chat 2026-12-19). Same shape as lab-set-margin-credit-probe (OPS-0138) which worked well:
+  ~1h recon per source cluster, then build collectors only for confirmed-available data.
+
+
+  TARGETS (priority order):
+
+  1. MAI INDEX daily history — small-cap index, completes SET/SET100/MAI triangle; critical for microcap anomaly
+  work (lowvol finding lives there). Try: siamchart same path as SET100 harvest, set.or.th index APIs, stooq/yahoo
+  equivalents.
+
+  2. MARKET BREADTH — % advancers/decliners, up/down volume or value ratio, new-highs/new-lows if available. set.or.th
+  market-statistics pages + APIs (investor-type-chart pattern worked for flow; look for market-breadth/market-summary
+  endpoints).
+
+  3. SET TURNOVER/VALUE daily — total market trading value series (may already exist inside set.csv volume col —
+  CHECK FIRST, don''t duplicate).
+
+  4. BOT MACRO — policy rate (MTR) history, CPI, GDP: BOT apigw.bot.or.th endpoints; check ssot for existing bot
+  collectors first.
+
+  5. DXY + US10Y REAL YIELD (DFII10) — gold''s drivers; Yahoo DX-Y.NYB + FRED DFII10 (free API key may already exist
+  in secrets — check ~/.config/secrets/ and existing gold-lab collectors before requesting).
+
+  6. WGC CENTRAL-BANK GOLD — quarterly CB net purchases/reserves; gold.org public tables or secondary sources.
+
+  7. BONUS if cheap: SET short-sale history depth re-check (was ~6mo), NVDR per-stock if any historical endpoint
+  surfaced.
+
+
+  METHOD:
+
+  - Phase 1 recon (~1-1.5h total, parallel-ish): probe each source, record {endpoint, granularity, history depth,
+  auth needed, automation feasibility} in a matrix — INCLUDING negatives.
+
+  - Phase 2 build: for each CONFIRMED source, write fetch_<name>.py following existing collector conventions (fetch_set_archive.py
+  / fetch_set_investor_type.py patterns), land CSVs in the right experiments/*/data/ dir, declare jobs in ssot.jobs.yml
+  if recurring.
+
+  - Phase 3 register: add new datasets to docs/ssot/generated/data-assets.yml seed list (or note for OPS-2658 db-catalog
+  card).
+
+
+  Done-when: availability matrix filled for all 7 targets; >=3 new datasets actually collected with verified coverage;
+  collectors declared where recurring; report docs/reports/data-expansion-probe-<date>.md listing what exists vs
+  what''s paywalled/browser-gated/absent.
+
+
+  Constraints: no paid data without flagging; stdlib+pandas .venv; set.or.th needs playwright pattern (see fetch_set_investor_type.py
+  on tony-dell); check existing collectors/SSOT before building duplicates; timebox recon strictly — partial completion
+  with honest matrix beats exhaustive failure.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797663157
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-153732-tony-approved-chat-2026-12-19-
+  sweep:
+    stale_running: 2026-12-19 16:19
+  verified: true
+comms:
+- at: 2026-12-19 13:52
+  from: chaba
+  text: classified as devin (fallback conf 0.31)
+- at: 2026-12-19 13:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 13:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 13:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+- at: 2026-12-19 13:53
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 13:53
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.66 > 0.7)'
+- at: 2026-12-19 13:53
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:53
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 14:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:40
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:36
+  from: con01
+  text: claimed
+- at: 2026-12-19 15:37
+  from: chaba
+  text: started devin-task-20261219-153732-tony-approved-chat-2026-12-19- on con01 (dispatch)
+- at: 2026-12-19 15:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Lab CSVs (set.csv, mai.csv, xau_usd.csv, usd_thb.csv) are gitignored and absent ; SET index csv lives outside
+    the worktree at experiments/gold-thb-usd-causality/d; Yahoo Finance `^SET.BK` index chart endpoint returns ~1
+    row — useless for histor; set.or.th public API serves investor-type flow only as trailing ~5d daily + mont;
+    jobs-units-converge.yml (landed same day) auto-installs commi'
+- at: 2026-12-19 15:37
+  from: devin
+  text: dispatch started on con01; surveying existing collectors/SSOT before probing 7 targets
+- at: 2026-12-19 16:08
+  from: devin
+  text: 'DONE — recon matrix + 4 collectors built+verified, job declared. Findings: (1) MAI daily ALREADY existed
+    (mai.csv 5914 rows via siamchart); (2) breadth: NO historical public source — built set_breadth_daily.csv derived
+    from 291 set_pit_stocks panels (10.5k days) + official gainer/loser counts accruing forward via live API; (3)
+    turnover VALUE monthly/yearly built (set_market_stats_monthly.csv 1356 rows) + daily value forward-accrual;
+    (4) BOT: bot_interest_rates_monthly.csv 46k rows 2005-2025 (BTW'
+- at: 2026-12-19 16:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-153732-tony-approved-chat-2026-12-19- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 16:19
+  from: chaba
+  text: 'merge-sweep: merged 9172b0a0 (dispatch/20261219-153732-tony-approved-chat-2026-12-19- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-153732-tony-approved-chat-2026-12-19-.md)
+    — auto-closed'
+- at: 2026-12-19 16:20
+  from: local
+  text: 'pub milestone: card verified: lab-data-expansion-probe on idc03 — merged 9172b0a0 (dispatch/20261219-153732-tony-approved-chat-2026-12-19-
+    from con01) -> origin/master — verified — auto- — merged 9172b0a0 (dispatch/20261219-153732-tony-approved-chat-2026-12-19-
+    from con01) -> origin/master — verified — auto-closed [evt-7b048149fe0c5924]'
+- at: 2026-12-19 16:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-153732-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261219-153732-tony-approved-chat-2026-12-19- on con01'
+- at: 2026-12-19 16:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+ref: OPS-2670
+claim:
+  since: 2026-12-19 15:36
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 16:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-153732-tony-approved-chat-2026-12-19-.md

@@ -1,0 +1,37 @@
+id: sector-mom12-ls-record-monthly-borrow-qu-1ceff3
+title: 'sector-mom12-ls: record monthly borrow quote in LS ledger + SBL fee-drift watch'
+column: backlog
+updated: 2026-12-18 19:39
+tags:
+- trading
+- sector-mom12-ls
+- borrow
+- monitoring
+spec: 'Follow-up from god-survivor-stress-2026-12-18 (A2): LS net Sharpe crosses LO parity (0.55) at ~3.0%/yr borrow;
+  base assumption is 3.5%/yr. Jan-2027 SBL tightening is the live watch item.
+
+
+  Scope:
+
+  1. In live/set_sector_ls_paper.py (or the set-sector-paper monthly job path), record the borrow-rate assumption
+  used per ledger row (field e.g. borrow_rate_assumed) so the forward ledger is self-describing when rates drift.
+
+  2. Add a lightweight watch: monthly, compare the current Bualuang SBL borrow quote (or the fee schedule source
+  already used) against the 3.0% parity threshold; if sustained quotes move toward/above it, post a card comms/inbox
+  note on sector-mom12-ls-paper-ledger flagging the LS-vs-LO sign flip risk.
+
+
+  Constraints: do NOT change strategy rules or the frozen rules_hash semantics — this is metadata + alerting only.
+  If recording a new field changes rules_hash, record it outside the hashed block or document why it doesn''t.
+
+
+  Done when: next monthly ledger rows carry the borrow assumption (or a documented reason they can''t), and the
+  drift-watch is declared (ssot.jobs.yml entry or folded into an existing monthly job) — verify by surface, not
+  just merged code.'
+note: 'Spawned from OPS-0112 stress report follow-up #3. Small ops task — candidate for direct session work rather
+  than dispatch.'
+ref: AUD-0136
+comms:
+- at: 2026-12-18 19:39
+  from: devin
+  text: card captured via board-api

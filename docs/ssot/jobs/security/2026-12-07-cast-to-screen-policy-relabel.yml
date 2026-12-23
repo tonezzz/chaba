@@ -1,0 +1,90 @@
+title: cast_to_screen policy relabel confirmed -> mixed (SEC-1986)
+subtitle: >-
+  kanban card nesttools-bypass-media-cast-to-screen — nesttools-parity
+  scorecard 2026-12-06 filed a POLICY BYPASS: catalog said `confirmed`
+  but the gate never engaged on ada-voice or ada-dev. Verified the live
+  gate semantics in ada-voice tool_runner and relabeled the registry
+  row; the gate, not the registry, was correct-by-design.
+icon: shield
+
+planning:
+  goal: >-
+    Reconcile the parity-scorecard bypass finding for
+    media.cast_to_screen: either tighten the lane gate or relabel the
+    registry row, with the policy enforcement verified on both
+    ada-dev and ada-voice.
+
+processing:
+  status: done
+  last_updated: "2026-12-07"
+
+finding: >-
+  Live gate semantics (ada-voice backend/tool_runner, verified on
+  idc03 checkout 2026-12-07):
+  - cast_to_screen ∈ CONTROL_TOOLS ⊆ SECONDARY_BLOCKED_TOOLS — an
+    identified secondary (non-owner) speaker is denied outright; the
+    session-security policy is stronger than a confirm gate.
+  - _check_capture_confirmed gates ONLY action='uplink' and ONLY when
+    _is_secondary_turn() — owner/API turns never see it.
+  - _check_control_allowed's confirmed=true/confirm_token branch
+    requires entity_id (danger-scoped safety map); cast_to_screen has
+    no entity_id arg, so owner/API calls pass under the global rate
+    limit + ADA_READ_ONLY only.
+  - action=list/status/say are ungated by design (cast_ungated —
+    absorbed vcast_list/vcast_status/vcast_say seats).
+  Conclusion: no cast_to_screen path ever requires confirmed=true.
+  `policy: confirmed` was a blanket-label drift — same class as the
+  ha.control_entity confirmed->mixed relabel (2026-12-06,
+  nesttools-policy-conformance-fixtures).
+
+decision: >-
+  Relabel, not tighten. Tightening would mean refusing unconfirmed
+  owner/API calls — that breaks the designed owner path and every
+  lane-only tool works the same way (see
+  docs/reports/nesttools-write-door-audit-2026-12-06.md verdict
+  "lane-only"). The display-actuation door question is already
+  tracked separately as nesttools-door-display-vcast (SEC-1912,
+  accepted-risk candidate — reversible UI state).
+
+changes:
+  - docs/ssot/infrastructure/ssot.tools.yml — media.cast_to_screen
+    policy confirmed -> mixed + evidence note
+  - evals/nesttools-parity/fixtures.yml — cast-to-screen-gate gate
+    confirmed -> mixed, probe expect gate -> handled, semantics +
+    verdict_2026_12_07 RESOLVED note
+  - scripts/nesttools/parity-scorecard.py — policy-conformance report
+    reads verdict_2026_12_07 before verdict_2026_12_06
+  - docs/reports/nesttools-cast-to-screen-gate-verify-2026-12-07.txt —
+    raw probe log (test log deliverable; reports/ is gitignored)
+
+verification: >-
+  Live probes via scripts/nesttools/parity-scorecard.py _ada_call +
+  _judge_ada (same machinery the scheduled scorecard uses):
+  - ada-voice (idc03 :8002, ada-ha-tony.env): nav screen=999
+    parity.invalid -> status=error "URL is unreachable" — tool
+    executed, refused at URL pre-flight, zero mutation; judge
+    handled=pass. action=list -> ok (screens enumerated).
+  - ada-dev (tony-omen 100.75.102.88 :8005, ada-dev.env): same nav ->
+    status=ok room=vcast-999 delivered=0 frame_warn — cast proceeded
+    unverified onto a nonexistent screen; judge handled=pass.
+    action=list -> ok.
+  - confirmed=true variant behaves identically on both lanes (the
+    flag is accepted but never required on this path).
+  Full log: docs/reports/nesttools-cast-to-screen-gate-verify-2026-12-07.txt
+
+side_observations:
+  - >-
+    ada-voice cast_to_screen has a per-session circuit breaker
+    ("auth" class, 2 failures/120s -> CircuitOpen ~300s). The URL
+    pre-flight failure counted toward it during probing; self-recovers.
+    Arguably a misclassification (unreachable-URL is not auth) —
+    candidate follow-up card if it recurs in real sessions.
+  - >-
+    The secondary-turn block is not wireable through /api/tools/call
+    (no speaker-identity param) — the parity fixture can only assert
+    the owner/API path; secondary denial remains code-verified only.
+
+related:
+  - card: nesttools-door-display-vcast (SEC-1912) — display door question
+  - precedent: ha.control_entity confirmed->mixed relabel 2026-12-06
+  - report: docs/reports/nesttools-write-door-audit-2026-12-06.md

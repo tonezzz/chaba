@@ -1,0 +1,163 @@
+title: idc02 disk 90-97% — mddb-backups-idc03 archive has no retention; gdrive
+  DR tier armed but was missing repo init (fixed live)
+subtitle: >
+  Card idc02-disk-92-after-absorbing-idc03-mddb-1a726c. Verified live over
+  ssh from con01 dispatch worktree, 2026-12-12 ~20:00-20:30 +07. idc02 /
+  oscillated 97%->90% (31G free) during the probe; ~/mddb-backups-idc03 is
+  56G/21 files and grows ~20-40G/week while idc03's mddb DBs are fat.
+  Decision requested on-card; safe reclaim partially applied.
+date: 2026-12-12
+card: idc02-disk-92-after-absorbing-idc03-mddb-1a726c
+ref: MEM-2190
+host: idc02 (probed), idc03 (probed), con01 (probed, local), tony-dell (timer check)
+status: findings-verified-decision-requested
+
+live_state_verified: |
+  idc02 / = 290G total; 279G used/11G free (97%) at first probe ~19:58,
+  272G/19G (94%) ~20:05, 260G/31G (90%) ~20:25 — something external
+  freed ~12G mid-probe (dispatch-wt count still 67, /tmp still 14G;
+  source unidentified, likely a job/container cleanup). Home ~240G:
+  mddb-backups-idc03 56G, CascadeProjects 47G (67 dispatch-wt-* ~490M
+  each ~33G + open-jev 9.3G + chaba 2.2G), .local 39G (containers
+  storage 15G, share/mddb-backups 6.3G stale since Nov-24,
+  opencode 3.6G, devin 2.9G), .config 25G (containers/mddb-embed 18G +
+  mddb 5.2G = LIVE quadlet data dirs, not reclaimable), web-srv 17G
+  (yt-corpus 8.9G + yt-cache 3.8G), mddb-backups 14G (own tier,
+  keep-3-days bounded), dell-moved 6.7G, .cache 6.6G. /tmp 14G:
+  opencode 7.7G ACTIVE (written today — leave), takeout-x 2.1G (Dec-4),
+  jev-retrain-* ~1.4G (Nov-29..Dec-6), ckpt.tgz 480M, misc. /var 5.2G,
+  journal 1.0G (system journal — no passwordless sudo on idc02, user
+  vacuum freed 0B), podman rootless: 16 images / 19 containers, only
+  localhost/notebooklm-rest:latest (376M) unused; playwright 2.04G is
+  IN USE by running vcast-real-6/7; "7.2G reclaimable" in system df is
+  mostly shared-layer accounting, real safe image reclaim ~0.4G.
+  idc03 / = 55% (133G free) after the sweep fixes; ~/mddb-backups 13G
+  (newest-1/instance per tightened KEEP_LOCAL=1). No rsync/offload
+  process running on idc03.
+
+growth_policy_findings: |
+  1. ~/mddb-backups-idc03 has NO remote-side retention for nightly
+     .db.gz. mddb-backup-offload.sh (idc03, Sun 10:03 weekly) rsyncs
+     every file beyond KEEP_LOCAL=1 per instance to idc02, verifies
+     size, then prunes ONLY the idc03-local copy. The remote dir is
+     append-forever. *-pre-* upgrade snapshots ARE governed —
+     mddb-pre-upgrade-prune scans idc02:[~/mddb-backups,
+     ~/mddb-backups-idc03] under the 7d-soak + rollout-cards-closed
+     rule (ssot.mddb-retention.yml); the three 2.19.14 pre-* files
+     (~4.3G) fall under that, not under any nightly policy.
+  2. Deadlock path: MIN_FREE_GB=20 makes the offload SKIP+alert when
+     remote free < eligible_bytes+20G. At ~20-40G/week inflow while
+     idc03 DBs regrow, idc02 will cross that threshold within weeks;
+     skipped offload => idc03 ~/mddb-backups re-accumulates beyond
+     KEEP_LOCAL=1 => idc03 disk pressure returns (currently 55%,
+     133G free — comfortable but not infinite; mddb-ops DB still
+     ~5-10GiB/day regrowth per the 17:30 capacity sweep).
+  3. Offsite-equivalent EXISTS but was incomplete at probe time —
+     see gdrive_tier section. Once leg C completes, gdrive:
+     chaba-mddb-backups mirrors this dir; rclone sync --checksum
+     PROPAGATES DELETIONS (sync, not copy) — whatever retention we
+     pick on idc02 is mirrored to gdrive identically; there is no
+     "deep history only on gdrive" unless the leg changes to copy +
+     gdrive-side lifecycle.
+  4. idc02's OWN mddb tier is healthy: ~/mddb-backups keep-3-days
+     (find -mtime +2, runs end of mddb-backup.sh) ~14G steady state;
+     mddb-embed gz ~3.4G/day is the whale but bounded. gdrive-backup
+     leg ships ~/.local/share/mddb-backups/mddb*.db KEEP=2
+     DELETE_LOCAL — that dir has held only two Nov files since
+     Nov-24 (producer appears stopped; 6.3G sitting, minor).
+
+gdrive_tier_section: |
+  Card gdrive-dr-backup-tier (done 18:28 today) flipped
+  RESTIC_REPOSITORY on idc02/idc03/con01 to
+  rclone:gdrive:chaba-restic/<host> via ansible apply ~19:35 — but
+  NOTHING initialized the repos: no `restic init` in
+  fleet-restic-backup.sh, the fleet-restic role, or the mirror script
+  (repo_leg inits only DST repos; remote primaries are g2s SOURCES).
+  `restic snapshots` on all three hosts returned "unable to open
+  config file" — every fleet backup tomorrow ~04:30-04:50 would have
+  FATAL'd after 4 retries, and tonight's 06:45 g2s legs would fail on
+  empty sources.
+
+  FIXED LIVE (this session, completing the approved apply):
+  `restic -r "$RESTIC_REPOSITORY" init` run on idc02 (repo
+  b60fdc1bd9), idc03 (f011afb31f), con01/local (51977d04aa) — all
+  version-2 repos under gdrive:chaba-restic/<host>/. Then started
+  fleet-restic-backup.service manually on all three: each completed
+  in ~20s, snapshot 4352482b on idc02 at 20:10 (356 files/87MiB —
+  small because --exclude "containers/*/data" keeps live DB data out
+  of the rebuild set; that data is covered by the mddb tiers).
+  First snapshots now exist before tonight's 06:45 mirror, so g2s
+  legs should succeed. Follow-up owed on gdrive-dr-backup-tier:
+  repo init should be codified (role task or documented manual step)
+  — today it was tribal knowledge gap, caught only by probing.
+
+  For THIS card's question — "does idc02 have a restic-offsite-
+  equivalent": YES for the rebuild set (fleet restic -> gdrive,
+  verified live tonight) and ARMED for the mddb archive (leg C
+  rclone-sync idc02:~/mddb-backups-idc03 -> gdrive:
+  chaba-mddb-backups/, first scheduled run Sun 2026-12-13 06:45
+  tony-dell; staging dir empty, gdrive:chaba-mddb-backups/ did not
+  exist at probe time — VERIFY BY SURFACE tomorrow before any
+  aggressive prune).
+
+reclaim_assessment: |
+  Applied: none destructive. journalctl --vacuum-size=200M attempted
+  on idc02 — system journals are root-owned, no passwordless sudo;
+  potential ~800M only. podman image prune NOT run (only 376M safely
+  reclaimable; playwright 2G is live). /tmp stale scratch (~4G:
+  takeout-x, jev-retrain x3, ckpt.tgz, diffusion-outputs.tgz — all
+  >5d old) LEFT in place pending Tony ok — job artifacts, not mine
+  to judge. dispatch-wt-* ~33G: dispatch-wt-clean.timer retains 7d,
+  next run Sun 04:33 — at ~10+ new worktrees/day the weekly cadence
+  may lag; candidate for shorter retention, not manual deletion.
+
+retention_options_for_archive: |
+  The decision Tony must make — policy for nightly *.db.gz in
+  idc02:~/mddb-backups-idc03 (pre-* files already governed):
+
+  A) BOUNDED WINDOW (recommended): keep newest-7-per-instance
+     (~1 week) OR max-age 14d, plus whole-dir cap ~40G — mirrors
+     idc03's tightened KEEP_COPIES=2/CAP_GB=40 spirit one tier down.
+     Steady state ~20-35G, frees ~20-30G immediately. Implement as a
+     remote-prune step inside mddb-backup-offload.sh (after verified
+     rsync — same verify-then-delete pattern, single writer) or a
+     weekly idc02-side prune job; glob must stay '*-2*.db.gz'-class
+     so *-pre-* files remain under mddb-pre-upgrade-prune.
+     Land it AFTER gdrive:chaba-mddb-backups first sync verifies
+     (Sun 06:45) so the offsite copy exists before local depth cuts.
+  B) AGGRESSIVE: newest-2-3 per instance (~10-15G), deeper history
+     only on gdrive — BLOCKED: rclone sync propagates deletions, so
+     pruning idc02 deletes gdrive copies too; needs leg change to
+     rclone copy + gdrive-side lifecycle first. Not recommended now.
+  C) STATUS QUO: unbounded — repeats idc03's wall within weeks.
+     Rejected.
+
+  Secondary reclaim candidates if more headroom needed (all need
+  Tony ok or their own jobs): /tmp stale ~4G; dispatch-wt retention
+  7d->3d; web-srv yt-corpus+yt-cache 12.7G -> gdrive offload;
+  ~/.local/share/mddb-backups 6.3G stale Nov files.
+
+verification: |
+  - ssh idc02 df -h /: 90% / 31G free at 20:25 (was 97%/11G at 19:58)
+  - ls ~/mddb-backups-idc03: 21 files 56G, newest mddb-cms-20261211,
+    mddb-ops-20261209, leader series to 20261209 (offload KEEP_LOCAL=1
+    working — idc03 local holds newest-1)
+  - restic snapshots on idc02 gdrive repo: 1 snapshot 4352482b
+    2026-12-12 20:10 tag fleet-critical (post-init first backup)
+  - idc03 df: 55%; con01/idc03 repos init'd + first backups done
+  - tony-dell: restic-gdrive-mirror.timer armed, LAST=- (first run
+    Sun 06:46); gdrive:chaba-mddb-backups/ absent until then
+  - journalctl --user -u mddb-backup-offload on idc03: no entries in
+    3d — next scheduled run Sun 10:03 will exercise the new path
+
+follow_ups: |
+  - Board request raised on this card for option A/B/C (recommend A).
+  - gdrive-dr-backup-tier needs a comment: repo-init gap fixed live;
+    codify `restic init` for rclone: primaries (role task or runbook
+    step) so the next repo move doesn't repeat this.
+  - Verify-by-surface tomorrow: gdrive:chaba-mddb-backups/ populated
+    + g2s pull-mirror repos on tony-dell + backup-verify rclone:
+    primaries <26h — before approving archive prune.
+  - If option A approved: implement remote-prune in
+    scripts/mddb/mddb-backup-offload.sh (or sibling idc02 job),
+    dry-run first, then --apply.

@@ -1,0 +1,39 @@
+id: ops-idc02-litellm-config-divergence
+title: idc02 litellm gateway reads untracked live config diverged from repo
+column: done
+updated: 2026-12-20 06:00
+priority: medium
+tags:
+- infra
+- idc02
+- config-drift
+spec: 'The litellm.service quadlet on idc02 mounts ~/.config/litellm/config.yaml, NOT stacks/idc02/litellm/config.yaml
+  from the repo. The live file has accumulated uncommitted drift (consult-lane OpenRouter repoints, _05-only flash-free
+  group, or-claude-haiku-5.5 leg, GEMINI_FREE_KEYS_06 leg) while repo commits (dbc934961dc, 6ba24e8cb13) recorded
+  intent only. Consequence: repo commits are not deployable records; every model/key change is a manual live edit
+  + systemctl --user restart litellm + probe, and repo-vs-live diffs are invisible until something breaks. Fix:
+  pick one source of truth — either ansible-deploy ~/.config/litellm/config.yaml from the repo file (stacks/idc02/litellm/),
+  or commit the live file back and add a periodic diff-check job alerting on divergence. Host-hygiene rules (docs/kb/host-hygiene-rules.md)
+  require repo+restart changes to be declared; current state violates the spirit. Done when a config change can
+  be made once and verified deployed, with drift detectable.'
+ref: SYS-1746
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:10
+  from: devin
+  text: 'RESOLVED 2026-12-19 in 7696ea3b0d4: root cause was post-migration drift — gateway moved idc03->idc02 2026-12-06
+    but hotfixes kept landing on live ~/.config/litellm/config.yaml. Reconciled repo file to live truth: committed
+    or-claude-haiku-5.5 deployment, consult-flash/pro OR repoint (paid Gemini cap; revert note in file), _05/_06
+    free-key legs (flash-free {_05,_06} live truth; _05+_06 added to lite-free+pro-free for uniform pooling). Header
+    now documents idc02 + deploy path. Deployed via existin'
+- at: 2026-12-19 15:08
+  from: devin
+  text: closed by devin
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3b1371d) [2026-12-19T07:11]
+    — maps to SYS-1746'
+action:
+  status: done

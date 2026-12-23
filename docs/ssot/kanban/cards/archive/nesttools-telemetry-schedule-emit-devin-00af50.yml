@@ -1,0 +1,126 @@
+id: nesttools-telemetry-schedule-emit-devin-00af50
+title: 'NestTools telemetry: schedule emit-devin per host + ada-lane emitters'
+column: done
+updated: 2026-12-16 04:28
+priority: medium
+tags:
+- nesttools
+- telemetry
+spec: 'Follow-up to nesttools-telemetry-standard (standard: docs/kb/nesttools-tool-call-telemetry-standard.md, emitter
+  scripts/nesttools/tool-events.py). v1 live only on con01 (8614 events). Remaining: (1) schedule emit-devin on
+  every devin host — systemd timer or cron, idempotent on event_id; (2) ada-voice/ada-dev emitter — call-logs pairs
+  already carry name+ok, add ts/latency_ms at write time in ada-voice; (3) ada-ocb emitter from calls.jsonl; (4)
+  agy/opencode need instrumentation first. Feeds OPS-1925 dead-tools.'
+ref: DEV-2061
+comms:
+- at: 2026-12-07 16:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 20:58
+  from: chaba
+  text: classified as codemod (kw:schedule conf 1.00)
+- at: 2026-12-08 20:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.83 > 0.7)'
+- at: 2026-12-08 20:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.83 > 1.5)'
+- at: 2026-12-08 20:58
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 21:10
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 21:13
+  from: con01
+  text: claimed
+- at: 2026-12-08 21:14
+  from: chaba
+  text: started devin-task-20261208-211406-follow-up-to-nesttools-telemet on con01 (dispatch)
+- at: 2026-12-08 21:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/nesttools-tool-call-telemetry-standard.md: NestTools tool-call
+    t; [memory-recall-benchmark] First steps done 2026-12-06 (commit 4d311aa5e6a, pushe; [nesttools-telemetry-standard]
+    merge-sweep: no session/worktree found for devin-; [nesttools-telemetry-standard] primer injected 8 lesson(s):
+    `~/var/chaba/reports; `ansible.builtin.cron state=absent` matches ONLY `# Ansible: <name>` headers — h; idc02''s
+    kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:35
+  from: devin
+  text: 'DONE (dispatch wt 20261208-211406, commit on dispatch branch). (1) ssot.jobs.yml: tool-events-emit-devin
+    x7 devin hosts + tool-events-emit-ada x2 (idc03 ada-voice, tony-omen ada-dev) + tool-events-emit-ada-ocb x5
+    bridge hosts, all every:1h condition_path-gated emit_run — manifests regenerated, installs via jobs-units-converge
+    daily auto-apply post-merge. (2)+(3) tool-events.py gained emit-ada (call/result pairing -> REAL latency_ms;
+    card premise was stale — call-logs already carry ts+session_id,'
+- at: 2026-12-08 21:42
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261208-211406-follow-up-to-nesttools-telemet.service:
+    Failed to ope'
+- at: 2026-12-08 21:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 21:42
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 21:42
+  from: chaba
+  text: pushed dispatch/20261208-211406-follow-up-to-nesttools-telemet to origin
+- at: 2026-12-08 21:42
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-08 21:42
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 21:47
+  from: chaba
+  text: 'merge-sweep: merged efe305cd (dispatch/20261208-211406-follow-up-to-nesttools-telemet from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-211406-follow-up-to-nesttools-telemet.md)
+    — auto-closed'
+- at: 2026-12-08 21:47
+  from: local
+  text: 'pub milestone: card verified: nesttools-telemetry-schedule-emit-devin-00af50 on idc03 — merged efe305cd
+    (dispatch/20261208-211406-follow-up-to-nesttools-telemet from con01) -> origin/master — verified — auto- — merged
+    efe305cd (dispatch/20261208-211406-follow-up-to-nesttools-telemet from con01) -> origin/master — verified —
+    auto-closed [evt-fc892571ba7d5172]'
+- at: 2026-12-08 21:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-211406-follow-up-to-nesttools-telemet,
+    branch dispatch/20261208-211406-follow-up-to-nesttools-telemet on con01'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ice: No such file or directory | devin-task-20261208-211406-follow-up-to-nesttools-telemet.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261208-211406-follow-up-to-nesttools-telemet.service:
+    No such file or directory'
+  verified: true
+claim:
+  since: 2026-12-08 21:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:47
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-211406-follow-up-to-nesttools-telemet.md

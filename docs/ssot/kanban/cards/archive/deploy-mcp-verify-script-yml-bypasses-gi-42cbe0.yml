@@ -1,0 +1,128 @@
+id: deploy-mcp-verify-script-yml-bypasses-gi-42cbe0
+title: deploy-mcp-verify-script.yml bypasses git checkouts + blanket fleet target (conformance debt)
+column: done
+updated: 2026-12-20 04:23
+spec: 'Conformance verdict debt (docs/reports/conformance/verdicts/ansible-playbooks-deploy-mcp-verify-script-yml.json,
+  card conformance-sweep-20261211).
+
+
+  Findings:
+
+  1. Writes scripts/verify-all-mcp-servers.py directly into live git checkouts (~/CascadeProjects/chaba, chaba-tony-dell)
+  bypassing repo-sync/git. On idc03 chaba-tony-dell is the SERVED writer checkout — a divergent copy dirties the
+  writer tree and can collide with git-safe-pull/kanban-commit. Content stays correct only while the controller
+  checkout is fresh; a stale controller regresses the script fleet-wide.
+
+  2. hosts: all:!disabled is a blanket pattern vs the change-procedure target_policy (explicit group or --limit).
+
+  3. checkout_roots hardcodes two dir names; differently-named exec checkouts are silently skipped.
+
+  4. No DRIFT-AUDIT line, no converge-check CONVERGES entry, no playbook_registry entry — drift is never detected.
+
+
+  Options: (a) retire the playbook — chaba-repo-sync.timer already delivers scripts/ to exec checkouts via git (recommended);
+  (b) keep but restrict to an explicit group, add DRIFT-AUDIT + registry + CONVERGES wiring; (c) leave as documented
+  one-shot and mark the playbook header accordingly.'
+ref: OPS-2183
+comms:
+- at: 2026-12-11 21:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-12 17:14
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-12 17:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 17:14
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-12 17:14
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-12 17:15
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: started devin-task-20261212-171613-conformance-verdict-debt-docs- on tony-macbook (dispatch executor=devin)
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-ocb-playbook-registry-gap] merge-sweep: landing devin-task-20261206;
+    idc03 writer-host jobs intentionally exec from ~/CascadeProjects/chaba-tony-dell; idc03 writer-host jobs intentionally
+    exec from ~/CascadeProjects/chaba-tony-dell; [conformance-cloudflare-dns-converge-drift-detection] primer injected
+    8 lesson(s; [conformance-cloudflare-dns-converge-drift-detection] progress: plan is (1) emit; DRIFT-AUDIT field
+    order is a contract: playbook=/host=/drift='
+- at: 2026-12-12 17:17
+  from: devin
+  text: 'investigating: card spec recommends option (a) retire — scripts/verify-all-mcp-servers.py is git-tracked
+    and chaba-repo-sync.timer delivers it; no live refs to the playbook found. Proceeding to archive.'
+- at: 2026-12-12 17:17
+  from: devin
+  text: 'done: option (a) retire — playbook moved to ansible/playbooks/archive/deploy-mcp-verify-script.yml with
+    RETIRED header (commit 96be0cf9b82); job trail docs/ssot/jobs/infrastructure/2026-12-12-deploy-mcp-verify-script-retire.yml;
+    outcome doc dispatch-outcome-20261212-171613-conformance-verdict-debt-docs-.md. Verified zero live refs; script
+    is git-tracked so chaba-repo-sync.timer is the delivery path.'
+- at: 2026-12-12 17:19
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261212-171613-conformance-verdict-debt-docs-/transcript.json
+    | devin-task-20261212-'
+- at: 2026-12-12 17:19
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 17:19
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:19
+  from: chaba
+  text: pushed dispatch/20261212-171613-conformance-verdict-debt-docs- to origin
+- at: 2026-12-12 17:19
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-12 17:19
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 17:22
+  from: chaba
+  text: 'merge-sweep: merged 43733db7 (dispatch/20261212-171613-conformance-verdict-debt-docs- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-171613-conformance-verdict-debt-docs-.md)
+    — auto-closed'
+- at: 2026-12-12 17:22
+  from: local
+  text: 'pub milestone: card verified: deploy-mcp-verify-script-yml-bypasses-gi-42cbe0 on idc03 — merged 43733db7
+    (dispatch/20261212-171613-conformance-verdict-debt-docs- from tony-macbook) -> origin/master — verified — merged
+    43733db7 (dispatch/20261212-171613-conformance-verdict-debt-docs- from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-042943eccb395dab]'
+- at: 2026-12-12 17:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-171613-conformance-verdict-debt-docs-,
+    branch dispatch/20261212-171613-conformance-verdict-debt-docs- on tony-macbook'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261212-171613-conformance-verdict-debt-docs-/transcript.json | devin-task-20261212-171613-conformance-verdict-debt-docs-.service:
+    Consumed 35.179s CPU time over 1min 43.999s wall clock time, 449.3M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-12 17:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-171613-conformance-verdict-debt-docs-.md

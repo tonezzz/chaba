@@ -1,0 +1,44 @@
+# con01 standby public edge — dormant until failover (OPS-0763)
+# Upstreams are LOCAL warm-stack ports; they 502 until promoted.
+# cert-sync pushes api.surf-thailand.com cert pair from idc03 weekly.
+api.surf-thailand.com {
+    bind 169.58.241.208
+    tls /etc/caddy/certs/api.crt /etc/caddy/certs/api.key
+
+    handle /install {
+        root * /data
+        file_server
+        header Content-Type "text/x-shellscript"
+    }
+    handle /webhook/tg {
+        reverse_proxy 127.0.0.1:8911
+    }
+    handle /webhook/line {
+        reverse_proxy 127.0.0.1:8912
+    }
+    handle /relay-img/* {
+        reverse_proxy 127.0.0.1:8912
+    }
+
+    # Public Ada redeem + voice PWA — mint stays tailnet-only
+    handle_path /apps/ha/ada-tony/* {
+        reverse_proxy 127.0.0.1:8002
+    }
+
+    handle /cms* {
+        respond "Not found" 404
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:8001
+    }
+
+    encode gzip
+    header -Server X-Content-Type-Options nosniff
+}
+
+# :80 — ACME http-01 lane + redirect (harmless while DNS points elsewhere)
+http:// {
+    bind 169.58.241.208
+    respond "con01 standby edge" 200
+}

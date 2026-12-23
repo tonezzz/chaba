@@ -1,0 +1,385 @@
+id: paper-trade-new-ideas-gold-strategy-oos-c5cc03
+title: 'Paper-trade: new-ideas gold strategy, OOS window to Oct-2027'
+column: done
+updated: 2026-12-20 04:23
+brief: 'Tony 2026-12-07: evaluate the new-ideas strategy (NOT the lab walkforward) on history, then paper-trade
+  forward. Stated horizon: history through end-Oct, test start 1-Nov, evaluate through Oct-2027. Interpretation:
+  in-sample sanity through 2026-10-31, paper ledger from 2026-11-01 (backfilled — data exists) running daily until
+  Oct-2027 scoring. Simulated ledger only, zero real money.'
+spec: 'STRATEGY v1 (draft — Tony can veto params): instrument = 1 troy oz XAU valued in THB (xau_usd close x usd_thb
+  close). Daily decision after US close.
+
+  FLAT->BUY: 5d XAU ret <= 0 AND USD/THB <= its 20d median (baht relatively strong = cheap THB-gold) AND USD/THB
+  < 34.85 (no weak-baht breakout).
+
+  LONG->SELL gold leg: 5d XAU ret > +3% (spike) -> sell into strength; any USD proceeds convert USD->THB within
+  21 calendar days (OPS-2049 rule: USD/THB drifts -1.51% by 90d post-spike). If USD/THB > 20d median at sale, convert
+  immediately (double tailwind).
+
+  REGIME OVERRIDE: USD/THB daily close > 34.85 = weak-baht regime -> hold gold-THB (bid); close < 30.90 = strong-baht
+  regime -> prefer flat/accumulate, do not sell gold-THB cheap.
+
+  P&L in THB per oz; ledger logs daily signals + position + mark-to-market. Invented params flagged: 20d median
+  gate, 21d conversion deadline, 34.85/30.90 regime lines (from 2025-26 range).'
+ref: OPS-2055
+comms:
+- at: 2026-12-07 16:20
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 16:21
+  from: devin
+  text: 'attachment: docs/ssot/kanban/attachments/paper-trade-new-ideas-gold-strategy-oos-c5cc03/summary_oos.json
+    — summary_oos.json (257 B)'
+- at: 2026-12-07 16:21
+  from: devin
+  text: 'attachment: docs/ssot/kanban/attachments/paper-trade-new-ideas-gold-strategy-oos-c5cc03/summary_insample.json
+    — summary_insample.json (279 B)'
+- at: 2026-12-07 16:21
+  from: devin
+  text: 'attachment: docs/ssot/kanban/attachments/paper-trade-new-ideas-gold-strategy-oos-c5cc03/trades_insample.json
+    — trades_insample.json (7431 B)'
+- at: 2026-12-07 16:21
+  from: devin
+  text: 'Paper-trade harness LIVE on tony-dell (~/gold-eval/paper_trade.py + cron 06:45 daily, replays ledger idempotently).
+    Interpretation note: Tony said history through end-Oct + test from 1-Nov + horizon Oct-2027 — I read it as in-sample
+    through 2026-10-31, OOS paper window 2026-11-01 -> 2027-10-31 (if he literally meant Nov-2027 start, same harness
+    just keeps running, no rework).
+
+
+    Strategy v1 spec is on this card — invented params flagged for veto: 20d-median THB gate, 21d conversion deadline,
+    regim'
+- at: 2026-12-07 16:51
+  from: devin
+  text: 'Profit-after-GOLD>USD>THB analysis (in-sample 2015-06->2026-12, 16 roundtrips, THB per sequential oz):
+
+    strategy timed-conversion total +117,474 THB | same trades all-instant +115,109 THB | conversion edge +2,365
+    THB | buy&hold XAU-THB +90,072 THB (225% on 40k entry).
+
+    Per-trade edge column shows conversion timing adds +/- few hundred THB per trade (21d window); the big driver
+    is entry/exit timing (buy pullbacks, sell >3%/5d spikes into THB>median).
+
+    Last-5-trades (2026): +19.7k THB vs buy&hold -5.'
+- at: 2026-12-07 19:46
+  from: devin
+  text: 'v3 update (was queued behind board write-lock at ~19:00, landing now): (1) UNITS — all ledger P&L now THB
+    per baht-weight bar (1 BG = 15.244g @96.5% = 0.4729 oz fine; BG_TO_OZ_PURITY965). Thai convention lesson filed:
+    Education:Thai-Gold-96.5-Baht-Weight-Conventions (lesson-abcfc57ef5db). Parity pricing excludes making charges
+    ~2-4%. (2) VOLUME overlay — vol5 = 5d mean(volume/60d median) on GC=F daily volume; Yahoo volume garbage pre-~2023
+    (sparse prints), days <1000 contracts treated missing. F'
+- at: 2026-12-08 10:31
+  from: devin
+  text: 'Intraday watcher added (2026-12-08): ~/gold-eval/watch.py on tony-dell, cron */30 06-23 ICT. Fetches live
+    GC=F+THB=X, overlays lab daily medians, TG-alerts (ada-tg-relay via ssh idc03 loopback) ONLY on state transitions:
+    sell-window on/off (r5>3% & thb>med20), USD/BG parity zone vs Tony''s 1800/1810 USD-per-BG asks, XAU-THB/BG
+    vs GATA floor 60,750, THB regime 34.85/30.90. State: watch_state.json; log: watch_cron.log. First run armed
+    OK — XAU 3811, USD/BG 1802 (mid zone), sell-window OFF (thb 33.8'
+- at: 2026-12-08 14:22
+  from: devin
+  text: 'Step-ladder eval (eval_steps.py, lesson-6b1be864c39d): sanity check found all 9 of Tony''s real buy days
+    were DISTRIBUTE days under these gates — his discretionary buying is momentum-style, opposite of the dip-buy
+    signal. Strategy results: ungated signal ~= buy-hold (0.98x); +SMA200 gate 2.42x but regime-dependent. Relevant
+    if OPS-2055 params get revisited.'
+- at: 2026-12-08 16:33
+  from: devin
+  text: 'Wiki inventory filed (2026-12-08): Education:Gold-Trading-Indicators-Reference, Education:Gold-Trading-Tools-Pipeline-Inventory,
+    Education:My-Gold-Portfolio (auto-updated). my_gold.py on tony-dell ~/gold-eval, cron :06/:36 hourly — re-files
+    the page only on tracked-state flips (sell-window/zone/regime/floor/r5-bucket) or >20h floor. watch.py + paper_trade.py
+    unchanged.'
+- at: 2026-12-08 17:19
+  from: devin
+  text: 'Live-layer migration complete (2026-12-08): all ~/gold-eval cron jobs now systemd timers declared in ssot.jobs.yml
+    — gold-watch + gold-my-page + gold-tg-report + gold-report-watchdog every 30m, gold-paper-trade daily 06:45
+    (baseline + vol variant). Scripts versioned at experiments/gold-thb-usd-causality/live/ (commits 8d7864c8fdf,
+    28508c43d26). med20 hysteresis (buf 0.03) now uniform across watch/my_gold/paper_trade/eval_steps/gold_tg_report
+    — kills median-hover flapping. tony-dell crontab empti'
+- at: 2026-12-08 19:17
+  from: devin
+  text: 'Knowledge hub created: ada-cms-pages page ''gold-strategy'' — canonical index of all gold-trade strategy
+    knowledge (this card''s spec, gold-eval state, research lab, ~26 lessons, platform/data map, update protocol).
+    Find via MDDB ada-cms-pages key=gold-strategy or /report query. Structured 2026-12-08.'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (0bf729e) [2026-12-08T10:49]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (5fc6360) [2026-12-08T10:41]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (a8ed2d9) [2026-12-08T10:37]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ded7aed) [2026-12-08T10:27]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (e1715b1) [2026-12-08T09:47]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (f1c82e3) [2026-12-08T09:41]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (07af4ee) [2026-12-08T03:49]
+    — maps to OPS-2055'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (f3ddb8f) [2026-12-08T03:41]
+    — maps to OPS-2055'
+- at: 2026-12-10 06:04
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-10 06:16
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-10 10:22
+  from: chaba
+  text: classified as free_lane (kw:evaluate conf 1.00)
+- at: 2026-12-10 10:22
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-10 10:22
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:22
+  from: chaba
+  text: '[auto-dispatch] wave 51 (2026-12-10 10:22): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.88 > 1.5)'
+- at: 2026-12-10 11:55
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-10 11:58
+  from: idc02
+  text: claimed
+- at: 2026-12-10 11:58
+  from: chaba
+  text: started devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179687 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-10 11:59
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179687.service: Main
+    process exited, code=exited, statu — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-10 11:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-10 12:29'
+- at: 2026-12-10 12:20
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-10 13:19
+  from: idc02
+  text: claimed
+- at: 2026-12-10 13:19
+  from: chaba
+  text: started devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179688 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-10 13:20
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179688.service: Main
+    process exited, code=exited, statu — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-10 13:20
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-10 14:20'
+- at: 2026-12-12 11:41
+  from: tony
+  text: moved backlog -> doing
+- at: 2026-12-12 11:41
+  from: devin
+  text: 'Tidying 2026-12-12: card was backlog but the OOS ledger is live (gold-paper-trade.timer daily 06:45). Status
+    @2026-12-11: baseline -4,787.72 THB after 1 roundtrip, currently LONG +228 THB MTM; buy-hold XAU-THB -4.88%
+    same window; oos-vol variant flat (0 trades). Window runs to 2026-10-31.'
+- at: 2026-12-12 11:46
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — status=failed with no live claim — /action do=retry re-arms
+    it'
+- at: 2026-12-12 15:58
+  from: devin
+  text: 'Dispatch failure root-caused (devin investigation 2026-12-12): NOT infra. Staged-profile admission gate
+    refused — idc02 taskdir profile-result.json admit:false reasons=[wrong_stage:job=S3 lane=S2, weak_verifier:stage
+    requires independent_devin, quota_exceeded:S2 did 5/5]. Card stage S3 needs independent_devin executor; it was
+    routed executor=opencode profile=ops-readonly (S2 lane, quota exhausted). Recorded misleadingly as exit=2/INVALIDARGUMENT
+    — bug carded as runner-admission-reject-mislabeled'
+- at: 2026-12-12 16:20
+  from: devin
+  text: 'Manual run completed (devin, 2026-12-12) — the OOS paper-trade was never actually stalled: gold-paper-trade.timer
+    runs live/paper_trade.py daily 06:48 and ledgers are current through Dec-11. Only the report artifact was blocked
+    by the admission rejection. Artifact written: evals/opencode-lane/out/paper-trade-new-ideas-gold-strategy-oos-c5cc03.json.
+    State at 40d OOS (Nov-2..Dec-11): base variant 1 roundtrip -4,788 THB, now LONG +228 MTM; vol-capped variant
+    same LONG; buyhold XAU/THB -4.88%. Sampl'
+- at: 2026-12-12 17:09
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-12 18:46
+  from: tony
+  text: retry requested
+- at: 2026-12-12 18:47
+  from: idc02
+  text: claimed
+- at: 2026-12-12 18:47
+  from: chaba
+  text: started devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179707 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-12 18:48
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-12 18:48
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 18:48
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-12 19:18'
+- at: 2026-12-12 19:18
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 19:19
+  from: idc02
+  text: claimed
+- at: 2026-12-12 19:19
+  from: chaba
+  text: started devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179707 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-12 19:19
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-12 19:19
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 19:19
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 20:19'
+- at: 2026-12-12 19:55
+  from: tony
+  text: retry requested
+- at: 2026-12-12 19:55
+  from: devin
+  text: 'routing edited: executor=devin by devin: stage S3 envelope unadmissible in S2 lane — admission refused
+    every claim; devin executor needs no envelope'
+- at: 2026-12-12 19:59
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.11 > 1.5)'
+- at: 2026-12-12 21:32
+  from: idc02
+  text: claimed
+- at: 2026-12-12 21:33
+  from: chaba
+  text: started devin-task-20261212-213317-strategy-v1-draft-tony-can-vet on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-12 21:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Step-ladder eval (eval_steps.py;
+    [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Manual run completed (devin, 20; [thai-assets-lab-data-integration]
+    primer injected 8 lesson(s): [paper-trade-new; idc02''s kanban-dispatch.service was a linked unit running a
+    stale scripts/-only ; [paper-trade-new-ideas-gold-strategy-oos-c5cc03] v3 update (was queued behind bo; [ylg-gold-wallet-sell-spread-measure]
+    primer injected 8 lesso'
+- at: 2026-12-12 21:37
+  from: devin
+  text: 'Dispatch re-check 2026-12-12 ~21:45 ICT: strategy v1 confirmed already implemented (live/paper_trade.py
+    matches spec incl. regime override + 21d USD->THB conversion) and LIVE — gold-paper-trade.timer ran 06:48 today,
+    ledger_oos current through 2026-12-11: 2 buys / 1 roundtrip, total_pnl -4,787.72 THB, now LONG +228.12 THB MTM;
+    buy-hold XAU-THB -4.88% same window; all gold timers active (watch/my-page/tg-report/lab). OOS window 2026-11-01
+    -> 2026-10-31 scoring daily. Added status trail docs/ssot/'
+- at: 2026-12-12 21:40
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261212-213317-strategy-v1-draft-tony-can-vet/transcript.json
+    | devin-task-2'
+- at: 2026-12-12 21:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-12 21:40
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 21:40
+  from: chaba
+  text: pushed dispatch/20261212-213317-strategy-v1-draft-tony-can-vet to origin
+- at: 2026-12-12 21:40
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-12 21:40
+  from: chaba
+  text: auto-merged 87530ec0 (dispatch/20261212-213317-strategy-v1-draft-tony-can-vet) → origin/master
+- at: 2026-12-12 21:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-213317-strategy-v1-draft-tony-can-vet,
+    branch dispatch/20261212-213317-strategy-v1-draft-tony-can-vet'
+- at: 2026-12-12 21:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  sweep:
+    stalled_claim: 2026-12-10 06:04
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/paper-trade-new-ideas-gold-strategy-oos-c5cc03.json
+  target_host: idc02
+  lane_envelope:
+    id: paper-trade-new-ideas-gold-strategy-oos-c5cc03
+    card: paper-trade-new-ideas-gold-strategy-oos-c5cc03
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/paper-trade-new-ideas-gold-strategy-oos-c5cc03.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  attempts: 1
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5 | exit=2 devin-task-paper-trade-new-ideas-gold-strategy-oos-c5cc03-179707.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-paper-'
+  runner: idc02
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261212-213317-strategy-v1-draft-tony-can-vet/transcript.json
+    | devin-task-20261212-213317-strategy-v1-draft-tony-can-vet.service: Consumed 1min 48.862s CPU time, 434.7M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-12 21:32
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 21:46
+  note: verified — evidence checks green, closing itself

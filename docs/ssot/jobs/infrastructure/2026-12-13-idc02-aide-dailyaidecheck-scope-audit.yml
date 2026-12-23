@@ -1,0 +1,116 @@
+---
+job: 2026-12-13-idc02-aide-dailyaidecheck-scope-audit
+title: idc02 dailyaidecheck 8.5h+ at ~108% CPU — scope audit and fleet comparison
+area: infrastructure
+created: '2026-12-13'
+status: done
+goal: >-
+  Explain why idc02's dailyaidecheck ran 8.5h+ at ~98-109% CPU on 2026-12-13
+  (card idc02-aide-dailyaidecheck-7h-98pct-cpu, ref OPS-2267), audit what
+  aide.conf actually scans vs what has grown on the host, and compare runtimes
+  on idc03/omen/dell/mn01.
+card: idc02-aide-dailyaidecheck-7h-98pct-cpu
+targets: [idc02, mn01, idc03, tony-omen, tony-dell]
+findings:
+  premise_correction: >-
+    The card title says "~7h at 98% CPU daily". That premise is wrong: every
+    prior daily run was dying in <1s. /etc/aide/aide.conf on idc02+mn01 was a
+    stale pre-0.19 conffile using `database=` which aide 0.19.x cannot parse
+    (rc=17) — fixed 2026-12-12 ~11:52 by the AUD-2191 sweep
+    (ansible/playbooks/audit-aide-converge.yml, card
+    mn01-idc02-audit-stack-unit-failures-aud-1a526d), which also ran
+    aideinit once to create /var/lib/aide/aide.db (previously never
+    initialized). Journal on idc02 shows only 3 dailyaidecheck starts ever
+    retained: Dec 12 02:28 fail, Dec 12 11:42 fail (both <1s, during/before
+    the conf swap), Dec 13 02:30 — the FIRST real run. The tiny ~400B
+    aide.log.*.gz files Dec 7-11 are the instant-fail logs.
+  scope: >-
+    Effective aide scope on idc02 is the stock Debian catch-all `/ 0 Full`
+    (aide 0.18.6 binary; conf is the packaged 0.19-syntax file). Full =
+    InodeData+StaticFile with `Checksums = H` (all enabled hashes) plus
+    owner/mode/inode/size/links/xattrs. Only /proc, /sys, /dev and most of
+    /run are excluded; EVERYTHING else is hashed — including all of
+    /home/tony, /tmp, and rootless container storage. There are no custom
+    exclusion rules in /etc/aide/aide.conf.d (all files dated 2023-10-04;
+    dir mtime Dec 2 = the AUD-2191 migration, not new rules).
+  scanned_mass: >-
+    idc02 / = ~194G scanned. /home/tony alone = 163G: mddb-backups-idc03
+    42G (dated mddb*.db.gz snapshots, last write 2026-12-11), .local 26G
+    (devin sessions.db 1.96G, mddb-ops data 1.87G, opencode 3.6G,
+    share/containers 6.6G), .config 20G (19G = rootless podman store for
+    the mddb-embed container), CascadeProjects 20G (13 dispatch-wt-*
+    worktrees ~6.5G, open-jev 9.3G, chaba 2G), web-srv 17G (yt-corpus
+    8.9G + yt-cache 3.8G), dell-moved-20261020 6.7G, tony-projects 4.5G,
+    wt-salvage 4G. /tmp = 10G (opencode 4G, takeout 2.1G, jev-retrain
+    ~1.4G). Worst single file: /home/tony/.config/containers/mddb-embed/
+    data/mddb.db = 19.5G, mtime today — a live DB rewritten constantly, so
+    it is fully rehashed with all checksums on every run (COPYNEWDB=no in
+    /etc/default/aide means the baseline never advances). Backup jobs also
+    dropped multi-GB .gz files into /home mid-scan (mddb-embed-20261213-
+    0332.db.gz 3.7G at 03:32).
+  runtime_evidence: >-
+    PID 538732 (`aide --config=/etc/aide/aide.conf --update`): started
+    02:30, still running at 11:00+ — 8.5h wall, ~554min CPU, 108-109% CPU,
+    1.4G RSS, ~21MB/s disk reads. Host load avg ~7.5 (card cites chronic
+    ~7). mn01 same Debian aide stack: today's run 02:10->03:35 = 1h25m
+    wall / 1h17m CPU for ~100G scanned (/home 84GiB, /tmp 47M) — finished
+    successfully, same mail(1) WARN at end (cosmetic, exit 0).
+  fleet_comparison: >-
+    aide/dailyaidecheck exists ONLY on idc02 and mn01. Not installed on
+    idc03, tony-omen, tony-dell, con01 (which/dpkg/systemctl all empty).
+    idc01 SSH timed out — unchecked. So there is no "other hosts same
+    pattern" exposure; mn01 is the only peer and it completes in ~1.4h.
+  why_so_much_slower_than_mn01: >-
+    ~2x the bytes scanned but 6x+ the wall time — nonlinear because
+    idc02's /home is dominated by small-file-dense trees (container
+    overlay layers, 13 git worktrees, .git packs, node_modules) plus
+    several multi-GB files that change every run and therefore rehash
+    fully each time (19.5G mddb.db + 1.9G mddb-ops + 2G sessions.db +
+    ~0.5G opencode.db + daily multi-GB backup .gz output).
+recommendation:
+  - >-
+    Do NOT treat 8.5h as the steady state yet — it is the first real scan
+    against a baseline created 2026-12-12. Watch the 2026-12-14 run: if
+    aide skips unchanged files it should drop sharply; the always-churning
+    ~25G (live DBs + daily backup output) sets the floor.
+  - >-
+    Regardless, rescope: add a local rules file sorting after 99_aide_root
+    (aide is last-match-wins) excluding data/volatile trees, e.g.
+    !/home/tony/.config/containers/, !/home/tony/.local/share/containers/,
+    !/home/tony/mddb-backups*/, !/home/tony/CascadeProjects/dispatch-wt-*/,
+    !/home/tony/web-srv/yt-cache/, or replace the catch-all with explicit
+    system-path rules (/etc /usr /bin /sbin /lib /boot /var minus
+    volatile). Alternative: Checksums H -> SHA256 (~6x less hash work on
+    big files) or move timer to weekly.
+  - >-
+    COPYNEWDB=no means aide.db.new is never promoted — consider
+    COPYNEWDB=ifnochange so the baseline advances on quiet days (ANF/ARF
+    semantics the Debian default expects).
+  - >-
+    Cosmetic: unit runs as _aide with CAP_DAC_READ_SEARCH+CAP_AUDIT_WRITE
+    but no mail capability → end-of-run "WARN: it is not possible to use
+    mail(1)" + fold broken pipe on BOTH hosts. Harmless (mn01 exits 0)
+    but noisy; set MAILTO=/dev/null path or accept.
+verification: >-
+  Live-verified over SSH 2026-12-13 ~10:50-11:05 +07: ps/journal on
+  idc02, full aide.conf + aide.conf.d inventory, du -x breakdown of /,
+  /home/tony, /tmp, /var, journalctl dailyaidecheck on mn01, package/timer
+  absence checks on idc03/tony-omen/tony-dell/con01, diskstats read-rate
+  sample (~21MB/s), stat birth/mtime on the large live DBs.
+followups:
+  - >-
+    Filed companion card for the actual rescope decision (exclude dirs vs
+    weekly vs checksum reduction) — prod /etc/aide change needs Tony's
+    approval; this audit is evidence-only.
+lessons:
+  - >-
+    A "daily job runs for hours" report can actually be a "job was broken
+    for weeks and just got fixed" report — always check journal history +
+    package conffile syntax drift before assuming a chronic runtime.
+  - >-
+    Debian aide's catch-all `/ 0 Full` + `Checksums = H` hashes ALL of
+    /home including container stores and backup archives; on hosts with
+    100G+ /home the daily run is effectively a full-disk hash.
+  - >-
+    mn01 is the only other aide host and it finishes in ~1.4h for ~100G —
+    useful baseline; idc03/omen/dell/con01 have no aide at all.

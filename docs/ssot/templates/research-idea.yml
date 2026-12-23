@@ -1,0 +1,80 @@
+# Research-idea card template (idea-evaluation pipeline v1, OPS-2448)
+# Copy to docs/ssot/kanban/cards/<id>.yml (filename = id).
+# Use for ANY new idea intake — Tony chat/voice idea, or a follow-up
+# hypothesis out of an existing study. The point: every idea enters with a
+# falsifiable hypothesis and a cheapest-first test plan, and the register
+# (docs/ssot/idea-register.yml) is updated when the verdict lands.
+#
+# INTAKE PROCEDURE (agent side, before dispatching):
+#   1. python3 scripts/idea-crosscheck.py "<idea in Tony's words>"
+#      -> report related:/contradicts:/already-tested: hits in chat.
+#      A contradicts: or already-tested: hit usually means: don't build —
+#      cite the prior verdict, or sharpen the hypothesis so it differs.
+#   2. File this card. Put the crosscheck summary in the spec preamble.
+#   3. Register the idea in docs/ssot/idea-register.yml (stage: captured)
+#      in the same commit — ideas without register entries don't exist
+#      to scripts/idea-status.py.
+
+id: my-idea-slug               # slug — matches the filename
+title: Short human title
+brief: 2-3 plain sentences for the operator — the idea, the cheapest
+       test, what decision the verdict feeds
+autonomy: t2                   # research cards usually t2 (auto-close on
+                               # verified evidence) — verdict-dead results
+                               # are still done work
+auto_done_when:
+  - verified_true:             # dispatch produced report + verdict recorded
+# - file_exists:docs/reports/<slug>-<date>.md
+column: backlog
+priority: medium               # high | medium | low
+created: 2026-01-01
+
+# --- spec contract: the fields that make an idea testable ---
+# spec MUST carry these blocks (adapt the headings, keep the content):
+#
+#   HYPOTHESIS (falsifiable): one sentence — "X predicts Y over horizon H,
+#     net of costs" — plus what result would KILL it. If you cannot write
+#     the kill condition, the idea is not ready to dispatch.
+#
+#   CROSSCHECK: output of scripts/idea-crosscheck.py run at intake —
+#     related ideas, contradictions, already-tested overlaps. If a
+#     contradicts: hit exists, say here why this test differs.
+#
+#   DATA AUDIT: cheapest path to data first — what exists in
+#     experiments/gold-thb-usd-causality/data/ (or the relevant repo),
+#     what's missing, free sources only. Dispatch worktrees on con01 do
+#     NOT have the gitignored lab CSVs — data audits name the exec host
+#     (tony-dell) or an ingest step, they don't assume local data.
+#
+#   CHEAPEST TEST: the smallest experiment that produces a verdict —
+#     prefer a screens/ config (experiments/gold-thb-usd-causality/
+#     screens/hypotheses/*.yml) over a new script. New cheap tests are
+#     configs, not scripts; only build a bespoke script when no plugin
+#     covers the test.
+#
+#   VERDICT CRITERIA (pre-registered): the numeric threshold decided
+#     BEFORE the run — e.g. "survives if Q5-Q1 spread >0 in both split
+#     halves AND |t|>=2 after FDR across the family". Pre-registration is
+#     what separates verdicts from curve-fitting (vi-paper pattern).
+#
+#   STAGE: current register stage — captured | data-audit | screening |
+#     verdict-survives | verdict-dead | parked | ledger | promoted |
+#     retired. Update docs/ssot/idea-register.yml when it changes.
+#
+#   FINDINGS LINKS: when the report lands, the register entry's findings[]
+#     must name which downstream artifacts it confirms / contradicts /
+#     invalidates (verdict triggers, ledgers, other ideas) — that is the
+#     propagation step that used to be manual (OPS-2446 lesson).
+#
+# spec: |
+#   <the spec text above, self-contained — what gets dispatched>
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+# model: swe-2-medium         # dispatch only — omit = host default
+# max_attempts: 3             # raise for cards touching generated files
+
+# review behavior:
+# review_kind: verify | decide | triage
+# requests: blocks close while any entry is status != answered

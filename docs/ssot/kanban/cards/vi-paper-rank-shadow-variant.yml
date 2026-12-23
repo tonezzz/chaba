@@ -1,0 +1,143 @@
+id: vi-paper-rank-shadow-variant
+title: 'VI paper: rank-semantics shadow variant (top-quintile by within-universe percentile)'
+column: done
+updated: 2026-12-19 06:03
+priority: high
+spec: 'Evidence: docs/reports/edge-exhaust/vi-th-pit-book-2026-12-15.md — on the survivorship-free PIT universe,
+  absolute-score semantics (v1abs, the live scorer) produced only +3.4pp excess with -22.2% abs return, while rank/percentile
+  scoring produced +32.8pp excess beating bench 4/5 years and holding across the parameter grid (median +19.6%).
+  Conclusion: edge lives in ranking, not absolute score/IV gates. TASK: add a SHADOW_VARIANTS entry in scripts/vi-paper.py
+  implementing rank semantics — score each name by within-universe percentile of the scorer output (v1 fields),
+  select top-quintile (or gate-equivalent top ~16 names), mark-only like all shadows. Needs a ''rank'' projection
+  in variant_view/_select_from_view or an alt scorer emitting percentile scores in fetch_scores. Consider also rank+top6
+  variant to match v1-top6 shape. Must NOT touch live selector. Acceptance: shadow appears in next refresh output
+  + ledger[''shadow''], scoreboard shows it accumulating, no live book changes. Cross-refs: edge-exhaust-vi-th-pit-book
+  (done), OPS-2409 promotion machinery, vi-paper-shadow-book-run-rule-variants-i-b1cbb8.'
+ref: OPS-2566
+comms:
+- at: 2026-12-15 16:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 16:46
+  from: devin
+  text: 'Process gap found 2026-12-15: SHADOW_VARIANTS added ~Dec-13 sat UNSEEDED for ~2 days until manual seed
+    — and would have waited until the Feb-15 quarterly refresh (~2 months of lost tracking) without intervention.
+    RULE NEEDED: adding a variant to SHADOW_VARIANTS should trigger a seed run (the /tmp/vi-shadow-seed.py pattern
+    — selection+update_shadow only, no live rebalance) at merge time or on next refresh, not at quarter-end. Fold
+    a seed-trigger mechanism into this card''s scope: e.g., vi-paper.py'
+- at: 2026-12-18 21:43
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-18 21:43
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 21:43
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:01
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 22:02
+  from: chaba
+  text: started devin-task-20261218-220214-evidence-docs-reports-edge-exh on tony-omen (dispatch executor=devin)
+- at: 2026-12-18 22:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): VI survivorship/PIT audit was already done by same-day sibling cards (edge-exhau;
+    Match the live bench convention exactly: vi-paper.py benches EW of the *scored* ; [edge-exhaust-program] VI
+    expansion armed 2026-12-15 (Tony directive). Three lay; [vi-paper-shadow-variants-cap-n-6-sector-1da1b5] done:
+    cap6 + cap6+sector shadow; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s): i;
+    vi-us-score absolute scores ARE per-name — scoring only the w'
+- at: 2026-12-18 22:06
+  from: devin
+  text: 'implemented on dispatch branch 8dc875da87e: SHADOW_VARIANTS +v1-rank-q (v1 score -> within-universe pct,
+    gate>=80 top-quintile) +v1-rank-top6 (top_n=6, mirrors v1-top6) via new pct projection in variant_view; live
+    selector untouched (fast-path now excludes projected specs); new `vi-paper.py seed-shadow` subcommand seeds
+    ledger[shadow] mark-only for untracked variants — the folded-in seed rule. tests/test_vi_paper_rank_shadow.py
+    +7 tests green; offline seed-shadow --limit 8 smoke seeded all 8 var'
+- at: 2026-12-18 22:07
+  from: devin
+  text: 'DONE (dispatch 8dc875da87e, not pushed). Deliverables: scripts/vi-paper.py (v1-rank-q + v1-rank-top6 SHADOW_VARIANTS
+    via new pct projection in variant_view; live_select v1 fast-path excludes projected specs; new seed-shadow subcommand),
+    tests/test_vi_paper_rank_shadow.py (+7 green), docs/ssot/jobs/trading/2026-12-18-vi-paper-rank-shadow-seed.yml.
+    Outcome doc: dispatch-outcome-20261218-220214-evidence-docs-reports-edge-exh.md. ACTION NEEDED POST-MERGE: run
+    `python3 scripts/vi-paper.py seed-shadow'
+- at: 2026-12-18 22:14
+  from: tony-omen
+  text: 'finished (ok): exit=0 hare/devin-dispatch/tasks/20261218-220214-evidence-docs-reports-edge-exh/transcript.json
+    | devin-task-20261218-22'
+- at: 2026-12-18 22:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 22:14
+  from: chaba
+  text: pushed dispatch/20261218-220214-evidence-docs-reports-edge-exh to origin
+- at: 2026-12-18 22:14
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 22:14
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 22:14
+  from: chaba
+  text: auto-merged 5c05e675 (dispatch/20261218-220214-evidence-docs-reports-edge-exh) → origin/master
+- at: 2026-12-18 22:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-220214-evidence-docs-reports-edge-exh,
+    branch dispatch/20261218-220214-evidence-docs-reports-edge-exh'
+- at: 2026-12-18 22:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (5c05e67) [2026-12-18T15:15]
+    — maps to OPS-2566'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (5c05e67) [2026-12-18T15:15]
+    — maps to OPS-2566'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605038
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-220214-evidence-docs-reports-edge-exh
+  result: 'exit=0 hare/devin-dispatch/tasks/20261218-220214-evidence-docs-reports-edge-exh/transcript.json | devin-task-20261218-220214-evidence-docs-reports-edge-exh.service:
+    Consumed 1min 9.128s CPU time over 5min 13.223s wall clock time, 1.3G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 22:01
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:19
+  note: verified — evidence checks green, closing itself

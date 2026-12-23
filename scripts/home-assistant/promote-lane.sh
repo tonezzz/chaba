@@ -176,10 +176,17 @@ scope_dashboards() {
 	local flags=()
 	[ "$DRY_RUN" -eq 1 ] && flags+=(--dry-run)
 	[ "$CREATE_DASH" -eq 1 ] && flags+=(--create)
-	DEV_TOKEN="$DEV_TOKEN" PROD_TOKEN="$PROD_TOKEN" \
+	local pv_out
+	pv_out=$(DEV_TOKEN="$DEV_TOKEN" PROD_TOKEN="$PROD_TOKEN" \
 		python3 "$SCRIPT_DIR/promote-views.py" \
 		"$(inst_field "$FROM" url)" "$(inst_field "$TO" url)" "$DASH" "$VIEWS" \
-		"${flags[@]}" || die "view merge failed"
+		"${flags[@]}") || die "view merge failed"
+	echo "$pv_out"
+	# promote-views prints "already current" and writes nothing when prod
+	# already matches — that is the idempotency signal, not a landed change.
+	if [ "$DRY_RUN" -eq 0 ] && ! grep -q "already current" <<< "$pv_out"; then
+		LANDED=1
+	fi
 	if [ "$DRY_RUN" -eq 0 ]; then
 		log "note: run sync-ssot-from-live.sh + commit (parallel-session rule)"
 	fi
@@ -187,7 +194,7 @@ scope_dashboards() {
 
 scope_bundle() {
 	[ -n "$BASE" ] || die "bundle scope needs --bundle-base (lane has none)"
-	local cur_dev cur_prod file
+	local cur_dev cur_prod file localfile want_hash prod_hash served_hash res_out
 	cur_prod=$(inst_sh "$TO" "grep -o '${BASE}-v[0-9]*' .storage/lovelace_resources | head -1 | grep -o '[0-9]*\$'" || true)
 	cur_dev=$(inst_sh "$FROM" "grep -o '${BASE}-v[0-9]*' .storage/lovelace_resources | head -1 | grep -o '[0-9]*\$'" || true)
 	[ -n "$cur_dev" ] || die "no ${BASE}-vN resource on $FROM"
@@ -197,20 +204,35 @@ scope_bundle() {
 		inst_sh "$TO" "ls www/${BASE}-v*.js 2>/dev/null || true"
 		return
 	fi
-	local localfile="$tmp/$file"
+	localfile="$tmp/$file"
 	inst_sh "$FROM" "cat 'www/$file'" > "$localfile" \
 		|| die "cannot read $file from $FROM"
 	[ -s "$localfile" ] || die "$file missing on $FROM www"
-	inst_sh "$TO" "cat > 'www/$file.incoming' && mv -f 'www/$file.incoming' 'www/$file'" \
-		< "$localfile" || die "cannot write $file on $TO www"
+	want_hash=$(sha256sum "$localfile" | cut -d' ' -f1)
+	prod_hash=$(inst_sh "$TO" "sha256sum 'www/$file' 2>/dev/null | cut -d' ' -f1" || true)
+	if [[ "$prod_hash" == "$want_hash" ]]; then
+		log "bundle bytes already current on $TO (no file write)"
+	else
+		inst_sh "$TO" "cat > 'www/$file.incoming' && mv -f 'www/$file.incoming' 'www/$file'" \
+			< "$localfile" || die "cannot write $file on $TO www"
+		LANDED=1
+	fi
 	BUNDLE_FILE="$file"   # re-checked by the post-deploy smoke
-	HASS_TOKEN="$PROD_TOKEN" python3 "$SCRIPT_DIR/ws-resource-url.py" \
-		"$(inst_field "$TO" url)" "$BASE" "$file" || die "resource bump failed"
+	res_out=$(HASS_TOKEN="$PROD_TOKEN" python3 "$SCRIPT_DIR/ws-resource-url.py" \
+		"$(inst_field "$TO" url)" "$BASE" "$file") || die "resource bump failed"
+	echo "$res_out"
+	grep -q '^already ' <<< "$res_out" || LANDED=1
 	sleep 2
-	local code
-	code=$(curl -s -o /dev/null -w '%{http_code}' "$(inst_field "$TO" url)/local/$file")
-	[ "$code" = "200" ] || die "bundle not served on $TO (http $code)"
-	log "verified: $TO serves /local/$file"
+	# Prove the code landed: a 200 only says *something* is served at
+	# /local/<file>. Hash the served bytes against the intended bundle so a
+	# stale cached/old file cannot pass as a successful promote.
+	if ! served_hash=$(curl -fsS --max-time 20 \
+		"$(inst_field "$TO" url)/local/$file" | sha256sum | cut -d' ' -f1); then
+		die "bundle identity: cannot fetch /local/$file from $TO"
+	fi
+	[[ "$served_hash" == "$want_hash" ]] \
+		|| die "bundle identity FAIL: deployed $want_hash, served ${served_hash:-<none>} at /local/$file"
+	log "verified: $TO serves /local/$file (sha256 $served_hash)"
 	if [ "$CLEANUP" -eq 1 ]; then
 		inst_sh "$TO" "cd www && for f in ${BASE}-v*.js; do
 			case \"\$f\" in ${BASE}-v${cur_dev}.js|${BASE}-v${cur_prod:-0}.js) : ;;
@@ -240,6 +262,7 @@ scope_automations() {
 		fi
 		backup "$fname"
 		inst_put "$TO" "$fname" "$merged" || die "write failed: $fname"
+		LANDED=1
 		reload_svc="${kind%s}"   # automations->automation, scripts->script, scenes->scene
 		curl -sf -m 8 -X POST -H "Authorization: Bearer $PROD_TOKEN" \
 			"$(inst_field "$TO" url)/api/services/${reload_svc}/reload" >/dev/null \
@@ -263,6 +286,7 @@ scope_helpers() {
 		backup ".storage/$dom"
 		inst_put "$TO" ".storage/$dom" "$f" || die "write failed: .storage/$dom"
 		log "  copied .storage/$dom"
+		LANDED=1
 		RESTART_NEEDED=1
 	done
 	[ "$changed" -eq 0 ] && log "helpers: all helper storage identical — nothing to do"
@@ -283,6 +307,7 @@ scope_users() {
 		backup ".storage/$f"
 		inst_put "$TO" ".storage/$f" "$tmp/dev/storage/$f" || die "write failed: .storage/$f"
 		log "  copied .storage/$f"
+		LANDED=1
 		RESTART_NEEDED=1
 	done
 	[ "$changed" -eq 0 ] && log "users: auth storage identical — nothing to do"
@@ -338,7 +363,17 @@ board "promote ${LANE:-ad-hoc} $FROM->$TO scope=[$SCOPES] $([ $DRY_RUN -eq 1 ] &
 [ "$DRY_RUN" -eq 0 ] && board "[rc] pre-prod evidence: parity diff BEFORE (dev $FROM vs prod $TO, scope=[$SCOPES]) in this run's log; rollback = ${0##*/} ${LANE:-} --rollback or restore *.$TS promote-bak files on $TO"
 
 RESTART_NEEDED=0
+LANDED=0   # set by any scope that actually wrote to prod (the no-op signal)
 for s in $SCOPES; do "scope_$s" || die "scope $s failed"; done
+
+# A promote that changed nothing on prod did not deploy. Fail loudly rather
+# than printing "done" with a clean parity diff — the operator's intent was
+# to land a release, and a silent no-op hides a wrong lane/target/version.
+if [ "$DRY_RUN" -eq 0 ] && [ "$LANDED" -eq 0 ]; then
+	log "no-op promote: no scope changed $TO — nothing landed"
+	board "[prod] no-op promote $FROM->$TO scope=[$SCOPES] — nothing landed on prod"
+	exit 4
+fi
 
 # --- restart for .storage scopes ----------------------------------------------
 if [ "$RESTART_NEEDED" -eq 1 ] && [ "$DRY_RUN" -eq 0 ]; then

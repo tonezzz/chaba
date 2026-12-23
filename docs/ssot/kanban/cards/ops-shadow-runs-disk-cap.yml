@@ -1,0 +1,49 @@
+id: ops-shadow-runs-disk-cap
+title: evals/shadow/runs grew to 74GB, filled idc02 disk, killed lane runs
+column: done
+updated: 2026-12-20 06:00
+priority: medium
+tags:
+- dispatch
+- opencode-lane
+- infra
+spec: '2026-12-19: idc02 root disk hit 100% because evals/shadow/runs accumulated 83 worktrees ~1.6GB each (74GB
+  total). shadow_eval clean reclaimed 72G but nothing prevents regrowth; recent S0 fixture deaths with failure=missing_artifact
+  were partly caused by worktrees unable to materialize, masquerading as model failures and burning qualification
+  epochs. Done: (a) scheduled cleanup (systemd timer or shadow_eval clean in a daily job) keeping last N runs or
+  X GB, (b) optionally a pre-flight disk-free check in lane_gate s0-run / shadow_eval run that refuses below a threshold
+  with a clear error, (c) consider pruning wt/ subdirs post-verify while keeping artifacts+verdicts (the 1.6GB is
+  mostly the worktree, not the evidence).'
+ref: OPS-1747
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 11:14
+  from: devin
+  text: '2026-12-19: auto-prune landed upstream as 1cb4be1eb7c (SHADOW_RUNS_KEEP newest-10) — verify coverage matches
+    the 74GB incident before closing.'
+- at: 2026-12-19 14:05
+  from: devin
+  text: 'VERIFIED + extended 2026-12-19: (a) auto-prune 1cb4be1eb7c confirmed live on idc02 — prune_runs() runs
+    after every shadow_eval run, keeps newest SHADOW_RUNS_KEEP=10; runs dir now 24G/15 dirs, disk 83% (was 100%).
+    (b) disk-free preflight shipped in 457bc925b97: cmd_run refuses before spawning arms when free < max(SHADOW_MIN_FREE_GB=12,
+    1.5G/job) with a clear error — the missing_artifact-masquerading-as-model-failure vector is now blocked at the
+    source. (c) wt/-subdir pruning post-verify NOT done '
+- at: 2026-12-19 15:08
+  from: devin
+  text: closed by devin
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (583e66b) [2026-12-19T07:06]
+    — maps to OPS-1747'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (583e66b) [2026-12-19T07:06]
+    — maps to OPS-1747'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (457bc92) [2026-12-19T07:05]
+    — maps to OPS-1747'
+action:
+  status: done

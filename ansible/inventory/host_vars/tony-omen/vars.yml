@@ -2,6 +2,21 @@
 docker_enabled: true
 runner_cap: 3
 runner_max_load_pc: 0.8
+# opencode executor lane (card ops-opencode-lanes-mn01-omen, deployed
+# 2026-12-20 via playbooks/runner-lane.yml semantics): OPENCODE_LANES=1
+# marks tony-omen opencode-capable — groundwork only. omen is NOT in the
+# staged-dispatch pool (STAGED_LANE_HOSTS = idc02+con01) and has no lane
+# stage.json (S0), so it cannot claim lane_envelope work until a
+# pool-membership + stage-promotion program lands; until then it also
+# HOLDS unstaged free_lane cards for staging instead of running them on
+# devin. OPENCODE_BIN pins the v2 binary — ~/.opencode/bin is not on the
+# systemd user PATH (idc02 opencode-v2.conf / con01 opencode-lane.conf
+# precedent). Supersedes the 2026-11-09 commented OPENCODE_LANES line in
+# jev-lane.conf.
+runner_lane_dropins:
+  opencode-lane.conf:
+  - OPENCODE_LANES=1
+  - OPENCODE_BIN=%h/.opencode/bin/opencode
 secrets_slots:
 - name: ada-dev.env
   consumers:
@@ -122,9 +137,6 @@ secrets_slots:
   consumers: []
 - name: xiaomi-miot.env
   consumers: []
-- name: yomi-api.env
-  consumers:
-  - yomi-api.service
 - name: backup-age.key
   format: raw
   consumers:
@@ -188,3 +200,15 @@ wifi_profiles:
   ssid: TONY-WIFI_5G
   key_mgmt: psk
   autoconnect_priority: 20
+wake_on_lan:
+  # Captured 2026-12-19 after the hard-down incident (card
+  # tony-omen-hard-down-2026-12-19-diagnose-866ee0). eno1 WoL is armed in
+  # NM (802-3-ethernet.wake-on-lan=magic) and ethtool shows Wake-on: g;
+  # wlo1 wake-on-wlan=magic set on the TONY-WIFI_5G profile (firmware
+  # support unverified). BIOS-level WoL/PxE wake still needs a physical
+  # check — remote recovery otherwise needs the power button.
+  eno1:
+    mac: "b0:22:7a:f0:73:cd"
+    lan_ip: "192.168.2.86"
+  wlo1:
+    mac: "d0:57:7b:ea:6a:3c"

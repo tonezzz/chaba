@@ -1,0 +1,77 @@
+title: board-api restart held by kanban-commit pull race — merged fix stayed dark ~45min
+subtitle: >
+  kanban-commit's git-safe-pull lost the upstream race 3+ consecutive
+  ticks; the board-api.py self-restart check sits after the pull inside
+  the retry loop, so merged service code never activated until manual
+  try-restart. Found during lesson-body-cap dispatch attempt 2.
+icon: board
+version: 1
+
+date: 2026-12-05
+card: lesson-body-max-20000-silent-truncation-190549
+related_card: timer-alert-idc03-kanban-commit
+
+summary: |
+  2026-12-05 ~07:51 merge 0a5eb9b7 (lesson BODY_MAX fix, board-api.py +
+  publication.py) landed on origin/master. The served checkout
+  (~/CascadeProjects/chaba-tony-dell on idc03) pulled it during the
+  08:32 rebase, but chaba-board-api.service (PID started 2026-12-04
+  13:46) kept serving pre-merge code — silent-truncation bug still
+  live — until manually restarted 08:34:48.
+
+  Cause: kanban-commit.sh runs git-safe-pull INSIDE the push retry
+  loop and only then evaluates the board-api.py-diff self-restart
+  (lines 434-455). Since 08:01 every tick failed at pull —
+  "pull did not complete — upstream not in HEAD" — because the
+  pull --rebase phase takes 100-224s on the loaded host while
+  origin/master keeps advancing (board-api comment commits land every
+  few minutes). Exit 1 before the restart check => merged code sits
+  on disk but the long-running unit never reloads it. Last success
+  07:48:35; failures 08:04, 08:22, 08:33 (next tick 08:46).
+
+  This is the same failure class as OPS-1107 (2026-11-07: board-api
+  served 14-min-stale code across a merge) — the self-restart guard
+  exists but is gated behind a step that can fail independently.
+
+evidence: |
+  - journalctl --user -u kanban-commit.service: "git-safe-pull: pull
+    phase took 100s/151s/224s — board lock held throughout" then
+    "pull did not complete — upstream not in HEAD" -> exit 1, three
+    consecutive ticks.
+  - systemctl --user show chaba-board-api.service: ActiveEnterTimestamp
+    2026-12-04 13:46:33 — 18h uptime spanning the merge.
+  - Served checkout reflog: pull --rebase --autostash finish
+    2026-12-05 08:32:06; HEAD ad36221c092 contains 0a5eb9b7
+    (MERGE-IN-HEAD verified).
+  - Served checkout board-api.py/publication.py on disk already carry
+    DOC_KINDS/DOC_BODY_MAX — only the process was stale.
+
+fix_applied: |
+  systemctl --user try-restart chaba-board-api.service on idc03 at
+  08:34:48 (the exact command kanban-commit.sh:452 runs). New PID
+  77491; GET /health -> {"ok": true}.
+
+verification: |
+  Live verify of the underlying fix post-restart (card
+  lesson-body-max-20000-silent-truncation-190549 spec step):
+  - POST /lesson format=wikitext, 22569-char probe body -> created
+    Education:Dispatch-Probe-Body-Cap-20261205 (revid 1117) + MDDB
+    mirror; op:get source=wiki returned all 22568 chars byte-identical
+    (stripped-equal), tail marker intact — no 20000-cap truncation.
+  - POST /lesson 200124-char body -> HTTP 400
+    "body exceeds 200000 chars for kind lesson" — loud cap, no write.
+  - op:delete removed page + mirror; op:get confirms gone.
+  - Gate smoke set (REPO_TESTS[chaba], 411 tests) re-run locally:
+    411 passed in 213s — the 07:54 "suite timeout (240s)" merge-gate
+    failure was load flake (margin only ~27s under cap on a busy host).
+
+followups: |
+  - kanban-commit pull race itself tracked on card
+    timer-alert-idc03-kanban-commit (comment added with diagnosis).
+    Suggested: evaluate the board-api.py-diff restart independently
+    of pull success (file on disk already new => restart safe), or
+    fetch-only + restart when HEAD contains the merge even if the
+    full safe-pull cycle didn't complete.
+  - Merge-gate 240s timeout is tight: chaba smoke set now 411 tests /
+    ~213s idle — under dispatch+merge load it tips over. Consider
+    bumping timeout or trimming the slowest files.

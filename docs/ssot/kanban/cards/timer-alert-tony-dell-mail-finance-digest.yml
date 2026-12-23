@@ -1,0 +1,33 @@
+id: timer-alert-tony-dell-mail-finance-digest
+title: Timer mail-finance-digest on tony-dell disabled
+column: backlog
+updated: 2026-12-19 20:02
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`mail-finance-digest.timer` on `tony-dell` is disabled but expected active (audit census / critical list).
+  Deliberate? If not: `systemctl --user enable --now mail-finance-digest.timer`. See CMS `timer-timeline`.'
+ref: OPS-2470
+comms:
+- at: 2026-12-14 20:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:48
+  from: devin
+  text: '[still suspicious] `mail-finance-digest.timer` on `tony-dell` is disabled but expected active (audit census
+    / critical list). Deliberate? If not: `systemctl --user enable --now mail-finance-digest.timer`. See CMS `timer-timeline`.'
+- at: 2026-12-16 01:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec: 'Goal: Ensure `mail-finance-digest.timer` on `tony-dell` is active if not deliberately disabled. Host: tony-dell.
+  Repo: chaba. Constraints: Verify against CMS `timer-timeline` before taking action; if not deliberate, execute
+  `systemctl --user enable --now mail-finance-digest.timer`. Done-condition: `systemctl --user is-active mail-finance-digest.timer`
+  returns active or the state is confirmed deliberate per CMS audit census.'
+spec_verified: '2026-12-19'

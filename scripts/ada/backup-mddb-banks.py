@@ -139,6 +139,9 @@ def main() -> int:
 
     mapping = ada_sync.load_bank_map()
     mddb = ada_sync.Mddb(args.mddb)
+    # recall summaries live on the ops plane; banks on the memory plane.
+    mddb_ops = ada_sync.Mddb(os.environ.get(
+        "MDDB_OPS_URL", "http://100.123.163.11:11025/v1"))
 
     # Bank collections + the rolling recall summaries (the other recallable
     # state that exists only in MDDB).
@@ -158,7 +161,9 @@ def main() -> int:
     written = 0
     for collection, privacy in dict.fromkeys(collections):
         try:
-            data = dump_collection(mddb, collection)
+            client = (mddb_ops if collection.startswith(
+                "ada-ha-recall-summary-") else mddb)
+            data = dump_collection(client, collection)
         except Exception as exc:
             print(f"  ! {collection}: {exc}")
             continue

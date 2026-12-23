@@ -1,0 +1,153 @@
+id: flat-regime-allocation-what-should-the-b-8ba588
+title: FLAT-regime allocation — what should the book hold when SET mom6 gate is off?
+column: done
+updated: 2026-12-18 18:36
+tags:
+- trading-strategy-eval
+- set
+- regime
+- allocation
+- defensive
+spec: 'Learning from 2026-12-15 evals: the regime6m gate keeps sector-mom12 flat ~43% of months (102/239). During
+  FLAT the strategy holds cash — but ''cash'' may be leaving return on the table.
+
+
+  Test on existing data (set.csv, sethd.csv, mai.csv, usd_thb.csv, xau_usd*.csv, T-bill proxy if available):
+
+  - Candidate defensives during SET mom6<=0 regimes: (a) cash/THB money-market ~policy rate, (b) SETHD high-dividend
+  ETF, (c) gold (XAUUSD or THB terms), (d) USD/THB carry (long USD when baht weak?), (e) MAI index.
+
+  - For each: return, vol, Sharpe, maxDD specifically INSIDE down-regime months vs the flat-cash baseline; then
+  composite: gated sector-mom12 + best defensive sleeve vs gated + cash.
+
+  - Question: does a defensive sleeve improve the combined equity curve (return per unit DD) or just add noise?
+
+  - Cost-aware, monthly marks, same 2007->now window as set_sector_rotation.py for comparability.
+
+
+  Deliverable: docs/reports/set-flat-regime-defensive-<date>.md + .json. If a sleeve wins, it becomes a candidate
+  overlay on the live sector paper ledger.
+
+
+  NOTE: needs tony-dell data (set_pit panel + index CSVs) — pin executor=devin when queueing.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797586078
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-181130-learning-from-2026-12-15-evals
+  sweep:
+    stale_running: 2026-12-18 18:33
+  verified: true
+ref: OPS-2623
+comms:
+- at: 2026-12-15 21:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 16:27
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.66 > 0.7)'
+- at: 2026-12-18 16:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:29
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 16:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.28 > 0.75)'
+- at: 2026-12-18 16:32
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 16:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:57
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 18:10
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 18:11
+  from: chaba
+  text: started devin-task-25691218-181130-learning-from-2026-12-15-evals on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 18:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): sector-mom12 ungated monthly ledger regenerates via `live/set_sector_paper.py`
+    w; [edge-exhaust-sector-mom12-pit] primer injected 8 lesson(s): Dispatch worktrees ; Lab CSVs (set.csv, mai.csv,
+    xau_usd.csv, usd_thb.csv) are gitignored and absent ; Parent/program cards whose spec is a standing directive
+    produce best as a dated ; `set_timing_overlay_paper.composite_signal(data, cal, series)` needs the bovespa;
+    [set-factor-paper-liqgate] primer injected 8 lesson(s): A car'
+- at: 2026-12-18 18:28
+  from: devin
+  text: 'eval done: gold wins the flat-regime sleeve — gated+gold_thb +1010%/CAGR12.9%/Sharpe0.73/maxDD-26.6% (Calmar0.48)
+    vs cash0 +358%/0.55/-44.1% (0.18); gold_usd +1243%/0.76/-30.1%. cash@policy +416% (+0.6pp/yr free). SETHD/1DIV/carry/MAI
+    rejected. Caveat: edge concentrated post-2019 gold bull. --flat-sleeve flag wired into set_sector_paper.py (verified
+    vs eval). Deliverables: docs/reports/set-flat-regime-defensive-2026-12-18.{md,json} + inputs/ + flat-regime-sleeve-returns.csv'
+- at: 2026-12-18 18:29
+  from: devin
+  text: 'DONE. Deliverables committed on dispatch branch (565f6c0217a + outcome 7f39a11d681): docs/reports/set-flat-regime-defensive-2026-12-18.{md,json}
+    + flat-regime-sleeve-returns.csv + inputs/ (BoT policy+Tbill, 1DIV TR) + research/set_flat_regime_defensive.py.
+    Answer: YES a sleeve beats cash — gold_thb composite +1010%/CAGR12.9%/Sharpe0.73/maxDD-26.6%/Calmar0.48 vs cash0
+    +358%/0.55/-44.1%/0.18; gold_usd +1243%/0.76/-30.1%. Runner-up free fix: policy-rate cash +416%. Rejected: SETHD,
+    1DIV, USD carry,'
+- at: 2026-12-18 18:33
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-181130-learning-from-2026-12-15-evals no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 18:34
+  from: chaba
+  text: 'merge-sweep: merged fd6e593d (dispatch/25691218-181130-learning-from-2026-12-15-evals from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-181130-learning-from-2026-12-15-evals.md)
+    — auto-closed'
+- at: 2026-12-18 18:34
+  from: local
+  text: 'pub milestone: card verified: flat-regime-allocation-what-should-the-b-8ba588 on idc03 — merged fd6e593d
+    (dispatch/25691218-181130-learning-from-2026-12-15-evals from tony-dell) -> origin/master — verified — a — merged
+    fd6e593d (dispatch/25691218-181130-learning-from-2026-12-15-evals from tony-dell) -> origin/master — verified
+    — auto-closed [evt-a697c75f32dc5715]'
+- at: 2026-12-18 18:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-181130-learning-from-2026-12-15-evals,
+    branch dispatch/25691218-181130-learning-from-2026-12-15-evals on tony-dell'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:36
+  from: chaba
+  text: pushed dispatch/25691218-181130-learning-from-2026-12-15-evals to origin
+- at: 2026-12-18 18:36
+  from: chaba
+  text: dispatch/25691218-181130-learning-from-2026-12-15-evals already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-18 18:10
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-181130-learning-from-2026-12-15-evals.md

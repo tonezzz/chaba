@@ -1,0 +1,135 @@
+id: gold-thb-flat-sleeve-expression-feasibil-49a12a
+title: Gold_THB flat-sleeve expression feasibility — what instrument, what cost
+column: done
+updated: 2026-12-19 06:03
+tags:
+- trading-strategy-eval
+- gold
+- feasibility
+spec: 'Follow-up to OPS-2623 (merged: docs/reports/set-flat-regime-defensive-2026-12-18.md) — gated+gold_THB composite
+  +1010%/Sharpe0.73/maxDD-26.6% vs cash +358%/0.55/-44.1% during 102 FLAT months. OPS-0135 is wiring the paper ledger.
+  OPEN QUESTION (same shape as OPS-2618 was for SET shorts): what instrument actually delivers gold_THB exposure
+  at retail, and at what cost?
+
+
+  Tony''s broker map (card comms 2026-12-15): SET=TTB, gold/usd-thb/foreign stocks=PoTang, eToro reactivating. PoTang
+  gold offerings to verify: physical gold bars (spread+premium+storage), gold savings/passbook, XAU/USD spot or
+  CFD, gold ETF on SET if any (e.g. GOLD ETF exists on SET? verify). For each: spread/premium %, minimum ticket,
+  THB conversion path (the sleeve is XAUUSD x USDTHB — does PoTang quote THB directly or USD?), monthly-switch friction
+  vs the eval''s 0.15%/side assumption, and whether ~monthly holding during FLAT episodes (avg ~5 months, longest
+  17) suits the instrument (bars have buy/sell spread per switch ~2-5%?).
+
+
+  Deliverable: docs/reports/set-gold-sleeve-feasibility-2026-12-XX.md — per-instrument verdict (harvestable / paper-only
+  / needs different expression like gold-miner equity or BTC proxy), cost reality vs model, recommendation for the
+  paper ledger''s instrument field. Web research + PoTang published fee schedules; no login needed. Pin executor=devin
+  at creation if re-dispatched.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797598471
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-201346-follow-up-to-ops-2623-merged-d
+  result: 'exit=0 asks/25691218-201346-follow-up-to-ops-2623-merged-d/transcript.json | devin-task-25691218-201346-follow-up-to-ops-2623-merged-d.service:
+    Consumed 39.736s CPU time over 7min 52.160s wall clock time, 1.3G memory peak, 592.7M memory swap peak.'
+  verified: true
+ref: OPS-0141
+comms:
+- at: 2026-12-18 19:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:54
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 19:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 19:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 20:01
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-18 20:13
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 20:13
+  from: chaba
+  text: started devin-task-25691218-201346-follow-up-to-ops-2623-merged-d on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 20:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [flat-sleeve-paper-ledger-gold-thb-during-f800fe] primer injected 8 lesson(s):
+    j; Caddy forward_auth on tony-dell''s double-proxy edge (:443 serve -> :80 -> :8080); Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/` — set_stocks lives; Gold `paper_trade.py` has no Sharpe — reconstruct
+    daily equity as N0 + cumulativ; Lab CSVs (set.csv, mai.csv, xau_usd.csv, usd_thb.csv) are gitignored and absent
+    ; Thai gold shops quote THB/บาททอง; RT cost = (tout-tin)/mid. b'
+- at: 2026-12-18 20:14
+  from: devin
+  text: dispatch started — reading OPS-2623 report + paper-ledger wiring, then web research on PoTang gold products
+    (bars/savings/XAU spot/SET gold ETF) and eToro gold. Report lands at docs/reports/set-gold-sleeve-feasibility-2026-12-18.md
+- at: 2026-12-18 20:21
+  from: devin
+  text: 'DONE — docs/reports/set-gold-sleeve-feasibility-2026-12-18.md (commit 506b65f). Verdict: two harvestable
+    expressions. (1) YLG Gold Wallet 96.5% via PoTang = cheapest measured (RT 0.12% vs model 0.15%/side; Tony already
+    has account 00231489). (2) GLD.BK KTAM gold ETF = only live liquid SET gold ETF, unhedged (FX Hedging 0.00%)
+    so THB price = exact gold_THB sleeve; ~0.5-0.7%/crossing + 0.82%/yr fee — immaterial vs +650pp edge. GOLD99/KG965
+    dead, BCHAY unverified, K-GOLD-A FX-hedged (wrong sleeve),'
+- at: 2026-12-18 20:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 asks/25691218-201346-follow-up-to-ops-2623-merged-d/transcript.json | devin-task-25691218-201346-follow-up-to-ops'
+- at: 2026-12-18 20:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:27
+  from: chaba
+  text: pushed dispatch/25691218-201346-follow-up-to-ops-2623-merged-d to origin
+- at: 2026-12-18 20:27
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 20:27
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 20:27
+  from: chaba
+  text: auto-merged a62fcbc2 (dispatch/25691218-201346-follow-up-to-ops-2623-merged-d) → origin/master
+- at: 2026-12-18 20:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-201346-follow-up-to-ops-2623-merged-d,
+    branch dispatch/25691218-201346-follow-up-to-ops-2623-merged-d'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (9fbb50f) [2026-12-18T13:33]
+    — maps to OPS-0141'
+claim:
+  since: 2026-12-18 20:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 20:34
+  note: verified — evidence checks green, closing itself

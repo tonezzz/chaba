@@ -1,0 +1,194 @@
+= Trendline God T2 — OLS Regression Channel — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: REJECT 2026-12-19 (phase-1 falsified)''' — horizon H2 weeks–H3 months · asset class thai-equity-index+stocks. Registry id <code>trend-regression-channel</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Pullback-to-mean trend entry. Per series at close t: trailing-L-bar OLS of close on bar index (L ∈ {20, 60}); enter long when slope b_t>0 AND close_{t-1}>fitted_{t-1} (was above mean) AND close_t≤fitted_t AND close_t≥lower_t (fitted−2σ). Exit when b_t<0 OR close_t<lower_t. Same 4 expressions as T1; 2 grid cells × 4 = 8 canonical scored variants.
+
+== 2. Edge hypothesis — why it should work ==
+
+In an established uptrend, pullbacks to the regression mean mark low-risk re-entries; slope-flip/channel-break exits cut losers early — a mean-anchored trend variant distinct from T1's breakout trigger.
+
+== 3. When it fails ==
+
+Pullbacks in uptrends keep falling — slope flips before the pullback resolves; L20 churns 69-87 round-trips per expression in chop.
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2016-01-04 → 2026-12-18
+|-
+| Total return || +4.3%
+|-
+| CAGR || +0.4%
+|-
+| Sharpe || 0.09
+|-
+| Max drawdown || -27.0%
+|-
+| Exposure || 28.0%
+|-
+| Benchmark total return || +18.6%
+|-
+| Benchmark Sharpe || 0.18
+|-
+| Rebalances || n/a
+|-
+| Final holdings || n/a
+|-
+| Definition hash || see strategy-registry.json entry
+|-
+| Holdout || 2026-12-19 → 2027-06-30
+|}
+
+== 5. Equity curve (basket-ew L60 (least-bad tradeable cell)) ==
+
+<graph-mermaid>
+xychart-beta
+    title "Trendline God T2 — OLS Regression Channel equity vs benchmark"
+    x-axis [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 2.6
+    line [1.11, 1.12, 1.10, 1.06, 1.07, 1.18, 1.14, 1.11, 1.09, 1.02, 1.04]
+    line [2.01, 2.34, 2.11, 2.16, 1.88, 2.09, 2.08, 1.79, 1.80, 1.65, 1.95]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2016 || +11.3% || +22.3% || 1.11x
+|-
+| 2017 || -1.2% || +14.9% || 1.12x
+|-
+| 2018 || -2.1% || -11.4% || 1.10x
+|-
+| 2019 || -3.0% || +2.0% || 1.06x
+|-
+| 2020 || +0.6% || -14.0% || 1.07x
+|-
+| 2021 || +8.3% || +9.5% || 1.18x
+|-
+| 2022 || -3.3% || -1.1% || 1.14x
+|-
+| 2023 || -2.6% || -14.8% || 1.11x
+|-
+| 2024 || -2.0% || -0.1% || 1.09x
+|-
+| 2025 || -7.0% || -7.3% || 1.02x
+|-
+| 2026 || +2.7% || +16.4% || 1.04x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-27.0%</b> (2016-01-04 → 2026-12-18, 2662 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/trendline-phase1/ledger_trend-regression-channel_basket-ew_L60.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 28.0% of trading days (2662-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2016 || +11.3% || +22.3%
+|-
+| 2017 || -1.2% || +14.9%
+|-
+| 2018 || -2.1% || -11.4%
+|-
+| 2019 || -3.0% || +2.0%
+|-
+| 2020 || +0.6% || -14.0%
+|-
+| 2021 || +8.3% || +9.5%
+|-
+| 2022 || -3.3% || -1.1%
+|-
+| 2023 || -2.6% || -14.8%
+|-
+| 2024 || -2.0% || -0.1%
+|-
+| 2025 || -7.0% || -7.3%
+|-
+| 2026 || +2.7% || +16.4%
+|}
+
+== 10. Signal timeline ==
+
+Daily-close OLS channel on each expression; basket legs through the same frozen funnel as T1.
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+8 canonical cells scored 2026-12-19 (phase-1); declared sensitivities SCORED phase-2 2026-12-19 (+8 variants): decile cohort basket x2 — L20 still falsified (−30.5%), L60 +42.0%/NWt+0.17/DSR0.023 is the only non-falsified T2 print anywhere but a single post-hoc cell at noise-level stats; pre-2016 index x6 — set50/set100 remain falsified (NWt −2.11…−0.59), idx-mai L20 +355.8%/DSR0.457 untradable. Verdict unchanged REJECT. Per-cell tables: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md and trendline-god-family-phase2-2026-12-19.md
+
+== 13. Oracle comparison ==
+
+289-episode basket oracle shared with the family run (trendline-oracle-replay.json): T2 basket cells are the worst in the family — L20 82 episodes, net mean −0.43%, win 26%, median hindsight capture −77.8%. Index legs N/A per freeze.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Distinct mechanism from T1 (mean-pullback vs breakout) — worth scoring once under register-before-score
+
+'''Cons'''
+* Negative net on EVERY tradeable expression: set50 −38.7%/−29.2%, set100 −34.6%/−19.4%, basket −31.7%/+4.3%
+* NW-t −1.71…−0.49; DSR = 0.0 everywhere
+* Worst basket oracle economics in the family (L20: 82 episodes, net mean −0.43%, win 26%)
+
+== 15. Known failure modes ==
+
+* Whipsaw churn — pullback entries fire repeatedly in chop
+* Slope-lag exits — give back trend gains before flipping
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: REJECT — economically falsified on all tradeable expressions (negative gross AND net). Registry status=reject. Do not re-test L{20,60} pullback variants without a new edge hypothesis (new card).'''
+
+None — family member retired. If mean-pullback trend is ever revisited it needs a different mechanism (e.g. band-touch + confirmation), registered fresh.
+
+== Phase-1 cell summary (all 8 cells in docs/reports/trading-strategy-eval/trendline-phase1/) ==
+
+{| class="wikitable"
+! Expression !! L20 ret/SR !! L60 ret/SR !!
+|-
+| idx-set50 || −38.7% / −0.57 || −29.2% / −0.48 |
+|-
+| idx-set100 || −34.6% / −0.49 || −19.4% / −0.31 |
+|-
+| idx-mai (untradable) || −23.5% / −0.29 || +2.6% / +0.07 |
+|-
+| basket-ew || −31.7% / −0.41 || +4.3% / +0.09 |
+|}
+<small>''NW-t negative on every tradeable cell; DSR 0.0 on all 8. Full table: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md''</small>
+
+== Sources ==
+
+* <code>experiments/trading-strategy-eval/trendline_eval.py</code>
+* <code>experiments/trading-strategy-eval/trendline_eval_phase2.py</code>
+* <code>experiments/trading-strategy-eval/trendline_oracle.py</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.json</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.md</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

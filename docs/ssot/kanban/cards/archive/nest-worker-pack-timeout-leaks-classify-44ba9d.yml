@@ -1,0 +1,163 @@
+id: nest-worker-pack-timeout-leaks-classify-44ba9d
+title: nest-worker pack-timeout leaks classify.py orphans — 4 zombie runners burned LiteLLM calls for 27h
+column: done
+updated: 2026-12-16 04:28
+priority: high
+tags:
+- nest-worker
+- takeout-nest
+- resource-leak
+- litellm-spend
+spec: "FOUND 2026-12-07 on idc03 (disk 91%->78%, ~38G reclaimed by killing orphans).\n\nBUG: takeout-nest-worker
+  pack runs classify.py via /bin/sh -c wrapper with subprocess timeout=21600s (6h). On TimeoutExpired the wrapper
+  dies but the python GRANDCHILD survives, reparented to systemd --user (PPID 900), cwd deleted, still holding LiteLLM
+  :4000 connections and still making vision API calls against a dead workdir.\n\nEVIDENCE: 5 concurrent classify.py
+  on same --dir/--workdir; 4 confirmed orphans (etimes 9h42m/27h50m/21h47m/15h45m, cwd=cls-Archive (deleted), PPID=900).
+  Each prior 6h timeout leaked one. Orphan SIGTERM handler rmtrees its per-run ~13G extraction — killing them freed
+  ~38G and dropped / to 78%. GC live-proc gate counted them live, protecting 64G scratch. Duplicate runners also
+  multiply Gemini vision spend on the same 2824-image album (incremental dedup is snapshot-at-start, not coordinated).\n\nFIXES
+  (pick one or combine):\n  a) nest-worker.py: kill process GROUP on timeout (start_new_session=True + os.killpg)
+  instead of just the sh wrapper\n  b) classify.py: orphan watchdog — periodic getppid()==1 check or PR_SET_PDEATHSIG,
+  exit if parent dead\n  c) nest-worker.py discovery: reaper pass — kill classify.py whose cwd is deleted or whose
+  pack has no live claim\n  d) takeout-nest-worker.service: KillMode/TimeoutStopSec review (cgroup kill on stop)\nALSO:
+  add per-N-images heartbeat logging — current run went 3.5h with zero journal output between phase transitions,
+  making stall-vs-slow undiagnosable.\n\nVERIFIED SAFE KILL PROCEDURE: SIGTERM orphans (their _sigterm handler rmtrees
+  own per-run dir only); confirm legit run = child of live sh wrapper with non-deleted cwd."
+ref: OPS-2077
+comms:
+- at: 2026-12-07 20:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 20:12
+  from: chaba
+  text: classified as devin (kw:diagnos conf 1.00)
+- at: 2026-12-07 20:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-07 20:13
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.41 > 1.5)'
+- at: 2026-12-07 20:13
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 20:14
+  from: chaba
+  text: started devin-task-25691207-201353-found-2026-12-07-on-idc03-disk on tony-dell (dispatch)
+- at: 2026-12-07 20:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): nohup kill: `kill <pid>` on a nohup''d python can hit the wrapper and orphan
+    the ; [idc03-disk-98pct-cleanup] RESOLVED 2026-12-06 ~16:45 +07. / now 65% (104G free,; `subprocess.run(timeout=N)`
+    kills only the direct child — a `sleep` grandchild k; [yomi-idc03-active-refresh-cgroup-oom] Duplicate dispatch
+    (20261127-184834) veri; A card''s "likely also affects X" hypothesis needs a live check: timer-sentinel r; Dead-without-evidence
+    runs (RuntimeMaxSec/SIGKILL/failed rt_l'
+- at: 2026-12-07 20:19
+  from: devin
+  text: 'BRIDGE LIVE 2026-12-07 ~20:20 +07: nest-orphan-reaper job deployed fleet-wide (commit eb9492b31e7) — 30-min
+    sweep on the 4 takeout-nest-worker hosts (idc03/tony_dell/con01/idc02), SIGTERMs pack-tool procs with deleted
+    cwd or dead wrapper parent, SIGKILL after 10s grace. Orphan lifetime now bounded to ≤30min instead of 27h; orphan
+    rmtree still reclaims the ~13G/run scratch. Verified: units rendered+enabled+active on all 4, manual service
+    run clean (no orphans post-cleanup). RETIRE this job once t'
+- at: 2026-12-07 20:22
+  from: devin
+  text: 'dispatch started on tony-dell. Plan: (a)+(c) process-group kill + orphan reaper in scripts/ada/nest-worker.py,
+    (b) orphan watchdog + heartbeat in tools/classify.py — live copy is gdrive:takeout-nest/tools/classify.py (repo
+    copy still unmerged on dispatch/20261206-112009), (d) verified transient unit already KillMode=control-group.
+    GC live-proc gate gets orphan visibility in report.'
+- at: 2026-12-07 20:32
+  from: devin
+  text: DONE — commit 00c3069f631 on dispatch/25691207-201353-found-2026-12-07-on-idc03-disk (not pushed; merge-sweep
+    lands it). (a) run_timed() killpg on timeout for every pack step — grandchildren die with the sh wrapper; PackTimeout
+    -> pack failed marker (stops infinite 6h re-burn). (c) reap_orphans() at pass start + per claim — SIGTERM/SIGKILL
+    procs with deleted cwd under WORKDIR or no nest-worker ancestor (verified live vs running cls-Archive classify.py).
+    (b) classify.py patched LIVE on gdrive:tak
+- at: 2026-12-07 20:36
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-201353-found-2026-12-07-on-idc03-disk no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-07 20:38
+  from: tony-dell
+  text: 'finished (ok): exit=0 ontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691207-201353-found-2026-12-07-on-i'
+- at: 2026-12-07 20:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 20:38
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 20:38
+  from: chaba
+  text: pushed dispatch/25691207-201353-found-2026-12-07-on-idc03-disk to origin
+- at: 2026-12-07 20:38
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-07 20:38
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-07 20:38
+  from: chaba
+  text: auto-merged 11368b8a (dispatch/25691207-201353-found-2026-12-07-on-idc03-disk) → origin/master
+- at: 2026-12-07 20:38
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-201353-found-2026-12-07-on-idc03-disk,
+    branch dispatch/25691207-201353-found-2026-12-07-on-idc03-disk'
+- at: 2026-12-07 20:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (8ca04ca) [2026-12-07T13:52]
+    — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (f133d58) [2026-12-07T13:43]
+    — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (11368b8) [2026-12-07T13:40]
+    — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (11368b8) [2026-12-07T13:39]
+    — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (7d67a92)
+    [2026-12-07T13:29] — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (635383c)
+    [2026-12-07T13:28] — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (1f08c3c)
+    [2026-12-07T13:26] — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (eb9492b) [2026-12-07T13:19]
+    — maps to OPS-2077'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (eb9492b) [2026-12-07T13:18]
+    — maps to OPS-2077'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 20:36
+  result: 'exit=0 ontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691207-201353-found-2026-12-07-on-idc03-disk.service:
+    Consumed 2min 5.721s CPU time over 18min 35.871s wall clock time, 1.6G memory peak, 631.3M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-07 20:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 20:46
+  note: verified — evidence checks green, closing itself

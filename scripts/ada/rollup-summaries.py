@@ -151,7 +151,8 @@ def rollup_instance(mddb: "ada_sync.Mddb", instance: str, dry: bool) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mddb", default=ada_sync.MDDB)
+    ap.add_argument("--mddb", default=os.environ.get(
+        "MDDB_OPS_URL", "http://100.123.163.11:11025/v1"))
     ap.add_argument("--instance", action="append",
                     help="limit to instance(s); default = all from bank registry")
     ap.add_argument("--dry-run", action="store_true")

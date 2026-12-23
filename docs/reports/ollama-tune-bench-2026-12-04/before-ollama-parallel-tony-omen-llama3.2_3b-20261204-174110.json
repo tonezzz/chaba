@@ -1,0 +1,226 @@
+{
+  "mode": "generate",
+  "model": "llama3.2:3b",
+  "levels": {
+    "1": {
+      "parallel": 1,
+      "runs": [
+        {
+          "run": 0,
+          "batch_wall_ms": 323905,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 323904,
+              "server_total_ms": 323825,
+              "client_overhead_ms": 79,
+              "eval_tokens": 200,
+              "decode_toks": 0.62,
+              "prefill_toks": 22.77,
+              "load_ms": 6
+            }
+          ],
+          "aggregate_decode_toks": 0.62,
+          "slowest_wall_ms": 323904,
+          "errors": 0
+        },
+        {
+          "run": 1,
+          "batch_wall_ms": 317123,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 317116,
+              "server_total_ms": 317060,
+              "client_overhead_ms": 56,
+              "eval_tokens": 200,
+              "decode_toks": 0.63,
+              "prefill_toks": 55.39,
+              "load_ms": 21
+            }
+          ],
+          "aggregate_decode_toks": 0.63,
+          "slowest_wall_ms": 317116,
+          "errors": 0
+        }
+      ],
+      "ttft": {
+        "ok": true,
+        "ttft_ms": 3079
+      }
+    },
+    "2": {
+      "parallel": 2,
+      "runs": [
+        {
+          "run": 0,
+          "batch_wall_ms": 332919,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 332913,
+              "server_total_ms": 332881,
+              "client_overhead_ms": 32,
+              "eval_tokens": 200,
+              "decode_toks": 1.94,
+              "prefill_toks": 275.37,
+              "load_ms": 24
+            },
+            {
+              "ok": true,
+              "wall_ms": 229769,
+              "server_total_ms": 229741,
+              "client_overhead_ms": 28,
+              "eval_tokens": 200,
+              "decode_toks": 0.9,
+              "prefill_toks": 6.65,
+              "load_ms": 15
+            }
+          ],
+          "aggregate_decode_toks": 1.2,
+          "slowest_wall_ms": 332913,
+          "errors": 0
+        },
+        {
+          "run": 1,
+          "batch_wall_ms": 338046,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 145148,
+              "server_total_ms": 145127,
+              "client_overhead_ms": 21,
+              "eval_tokens": 200,
+              "decode_toks": 1.39,
+              "prefill_toks": 49.41,
+              "load_ms": 18
+            },
+            {
+              "ok": true,
+              "wall_ms": 338045,
+              "server_total_ms": 338016,
+              "client_overhead_ms": 29,
+              "eval_tokens": 200,
+              "decode_toks": 1.04,
+              "prefill_toks": 71.65,
+              "load_ms": 24
+            }
+          ],
+          "aggregate_decode_toks": 1.18,
+          "slowest_wall_ms": 338045,
+          "errors": 0
+        }
+      ],
+      "ttft": {
+        "ok": true,
+        "ttft_ms": 98012
+      }
+    },
+    "4": {
+      "parallel": 4,
+      "runs": [
+        {
+          "run": 0,
+          "batch_wall_ms": 600113,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 160642,
+              "server_total_ms": 160615,
+              "client_overhead_ms": 27,
+              "eval_tokens": 200,
+              "decode_toks": 1.25,
+              "prefill_toks": 42.15,
+              "load_ms": 12
+            },
+            {
+              "ok": false,
+              "wall_ms": 600108,
+              "error": "timed out"
+            },
+            {
+              "ok": true,
+              "wall_ms": 267666,
+              "server_total_ms": 267647,
+              "client_overhead_ms": 19,
+              "eval_tokens": 200,
+              "decode_toks": 1.88,
+              "prefill_toks": 123.28,
+              "load_ms": 18
+            },
+            {
+              "ok": false,
+              "wall_ms": 600105,
+              "error": "timed out"
+            }
+          ],
+          "aggregate_decode_toks": 0.67,
+          "slowest_wall_ms": 600108,
+          "errors": 2
+        },
+        {
+          "run": 1,
+          "batch_wall_ms": 600113,
+          "requests": [
+            {
+              "ok": false,
+              "wall_ms": 600107,
+              "error": "timed out"
+            },
+            {
+              "ok": false,
+              "wall_ms": 600109,
+              "error": "timed out"
+            },
+            {
+              "ok": false,
+              "wall_ms": 600107,
+              "error": "timed out"
+            },
+            {
+              "ok": true,
+              "wall_ms": 450726,
+              "server_total_ms": 450673,
+              "client_overhead_ms": 53,
+              "eval_tokens": 200,
+              "decode_toks": 0.45,
+              "prefill_toks": 18.49,
+              "load_ms": 25
+            }
+          ],
+          "aggregate_decode_toks": 0.33,
+          "slowest_wall_ms": 600109,
+          "errors": 3
+        }
+      ],
+      "ttft": {
+        "ok": true,
+        "ttft_ms": 3443
+      }
+    }
+  },
+  "verdict": {
+    "baseline_agg_toks": 0.62,
+    "levels": {
+      "1": {
+        "mean_agg_toks": 0.62,
+        "scaling_vs_n1": 1.0,
+        "verdict": "serialized"
+      },
+      "2": {
+        "mean_agg_toks": 1.19,
+        "scaling_vs_n1": 1.91,
+        "verdict": "parallel"
+      },
+      "4": {
+        "mean_agg_toks": 0.5,
+        "scaling_vs_n1": 0.8,
+        "verdict": "serialized"
+      }
+    }
+  },
+  "host": "tony-omen",
+  "base_url": "http://100.75.102.88:11434",
+  "ssh": null,
+  "at": "2026-12-04T10:41:10+00:00"
+}

@@ -1,0 +1,97 @@
+title: gmail-token-watch — daily OAuth freshness probe on both token hosts (AUD-2619)
+date: 2026-12-18
+dispatch: 20261218-162224-two-workstreams-1-monitor-code
+card: gmail-oauth-token-expires-every-7-days-t-a91796
+ref: AUD-2619
+
+problem: |
+  GCP project 517766007004's OAuth consent screen was in Testing mode,
+  so the ada-gmail-token.json refresh token died 7 days after consent —
+  the 2026-12-12/13 outage (invalid_grant on every gmail consumer).
+  scripts/ada/gmail-auth.py --check verifies a token on demand, but
+  nothing watched freshness BETWEEN checks: gmail-bank-fetch exits 0
+  on no-request, and the failure only surfaced via failed-job noise.
+  Token slots live on tony-dell AND idc03 (ssot.secrets.yml
+  ada-gmail-token) feeding gmail-mail-watch/archive (idc03),
+  gmail-statement-index/bank-fetch (tony-dell), doc-archive door.
+
+change: |
+  - scripts/ops/gmail-token-watch.py (new, stdlib-only) — per-host
+    daily probe: refresh-token grant at token_uri + Gmail profile
+    whoami (same liveness check as gmail-auth.py --check). State
+    ~/.local/state/gmail-token-watch.json tracks last_ok_at, a
+    per-refresh_token-fingerprint consent_at (anchor for the 7-day
+    fuse; file mtime fallback, immune to secrets-converge rewrites),
+    and a blind-window anchor. Findings -> deduped board-api /inbox
+    (24h/condition); exit 1 on dead/missing/malformed/blind-window so
+    job-health-sweep/timer-sentinel also sees it. OFF SWITCH:
+    ~/.config/gmail-token-watch.off.
+  - scripts/ada/gmail-auth.py — _write_token now records
+    consented_at (ISO UTC) so future grants carry an exact mint
+    timestamp; existing tokens fall back to file mtime.
+  - ssot.jobs.yml — gmail-token-watch declared on idc03 (06:50) +
+    tony_dell (06:55), daily, persistent, 5m timeout, emit_run.
+  - scripts/render-jobs.py — gmail-token-watch added to
+    FLEET_SHARED_IDS (per-host instances, one per token slot).
+  - systemd/generated/{idc03,tony_dell}/gmail-token-watch.{service,timer}
+    rendered; docs/ssot/generated/jobs.*.yml catalogs re-rendered
+    (also picked up pre-existing catalog drift — deploy-map-audit on
+    con01, news-event-rescore on idc03 — that jobs-render-drift was
+    already flagging).
+  - ssot.secrets.yml ada-gmail-token note updated: consent screen
+    PUBLISHED 2026-12-18 (card gmail-oauth-publish-consent-screen,
+    Tony answered 'published'); durability of the pre-publish grant
+    unverified — the watch is the verification lane. Supersedes
+    backlog card gmail-auth-health-timer.
+
+workstream-2 decision: |
+  Durable fix = PUBLISH the OAuth consent screen (chosen path, not
+  automated re-consent). Already actioned: request
+  publish-the-oauth-consent-screen-for-gcp-67fe61 on card
+  gmail-oauth-publish-consent-screen answered 'published' by Tony
+  2026-12-18 13:47. Caveat: the current grant was minted 2026-12-15
+  under Testing mode — whether it survives past ~2026-12-22 is
+  unverified; gmail-token-watch's consent-age warn (>5d) + dead
+  alert will surface it either way. If it dies, one manual
+  gmail-auth.py re-run mints a durable post-publish grant.
+
+verify: |
+  - pytest tests/ops/test_gmail_token_watch.py — 11 pass (dead,
+    missing, malformed, fresh-ok, consent-age warn, transient error,
+    blind-window, blind-recovery, grant re-anchor, fp-stable consent,
+    scope warn).
+  - --selftest: 6/6 fixture legs green.
+  - Simulated expiry: bogus token file -> FINDING token-dead [high],
+    rc=1. Missing file -> token-missing rc=1.
+  - Live: ran the script over ssh on idc03 AND tony-dell against the
+    real ada-gmail-token.json -> 'ok — token refreshes
+    (tonezzzz@gmail.com)', rc=0, 0 findings (grant ~3d old, under
+    the 5d warn line).
+  - render-jobs.py --check OK (516 jobs); jobs-render-drift.py
+    --repo-only 0 fail.
+
+deployment: |
+  INSTALLED + VERIFIED 2026-12-18 (dispatch 20261218-170505, con01):
+  - idc03: units landed ~16:51 via ansible jobs-units-converge post-merge;
+    gmail-token-watch.timer active since 16:52:06, next elapse
+    2026-12-19 06:51:47 +07.
+  - tony_dell: units were still absent at 17:05 (deploy-window skips this
+    card — no verify.deploy_hosts; converge-check would not have run
+    until 07:17 next day). Installed via the sanctioned path:
+    `ansible-playbook playbooks/jobs-units-converge.yml --limit tony-dell
+    -e jobs_units_apply=true` — --check --diff first showed gmail-
+    token-watch.{service,timer} as the ONLY drift (148 timers, 1
+    problem); apply copied both units, daemon-reload, enable --now.
+    Timer active since 17:14:22 +07, next elapse 2026-12-19 06:58:07.
+  - Live probe both hosts: `ok — token refreshes (tonezzzz@gmail.com)`,
+    rc=0, 0 findings.
+  - Simulated expiry (bogus refresh_token/token_uri copy, con01):
+    FINDING token-dead [high], rc=1; missing file -> token-missing
+    [high], rc=1; --selftest 6/6.
+  - jobs-render-drift --hosts tony_dell,idc03: zero findings for
+    gmail-token-watch. (30 pre-existing orphan-unit FAILs on those
+    hosts — units for jobs moved off dell/idc03, e.g. gmail-mail-watch,
+    mail-finance-digest, report-ledger-nightly — unrelated to this
+    card; orphan prune stays opt-in via jobs_units_prune.)
+  First scheduled elapse: idc03 06:50+jitter, tony_dell 06:55+jitter
+  on 2026-12-19; persistent=true catches up if the host was off.

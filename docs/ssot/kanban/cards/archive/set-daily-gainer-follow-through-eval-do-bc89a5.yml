@@ -1,0 +1,187 @@
+id: set-daily-gainer-follow-through-eval-do-bc89a5
+title: SET daily-gainer follow-through eval — do hot-sector pops continue or revert?
+column: done
+updated: 2026-12-23 04:24
+tags:
+- trading-strategy-eval
+- set
+- momentum
+- event-study
+spec: 'Origin: 2026-12-15 top-gainer scan vs live theories (sector-mom12 + regime6m gate was FLAT: SET mom6m -9.0%).
+  Today''s gainers split into two phenotypes: (a) momentum continuation — GGC +3.5% (PETRO top-tercile sector, stock
+  mom6m +71%), BJCHI +2.2% (CONS rank-1 sector, stock mom6m +264%); (b) dead-cat/speculative pops — PLE +25%, TRC
+  +3.9%, RML +16.7% all with stock mom6m -30% to -55% in or out of hot sectors.
+
+
+  Test on the existing PIT panel (set_pit_stocks + set_pit_sectors.csv + set_constituents_pit.csv, same loaders
+  as research/set_sector_rotation.py):
+
+  - EVENT: stock daily return >= +3% (robustness: top-decile day, >= +5%)
+
+  - CONDITIONERS: fine-sector mom12 tercile (top/mid/bot), stock trailing-6m return sign, market regime (SET 6m
+  mom > 0 vs <= 0)
+
+  - OUTCOME: forward 1/5/21 trading-day returns, EW mean + median + hit rate, vs unconditional baseline for same
+  conditioners
+
+  - KEY QUESTION: do top-tercile-sector gainers with positive stock mom6 continue while negative-mom6 gainers revert?
+  Is there a tradeable spread (e.g. long continuation / short dead-cat)?
+
+  - COST: 0.15% convention (sf.COST); report gross and net.
+
+  - Deliverable: docs/reports/set-daily-gainer-<date>.md + .json; if edge survives, register as strategy-registry
+  candidate (wave 2).'
+ref: OPS-2601
+comms:
+- at: 2026-12-15 19:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 19:36
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 19:36
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-15 19:36
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 19:36
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.00 > 1.5)'
+- at: 2026-12-15 19:42
+  from: devin
+  text: 'routing edited: executor=devin by devin: task needs tony-dell PIT stock panel (set_pit_stocks) — opencode/idc02
+    readonly lane cannot reach the data; pin devin executor like OPS-2602'
+- at: 2026-12-15 19:42
+  from: tony
+  text: put on hold
+- at: 2026-12-15 19:43
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:07
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~230s left)'
+- at: 2026-12-15 21:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 23:51
+  from: idc02
+  text: claimed
+- at: 2026-12-15 23:52
+  from: chaba
+  text: started devin-task-20261215-235230-origin-2026-12-15-top-gainer-s on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-15 23:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): sector-mom12 ungated monthly ledger regenerates via `live/set_sector_paper.py`
+    w; Registry `wave_1` now only contains mai-dual-momentum (+paper_summary sector-mom; [edge-exhaust-mom6-pit-verify]
+    primer injected 8 lesson(s): Dispatch worktrees o; [set-sector-momentum-dollar-neutral-long-0bda5d] primer injected
+    8 lesson(s): Re; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art; Dispatch
+    worktrees lack `experiments/gold-thb-usd-causality/d'
+- at: 2026-12-15 23:54
+  from: devin
+  text: 'started: PIT panel staged into worktree (set.csv + set_pit_sectors + set_pit_stocks x295); writing research/set_daily_gainer_eval.py
+    event-study (ret>=3% / top-decile / >=5%, conditioners sector-mom12 tercile x stock-mom6 sign x SET-mom6 regime,
+    fwd 1/5/21d, cost 0.15%)'
+- at: 2026-12-16 00:05
+  from: devin
+  text: 'done: docs/reports/set-daily-gainer-2026-12-15.{md,json} + research/set_daily_gainer_eval.py committed
+    on dispatch branch. Phenotype split CONFIRMED but honest edge is narrower than endpoint stats suggest: ~2/3
+    of the up-regime 21d LS spread is the day-1 dead-cat reversal (+66bp@>=3%, +149bp@>=5%); >=5% pops drift NEGATIVE
+    days 2-21; spread ~0/neg when SET mom6<=0 (currently FLAT). Only the 1-day regime-gated LS survives 0.15% cost
+    in-sample (net Sharpe 1.75/2.97, tiny baskets, borrow-feasibilit'
+- at: 2026-12-16 00:08
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261215-235230-origin-2026-12-15-top-gainer-s/transcript.json
+    | devin-task-2'
+- at: 2026-12-16 00:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-16 00:08
+  from: chaba
+  text: pushed dispatch/20261215-235230-origin-2026-12-15-top-gainer-s to origin
+- at: 2026-12-16 00:08
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 104.0s)
+- at: 2026-12-16 00:08
+  from: chaba
+  text: auto-merged 52338c24 (dispatch/20261215-235230-origin-2026-12-15-top-gainer-s) → origin/master
+- at: 2026-12-16 00:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-235230-origin-2026-12-15-top-gainer-s,
+    branch dispatch/20261215-235230-origin-2026-12-15-top-gainer-s'
+- at: 2026-12-16 00:18
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/set-daily-gainer-follow-through-eval-do-bc89a5.json
+  target_host: idc02
+  lane_envelope:
+    id: set-daily-gainer-follow-through-eval-do-bc89a5
+    card: set-daily-gainer-follow-through-eval-do-bc89a5
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/set-daily-gainer-follow-through-eval-do-bc89a5.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261215-235230-origin-2026-12-15-top-gainer-s
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261215-235230-origin-2026-12-15-top-gainer-s/transcript.json
+    | devin-task-20261215-235230-origin-2026-12-15-top-gainer-s.service: Consumed 5min 54.796s CPU time, 994.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-15 23:51
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 00:18
+  note: verified — evidence checks green, closing itself

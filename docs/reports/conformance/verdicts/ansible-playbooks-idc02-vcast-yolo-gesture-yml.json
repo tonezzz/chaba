@@ -1,0 +1,29 @@
+{
+ "unit": "ansible/playbooks/idc02-vcast-yolo-gesture.yml",
+ "purpose": "Converge the YOLO hand-pointer gesture detector on idc02 (card rebuild-gesture-control-using-yolo-83cf4a): install yolo-gesture.service user unit + one-time ~2GB detector venv bootstrap; report-only by default, gated apply.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Gate shape matches siblings and is registered in converge-check.py CONVERGES (idc02_vcast_yolo_apply) for daily --check drift detection; scope guard pins inventory_hostname=='idc02' + requires --limit on apply",
+  "Declare-verify symmetry complete: unit file ansible/files/idc02/user-units/yolo-gesture.service exists and is declared expected_state:active in ssot.audit.hosts.yml idc02 (~line 2915) with a note naming this playbook as owner; job SSOT filed at docs/ssot/jobs/vcast/2026-12-19-yolo-gesture-control.yml with deploy evidence",
+  "Retirement boundary respected in comments: revival scoped to the vcast gesture lane only; camwall/HA YOLO surfaces stay retired per docs/kb/retired-apps/computer-vision-yolo.md",
+  "Prerequisite stat-check reports missing venv/checkout/model files instead of failing; venv bootstrap and service enable are correctly apply-only and command-class (never auto-applied by converge-check)",
+  "daemon-reload is change-gated on the copy results; read-only state report (is-enabled/is-active + detector HTTP probe on 127.0.0.1:8785) gives consumer-side visibility",
+  "Unit payload verified: hand_yolov8n.pt single-class detector, POINTER_SINK=vcast:auto token->screen resolution, input-bridge frame source on idc03 :3010 — consistent with the job SSOT and ssot.apps.vcast.yml gesture contract"
+ ],
+ "drift_or_risk": [
+  "Venv bootstrap pins torch==2.14.0+cpu but leaves torchvision unpinned — a future torchvision release could resolve incompatible with the pinned torch (pip --no-deps on ultralytics mitigates the ultralytics side only); low likelihood, cheap fix is torchvision==<matching>",
+  "'Enable + start' task uses changed_when:true + failed_when:false — always reports changed and swallows enable failures; the follow-on state report surfaces the truth but the task result itself is noisy",
+  "Bootstrap is a ~2GB pip pull inside a shell task gated only on venv-absence — re-runs are idempotent (dir check) but a partially-created venv would re-run the full install; acceptable for a one-time bootstrap",
+  "Playbook relies on the idc02 chaba checkout being repo-synced for server.py/hand_yolov8n.pt — documented in the missing-prereq message; fleet-repo-sync owns freshness"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (131 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); ansible/files/idc02/user-units/yolo-gesture.service verified on disk; ssot.audit.hosts.yml idc02 yolo-gesture.service expected_state:active confirmed; converge-check CONVERGES entry confirmed (lines ~139-145); job SSOT docs/ssot/jobs/vcast/2026-12-19-yolo-gesture-control.yml read for consistency",
+ "at": "2026-12-19T23:00:00+07:00",
+ "actor": "devin"
+}

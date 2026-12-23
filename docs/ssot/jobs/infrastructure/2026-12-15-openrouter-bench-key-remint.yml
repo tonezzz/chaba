@@ -1,0 +1,82 @@
+title: OpenRouter bench key re-mint — paid_frontier lane restored
+subtitle: card re-mint-exhausted-openrouter-bench-key-r-b255fe (OPS-2528) — provisioning API mint, no Tony dashboard needed
+icon: "\U0001f511"
+
+decision:
+  summary: >
+    The exhausted OPENROUTER_BENCH_API_KEY was re-minted entirely by
+    agent via the OpenRouter provisioning API — the or-management.txt
+    management key (already vaulted on idc03 + tony-dell) can
+    POST /api/v1/keys, PATCH, and DELETE keys. No dashboard step, no
+    budget top-up needed: the $30 was a per-key LIMIT, not account
+    credits — a fresh key starts at $30 remaining.
+  implementation: >
+    1. GET /api/v1/keys (mgmt key via ssh from idc03, value never
+       printed) confirmed old key hash 4a3a30c2f856 still present,
+       limit 30 / reset null / exhausted.
+    2. POST /api/v1/keys {name: idc03-litellm-bench, limit: 30,
+       limit_reset: weekly, expires_at: 2027-06-30T23:59:59Z} -> new
+       key sk-or-v1-f1a…1a8, hash d1a8d3960d5a. Plaintext returned once,
+       staged to /tmp then written into litellm.env; never echoed.
+    3. VERIFY via GET /api/v1/auth/key with the new key: limit_reset
+       = weekly CONFIRMED (the 2026-11-25 mint's weekly reset silently
+       did not apply — always re-check after minting).
+    4. Rewrote OPENROUTER_BENCH_API_KEY in idc02
+       ~/.config/secrets/litellm.env (live slot; litellm.env is
+       live-only on idc02 — not a declared secrets slot) and in idc03's
+       dormant copy for rollback parity. Backup:
+       litellm.env.bak-20261215-orbench.
+    5. systemctl --user restart litellm on idc02; liveliness green via
+       direct :4000 and idc03 edge forward :4000.
+    6. e2e probes through the gateway with the ocb virtual key:
+       or-claude-fable-5.1, or-deepseek-v4-flash,
+       or-gemini-3.1-pro-preview, or-gemini-3.5-flash,
+       or-gemini-3.5-flash-lite, or-gemini-2.5-flash-lite all HTTP 200.
+       or-gemini-2.5-flash 404s — upstream model deprecated on OR
+       (key-independent, fails=442 pre-existing; carded ADA-2530).
+    7. OR-side attribution proven: GET /api/v1/keys shows new bench
+       hash usage $0.00054 after probes; fleet key unchanged.
+    8. DELETE /api/v1/keys/4a3a30c2… removed the exhausted old key.
+  sizing: >
+    $30/week matches the documented intent and observed peak
+    ($26.87/wk 2026-10-19). Weekly reset now VERIFIED applied —
+    resets Mondays 00:00 UTC. Expiry 2027-06-30 (~6.5 months) vs the
+    old key's 30-day expiry that contributed to this lapse; still
+    bounded, reviewable.
+  verified: >
+    - ocb-model-verify MDDB docs refreshed on ALL 5 hosts by manual
+      systemctl --user start opencode-models-verify.service:
+      idc02 05:09Z, idc03 05:09Z, tony-dell 05:11Z, con01 05:13Z,
+      tony-omen 05:15Z — litellm/or-claude-fable-5.1 = ok everywhere
+      (done-when needed >=3). idc02 auto-toggled fable + 2 or-gemini
+      legs back to enabled in opencode-serve config; other hosts
+      re-enable on their next hourly run via ENABLE_OK=2 hysteresis.
+    - paid_frontier lane claimable again — OPS-2523 options A/C
+      unblocked.
+  residuals: >
+    - or-gemini-2.5-flash is a dead upstream route (OR deprecated
+      google/gemini-2.5-flash) — carded ADA-2530, unrelated to key.
+    - idc03's litellm.env IS a declared secrets slot (vars.yml) —
+      unverified whether vault holds OPENROUTER_BENCH_API_KEY; if a
+      secrets-converge apply runs on idc03 it may strip/revert the
+      dormant copy. Live traffic unaffected (idc03 litellm inactive).
+    - New key plaintext transited one ssh stdin script; an earlier
+      malformed attempt echoed it into the dispatch session log on
+      idc02 (~/.local/share/devin-dispatch/) — same-host exposure
+      only, but noted for honesty.
+    - key-watch/or-key-watch does not probe the bench key (known
+      followup from 2026-11-25 job doc) — bench-key exhaustion will
+      again be silent until probes fail. Worth carding if wanted.
+
+files:
+  - docs/ssot/infrastructure/ssot.llm-gateway.yml            # openrouter_bench_key state -> RESTORED
+  - docs/ssot/infrastructure/ssot.secrets.yml               # openrouter-litellm-bench notes/rotate/slots
+  - idc02:~/.config/secrets/litellm.env                     # OPENROUTER_BENCH_API_KEY -> sk-or-v1-f1a…1a8 (live-only file)
+  - idc02:~/.config/secrets/litellm.env.bak-20261215-orbench # pre-change backup
+  - idc03:~/.config/secrets/litellm.env                     # dormant rollback copy synced
+  - OR account: key idc03-litellm-bench hash d1a8d3960d5a created; hash 4a3a30c2f856 deleted
+
+followups:
+  - "ADA-2530: or-gemini-2.5-flash upstream deprecated — repoint or remove route."
+  - "Consider adding OPENROUTER_BENCH_API_KEY to or-key-watch probe slots so bench-key exhaustion pages before probes fail."
+  - "Verify idc03 vault coverage for litellm.env OPENROUTER_BENCH_API_KEY before next secrets-converge on idc03."

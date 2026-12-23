@@ -1,0 +1,124 @@
+title: "opencode-lane-generalize-staged-dispatch-91f093 — staged lane window generalized idc02 -> pool {idc02, con01}"
+date: 2026-12-20
+dispatch: 25691220-000003-why-card-opencode-lane-enable-
+card: opencode-lane-generalize-staged-dispatch-91f093
+ref: KNB-2727
+
+problem: |
+  Card opencode-lane-enable-opencode-lanes-1-on-16be2f deployed
+  OPENCODE_LANES=1 on con01 (2026-12-19, playbooks/runner-lane.yml)
+  but con01 could not claim executor=opencode cards — the staged
+  dispatch window was hard-pinned to idc02 at four layers, keeping
+  free_lane capacity single-runner and the devin-lane rate-limit
+  serialization in place. Job doc:
+  docs/ssot/jobs/ops/2026-12-19-opencode-lane-con01-enable.yml.
+
+change: |
+  Pool sentinel design (chosen over dropping action.target_host):
+  staged envelopes keep target_host naming ONE pool member; any pool
+  host may claim the card — each host's per-host lane_gate.admit
+  probe gates admission after rebinding target_host to itself.
+  action.target_host may be absent on pool-staged cards; if present
+  it must canon-match the serving host.
+
+  - scripts/board/dispatch_repos.py: STAGED_LANE_HOST kept as pool
+    primary; new STAGED_LANE_HOSTS={idc02,con01} +
+    staged_lane_hosts()/staged_lane_primary() with
+    OPENCODE_STAGED_LANE_HOSTS env override (rollback to idc02-only
+    is env-only). _lane_envelope_plan: foreign pins = pins outside the
+    pool; pool-member pins are honored (envelope.target_host = the
+    pin, claim narrows via the surviving action pin); unpinned cards
+    get envelope.target_host=primary and NO action.target_host.
+    lane_envelope_queue_staged signature: action.target_host absent
+    or in pool; envelope.target_host in pool. free_lane_blocked
+    host-pin veto now only fires for pins outside the pool.
+  - scripts/board/runner-agent.py: _staged_lane_hosts() mirror;
+    _staged_lane_defer reworked — non-pool host + pool-routed envelope
+    defers with a pool note; pool host rebinds env2.target_host=HOST
+    and probes lane_gate.admit (transient reasons defer: wrong_stage,
+    quota_exceeded, kill_switch, supervised_required, weak_verifier).
+    LATENT BUG FIX: the admit probe is now wired into _claimable in
+    BOTH the executor=opencode branch and the routed-envelope
+    (executor-unset) branch — previously an unadmittable envelope was
+    claimed and burned an attempt at /action.
+    prepare_profile_dispatch: rebinds env.target_host=HOST when the
+    envelope target is a pool member; admission gate is pool
+    membership + action.target_host absent-or-matching.
+  - scripts/board/board-api.py: queue comms reports lane_pool=;
+    do_create remote-diagnosis contract accepts any pool member as
+    long as envelope.target_host canon-matches action.target_host.
+  - evals/opencode-lane/profiles/paid-frontier-report/profile.yml:
+    target_host.allowed [idc02] -> [idc02, con01].
+    branch-code-supervised-pilot stays [idc02] (deliberate one-off
+    pilot pin) and gs-capture-eval stays [idc02] (not in
+    S3_STAGED_PROFILES — never admitted through this window anyway).
+
+verification: |
+  pytest tests/board tests/devnest: all lane/envelope tests green.
+  New coverage: pool-member pin staging (con01 pin narrows claims),
+  con01 claims an idc02-targeted envelope once its lane admits
+  (admit probe sees target_host rebound to con01), non-pool host
+  defers with no attempt burned, transient admit reasons now make
+  claimable()=="" instead of burning a claim. Remaining suite
+  failures (StartTaskLaneTest x8, KkMacExecutorContractTest x2,
+  ClaudeExecutorContractTest.test_devin_path_unchanged) reproduce
+  identically on clean HEAD — live devin-lane fleet semaphore
+  ("fleet devin concurrency cap reached"), environmental, unrelated.
+
+done_condition: |
+  Met at code level: a pool host with OPENCODE_LANES=1 + opencode bin
+  + admitting lane stage claims a queued staged card without manual
+  routing; non-pool/below-stage hosts defer cleanly. End-to-end proof
+  on con01 still waits for its S3 promotion (sibling card) — idc02
+  remains the live proof host; the pool claim path is unit-tested.
+
+live_verification: |
+  2026-12-20 ~02:40-02:50 (spec-gap remainder dispatch
+  2026-12-20-023937, card OPS-2801 probe): the done-condition is now
+  proven LIVE on both pool members, not just at code level.
+
+  Claim side (idc02 = pool primary, lane stage S3):
+  - ~/.local/bin/runner-agent on idc02 sha256 ==
+    scripts/board/runner-agent.py at merged HEAD (d45fff41…, binary
+    refreshed 01:01 post-merge); OPENCODE_LANES=1 via
+    runner-agent.service.d/jev-lane.conf; opencode v2.4.5 present;
+    ~/.local/state/opencode-lane/stage.json current_stage=S3.
+  - runner-agent journal + card comms: executor=opencode staged cards
+    claimed automatically with no manual routing —
+    opencode-pilot-20261220-probe (00:58, 01:29),
+    opencode-pilot-20261220-probe2 (01:31, 01:36),
+    opencode-pilot-20261220-ssot (01:35, 01:39),
+    opencode-pilot-20261220-dryrun2 (01:37, 02:19, 02:24) — each
+    'claimed + started devin-task-… (dispatch executor=opencode
+    profile=…)'. Claims ran the NEW claim-time admit probe.
+
+  Below-stage defer side (con01 = pool member, lane stage S1
+  supervised — promotion to S3 still backlog on
+  opencode-lane-promote-con01-lane-stage-s-f4f0d3):
+  - con01 ~/.local/bin/runner-agent sha256 == merged code; lane
+    stage.json current_stage=S1.
+  - Probe card opencode-lane-pool-defer-probe-con01 (OPS-2801,
+    author-staged ops-readonly envelope, action.target_host=con01,
+    queue-staged 02:44, retired 02:47 after evidence): con01's
+    runner-agent deferred at 02:45 with board note 'con01 defers:
+    staged lane_envelope cannot be admitted by this host's lane right
+    now (supervised_required:stage admits supervised runs only
+    (unattended:false)) — … no attempt burned'. action.status stayed
+    queued, attempts unset, runner unset — zero attempts burned.
+    idc02 declined on the target_host pin; non-pool hosts decline at
+    the OPENCODE_LANES=0 / foreign-pin gates (unchanged old path,
+    historically live-proven e.g. mn01 defer notes 2026-12-13).
+
+  Unit re-verification (this worktree, merged HEAD):
+  pytest tests/board/test_lane_envelope_staging.py
+  tests/board/test_lane_routing_consistency.py — 80 passed.
+  Lane subset (executor_contract staged/opencode, runner_agent_lane,
+  lane_gate, opencode_profiles) — 152 passed with OPENCODE_LANES
+  unset; one lane_gate env-gate test fails only when the caller's
+  shell exports OPENCODE_LANES=1 (environmental, not a regression).
+
+rollback: |
+  OPENCODE_STAGED_LANE_HOSTS=idc02 on runner-agent + board-api hosts
+  restores single-host staging without a code push (env override in
+  both dispatch_repos.staged_lane_hosts and runner-agent
+  _staged_lane_hosts).

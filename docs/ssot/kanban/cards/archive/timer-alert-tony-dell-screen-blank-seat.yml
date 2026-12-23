@@ -1,0 +1,43 @@
+id: timer-alert-tony-dell-screen-blank-seat
+title: Timer screen-blank-seat on tony-dell failing
+column: done
+updated: 2026-12-09 04:24
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (11-30 02:25) of `screen-blank-seat.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u screen-blank-seat.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: MED-1531
+comms:
+- at: 2026-11-30 02:35
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-30 02:45
+  from: devin
+  text: '[still suspicious] Last run (11-30 02:40) of `screen-blank-seat.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u screen-blank-seat.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-11-30 07:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-11-30 13:40
+  from: devin
+  text: '[verified 2026-11-30 13:45 +07] Root cause: screen-blank-seat.service ran as user tony with DISPLAY=:1,
+    but :1 is the root-owned GDM vt7 display; active physical user session is seat0 tty2 on :0 (X0 owned by tony).
+    xset on :1 failed with "unable to open display". Fix: updated ansible/playbooks/host-login-screen.yml to target
+    DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority (commit 29d507d0199), applied --limit tony-dell -e login_screen_apply=true
+    (ok=11 changed=3 failed=0), daemon-reload + st'
+- at: 2026-11-30 13:40
+  from: devin
+  text: closed by devin
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (8d in done, board over card cap)
+spec: Investigate why the systemd user service `screen-blank-seat.service` failed with an exit-code on host `tony-dell`
+  during the 11-30 02:40 run. Connect to `tony-dell` and inspect the service logs via `journalctl --user -u screen-blank-seat.service`,
+  cross-referencing CMS `timer-timeline-tony-dell`. Fix the underlying cause of the failure. The done-condition
+  is verified when `systemctl --user status screen-blank-seat.service` shows active running status and subsequent
+  timer triggers complete with a zero exit code.
+action:
+  status: done

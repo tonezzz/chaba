@@ -33,7 +33,16 @@ def ask_litellm(model, task, timeout=10, max_tokens=8):
     t0 = time.time()
     try:
         r = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
-        ans = r.get("choices", [{}])[0].get("message", {}).get("content", "").strip().lower()
+        choice = (r.get("choices") or [{}])[0]
+        content = (choice.get("message") or {}).get("content")
+        if content is None:
+            # thinking models can spend the whole token budget on
+            # reasoning_content and return content=null (finish_reason
+            # length) — or refuse outright (content_filter). Surface the
+            # finish reason instead of crashing on .strip().
+            fr = choice.get("finish_reason") or "empty"
+            return {"decision": f"<{fr}>"}, round((time.time() - t0) * 1000)
+        ans = str(content).strip().lower()
         return {"decision": ans}, round((time.time() - t0) * 1000)
     except Exception as e:
         return {"_err": str(e)[:80]}, round((time.time() - t0) * 1000)

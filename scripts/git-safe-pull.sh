@@ -72,6 +72,15 @@
 #      runner-tooling snapshots (runner-agent, devin-dispatch, ...)
 #      from the canonical checkout — installed copies self-heal within
 #      one sync cycle instead of drifting until a manual scp.
+#      stacks/services/ada-scenario-runner/stage-sync.sh does the same
+#      for the ~/.local/share/ada-scenario-runner staged copies
+#      (OPS-2067) — repo changes reach the smoke ExecCondition gate and
+#      weekly-suite wrapper without a manual install.sh.
+#   9. gc hygiene tail step (card
+#      git-reflog-pruned-commits-warning-storm-idc03): reap stale
+#      <gitdir>/gc.log files (their presence disables `git gc --auto`
+#      fleet-wide until removed by hand) and surgically heals reflogs
+#      that reference pruned commits — details at _gc_hygiene.
 #
 # Board write flock: before any worktree mutation the script takes the
 # same flock board-api.py holds across save()'s card read-modify-write
@@ -95,9 +104,13 @@
 # Env:    SAFE_PULL_UPSTREAM          upstream ref (default: @{upstream}
 #                                     or origin/master)
 #         SAFE_PULL_GENERATED_RE      regex of upstream-wins paths
-#                                     (default: ^docs/ssot/)
+#                                     (default: producer-owned paths
+#                                     under docs/ssot/ — see GENERATED_RE)
 #         SAFE_PULL_AUTOSTASH_GC_DAYS drop autostash entries older than
 #                                     N days (default 7; 0 disables GC)
+#         SAFE_PULL_GCLOG_MIN_AGE_S  min age (seconds) before a stale
+#                                     <gitdir>/gc.log is reaped by the
+#                                     gc-hygiene step (default 600)
 #         SAFE_PULL_STASH_ARCHIVE     patch archive dir for dropped
 #                                     stashes (default:
 #                                     ~/.local/share/chaba-stash-archive)
@@ -117,6 +130,12 @@
 # Exit:   0 = HEAD now contains upstream (or pull not needed);
 #         1 = needs manual resolution; 2 = not a repo.
 set -uo pipefail
+
+# Never block on a credential/host-key prompt — an unattended pull that
+# hangs here stalls every caller (chaba-repo-sync.timer, repo-sync-recover,
+# dispatch close-out). Fail fast instead; callers surface the error.
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
 
 REPO="${1:-$PWD}"
 REPO_OK=0
@@ -193,7 +212,31 @@ for _st in rebase-merge rebase-apply; do
       && echo "git-safe-pull: cleared phantom $_st state -> ${_st}.phantom-$TS" >&2
   fi
 done
-GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$}"
+# Upstream-wins set = PRODUCER-OWNED paths only (OPS-2018, 2026-12-07).
+# The old ^docs/ssot/ blanket silently dropped hand-edited SSOT source
+# on rebase races — it ate the data-census manifest entry (OPS-1989)
+# and job entries before jobs-union existed. Hand-edited files
+# (ssot.*.yml, infrastructure/, apps/, decisions/, *.md rules) now get
+# normal merge semantics: a same-file-both-sides race is a VISIBLE
+# conflict (merge fallback aborts, .local-conflict-* preserved,
+# reconcile flags the alert card) instead of silent loss. Low churn on
+# those files makes stalls rare; jobs-union/card-union drivers cover
+# the two hot append-mostly YAMLs. kanban/cards/ stays upstream-wins
+# as last-resort pressure valve behind the card-union driver — a
+# pathological card conflict must not stall every checkout's pull.
+# ansible/inventory/**/vault*.yml joins the set (card
+# vault-yml-multi-writer-conflict-secrets-c36908, incident 2026-12-22):
+# ansible-vault re-encrypts the whole file per write, so ANY concurrent
+# vault.yml change — the hourly secrets-vault-sync rotating-vars commit
+# vs an ad-hoc vault edit — is a guaranteed whole-file conflict that
+# wedged tony-dell's exec checkout ~4.5h (chaba-repo-sync failing every
+# 15min). Vault content is a producer-owned snapshot of live secrets —
+# secrets-vault-sync rewrites rotating vars from ~/.config/secrets every
+# run — so upstream-wins is semantically safe: the local side is kept as
+# a .local-conflict-* sidecar and the next sync regenerates fresher
+# values anyway. Deliberate vault edits still land via dispatch->master
+# merges upstream; only same-window races auto-resolve.
+GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$|^ansible/inventory/.*/vault[^/]*\.yml$}"
 GC_DAYS="${SAFE_PULL_AUTOSTASH_GC_DAYS:-7}"
 ARCHIVE_DIR="${SAFE_PULL_STASH_ARCHIVE:-$HOME/.local/share/chaba-stash-archive}"
 
@@ -211,8 +254,6 @@ FETCH_FAILED=""
 git fetch -q "$REMOTE" ${REF:+"$REF"} >/dev/null 2>&1 \
   || git fetch -q "$REMOTE" >/dev/null 2>&1 || FETCH_FAILED=1
 
-_is_tracked() { git ls-files --error-unmatch -- "$1" >/dev/null 2>&1; }
-
 _aside() { # preserve an untracked blocker under a collision suffix
   local p="$1" dest="${1}.local-${TS}"
   mv -- "$p" "$dest" \
@@ -222,35 +263,51 @@ _aside() { # preserve an untracked blocker under a collision suffix
 # Resolve untracked paths that incoming upstream changes would overwrite.
 # A directory at a leading prefix never blocks; a file at any prefix does,
 # and a directory at the full path blocks when upstream adds a file there.
+#
+# Batched lookup (2026-12-07, tony-macbook repo-sync wedge): the per-path
+# ancestor walk used to spawn `git ls-files` at every level — with an
+# ~800-commit backlog (~41k incoming paths) that is ~10^5 git spawns and
+# never finishes inside TimeoutStartSec=300, so the checkout fell further
+# behind every cycle. The untracked set is now read ONCE into an
+# associative array (every untracked file, ignored included — same
+# conservative coverage as the old ls-files --error-unmatch checks) and
+# ancestor checks are pure shell lookups.
 _resolve_untracked_collisions() {
   git rev-parse --verify -q "$UPSTREAM" >/dev/null 2>&1 || return 0
-  local p check
+  local p check entry
+  local -A untracked_files=()
+  while IFS= read -r -d '' entry; do
+    untracked_files["$entry"]=1
+  done < <(git ls-files -o -z 2>/dev/null)
+
+  [ "${#untracked_files[@]}" -eq 0 ] && return 0
+
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    check="$p"
-    while :; do
-      if [ -e "$check" ] && ! _is_tracked "$check"; then
-        if [ -d "$check" ]; then
-          # dir at the incoming file's own path blocks only if it holds no
-          # tracked files (a dir at a shorter prefix is normal, never blocks)
-          if [ "$check" = "$p" ] \
-             && [ -z "$(git ls-files -- "$check" | head -1)" ]; then
-            _aside "$check"
-          fi
-        elif [ "$check" = "$p" ]; then
-          if git show "$UPSTREAM:$p" 2>/dev/null | cmp -s - "$check"; then
-            rm -- "$check"   # identical — upstream wins, nothing lost
-          else
-            _aside "$check"
-          fi
-        else
-          _aside "$check"    # untracked file where upstream needs a dir
-        fi
+    if [ -n "${untracked_files[$p]:-}" ]; then
+      if git show "$UPSTREAM:$p" 2>/dev/null | cmp -s - "$p"; then
+        rm -- "$p"   # identical — upstream wins, nothing lost
+      else
+        _aside "$p"
       fi
-      [ "$check" = "${check%/*}" ] && break
+      continue
+    fi
+    if [ -d "$p" ] && [ -z "$(git ls-files -- "$p" | head -1)" ]; then
+      # dir where upstream adds a file, holding no tracked files — the
+      # whole dir can move aside (a dir at a shorter prefix never blocks)
+      _aside "$p"
+      continue
+    fi
+    # untracked FILE at an ancestor prefix blocks (upstream needs a dir
+    # there); dirs at prefixes never block — checkout merges into them
+    check="$p"
+    while [[ "$check" == */* ]]; do
       check="${check%/*}"
+      if [ -n "${untracked_files[$check]:-}" ]; then
+        _aside "$check"
+      fi
     done
-  done < <(git diff --name-only "HEAD...$UPSTREAM" 2>/dev/null)
+  done < <(git diff --name-only --no-renames "HEAD...$UPSTREAM" 2>/dev/null)
 }
 
 _rebase_in_progress() {
@@ -456,6 +513,27 @@ _arm_card_union_driver() {
   gd="$(git rev-parse --git-dir 2>/dev/null)" || return 0
   line='docs/ssot/kanban/cards/*.yml merge=card-union'
   mkdir -p "$gd/info" 2>/dev/null || return 0
+  grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
+    || echo "$line" >> "$gd/info/attributes"
+  # card-history archives share the card union rules (KNB-0083)
+  line='docs/ssot/kanban/card-archive/*.yml merge=card-union'
+  grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
+    || echo "$line" >> "$gd/info/attributes"
+
+  # jobs-union driver: ssot.jobs.yml is hand-edited source inside
+  # GENERATED_RE — raced appends were silently upstream-wins'd
+  # (OPS-1989). Union job entries by (id, host); real divergence still
+  # conflicts. Same self-arm/bootstrap pattern as card-union.
+  local jdrv="$REPO/scripts/merge-jobs-yaml.py"
+  [ -f "$jdrv" ] || {
+    selfdir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+    jdrv="$selfdir/merge-jobs-yaml.py"
+  }
+  [ -f "$jdrv" ] && command -v python3 >/dev/null 2>&1 || return 0
+  want="python3 $jdrv %O %A %B"
+  [ "$(git config merge.jobs-union.driver 2>/dev/null)" = "$want" ] \
+    || git config merge.jobs-union.driver "$want"
+  line='docs/ssot/infrastructure/ssot.jobs.yml merge=jobs-union'
   grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
     || echo "$line" >> "$gd/info/attributes"
 }
@@ -702,6 +780,49 @@ fi
 # the board lock and on no-op ticks.
 nf _gc_autostash
 
+# GC hygiene (card git-reflog-pruned-commits-warning-storm-idc03,
+# incident 2026-12-18→22 on idc03 served checkout): a failed
+# `git gc --auto` leaves <gitdir>/gc.log behind and git then refuses
+# ALL automatic cleanup until the file is removed by hand — auto-gc
+# was silently disabled for ~4 days while every git op printed
+# "reflog ... references pruned commits" (~14k journal lines/day
+# shipped to host-logs). Every pull doubles as the watchdog:
+#   1. reap gc.log files older than SAFE_PULL_GCLOG_MIN_AGE_S
+#      (default 600s — old enough that no in-flight gc owns it),
+#      renamed aside rather than deleted so the failure text survives.
+#   2. heal reflogs that reference pruned commits via
+#      scripts/ops/git-reflog-prune-missing.py — drops ONLY the
+#      dangling entries. `git reflog expire --expire-unreachable`
+#      cannot see missing objects (verified git 2.43) and
+#      `expire=now` burns the whole recovery reflog (the interim
+#      fix's disclosed tradeoff); the script removes just the bad
+#      lines. Reaps are loud on stderr -> journal -> host-logs.
+_gc_hygiene() {
+  local gd common gl now min_age="${SAFE_PULL_GCLOG_MIN_AGE_S:-600}"
+  gd="$GITDIR_ABS"
+  common="$(git rev-parse --path-format=absolute --git-common-dir \
+            2>/dev/null || true)"
+  now="$(date +%s)"
+  for gl in "$gd/gc.log" ${common:+"$common/gc.log"}; do
+    [ -f "$gl" ] || continue
+    [ $((now - $(stat -c %Y "$gl" 2>/dev/null || echo "$now"))) \
+      -ge "$min_age" ] || continue
+    echo "git-safe-pull: reaping stale $gl (auto-gc disabled since $(stat -c %y "$gl" 2>/dev/null | cut -d. -f1))" >&2
+    mv "$gl" "$gl.reaped-$TS" 2>/dev/null || rm -f "$gl"
+  done
+  # Prefer the target repo's copy; fall back to the copy next to this
+  # script so a checkout that has not yet pulled the healer still runs
+  # it (same bootstrap pattern as the merge drivers above).
+  local healer="$REPO/scripts/ops/git-reflog-prune-missing.py" selfdir
+  if [ ! -f "$healer" ]; then
+    selfdir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+    healer="$selfdir/ops/git-reflog-prune-missing.py"
+  fi
+  [ -f "$healer" ] && command -v python3 >/dev/null 2>&1 \
+    && nf python3 "$healer" "$REPO" || true
+}
+nf _gc_hygiene
+
 # Runner tooling self-heal (card
 # runner-tooling-drift-recurs-installed-ru-3aad1e): the ~/.local/bin
 # snapshots (runner-agent, devin-dispatch, ...) are deploy copies that
@@ -711,6 +832,17 @@ nf _gc_autostash
 # ~/CascadeProjects/chaba* and never fails the pull.
 TOOLS_SYNC="$REPO/scripts/devin/sync-runner-tools.sh"
 [ -f "$TOOLS_SYNC" ] && nf bash "$TOOLS_SYNC" "$REPO" || true
+
+# ada-scenario-runner staged copies (card
+# ada-scenario-runner-staged-drift-auto-stage, OPS-2067): the
+# ~/.local/share deploy copies (suite wrapper, provider gate, chaba_event)
+# converged only via a manual install.sh — ac83c56's gate fix sat
+# undeployed ~1.5h while the hourly smoke fail-looped. Same self-heal
+# shape as sync-runner-tools: stage-sync re-stages from the canonical
+# checkout every tick; it no-ops off idc03 (provisioning guard) and on
+# non-canonical checkouts (served writer, dispatch worktrees).
+STAGE_SYNC="$REPO/stacks/services/ada-scenario-runner/stage-sync.sh"
+[ -f "$STAGE_SYNC" ] && nf bash "$STAGE_SYNC" "$REPO" || true
 
 # Success means upstream is now an ancestor of HEAD (or unresolvable).
 if git rev-parse --verify -q "$UPSTREAM" >/dev/null 2>&1 \

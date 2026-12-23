@@ -1,0 +1,57 @@
+id: job-chronic-job-health-sweep-idc02
+title: Chronic job failure — job-health-sweep on idc02
+column: done
+updated: 2026-12-20 09:23
+brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
+  this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
+  triage card. Fix on the host; the pin auto-closes when the job recovers.'
+priority: high
+program: chaba-ci
+review_kind: triage
+tags:
+- ops
+- jobs
+- chronic
+- job-health-sweep
+- idc02
+note: 'job-health-sweep on idc02 chronic: consec=0, failing since 2026-12-07, reasons: timer-no-next-elapse. Generated
+  by job-health-sweep — do not dispatch.'
+help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for the failure tail, `systemctl --user
+  list-timers` / `is-enabled <job>.timer` for never-fires cases, and `systemctl --user cat <job>.service` for unit
+  drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
+ref: OPS-0092
+comms:
+- at: 2026-12-18 14:25
+  from: chaba
+  text: auto-card from job-health-sweep chronic pin
+- at: 2026-12-18 14:25
+  from: chaba
+  text: '[job-health-sweep] CHRONIC pin: job-health-sweep on idc02 — consec=0, failing since 2026-12-07, reasons:
+    timer-no-next-elapse'
+- at: 2026-12-19 00:27
+  from: chaba
+  text: '[job-health-sweep] CHRONIC pin — job-health-sweep on idc02 still failing: consec=0, failing since 2026-12-07,
+    reasons: timer-no-next-elapse'
+  req: jhs-chronic-idc02-job-chronic-job-health-sweep-idc02-2026-12-19
+- at: 2026-12-19 17:10
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-19 17:10
+  from: chaba
+  text: '[job-health-sweep] chronic pin closed — job-health-sweep on idc02 recovered / no longer chronic.'
+- at: 2026-12-19 17:32
+  from: devin
+  text: 'Pin auto-closed 17:10 — but the underlying verdict was a FALSE POSITIVE, now fixed: the sweep flagged its
+    own just-triggered timer every hourly tick (elapse recomputed mid-run), plus transient unarmed windows on ~175
+    relative OnUnitActiveSec timers (takeout-nest-pack-worker, kk-mac-model-status, chaba-host-loads flapped too).
+    Fix 7561ef3d32f+3de6318c342: self-probe skip via cgroup leaf, LastTriggerUSec recency exemption for relative
+    timers (bound=max(3x cadence,10min)), boot-only timers exempt, '
+- at: 2026-12-20 09:23
+  from: devin
+  text: 'card stamped: auto_done_when=[''job_green:job-health-sweep@idc02''], autonomy=t2 by devin: auto-triage
+    backfill: stamp job_green contract on done card so a producer reopen keeps the auto-close path'
+action:
+  status: done
+auto_done_when:
+- job_green:job-health-sweep@idc02
+autonomy: t2

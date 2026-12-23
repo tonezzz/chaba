@@ -1,0 +1,190 @@
+id: prod-rerank-adoption-decision
+title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
+column: done
+updated: 2026-12-20 10:22
+brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
+  the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
+  bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
+priority: medium
+tags:
+- mddb
+- embed
+- rerank
+- voice-budget
+- decision
+spec: 'From docs/reports/bge-cutover-probes-2026-12-19.md probe-1 caveats + recommendation: prod memory_search serves
+  dense-only bge-m3 today. Reranker that hit MRR .938 lives only in shadow/eval. This card is the DECISION + first
+  implementation step, not the whole program. WORK: (1) Rebuild the judged fixture — /tmp/embedeval pools are gone;
+  dense pools re-fetchable from live banks, qrels need re-judging (~4.8k candidates per report). Do this on idc03
+  or omen, keep artifacts under a declared path (NOT /tmp — lesson from the loss). (2) Bench candidates on the fixture:
+  bge-reranker-v2-m3 depth-10 (~45ms/pair idle GPU → ~450ms, borderline vs ~500ms voice budget), bge-reranker-base
+  depth-10 (~13ms/pair → fits), depth-5 variants, and async-refine pattern (return dense now, swap reranked next
+  turn). (3) DECISION doc: pick model+depth+sync/async with the quality/latency numbers; if none fit budget with
+  quality ≥ dense-only, say KEEP-DENSE-ONLY honestly. (4) If a winner exists: wire it as a follow-up implementation
+  card (do NOT implement prod rerank in this card — decision first). DONE WHEN: fixture rebuilt + persisted, bench
+  numbers in a report docs/reports/embed-rerank-bench-*.md, decision recorded, implementation card filed if warranted.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797730435
+  runner: idc02
+  attempts: 1
+  task_id: 20261220-091058-from-docs-reports-bge-cutover-
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-091058-from-docs-reports-bge-cutover-/transcript.json
+    | devin-task-20261220-091058-from-docs-reports-bge-cutover-.service: Consumed 42.272s CPU time, 264.2M memory
+    peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-20 10:22
+ref: MEM-2825
+comms:
+- at: 2026-12-20 08:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-11028-retire-execution'' (backlog/queued shares 2709,
+    bge, budget, dense, mem, production)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''edge-exhaust-gate-4-tooling-shared-purge-ca0dc8'' (backlog/failed
+    shares artifact, bar, implement, implementation, need)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, depth, gpu,
+    memory)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares mem, number,
+    pair)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares budget, gpu)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares depth)'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:34
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-20 by tony: spec-refs-verify 2026-12-20: 5 refs ok (declared truth)'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.11 > 0.7)'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-20 08:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-20 09:10
+  from: idc02
+  text: claimed
+- at: 2026-12-20 09:11
+  from: chaba
+  text: started devin-task-20261220-091058-from-docs-reports-bge-cutover- on idc02 (dispatch executor=devin)
+- at: 2026-12-20 09:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): "/tmp/embedeval eval fixtures are ephemeral — the Nov judged qrels + score
+    files; [mddb-embed-throughput-idc03] CORRECTED DIAGNOSIS (20:45 ICT, live log evidence); [ops-mddb-watchdog-write-probe]
+    primer injected 8 lesson(s): mddb-vector-reindex; [prod-rerank-adoption-decision] possible duplicate/overlap:
+    live card ''edge-exha; [news-sentiment-py-rss-429s-silently-drop-dab237] primer injected 8 lesson(s): o; "alloc_ref''s
+    real high-water lives on idc03 (~/.local/state/c'
+- at: 2026-12-20 09:11
+  from: devin
+  text: 'dispatch started on idc02 worktree. Plan: locate prior eval artifacts (evals/tei-rerank-*, bge-cutover
+    report), rebuild judged fixture on idc03/omen under declared path, bench rerankers, write docs/reports/embed-rerank-bench-*.md
+    + decision + follow-up card.'
+- at: 2026-12-20 09:29
+  from: devin
+  text: 'fixture rebuilt at idc03:~/data/embedeval-rerank/ (declared path, not /tmp): 48 queries + 5890-doc snapshot
+    preserved from embedeval-distill, dense top-50 pools re-fetched live from :11023 (ada-ha banks) + :11027 (cms/ssot/kb
+    — split routing, 0 errors), qrels re-judged 2400 candidates via Gemini (~9 rel/query). omen GPU scoring v2-m3
+    running now (~24s/query at depth-50, real doc lengths).'
+- at: 2026-12-20 10:15
+  from: devin
+  text: 'DONE. Fixture rebuilt+persisted at idc03:~/data/embedeval-rerank (2400 candidates re-judged). DECISION=ADOPT-ASYNC:
+    v2-m3 depth 30 (d50 max quality), async-refine — sync dead on hardware (v2-m3 d5=2.5s, base d5=0.75s vs ~500ms
+    budget; probe-2 45ms/pair was short-pair optimistic ~10x). Quality: v2-m3 d50 nDCG@10 0.712/MRR 0.834 vs dense
+    0.488/0.710 (+0.223 CI[+0.14,+0.31]); depth critical — d10 only +0.04. Report: docs/reports/embed-rerank-bench-2026-12-20.md;
+    bench dir evals/embed-rerank-bench-2'
+- at: 2026-12-20 10:21
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-091058-from-docs-reports-bge-cutover-/transcript.json
+    | devin-t'
+- at: 2026-12-20 10:21
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 10:21
+  from: chaba
+  text: pushed dispatch/20261220-091058-from-docs-reports-bge-cutover- to origin
+- at: 2026-12-20 10:21
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 10:21
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 10:21
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 10:21
+  from: chaba
+  text: auto-merged 3dd00d70 (dispatch/20261220-091058-from-docs-reports-bge-cutover-) → origin/master
+- at: 2026-12-20 10:21
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-091058-from-docs-reports-bge-cutover-,
+    branch dispatch/20261220-091058-from-docs-reports-bge-cutover-'
+- at: 2026-12-20 10:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-091058-from-docs-reports-bge-cutover- no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 10:22
+  from: chaba
+  text: 'merge-sweep: dispatch/20261220-091058-from-docs-reports-bge-cutover- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261220-091058-from-docs-reports-bge-cutover-.md) — auto-closed'
+- at: 2026-12-20 10:22
+  from: local
+  text: 'pub milestone: card verified: prod-rerank-adoption-decision on idc03 — dispatch/20261220-091058-from-docs-reports-bge-cutover-
+    already in origin/master — verified — auto-closed — dispatch/20261220-091058-from-docs-reports-bge-cutover-
+    already in origin/master — verified — auto-closed [evt-ade13f13b72d4127]'
+spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-20 09:10
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 10:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-091058-from-docs-reports-bge-cutover-.md

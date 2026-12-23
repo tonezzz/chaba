@@ -1,0 +1,54 @@
+Dec 04 04:20:00 idc03 systemd[900]: Starting device-telemetry-prune.service - Device telemetry retention prune (7d) (job:device-telemetry-prune, rendered from ssot.jobs.yml — do not edit)...
+Dec 04 04:22:40 idc03 python3[3941295]: WARN: /delete-batch attempt 1/3 failed: timed out; retrying in 10s
+Dec 04 04:24:50 idc03 python3[3941295]: WARN: /delete-batch attempt 2/3 failed: timed out; retrying in 20s
+Dec 04 04:27:13 idc03 python3[3941295]: Traceback (most recent call last):
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/home/tony/.local/share/device-telemetry/prune.py", line 134, in <module>
+Dec 04 04:27:13 idc03 python3[3941295]:     raise SystemExit(main())
+Dec 04 04:27:13 idc03 python3[3941295]:                      ^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/home/tony/.local/share/device-telemetry/prune.py", line 112, in main
+Dec 04 04:27:13 idc03 python3[3941295]:     n = _post("/delete-batch", {
+Dec 04 04:27:13 idc03 python3[3941295]:         ^^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/home/tony/.local/share/device-telemetry/prune.py", line 72, in _post
+Dec 04 04:27:13 idc03 python3[3941295]:     raise last
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/home/tony/.local/share/device-telemetry/prune.py", line 60, in _post
+Dec 04 04:27:13 idc03 python3[3941295]:     with urllib.request.urlopen(req, timeout=timeout) as r:
+Dec 04 04:27:13 idc03 python3[3941295]:          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/urllib/request.py", line 215, in urlopen
+Dec 04 04:27:13 idc03 python3[3941295]:     return opener.open(url, data, timeout)
+Dec 04 04:27:13 idc03 python3[3941295]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/urllib/request.py", line 515, in open
+Dec 04 04:27:13 idc03 python3[3941295]:     response = self._open(req, data)
+Dec 04 04:27:13 idc03 python3[3941295]:                ^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/urllib/request.py", line 532, in _open
+Dec 04 04:27:13 idc03 python3[3941295]:     result = self._call_chain(self.handle_open, protocol, protocol +
+Dec 04 04:27:13 idc03 python3[3941295]:              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/urllib/request.py", line 492, in _call_chain
+Dec 04 04:27:13 idc03 python3[3941295]:     result = func(*args)
+Dec 04 04:27:13 idc03 python3[3941295]:              ^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/urllib/request.py", line 1373, in http_open
+Dec 04 04:27:13 idc03 python3[3941295]:     return self.do_open(http.client.HTTPConnection, req)
+Dec 04 04:27:13 idc03 python3[3941295]:            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/urllib/request.py", line 1348, in do_open
+Dec 04 04:27:13 idc03 python3[3941295]:     r = h.getresponse()
+Dec 04 04:27:13 idc03 python3[3941295]:         ^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/http/client.py", line 1457, in getresponse
+Dec 04 04:27:13 idc03 python3[3941295]:     response.begin()
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/http/client.py", line 336, in begin
+Dec 04 04:27:13 idc03 python3[3941295]:     version, status, reason = self._read_status()
+Dec 04 04:27:13 idc03 python3[3941295]:                               ^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/http/client.py", line 297, in _read_status
+Dec 04 04:27:13 idc03 python3[3941295]:     line = str(self.fp.readline(_MAXLINE + 1), "iso-8859-1")
+Dec 04 04:27:13 idc03 python3[3941295]:                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]:   File "/usr/lib/python3.12/socket.py", line 707, in readinto
+Dec 04 04:27:13 idc03 python3[3941295]:     return self._sock.recv_into(b)
+Dec 04 04:27:13 idc03 python3[3941295]:            ^^^^^^^^^^^^^^^^^^^^^^^
+Dec 04 04:27:13 idc03 python3[3941295]: TimeoutError: timed out
+Dec 04 04:27:14 idc03 systemd[900]: device-telemetry-prune.service: Main process exited, code=exited, status=1/FAILURE
+Dec 04 04:27:14 idc03 systemd[900]: device-telemetry-prune.service: Failed with result 'exit-code'.
+Dec 04 04:27:14 idc03 systemd[900]: Failed to start device-telemetry-prune.service - Device telemetry retention prune (7d) (job:device-telemetry-prune, rendered from ssot.jobs.yml — do not edit).
+Dec 05 04:20:00 idc03 systemd[900]: Starting device-telemetry-prune.service - Device telemetry retention prune (7d) (job:device-telemetry-prune, rendered from ssot.jobs.yml — do not edit)...
+Dec 05 04:30:00 idc03 python3[3533425]: WARN: /delete-batch attempt 1/3 failed: Remote end closed connection without response; retrying in 10s
+Dec 05 04:50:00 idc03 systemd[900]: device-telemetry-prune.service: start operation timed out. Terminating.
+Dec 05 04:50:00 idc03 systemd[900]: device-telemetry-prune.service: Main process exited, code=killed, status=15/TERM
+Dec 05 04:50:00 idc03 systemd[900]: device-telemetry-prune.service: Failed with result 'timeout'.
+Dec 05 04:50:00 idc03 systemd[900]: Failed to start device-telemetry-prune.service - Device telemetry retention prune (7d) (job:device-telemetry-prune, rendered from ssot.jobs.yml — do not edit).

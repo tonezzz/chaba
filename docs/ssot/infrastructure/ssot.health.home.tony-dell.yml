@@ -27,3 +27,23 @@ services:
       - "Check tony-dell is online: tailscale status | grep tony-dell"
       - "Check Tailscale on tony-dell: ssh tony-dell tailscale status"
     host: tony_dell
+  - id: vi-skill-eval-door
+    name: VI Skill Eval Door
+    type: http
+    url: http://100.68.142.13:8791/health
+    expected_status: 200
+    timeout: 5
+    category: tony-dell
+    profiles:
+      - home
+    note: "DEV-2430 skill-gym eval door (systemd/vi-skill-eval-door.service,
+      user unit on tony-dell). Stages 1-2 eval only — sealed OOS verdicts are
+      unreachable by construction. POST /eval is the agent entry point."
+    verification:
+      - "curl -s http://100.68.142.13:8791/health"
+      - "curl -s http://100.68.142.13:8791/skills"
+      - "ssh tony-dell systemctl --user status vi-skill-eval-door.service"
+    recovery_actions:
+      - "scripts/ansible-run.sh playbooks/vi-skill-eval-door.yml --limit tony-dell -e vi_skill_eval_door_apply=true -e card_id=<card>"
+      - "scripts/ansible-run.sh playbooks/unit-lifecycle.yml --limit tony-dell -e unit_name=vi-skill-eval-door.service -e unit_scope=user -e unit_state=restarted -e unit_lifecycle_apply=true -e card_id=<card>"
+    host: tony_dell

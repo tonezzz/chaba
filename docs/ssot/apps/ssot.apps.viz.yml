@@ -1,0 +1,54 @@
+title: viz — Music Visualization + Voice Control
+subtitle: Audio-reactive canvas visuals for music tracks/videos; voice-activated commands; mix mode overlays live visuals on rendered music videos. Card OPS-2690.
+icon: "🎆"
+sections:
+  - title: What it is
+    icon: "✅"
+    layout: list
+    items:
+      - label: Live visualization
+        text: "WebAudio AnalyserNode -> canvas. Five themes — bars, wave, spectrum (radial), orb (band blobs), matrix (spectrum grid). Reacts to whatever the media element plays; works for audio files AND video files (overlay on top of the video = mix mode)."
+      - label: Voice control
+        text: "webkitSpeechRecognition (Chrome/Edge, needs internet + mic permission + secure context). Commands: next, previous, play, pause, stop, theme <bars|wave|spectrum|orb|matrix>, viz on|off, mute, fullscreen, help. Interim transcripts show in the HUD; buttons + keyboard (space/arrows/v/o/f) work without a mic."
+      - label: Mix mode (pre-rendered + live)
+        text: "Point ?src= at an MP4 rendered by scripts/viz/render-music-video.sh (ffmpeg showwaves+showspectrum, ~1.7x realtime 1080p30 on omen CPU) — the page plays the video AND overlays the live reactive canvas on top. ?viz=0 gives the clean rendered video."
+      - label: Director mode (?dir=)
+        text: "Display pages poll a JSON assignment every 4s and follow it — the 'send to screen' channel. Canonical: POST /api/input-bridge/viz {src|tracks,theme?,viz?} on the relay (idc03, persisted viz-now.json) via scripts/viz/send-viz.sh; displays launched with ?dir=/api/input-bridge/viz-now follow it. File fallback: ?dir=/apps/yt-cache/viz/now.json written by publish-viz-media.sh --now. Same assignment is ignored (no restart loop)."
+      - label: Unattended display
+        text: "?auto=1 skips the tap-to-start gate. Pair with chrome --autoplay-policy=no-user-gesture-required --start-fullscreen (or --kiosk) for a zero-touch screen. Voice still needs a real user gesture/browser support — degrade gracefully to buttons."
+  - title: URL params
+    icon: "🔗"
+    layout: list
+    items:
+      - label: src / tracks / theme / viz / auto / dir
+        text: "?src=<file> single looping track | ?tracks=a,b,c playlist | ?theme=<name> | ?viz=0 overlay off | ?auto=1 skip gate | ?dir=<json-url> director poll. Media paths are relative to /apps/viz/ (committed samples in media/) or absolute (e.g. /apps/yt-cache/viz/x.mp4 for rendered videos)."
+  - title: Media paths
+    icon: "📁"
+    layout: list
+    items:
+      - label: Committed samples
+        text: "stacks/web/public/apps/viz/samples/*.mp3 — small ACE-Step demo tracks (kk-test-lofi-30s, kk-underworld, kk-mix1-neonhymn), deployed with the app."
+      - label: Rendered videos (not committed)
+        text: "scripts/viz/render-music-video.sh <in.mp3> [out.mp4] [dur_s] on omen -> publish-viz-media.sh -> tony-dell ~/.cache/yt-live-media/viz/ -> https://tony-dell.taila0626a.ts.net/apps/yt-cache/viz/<name>.mp4 (existing web.container mount; same-origin so WebAudio stays untainted)."
+      - label: Director file
+        text: "same publish script --now <file.json> writes /apps/yt-cache/viz/now.json; displays launched with ?dir=/apps/yt-cache/viz/now.json follow it."
+  - title: Sending to screens
+    icon: "📺"
+    layout: list
+    items:
+      - label: Direct launch
+        text: "google-chrome --start-fullscreen --autoplay-policy=no-user-gesture-required 'https://tony-dell.taila0626a.ts.net/apps/viz/?dir=/apps/yt-cache/viz/now.json&auto=1' on any tailnet PC."
+      - label: vcast (managed)
+        text: "Pair the PC browser as a vcast screen once, then POST /api/input-bridge/pub {screen:N,msg:{type:'nav',url:'...viz?...'}} — caveat: viz inside the vcast iframe may need one tap for audio; director mode is top-level and avoids this."
+      - label: Phone trigger
+        text: "chaba-phone -> Termus curl POST /api/input-bridge/viz (tailnet) or send-viz.sh from any checkout — one call updates every ?dir= display; a future phoneapp button wraps the same POST."
+  - title: Files
+    icon: "🗂️"
+    layout: list
+    items:
+      - label: Repo
+        text: "stacks/web/public/apps/viz/{index.html,app.js,samples/}, scripts/viz/{render-music-video.sh,publish-viz-media.sh}, route id viz in ssot.routes.yml."
+      - label: Live
+        text: "https://tony-dell.taila0626a.ts.net/apps/viz/ (tony-dell web container, /srv/public = chaba-tony-dell checkout) and idc02 web-srv origin after web-srv-sync."
+      - label: Known limits
+        text: "SpeechRecognition = Chrome/Edge only, needs internet (Google speech service) — no offline voice. Viz overlay on <video> requires same-origin or CORS-clean media (yt-cache route is same-origin; cross-origin hosts need ACAO:* like yt-live has). Single-page prototype — no playlist UI, no synced multi-screen (each display free-runs; use rendered MP4 for frame-locked playback)."

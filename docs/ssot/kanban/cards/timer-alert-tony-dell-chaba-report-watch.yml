@@ -1,0 +1,34 @@
+id: timer-alert-tony-dell-chaba-report-watch
+title: Timer chaba-report-watch on tony-dell disabled
+column: backlog
+updated: 2026-12-19 20:02
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`chaba-report-watch.timer` on `tony-dell` is disabled but expected active (audit census / critical list).
+  Deliberate? If not: `systemctl --user enable --now chaba-report-watch.timer`. See CMS `timer-timeline`.'
+ref: KNB-2466
+comms:
+- at: 2026-12-14 20:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:48
+  from: devin
+  text: '[still suspicious] `chaba-report-watch.timer` on `tony-dell` is disabled but expected active (audit census
+    / critical list). Deliberate? If not: `systemctl --user enable --now chaba-report-watch.timer`. See CMS `timer-timeline`.'
+- at: 2026-12-15 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec: 'Goal: Ensure `chaba-report-watch.timer` on host `tony-dell` is active, or confirm if the disabled state is
+  deliberate. Host: tony-dell. Repo: chaba. Constraints: Verify against the CMS `timer-timeline` before taking action;
+  if not deliberate, run `systemctl --user enable --now chaba-report-watch.timer`. Testable done-condition: `systemctl
+  --user is-active --quiet chaba-report-watch.timer` exits 0 on `tony-dell`, or a deliberate override is documented
+  in the CMS `timer-timeline`.'
+spec_verified: '2026-12-19'

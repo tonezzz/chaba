@@ -164,24 +164,29 @@ converge() {
     for h in "${busy[@]}"; do limit="$limit:!$h"; done
   fi
 
+  # self-converge runs over a local connection: the ssh mesh has no
+  # self entry, so `--limit <self>` over ssh is unreachable (OPS-2461)
+  local -a conn=()
+  [ "$limit" = "$LOCAL_HOST" ] && conn=(-c local)
+
   say "$tag ($limit): check mode"
-  ansible-playbook playbooks/deploy-runner-tools.yml --check --diff --limit "$limit" \
+  ansible-playbook playbooks/deploy-runner-tools.yml --check --diff --limit "$limit" "${conn[@]}" \
     > "$WORK/$tag-check.txt" 2>&1 || {
       say "$tag: check failed — see $WORK/$tag-check.txt"; return 1; }
 
   say "$tag ($limit): apply"
-  ansible-playbook playbooks/deploy-runner-tools.yml --limit "$limit" \
+  ansible-playbook playbooks/deploy-runner-tools.yml --limit "$limit" "${conn[@]}" \
     > "$WORK/$tag-apply.txt" 2>&1 || {
       say "$tag: apply failed — see $WORK/$tag-apply.txt"; return 1; }
 
   say "$tag ($limit): audit"
-  ansible-playbook playbooks/audit-runner-tools.yml --limit "$limit" \
+  ansible-playbook playbooks/audit-runner-tools.yml --limit "$limit" "${conn[@]}" \
     > "$WORK/$tag-audit.txt" 2>&1 || true
   python3 "$ROOT/scripts/board/runner-drift-rearm.py" \
     --audit-file "$WORK/$tag-audit.txt" || true
 
   say "$tag ($limit): re-audit"
-  ansible-playbook playbooks/audit-runner-tools.yml --limit "$limit" \
+  ansible-playbook playbooks/audit-runner-tools.yml --limit "$limit" "${conn[@]}" \
     > "$WORK/$tag-after.txt" 2>&1 || true
   python3 "$ROOT/scripts/board/runner-drift-rearm.py" \
     --audit-file "$WORK/$tag-after.txt" --verify || true

@@ -1,0 +1,7 @@
+'''Verify alerting/monitoring code by firing it — shipped-but-never-run alerting has bugs.'''
+
+2026-12-13 backup hardening round: three separate "it should work" moments broke on first real execution. restic-restore-drill had NEVER worked — it read <code>summary.total_bytes</code> but restic 0.18 emits <code>total_bytes_processed</code>, so every repo reported "empty snapshot info" and the quarterly drill would have silently failed forever. Second bug in the same script: VPS-tier snapshots carry empty summaries, so even fixed it skipped them until a <code>restic stats --mode restore-size</code> fallback was added. The dead-man watchdog (OPS-2251) was verified by manually firing both failure modes before trusting it.
+
+'''Rule:''' when a session ships a monitor, watchdog, drill, or alert path, run it once deliberately — including at least one failure injection (unreachable endpoint, impossible threshold, stale fixture). A monitor that has only ever seen the happy path is unproven code, same as untested code. Cheap test beats discovering the bug during the incident it was built for.
+
+'''Corollary — check what the monitor actually judges:''' backup-freshness-watch collected producer-measured data age (<code>age_h</code>) into every verdict, displayed it in alert text, and never gated on it — staleness was judged only on report-recency, so a producer reporting ok while its artifact went stale stayed green. Collecting a signal is not monitoring it; trace the value into the verdict/failing set.

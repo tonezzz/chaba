@@ -1,0 +1,302 @@
+id: god-news-event-overlay
+title: 'God: News/Event overlay — sentiment as regime gate, not signal'
+column: done
+updated: 2026-12-20 09:41
+brief: 'Backtest verdict (OPS-2290): news sentiment does NOT beat baseline directionally on gold/THB/SET. But the
+  bilingual pipeline is now live (daily scores n=30+/asset, market page + wiki digest surfaces). Untested use: sentiment
+  as REGIME GATE/overlay on existing Gods (e.g. suppress entries when news-sentiment extreme against position),
+  not standalone signal. Cheaper to test than building a new signal.'
+priority: low
+tags:
+- trading
+- sentiment
+spec: 'Evaluate news-sentiment as an overlay/gate rather than signal — the directional backtest already answered
+  ''no alpha''. Concrete tests: (a) does extreme negative news-sentiment predict higher forward volatility (regime
+  filter for sizing)? (b) does sentiment-divergence (price up + sentiment down) precede reversals? (c) gate test:
+  apply sentiment filter to MAI dual-mom or sector-mom12 signals — does it improve capture/drawdown? Data: lab daily
+  scores (experiments/gold-thb-usd-causality/data/ sentiment CSVs on tony-dell, n~30 days and accumulating), returns.csv,
+  existing score_window.py machinery. Honest prior: probably null — but cheap to test and the infra exists. Done-when:
+  overlay eval report + verdict (useful-as-gate / context-only / reject) + registry/wiki updated if it earns God
+  status. If null, sentiment stays a context surface (market page/wiki digest), which is already valuable.'
+ref: OPS-2456
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.46 > 0.7)'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:49
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 19:49
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 19:50
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 19:51
+  from: chaba
+  text: started devin-task-20261214-195104-evaluate-news-sentiment-as-an- on tony-macbook (dispatch executor=claude)
+- at: 2026-12-14 19:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): [sentiment-backfill-backtest] REDIRECT for attempt-3 (con01): the goal is
+    ALREAD; [trading-session-intraday-god-baseline] primer injected 8 lesson(s): [gold-step-; Dispatch worktrees
+    lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    [global-index-macro-bars-ingest-regime-le-dbcdb1] primer injected 8 lesson(s): [; [lab-gold-thb-causality-v2-features]
+    attempt 2 on tony-dell: '
+- at: 2026-12-14 19:56
+  from: tony-macbook
+  text: 'finished (failed): exit=1 20261214-195104-evaluate-news-sentiment-as-an-.service: Failed with result ''exit-code''.
+    | devin-task-20261214-195 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-195104-evaluate-news-sentiment-as-an- (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-14 20:26'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T13:26:36Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T13:26:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:59
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 20:00
+  from: chaba
+  text: restarted zombie claim as devin-task-20261214-200005-evaluate-news-sentiment-as-an- on tony-macbook — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-14 20:03
+  from: devin
+  text: 'attempt 2 (rate-limit retry): recon done — prior backfill eval (OPS-2290) already answered directional/gate-on-SET;
+    this card''s new ground is (a) sentiment→forward-vol regime, (b) price/sentiment divergence→reversal, (c) gate
+    on MAI dual-mom + sector-mom12. Data: GDELT hist series 2173d on tony-dell; running eval there via exec venv,
+    script committed to worktree.'
+- at: 2026-12-14 20:08
+  from: devin
+  text: 'DONE — verdict CONTEXT-ONLY. Ran all 3 spec tests on GDELT hist series (2021->2026, ~1400-2100d/asset)
+    via new research/sentiment_overlay_eval.py on tony-dell. (a) vol-regime: weak-positive — xau bottom-decile sentiment
+    -> +20-25% fwd vol (p<=1e-5, independently verified), set abs-neg tail +17-35%, thb weak, mai null. (b) divergence->reversal:
+    thb two-sided coherent (p~0.001), mai up_bear strong (p~4e-4), set null, xau untestable. (c) gates: MAI divgate_sent_nonneg
+    +7.6pp ret/+3.7pp maxDD but po'
+- at: 2026-12-14 20:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 20:10
+  from: chaba
+  text: pushed dispatch/20261214-200005-evaluate-news-sentiment-as-an- to origin
+- at: 2026-12-14 20:10
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 20:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-14 20:26
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:29
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 20:29
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 20:30
+  from: chaba
+  text: started devin-task-20261214-203039-evaluate-news-sentiment-as-an- on tony-macbook (dispatch executor=claude)
+- at: 2026-12-14 20:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [sentiment-backfill-backtest] REDIRECT for attempt-3 (con01): the goal is
+    ALREAD; [god-news-event-overlay] primer injected 8 lesson(s): [sentiment-backfill-backte; [trading-session-intraday-god-baseline]
+    primer injected 8 lesson(s): [gold-step-; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; [global-index-macro-bars-ingest-regime-le-dbcdb1]
+    primer inje'
+- at: 2026-12-14 20:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — unit did not exit 0 (finish report exit=1) — unmerged partial work
+    isn''t auto-merged; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-14 20:38
+  from: devin
+  text: 'attempt 3 (task 203039): prior run 200005 completed the eval cleanly (verdict context-only, all 3 spec
+    tests) — its merge was held by the tony-macbook pytest gate and its finish report was lost to the OPS-1071 zombie-claim
+    race, so merge-sweep read the stale attempt-1 exit=1. This branch already carries the full deliverable set (report+json+jobs/lab
+    record+script, merge-clean vs master). No re-run needed; writing this task''s outcome doc and finishing clean
+    so the verified gate sees exit=0 + prod'
+- at: 2026-12-14 20:38
+  from: devin
+  text: 'DONE (attempt 3) — no re-run needed: run 200005 already completed the eval and its deliverables are on
+    this branch (dispatch/20261214-203039-evaluate-news-sentiment-as-an-, HEAD 7277df5b232, merge-clean vs master).
+    Verdict stands: CONTEXT-ONLY — (a) sentiment→fwd-vol weak-positive for xau (+20-25%, p<=1e-5) and set abs-neg
+    tail (+17-35%), thb weak, mai null; (b) divergence→reversal mixed (thb two-sided, mai up_bear strong); (c) gates
+    null — MAI divgate +7.6pp is a post-hoc watch item, sector-mom'
+- at: 2026-12-14 20:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 20:39
+  from: chaba
+  text: pushed dispatch/20261214-203039-evaluate-news-sentiment-as-an- to origin
+- at: 2026-12-14 20:39
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 20:39
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.45 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.16 > 0.7)'
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 11:04
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-15 11:05
+  from: chaba
+  text: started devin-task-20261215-110514-evaluate-news-sentiment-as-an- on tony-macbook (dispatch executor=claude)
+- at: 2026-12-15 11:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [sentiment-backfill-backtest] REDIRECT for attempt-3 (con01): the goal is
+    ALREAD; [god-news-event-overlay] primer injected 8 lesson(s): [sentiment-backfill-backte; [trading-session-intraday-god-baseline]
+    primer injected 8 lesson(s): [gold-step-; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; [global-index-macro-bars-ingest-regime-le-dbcdb1]
+    primer inje'
+- at: 2026-12-15 11:08
+  from: devin
+  text: 'attempt 4 (task 110514): eval was already DONE on prior branches — cherry-picked 1651fe0 (deliverables)
+    + 7277df5 (attempt-3 outcome) onto dispatch/20261215-110514, added this task''s outcome doc. Merge-clean vs
+    origin/master (all additive, verified via merge-tree). Verdict stands: CONTEXT-ONLY — (a) sent→fwd-vol weak-positive
+    xau +20-25% p<=1e-5 & set abs-neg tail +17-35%, thb weak, mai null; (b) divergence→reversal mixed (thb two-sided,
+    mai up_bear p~4e-4); (c) gates null — MAI divgate +7.6pp i'
+- at: 2026-12-15 11:10
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-110514-evaluate-news-sentiment-as-an-/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 11:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 11:10
+  from: chaba
+  text: pushed dispatch/20261215-110514-evaluate-news-sentiment-as-an- to origin
+- at: 2026-12-15 11:10
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 11:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 11:19
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261215-110514-evaluate-news-sentiment-as-an- failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-nig71q5c'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-15 11:30
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261214-200005-evaluate-news-sentiment-as-an- failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-uikb_ctm'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-15 11:33
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-110514-evaluate-news-sentiment-as-an-,
+    branch dispatch/20261215-110514-evaluate-news-sentiment-as-an- on tony-macbook'
+- at: 2026-12-15 11:33
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110514-evaluate-news-sentiment-as-an- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-110514-evaluate-news-sentiment-as-an-.md) — auto-closed'
+- at: 2026-12-15 11:33
+  from: local
+  text: 'pub milestone: card verified: god-news-event-overlay on idc03 — dispatch/20261215-110514-evaluate-news-sentiment-as-an-
+    already in origin/master — verified — auto-closed — dispatch/20261215-110514-evaluate-news-sentiment-as-an-
+    already in origin/master — verified — auto-closed [evt-727d883c348ede7e]'
+- at: 2026-12-20 09:41
+  from: chaba
+  text: '[strand-conflict:73732616ec63|experiments/gold-thb-usd-causality/research/sentiment_overlay_eval.py] merge-sweep:
+    dispatch/20261214-200005-evaluate-news-sentiment-as-an- conflicts with origin/master: experiments/gold-thb-usd-causality/research/sentiment_overlay_eval.py
+    — merge aborted. The card is already done+verified; resolve by hand or re-dispatch'
+- at: 2026-12-20 09:41
+  from: chaba
+  text: '[strand-conflict:7277df5b2324|experiments/gold-thb-usd-causality/research/sentiment_overlay_eval.py] merge-sweep:
+    dispatch/20261214-203039-evaluate-news-sentiment-as-an- conflicts with origin/master: experiments/gold-thb-usd-causality/research/sentiment_overlay_eval.py
+    — merge aborted. The card is already done+verified; resolve by hand or re-dispatch'
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 20261214-195104-evaluate-news-sentiment-as-an-.service: Failed with result ''exit-code''.
+    | devin-task-20261214-195104-evaluate-news-sentiment-as-an-.service: Consumed 1min 17.951s CPU time over 4min
+    38.656s wall clock time, 603M memory peak.'
+  runner: tony-macbook
+  task_id: 20261215-110514-evaluate-news-sentiment-as-an-
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-110514-evaluate-news-sentiment-as-an-/transcript.json | devin-task-20261215-110514-evaluate-news-sentiment-as-an-.service:
+    Consumed 32.423s CPU time over 3min 23.861s wall clock time, 543.8M memory peak.'
+  verified: true
+  sweep:
+    merge_err: 2026-12-15 11:30
+claim:
+  since: 2026-12-15 11:04
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 11:33
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-110514-evaluate-news-sentiment-as-an-.md

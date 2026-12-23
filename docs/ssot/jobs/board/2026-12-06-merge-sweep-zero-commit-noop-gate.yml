@@ -1,0 +1,70 @@
+job: merge-sweep-zero-commit-gate-v2
+title: Verified gate accepts declared no-op; zero-commit failure carries retry hint
+date: 2026-12-06
+domain: board
+card: merge-sweep-zero-commit-gate-v2
+summary: >-
+  merge-sweep's verified gate (b) deliverable check now accepts an explicit
+  'no-op: <reason>' card-comms declaration as the deliverable, so legit
+  empty dispatches verify instead of burning retries; a provably-empty
+  delivery with no marker still fails the gate, and the failure text now
+  names the escape hatch so the next attempt (RETRY_RAILS via
+  action.last_failure) and the card comms both carry it.
+changes:
+  - >-
+    scripts/board/merge-sweep.py — new noop_reason(card) scans card
+    comms newest-first for a line-opening 'no-op: <reason>' marker
+    (case-insensitive, common markdown prefixes, non-empty reason),
+    stopped at the latest 'started devin-task-' line so a previous
+    attempt's marker cannot excuse a later empty run. verify_gate()
+    rescues ok_b False (provably empty — head==base tip, old base
+    commit, or empty diff) when a marker exists; ok_b None ('can't
+    reconstruct the diff') is deliberately NOT rescued. The
+    zero_commit fail why gains 'retry hint: land a deliverable, or
+    post no-op: <reason> ...' which propagates to action.last_failure
+    (RETRY_RAILS) and the card comms note.
+  - >-
+    scripts/board/dispatch_task.py — TASK_RAILS tells every dispatch
+    upfront that 'no-op: <reason>' on its own comms line is the
+    verified gate's accepted no-work deliverable (both lanes consume
+    this module).
+  - >-
+    tests/board/test_merge_sweep.py — 6 new cases: marker verifies +
+    auto-closes an empty session; stale-attempt marker does not
+    excuse the current run; mid-line 'no-op:' quotes (the gate's own
+    retry-hint shape) never self-match; marker does not excuse a
+    nonzero unit exit (verify_hold, not verified, not requeued);
+    zero-commit failure puts the hint in last_failure + comms;
+    noop_reason grammar shapes.
+verified:
+  - >-
+    /tmp/ptv/bin/python -m pytest tests/board/test_merge_sweep.py -q
+    -> 54 passed (48 baseline + 6 new).
+  - >-
+    tests/board/test_build_task_regressions.py +
+    test_kanban_dispatch_rails.py -> 13 passed (TASK_RAILS byte
+    budget holds).
+  - >-
+    tests/board/{test_worktree_gc,test_stalled_claim_lifecycle,
+    test_runner_agent_primer,test_dispatch_close_out} -> 117 passed,
+    8 failed — ALL 8 are test_dispatch_close_out cases failing on
+    'pytest unavailable — no test evidence' (system python3 lacks
+    pytest on this host; dr.close_out's test gate fail-closes).
+    Confirmed identical failure on the pristine tree via git stash —
+    environmental, unrelated to this change.
+notes:
+  - >-
+    Evidence cards — kkmac-ollama-04017-upgrade (2 burned attempts,
+    stranded in review on an open KK request),
+    dispatch-zero-commit-sessions-epidemic,
+    audit-dev-kanban-cms-report-accuracy — the 'no delivered work —
+    nothing committed' comms events of 2026-12-05/06.
+  - >-
+    The marker is intentionally line-anchored — merge-sweep's own
+    failure notes quote 'no-op: <reason>' mid-sentence inside the
+    retry hint and must never satisfy the gate they describe.
+  - >-
+    A no-op + open board request still lands in review, not done —
+    close_hold_reason's request/kind contract is unchanged, so
+    'blocked, nothing to commit' sessions should raise a request AND
+    may declare no-op; the card then verifies but holds for the human.

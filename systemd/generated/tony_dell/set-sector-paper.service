@@ -1,0 +1,8 @@
+[Unit]
+Description=SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware + flat-gold OOS) (job:set-sector-paper, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_sector_paper.py --from 2007-01-01 --tag sector-mom12 --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_paper.py --from 2026-12-14 --tag sector-mom12-flatgold-oos --regime6m --flat-sleeve gold_thb >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2007-01-01 --tag sector-mom12-ls --regime6m >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_sector_ls_paper.py --from 2026-12-14 --tag sector-mom12-ls-oos --regime6m >> %h/set-eval/paper/cron.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-sector-paper --host tony_dell --unit %n

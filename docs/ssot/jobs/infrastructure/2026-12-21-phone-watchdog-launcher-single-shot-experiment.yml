@@ -1,0 +1,111 @@
+id: 2026-12-21-phone-watchdog-launcher-single-shot-experiment
+title: "chaba-phone — single-shot isolation window COMPLETED (>=15s) — explicit launcher start holds top/focused behind secure keyguard for full ~19s window (OPS-2914 spec-gap remainder)"
+date: 2026-12-21
+card: phone-watchdog-explicit-launcher-reset-experiment-spec-gap
+parent_card: phone-watchdog-explicit-launcher-reset-experiment
+dispatch: 20261221-135404-remainder-of-phone-watchdog-ex
+status: verified-positive — the uncovered spec item (full >=15s single-shot isolation) now has complete evidence
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 (phone-watchdog.service + .timer backstop) live on idc03.
+  Experiment driver (remainder variant):
+  2026-12-21-phone-launcher-exp-single-shot.sh (deployed idc03
+  ~/phone-launcher-exp-single-shot.sh); raw log:
+  2026-12-21-phone-watchdog-launcher-single-shot-experiment.log.
+
+why_this_run: |
+  The parent dispatch (20261221-131301) proved the reorder mechanism but
+  its isolation window was cut at ~8s/6 samples by the spec'd freeze-streak
+  abort firing on NON-CRITICAL pid_23155 — leaving the ">=15s sampling"
+  spec item partial. This remainder run uses an identical driver except
+  the freeze abort is scoped to node-critical freeze only
+  (uid_10218 parent cgroup.freeze=1 OR pid_5347/cgroup.freeze=1 — the
+  cgroup hosting sshd/python). Rationale: prior evidence already
+  established that aux termux pids freezing after pokes stop + Termux
+  STOPped is the EXPECTED CachedFreezer behavior the watchdog exists to
+  mitigate, not an experiment fault; reachability remains guarded by the
+  unchanged ssh/phoneapp probe loop (2 consecutive ssh fails -> abort)
+  and the Awake+unlocked/keyguard-dismissed abort is unchanged. All
+  freeze=1 observations are still logged per-sample (C1_NOTE lines).
+  Additionally this variant re-verifies lock state AFTER the watchdog
+  stop and AGAIN immediately before the launcher start — the first
+  attempt (14:05) showed Asleep->unlocked can happen in ~3s, and the
+  pre-launch recheck now refuses to issue `am start` on an unlocked
+  phone.
+
+attempts: |
+  ATTEMPT A 14:05:12-14:05:25 +07 — FALSE-POSITIVE lock: waiter saw
+    Asleep+mDreamingLockscreen=true at 14:05:12, but phone went
+    Awake+UNLOCKED by 14:05:15 (baseline). Script pre-flight passed on
+    the stale sample; C1_SAMPLE#1 caught the unlock and aborted before
+    any harm — launcher start DID fire at 14:05:24 (rc=0, reordered to
+    UniHomeLauncher) but keyguard was already disengaged so the sample
+    aborted immediately. Watchdog restored 14:05:25. This attempt is
+    also what motivated the pre-launch/post-stop rechecks.
+  ATTEMPT B 14:16:12-14:16:41 +07 — SUCCESS (below). Waiter required
+    mDreamingLockscreen=true in 2 consecutive 20s polls; confirmed
+    Asleep+locked 14:15:51 and Awake+locked(lockscreen showing) 14:16:12.
+
+window_b: |
+  14:16:12  pre-flight: Awake + mDreamingLockscreen=true, TermuxActivity
+            top/focused (production residual present — no recreate poke
+            needed), all uid_10218 freeze=0, ssh ok, phoneapp 200
+  14:16:15  phone-watchdog.timer+service stopped (both confirmed inactive)
+  14:16:16  POST_STOP_RECHECK still Awake+locked — guards passed
+  14:16:18  CYCLE#1 POKE = production v3.7 NONFOCUS_THAW (KEYCODE_WAKEUP +
+            FileReceiver am start) rc=0
+  14:16:20  +2s
+  14:16:21  ONE launcher start, generic HOME intent:
+            `am start -f 0x10000000 -a android.intent.action.MAIN
+             -c android.intent.category.HOME` rc=0
+            ("current task has been brought to the front" — UniHomeLauncher
+            task t2)
+  14:16:21-14:16:38  sample_window 18s -> 11 samples ~1.5-2s apart,
+            NO further pokes; ssh/phoneapp probes at 14:16:17(ok/200)
+            and 14:16:30(ok/200) ~10-13s cadence
+  14:16:40  window completed FULL 18s, no abort; POST_WINDOW + RESULT
+            logged; trap restored service+timer 14:16:41
+
+result_b: |
+  POSITIVE — full-window confirmation of the parent result:
+    - mFocusedApp AND topResumedActivity =
+      com.hihonor.android.launcher/.unihome.UniHomeLauncher t2 in ALL 11
+      samples from <1s post-launch through the Awake->Dozing->Asleep
+      transition (~19s observed).
+    - mDreamingLockscreen=true in EVERY sample — secure keyguard stayed
+      engaged for the entire window; the launcher start never dismissed
+      or bypassed it.
+    - uid_10218/cgroup.freeze=0 and pid_5347/cgroup.freeze=0 throughout;
+      only non-critical pid_10271 froze from ~14:16:30 (CachedFreezer on
+      an aux termux process after Termux STOPped — the expected
+      production-poke-mitigated condition, logged as C1_NOTE, crit_streak
+      stayed 0).
+    - ssh :8022 ok and phoneapp :8000 200 on every probe; zero aborts.
+  Verdict for v3.8: explicit launcher start satisfies the success
+  criteria — non-Termux top/focused, keyguard engaged, no sustained
+  (node-critical) freeze or ssh failure — across a COMPLETE >=15s
+  isolation window. Combined with the parent run, the reorder is
+  confirmed stable for ~19s post-start behind the lockscreen.
+
+safety: |
+  Attempt A aborted itself on keyguard-detection within 1 sample;
+  launcher start on an already-unlocked phone is a benign foreground
+  reorder (no keyguard interaction possible — it was already
+  disengaged). Attempt B: clean — watchdog downtime 14:16:15-14:16:41
+  (~26s incl. restore), trap restored both units; post-restore verified
+  v3.7 daemon start logged 14:16:41, adb wake 14:16:42, ssh fail->ok
+  14:16:49, service+timer active, ssh OK + phoneapp 200 at ~14:17+.
+  No wm dismiss-keyguard, no unlock/bypass, no force sleep, no phone
+  file edits, watchdog script untouched.
+
+verification: |
+  Reproduce: deploy 2026-12-21-phone-launcher-exp-single-shot.sh to
+  idc03 ~/, run `bash phone-launcher-exp-single-shot.sh 2 <log>` while
+  phone shows mDreamingLockscreen=true (waiter pattern: 2 consecutive
+  20s polls). Evidence: this file + .log + .sh siblings. Key log lines:
+  CYCLE#1 LAUNCH rc=0 generic HOME 14:16:21; C1_SAMPLE#1-#11 all
+  UniHomeLauncher top/focused + mDreamingLockscreen=true; only
+  pid_10271 (non-critical) freeze=1 from sample#6; LOOP_DONE
+  success=1 abort=0 14:16:40; RESTORE 14:16:41.

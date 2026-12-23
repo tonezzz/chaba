@@ -1,0 +1,84 @@
+title: SET universe sweep — weekly tiered coverage of all SET+MAI listings
+subtitle: >-
+  Card set-all-universe-expand (parent vi-value-investor), dispatch
+  2026-12-15. Extends fundamentals+valuation coverage from the 52-ticker
+  daily SET50 chain to the full ~4,070-instrument SET+MAI universe with
+  a tiered weekly cadence.
+icon: chart
+
+context:
+  card: set-all-universe-expand
+  files:
+    - experiments/gold-thb-usd-causality/live/set_universe_sweep.py
+    - experiments/gold-thb-usd-causality/live/fetch_set_bulk.py
+    - docs/ssot/infrastructure/ssot.jobs.yml
+    - systemd/generated/tony_dell/set-universe-sweep.{service,timer}
+  data: >-
+    tony-dell exec checkout
+    experiments/gold-thb-usd-causality/data/set50_factsheets/ (gitignored):
+    universe/<YYYY-MM-DD>.json raw /api/set/stock/list snapshots
+    (append-only survivorship-drift timeline) + <date>.tiers.json
+    sidecars; api/<T>/ shared with the daily chain;
+    fundamentals_panel.jsonl / fundamentals_latest.csv grow to ~900
+    tickers.
+
+scope_decision: >-
+  Tony 2026-12-13 (card comms): "include EVERYTHING — expand on to
+  other trade set provides too, just for curiosity." Verified universe:
+  4,070 instruments — SET 3,577 + MAI 493; securityTypes S=929, V=1554,
+  F=864, X=612, W=80, P=8, L=13, Q=8, U=2; isIFF=16. No type filtering;
+  cadence tiers instead.
+
+design:
+  tier1: >-
+    data/set50_stocks csv tickers (~52) — daily set50-factsheet-collect
+    chain unchanged (17 endpoints + weblink files phase).
+  tier2: >-
+    securityType S/P operating companies not in tier1 (~937 incl.
+    SET100 members, which the daily chain does not cover) — weekly,
+    7 reduced endpoints: factsheet_fin_{bs,is,cf}, factsheet_ratio,
+    factsheet_highlight, factsheet_submission, stock_latest_full.
+    Skipped as heavy/low-VI-value: priceperf, chart5y, trading,
+    corpaction, divhist, board, shareholder, info, overview.
+  tier3: >-
+    all remaining types (V/F/X/W/L/Q/U — funds, ETFs, unit trusts,
+    warrants, isIFF, MAI, foreign listings) — weekly, 2 probe endpoints
+    (stock_latest_full + stock_overview) so every instrument has a
+    presence row. "Curiosity" coverage per Tony.
+  resumable: >-
+    per-file freshness — api/<T>/<slug>.json younger than 6d skipped;
+    HTTP 404/410 writes a <slug>.fail marker (6d TTL) so dead endpoints
+    on funds/warrants don't retry weekly; challenge/5xx unmarked and
+    retried next run. A timeout mid-run continues next week.
+  files_gate: >-
+    fetch_set_bulk.py files phase now restricted to tier-1 tickers +
+    any api/<T>/ whose factsheet_submission.json contains a date within
+    the last 10 days (FILES_RECENT_DAYS). Required once api/
+    holds ~900 tickers — otherwise the files phase would attempt
+    weblink zips for the whole universe (many GB).
+  schedule: >-
+    set-universe-sweep.timer on tony_dell, Sun 11:00 ICT (after
+    set-factsheet-harvest Sun 09:00 + 1h timeout, before the 18:30
+    daily collect which re-parses the merged panel), timeout 3h,
+    persistent. Est ~1.5-2.5h for ~5-6k fetches through one warmed
+    xvfb session at the observed ~0.5s/fetch bulk rate.
+
+verification:
+  - "render-jobs.py --check: OK 499 jobs, 8 hosts; units rendered to systemd/generated/tony_dell/set-universe-sweep.{service,timer}"
+  - "render-jobs-catalog.py regenerated docs/ssot/generated/jobs.tony_dell.yml"
+  - "set_universe_sweep.py --from-snapshot <fixture>: S/P -> tier2 (7 eps), V/W -> tier3 (2 eps), classification correct"
+  - "files_scope() unit-checked: tier-1 csv + fresh-submission ticker in, old-submission and no-submission tickers out"
+  - "parse_set_factsheets.py already universe-aware (globs api/<T>/*.json) — no change needed"
+  - "NOT verified live: Incapsula-gated fetch needs the tony-dell xvfb session; first real run happens on the timer after install"
+
+install: >-
+  Dispatch worktrees cannot install units. After merge + repo-sync on
+  tony-dell: ansible jobs-units-converge (jobs_units group,
+  jobs_units_apply=true) or scripts/render-jobs.py --host tony_dell
+  --install. Then `systemctl --user list-timers set-universe-sweep` and
+  a manual `systemctl --user start set-universe-sweep.service` smoke
+  run; check ~/set-eval/universe-sweep.log for the tier counts line.
+
+open_questions:
+  - "SET100 members get tier-2 weekly (not daily) until the daily chain's price-dir/ticker source expands to set100_stocks — deliberate, keeps the daily runtime unchanged."
+  - "Tier-3 probe endpoints chosen as latest_full+overview; if Tony wants zero fetches for non-operating types, drop TIER3_SLUGS to []."

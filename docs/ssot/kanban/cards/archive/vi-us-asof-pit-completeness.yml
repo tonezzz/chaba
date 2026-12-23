@@ -1,0 +1,139 @@
+id: vi-us-asof-pit-completeness
+title: vi-us-score --asof PIT completeness fix (price/Yahoo-fill lookahead)
+column: done
+updated: 2026-12-23 04:24
+brief: 'Follow-up from edge-exhaust-vi-score-pit-audit (AUD-2539, report docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md
+  section 6): --asof mode filters EDGAR facts by filed<=asof but still uses TODAY price (BAR_START=2025-06-01 fixed
+  window, end=today) and today Yahoo insider/shares/sector fill - any historical score produced this way is lookahead-contaminated.
+  Latent only (no scheduled job passes --asof) but a correctness gate before anyone backtests the US book.'
+priority: medium
+tags:
+- vi
+- us
+- pit
+- bugfix
+- audit-followup
+spec: 'scripts/vi-us-score.py + vi-us-paper.py --asof path. Fix per audit recommendation: (1) fetch_bars end=asof
+  and BAR_START early enough to cover the asof date (parameterize start relative to asof, e.g. asof-18mo); (2) gate
+  or PIT-flag the Yahoo secondary fill (sector, shares, heldPercentInsiders/Institutions have no PIT variant - either
+  document as current-only in output metadata or restrict --asof scores to EDGAR-only fields); (3) stamp output
+  with pit_mode: fundamentals_pit_only vs full_pit so consumers cannot mistake a fundamentals-only-PIT score for
+  a fully-PIT one; (4) regression test: score AAPL at asof=2025-06-30 must not see facts filed after that date AND
+  must use the 2025-06-30 close, not today. Verify no scheduled consumer passes --asof (confirmed 2026-12-15: vi-us-paper
+  weekly refresh scores now).'
+ref: OPS-2552
+comms:
+- at: 2026-12-15 14:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 16:30
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-15 16:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 16:30
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 16:30
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 16:30
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 16:30
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 16:30
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 16:30
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-15 16:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 16:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 16:32
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.00 > 0.75)'
+- at: 2026-12-15 16:37
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 16:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-15 16:53
+  from: mn01
+  text: claimed
+- at: 2026-12-15 16:54
+  from: chaba
+  text: started devin-task-20261215-165428-scripts-vi-us-score-py-vi-us-p on mn01 (dispatch executor=devin)
+- at: 2026-12-15 16:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): `vi-us-score.py --asof` filters EDGAR facts by `filed` but still prices at
+    today; [edge-exhaust-vi-th-pit-book] primer injected 8 lesson(s): [edge-exhaust-program; Write-door audits must
+    trace the tool''s HTTP client, not just the registry backe; Yahoo fundamentals-timeseries `asOfDate` is fiscal
+    period end with NO filed/publ; Yahoo/EDGAR unit heterogeneity strikes twice: FOX dei cover fact val=1 (2019,
+    st; idc02''s kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-15 16:57
+  from: devin
+  text: 'done on dispatch branch: bars_window(asof) fixes price leg (asof-550d..asof+1d — Yahoo period2 exclusive
+    verified live), pit_mode fundamentals_pit_only/full_pit stamped on score+paper outputs with pit_current_fields
+    listing the no-PIT Yahoo fill; regression test AAPL asof=2025-06-30 passes (NI latest FY2024, px $205.17 vs
+    today $332.67). Committed 3b56966e78f; job trail docs/ssot/jobs/analysis/2026-12-15-vi-us-asof-pit-fix.yml'
+- at: 2026-12-15 17:00
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-165428-scripts-vi-us-score-py-vi-us-p/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 17:00
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 17:00
+  from: chaba
+  text: pushed dispatch/20261215-165428-scripts-vi-us-score-py-vi-us-p to origin
+- at: 2026-12-15 17:00
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 17:00
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 77.8s)
+- at: 2026-12-15 17:00
+  from: chaba
+  text: auto-merged 231d3c8c (dispatch/20261215-165428-scripts-vi-us-score-py-vi-us-p) → origin/master
+- at: 2026-12-15 17:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-165428-scripts-vi-us-score-py-vi-us-p,
+    branch dispatch/20261215-165428-scripts-vi-us-score-py-vi-us-p'
+- at: 2026-12-15 17:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261215-165428-scripts-vi-us-score-py-vi-us-p
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-165428-scripts-vi-us-score-py-vi-us-p/transcript.json | devin-task-20261215-165428-scripts-vi-us-score-py-vi-us-p.service:
+    Consumed 18.295s CPU time over 3min 25.457s wall clock time, 344.2M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-15 16:53
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 17:03
+  note: verified — evidence checks green, closing itself

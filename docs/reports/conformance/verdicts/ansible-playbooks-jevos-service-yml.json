@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/jevos-service.yml",
+  "purpose": "Converge jevos.service (JevOS /v1/systemone decision lane :8017) unit file on idc03",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "at": "2026-12-21T21:40:00+07:00",
+  "strengths": [
+    "Recreates the owning playbook for a unit that was live-only drift — good SSOT hygiene, documented in header with card refs (OPS-1825)",
+    "Scope guard asserts --limit idc03; apply gated on jevos_service_apply=true; default run is read-only report",
+    "Copy + daemon-reload + enable only — explicitly never restarts a running service; restart delegated to unit-lifecycle.yml",
+    "Unit source is canonical in-repo ansible/files/idc03/user-units/jevos.service; memory limits correctly delegated to idc03-memory-guard.yml drop-in",
+    "jevos.service IS declared in ssot.audit.hosts.yml expected_services (idc03 active, idc02 warm-standby inactive) — declare-verify symmetry holds"
+  ],
+  "drift_or_risk": [
+    "Minor: apply path does not assert card_id/card_ref (var_contract for gated applies) — enable task also runs failed_when:false, so an enable failure is invisible. Low impact since the unit file copy is the real converge and enable is idempotent.",
+    "daemon-reload runs whenever the copy changed even without apply=true — a bare run can mutate systemd state; harmless in practice (reload is not activation) but worth noting vs the strict read-only default claim."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook + ansible/files/idc03/user-units/jevos.service exists; grep ssot.audit.hosts.yml (jevos.service declared active idc03 / inactive idc02); yaml.safe_load OK"
+}

@@ -1,0 +1,139 @@
+id: lab-data-asset-catalog
+title: 'Data-asset catalog: index every personal data store (host/path/API, schema, cadence, consumers) — sibling
+  of report-ledger'
+column: done
+updated: 2026-12-19 09:31
+brief: Tonight's session needed SSH-hopping to find the book (tony-dell ~/gold-eval). No index exists for where
+  data lives. Build a generated catalog over existing stores — same index-don't-registry pattern as KNB-0070.
+priority: high
+tags:
+- lab,process,data
+spec: 'Tony: ''we''ll need to catalog our db/kb efficiently.'' Follow-up to KNB-0070 (report-ledger worked: generated
+  index over sinks, no parallel registry).
+
+
+  KNOWN STORES (seed list — dispatch must verify + expand):
+
+  - tony-dell ~/gold-eval/: gold_position.json (YLG book, ylg_email_sync.py), watch_state.json (watch.py 30min cron),
+  trades.jsonl, ylg_email_events.jsonl, ylg_ledger.jsonl, my_gold_state.json, paper/ ledgers
+
+  - tony-macbook ~/bank-harvest/: kasset_summary.json, kasset_ledger.jsonl, cash_summary.json
+
+  - experiments/*/data/ (gitignored, per-host): fdi-sector-impact set_stocks panels + set.csv/set50/set100/SET index;
+  gold-thb-usd-causality xau_usd/usd_thb/set-foreign-trade.csv; moc_trade_monthly.csv
+
+  - idc03 served checkout data/: news_candidates.jsonl (~16.7k), event_news_links.jsonl, catalog/*.jsonl
+
+  - MDDB collections: chaba-lessons, ada-* banks, news CPT
+
+  - board-api surfaces: /lesson (wiki pages incl My-Gold-Portfolio, My-Portfolio), /report, /report-ledger
+
+  - docs/ssot/: kanban cards, focus-inbox, jobs yml, idea-register
+
+  - Wiki/education pages via /lesson
+
+
+  BUILD:
+
+  1. scripts/data-asset-catalog.py -> docs/ssot/generated/data-assets.yml: per store {id, kind(file|api|db|feed),
+  host, path_or_endpoint, schema_hint, update_cadence+job, consumers, owner_card}. Discovery: scan ssot.jobs.yml
+  repo:/host: map, known paths per host (ssh probe optional — mark unreachable honestly), grep repo for Path.home()/data
+  dirs.
+
+  2. Answer queries it must support: ''where is X'' (book state, prices, news, lessons), ''what updates when'' (cadence),
+  ''what''s stale'' (last-write age vs expected cadence).
+
+  3. Surface: GET /data-assets on board-api OR a section on the existing /apps/report-ledger page (prefer reuse);
+  ''did we miss anything'' for data = stale-store report.
+
+  4. Optional: fold staleness check into nightly-report-ledger-refresh chain.
+
+
+  Done-when: catalog generated covering >=15 stores; spot-checks: gold_position (tony-dell), news_candidates (idc03),
+  bank-harvest (macbook) all resolve with correct host+path+cadence; stale-store list produces >=1 real finding
+  or honest ''all fresh''.
+
+
+  Constraints: index don''t registry; mark unreachable hosts honestly not silently; no secrets/values in catalog
+  (paths+schemas only).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797645083
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-085257-tony-we-ll-need-to-catalog-our
+  sweep:
+    stale_running: 2026-12-19 09:20
+  verified: true
+comms:
+- at: 2026-12-19 08:51
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 08:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 08:52
+  from: con01
+  text: claimed
+- at: 2026-12-19 08:52
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 08:53
+  from: chaba
+  text: started devin-task-20261219-085257-tony-we-ll-need-to-catalog-our on con01 (dispatch)
+- at: 2026-12-19 08:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack `experiments/fdi-sector-impact/data/` — set_stocks
+    lives; news_candidates pool is gitignored and live-only on the idc03 served checkout — ; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; data/ is gitignored and board-api serves the SERVED checkout (chaba-tony-dell on; [jobrun-regress-ansible-converge-check-tony-dell]
+    primer inje'
+- at: 2026-12-19 08:53
+  from: devin
+  text: dispatch started — exploring repo for store discovery (jobs map, scripts, data dirs)
+- at: 2026-12-19 09:10
+  from: devin
+  text: 'DONE (dispatch worktree, not pushed): scripts/data-asset-catalog.py generates docs/ssot/generated/data-assets.yml
+    — 80 stores (ok=48 untracked=19 declared=12 missing=1 stale=2). Spot-checks verified by live ssh/http probe:
+    gold_position.json -> tony_dell ~/gold-eval (0.5h via ylg-email-sync), news_candidates.jsonl -> idc03 served
+    checkout (0.2h), bank-harvest -> tony-dell live + macbook legacy. Stale report honest: 2 stale = known-frozen
+    macbook copies; 1 missing = moc_trade_monthly.csv (fetch_m'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-085257-tony-we-ll-need-to-catalog-our no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'merge-sweep: merged 0046fa76 (dispatch/20261219-085257-tony-we-ll-need-to-catalog-our from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-085257-tony-we-ll-need-to-catalog-our.md)
+    — auto-closed'
+- at: 2026-12-19 09:21
+  from: local
+  text: 'pub milestone: card verified: lab-data-asset-catalog on idc03 — merged 0046fa76 (dispatch/20261219-085257-tony-we-ll-need-to-catalog-our
+    from con01) -> origin/master — verified — auto- — merged 0046fa76 (dispatch/20261219-085257-tony-we-ll-need-to-catalog-our
+    from con01) -> origin/master — verified — auto-closed [evt-783e982aa8acd605]'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-085257-tony-we-ll-need-to-catalog-our,
+    branch dispatch/20261219-085257-tony-we-ll-need-to-catalog-our on con01'
+- at: 2026-12-19 09:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 09:31
+  from: chaba
+  text: pushed dispatch/20261219-085257-tony-we-ll-need-to-catalog-our to origin
+- at: 2026-12-19 09:31
+  from: chaba
+  text: dispatch/20261219-085257-tony-we-ll-need-to-catalog-our already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-1731
+claim:
+  since: 2026-12-19 08:52
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:21
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-085257-tony-we-ll-need-to-catalog-our.md

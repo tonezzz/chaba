@@ -1,0 +1,137 @@
+id: devin-lane-adaptive-cap
+title: 'Devin lane: adaptive effective cap — decay on rate-limit brake, recover on clean hours'
+column: done
+updated: 2026-12-19 16:49
+brief: 'Today (2026-12-18, cap=3 trial): rate-limit handling is binary — /brake arms a fleet hold (effective cap
+  0) until expiry, then cap snaps back to the static BOARD_API_DEVIN_CAP. When quota is still tight this causes
+  claim->limit->hold->release churn: each cycle burns a half-started dispatch and extends the outage. Desired: persistent
+  adaptive cap that decays on brake events and recovers gradually.'
+priority: medium
+spec: 'In scripts/board/board-api.py: (1) add effective_cap to lane state — init = DEVIN_LANE_CAP; (2) in _devin_lane_brake_sync
+  on a NEW hold window (not extension), set effective_cap = max(1, live-1) where live = current inflight, and stamp
+  cap_decay_until = now + CAP_DECAY_S (suggest 4-6h, env-tunable); (3) in _devin_lane_gate use min(DEVIN_LANE_CAP,
+  effective_cap) for the cap check — keep brake/stagger logic unchanged; (4) recovery: while now > cap_decay_until
+  and no brake active, increment effective_cap by 1 per CLEAN_HOURS_S (suggest 3600) up to DEVIN_LANE_CAP; reset
+  decay timer on each new brake; (5) expose effective_cap in /devin-lane status JSON so the trial is observable.
+  Do NOT change the static cap semantics — this layers under it. Tests: simulate brake at live=3 -> effective_cap
+  2; second brake -> 1; floor at 1; recovery steps back to 3 after clean hours. Card devin-lane-rate-limit-governance
+  (KNB-2301) may overlap — check it first and implement as complement, not duplicate.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797666307
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-163037-in-scripts-board-board-api-py-
+  result: 'exit=0 opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691219-163037-in-scripts-board-board-api-py-.service:
+    Consumed 6min 24.256s CPU time over 9min 37.464s wall clock time, 1.3G memory peak, 716.3M memory swap peak.'
+  verified: true
+ref: DEV-0096
+comms:
+- at: 2026-12-18 14:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:51
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:30
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 16:30
+  from: chaba
+  text: started devin-task-25691219-163037-in-scripts-board-board-api-py- on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 16:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): The fleet devin rate-limit hold is live host state that flakes ~19 dispatch-lane;
+    tests/board runner-agent tests hit the LIVE fleet devin-lane semaphore on the ho; runner-agent claim_pass unit
+    tests must stub FLEET_BRAKE_ENABLED and DEVIN_LANE_; runbook docs/kb/devin-fleet-rate-limit-brake.md: Fleet-shared
+    devin rate-limit b; runner-agent/kanban-dispatch tests leak live `/devin-lane` semaphore POSTs — gua; 3x test_executor_contract.py
+    devin-path tests fail on the bas'
+- at: 2026-12-19 16:38
+  from: devin
+  text: 'implemented: effective_cap decays on NEW brake windows (max(1,min(live,prev)-1)), recovers +1/CLEAN_S after
+    decay window, exposed in /devin-lane status; 24+305 tests green; job doc docs/ssot/jobs/kanban/2026-12-19-devin-lane-adaptive-cap.yml'
+- at: 2026-12-19 16:40
+  from: devin
+  text: 'DONE: commit 0d437b772f5 on dispatch/25691219-163037-in-scripts-board-board-api-py-. effective_cap decays
+    per NEW brake window (floor 1), +1/clean-hour recovery after BOARD_API_DEVIN_CAP_DECAY_S (5h default), exposed
+    in /devin-lane status. Tests: 24 lane-gate + 305 related board tests green. Outcome doc + job trail committed.'
+- at: 2026-12-19 16:45
+  from: tony-dell
+  text: 'finished (ok): exit=0 opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691219-163037-in-scripts-board-boar'
+- at: 2026-12-19 16:45
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 16:45
+  from: chaba
+  text: pushed dispatch/25691219-163037-in-scripts-board-board-api-py- to origin
+- at: 2026-12-19 16:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 16:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 16:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 16:45
+  from: chaba
+  text: auto-merged df204181 (dispatch/25691219-163037-in-scripts-board-board-api-py-) → origin/master
+- at: 2026-12-19 16:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-163037-in-scripts-board-board-api-py-,
+    branch dispatch/25691219-163037-in-scripts-board-board-api-py-'
+- at: 2026-12-19 16:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-19 16:30
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 16:49
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,11 @@
+[Unit]
+Description=LLM usage digest — LiteLLM spend/budgets/probes -> board-api /report (job:llm-usage-digest, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/litellm/usage-digest.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/usage-digest.py --days 1
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job llm-usage-digest --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
+EnvironmentFile=%h/.config/secrets/litellm.env

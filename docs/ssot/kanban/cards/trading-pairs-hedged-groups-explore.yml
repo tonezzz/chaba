@@ -1,0 +1,48 @@
+id: trading-pairs-hedged-groups-explore
+title: Pairs / hedged-group exploration — market-neutral drawdown killer?
+column: backlog
+updated: 2026-12-19 18:09
+brief: 'Tony 2026-12-19: pairs or equity groups that balance each other — reduced profit but kills drawdown and
+  other risk. Precedent exists: sector-mom12-ls (dollar-neutral sector LS, borrow feasibility resolved 2026-12-18).
+  This card explores the single-name pairs + residual-neutral group version under the same 5-gate contract.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- pairs
+- long-short
+spec: 'PHASE A — cheap screens on set_pit_stocks TR panel (~20y daily PIT): (a) pair discovery via correlation/cointegration
+  + spread half-life (OU mean-reversion speed vs cost hurdle); (b) sector-neutral grouping via residual momentum
+  after sector-beta strip; (c) reuse clustered_edge.py / causality_screen.py. Zero trials burned.
+
+
+  PHASE B — freeze rules before scoring: pair-selection rule, z-score entry/exit bands, sizing, hedge ratio (OLS
+  vs total-return). Register-first.
+
+
+  PHASE C — scored variants under contract: PIT universe incl. delisted names (pairs die on delisting — dark-cohort
+  bound applies doubly); cost-v2 BOTH legs (short = SBL borrow fee + SSF; single-name borrow narrower than sector-level
+  memo); purged WF + DSR — pair mining is a multiple-testing machine, keep family small.
+
+
+  PHASE D — oracle bound: hindsight-best pair per window = headroom ceiling.
+
+
+  PHASE E — paper: extend set_sector_ls_paper.py machinery to pair level.
+
+
+  HONEST FRAMING: hedged book that only lowers beta = deleveraging, not alpha. Success metric = excess return per
+  unit market-neutral drawdown vs vol-scaled B&H. Pairs fail regime-dependently (correlations -> 1 in crashes) —
+  stress replay 2020/2022 required. Depends on OPS-2712 meta-policy layer for eventual sleeve integration.'
+ref: OPS-2713
+comms:
+- at: 2026-12-19 18:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:09
+  from: devin
+  text: 'Expression note for phase C: short-leg has THREE candidate expressions — (a) SBL borrow basket (sector-mom12-ls
+    precedent, borrow memo 2026-12-18), (b) SET Single Stock Futures hedge (no borrow needed, different cost/liquidity
+    profile — check SSF coverage vs pair universe), (c) sector-ETF proxy hedge (coarse but zero borrow). Feasibility
+    memo should compare all three before scoring; pairs on illiquid names may only be hedgeable via (b) or not at
+    all.'

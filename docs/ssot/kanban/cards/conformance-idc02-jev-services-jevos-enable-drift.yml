@@ -1,0 +1,38 @@
+id: conformance-idc02-jev-services-jevos-enable-drift
+title: 'idc02-jev-services.yml: drop jevos.service from jev_unit_enable (retired warm standby)'
+column: backlog
+updated: 2026-12-19 20:01
+brief: Conformance sweep found ansible/playbooks/idc02-jev-services.yml still enables jevos.service on gated apply,
+  but ssot.audit.hosts.yml declares idc02 jevos.service expected_state:inactive — retired to warm standby 2026-12-06
+  (OPS-1827). A converge apply would silently re-arm the declared rollback. Fix is a one-line removal mirroring
+  the open-jev.service pattern already in the file.
+priority: low
+tags:
+- conformance
+- ansible
+- idc02
+- jev
+spec: 'In ansible/playbooks/idc02-jev-services.yml remove ''- jevos.service'' from jev_unit_enable and extend the
+  warm-standby comment to cover it: idc02 jevos.service was retired to warm standby 2026-12-06 (card jevos-consumer-flip-idc03
+  / OPS-1827) — serving moved to idc03:8017; unit file stays converged so the on-host rollback copy remains canonical;
+  re-add to the enable list only if rolling back (rollback per ssot.audit.hosts.yml: ''systemctl --user enable --now
+  jevos.service'' + flip JEVOS_URL back to http://100.123.163.11:8017). Keep jev-retrain.timer enabled (declared
+  in ssot.audit.hosts.yml). Do NOT run the playbook against idc02 — this is a repo-only fix. Verify: yaml.safe_load
+  + ansible-playbook --syntax-check; confirm jev_unit_enable == [jev-retrain.timer]. Verdict ref: docs/reports/conformance/verdicts/ansible-playbooks-idc02-jev-services-yml.json
+  (conformance-sweep-20261218).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: OPS-1711
+comms:
+- at: 2026-12-18 21:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

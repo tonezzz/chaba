@@ -1,0 +1,282 @@
+id: technology-shock-event-study-catalog-pro-28b3f5
+title: 'Technology-shock event study: catalog product/tech breakthroughs -> stock impact test'
+column: done
+updated: 2026-12-23 04:24
+priority: medium
+tags:
+- research
+- event-study
+- tech
+- global
+spec: 'Tony directive 2026-12-14: ''technology advancement — like the new printed TV from TCL, how will this change
+  related stock values? how can we search for cases like this and backtesting it? how can we expand our search and
+  collect data incrementally? catalog what we found, update wiki and run evaluation/benchmark on them?''
+
+
+  CONCEPT: technology breakthroughs create winners AND losers — the announcer gains an innovator premium, same-segment
+  competitors fear disruption, suppliers of the NEW technology gain, suppliers of the OLD technology lose. TCL printed-TV
+  example: TCL gains; competing TV makers face pressure; printed-OLED/Mini-LED component suppliers (the picks-and-shovels
+  chain) may benefit. Same economic-linkage logic as OPS-2446/2459 but driven by technology events instead of economic
+  sectors.
+
+
+  PHASE 1 — EVENT TAXONOMY + CATALOG (the hard part is definition, not data):
+
+  What counts as a ''technology shock''? Rubric needed — classes: {incremental_refresh | new_category_launch | first_commercial_milestone
+  | patent_breakthrough | mass_production_start}. Only first-of-kind and new-category events are likely to move
+  stocks; incremental refreshes are noise. Catalog schema: {date, company, product, tech_type, class, first_of_kind(bool),
+  source, affected_companies[], affected_sectors[]}. Seed sources: CES exhibitor/award archives (annual, huge catalog),
+  Wikipedia ''first'' lists, company IR press releases, tech-news archives. Target v1: 50-150 well-documented events
+  2015-2026, quality over quantity — ambiguous cases excluded.
+
+
+  PHASE 2 — EVENT STUDY (reuse machinery):
+
+  For each cataloged event: abnormal returns [-5d,+1d,+5d,+20d,+60d] for (a) announcer, (b) same-industry peers,
+  (c) MAPPED component suppliers if identifiable. Sector-level version first (tech sector index reaction) then firm-level.
+  Honest controls: market model vs SPX/SET, report full matrix, multiple-testing disclosure. Thai angle: do global
+  tech shocks transmit to SET electronics names (Delta Electronics-type component suppliers)? US pilot first (richest
+  data + the TCL case itself is US-listed-adjacent via Hisense).
+
+
+  PHASE 3 — THE EXPANSION LOOP (Tony''s ''collect incrementally'' ask):
+
+  Catalog is a JSONL ledger that GROWS — new events appended as found; quarterly review adds sources (patent feeds,
+  CES each Jan, earnings-call ''first'' mentions). Each batch re-runs the event study on the growing catalog — expanding-window
+  revalidation pattern from OPS-2448. Findings update the wiki lesson; a benchmark section tracks ''catalog size
+  vs events-with-detectable-impact'' so we know if the catalog is earning its keep.
+
+
+  HONEST DIFFICULTIES (document in report): breakthrough labeling is partially subjective — rubric + inter-rater
+  check (two independent classifications must agree); supply-chain mapping is labor-intensive — start sector-level,
+  firm-level only where mapping is documented; event windows are noisy — many ''firsts'' are anticipated (CES rumors
+  leak) so announcement-date drift may precede the event date — handle with [-10d,0] pre-window.
+
+
+  DONE WHEN: taxonomy + catalog seeded >=50 events committed (JSONL), event-study harness + first results report
+  docs/reports/tech-shock-events-<date>.{md,json}, wiki lesson updated with method + findings, quarterly-catalog-growth
+  job proposed. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  attempts: 0
+  last_failure: 'exit=1 URE | devin-task-20261214-214247-tony-directive-2026-12-14-tech.service: Failed with result
+    ''exit-code''. | devin-task-20261214-214247-tony-directive-2026-12-14-tech.service: Consumed 9.972s CPU time,
+    217.0M memory peak, 0B memory swap peak.'
+  sweep:
+    stale_running: 2026-12-14 22:47
+ref: OPS-2490
+comms:
+- at: 2026-12-14 21:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 21:39
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-14 21:39
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.41 > 0.7)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.21 > 0.7)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.01 > 0.8)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T14:40:12Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:40
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:42
+  from: idc02
+  text: claimed
+- at: 2026-12-14 21:42
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 21:42
+  from: chaba
+  text: started devin-task-20261214-214247-tony-directive-2026-12-14-tech on idc02 (dispatch)
+- at: 2026-12-14 21:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [memory-recall-benchmark] First steps done 2026-12-06 (commit 4d311aa5e6a,
+    pushe; [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit aler; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer injected 8 lesson(s): i; `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson;
+    [global-markets-wave-2-china-japan-india-b8d2e8] primer injected 8 lesson(s): id; [god-benchmark-wiki-refresh]
+    primer injected 8 lesson(s): sso'
+- at: 2026-12-14 21:44
+  from: idc02
+  text: 'finished (failed): exit=1 URE | devin-task-20261214-214247-tony-directive-2026-12-14-tech.service: Failed
+    with result ''exit-code''. | devin- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:44
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-214247-tony-directive-2026-12-14-tech (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:44
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 22:14'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T15:14:46Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-14T15:14:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-14T15:14:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 22:15
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 22:15
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 22:15
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.08 > 0.75)'
+- at: 2026-12-14 22:15
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.59 > 1.5)'
+- at: 2026-12-14 22:15
+  from: con01
+  text: claimed
+- at: 2026-12-14 22:16
+  from: chaba
+  text: started devin-task-20261214-221618-tony-directive-2026-12-14-tech on con01 (dispatch)
+- at: 2026-12-14 22:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [technology-shock-event-study-catalog-pro-28b3f5] primer injected 8 lesson(s):
+    [; [memory-recall-benchmark] First steps done 2026-12-06 (commit 4d311aa5e6a, pushe; [technology-shock-event-study-catalog-pro-28b3f5]
+    finished (failed): exit=1 URE ; `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson;
+    [lessons-mddb-mirror-thin] DONE (attempt 2, con01): premise was stale — chaba-le; [market-theory-reality-ledger-8f4d2a]
+    primer injected 8 lesso'
+- at: 2026-12-14 22:45
+  from: devin
+  text: 'DONE attempt 2 (con01): 96-event tech-shock catalog + rubric committed (experiments/tech-shock-events/catalog/),
+    market-model event study w/ placebo control run (369 obs), report docs/reports/tech-shock-events-2026-12-14.{md,json},
+    quarterly expansion job docs/ssot/jobs/experiments/2026-12-14-tech-shock-catalog-quarterly.yml, wiki lesson
+    lesson-f145d0637374. Headline: announcers -4.0% m5p20 (sell-the-news, p=0.018), peers +3.3% (p=0.014), +1.9%
+    pre-drift; SET electronics transmission null at thi'
+- at: 2026-12-14 22:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-221618-tony-directive-2026-12-14-tech no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 22:48
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261214-221618-tony-directive-2026-12-14-tech/transcript.json
+    | devin-task-'
+- at: 2026-12-14 22:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 22:48
+  from: chaba
+  text: pushed dispatch/20261214-221618-tony-directive-2026-12-14-tech to origin
+- at: 2026-12-14 22:48
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 115.1s)
+- at: 2026-12-14 22:48
+  from: chaba
+  text: auto-merged c286a8ca (dispatch/20261214-221618-tony-directive-2026-12-14-tech) → origin/master
+- at: 2026-12-14 22:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-221618-tony-directive-2026-12-14-tech,
+    branch dispatch/20261214-221618-tony-directive-2026-12-14-tech'
+- at: 2026-12-14 22:48
+  from: chaba
+  text: 'merge-sweep: merged c286a8ca (dispatch/20261214-221618-tony-directive-2026-12-14-tech from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-221618-tony-directive-2026-12-14-tech.md)
+    — auto-closed'
+- at: 2026-12-14 22:48
+  from: local
+  text: 'pub milestone: card verified: technology-shock-event-study-catalog-pro-28b3f5 on idc03 — merged c286a8ca
+    (dispatch/20261214-221618-tony-directive-2026-12-14-tech from con01) -> origin/master — verified — auto- — merged
+    c286a8ca (dispatch/20261214-221618-tony-directive-2026-12-14-tech from con01) -> origin/master — verified —
+    auto-closed [evt-e9dca219279ef011]'
+- at: 2026-12-15 08:41
+  from: devin
+  text: retry requested
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.43 > 0.7)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 08:41
+  from: devin
+  text: closed by devin
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.02 > 0.8)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+claim:
+  since: 2026-12-14 22:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 22:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-221618-tony-directive-2026-12-14-tech.md

@@ -1,0 +1,68 @@
+id: chirp-pilot-candidates-strategy-registry-dsr-7c05e3
+title: Register chirp-pilot candidates in strategy-registry + run deflated-Sharpe pass
+column: backlog
+updated: 2026-12-20 08:54
+brief: 'Retroactive honest-trial accounting for the OPS-2735 anomaly hunt: register all tested candidates in experiments/trading-strategy-eval
+  strategy-registry/idea-register, run deflated_sharpe.py + multiple_testing_census.py, and fix us_macro_dates.json
+  date provenance (scheduled vs actual BLS releases).'
+priority: medium
+tags:
+- trading
+- research
+- chirp-pilot
+spec: 'Context: experiments/chirp-market-pilot ran ~15 hypothesis tests across OPS-2735/2744/2748 without registering
+  them in the strategy-eval trial registry — AGENTS.md ''Anomaly-research workflow'' rule 1 now requires pre-registration.
+  Retroactively:
+
+
+  1. Enumerate every candidate tested in experiments/chirp-market-pilot/out/*.json (day-of-week cells x4 indices,
+  TOM first/last, fold periods 2-120, XAU->SET lead, lead-lag network 30 pairs, overnight/intraday weekday decomp,
+  Tue-overnight window, CPI/NFP next-day, futures replication).
+
+  2. Register each as a trial in experiments/trading-strategy-eval/strategy-registry.json (or the idea-register,
+  whichever is canonical — check the module docs first).
+
+  3. Run deflated_sharpe.py / multiple_testing_census.py over the registry and record adjusted verdicts in card
+  comms + a short note appended to docs/reports/chirp-matched-filter-pilot-2026-12-19.md (Addendum 9).
+
+  4. Fix experiments/chirp-market-pilot/us_macro_dates.json: mark 2020-21 dates approx:true (BLS scheduled vs actual
+  slipped during shutdown/COVID); note source per date.
+
+  5. Expected outcome is mostly confirmatory (all candidates already killed at tradable-instrument stage) — value
+  is honest cumulative trial count for future scans, not new alpha.'
+action:
+  type: manual
+ref: OPS-2829
+comms:
+- at: 2026-12-20 08:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''edge-exhaust-gate-4-tooling-shared-purge-ca0dc8'' (backlog/queued
+    shares canonical, deflated, dsr, experiment, future, register)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares chirp, filter, intraday, matched)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-matched-filter-pilot-detect-schedu-057ed7'' (review/idle
+    shares chirp, filter, matched)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-overnight-harvest-study'' (review/idle shares adjusted, overnight)'
+- at: 2026-12-20 08:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares cell, hypothesi,
+    killed, register)'

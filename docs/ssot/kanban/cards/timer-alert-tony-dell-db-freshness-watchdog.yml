@@ -1,0 +1,61 @@
+id: timer-alert-tony-dell-db-freshness-watchdog
+title: Timer db-freshness-watchdog on tony-dell failing
+column: done
+updated: 2026-12-22 19:51
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-19 13:19) of `db-freshness-watchdog.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u db-freshness-watchdog.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-2669
+comms:
+- at: 2026-12-19 13:51
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 14:01
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-19 13:49 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 14:01
+  from: tony
+  text: closed by tony
+- at: 2026-12-19 19:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-19 19:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-19 19:20) of `db-freshness-watchdog.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u db-freshness-watchdog.service` on the host. See
+    CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-19 19:42
+  from: devin
+  text: '[still suspicious] Last run (12-19 19:20) of `db-freshness-watchdog.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u db-freshness-watchdog.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-20 01:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-dell-db-freshness-watchdog (backlog, OPS-2669) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-dell-db-freshness-watchdog (backlog, OPS-2669) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 19:51
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-22 19:38 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 19:51
+  from: tony
+  text: closed by tony
+action:
+  status: done
+spec: 'Goal: Investigate and resolve the recurring exit-code failure of db-freshness-watchdog.service on host tony-dell.
+  Host: tony-dell. Repo: chaba. Constraints: Check the systemd user journal using `journalctl --user -u db-freshness-watchdog.service`
+  and consult CMS `timer-timeline-tony-dell` for context without inventing new paths or hostnames. Done-condition:
+  The service run succeeds with exit code 0 or the underlying cause identified in the journal is corrected and verified.'

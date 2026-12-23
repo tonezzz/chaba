@@ -273,5 +273,144 @@ class DeadCooldown(unittest.TestCase):
             srv.shutdown()
 
 
+class SaturatedPrimaryYield(unittest.TestCase):
+    """2026-12-23 wedge: when capacity marks EVERY alive primary
+    saturated/not-ready, the deferred overflow tier is the healthy path
+    and must not wait out DEFER_AFTER_S behind doomed primaries."""
+
+    def setUp(self):
+        self._saved = {k: getattr(shim, k) for k in
+                       ("UPSTREAMS", "DEFER_UPSTREAMS", "DEFER_AFTER_S",
+                        "TIMEOUT", "DEAD_AFTER", "DEAD_COOLDOWN_S",
+                        "CAP_URL")}
+        self._stats_saved = dict(shim._stats)
+        self._cap_saved = dict(shim._cap["by_upstream"])
+        shim.TIMEOUT = 5
+        shim.DEAD_AFTER = 99
+        shim.DEAD_COOLDOWN_S = 60
+        shim.DEFER_AFTER_S = 0.4
+        shim.CAP_URL = "http://mddb/v1"
+        shim._cap["by_upstream"] = {}
+
+    def tearDown(self):
+        for k, v in self._saved.items():
+            setattr(shim, k, v)
+        shim._cap["by_upstream"] = self._cap_saved
+        shim._stats.clear()
+        shim._stats.update(self._stats_saved)
+
+    def _wire(self, primaries, deferred):
+        shim.UPSTREAMS = primaries
+        shim.DEFER_UPSTREAMS = deferred
+        shim._stats.clear()
+        for u in primaries + deferred:
+            shim._stats[u] = {"wins": 0, "fails": 0, "last_ms": 0,
+                              "consec": 0, "slow": 0,
+                              "dead_until": 0.0, "slow_until": 0.0}
+
+    def _saturate(self, u):
+        shim._cap["by_upstream"][u] = {
+            "upstream": u, "embed_ready": True,
+            "load_per_core": shim.SAT_LOAD_CORE + 1,
+            "queue_depth": 0, "ts": time.time()}
+
+    def test_all_primaries_penalized_fires_deferred_immediately(self):
+        slow_p, hits_p = _stub(3.0, 1)
+        fast_d, hits_d = _stub(0.05, 2)
+        self._wire([slow_p], [fast_d])
+        self._saturate(slow_p)
+        t0 = time.time()
+        u, st, _ = shim._race("/api/embed", b"{}")
+        elapsed = time.time() - t0
+        self.assertEqual(st, 200)
+        self.assertEqual(u, fast_d)
+        self.assertLess(elapsed, shim.DEFER_AFTER_S,
+                        "deferred tier waited out the defer window "
+                        "behind an all-penalized primary set")
+        self.assertEqual(len(hits_d), 1)
+
+    def test_preferred_primary_keeps_defer_window(self):
+        fast_p, hits_p = _stub(0.05, 1)
+        slow_p2, hits_p2 = _stub(3.0, 9)
+        fast_d, hits_d = _stub(0.05, 2)
+        self._wire([fast_p, slow_p2], [fast_d])
+        self._saturate(slow_p2)  # one primary still preferred
+        t0 = time.time()
+        u, st, _ = shim._race("/api/embed", b"{}")
+        self.assertEqual(st, 200)
+        self.assertEqual(u, fast_p)
+        self.assertLess(time.time() - t0, shim.DEFER_AFTER_S)
+        self.assertEqual(hits_d, [])
+
+
+class ProbeRecovery(unittest.TestCase):
+    """Half-open prober (2026-12-23 wedge): park marks used to clear only
+    by WINNING a race — a healthy-but-slower upstream is aborted by the
+    faster winner before it can record, so its mark never cleared. The
+    prober gives parked upstreams a direct tiny embed instead."""
+
+    def setUp(self):
+        self._saved = {k: getattr(shim, k) for k in
+                       ("UPSTREAMS", "DEFER_UPSTREAMS", "DEFER_AFTER_S",
+                        "TIMEOUT", "DEAD_AFTER", "DEAD_COOLDOWN_S")}
+        self._stats_saved = dict(shim._stats)
+        shim.TIMEOUT = 5
+        shim.DEFER_UPSTREAMS = []
+        shim.DEFER_AFTER_S = 60
+        shim.DEAD_AFTER = 1
+        shim.DEAD_COOLDOWN_S = 60
+
+    def tearDown(self):
+        for k, v in self._saved.items():
+            setattr(shim, k, v)
+        shim._stats.clear()
+        shim._stats.update(self._stats_saved)
+
+    def _wire(self, primaries, deferred):
+        shim.UPSTREAMS = primaries
+        shim.DEFER_UPSTREAMS = deferred
+        shim._stats.clear()
+        for u in primaries + deferred:
+            shim._stats[u] = {"wins": 0, "fails": 0, "last_ms": 0,
+                              "consec": 0, "slow": 0,
+                              "dead_until": 0.0, "slow_until": 0.0}
+
+    def test_probe_clears_dead_and_slow_marks(self):
+        parked, hits = _stub(0.05, 1)
+        self._wire([parked], [])
+        shim._stats[parked]["dead_until"] = time.time() + 60
+        shim._stats[parked]["slow_until"] = time.time() + 60
+        shim._stats[parked]["consec"] = 7
+        shim._stats[parked]["slow"] = 3
+        shim._probe_pass()
+        self.assertEqual(len(hits), 1, "parked upstream was not probed")
+        s = shim._stats[parked]
+        self.assertEqual(s["dead_until"], 0.0)
+        self.assertEqual(s["slow_until"], 0.0)
+        self.assertEqual(s["consec"], 0)
+        self.assertEqual(s["slow"], 0)
+        self.assertEqual(s["wins"], 1)
+
+    def test_probe_failure_reparks(self):
+        flaky, state, srv = _flaky_stub()
+        self._wire([flaky], [])
+        try:
+            shim._stats[flaky]["dead_until"] = time.time() + 60
+            shim._probe_pass()
+            self.assertEqual(state["hits"], 1)
+            s = shim._stats[flaky]
+            self.assertGreater(s["dead_until"], time.time(),
+                               "failed probe did not re-park upstream")
+            self.assertEqual(s["consec"], 1)
+        finally:
+            srv.shutdown()
+
+    def test_no_parked_upstreams_means_no_probe(self):
+        healthy, hits = _stub(0.05, 1)
+        self._wire([healthy], [])
+        shim._probe_pass()
+        self.assertEqual(hits, [])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,12 @@
+[Unit]
+Description=LiteLLM spend webhook receiver + OR panel JSON API (127.0.0.1:18001)
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/secrets/litellm.env
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/spend-hook.py
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=default.target

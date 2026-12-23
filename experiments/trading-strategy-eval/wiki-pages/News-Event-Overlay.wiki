@@ -1,0 +1,72 @@
+= News/Event Overlay God — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: research candidate — sentiment as regime gate, NOT standalone signal''' — horizon H1–H2 · asset class cross-asset (gold/THB/SET). Registry id <code>news-event</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Use news-sentiment scores as an overlay/gate on existing Gods — e.g. suppress entries when sentiment is extremely against the position, or as a volatility-regime filter for sizing — not as a directional signal.
+
+== 2. Edge hypothesis — why it should work ==
+
+Directional news alpha was already tested and rejected (OPS-2290); the untested use is sentiment as regime context on top of proven signals.
+
+== 3. When it fails ==
+
+If sentiment extremes don't predict volatility regimes or don't improve gate capture/drawdown on MAI/sector signals, the overlay adds noise.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+_Sentiment backtest negative directionally; overlay tests pending._
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Bilingual pipeline live (daily scores, market page, wiki digest)
+* Cheaper to test as gate than building new signal
+* n~30 days scores accumulating
+
+'''Cons'''
+* Short sentiment history
+* Overlay on what? — depends on other Gods surviving
+
+== 15. Known failure modes ==
+
+* Sentiment lag vs price
+* Small sample → overfit gate thresholds
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: RESEARCH — directional signal rejected; overlay hypothesis open.'''
+
+Card god-news-event-overlay: (a) extreme-negative sentiment → forward volatility? (b) sentiment-divergence → reversals? (c) gate test on MAI dual-mom or sector-mom12.
+
+== Sources ==
+
+* <code>docs/ssot/kanban/cards/god-news-event-overlay.yml</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

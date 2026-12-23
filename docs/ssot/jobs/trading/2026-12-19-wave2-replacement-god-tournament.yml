@@ -1,0 +1,84 @@
+title: Wave-2 replacement-God tournament — verdicts under one contract (wave2-replacement-tournament)
+subtitle: Card trading-wave2-replacement-god-tournament (OPS-2445) — uniform-contract verdicts for vi-quality-value, sector-mom12, global-overnight-overlay, mean-reversion; explicit no-replacement decision for Tony
+icon: trophy
+
+report:
+  status: completed
+  completed_at: "2026-12-19"
+  card: trading-wave2-replacement-god-tournament
+  summary: |
+    Preconditions verified before starting: both gating lanes are
+    column=done (trading-session-intraday-god-baseline,
+    trading-data-quality-execution-realism, both 2026-12-14). Card
+    spec's "third active God" framing is stale — neglect-liquidity was
+    retired by Tony decision 2026-12-14; wave_1 lists only
+    mai-dual-momentum, so this tournament evaluates candidates for ANY
+    God slot.
+
+    Method: verdict layer over already-registered evidence — ZERO new
+    scored variants (trials.cumulative_scored_variants stays 1,119).
+    Every candidate checked against the same seven contract items
+    (frozen rules pre-scoring, cost model, PIT discipline, Oracle
+    replay, OOS separation, multiple-testing honesty, forward paper
+    plan); all four satisfy all seven with documented N/A reasons
+    where applicable. Per program-ledger-2026-12-18 in-sample stats
+    cannot promote anything at trials N=1119 — verdicts are
+    reject/incubate/paper only.
+
+    Verdicts: vi-quality-value = paper (PIT book -0.2%/Sharpe 0.09 but
+    +10.4pp vs honest bench, 18 quarterly obs; forward book since
+    2026-12-13, next read 2027-02-15); sector-mom12 = paper (strongest
+    equity candidate — verified holdout 2026-12-14->2027-03-31, BoP-PIT
+    +362.7%/0.56, stock-basket +339.4%/0.59, basket-Oracle 1,093
+    episodes; first OOS month-end 2026-12-31); global-overnight-overlay
+    = reject as God (in-sample overlay +206.9%/0.53 vs base
+    +358.3%/0.55 — ~151pp foregone return for ~8pp DD; daily lead-lag
+    edge does not transfer to monthly gate; overlay variant continues
+    mark-only under set-timing-overlay-paper); mean-reversion = reject
+    (family falsified 2026-12-15, 5 variants net AND gross negative;
+    card's freeze-a-simple-hypothesis conditional not met).
+
+    Recommendation presented to Tony via board request: explicit
+    NO-REPLACEMENT decision — both survivors already hold
+    incubate-paper status with forward OOS arbiters running and zero
+    OOS observations yet; re-tournament triggers at sector-mom12
+    holdout end 2027-03-31 and vi-quality-value 2nd refresh
+    2027-02-15.
+
+  artifacts: |
+    - docs/reports/trading-strategy-eval/wave2-replacement-tournament.md
+      — human report (contract, verdicts, recommendation)
+    - docs/reports/trading-strategy-eval/wave2-replacement-tournament.json
+      — machine-readable tournament scorecard (schema
+      wave2-tournament/v1)
+    - experiments/trading-strategy-eval/wave2_tournament.py — generator
+      (stdlib only; reads committed registry + scorecards +
+      trading-verdicts-src mirror, no gitignored data needed)
+    - experiments/trading-strategy-eval/strategy-registry.json —
+      wave:2 on the four tournament candidates; new
+      global-overnight-overlay entry (wave:2, status:reject as God,
+      overlay role documented); wave2_tournament decision block per
+      candidate
+    - Wiki: god-benchmark-wiki-refresh (idc03 daily) regenerates the
+      Reports:Trading-Strategy-Evaluation-Program master table from the
+      registry — new row + wave-2 marks propagate on next run.
+
+  verification: |
+    - python3 experiments/trading-strategy-eval/wave2_tournament.py
+      runs clean (stdlib only) and rewrites the JSON deterministically.
+    - strategy-registry.json parses as valid JSON after edits.
+    - All evidence pointers in the tournament JSON verified to exist:
+      vi-quality-value/scorecard.json, sector-mom12/{scorecard,
+      sector-basket-scorecard,sector-basket-oracle}.json/json,
+      mean-reversion/scorecard.json,
+      trading-verdicts-src/set-eval-paper/summary_sector_global-overlay_*.json.
+    - Contract checklist is 7/7 met for every candidate; N/A items
+      (vi basket-Oracle, overlay oracle, MR forward plan) carry
+      documented reasons inside the JSON.
+    - god_wiki_pages.py --emit produces no net diff on committed wiki
+      stubs (Pit-Liquidity-Premium.wiki generator regression reverted
+      — unrelated pre-existing generator gap, live page preserved by
+      the refresh job's divergent-page skip).
+    - No card YAML edited (board-api comms/request used per rails);
+      no push, no deploy, no new systemd units — the forward paper
+      jobs cited already exist and are running.

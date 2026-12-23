@@ -1,0 +1,109 @@
+id: edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99
+title: 'Edge-exhaust: MAI dual-mom px>=sma200 entry-gated variant — register as separate candidate'
+column: done
+updated: 2026-12-19 05:04
+priority: medium
+program: edge-exhaust-program
+tags:
+- trading
+- set
+- research
+- backtest
+spec: 'Found during edge-exhaust-mai-dual-mom (OPS-2536): adding an entry gate px>=sma200 to the MAI dual-mom rule
+  yields +97.3%/Sharpe 0.76/maxDD -15.2% on 5 round-trips (10 trade events) vs canonical +75.1%/0.63/54 RT — this
+  is the delta behind the earlier unfaithful external re-implementation. The live rule (live/set_paper_trade.py)
+  and original research/set_backtest.py D_dual_mom have NO entry SMA gate — 50/54 canonical entries occur below
+  sma200. The gated variant is a DIFFERENT strategy: better in-sample but only 5 RT (even less statistically meaningful;
+  would also fail DSR). If pursued: register it as its own candidate in experiments/trading-strategy-eval (registry
+  + scorecard), give it a separate OOS ledger tag, and evaluate honestly — do NOT patch the live rule silently.
+  Full numbers: docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.{md,json} (wrong_variant_entry_px_ge_sma).'
+note: follow-up from edge-exhaust-mai-dual-mom dispatch 2026-12-15
+ref: OPS-2567
+comms:
+- at: 2026-12-15 16:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:44
+  from: chaba
+  text: classified as devin (kw:experiment conf 1.00)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 04:44
+  from: chaba
+  text: '[auto-dispatch] wave 57 (2026-12-19 04:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 04:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.94 > 0.7)'
+- at: 2026-12-19 04:44
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 04:45
+  from: chaba
+  text: started devin-task-25691219-044531-found-during-edge-exhaust-mai- on tony-dell (dispatch)
+- at: 2026-12-19 04:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): The MAI dual-mom live rule has NO entry-vs-SMA200 gate; an external re-implement;
+    [edge-exhaust-mai-dual-mom] DONE — verdict: needs-more-OOS. (1) Canonical reprod; `wave1-scorecards.json` regen
+    drops status=retire strategies — preserve a retire; [strategy-eval-holdout-registry-hygiene] primer injected
+    8 lesson(s): A healthy:; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s): i; Dispatch
+    worktrees for this program need NO data copy when th'
+- at: 2026-12-19 04:47
+  from: devin
+  text: 'dispatch started: registering mai-dual-momentum-sma200-entry as separate candidate (registry + standalone
+    scorecard + opt-in --entry-sma-gate flag + oos-sma200entry ledger tag). Live rule stays untouched (flag defaults
+    off).'
+- at: 2026-12-19 04:51
+  from: devin
+  text: 'DONE (commit 367cf4f888e). Registered mai-dual-momentum-sma200-entry as separate candidate (status=candidate,
+    registered 2026-12-19) — live rule untouched. Scorecard: docs/reports/trading-strategy-eval/mai-dual-momentum-sma200-entry/
+    — +97.32%/Sharpe 0.76/maxDD -15.2% on 5 RT vs canonical same-window +75.09%/0.63/-20.9% on 54 RT; verdict incubate,
+    insample-only (post-hoc gate selection, fails DSR). Separate OOS tag wired: set-paper-trade job gained --tag
+    oos-sma200entry --entry-sma-gate --from 2'
+- at: 2026-12-19 05:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/25691219-044531-found-during-edge-exhaust-mai-/transcript.json
+    | devin-task-25691219-044'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 05:00
+  from: chaba
+  text: pushed dispatch/25691219-044531-found-during-edge-exhaust-mai- to origin
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: auto-merged f284fde9 (dispatch/25691219-044531-found-during-edge-exhaust-mai-) → origin/master
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-044531-found-during-edge-exhaust-mai-,
+    branch dispatch/25691219-044531-found-during-edge-exhaust-mai-'
+- at: 2026-12-19 05:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797630275
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-044531-found-during-edge-exhaust-mai-
+  result: 'exit=0 are/devin-dispatch/tasks/25691219-044531-found-during-edge-exhaust-mai-/transcript.json | devin-task-25691219-044531-found-during-edge-exhaust-mai-.service:
+    Consumed 1min 47.918s CPU time over 6min 29.977s wall clock time, 1.2G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-19 04:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:04
+  note: verified — evidence checks green, closing itself

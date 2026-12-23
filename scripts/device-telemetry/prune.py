@@ -31,11 +31,16 @@ RETRIES = int(os.environ.get("DEVICE_TELEMETRY_RETRIES", "3"))
 RETRY_DELAY = float(os.environ.get("DEVICE_TELEMETRY_RETRY_DELAY_S", "10"))
 COLLECTION = "device-telemetry"
 PAGE = 5000
-# 1000-doc delete batches took >120s on mddb-ops under load (2026-11-26,
-# timer-alert-idc03-device-telemetry-prune) and the client timed out mid-
-# sweep. Smaller chunks keep each write well inside the server's 120s
-# window; the job timeout was raised to 30m for the extra round trips.
-CHUNK = 100
+# delete-batch under a concurrent bbolt writer (2026-12-06: host-logs
+# drain on the same instance) ran ~2s/doc: 100-doc chunks exceeded the
+# server's 120s write timeout, and timed-out chunks still commit
+# server-side, stacking orphaned txs on the single bbolt lock. 25 keeps
+# a call under ~60s under load; the delay yields the lock between
+# chunks. MAX_SECONDS bounds one run so the unit's 30m timeout never
+# kills mid-sweep (a partial sweep is safe — next run re-pages).
+CHUNK = int(os.environ.get("DEVICE_TELEMETRY_CHUNK", "25"))
+DELAY = float(os.environ.get("DEVICE_TELEMETRY_DELAY_S", "0.5"))
+MAX_SECONDS = int(os.environ.get("DEVICE_TELEMETRY_MAX_SECONDS", "1500"))
 # /v1/search has no keyset/cursor (verified against deployed 2.15.3/2.18.10
 # and upstream <=2.19.13): offset is the only paging param, and the default
 # sort is updatedAt — which reshuffles under every write, so concurrent
@@ -80,11 +85,16 @@ def _expired(key: str, cutoff: int) -> bool:
 def main() -> int:
     dry = "--dry-run" in sys.argv
     cutoff = int(time.time()) - DAYS * 86400
+    deadline = time.monotonic() + MAX_SECONDS
+    budget_hit = False
     deleted, scanned, expired, passes = 0, 0, 0, 0
     for _ in range(MAX_PASSES):
         pass_start = deleted
         skip = 0
         while True:
+            if time.monotonic() >= deadline:
+                budget_hit = True
+                break
             hdrs: dict = {}
             page = _post("/search", {"collection": COLLECTION, "query": "",
                                      "limit": PAGE, "offset": skip,
@@ -108,6 +118,9 @@ def main() -> int:
                 kept += len(old)
             else:
                 for i in range(0, len(old), CHUNK):
+                    if time.monotonic() >= deadline:
+                        budget_hit = True
+                        break
                     chunk = old[i:i + CHUNK]
                     n = _post("/delete-batch", {
                         "collection": COLLECTION,
@@ -116,17 +129,22 @@ def main() -> int:
                                       for d in chunk]}).get("deleted", 0)
                     deleted += n
                     kept += len(chunk) - n
+                    if DELAY:
+                        time.sleep(DELAY)
+                if budget_hit:
+                    break
             if len(page) < eff:
                 break
             # deleting shifts later docs left — advance only past kept docs
             skip += kept
         passes += 1
-        if dry or deleted == pass_start:
+        if dry or deleted == pass_start or budget_hit:
             break
     verb = "would delete" if dry else "deleted"
     print(f"{COLLECTION}: expired {expired}, {verb} {deleted}/{scanned} "
           f"(>{DAYS}d on key ts, {passes} pass"
-          f"{'es' if passes != 1 else ''})")
+          f"{'es' if passes != 1 else ''})"
+          f"{' — stopped at MAX_SECONDS budget' if budget_hit else ''}")
     return 0
 
 

@@ -1,0 +1,134 @@
+id: ada-memory-search-fts-leg
+title: Add FTS/bm25f leg to memory_search — benchmark-proven recall win
+column: done
+updated: 2026-12-22 20:06
+brief: 'memory_recall_bench baseline (BEN-3010, ada-voice ab8b7d24): bank=''all'' recall@5 vector=0.673 vs fts=0.885
+  vs hybrid-RRF=0.904; FP rate 1.0->0.0; p50 latency 2.8s->30ms (fts-only). Per-collection /v1/eval: vector r@10=0.0
+  on devin-handoff 250k docs, 0.33 home; bm25f perfect. memory_ops.memory_search only calls /v1/vector-search —
+  no FTS leg exists.'
+priority: high
+tags:
+- ada-memory
+- mddb
+spec: 'Implement an FTS leg in backend/memory_ops._bank_docs/memory_search: per bank call /v1/fts (algorithm bm25f,
+  fieldWeights content=1.0 meta.subject=3.0 meta.title=3.0 meta.kind=1.5, same status filterMeta, readonly post-filter)
+  alongside vector-search; fuse per-bank via RRF (k=60) as prototyped in tests/bench/memory_recall_bench.py --arm
+  hybrid. Design choice to evaluate first: (a) always-hybrid (best recall 0.904 but keeps embed latency), (b) FTS-first
+  with vector fallback only on weak/empty FTS results (near-fts latency + covers paraphrase/cross-lingual misses),
+  (c) per-bank searchType flag. Gate: rerun tests/bench/memory_recall_bench.py before/after — target recall@5 >=0.88
+  with p50 <500ms; verify on idc02 staging before idc03 prod deploy (deploy-ada.sh gates). Ops-routed collections
+  keep degraded listing path. Watch embed-pool load reduction as secondary win (MEM-2965).'
+ref: MEM-3016
+comms:
+- at: 2026-12-22 13:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares 250k, arm,
+    content, evaluate, handoff, mem)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares baseline, bench,
+    latency, recall, subject)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares degraded, fallback, kind, result)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''search-source-usage-analytics'' (backlog/idle shares win)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-sector-mom12-flow-veto-paper-variant-ac91dd'' (backlog/idle
+    shares implement)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    win)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-phase-0-spike-termux-ws-voic-0f06d9'' (backlog/queued
+    shares baseline, latency)'
+- at: 2026-12-22 13:51
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: spec written from live bench artifacts committed at ada-voice
+    ab8b7d24 (tests/bench/results/2026-12-22/) — refs verified against running :11023/:11027'
+- at: 2026-12-22 17:54
+  from: devin
+  text: 'implemented in-session at ada-voice 5dd8af84 (pushed to main): MddbClient.fts_search + memory_ops fts-first
+    mode (ADA_MEMORY_SEARCH_MODE=fts-first, ADA_FTS_FIRST_THR=5.0 default; ''vector'' unchanged default). Two-phase
+    fan-out: FTS-first, vector+RRF(k=60) fallback on weak FTS. Scores normalized via _fts_norm so thr maps to 0.6
+    = recall-gate bar (the score-scale caveat from ADA-3052 handled); confident hits carry per-bank _rrf so merge
+    orders by within-bank rank (bench parity — absolute bm25f norm'
+- at: 2026-12-22 19:07
+  from: devin
+  text: 'DEPLOYED to idc03 prod (455c7d5e, deploy-ada.sh gates green 2153 tests). ADA_MEMORY_SEARCH_MODE=fts-first
+    set in ~/.config/secrets/tony-ha/backend.env (tony instance only — other instances still vector default; flip
+    per-instance env to roll out). Live /api/tools/call verification: confident query 1.3s mode=fts-first; weak-FTS
+    queries now return degraded FTS hits at ~6s (vector_leg=timeout, 5s budget) instead of 8s empty error — embed-pool
+    outage resilience added in 455c7d5e. Telemetry propagated'
+- at: 2026-12-22 19:45
+  from: chaba
+  text: classified as devin (jevos conf 0.56)
+- at: 2026-12-22 19:45
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 19:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.31 > 0.7)'
+- at: 2026-12-22 19:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.70 > 1.5)'
+- at: 2026-12-22 19:45
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 19:47
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-22 19:49
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:52
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:53
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-22 19:55
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-22 20:06
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 20:06
+  from: devin
+  text: 'Closed: implemented + deployed (ada-voice ab8b7d24..41e2e1a5 chain). fts-first live on tony instance; verified
+    via /api/tools/call + memory-bench raw mode. Rollout to michael/kk/ada-dev envs in progress this session; lab
+    ''ada'' stays vector as control. Rollback = unset ADA_MEMORY_SEARCH_MODE.'
+spec_verified: '2026-12-22'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797943511
+  lane: devin
+  lane_source: jevos
+claim: {}

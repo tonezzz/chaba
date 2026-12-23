@@ -1,0 +1,219 @@
+id: merge-sweep-spec-gap-60char-selfcollision-400-loop
+title: 'merge-sweep spec-gap auto-card: 60-char id self-collision + HTTPError dedupe miss -> infinite 400 retry
+  spam'
+column: done
+updated: 2026-12-22 22:44
+brief: Cards whose id is already 60 chars get child=(cid+'-spec-gap')[:60]==cid, so merge-sweep POSTs /card with
+  the parent's own id forever; board-api 400s and the 'already exists' dedupe never matches because api_post surfaces
+  HTTPError text, not the body. Live spam on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe every
+  ~15min since 15:28.
+priority: low
+tags:
+- process
+- merge-sweep
+- bug
+spec: 'Bug in scripts/board/merge-sweep.py _maybe_card_spec_gap (~line 2327): child = f"{cid}-spec-gap"[:60]. When
+  cid is already >=60 chars the truncation returns cid itself, so the auto-card POST /card uses the parent''s own
+  id. board-api do_create raises ''card <id> already exists'' -> HTTP 400; merge-sweep''s dedupe checks err for
+  ''already exists'' but api_post returns/stringifies HTTPError (''HTTPError: HTTP Error 400: Bad Request'') which
+  never contains that phrase -> spec_cov_carded never stamps -> card_note spam + POST retry on EVERY merge-sweep
+  pass (observed 2026-12-22 15:28->21:14 on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe, a 60-char
+  id that is itself a truncated spec-gap child of opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap).
+
+
+  Fix options (pick one, keep deterministic ids for dedup): (a) when len(cid+''-spec-gap'')>60 generate child as
+  cid[:53]+''-''+sha1(cid)[:6] or similar stable suffix; (b) treat HTTP 400 duplicate-id as dedupe-success AND skip
+  auto-card when child==cid (remainder uncardable — note it in the hold comms for manual carding). Also consider:
+  a spec-gap child whose uncovered items are identical to an existing live ''-spec-gap'' card''s items is a duplicate
+  vehicle — the -spe card duplicates opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap''s two items; dedupe
+  against live spec-gap cards by uncovered-item signature, not just id.
+
+
+  Verify: replay _maybe_card_spec_gap against the -spe card (or unit test) -> no repeated POST, spec_cov_carded
+  stamped or explicit skip logged once; merge-sweep tests still pass.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797952430
+  lane: devin
+  lane_source: fallback
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-22 22:13
+    zero_commit: 2026-12-22 22:13
+    zero_commit_streak: 1
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
+  runner: tony-omen
+  task_id: 20261222-221529-bug-in-scripts-board-merge-swe
+  result: 'exit=0 1222-221529-bug-in-scripts-board-merge-swe/transcript.json | devin-task-20261222-221529-bug-in-scripts-board-merge-swe.service:
+    Consumed 2min 22.990s CPU time over 17min 15.847s wall clock time, 1022.5M memory peak, 772.7M memory swap peak.'
+comms:
+- at: 2026-12-22 21:20
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-22 21:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe''
+    (review/done shares 16be2f, enable, spe)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (review/done shares forever,
+    spam)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, parent)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares skip,
+    stamp)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares generate, pick)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-con01-consumer-proof'' (backlog/queued shares 16be2f,
+    enable)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f'' (review/done
+    shares 16be2f, enable)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap'' (doing/running
+    shares 16be2f, enable)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 21:21
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.58 > 1.6)'
+- at: 2026-12-22 21:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:21
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:21
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-22 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-22 21:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:11
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 22:12
+  from: chaba
+  text: started devin-task-20261222-221239-bug-in-scripts-board-merge-swe on tony-omen (dispatch)
+- at: 2026-12-22 22:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): "merge-sweep _maybe_card_spec_gap child=(cid+''-spec-gap'')[:60] self-collides
+    whe; "A spec-gap remainder whose only item is ''unseen truncated text'' is a phantom — ; merge-sweep''s spec-gap
+    auto-card truncates child ids at 60 chars; chains self-te; `test_board_api_mutations.py` was never hermetic:
+    `do_lesson` hits live wiki/MDD; [board-api-outbox-sweep-json-error-spam] merge-sweep: spec coverage gap on board;
+    [ops-priority-door-and-dedupe] primer injected 8 lesson(s): i'
+- at: 2026-12-22 22:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-221239-bug-in-scripts-board-merge-swe no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 22:13
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session le (column -> backlog)'
+- at: 2026-12-22 22:14
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 22:15
+  from: chaba
+  text: started devin-task-20261222-221529-bug-in-scripts-board-merge-swe on tony-omen (dispatch)
+- at: 2026-12-22 22:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): "merge-sweep _maybe_card_spec_gap child=(cid+''-spec-gap'')[:60] self-collides
+    whe; "A spec-gap remainder whose only item is ''unseen truncated text'' is a phantom — ; merge-sweep''s spec-gap
+    auto-card truncates child ids at 60 chars; chains self-te; `test_board_api_mutations.py` was never hermetic:
+    `do_lesson` hits live wiki/MDD; [board-api-outbox-sweep-json-error-spam] merge-sweep: spec coverage gap on board;
+    [ops-priority-door-and-dedupe] primer injected 8 lesson(s): i'
+- at: 2026-12-22 22:19
+  from: devin
+  text: 'picked up — root cause confirmed in code + live cards: api_post drops the HTTPError body (400 {"error":"card
+    X already exists"} never reaches the dedupe check), child=(cid+"-spec-gap")[:60] self-collides at 60 chars,
+    and truncated-id chains re-card identical uncovered items. Fix: surface error body, stable hash-suffixed child
+    ids, signature dedupe vs live spec-gap cards.'
+- at: 2026-12-22 22:23
+  from: devin
+  text: 'attempt 2 in progress: root cause confirmed in code — api_post swallows the 400 JSON body so the already-exists
+    dedupe can never fire, and child=(cid+-spec-gap)[:60] returns cid itself at 60 chars. Fix plan: hashed deterministic
+    child id when suffix does not fit + api_post surfaces HTTPError body + live spec-gap dedupe by uncovered-item
+    signature.'
+- at: 2026-12-22 22:32
+  from: devin
+  text: 'DONE (attempt 2, commit 1d6644083f4 on dispatch/20261222-221529-bug-in-scripts-board-merge-swe). Fixed
+    all three layers: (1) api_post now surfaces board-api''s JSON error body on HTTPError so the already-exists
+    dedupe actually fires; (2) _spec_gap_child_id emits deterministic cid[:44]-spec-gap-<sha1[:6]> when the plain
+    suffix overflows 60 chars — never self-collides, still <=60; (3) new _live_gap_dup dedupes by the embedded UNCOVERED
+    SPEC ITEMS signature — verified on live board data that -spe an'
+- at: 2026-12-22 22:34
+  from: devin
+  text: 'DONE on dispatch/20261222-221239-bug-in-scripts-board-merge-swe (9234c3591c4). Three fixes in scripts/board/merge-sweep.py:
+    (1) api_post now reads the HTTPError JSON body so the already-exists dedupe actually matches; (2) _spec_gap_child_id
+    mints deterministic cid[:53]-sha1[:6] ids past 60 chars — child can never equal cid; (3) _live_spec_gap_cover
+    dedupes by uncovered-item signature against live spec-gap cards (by_id threaded through drain_verified). Verified:
+    live replay on the real -spe card '
+- at: 2026-12-22 22:40
+  from: tony-omen
+  text: 'finished (ok): exit=0 1222-221529-bug-in-scripts-board-merge-swe/transcript.json | devin-task-20261222-221529-bug-in-scripts-board-merg'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 22:40
+  from: chaba
+  text: pushed dispatch/20261222-221529-bug-in-scripts-board-merge-swe to origin
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: auto-merged ea81b580 (dispatch/20261222-221529-bug-in-scripts-board-merge-swe) → origin/master
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-221529-bug-in-scripts-board-merge-swe,
+    branch dispatch/20261222-221529-bug-in-scripts-board-merge-swe'
+- at: 2026-12-22 22:44
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3074
+claim:
+  since: 2026-12-22 22:14
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 22:44
+  note: verified — evidence checks green, closing itself

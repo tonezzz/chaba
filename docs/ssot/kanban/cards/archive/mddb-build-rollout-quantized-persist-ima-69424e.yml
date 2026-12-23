@@ -1,0 +1,165 @@
+id: mddb-build-rollout-quantized-persist-ima-69424e
+title: 'mddb: build + rollout quantized-persist image, verify .ann on flat,quantized banks'
+column: done
+updated: 2026-12-20 04:23
+priority: medium
+tags:
+- mddb
+- vector-index
+- deploy
+spec: 'Follow-up to mddb-make-quantizedvectorindex-persistab-0047f4 (upstream PR tradik/mddb#487 open; fork branch
+  persist-quantized @ 906cea45 on fix/content-md-alias-mem1904 base, pushed to tonezzz/mddb).
+
+
+  Do: on tony-dell, build localhost/mddb:2.19.14-quantpersist (or next tag) from ~/CascadeProjects/mddb-fork branch
+  persist-quantized using services/mddbd/Dockerfile.release (same recipe as the 2.19.14-merge build — see docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md).
+  Keep 2.19.14-merge images = instant rollback.
+
+
+  Roll out staged like the mem1904 rollout: cms :11027 first (smallest bank, ~10s index build today), verify, then
+  ops/idc01/con01 follower, leader :11023 last. Per host: podman save | ssh load, repin quadlet Image=, daemon-reload,
+  restart.
+
+
+  Done when (per bank): podman exec <ctr> ls /app/data/mddb.db.ann/ shows per-collection .ann files including disk-only/quantized
+  collections, and journal shows "vector indexes read from their checkpoint" for them on the restart AFTER the first
+  checkpoint write (first boot writes, second boot reads — same method as docs/ssot/jobs/mddb/2026-12-06-vector-index-checkpoint-verify.yml).
+  Also confirm /v1/vector-stats indexPersistence.source=disk for a disk-only collection. Zero recall delta expected
+  — restored payloads are identical to rebuild output.'
+note: Code complete + tested + upstreamed in dispatch 20261010-102735. This card is only the build/rollout/verify
+  half — prod restarts need the staged procedure, not a dispatch shortcut.
+ref: MEM-2160
+comms:
+- at: 2026-12-10 10:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-10 10:52
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-10 10:52
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-10 10:52
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:52
+  from: chaba
+  text: '[auto-dispatch] wave 52 (2026-12-10 10:52): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:53
+  from: mn01
+  text: claimed
+- at: 2026-12-10 10:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.42 > 0.7)'
+- at: 2026-12-10 10:53
+  from: chaba
+  text: started devin-task-20261210-105341-follow-up-to-mddb-make-quantiz on mn01 (dispatch executor=devin)
+- at: 2026-12-10 10:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb-fork''s deploy branch (`fix/content-md-alias-mem1904`, v2.19.14-mem1904)
+    is ; MDDB_VECTOR_ALGORITHMS=flat,quantized gets zero .ann checkpoint coverage — the "; mddb-fork lives on tony-dell
+    `~/CascadeProjects/mddb-fork`; current branch was `; mn01''s github_deploy key is chaba-scoped (push to tonezzz/mddb
+    denied); mddb-for; [ansible-ssot-parity-loader-gates] primer injected 8 lesson(s): [runner-auto-con; SRCH-023
+    checkpoints require a Persistable searcher (hnsw/ivf'
+- at: 2026-12-10 10:54
+  from: devin
+  text: 'dispatch started on mn01: confirmed SSH to tony-dell, reading rollout recipe + fleet layout before build'
+- at: 2026-12-10 10:57
+  from: devin
+  text: 'image built on tony-dell: localhost/mddb:2.19.14-quantpersist af45c5cea0f3 from persist-quantized@906cea45
+    via Dockerfile.release (go build CGO_ENABLED=0 + podman build). 2.19.14-mem1904 retained on all hosts = rollback.
+    NOTE: idc01 is permanently retired (ssh dead since 2026-10-12, OPS-0096) — its stacks/ quadlets are stale; treating
+    rollout targets as idc03 cms+ops+leader and con01 follower only.'
+- at: 2026-12-10 11:35
+  from: devin
+  text: 'DONE — localhost/mddb:2.19.14-quantpersist (af45c5ce, persist-quantized@906cea45) rolled out staged: cms
+    :11027, ops :11026, con01 follower :11123, leader :11023 — all healthy, 2.19.14-mem1904 retained everywhere
+    = rollback. VERIFIED live: .ann checkpoints written + read back on all three vector banks (journal "read from
+    their checkpoint" caughtUp=0, vector-stats indexPersistence.source=disk). CAVEAT: fleet had ZERO quantized collections
+    (all float32) so the index was empty — set chaba-glossary '
+- at: 2026-12-10 11:35
+  from: devin
+  text: 'raised request chaba-glossary-is-now-the-fleet-s-only-q-ba450b: chaba-glossary is now the fleet''s only
+    quantized (int8+diskOnly) collection — keep it as permanent checkpoint coverage, '
+- at: 2026-12-10 11:42
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261210-105341-follow-up-to-mddb-make-quantiz/transcript.json
+    | devin-task-20261210-1'
+- at: 2026-12-10 11:42
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 11:42
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 11:42
+  from: chaba
+  text: pushed dispatch/20261210-105341-follow-up-to-mddb-make-quantiz to origin
+- at: 2026-12-10 11:42
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-10 11:42
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-10 11:42
+  from: chaba
+  text: auto-merged b283c6bd (dispatch/20261210-105341-follow-up-to-mddb-make-quantiz) → origin/master
+- at: 2026-12-10 11:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-105341-follow-up-to-mddb-make-quantiz,
+    branch dispatch/20261210-105341-follow-up-to-mddb-make-quantiz'
+- at: 2026-12-10 11:46
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''chaba-glossary-is-now-the-flee''] block close)'
+- at: 2026-12-10 23:46
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-12 15:59
+  from: tony
+  text: 'answered chaba-glossary-is-now-the-fleet-s-only-q-ba450b: proceed'
+- at: 2026-12-12 15:59
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 16:02
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261210-105341-follow-up-to-mddb-make-quantiz/transcript.json | devin-task-20261210-105341-follow-up-to-mddb-make-quantiz.service:
+    Consumed 42.532s CPU time over 42min 51.806s wall clock time, 277.5M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-10 11:46
+claim:
+  since: 2026-12-10 10:53
+requests:
+- id: chaba-glossary-is-now-the-fleet-s-only-q-ba450b
+  ask: chaba-glossary is now the fleet's only quantized (int8+diskOnly) collection — keep it as permanent checkpoint
+    coverage, or revert to float32? And should a follow-up card evaluate moving the big ada-ha-bank-* collections
+    to diskOnlyVectors (the actual SRCH-023 RAM-savings prize)?
+  status: answered
+  at: 2026-12-10 11:35
+  from: devin
+  options:
+  - proceed
+  - hold
+  escalated_at: 2026-12-10 23:46
+  answer: proceed
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 16:02
+  note: verified — evidence checks green, closing itself

@@ -1,28 +1,80 @@
 id: timer-alert-tony-dell-wp-cam-snapshot
-title: Timer wp-cam-snapshot on tony-dell disabled
-column: backlog
-updated: 2026-12-04 04:37
+title: Timer wp-cam-snapshot on tony-dell failing
+column: done
+updated: 2026-12-22 10:00
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census / critical
-  list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
-ref: MED-1713
+note: 'Last run (12-14 10:22) of `wp-cam-snapshot.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: MED-2378
 comms:
-- at: 2026-12-04 04:27
+- at: 2026-12-14 10:38
   from: devin
   text: card captured via board-api
-- at: 2026-12-04 04:37
+- at: 2026-12-14 10:47
   from: devin
-  text: '[still suspicious] `wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit
-    census / critical list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`.
-    See CMS `timer-timeline`.'
-- at: 2026-12-04 07:31
+  text: '[auto-resolved] last run result=success at 12-14 10:33 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-14 10:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-15 03:18
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-15 03:18
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-15 03:04) of `wp-cam-snapshot.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-15 03:27
+  from: devin
+  text: '[still suspicious] Last run (12-15 03:04) of `wp-cam-snapshot.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-15 03:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-15 03:20 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-15 03:38
+  from: tony
+  text: closed by tony
+- at: 2026-12-15 11:38
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-15 11:38
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-15 11:19) of `wp-cam-snapshot.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-15 11:48
+  from: devin
+  text: '[still suspicious] Last run (12-15 11:37) of `wp-cam-snapshot.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-16 07:24
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: The goal is to ensure `wp-cam-snapshot.timer` on `tony-dell` is active if disabled unintentionally.
-  The host is `tony-dell` with no specific repo mentioned. The constraint is to check if the disabled
-  state is deliberate before taking action. The testable done-condition is that `systemctl --user is-active
-  --quiet wp-cam-snapshot.timer` returns true or the disabled state is explicitly confirmed as deliberate.
+- at: 2026-12-19 13:51
+  from: devin
+  text: '[still suspicious] Last run (12-19 13:37) of `wp-cam-snapshot.service` on `tony-dell` result=timeout —
+    investigate journal: `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-19 14:01
+  from: devin
+  text: '[still suspicious] Last run (12-19 13:51) of `wp-cam-snapshot.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u wp-cam-snapshot.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 10:00
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-22 09:51 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 10:00
+  from: tony
+  text: closed by tony
+action:
+  status: done
+spec: 'Goal: Investigate and resolve the failing exit-code runs of `wp-cam-snapshot.service` on `tony-dell`. Host:
+  tony-dell. Repo: chaba. Constraints: Inspect the systemd user journal using `journalctl --user -u wp-cam-snapshot.service`
+  on `tony-dell` and cross-reference the CMS `timer-timeline-tony-dell` to identify the root cause of the recurring
+  exit-code failures. Done-condition: The underlying error in `wp-cam-snapshot.service` is diagnosed and fixed,
+  and subsequent timer runs complete successfully with exit status 0.'
+spec_verified: '2026-12-19'

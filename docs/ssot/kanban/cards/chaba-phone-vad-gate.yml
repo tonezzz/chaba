@@ -1,0 +1,219 @@
+id: chaba-phone-vad-gate
+title: 'chaba-phone: on-device VAD gate before voice streaming'
+column: backlog
+updated: 2026-12-23 13:31
+brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
+  leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
+priority: medium
+spec: 'FEATURE: in Chaba App (github.com/tonezzz/chaba-phone) VoiceSession path, gate mic capture behind on-device
+  VAD.
+
+
+  REQUIREMENTS:
+
+  - While in listening state (PTT held or wake-word active), run a lightweight VAD (webrtcvad, Silero VAD tflite,
+  or Android SpeechRecognizer offline API — evaluate smallest footprint for MT6768/P35).
+
+  - Only stream PCM/opus frames upstream when speech is detected; keep a small pre-roll ring buffer (~300ms) so
+  first phonemes aren''t clipped.
+
+  - Endpointing: stop streaming after ~800ms trailing silence (configurable).
+
+  - MUST respect the TTS-echo guard: never run VAD/trigger logic on audio while TTS is playing (see ssot.learning.speaker-id-tts-echo.2026-10-03
+  — the midnight self-talk incident class). Mute mic path during playback, not just ignore results.
+
+  - Metrics: log vad-triggered vs raw seconds streamed so we can measure battery delta.
+
+
+  VERIFY: hold PTT in quiet room -> near-zero upstream bytes; speak -> full duplex audio; TTS playing -> mic gated.'
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1797996434
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-125706-feature-in-chaba-app-github-co
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261223-125706-feature-in-chaba-app-github-co/transcript.json
+    | devin-task-20261223-125706-feature-in-chaba-app-github-co.service: Consumed 3min 7.635s CPU time, 302.9M memory
+    peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-23 10:27
+  from: chaba
+  text: classified as devin (fallback conf 0.04)
+- at: 2026-12-23 10:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    vad, wake, word)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-meshtastic-th'' (lab/idle shares listening, radio)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares noise, respect,
+    small)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares held, logic, metric)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares result, speak)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    echo, incident)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, native)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares leave, trailing)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-23 10:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-23 10:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 10:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.81 > 1.5)'
+- at: 2026-12-23 10:41
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:38
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:41
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:57
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-23 11:59
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:56
+  from: con01
+  text: claimed
+- at: 2026-12-23 12:57
+  from: chaba
+  text: started devin-task-20261223-125706-feature-in-chaba-app-github-co on con01 (dispatch)
+- at: 2026-12-23 12:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): Verify-over-24h spec items re-dispatched during an active incident just re-measu;
+    [chaba-phone-persona-icon-menu] primer injected 8 lesson(s): "Only en/th support; [speaker-auto-learn-quarantine]
+    primer injected 8 lesson(s): mn01 has no GitHub ; "Only en/th supported" was never the MDDB store — verify the
+    store layer first; ; Re-measuring a verify-over-24h item 20min after the previous dispatch adds no in; chaba
+    merge test gate (240s smoke set) times out on loaded id'
+- at: 2026-12-23 13:05
+  from: devin
+  text: 'dispatch started (con01). Plan: webrtcvad via com.github.gkonovalov.android-vad:webrtc:2.0.10 (jitpack,
+    154KB AAR — smallest footprint vs silero 1.5MB+onnx; benchmarked ~free on P35). Base: origin/main 0f55d01 (wake-word
+    already merged). Gate applies whenever mic path is open (ptt/wake windows AND open mode — flagging: open mode
+    becomes client-VAD gated, kill-switch pref included). TTS mute = upstream silence while assistantSpeaking+playback
+    drain. Building+unit-testing state machine on omen, br'
+- at: 2026-12-23 13:15
+  from: devin
+  text: 'raised request vad-gate-scope-i-gated-all-mic-open-mode-b27f54: VAD gate scope: I gated ALL mic-open modes
+    (open/PTT/wake/clip) since silence is dead bytes everywhere. Open mode was pr'
+- at: 2026-12-23 13:15
+  from: devin
+  text: 'DONE (code) — on-device VAD gate implemented in chaba-phone VoiceSession. webrtcvad 2.0.9 (~154KB, smallest
+    footprint) via MicVadGate state machine: 300ms pre-roll, 2-frame trigger, 800ms endpoint + 600ms silence tail,
+    TTS-echo mute (playbackActive = speaking+queue+1.2s decay, classifier never sees playback audio), idle emits
+    ZERO upstream frames, vad stats logged 30s + UI stream-%. vc11/0.9.0. assembleDebug BUILD SUCCESSFUL + MicVadGateTest
+    8/8 green on tony-omen ~/chaba-phone-vad branch dispat'
+- at: 2026-12-23 13:17
+  from: tony
+  text: 'answered vad-gate-scope-i-gated-all-mic-open-mode-b27f54: Keep gate in all modes (recommended — silence
+    never leaves the phone; kill-switch pref exists)'
+- at: 2026-12-23 13:17
+  from: chaba
+  text: answer delivered to running session 20261223-125706-feature-in-chaba-app-github-co on con01
+- at: 2026-12-23 13:24
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261223-125706-feature-in-chaba-app-github-co/transcript.json
+    | devin-task-'
+- at: 2026-12-23 13:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 13:24
+  from: chaba
+  text: pushed dispatch/20261223-125706-feature-in-chaba-app-github-co to origin
+- at: 2026-12-23 13:24
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 13:24
+  from: chaba
+  text: "auto-merge not done: push rejected after 5 attempt(s) — left for merge-sweep: remote: error: GH013: Repository
+    rule violations found for refs/heads/master.        \nremote: Review all repository rules at https://github.com/tonezzz/chaba/rules?ref=refs%2Fheads%2Fmaster
+    \       \nre — 1 commit(s) not in origin/master: work is STRANDED, not merged — merge-sweep picks up pushed
+    dispatch branches; rescue by hand if it stays"
+- at: 2026-12-23 13:24
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-125706-feature-in-chaba-app-github-co,
+    branch dispatch/20261223-125706-feature-in-chaba-app-github-co'
+- at: 2026-12-23 13:29
+  from: chaba
+  text: 'merge-sweep: merged 0b678584 (dispatch/20261223-125706-feature-in-chaba-app-github-co from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-125706-feature-in-chaba-app-github-co.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261223-125706-feature-in-chaba-app-github-co.md
+    declares not-done/partial: "VERIFY quiet-room/speech/TTS on device")'
+- at: 2026-12-23 13:29
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-vad-gate on idc03 — merged 0b678584 (dispatch/20261223-125706-feature-in-chaba-app-github-co
+    from con01) -> origin/master — verified — held — merged 0b678584 (dispatch/20261223-125706-feature-in-chaba-app-github-co
+    from con01) -> origin/master — verified — held in review (spec coverage incomplete — di [evt-3482049a753b316e]'
+- at: 2026-12-23 13:29
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-125706-feature-in-chaba-app-github-co already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-125706-feature-in-chaba-app-github-co.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261223-125706-feature-in-chaba-app-github-co.md
+    declares not-done/partial: "VERIFY quiet-room/speech/TTS on device")'
+- at: 2026-12-23 13:29
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-vad-gate on idc03 — dispatch/20261223-125706-feature-in-chaba-app-github-co
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261223-125706-feature-in-chaba-app-github-co
+    already in origin/master (ancestor check — landed mid-sweep) — verified — held in review (spec coverage  [evt-58e26d5667ade808]'
+- at: 2026-12-23 13:31
+  from: chaba
+  text: 'answer-sweep: executed ''Keep gate in all modes (recommended — silence never leaves t'' -> put on hold'
+ref: OPS-3129
+claim:
+  since: 2026-12-23 12:56
+requests:
+- id: vad-gate-scope-i-gated-all-mic-open-mode-b27f54
+  ask: 'VAD gate scope: I gated ALL mic-open modes (open/PTT/wake/clip) since silence is dead bytes everywhere.
+    Open mode was previously a continuous stream to server-side Gemini VAD — a webrtcvad false negative could now
+    clip a quiet utterance start (pref vad_enabled=false is the kill-switch). Keep gate in all modes, or restrict
+    to PTT/wake only?'
+  status: answered
+  at: 2026-12-23 13:15
+  from: devin
+  options:
+  - Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
+  - Restrict VAD to PTT/wake modes only — open mode streams continuous to server VAD as before
+  suggested: Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
+  answer: Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
+  executed: 2026-12-23 hold
+review_kind: verify

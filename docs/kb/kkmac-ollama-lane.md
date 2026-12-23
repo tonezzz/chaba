@@ -53,6 +53,50 @@ From `docs/ssot/infrastructure/ssot.audit.hosts.yml`:
 
 ---
 
+### Ollama >=0.40.17 upgrade (card `kkmac-ollama-04017-upgrade`, OPS-1750)
+
+kk-mac runs ollama 0.40.8 via the `net.adanest.ollama` LaunchDaemon
+(Homebrew-managed at `/opt/homebrew/bin/ollama`, runs as `adanest`,
+bind `0.0.0.0:11434`). >=0.40.17 makes the MLX engine auto-pick
+1/2/4/8 parallel slots from free memory; <0.40.17 MLX serializes
+requests regardless of `OLLAMA_NUM_PARALLEL` (upstream
+ollama/ollama#17280; PR #17317 still open for full continuous
+batching).
+
+**Status: BLOCKED on KK** — the daemon lives in the system domain and
+only KK's sudo can kickstart it. kk-mac is a member device that sleeps
+without warning; re-check tailnet reachability
+(`ping 100.108.217.17`, `curl http://100.108.217.17:11434/api/version`)
+before scheduling. SSH key seeding for `kkkakk@kk-mac` is also pending
+KK sign-off.
+
+Recheck log: 2026-12-05 08:30 offline (attempt 1), 13:10 offline
+(attempt 2), 16:50 offline — tailscale "last seen 19h ago", ping 100%
+loss, :11434 silent (attempt 3, mn01). No remote path exists until KK
+signs off SSH seeding AND the Mac is awake.
+
+When KK is at the machine (all prep is committed — nothing to write):
+
+```bash
+# on kk-mac as kkkakk (or: ssh -t kkkakk@kk-mac 'bash -s' < scripts/ops/kk-mac-ollama-upgrade.sh ...)
+bash scripts/ops/kk-mac-ollama-upgrade.sh preflight upgrade plist-env restart verify
+# optional, only if KK wants explicit slots instead of MLX auto-pick:
+PARALLEL_ENV_APPROVED=1 bash scripts/ops/kk-mac-ollama-upgrade.sh parallel-env restart verify
+```
+
+The script gates on `hw.model=Mac16,9`, is idempotent (brew no-op if
+current), backs up the plist before any env rewrite, and `verify`
+polls `/api/version` until it reports >=0.40.17. `OLLAMA_NUM_PARALLEL`
+unset = MLX auto-pick since 0.40.17 — only set it (the script defaults
+to 4) if single-slot thermal safety is preferred; that is KK's call.
+
+Bench before/after with
+`scripts/bench/ollama-parallel-probe.py --base-url http://100.108.217.17:11434`;
+`qwen3:8b` is the lane default (~60 tok/s warm). Keep the `0.0.0.0`
+bind question separate — that is card `kkmac-ollama-durable-bind`.
+
+---
+
 ### Model Registration Requirements
 Per `docs/kb/opencode-lane-model-notes.md` and `docs/ssot/infrastructure/ssot.audit.hosts.yml`:
 1. **Register in idc02's opencode provider map**
@@ -62,6 +106,11 @@ Per `docs/kb/opencode-lane-model-notes.md` and `docs/ssot/infrastructure/ssot.au
 ---
 
 ### Operational Notes
+- **Fleet tune exclusion**: kk-mac is deliberately NOT in the
+  `ollama_hosts` ansible group (`ansible/playbooks/ollama-tune.yml`,
+  card ollama-fleet-tune-bench-ansible) — env changes need KK sudo for
+  the LaunchDaemon, and <0.40.17 MLX serializes anyway. Tracked as a
+  follow-up; runbook for the managed hosts: `docs/kb/ollama-tune.md`.
 - **Tunnel Resilience**: N/A while the direct tailnet bind is primary —
   the disabled tunnel flapped ~19k restarts against a sleeping member
   device. If re-enabled for rollback, expect the same flap pattern.

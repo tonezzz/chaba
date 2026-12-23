@@ -1,0 +1,43 @@
+{
+  "schema_version": "trl-stage-artifact/v1",
+  "card": "edge-exhaust-sector-mom12-pit",
+  "strategy": "sector-mom12",
+  "stage": 6,
+  "verdict": "marginal",
+  "retrofit": true,
+  "decision_rationale": "Sector-level 12-month momentum survives both hard gates: PIT rescore +362.7%/BoP 0.56 on point-in-time membership (vs +183%/0.58 survivorship-biased baseline) and cost-model-v2 +296.6%/BoP 0.52 even at 2x calibrated per-name costs. Held at marginal rather than pass because BOOK-stage evidence is mark-only sector weights with no executable single-name proxy — the edge is real but the tradeable expression is unproven. Verdict: incubate to forward PAPER with caveats; LIVE promotion stays gated on >=63 paper OOS days (stage-7 artifact).",
+  "registry": {},
+  "metrics": {
+    "prior_stages": "PIT pass (stage-2: +362.7%/BoP 0.56 EoP-PIT) -> COST pass (stage-3: +296.6%/BoP 0.52 @ cost-model-v2-x2)",
+    "pit_total_ret_pct": 362.7,
+    "bop_sharpe_pit": 0.56,
+    "cost_v2_x2_total_ret_pct": 296.6,
+    "bop_sharpe_cost_v2_x2": 0.52,
+    "caveats": [
+      "mark-only sector weights — no executable proxy mapped at BOOK stage",
+      "single-regime dependence (regime6m filter); bear-split thin",
+      "forward OOS ledger only ~1 month old as of 2026-12-15"
+    ],
+    "window": ["2016-01-01", "2026-12-14"]
+  },
+  "reproduce_cmd": "cd experiments/gold-thb-usd-causality && ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python research/set_sector_pit_audit.py --out docs/reports/edge-exhaust  # PIT leg; cost leg: python3 experiments/trading-strategy-eval/cost_model_v2.py && python3 experiments/gold-thb-usd-causality/research/set_sector_cost_v2.py --out docs/reports/edge-exhaust — needs gitignored data/ on tony-dell exec checkout",
+  "data_snapshot": {
+    "window": ["2016-01-01", "2026-12-14"],
+    "sources": [
+      "set_pit_stocks/",
+      "set_constituents_pit.csv",
+      "set_pit_sectors.csv"
+    ]
+  },
+  "cost_model_version": "cost-model-v2-x2",
+  "created": "2026-12-15",
+  "notes": "Retrofit: VERDICT artifact for sector-mom12. Registry already carries status=incubate-paper (oos_start 2026-12-14); registry-apply is idempotent on status and records outcome=incubate-marginal + TRL provenance.",
+  "evidence": [
+    "docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.md",
+    "docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.json",
+    "docs/reports/edge-exhaust/cost-model-v2-2026-12-15.md",
+    "docs/reports/edge-exhaust/sector-cost-v2-2026-12-15.json",
+    "docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-2.json",
+    "docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-3.json"
+  ]
+}

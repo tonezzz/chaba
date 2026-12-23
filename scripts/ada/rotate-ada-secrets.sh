@@ -13,7 +13,7 @@
 #   HOME_ASSISTANT_TOKEN ...6823 — tony-ha token, remote URL (ada-ha-tony;
 #                             legacy ada-pi-pwa.env is not a service unit)
 #   HOME_ASSISTANT_TOKEN ...d-uM — tony-ha token, loopback URL (ada-ha-pwa,
-#                             ada-ha-tony, chaba-guest on tony-dell)
+#                             ada-ha-tony)
 #   HOME_ASSISTANT_TOKEN ...M_sY — michael-ha token (ada-ha-michael)
 #
 # Secret values are never printed — only fingerprints and filenames.
@@ -51,7 +51,6 @@ HA_MICHAEL_SUFFIX="M_sY"
 restart_units() {
   case "$1" in
     mn01)      echo "ada-ha-tony.service ada-ha-michael.service" ;;
-    tony-dell) echo "chaba-guest.service chaba-guest-lan.service" ;;
     idc03)     echo "ada-ha-tony.service ada-ha-michael.service gemini-ollama-proxy.service" ;;
     idc02)     echo "ada-lab.service" ;;
     idc01)     echo "" ;;  # warm-DR: update standby envs, but units are masked — the is-active gate skips restarts

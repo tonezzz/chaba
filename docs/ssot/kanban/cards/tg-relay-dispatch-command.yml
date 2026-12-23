@@ -1,0 +1,216 @@
+id: tg-relay-dispatch-command
+title: 'devnest-tg-relay: add RUN/QUEUE command so Tony can dispatch cards from Telegram'
+column: done
+updated: 2026-12-23 02:15
+brief: 'Tony 2026-12-22: asked how the phone works with Devin Cloud and whether the same works for Devin on dell/macbook/omen.
+  Answer: cloud sessions are reachable via app.devin.ai/mobile/iMessage, but local CLI/Desktop sessions are not
+  — except through our own plumbing. Chaba already has the whole pipeline: kanban-dispatch.timer drains action.status=queued
+  -> devin-dispatch start on the target host. The missing piece is a Telegram ingress command that queues a card.
+  devnest-tg-relay already authenticates Tony, speaks board-api, and audits every command — extend it.'
+priority: medium
+tags:
+- telegram
+- devnest
+- dispatch
+- phone-lane
+spec: 'GOAL: from the DevNest Telegram group, Tony types e.g. ''RUN OPS-3000'' (or ''QUEUE <ref>'') and the card''s
+  action.status becomes ''queued'' via board-api, so kanban-dispatch picks it up within ~2 min and a devin-dispatch
+  session starts on the card''s host. This is the chaba-native equivalent of Devin''s mobile/cloud surface for LOCAL
+  hosts (dell/omen/macbook/idc03).
+
+
+  VERIFIED CURRENT STATE (2026-12-22):
+
+  - Relay: scripts/devnest/devnest-tg-relay.py — user unit devnest-tg-relay.service on idc03, loopback :8919, env
+  ~/.config/secrets/telegram-devnest-bot.env, state ~/.local/share/devnest/telegram. Docstring lists commands: explain|status
+  <ref> (read-only), APPROVE <ref> (/respond or /action), REJECT <ref> (/action review->close|hold), plus PDF intake
+  and per-topic card-context follow-ups (eli5/in thai/why/evidence/next/history/spec).
+
+  - Command plumbing: COMMAND_RE + BARE_VERB_RE anchored whole-message regexes; parse_command(); normalize_ref()
+  (''0905''->OPS-0905, slugs ok); resolve_card() exact ref-or-id via _card_index() (GET /cards); _board_get/_board_post
+  helpers against BOARD_API (default http://127.0.0.1:8787).
+
+  - Auth: TELEGRAM_ALLOWED_CHAT_IDS + CALLERS labels; mutations gated to TELEGRAM_APPROVER_IDS (default: callers
+  whose label ends in ''tony''). All writes MUST go through board-api HTTP — never card YAML or shell.
+
+  - Downstream (already works, do not rebuild): board-api POST /action {id, do:queue|close|hold|retry|claim|move|finish|session|archive|retire|unarchive,
+  column?, host?, reason?} — do=queue is verify-or-loud; kanban-dispatch.timer drains queued cards -> devin-dispatch
+  start -> worktree + systemd unit; comms flow back to the card; board_notify/telegram sink pushes progress.
+
+  - Tests exist: tests/test_devnest_tg_relay.py — extend them.
+
+
+  WORK:
+
+  1. Add verb(s) run|queue|dispatch (pick one canonical, alias the others) to COMMAND_RE/BARE_VERB_RE + handler.
+  Syntax: ''RUN <ref>'' optionally with overrides like ''RUN OPS-3000 host=tony-omen repo=chaba'' — keep the override
+  grammar minimal (only what /action accepts: host).
+
+  2. Handler: resolve_card -> require approver identity (same gate as APPROVE) -> refuse with a clear reply if card
+  unknown/ambiguous/already queued-or-running (read action.status first and say so) -> POST /action {id, do:''queue'',
+  host?} -> reply confirmation naming the card + expected next step (''queued — kanban-dispatch picks up within
+  ~2 min; watch comms'').
+
+  3. Audit every attempt (success AND refusal) to STATE_DIR/audit.jsonl like existing commands.
+
+  4. Update the module docstring command list.
+
+  5. Tests: approver queues card -> /action called with do:queue; non-approver refused; unknown ref refused; already-running
+  card gets state reply not a re-queue.
+
+
+  STRETCH (only if trivial): ''KILL <ref>''/''CANCEL <ref>'' -> /action do:hold with reason; ''DISPATCHES'' bare
+  command listing running/queued cards.
+
+
+  CONSTRAINTS: relay runs on idc03 — code change is a normal chaba-repo dispatch; deploying the updated user unit
+  on idc03 needs Tony''s approval (host-hygiene rules). No new secrets, no new services, no Telegram Bot API methods
+  beyond what the relay already uses. LINE/yomi ingress is a possible later phase — out of scope.
+
+
+  DONE WHEN: Tony can queue a real card from the DevNest Telegram group and see it picked up by kanban-dispatch;
+  refusal paths verified; tests pass.'
+action:
+  type: dispatch
+  repo: chaba
+  host: idc03
+  executor: devin
+  status: done
+  queued_at: 1797921078
+  runner: idc03
+  attempts: 1
+  task_id: 20261223-013558-goal-from-the-devnest-telegram
+  result: 20261223-013558-goal-from-the-devnest-telegram finished (inactive) — see `devin-dispatch logs 20261223-013558-goal-from-the-devnest-telegram`
+  verified: true
+ref: OPS-3009
+comms:
+- at: 2026-12-22 13:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mutation,
+    push, respond, yaml)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, approval, asked)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares like, min,
+    move)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares cloud, plumbing)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later, move)'
+- at: 2026-12-22 13:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares drain, handler)'
+- at: 2026-12-22 13:14
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: all spec refs verified live 2026-12-22: relay path/commands/auth,
+    board-api /action ops, kanban-dispatch drain, test file'
+- at: 2026-12-22 13:31
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 13:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.12 > 0.7)'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:25
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 19:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.42 > 0.7)'
+- at: 2026-12-23 01:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-23 01:35
+  from: idc03
+  text: claimed
+- at: 2026-12-23 01:36
+  from: chaba
+  text: started devin-task-20261223-013558-goal-from-the-devnest-telegram on idc03 (dispatch executor=devin)
+- at: 2026-12-23 01:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; tony-dell `~/.local/share/devin/ada-audit-marker`
+    was ~15d stale; session-audit ; [needs-you-standalone-surface] DISPATCH SCOPE UPDATE 2026-12-22 ~20:25: items
+    1+; [phone-remote-screen-icon] spec-gap-of-spec-gap cards can see the state change m; [audit-dangling-desktop-launcher-paths]
+    primer injected 8 les'
+- at: 2026-12-23 01:59
+  from: devin
+  text: 'implementation complete + green: RUN|QUEUE|DISPATCH -> /action do=queue (host= pin via new board-api host
+    param, verified by card re-read); stretch done too — KILL|CANCEL -> do=hold w/ reason, bare DISPATCHES lists
+    queued/running/held. 83 relay + 50 board-api tests pass. Writing outcome doc.'
+- at: 2026-12-23 02:00
+  from: devin
+  text: 'DONE: RUN|QUEUE|DISPATCH -> /action do=queue (+host= pin, verified via card re-read); stretch done — KILL|CANCEL
+    -> do=hold w/ reason, bare DISPATCHES lists active dispatches. Tests green; outcome doc in worktree. Deploy
+    note: idc03 devnest-tg-relay.service needs restart after merge+repo-sync (Tony approval per host-hygiene).'
+- at: 2026-12-23 02:01
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-23 02:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 02:07
+  from: chaba
+  text: 'session-end checkpoint 054a5737: 5 leftover file(s) committed'
+- at: 2026-12-23 02:07
+  from: chaba
+  text: pushed dispatch/20261223-013558-goal-from-the-devnest-telegram to origin
+- at: 2026-12-23 02:07
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 02:07
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 02:07
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 02:07
+  from: chaba
+  text: auto-merged c664bc82 (dispatch/20261223-013558-goal-from-the-devnest-telegram) → origin/master
+- at: 2026-12-23 02:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-013558-goal-from-the-devnest-telegram,
+    branch dispatch/20261223-013558-goal-from-the-devnest-telegram'
+- at: 2026-12-23 02:15
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-013558-goal-from-the-devnest-telegram already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261223-013558-goal-from-the-devnest-telegram.md) — auto-closed'
+- at: 2026-12-23 02:15
+  from: local
+  text: 'pub milestone: card verified: tg-relay-dispatch-command on idc03 — dispatch/20261223-013558-goal-from-the-devnest-telegram
+    already in origin/master — verified — auto-closed — dispatch/20261223-013558-goal-from-the-devnest-telegram
+    already in origin/master — verified — auto-closed [evt-7cd1ddc2ce3e6793]'
+spec_verified: '2026-12-22'
+claim:
+  since: 2026-12-23 01:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 02:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-013558-goal-from-the-devnest-telegram.md

@@ -205,6 +205,131 @@ class RetryLedgerTest(unittest.TestCase):
         self.assertEqual(m.retry_gate(card), "")
 
 
+class RetryCapAutoRearmTest(unittest.TestCase):
+    """OPS-2463: a capped card auto re-arms after the cooldown (bounded
+    by RETRY_REARM_MAX), then escalates visibly instead of holding
+    forever."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load()
+
+    def setUp(self):
+        m = self.mod
+        self.m = m
+        self._saved = {k: getattr(m, k) for k in (
+            "RETRY_FILE", "RETRY_MAX", "RETRY_BASE_S", "RETRY_MAX_S",
+            "RETRY_REARM_COOLDOWN_S", "RETRY_REARM_MAX",
+            "STATE_DIR", "HOST", "DEFER_FILE")}
+        self._tmpdir = tempfile.TemporaryDirectory()
+        m.STATE_DIR = Path(self._tmpdir.name)
+        m.RETRY_FILE = m.STATE_DIR / "retry-ledger.json"
+        m.DEFER_FILE = m.STATE_DIR / "defer.json"
+        m.RETRY_MAX = 3
+        m.RETRY_BASE_S = 1800
+        m.RETRY_MAX_S = 21600
+        m.RETRY_REARM_COOLDOWN_S = 3600
+        m.RETRY_REARM_MAX = 2
+        m.HOST = "testhost"
+        self.posts = []
+        m.api = lambda path, body=None: (
+            self.posts.append((path, body)) or {})
+
+    def tearDown(self):
+        for k, v in self._saved.items():
+            setattr(self.m, k, v)
+        self._tmpdir.cleanup()
+
+    def _ledger(self):
+        return json.loads(self.m.RETRY_FILE.read_text())
+
+    def _cap(self, card):
+        for _ in range(self.m.RETRY_MAX):
+            self.m.retry_record_failure("flood-card", card)
+
+    def _age_cap(self, secs=4000):
+        ent = self._ledger()["flood-card"]
+        ent["cap_at"] = int(time.time()) - secs
+        ent["last_fail"] = ent["cap_at"]
+        self.m.RETRY_FILE.write_text(json.dumps({"flood-card": ent}))
+
+    def _comments(self):
+        return [b for p, b in self.posts
+                if p == "/comment" and isinstance(b, dict)]
+
+    def test_cap_holds_during_cooldown(self):
+        card = _card()
+        self._cap(card)
+        self.assertIn("retry cap", self.m.retry_gate(card))
+        self.assertNotIn("flood-card" , {})  # noop sanity
+        ent = self._ledger()["flood-card"]
+        self.assertEqual(ent["fails"], self.m.RETRY_MAX)
+
+    def test_auto_rearm_after_cooldown(self):
+        m = self.m
+        card = _card()
+        self._cap(card)
+        self._age_cap()
+        self.assertEqual(m.retry_gate(card), "")
+        ent = self._ledger()["flood-card"]
+        self.assertEqual(ent["fails"], 0)
+        self.assertEqual(ent["auto_rearms"], 1)
+        self.assertTrue(any("auto re-arm 1/2" in (b.get("text") or "")
+                            for b in self._comments()))
+
+    def test_auto_rearm_bounded_then_escalates(self):
+        m = self.m
+        card = _card()
+        self._cap(card)
+        self._age_cap()
+        m.retry_gate(card)                      # re-arm 1/2
+        # fails climb back to cap
+        for _ in range(m.RETRY_MAX):
+            m.retry_record_failure("flood-card", card)
+        self._age_cap()
+        m.retry_gate(card)                      # re-arm 2/2
+        ent = self._ledger()["flood-card"]
+        self.assertEqual(ent["auto_rearms"], 2)
+        # third cap -> escalate, not another re-arm
+        for _ in range(m.RETRY_MAX):
+            m.retry_record_failure("flood-card", card)
+        self._age_cap()
+        reason = m.retry_gate(card)
+        self.assertIn("auto re-arms exhausted", reason)
+        ent = self._ledger()["flood-card"]
+        self.assertEqual(ent["fails"], m.RETRY_MAX)
+        self.assertTrue(ent.get("cap_escalated"))
+        esc = [b for b in self._comments()
+               if "needs human review" in (b.get("text") or "")
+               and b.get("awaiting_action")]
+        self.assertEqual(len(esc), 1)
+        # steady state: no repeat escalation comms
+        n_comments = len(self.posts)
+        self.assertIn("exhausted", m.retry_gate(card))
+        self.assertEqual(len(self.posts), n_comments)
+
+    def test_manual_retry_still_rearms_and_refreshes(self):
+        m = self.m
+        card = _card()
+        self._cap(card)
+        self._age_cap()
+        m.retry_gate(card)
+        card["comms"].append(
+            {"at": "2026-12-15 10:00", "from": "tony",
+             "text": "retry requested"})
+        # deliberate re-arm forgives the whole ledger entry
+        self.assertEqual(m.retry_gate(card), "")
+        self.assertNotIn("flood-card", self._ledger())
+
+    def test_cooldown_disabled_rearms_immediately(self):
+        m = self.m
+        m.RETRY_REARM_COOLDOWN_S = 0
+        card = _card()
+        self._cap(card)
+        self.assertEqual(m.retry_gate(card), "")
+        self.assertEqual(self._ledger()["flood-card"]["auto_rearms"], 1)
+
+
 class ClaimPassGateTest(unittest.TestCase):
     """claim_pass must skip a held card before any claim POST."""
 
@@ -217,7 +342,8 @@ class ClaimPassGateTest(unittest.TestCase):
         self.m = m
         self._saved = {k: getattr(m, k) for k in (
             "RETRY_FILE", "RETRY_MAX", "STATE_DIR", "HOST", "CAP",
-            "WAITING_GATE", "MAX_LOAD_PC")}
+            "WAITING_GATE", "MAX_LOAD_PC", "FLEET_BRAKE_ENABLED",
+            "DEVIN_LANE_ON")}
         self._tmpdir = tempfile.TemporaryDirectory()
         m.STATE_DIR = Path(self._tmpdir.name)
         m.RETRY_FILE = m.STATE_DIR / "retry-ledger.json"
@@ -226,6 +352,9 @@ class ClaimPassGateTest(unittest.TestCase):
         m.CAP = 2
         m.WAITING_GATE = "off"
         m.MAX_LOAD_PC = 0      # 0 disables the load gate — never overloaded
+        # fleet advisory state is real on a live host — keep it out
+        m.FLEET_BRAKE_ENABLED = False
+        m.DEVIN_LANE_ON = False
         self.claims = []
         self._cards = []
         m.api = lambda path, body=None: (

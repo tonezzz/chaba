@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[2]
@@ -240,6 +242,104 @@ class BenchKeySelection(unittest.TestCase):
         self.assertEqual(mod.bench_key(verify=False), "sk-bench")
         self.mock_http.assert_not_called()
 
+    def test_model_probe_skips_key_without_chat_access(self):
+        # S0 epoch-5: LITELLM_KEY_BENCH passed /v1/models auth but the
+        # gateway 403'd it at chat time — per-model allowlist. With a
+        # litellm/* model the winner must also pass the chat probe.
+        os.environ["LITELLM_KEY_BENCH"] = "sk-bench"
+        os.environ["LITELLM_KEY_CHABA"] = "sk-chaba"
+        self.mock_http.side_effect = lambda url, timeout=4, key="", \
+                want_2xx=False: want_2xx
+        chat_p = patch.object(
+            mod, "_chat_ok",
+            side_effect=lambda key, model: key == "sk-chaba")
+        chat = chat_p.start()
+        self.addCleanup(chat_p.stop)
+        self.assertEqual(
+            mod.bench_key(model="litellm/gemini-3.5-flash-lite"),
+            "sk-chaba")
+        # the probe saw the gateway model name, not the litellm/ prefix
+        self.assertEqual(
+            [c.args[1] for c in chat.mock_calls],
+            ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"])
+
+    def test_no_model_means_no_chat_probe(self):
+        os.environ["LITELLM_KEY_BENCH"] = "sk-bench"
+        self.mock_http.side_effect = lambda url, timeout=4, key="", \
+                want_2xx=False: want_2xx
+        chat_p = patch.object(mod, "_chat_ok", return_value=False)
+        chat = chat_p.start()
+        self.addCleanup(chat_p.stop)
+        self.assertEqual(mod.bench_key(), "sk-bench")
+        chat.assert_not_called()
+
+
+class ProviderErrorClassification(unittest.TestCase):
+    """opencode `{"type":"error"}` events classify into provider_*
+    kinds; model-behaviour errors stay stage evidence
+    (ops-lane-gate-provider-auth-evidence)."""
+
+    @staticmethod
+    def _api(sc):
+        return {"name": "APIError", "status_code": sc,
+                "message": "x", "is_retryable": False}
+
+    def test_status_code_mapping(self):
+        self.assertEqual(
+            mod.provider_error_kind([self._api(403)]), "provider_auth")
+        self.assertEqual(
+            mod.provider_error_kind([self._api(401)]), "provider_auth")
+        self.assertEqual(
+            mod.provider_error_kind([self._api(429)]), "provider_quota")
+        self.assertEqual(
+            mod.provider_error_kind([self._api(402)]), "provider_quota")
+        self.assertEqual(
+            mod.provider_error_kind([self._api(404)]),
+            "provider_no_route")
+        self.assertEqual(
+            mod.provider_error_kind([self._api(500)]), "provider_error")
+
+    def test_provider_auth_error_name(self):
+        self.assertEqual(
+            mod.provider_error_kind([{"name": "ProviderAuthError"}]),
+            "provider_auth")
+
+    def test_model_behaviour_errors_are_not_provider(self):
+        for name in ("ContextOverflowError", "ContentFilterError",
+                     "MessageOutputLengthError", "MessageAbortedError",
+                     "StructuredOutputError", "UnknownError", ""):
+            self.assertEqual(
+                mod.provider_error_kind([{"name": name}]), "",
+                name)
+        self.assertEqual(mod.provider_error_kind([]), "")
+        self.assertEqual(mod.provider_error_kind(None), "")
+
+    def test_most_specific_kind_wins(self):
+        # a 404 retry followed by the fatal 403 still reads auth
+        self.assertEqual(
+            mod.provider_error_kind(
+                [self._api(404), self._api(403)]), "provider_auth")
+
+    def test_parse_opencode_events_collects_errors(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "events.jsonl"
+            p.write_text("\n".join([
+                json.dumps({"type": "error", "error": {
+                    "name": "APIError",
+                    "data": {"message": "provider.auth denied",
+                             "statusCode": 403,
+                             "isRetryable": False}}}),
+                json.dumps({"part": {"type": "step-finish",
+                                     "tokens": {"total": 5, "input": 4,
+                                                "output": 1}}}),
+            ]))
+            parsed = mod.parse_opencode_events(p)
+        self.assertEqual(len(parsed["errors"]), 1)
+        self.assertEqual(parsed["errors"][0]["status_code"], 403)
+        self.assertEqual(
+            mod.provider_error_kind(parsed["errors"]), "provider_auth")
+        self.assertEqual(parsed["tokens"]["input"], 4)
+
 
 class SecretGuard(unittest.TestCase):
     def test_load_arm_env_refuses_offline(self):
@@ -271,6 +371,72 @@ class FixtureIntegrity(unittest.TestCase):
             meta = mod.fixture_meta(fid)
             self.assertEqual(str(meta.get("class")), "read_only")
             self.assertEqual(str(meta.get("needs_llm")).lower(), "false")
+
+
+class DiskFreeGateTests(unittest.TestCase):
+    """OPS-1747 — cmd_run must refuse before spawning arms when free
+    disk can't hold the worktrees; a full disk otherwise surfaces as
+    missing_artifact deaths that look like model failures."""
+
+    def _args(self, **kw):
+        base = dict(fixture="backup-freshness", arm="opencode",
+                    model="litellm/test-model", allow_devin=False,
+                    parallel=1, timeout=1, retries=0, run_id="r-test",
+                    offline=False)
+        base.update(kw)
+        return SimpleNamespace(**base)
+
+    def test_low_disk_refuses_before_arms(self):
+        with patch.object(mod, "probe", return_value=mkprobe()), \
+                patch.object(mod, "route_fixture",
+                             return_value={"rung": "L2", "model": "m"}), \
+                patch.object(mod.shutil, "disk_usage",
+                             return_value=SimpleNamespace(
+                                 free=1 * 1024 ** 3)), \
+                patch.object(mod, "run_arm") as ra, \
+                patch.object(mod, "prune_runs", return_value=[]):
+            rc = mod.cmd_run(self._args())
+        self.assertEqual(rc, 2)
+        ra.assert_not_called()
+
+    def test_per_job_floor_scales_with_arm_count(self):
+        # 10 jobs x 1.5G need = 15G > MIN_FREE_GB 12G — 13G free must
+        # still refuse even though it clears the flat floor
+        args = self._args(fixture="all", arm="opencode,devin",
+                          allow_devin=True)
+        with patch.object(mod, "probe", return_value=mkprobe()), \
+                patch.object(mod, "route_fixture",
+                             return_value={"rung": "L2", "model": "m"}), \
+                patch.object(mod, "list_fixtures",
+                             return_value=["a", "b", "c", "d", "e"]), \
+                patch.object(mod.shutil, "disk_usage",
+                             return_value=SimpleNamespace(
+                                 free=13 * 1024 ** 3)), \
+                patch.object(mod, "run_arm") as ra, \
+                patch.object(mod, "prune_runs", return_value=[]):
+            rc = mod.cmd_run(args)
+        self.assertEqual(rc, 2)
+        ra.assert_not_called()
+
+    def test_adequate_disk_proceeds(self):
+        seen = []
+
+        def fake_arm(*a, **kw):
+            seen.append(a)
+            return {"fixture": a[1], "arm": a[2], "verdict": "pass"}
+
+        with patch.object(mod, "probe", return_value=mkprobe()), \
+                patch.object(mod, "route_fixture",
+                             return_value={"rung": "L2", "model": "m"}), \
+                patch.object(mod.shutil, "disk_usage",
+                             return_value=SimpleNamespace(
+                                 free=100 * 1024 ** 3)), \
+                patch.object(mod, "run_arm", side_effect=fake_arm), \
+                patch.object(mod, "prune_runs", return_value=[]), \
+                patch("sys.stdout"):
+            rc = mod.cmd_run(self._args())
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(seen), 1)
 
 
 if __name__ == "__main__":

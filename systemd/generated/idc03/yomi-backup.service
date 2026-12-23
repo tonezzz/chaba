@@ -5,5 +5,6 @@ Description=Yomi + PostgreSQL Backup (job:yomi-backup, rendered from ssot.jobs.y
 Type=oneshot
 TimeoutStartSec=1800
 ExecStart=%h/.local/bin/yomi-backup.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job yomi-backup --host idc03 --unit %n
 Environment="BACKUP_HOST=tony-omen"
 Environment="BACKUP_USER=tony"

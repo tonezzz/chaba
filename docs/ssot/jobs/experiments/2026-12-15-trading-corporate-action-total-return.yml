@@ -1,0 +1,65 @@
+title: Corporate-action dataset + total-return variant + series-break detector
+subtitle: Card trading-corporate-action-total-return — CA/dividend dataset, TR price series, basis-break detector, scorer TR flag
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  card: trading-corporate-action-total-return
+  summary: |
+    Closed data-quality-execution-realism §4.2–4.3. Built the full
+    corporate-action/dividend layer for the SET panels:
+
+    - corporate-actions-v1.jsonl (committed, 7,529 events / 244 of 290
+      universe symbols): SET factsheet API corpaction+divhist merged
+      with Yahoo events=div,splits deep history. SET API harvest
+      extended to all 239 non-SET50 PIT tickers via the Incapsula
+      warmed-page path (fetch_set_corporate_actions.py); Yahoo harvest
+      via fetch_yahoo_events.py (230 ok, 60 persistent 404s =
+      delisted/renamed). SET ratio "A:B" = A old : B new verified
+      against prices (DOHOME 5:1=+20%, THREL 61:1=+1.6%, COM7 1:1==
+      Yahoo 2:1).
+    - build_total_return.py -> <panel>_tr/ CSVs with tr_close
+      (backward-adjusted; cash/stock-div/rights factors; segments
+      never cross >60-row gaps or detector breaks). Verified: CPALL
+      XD TR ret -0.77% vs raw -4.40%; COM7 XD(ST) raw -49.4% -> TR
+      +2.4%; THAI break carries no cross-segment adjustment.
+    - detect_series_breaks.py -> series-breaks.json (committed):
+      THAI 2021-05-17->2025-08-04 classified series_break (1,021
+      unmarkable dates); the 2021-04-16 -41% reopen stays
+      tradable_halt/short_gap. THCOM tail still under the 60-row
+      limit (~52 rows) — feed-freshness card owns that alert.
+    - Scorer flag: score_wave1.py + score_wave1_pit.py
+      --price-mode total-return --series-breaks; tr_sensitivity.py
+      runs the raw/raw+breaks/TR/TR+breaks matrix.
+
+    Result: TR leg adds ~+49pp total return (~+4.5%/yr dividends) to
+    neglect-liquidity PIT scores (set100 -22.9% -> +25.7%, set50
+    -1.2% -> +47.5%); benchmark legs remain price-return so excess is
+    overstated — needs index TRI for a fair comparison. Break mask is
+    verified but score-neutral today (no held position spans a break).
+
+  artifacts: |
+    - docs/reports/trading-strategy-eval/total-return-2026-12-15.md — report
+    - docs/reports/trading-strategy-eval/total-return-2026-12-15/ —
+      series-breaks.json, ca-coverage.json, total-return-build.json,
+      tr-sensitivity.json, pit-scorecard-tr/, pit-scorecard-rawbreaks/,
+      wave1-scorecard-tr/
+    - experiments/trading-strategy-eval/corporate-actions-v1.jsonl —
+      canonical committed CA dataset (v1)
+    - experiments/trading-strategy-eval/{build_corporate_action_dataset,
+      build_total_return,detect_series_breaks,tr_sensitivity}.py
+    - experiments/gold-thb-usd-causality/live/{fetch_set_corporate_actions,
+      fetch_yahoo_events}.py
+    - <data>/{set50,set100,set_pit}_stocks_tr/ on tony-dell — TR panels
+      (gitignored, rebuild via build_total_return.py)
+
+  verification: |
+    - py_compile clean on all touched scripts; score_wave1*.py callers
+      updated for the 5-tuple load_stock_panel (respec_liqgate,
+      score_god_pit_liq, scrub_god_pit_liq, shadow_alerts).
+    - TR arithmetic verified numerically vs hand-computed factors
+      (CPALL/COM7/THAI cases above).
+    - Detector: THAI canonical cases classified exactly per card spec.
+    - Full pipeline re-run end-to-end on final harvest (Yahoo retry
+      pass confirmed the 60 404s are permanent, not throttling).

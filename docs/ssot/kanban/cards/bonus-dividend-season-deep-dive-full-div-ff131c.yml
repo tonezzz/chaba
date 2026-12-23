@@ -1,0 +1,65 @@
+id: bonus-dividend-season-deep-dive-full-div-ff131c
+title: 'Bonus/dividend season deep-dive: full dividend harvest + ex-date event study at scale'
+column: review
+updated: 2026-12-22 07:34
+priority: low
+tags:
+- research
+- trading
+- seasonality
+- thailand
+- dividend
+spec: 'Follow-on to 2026-12-19 bonus exploration (BEN-2588). Pass-1 findings: employee-bonus timing is NOT observable
+  in our data (dividends/*.json = shareholder dividends, not staff bonuses); bonus-month sector test weak (CONSUMER
+  +0.18% diff both halves, FINSEC/DEFENS inconsistent); dividend ex-date pilot n=20 showed CAR[-5,+10] -0.92%/median
+  -1.72% (post-ex drop hint, anecdote-grade).
+
+
+  WORK:
+
+  1. Expand dividends harvest — only ~10/56 UNIVERSE tickers have data/set50_factsheets/dividends/*.json; fetch
+  remaining ~46 via the yahoo chart events=div path used by existing files (fetcher exists? check live/ or write
+  thin fetcher).
+
+  2. Ex-date event study at scale (~2000 events): abnormal return vs ^SET.BK in [-10,+10] window; split cum-div
+  run-up vs post-ex drop vs yield-capture buying; per-year consistency; sector split (high-yield banks vs growth).
+
+  3. Bonus-season month test already done — record verdict, don''t redo. Employee-bonus direct test is NOT possible
+  with current data; document the proxy limitation honestly.
+
+
+  DONE: ex-date event study report (n, CAR by window, hit, per-year) on card + BEN-2588; dividend JSONs committed
+  under data/.'
+ref: OPS-2700
+comms:
+- at: 2026-12-19 16:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 17:19
+  from: devin
+  text: 'Progress (2026-12-19): dividend harvest mostly ALREADY DONE — data/set_yahoo_events/ has 230 ticker files
+    (fetch_yahoo_events.py, resumable); universe coverage 55/56 (WIN fetched, 0 dividends — recent listing). 1,719
+    dividend events in the 56-name UNIVERSE.
+
+
+    EX-DATE EVENT STUDY RUN (n=1,699 events, excess log-ret vs SET index, windows pre5/day0/post5/post10/post20):
+
+    - pre5: +0.72% excess, t=+8.3, 58% hit — CUM-DIVIDEND RUN-UP, era-consistent (+0.64 to +0.82 across <=2010/2011-18/2019+)
+
+    - day0: -'
+- at: 2026-12-19 20:34
+  from: devin
+  text: 'Verdict: harvest already existed (set_yahoo_events: 230 tickers, 1,719 dividend events); ex-date study
+    at scale — real effect is PRE-ex cum-div runup +0.72% excess (t=+8.3, era-consistent), day0 drop mostly mechanical,
+    post-ex drift ~0. Tradeable as timing overlay on holdings, not standalone signal.'
+- at: 2026-12-19 20:34
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-22 07:34
+  from: devin
+  text: 'sweep blocker verification: do not close yet. The comms claim the dividend harvest already existed, but
+    current origin/master does not contain the required committed data/set_yahoo_events dividend JSON artifacts;
+    only experiments/gold-thb-usd-causality/live/fetch_yahoo_events.py is present. The event-study result may be
+    real, but the spec explicitly requires dividend JSONs committed under data/. Needed next step: land the harvest
+    artifacts or amend the done-condition explicitly.'
+review_kind: verify

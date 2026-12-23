@@ -1,0 +1,152 @@
+id: nesttools-phase-4b-ada-voice-lane-consum-9e2458
+title: 'NestTools phase 4b: ada-voice lane consumes generated tool surfaces'
+column: done
+updated: 2026-12-19 05:09
+brief: Phase-4 follow-on to nesttools-phase-4-wire-gen-tool-surfaces-382494 (devin lane adopted 2026-12-15). Make
+  ada-voice load docs/ssot/generated/tool-surfaces/ada-voice/tools.d.manifest.yml rows + realtime_provider.decls.yml
+  stubs (or a merge step) instead of hand-maintained manifest.yml/decls. Lives in the ada-voice repo — needs a dispatch
+  against that repo or a coordinated merge.
+priority: medium
+program: nesttools
+tags:
+- nesttools
+- tool-federation
+- ada-voice
+spec: 'Context: docs/kb/agent-tool-federation.md phase 4; artifacts at docs/ssot/generated/tool-surfaces/ada-voice/.
+  --check already diffs live manifest/decls vs generated (idc03 canonical checkout). Adoption = realtime_provider/tools.d
+  merge generated rows at build/deploy time, or a sync script that applies the generated block under markers. Keep
+  hand-edits outside `# generated from ssot.tools.yml` markers legal during transition. Declared_not_live WARNs
+  (asset_save, kk_places, wp_read, wp_update) are staged drops — decide merge order.'
+ref: ADA-2593
+comms:
+- at: 2026-12-15 18:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:44
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 04:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 04:44
+  from: chaba
+  text: '[auto-dispatch] wave 57 (2026-12-19 04:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 04:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.94 > 0.7)'
+- at: 2026-12-19 04:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:46
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 04:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:48
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 04:48
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:00
+  from: mn01
+  text: claimed
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: started devin-task-20261219-050043-context-docs-kb-agent-tool-fed on mn01 (dispatch executor=devin)
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): gen-tool-surfaces.py `--check` drift gate compares generated decl names against
+    ; [nesttools-phase-4-wire-gen-tool-surfaces-382494] primer injected 8 lesson(s): g; The card lives in the chaba
+    kanban but the fix target was the ada-voice repo — c; Write-door audit rows keyed off the ssot.tools.yml `backend:`
+    string can be stal; "The render_job writer" is NOT in chaba — writers are ada-voice tools; chaba onl; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer inject'
+- at: 2026-12-19 05:04
+  from: devin
+  text: 'done: ada-voice lane now consumes generated tools.d.manifest.yml via a runtime overlay in backend/tools_loader.py
+    (dispatch/20261219-nesttools-phase4b-ada-voice @ 9cd0254, local-only per rails — needs merge+deploy-ada.sh).
+    Staged drops (asset_save/kk_places/wp_read/wp_update) decided overlay-first module-gated: skip at info until
+    module ships. 19 loader tests OK, tool-lint clean. Chaba trail: docs/ssot/jobs/mcp-tools/2026-12-19-nesttools-phase4b-ada-voice-lane.yml
+    + KB phase-4 note (commit d6ce3'
+- at: 2026-12-19 05:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-050043-context-docs-kb-agent-tool-fed no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 05:04
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261219-050043-context-docs-kb-agent-tool-fed on mn01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-19 05:05
+  from: chaba
+  text: 'merge-sweep: merged daa13cd2 (dispatch/20261219-050043-context-docs-kb-agent-tool-fed from mn01) -> origin/master
+    but verified withheld — work present (outcome doc dispatch-outcome-20261219-050043-context-docs-kb-agent-tool-fed.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-19 05:05
+  from: local
+  text: 'pub alert: card unverified: nesttools-phase-4b-ada-voice-lane-consum-9e2458 on idc03 — verified withheld
+    — work present (outcome doc dispatch-outcome-20261219-050043-context-docs-kb-agent-tool-fed.md) but th — verified
+    withheld — work present (outcome doc dispatch-outcome-20261219-050043-context-docs-kb-agent-tool-fed.md) but
+    the unit exit is unverifiable (no exit rec [evt-dd94f9666c4c8642]'
+- at: 2026-12-19 05:07
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-050043-context-docs-kb-agent-tool-fed already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261219-050043-context-docs-kb-agent-tool-fed.md) — auto-closed'
+- at: 2026-12-19 05:07
+  from: local
+  text: 'pub milestone: card verified: nesttools-phase-4b-ada-voice-lane-consum-9e2458 on idc03 — dispatch/20261219-050043-context-docs-kb-agent-tool-fed
+    already in origin/master — verified — auto-closed — dispatch/20261219-050043-context-docs-kb-agent-tool-fed
+    already in origin/master — verified — auto-closed [evt-2b63cb1893eb27cc]'
+- at: 2026-12-19 05:09
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 05:09
+  from: chaba
+  text: 'session-end checkpoint cb4a5958: 1 leftover file(s) committed'
+- at: 2026-12-19 05:09
+  from: chaba
+  text: pushed dispatch/20261219-050043-context-docs-kb-agent-tool-fed to origin
+- at: 2026-12-19 05:09
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 05:09
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 05:09
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 05:09
+  from: chaba
+  text: auto-merged daa13cd2 (dispatch/20261219-050043-context-docs-kb-agent-tool-fed) → origin/master
+- at: 2026-12-19 05:09
+  from: chaba
+  text: 'worktree kept: worktree remove: fatal: working trees containing submodules cannot be moved or removed'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797630286
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-050043-context-docs-kb-agent-tool-fed
+  sweep:
+    stale_running: 2026-12-19 05:04
+    dirty: 1
+    verify_hold: 2026-12-19 05:05
+  verified: true
+claim:
+  since: 2026-12-19 05:00
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:06
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-050043-context-docs-kb-agent-tool-fed.md

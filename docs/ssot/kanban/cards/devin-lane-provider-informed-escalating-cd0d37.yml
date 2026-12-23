@@ -1,0 +1,24 @@
+id: devin-lane-provider-informed-escalating-cd0d37
+title: 'devin-lane: provider-informed + escalating cooldown (replace fixed 1800s fleet hold)'
+column: backlog
+updated: 2026-12-19 18:38
+priority: medium
+tags:
+- kanban
+- pipeline
+- cost
+- rate-limit
+spec: 'Evidence (GET /devin-lane 2026-12-19): 15 rate-limit hits, ~80min cumulative hold, cap decayed to 2 — yet
+  trips keep recurring ~30min apart, i.e. the fixed 1800s hold neither matches the provider''s real reset window
+  nor backs off on repeat trips. Improvements: (1) capture the provider''s reset hint — dispatch_repos.RATE_LIMIT_PAT
+  only extracts a signature string; parse Retry-After/reset-seconds/error-code from the 429 body where present and
+  use it as brake ttl instead of flat RATELIMIT_COOLDOWN_S=1800; (2) escalating cooldown — consecutive hits within
+  N hours multiply hold (x1.5-2, cap ~2h) so repeat trips space demand instead of re-forming the herd at each expiry;
+  (3) half-open probe — after ~50% of hold, allow ONE fleet-wide probe claim; success releases staggered, failure
+  re-arms. Related: devin-lane-rate-limit-governance (routing leak, in review), devin-lane-adaptive-cap (cap decay,
+  done). Constraint: keep fail-open contract — advisory brake must never stall the fleet on board-api outage.'
+ref: KNB-2726
+comms:
+- at: 2026-12-19 18:38
+  from: tony
+  text: card captured via board-api

@@ -1,0 +1,141 @@
+id: gemini-wallet-watch-probes-only-paid-key
+title: gemini-wallet-watch probes only GEMINI_API_KEY_PAID — TONY/KK/MICHAEL caps went unalerted
+column: done
+updated: 2026-12-09 04:24
+brief: 'Wallet-watch docstring claims all paid lane keys are probed, but the unit passes no --key-var and the script
+  default is [GEMINI_API_KEY_PAID] only. Found 2026-11-30: every paid Gemini project spend-capped simultaneously;
+  only PAID was being watched.'
+priority: medium
+tags:
+- ada
+- gemini
+- monitoring
+- wallet-watch
+spec: 'scripts/ada/gemini-wallet-watch.py line ~176: key_vars = args.key_var or ["GEMINI_API_KEY_PAID"]. systemd
+  unit gemini-wallet-watch.service on idc03 runs it with only --env-file (no --key-var). Fix: either change the
+  default to all paid lane keys (PAID, TONY, KK, MICHAEL) or pass --key-var args in the unit (unit is rendered from
+  ssot.jobs.yml — edit there, not the live unit). Evidence: manual upload-start probes 2026-11-30 ~21:20 +07 showed
+  TONY/KK/UCiA keys all 429 monthly-spend-cap while state file only tracked PAID=quota.'
+ref: ADA-1555
+comms:
+- at: 2026-11-30 21:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-01 18:25
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-01 18:26
+  from: tony
+  text: queued for processing
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.65 > 0.7)'
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-01 18:26
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-01 18:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-01 18:28
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-01 18:35
+  from: mn01
+  text: claimed
+- at: 2026-12-01 18:36
+  from: chaba
+  text: started devin-task-20261201-183555-scripts-ada-gemini-wallet-watc on mn01 (dispatch)
+- at: 2026-12-01 18:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): gemini-wallet-watch.py defaults to probing only GEMINI_API_KEY_PAID — its
+    docstr; [gemini-eval-judge-lane] primer injected 8 lesson(s): Job secrets pattern: `env_; [llm-provider-verification-2026-11]
+    2026-11-23 — step 4 attempted (read-only key; A quadlet fix can be DOA on a second missing file: envfile-drop
+    patched the quad; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; mn01 still
+    runs a disabled-but-active ada-ha-michael standby '
+- at: 2026-12-01 18:46
+  from: devin
+  text: 'Fixed at script layer: --key-var-less default is now DEFAULT_KEY_VARS = PAID+TONY+KK+MICHAEL (FREE stays
+    opt-in). Tests updated, 12/12 pass. Note: unit is NOT rendered from ssot.jobs.yml — install.sh cp-installs stack
+    files, and the repo unit already passes all four --key-var flags; the idc03 live unit is just a stale pre-2026-10-16
+    install (re-run install.sh there after merge). Outcome: dispatch-outcome-20261201-183555-scripts-ada-gemini-wallet-watc.md'
+- at: 2026-12-01 18:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261201-183555-scripts-ada-gemini-wallet-watc no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-01 18:47
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261201-183555-scripts-ada-gemini-wallet-watc on mn01 still dirty —
+    4 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-01 18:50
+  from: mn01
+  text: 'finished (ok): exit=0 tcome-20261201-183555-scripts-ada-gemini-wallet-watc.md` and a summary posted to
+    the card. | devin-task-20261201-'
+- at: 2026-12-01 18:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-01 18:50
+  from: chaba
+  text: 'session-end checkpoint 7458c27e: 4 leftover file(s) committed'
+- at: 2026-12-01 18:50
+  from: chaba
+  text: banked 1101 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-01 18:50
+  from: chaba
+  text: pushed dispatch/20261201-183555-scripts-ada-gemini-wallet-watc to origin
+- at: 2026-12-01 18:50
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-01 18:50
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-01 18:58
+  from: chaba
+  text: 'merge-sweep: merged 288d6919 (dispatch/20261201-183555-scripts-ada-gemini-wallet-watc from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261201-183555-scripts-ada-gemini-wallet-watc.md)
+    — auto-closed'
+- at: 2026-12-01 18:58
+  from: local
+  text: 'pub milestone: card verified: gemini-wallet-watch-probes-only-paid-key on idc03 — merged 288d6919 (dispatch/20261201-183555-scripts-ada-gemini-wallet-watc
+    from mn01) -> origin/master — verified — auto-c — merged 288d6919 (dispatch/20261201-183555-scripts-ada-gemini-wallet-watc
+    from mn01) -> origin/master — verified — auto-closed [evt-ed0d5dc41a558230]'
+- at: 2026-12-01 18:58
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261201-183555-scripts-ada-gemini-wallet-watc,
+    branch dispatch/20261201-183555-scripts-ada-gemini-wallet-watc on mn01'
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-01 18:47
+    dirty: 4
+  result: 'exit=0 tcome-20261201-183555-scripts-ada-gemini-wallet-watc.md` and a summary posted to the card. | devin-task-20261201-183555-scripts-ada-gemini-wallet-watc.service:
+    Consumed 7.127s CPU time over 10min 57.610s wall clock time, 383.2M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-01 18:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-01 18:58
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261201-183555-scripts-ada-gemini-wallet-watc.md

@@ -1,57 +1,59 @@
 id: ansible-host-software-alert
 title: 'Ansible audit: host software capability drift/fail'
-column: done
-updated: 2026-12-01 06:34
+column: backlog
+updated: 2026-12-23 06:39
 spec: 'Read-only ansible verify-host-software detected capability failures/unreachable hosts vs ssot.host-software.yml.
   Hosts: kk-mac. Report dir: reports/ansible-benchmark/host-software/. No remediation performed.'
 action:
   type: manual
-  status: done
-ref: SYS-1422
+ref: SYS-2138
 comms:
-- at: 2026-11-26 08:48
+- at: 2026-12-09 06:39
   from: devin
   text: card captured via board-api
-- at: 2026-11-26 08:48
+- at: 2026-12-09 06:39
   from: devin
   text: 'ansible verify-host-software: 1 host(s) alerting. fp=kk-mac:unreachable:3. [{"host": "kk-mac", "kind":
     "unreachable", "failed": 3, "summary": "unreachable (3 declared capabilities down)"}]'
-- at: 2026-11-26 08:49
-  from: chaba
-  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 18:51
-  from: tony
-  text: '[batch A 19:10 +07] Resolved — kk-mac is back. Live `ssh kk-mac` succeeds (KKs-Mac-Studio.local, up 5h43m,
-    load ~2.8). Re-ran the read-only audit with the documented command: `ansible-playbook playbooks/verify-host-software.yml
-    --limit kk-mac --check` from `chaba/ansible` → `kk-mac : ok=9 changed=1 unreachable=0 failed=0`, all notify/comment
-    tasks skipped (no alert). The three declared capabilities (python3, venv, ollama_bge_m3) verify clean; this
-    follows today''s dual fix (84324f16e7 probe inter'
-- at: 2026-11-26 18:51
-  from: tony
-  text: closed by tony
-- at: 2026-11-26 20:38
-  from: chaba
-  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-27 06:34
+- at: 2026-12-10 06:34
   from: devin
-  text: 'ansible verify-host-software: 2 host(s) alerting. fp=kk-mac:unreachable:3|tony-macbook:unreachable:2. [{"host":
+  text: 'ansible verify-host-software: 2 host(s) alerting. fp=kk-mac:unreachable:3|tony-macbook:unreachable:4. [{"host":
     "kk-mac", "kind": "unreachable", "failed": 3, "summary": "unreachable (3 declared capabilities down)"}, {"host":
-    "tony-macbook", "kind": "unreachable", "failed": 2, "summary": "unreachable (2 declared capabilities down)"}]'
-- at: 2026-11-28 06:34
+    "tony-macbook", "kind": "unreachable", "failed": 4, "summary": "unreachable (4 declared capabilities down)"}]'
+- at: 2026-12-12 17:14
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-12 17:14
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-13 06:37
   from: devin
-  text: 'ansible verify-host-software: 2 host(s) alerting. fp=kk-mac:unreachable:3|mn01:fail:1. [{"host": "kk-mac",
+  text: 'ansible verify-host-software: 2 host(s) alerting. fp=idc02:fail:1|kk-mac:unreachable:3. [{"host": "idc02",
+    "kind": "fail", "failed": 1, "summary": "fail (1/5 capabilities failing)"}, {"host": "kk-mac", "kind": "unreachable",
+    "failed": 3, "summary": "unreachable (3 declared capabilities down)"}]'
+- at: 2026-12-14 06:34
+  from: devin
+  text: 'ansible verify-host-software: 6 host(s) alerting. fp=idc02:fail:1|kk-mac:unreachable:3|mn01:fail:5|tony-dell:fail:7|tony-macbook:fail:5|tony-omen:fail:8.
+    [{"host": "idc02", "kind": "fail", "failed": 1, "summary": "fail (1/5 capabilities failing)"}, {"host": "kk-mac",
     "kind": "unreachable", "failed": 3, "summary": "unreachable (3 declared capabilities down)"}, {"host": "mn01",
-    "kind": "fail", "failed": 1, "summary": "fail (1/2 capabilities failing)"}]'
-- at: 2026-11-29 06:34
+    "kind": "fail", "failed": 5, "summary": "fail (5/5 capabilities failing)"}, {"host": "tony-dell", "kind": "fail",
+    "failed'
+- at: 2026-12-19 20:01
   from: devin
-  text: 'ansible verify-host-software: 3 host(s) alerting. fp=kk-mac:unreachable:3|mn01:fail:1|tony-macbook:unreachable:2.
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-21 06:36
+  from: devin
+  text: 'ansible verify-host-software: 6 host(s) alerting. fp=idc02:fail:1|kk-mac:unreachable:3|mn01:fail:5|tony-dell:fail:7|tony-macbook:unreachable:5|tony-omen:fail:8.
+    [{"host": "idc02", "kind": "fail", "failed": 1, "summary": "fail (1/5 capabilities failing)"}, {"host": "kk-mac",
+    "kind": "unreachable", "failed": 3, "summary": "unreachable (3 declared capabilities down)"}, {"host": "mn01",
+    "kind": "fail", "failed": 5, "summary": "fail (5/5 capabilities failing)"}, {"host": "tony-dell", "kind": "fail", '
+- at: 2026-12-23 06:39
+  from: devin
+  text: 'ansible verify-host-software: 5 host(s) alerting. fp=kk-mac:unreachable:3|mn01:fail:5|tony-dell:fail:7|tony-macbook:fail:5|tony-omen:fail:8.
     [{"host": "kk-mac", "kind": "unreachable", "failed": 3, "summary": "unreachable (3 declared capabilities down)"},
-    {"host": "mn01", "kind": "fail", "failed": 1, "summary": "fail (1/2 capabilities failing)"}, {"host": "tony-macbook",
-    "kind": "unreachable", "failed": 2, "summary": "unreachable (2 declared capabilities down)"}]'
-- at: 2026-12-01 06:34
-  from: devin
-  text: 'ansible verify-host-software: 2 host(s) alerting. fp=kk-mac:unreachable:3|tony-omen:fail:1. [{"host": "kk-mac",
-    "kind": "unreachable", "failed": 3, "summary": "unreachable (3 declared capabilities down)"}, {"host": "tony-omen",
-    "kind": "fail", "failed": 1, "summary": "fail (1/6 capabilities failing)"}]'
+    {"host": "mn01", "kind": "fail", "failed": 5, "summary": "fail (5/5 capabilities failing)"}, {"host": "tony-dell",
+    "kind": "fail", "failed": 7, "summary": "fail (7/7 capabilities failing)"}, {"host": "tony-macbook", "kind":
+    "fail", "failed": 5, '
+spec_verified: '2026-12-19'

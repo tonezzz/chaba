@@ -1,14 +1,23 @@
 {
-  "generated": "2026-12-02 18:10 +07",
+  "generated": "2026-12-23 13:17 +07",
   "schema": 1,
   "edges": {
     "tony-dell-web": {
       "kind": "caddy-container",
-      "listen": "http://:80 (lan), tailnet via host",
+      "listen": "http://:80 (lan+tailnet-IP), app site http://127.0.0.1:8080 loopback-only (bind 127.0.0.1)",
       "serves": [
         "lan",
         "tailnet"
-      ]
+      ],
+      "note": "app site MUST stay loopback-bound — tailscale-serve-8080.service owns tailnet-IP:8080 (https); wildcard :8080 raced it at boot (card tony-dell-caddy-8080-vs-tailscale-serve-race, fixed 2026-12-22)"
+    },
+    "tony-omen-web": {
+      "kind": "caddy-container",
+      "listen": "container :80/:8080 wildcard; host publishes 127.0.0.1:8080-8081 only",
+      "serves": [
+        "local"
+      ],
+      "note": "same route surface, wildcard :8080 head REQUIRED — bridge-networked publish forwards to container-IP, so the dell loopback bind would be unreachable (render-routes.py surface tony-omen-web -> ansible/files/tony-omen/web/Caddyfile)"
     },
     "mn01-web": {
       "kind": "caddy",
@@ -17,6 +26,15 @@
         "tailnet",
         "funnel"
       ]
+    },
+    "idc02-web-srv": {
+      "kind": "caddy-container",
+      "listen": "http://:80 in-container; host 127.0.0.1:8099 (caddy-edge :8088 catch-all + tailscale serve)",
+      "serves": [
+        "tailnet",
+        "public"
+      ],
+      "note": "primary /apps origin since OPS-0731 (2026-10-20); emitted by render-routes.py --caddy surface idc02-web-srv"
     },
     "vps-public": {
       "kind": "caddy-edge",
@@ -36,7 +54,9 @@
     "tony-dell-serve": {
       "kind": "tailscale-serve",
       "mounts": {
-        "/": "http://127.0.0.1:80"
+        "/": "http://127.0.0.1:80",
+        ":8443": "http://127.0.0.1:3000",
+        ":8446": "http://127.0.0.1:9091"
       }
     },
     "idc03-serve": {
@@ -45,7 +65,6 @@
         "/": "http://127.0.0.1:8002",
         "/apps/ha/ada-tony": "http://127.0.0.1:8002",
         "/apps/ha/ada-michael": "http://127.0.0.1:8003",
-        "/apps/ha/ada-dev": "http://127.0.0.1:8005",
         "/apps/ha/ada-ha": "http://127.0.0.1:8006",
         "/apps/ha/ada-kk": "http://127.0.0.1:8007",
         "/apps/roster-shim": "http://127.0.0.1:8796"
@@ -64,9 +83,10 @@
       "tailnet": "https://idc03.taila0626a.ts.net/apps/ha/ada-michael"
     },
     "ada-dev": {
-      "host": "idc03",
-      "listen": "127.0.0.1:8005",
-      "tailnet": "https://idc03.taila0626a.ts.net/apps/ha/ada-dev"
+      "host": "tony-omen",
+      "listen": "100.75.102.88:8005",
+      "tailnet": "http://100.75.102.88:8005",
+      "note": "migrated idc03->omen 2026-11-18 SYS-0151; idc03 twin retired 2026-11-27 OPS-1511; tailnet-IP bind, no serve mount"
     },
     "ada-kk": {
       "host": "idc03",
@@ -158,6 +178,41 @@
       "listen": "100.123.163.11:8092",
       "note": "bserver — migrated from tony-dell 2026-10-18 (OPS-0725 ph3); tailnet-only bind"
     },
+    "navidrome": {
+      "host": "tony-dell",
+      "listen": "0.0.0.0:4533",
+      "tailnet": "http://tony-dell.taila0626a.ts.net:4533",
+      "note": "KK music server — public edge musics.surf-thailand.com via oauth2-proxy :4180 (2026-12-22)"
+    },
+    "kk-viz": {
+      "host": "tony-dell",
+      "listen": "0.0.0.0:8322",
+      "tailnet": "http://tony-dell.taila0626a.ts.net:8322",
+      "note": "viz player — public edge musics.*/viz via oauth2-proxy :4181; embeds navidrome token, MUST stay gated"
+    },
+    "acestep-api": {
+      "host": "kk-mac",
+      "listen": "0.0.0.0:8001",
+      "tailnet": "http://100.108.217.17:8001",
+      "note": "ACE-Step 1.5 music-gen REST API (MLX backend) — KK composer backend, card kk-music-composer-ai-icon; LaunchAgent ai.chaba.acestep-api, ACESTEP_API_KEY required (ai_token/Bearer), reached by chaba-phone /compose via tailnet; NEVER expose on public edge"
+    },
+    "immich": {
+      "host": "con01",
+      "listen": "127.0.0.1:2283 + tailnet 100.72.146.39:2283",
+      "tailnet": "https://con01.taila0626a.ts.net",
+      "note": "photo server — public edge photos.surf-thailand.com via oauth2-proxy :4182, /api bypass (2026-12-22)"
+    },
+    "oauth2-proxy-edge": {
+      "host": "idc02",
+      "listen": "127.0.0.1:4180-4182",
+      "note": "Google OAuth gates for musics/photos — stacks/idc02/oauth2-proxy/, cards kk-music-public-edge + immich-public-edge-photos"
+    },
+    "guacamole": {
+      "host": "tony-dell",
+      "listen": "127.0.0.1:8090 (web) + podman guac-net :4822 (guacd, not host-published)",
+      "tailnet": "http://127.0.0.1:8090/guacamole",
+      "note": "Apache Guacamole 1.6.0 browser RDP/SSH/VNC pilot — podman quadlets guacd.service+guacamole.service under ~/.config/containers/systemd/, JDBC auth in chaba-postgres-16 db `guacamole`; secrets ~/.config/secrets/guacamole-{postgres,admin}.env; edge /apps/guac custom block rewrites to /guacamole context; pilot targets tony-macbook RDP+SSH"
+    },
     "node-red": {
       "host": "tony-omen",
       "listen": "0.0.0.0:1880",
@@ -191,16 +246,16 @@
       "tailnet": "http://100.123.163.11:3001",
       "note": "migrated 2026-10-19"
     },
-    "trade-api": {
-      "host": "idc03",
-      "listen": "100.102.134.91:9002",
-      "tailnet": "http://100.102.134.91:9002",
-      "note": "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+yomi); tailnet-only bind"
-    },
     "input-bridge": {
       "host": "idc03",
       "listen": "0.0.0.0:3010",
       "tailnet": "http://100.102.134.91:3010"
+    },
+    "authelia": {
+      "host": "tony-dell",
+      "listen": "127.0.0.1:9091",
+      "tailnet": "https://tony-dell.taila0626a.ts.net:8446",
+      "note": "Authelia forward-auth SSO pilot (password+TOTP) — podman quadlet stacks/tony-dell/authelia/, portal via tailscale serve :8446; card authelia-totp-sso-pilot, runbook docs/kb/authelia-forward-auth.md"
     },
     "cms-render": {
       "host": "idc03",
@@ -259,7 +314,7 @@
       "kind": "proxy",
       "path": "/apps/or-panel/api",
       "owner": "chaba",
-      "http": "https://idc03.taila0626a.ts.net:18443/apps/or-panel/api"
+      "http": "https://idc02.taila0626a.ts.net:18443/apps/or-panel/api"
     },
     "or-panel": {
       "kind": "static",
@@ -280,6 +335,12 @@
       "kind": "static",
       "path": "/apps/webgpu-bench",
       "owner": "chaba"
+    },
+    "embed-nest": {
+      "kind": "proxy",
+      "path": "/apps/embed-nest",
+      "owner": "nest",
+      "http": "http://idc03.taila0626a.ts.net:11440/apps/embed-nest"
     },
     "gev-cmd": {
       "kind": "proxy",
@@ -336,6 +397,13 @@
       "owner": "ada-voice",
       "http": "https://idc03.taila0626a.ts.net/apps/ha/ada-michael",
       "ws": "wss://idc03.taila0626a.ts.net/apps/ha/ada-michael/ws"
+    },
+    "ada-kk": {
+      "kind": "proxy",
+      "path": "/apps/ha/ada-kk",
+      "owner": "ada-voice",
+      "http": "https://idc03.taila0626a.ts.net/apps/ha/ada-kk",
+      "ws": "wss://idc03.taila0626a.ts.net/apps/ha/ada-kk/ws"
     },
     "ada-ha-tony-legacy": {
       "kind": "alias",
@@ -411,6 +479,40 @@
       "kind": "static",
       "path": "/apps/dance2energy",
       "owner": "chaba"
+    },
+    "viz": {
+      "kind": "static",
+      "path": "/apps/viz",
+      "owner": "chaba"
+    },
+    "navidrome": {
+      "kind": "proxy",
+      "path": "/apps/navidrome",
+      "owner": "chaba",
+      "local": true
+    },
+    "ada-hub": {
+      "kind": "static",
+      "path": "/apps/ada",
+      "owner": "chaba"
+    },
+    "phoneapp": {
+      "kind": "proxy",
+      "path": "/apps/phoneapp",
+      "owner": "chaba",
+      "http": "http://100.92.65.6:8000/apps/phoneapp"
+    },
+    "immich": {
+      "kind": "proxy",
+      "path": "/apps/immich",
+      "owner": "chaba",
+      "http": "http://100.72.146.39:2283/apps/immich"
+    },
+    "guac": {
+      "kind": "proxy",
+      "path": "/apps/guac",
+      "owner": "chaba",
+      "local": true
     },
     "vms-snap": {
       "kind": "proxy",
@@ -488,18 +590,6 @@
       "owner": "frigate",
       "local": true
     },
-    "trade-api": {
-      "kind": "proxy",
-      "path": "{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}",
-      "owner": "trade",
-      "http": "http://100.102.134.91:9002{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}",
-      "ws": "ws://100.102.134.91:9002{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}/ws"
-    },
-    "trade": {
-      "kind": "static",
-      "path": "/apps/trade",
-      "owner": "trade"
-    },
     "node-red": {
       "kind": "proxy",
       "path": "/apps/node-red",
@@ -529,6 +619,11 @@
     "sw": {
       "kind": "static",
       "path": "/apps/sw.js",
+      "owner": "chaba"
+    },
+    "authelia-pilot": {
+      "kind": "static",
+      "path": "/apps/authelia-pilot",
       "owner": "chaba"
     }
   }

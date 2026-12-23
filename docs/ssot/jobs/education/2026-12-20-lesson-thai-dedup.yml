@@ -1,0 +1,99 @@
+title: lesson Thai-section dedup — 6 lessons re-filed to single === ไทย ===
+subtitle: agent-reviewed dedup per card lesson-thai-section-dedup; canonical
+  EN body + one Thai section, duplicate blobs dropped
+icon: education
+version: 1
+
+card: lesson-thai-section-dedup
+date: 2026-12-20
+dispatch: 25691220-080357-6-lessons-carry-duplicated-sec
+
+summary: |
+  Corpus scan (op:list content=1) flagged 6 lessons with >1 === ไทย ===
+  marker. Per-lesson block diff showed three distinct mess patterns, all
+  resolved to the canonical shape: all unique EN sections in order, then
+  ---- / === ไทย === / merged Thai content in the same order. Every write
+  went through POST /lesson {format:wikitext, no_th:true} — learned_at,
+  next_review, status, level preserved by the door (verified live).
+
+  IMPORTANT: the ">1 ไทย marker" audit signal is NOT always true
+  duplication. Two lessons (549066365c71, cec1225f6869) had legitimately
+  interleaved EN→Thai→EN→Thai section pairs from sequential updates —
+  no content was dropped there; the Thai blocks were merged under one
+  marker. True duplicate drops happened only where blobs repeated:
+
+per_lesson:
+- slug: lesson-1e0a833ba9a6
+  topic: colab-gpu-worker
+  pattern: >-
+    EN-A + Thai-A + EN-B(+inline === Thai summary ===) +
+    EN-C(+inline === สรุปภาษาไทย ===) + EN-D + stray === ไทย === +
+    EN-D verbatim duplicate + EN-E. The stray marker introduced a
+    byte-identical second copy of "Console code landed" (dropped) and
+    the two inline Thai summaries were folded into the single Thai
+    section. EN-D kept once; EN-E (Assessment-first staging) had no
+    Thai before or after.
+- slug: lesson-549066365c71
+  topic: Telegram and LINE messenger control planes
+  pattern: >-
+    Three legitimate EN→Thai pairs (Count/planes/drift,
+    bots-table+SSOT, OPS-0963 update). NO duplicate content — Thai
+    blocks merged under one === ไทย === in EN order.
+- slug: lesson-b51c6748dce5
+  topic: trail-stop-entry-quality-filters
+  pattern: >-
+    EN + condensed Thai + full Thai re-file (title+meta header
+    duplicated inside). Kept the FULL Thai (both variant/era tables
+    intact) minus its duplicated # title + *working lesson* meta
+    lines; dropped the condensed version.
+- slug: lesson-cec1225f6869
+  topic: DevNest voice readiness and Telegram group policy
+  pattern: >-
+    EN1 + full Thai1 + EN2 roster-pointer + Thai2. No duplicates —
+    Thai1+Thai2 merged under one marker.
+- slug: lesson-e8406617e9e8
+  topic: market-calendar-regime-signal-map
+  pattern: >-
+    EN + condensed Thai + full Thai (title+meta dup) + condensed Thai
+    AGAIN (byte-identical to first, sim 0.998 — the compounding
+    artifact). Kept the FULL Thai (all tables preserved) minus
+    duplicated # title + *deep lesson* meta lines; dropped both
+    condensed copies.
+- slug: lesson-f0907411b25a
+  topic: Fleet-Timer-Quadlet-Cataloging-2026-12-06
+  pattern: >-
+    EN-A + Thai-A with EN "Sixth probe" embedded at its tail (no
+    separator) + stray === ไทย === + EN "Sixth probe" duplicate +
+    EN "Follow-through pass". Kept all unique EN (sixth probe once +
+    follow-through); Thai section = Thai-A only. Also repaired three
+    <host> placeholders the original translation pipeline had eaten
+    (stacks//, host_vars//vars.yml, ansible/files//local-bin/).
+    Sixth-probe/follow-through sections remain EN-only — same
+    coverage as before (the "Thai" for them was an EN blob).
+
+writes: >-
+  6x POST /lesson {op:upsert, format:wikitext, no_th:true, from:devin}
+  on 2026-12-20 ~08:1x +07. All action=updated, store=wiki delivered
+  (revids on Education: pages). mddb mirror leg failed on ALL six
+  (urlopen timeout -> chaba-lessons) — mddb-cms :11027 unreachable,
+  consistent with the chronic mddb-cms-wedge-watchdog@idc03 failures
+  (job-chronic card). Mirror is a retrieval index, not the store;
+  backfill catches up when cms recovers.
+
+verification: |
+  Fresh op:list content=1 after writes (369 lessons): all 6 slugs
+  match the filed bodies byte-for-byte, exactly 1 === ไทย === marker
+  each, next_review/learned_at/level/status unchanged
+  (2027-01-01/2026-12-20/2026-12-26/2026-12-26/2026-12-26/2026-12-21;
+  learned 2026-10-24/10-28/12-19/10-26/12-19/12-06; levels
+  working×5 + deep×1). Line-level diff: 0 EN lines lost, 0 Thai lines
+  lost except the intentionally dropped duplicate blobs and the two
+  <host> repairs in f0907411b25a.
+
+notes: |
+  Audit-signal caveat for future polish runs: ">1 === ไทย === marker"
+  conflates true compounding duplicates with legitimate per-section
+  Thai pairs from sequential EN+Thai updates. Worth a follow-up
+  audit-rule refinement (compare Thai-block similarity before
+  flagging) — the e8406617e9e8 case (Thai1==Thai3 at 0.998) is the
+  real compounding signature; interleaved disjoint Thai is not.

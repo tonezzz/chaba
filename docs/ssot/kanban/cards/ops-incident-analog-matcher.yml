@@ -1,0 +1,155 @@
+id: ops-incident-analog-matcher
+title: Incident->history analog matcher + wave-riding playbook (get ahead, ride, jump off)
+column: done
+updated: 2026-12-18 18:19
+priority: high
+spec: 'Tony idea 2026-12-15, expanded: when an incident occurs, relate it to history, match with PROVED theories,
+  get ahead of the wave and jump off at the right time. Everything backtested, number-supported.
+
+
+  CONCEPT: an ''analog event trading'' system. Live incident -> fingerprint -> retrieve historical analogs -> check
+  which hypotheses proved significant for that analog class -> candidate positions -> entry/exit rules from event-study
+  distributions.
+
+
+  PIPELINE:
+
+  1. INCIDENT FINGERPRINT: live event classified into {type, geography, severity, affected_exposure_classes, market_regime}
+  — same schema as OPS-2558 catalog
+
+  2. ANALOG RETRIEVAL: k-NN over the event catalog on fingerprint features (type exact, geo region, severity band,
+  regime) — returns the k most similar PAST events with their measured outcomes
+
+  3. THEORY MATCH: for the analog set, look up which hypotheses (OPS-2558 H1-H7 + future) were statistically significant
+  — only ride analogs whose pattern is PROVED, not hypothesized
+
+  4. POSITION MAP: exposure matrix (OPS-2558) x event direction -> candidate names on the right side (e.g., sanction
+  event + import-dependent TH names = short/underweight candidates; accident event + sector peers = long candidates
+  per H5)
+
+  5. WAVE-RIDING RULES (the ''jump off at the right time'' part): entry on event confirmation or pattern-completion
+  signal; exit rules derived from measured CAR decay curves (e.g., exit at +20d or when abnormal-return drift ends);
+  position sizing from historical hit-rate x magnitude of the analog class
+
+  6. BACKTEST FIRST: replay every cataloged incident through the matcher as if live — measure: would the system
+  have flagged it, what positions, what P&L vs benchmark. Only promote rules that survive; kill criteria pre-registered.
+
+
+  DEPENDENCIES: OPS-2558 (event catalog + exposure matrix + hypothesis results — the matcher''s entire knowledge
+  base), OPS-2525 group registry (ownership context for position map), verdict drafts (human judgment overlay).
+
+
+  HONEST CAVEATS: analog matching suffers small-n (few true analogs per incident type), regime dependence (2024
+  events may not match 2016), anticipation means ''getting ahead'' is really ''getting positioned at first credible
+  signal'' — define that signal precisely or the edge is illusory. This is a research program, not a trading signal
+  — paper-track only until backtest proves it.
+
+
+  DELIVERABLE: docs/reports/incident-analog-matcher-<date>.md + experiments/incident-matcher/ code + catalog of
+  proven playbooks (incident-type -> position -> exit-rule -> historical hit-rate).'
+ref: OPS-2559
+comms:
+- at: 2026-12-15 15:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 17:32
+  from: chaba
+  text: classified as devin (kw:feature conf 1.00)
+- at: 2026-12-18 17:32
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 17:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-18 17:33
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.88 > 0.75)'
+- at: 2026-12-18 17:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:37
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:39
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:40
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:55
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 17:56
+  from: chaba
+  text: started devin-task-25691218-175613-tony-idea-2026-12-15-expanded- on tony-dell (dispatch)
+- at: 2026-12-18 17:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jh-trade-eval-regime-position-p-l-backte-295e78] First full run shipped (jh_tra;
+    Placebo design trap: matching candidates by event-specific terms makes "real eve; This exact false-drift bug
+    was already fixed once on 2026-12-06 for rc files but; [corporate-group-linkage-wave-3-do-listed-fefd7e] primer
+    injected 8 lesson(s): W; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; A
+    card''s "likely also affects X" hypothesis needs a live chec'
+- at: 2026-12-18 17:57
+  from: devin
+  text: 'started: recon done — OPS-2558 geopolitical catalog is still backlog (not built), tech-shock US price data
+    absent on host; SET PIT data (295 names) + fdi-sector-impact catalogs present. Building matcher on available
+    catalogs, will document dependency gap honestly.'
+- at: 2026-12-18 18:10
+  from: devin
+  text: 'DONE — matcher built + walk-forward backtested. experiments/incident-matcher/ (matcher.py fingerprint/kNN/proved-gate/position-map,
+    theories.yml 12 patterns incl OPS-2558 H1-H7 slots, run_backtest.py, playbooks.yml generated). 197 events/1320
+    candidates -> gate proved 115 cells -> 163 trades/78 events: per-event +0.57% net, hit 62.8%, regime-dependent
+    (2021-22 negative). HONEST VERDICT: mechanically validated, economically thin — no tradeable cell; 2 paper-forward:
+    fdi-th-inbound-fade x power ba'
+- at: 2026-12-18 18:18
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691218-175613-tony-idea-2026-12-15-expanded-/transcript.json | devin-task-25691218-175613-tony-idea-2026-12-15-e'
+- at: 2026-12-18 18:18
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:18
+  from: chaba
+  text: pushed dispatch/25691218-175613-tony-idea-2026-12-15-expanded- to origin
+- at: 2026-12-18 18:18
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 18:18
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 18:18
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 18:18
+  from: chaba
+  text: auto-merged dccf3124 (dispatch/25691218-175613-tony-idea-2026-12-15-expanded-) → origin/master
+- at: 2026-12-18 18:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-175613-tony-idea-2026-12-15-expanded-,
+    branch dispatch/25691218-175613-tony-idea-2026-12-15-expanded-'
+- at: 2026-12-18 18:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797589960
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-175613-tony-idea-2026-12-15-expanded-
+  result: 'exit=0 5691218-175613-tony-idea-2026-12-15-expanded-/transcript.json | devin-task-25691218-175613-tony-idea-2026-12-15-expanded-.service:
+    Consumed 2min 25.650s CPU time over 15min 32.711s wall clock time, 1.6G memory peak, 447.5M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-18 17:55
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:19
+  note: verified — evidence checks green, closing itself

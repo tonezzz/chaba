@@ -1,0 +1,63 @@
+title: 'vi-paper shadow variants cap6 + cap6+sector — pre-quarterly-refresh evidence books'
+subtitle: two mark-only selector variants join SHADOW_VARIANTS so live evidence accumulates from the Feb-15 refresh
+icon: chart-line
+
+decision:
+  summary: >
+    Card vi-paper-shadow-variants-cap-n-6-sector-1da1b5. Added two
+    SELECTOR variants to scripts/vi-paper.py's SHADOW_VARIANTS ahead
+    of the 2027-02-15 05:30 Asia/Bangkok quarterly refresh, so the
+    replay-pre-screened rules accumulate live mark-only evidence
+    from day one instead of waiting for another ablation cycle.
+    Live selection is untouched: same scorer v1, same Phase-0 gate
+    (score>=60 & px<=0.77*IV), same gate->top-quintile fallback,
+    same EW weighting, same costs. Shadow books stay mark-only —
+    no cash, no costs, ledger['shadow'][id] NAV only.
+  variants: >
+    cap6 — top-6 of the gate/quintile selection by score (ties ->
+    sym order for determinism); replay --cap-n semantics from
+    vi-paper-replay.py. Evidence: docs/reports/vi-replay-ablation-
+    2026-12-13.md — +62.3% vs +46.1% baseline, -6.5pp vs -22.6pp vs
+    the EW bench; the top of the gated ranking is where the score
+    still discriminates.
+    cap6+sector — top-6 by score AND max 2 names per sector bucket;
+    if the sector cap leaves slots short, remaining slots backfill
+    by score regardless of sector so the book never starves.
+    Sector map = vi-sector-decay.py's load_sector_map() (run-2
+    scorecard `sector` field + SECTOR_SUPPLEMENT — the same map
+    behind docs/reports/vi-sector-decay-2026-12-13.md, where the
+    edge concentrates in Financials+Industrials and inverts in
+    Consumer Cyclical/Utilities/Real Estate); yahoo quoteType
+    sectors fill names the decay map doesn't cover; unknown sector
+    = per-symbol bucket so missing data never blocks a pick.
+  implementation: >
+    New variant fields: top_n (post-selection score cap) and
+    sector_src ("yahoo" default | "decay"). shadow_select dispatches:
+    top_n only -> _cap_top_n; top_n+sector_cap -> _cap_top_n_sector
+    (score-desc scan with per-bucket cap + score-ordered backfill);
+    sector_cap only -> the pre-existing filter (unchanged for
+    scorer-v1-cap2 / scorer-v2-cap2, which keep the pure yahoo map).
+    fetch_scores extra_scorers unchanged — both new variants are
+    scorer v1 so no additional per-name scoring cost. Refresh .md
+    shadow section gains a "sector mix" line per variant plus the
+    existing picks / equal-weight / vs-live diff lines; the period
+    JSON carries sector_dist per variant for reproducibility.
+  verification: >
+    py_compile clean; synthetic-row harness exercised cap6 (top-6
+    truncation), cap6+sector (per-sector cap + score backfill +
+    never-starve), score ties -> sym order, the unchanged
+    sector-cap-only path, _load_decay_sectors (175-name map),
+    _sector_dist, and write_report's sector-mix rendering. First
+    live emission: vi-paper-refresh timer 2027-02-15 05:30
+    Asia/Bangkok — ledger['shadow']['cap6'] and ['cap6+sector']
+    appear with nav=nav0 baseline and the period picks; mark-only
+    NAV accrues from the next refresh onward.
+
+related_files:
+- scripts/vi-paper.py
+- scripts/vi-sector-decay.py
+- scripts/vi-paper-replay.py
+- docs/reports/vi-replay-ablation-2026-12-13.md
+- docs/reports/vi-sector-decay-2026-12-13.md
+- docs/reports/vi-paper-ledger.json
+- docs/ssot/infrastructure/ssot.jobs.yml (job: vi-paper-refresh)

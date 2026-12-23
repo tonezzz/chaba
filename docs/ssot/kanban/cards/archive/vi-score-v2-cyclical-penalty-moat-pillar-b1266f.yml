@@ -1,0 +1,199 @@
+id: vi-score-v2-cyclical-penalty-moat-pillar-b1266f
+title: 'vi-score v2: cyclical penalty + moat pillar fix (gated on paper-track maturity)'
+column: done
+updated: 2026-12-21 04:21
+spec: 'DEFERRED improvement — do NOT dispatch until the OPS-2286 paper track has >=2 quarterly refreshes of live
+  data (changing the scorer mid-experiment contaminates the track record).
+
+
+  Two validated defects to fix in scripts/vi-score.py:
+
+  1. CYCLE LEAK (lesson-60d310cb399c, RCL.BK): snapshot metrics flatter cyclicals at good cycle points — RCL passed
+  gate+trigger but has 16x earnings swings and 154% orderbook. Add earnings-volatility penalty: NI coefficient-of-variation
+  or max/min ratio over available years; names with >3x swing get consistency score capped. Backtest component attribution
+  (docs/reports/vi-backtest-2026-12-13.md) showed consistency pillar is slightly NEGATIVE anyway — a volatility-aware
+  version may actually help.
+
+  2. MOAT PILLAR FLAT (Phase-0 reconciliation): v1 moat component = 0.33 for nearly every name — not discriminating.
+  Either implement real moat proxies (margin stability vs sector, capex/rev, intangible intensity — fields already
+  exist in vi-score.py output) or drop the pillar and renormalize weights, documenting the choice.
+
+  3. Consider mid-cycle normalization for commodity sectors (shipping, petrochem, airlines): use min/median of cycle
+  earnings rather than spot NI for valuation/MOS.
+
+
+  Validation path: rerun scripts/vi-backtest.py scoring variant as sensitivity — does the penalized score keep the
+  TH top-quintile edge? If yes, propose scorer v2 for the NEXT paper-track iteration (parallel track, not replacement).'
+ref: DEV-2296
+comms:
+- at: 2026-12-13 13:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 13:30
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-13 13:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 13:30
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.17 > 0.7)'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-13 13:36
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited (rate limit on devin-task-20261213-133308-goal-assemble-point-in-time-se)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
+    — claims held ~29m'
+- at: 2026-12-13 13:41
+  from: tony
+  text: put on hold
+- at: 2026-12-13 13:56
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 13:56
+  from: chaba
+  text: '[auto-dispatch] wave 54 (2026-12-13 13:56): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-13 14:11
+  from: idc02
+  text: claimed
+- at: 2026-12-13 14:12
+  from: chaba
+  text: started devin-task-20261213-141202-deferred-improvement-do-not-di on idc02 (dispatch executor=devin)
+- at: 2026-12-13 14:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): [vi-quant-phase-2-walk-forward-backtest-o-d89943] GATE-LEAK FINDING from RCL.BK
+    ; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f]
+    Dispatch closeout:; LiteLLM does NOT fail over between same-`model_name` deployments for `/v1/embedd; The card
+    lives in the chaba kanban but the fix target was the ada-voice repo — c; `git check-ignore` before choosing
+    a state path: `data/` and '
+- at: 2026-12-13 14:20
+  from: devin
+  text: 'DONE (parallel track, commit 257b0980): scorer v2 implemented behind opt-in --scorer flag on vi-score.py
+    + vi-backtest.py — v1 default byte-identical, OPS-2286 track uncontaminated. Root cause of flat moat found:
+    revenue was never fetched (no revenue type in TS_TYPES) + gutted incomeStatementHistory -> all moat inputs at
+    defaults (16/16 names moat=0.33 confirmed). v2 adds ni_swing cyclical penalty (>3x capped), real moat proxies
+    (2x margin CV + rd_rev + capex_rev), mid-cycle NI normalization for'
+- at: 2026-12-13 14:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-141202-deferred-improvement-do-not-di no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 14:22
+  from: chaba
+  text: 'merge-sweep: merged ec392915 (dispatch/20261213-141202-deferred-improvement-do-not-di from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-141202-deferred-improvement-do-not-di.md)
+    — auto-closed'
+- at: 2026-12-13 14:22
+  from: local
+  text: 'pub milestone: card verified: vi-score-v2-cyclical-penalty-moat-pillar-b1266f on idc03 — merged ec392915
+    (dispatch/20261213-141202-deferred-improvement-do-not-di from idc02) -> origin/master — verified — auto- — merged
+    ec392915 (dispatch/20261213-141202-deferred-improvement-do-not-di from idc02) -> origin/master — verified —
+    auto-closed [evt-b917c57d7ac23828]'
+- at: 2026-12-13 14:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-141202-deferred-improvement-do-not-di,
+    branch dispatch/20261213-141202-deferred-improvement-do-not-di on idc02'
+- at: 2026-12-13 14:23
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 14:21
+  verified: true
+claim:
+  since: 2026-12-13 14:11
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 14:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-141202-deferred-improvement-do-not-di.md

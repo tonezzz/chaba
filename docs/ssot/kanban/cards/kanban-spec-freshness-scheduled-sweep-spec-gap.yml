@@ -1,0 +1,235 @@
+id: kanban-spec-freshness-scheduled-sweep-spec-gap
+title: 'kanban-spec-freshness-scheduled-sweep: spec-gap remainder (2 item(s))'
+column: done
+updated: 2026-12-22 14:12
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-122225-context-lint-rule-spec-freshne covered only part of
+  kanban-spec-freshness-scheduled-sweep''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of kanban-spec-freshness-scheduled-sweep — spec_coverage gap declared by dispatch 25691222-122225-context-lint-rule-spec-freshne
+  (outcome doc dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md).
+
+  Parent card: docs/ssot/kanban/cards/kanban-spec-freshness-scheduled-sweep.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 4. Add job to docs/ssot/jobs/, register in generated/jobs.*.yml, wire timer, verify one real run produces evidence
+  lines
+
+  - Done when: scheduled sweep runs on cadence, emits evidence for every live spec_freshness-flagged card, summary
+  lands somewhere reviewable, zero auto-stamps, ssot-validate clean
+
+
+  --- parent spec (context) ---
+
+  Context: lint rule spec_freshness (docs/ssot/ssot.programs.yml config.lint) warns when a live-column card''s spec/brief
+  references live infra identifiers without a fresh spec_verified (90d). Full validator run 2026-12-22: 401 warnings,
+  ALL ''missing'' — zero ''stale''. Done-column cards are exempt (PR #386). The verifier exists: scripts/spec-refs-verify.py
+  (PR #387) mechanically resolves hosts (ansible inventory + host_vars + HA SSOT), systemd units (docs/ssot declarations
+  + <job-id>.timer convention), HA entities, tailnet FQDNs; --live adds tailscale status; emits an evidence line.
+  The stamp door exists: /card-set spec_verified (PR #383) on any card, any column. Evidence-at-create exists: board-api
+  appends spec-refs verdict to comms on infra-citing creates (PR #390). Problem: cards still arrive faster than
+  anyone stamps, so the warn baseline grows — currently 401 and climbing.
+
+
+  Work:
+
+  1. Decide the owner shape — options: (a) a scheduled job (ssot.jobs.yml entry) that runs spec-refs-verify.py --all
+  over live columns weekly, posts a digest comms/comment per card or one board summary; (b) fold the sweep into
+  an existing digest job; (c) leave manual but add a weekly reminder card. Recommend (a) — declared job, SSOT-registered,
+  alerts via comms not a new card per card.
+
+  2. The sweep must NOT auto-stamp. Verification is mechanical but stamp is a judgment call (SYS-0004 precedent:
+  legit retired-host reference). Sweep output = per-card evidence comment ''spec-refs-verify YYYY-MM-DD: N refs,
+  X ok, Y stale, Z missing'' + a summary; humans/agents stamp after judging.
+
+  3. Stale/missing refs get flagged in the summary for triage, not silently stamped.
+
+  4. Add the job to docs/ssot/jobs/ops/ (or appropriate dir), register in generated/jobs.*.yml per convention, wire
+  the timer, verify one real run produces the evidence lines.
+
+
+  Done when: scheduled sweep runs on cadence, emits evidence for every live spec_freshness-flagged card, summary
+  lands somewhere reviewable (card comms or digest), zero auto-stamps, ssot-validate clean.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797921034
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  attempts: 2
+  result: 'exit=0 e/devin-dispatch/tasks/20261222-135248-remainder-of-kanban-spec-fresh/transcript.json | devin-task-20261222-135248-remainder-of-kanban-spec-fresh.service:
+    Consumed 2min 53.536s CPU time over 6min 38.293s wall clock time, 923.9M memory peak.'
+  last_failure: 'exit=1 evin-task-20261222-132943-remainder-of-kanban-spec-fresh.service: Failed with result ''exit-code''.
+    | devin-task-20261222-132943-remainder-of-kanban-spec-fresh.service: Consumed 4.356s CPU time over 5.817s wall
+    clock time, 231.3M memory peak.'
+  runner: mn01
+  task_id: 20261222-135248-remainder-of-kanban-spec-fresh
+  verified: true
+comms:
+- at: 2026-12-22 12:57
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 12:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-spec-freshness-scheduled-sweep'' (review/done shares 401,
+    baseline, faster, lint, mechanical, stamp)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares call, judgment, lint, mechanical,
+    stamp)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares inventory, retired,
+    stamped)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cadence,
+    decide, recommend)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, convention)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares land, problem)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares silently,
+    stamp)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: auto-carded from kanban-spec-freshness-scheduled-sweep's spec_coverage gap — dispatch 25691222-122225-context-lint-rule-spec-freshne
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md)
+    carry the context
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.16 > 0.7)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-22 13:02
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:07
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 13:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-22 13:28
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 13:29
+  from: chaba
+  text: started devin-task-20261222-132943-remainder-of-kanban-spec-fresh on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 13:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-spec-freshness-scheduled-sweep] primer injected 8 lesson(s): board-api
+    `; "The ''401 spec_freshness warnings'' figure was inflated ~7x: PR #386 exempted don; [kanban-spec-freshness-scheduled-sweep]
+    primer injected 8 lesson(s): [kanban-spe; "spec-refs-sweep posts ~1 comment per flagged card per week via board-api
+    /comme; job timeout bumps in ssot.jobs.yml only take effect on the live host after jobs-; render-jobs.py --check
+    is the ground truth for systemd/genera'
+- at: 2026-12-22 13:30
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261222-132943-remainder-of-kanban-spec-fresh.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 13:30
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 14:00'
+- at: 2026-12-22 13:52
+  from: mn01
+  text: claimed
+- at: 2026-12-22 13:52
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 13:52
+  from: chaba
+  text: started devin-task-20261222-135248-remainder-of-kanban-spec-fresh on mn01 (dispatch executor=claude)
+- at: 2026-12-22 13:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-spec-freshness-scheduled-sweep] primer injected 8 lesson(s): board-api
+    `; "The ''401 spec_freshness warnings'' figure was inflated ~7x: PR #386 exempted don; [kanban-spec-freshness-scheduled-sweep]
+    primer injected 8 lesson(s): [kanban-spe; "spec-refs-sweep posts ~1 comment per flagged card per week via board-api
+    /comme; job timeout bumps in ssot.jobs.yml only take effect on the live host after jobs-; render-jobs.py --check
+    is the ground truth for systemd/genera'
+- at: 2026-12-22 13:54
+  from: devin
+  text: 'attempt 2 on mn01: earlier phases confirmed merged (sweep script, ssot.jobs.yml entry, rendered units,
+    jobs.idc03.yml catalog, job doc). Remaining gap = timer install on idc03 + cadence verification. Installing
+    scoped unit via render-jobs.py --ids spec-refs-sweep --install on the served checkout, then a manual service
+    start for first-run rc=0 evidence.'
+- at: 2026-12-22 13:59
+  from: devin
+  text: 'DONE — spec item 4 delivered. spec-refs-sweep timer installed+active on idc03 (~/.config/systemd/user via
+    render-jobs.py --ids spec-refs-sweep --install on chaba-tony-dell); NEXT fire Mon 2026-12-28 06:31 +07. Verified
+    real run through the installed unit: systemctl start rc=0, journal shows 61 flagged / 61 evidence comments /
+    0 failed / summary -> spec-refs-sweep digest card + emit_run telemetry ok. Zero auto-stamps (script has no /card-set
+    path). ssot-validate 0 errors; render-jobs --check OK 5'
+- at: 2026-12-22 14:03
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261222-135248-remainder-of-kanban-spec-fresh/transcript.json
+    | devin-task-20261222-13524'
+- at: 2026-12-22 14:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 14:03
+  from: chaba
+  text: pushed dispatch/20261222-135248-remainder-of-kanban-spec-fresh to origin
+- at: 2026-12-22 14:03
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 14:03
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 14:03
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 14:03
+  from: chaba
+  text: auto-merged 7d98cb7e (dispatch/20261222-135248-remainder-of-kanban-spec-fresh) → origin/master
+- at: 2026-12-22 14:03
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-135248-remainder-of-kanban-spec-fresh,
+    branch dispatch/20261222-135248-remainder-of-kanban-spec-fresh'
+- at: 2026-12-22 14:12
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3007
+claim:
+  since: 2026-12-22 13:52
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 14:12
+  note: verified — evidence checks green, closing itself

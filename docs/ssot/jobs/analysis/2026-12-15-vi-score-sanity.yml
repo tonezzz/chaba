@@ -1,0 +1,55 @@
+title: 'VI scorer sanity harness — post-score bounds/plausibility/drift validator (OPS-2486)'
+subtitle: scripts/vi-score-sanity.py + vi-assess.py score_sanity wiring; scorer-sanity-2026-12-15.{md,json}
+icon: shield
+
+decision:
+  summary: >
+    Tony directive 2026-12-14 weakness audit: the VI scorer emits
+    degenerate outputs on certain business models and nothing caught
+    them. Built scripts/vi-score-sanity.py — a READ-ONLY post-score
+    validator that audits every committed scorecard report under
+    docs/reports/ (run-1 phase0, run-2 dispatch-variant, vi-us EDGAR
+    scores + pilots; auto-discovers any future *results[]* scorecard).
+    No refetching: fundamentals fields (equity, shares, market_cap,
+    ni/fcf histories) ride inside the run-1 and vi-us rows, so all
+    checks run on committed data alone. Wired into vi-assess.py:
+    drafts now carry a `score_sanity` forensic line, front-matter
+    `sanity_worst`/`sanity_flags`, and an index note for
+    error/degenerate names. Chose post-score validator over
+    vi-score.py pipeline wiring deliberately: the bad outputs come
+    from THREE different scorers/data paths (Yahoo run-1, run-2
+    variant, EDGAR vi-us) — a single pipeline hook can't cover them;
+    the report-level audit does.
+  checks: >
+    OUTPUT bounds: iv/px outside [0.2,5], FCF yield outside
+    [-50%,100%], trailing P/E>200, positive P/E on negative earnings,
+    dividend yield outside [-5%,15%], score outside [0,100] (error),
+    subscore/component sums vs reported score. INPUT plausibility:
+    negative equity + positive IV, shares outside [1e4,1e11] and
+    shares vs market_cap/price divergence >50%, revenue/assets>3x,
+    YoY NI/FCF jumps >5x. MODEL-MISMATCH: SECTOR_RULES table —
+    Financial Services/Financials/Real Estate = mismatch (warn
+    model_may_not_fit_sector, fcf_yield_band downgraded to info),
+    Utilities = degraded (info). VERSION DRIFT: pairwise score deltas
+    >5pts across all report pairs, collapsed to one flag per symbol.
+  findings_2026-12-15: >
+    211 names audited across 6 reports: 48 degenerate, 109 warn,
+    0 error. Known-live cases all reproduced and caught: BKNG
+    (iv/px=14.6x, fcf_yield=158%, neg-equity+positive-IV), FOX/FOXA
+    (iv=$61.6B — root cause found: EDGAR xbrl_wavg shares stored as
+    0.421, a 1e-9 unit-scale bug; shares_bounds + iv_px + fcf_yield +
+    div_yield all fire), AMATA.BK (run-1 74.1 vs run-2 87.5 = 13.4pt
+    version drift + Real-Estate model mismatch). Gate-passer audit:
+    of 23 gate rows, BKNG/FOX/FOXA pass raw gates but are
+    degenerate; clean gate-passers are TH names (TOA, SYNTEC, TOP,
+    CK, QH) + CMCSA.
+  reproduce: >
+    python3 scripts/vi-score-sanity.py   # rewrites
+    docs/reports/scorer-sanity-<today>.{json,md} from committed
+    scorecards; python3 scripts/vi-assess.py <SYM> renders the
+    score_sanity line. FOX repro: python3 scripts/vi-us-score.py
+    --symbols FOX FOXA (writes vi-us-scores-<today>.{json,md}).
+followups:
+  - 'FOX root cause is upstream in scripts/vi-us-edgar.py extract_metrics (~L473-481): the dei EntityCommonStockSharesOutstanding anchor is a single stale 2019 fact with val=1; the >50x unit-scale heuristic then "corrects" the good wavg series (~4.3e8) by 1e-9 -> shares=0.421 -> oe_per_share ~1e9x -> IV $61.6B. Fix: sanity-bound the dei anchor itself (val<1e6 or stale >2y => ignore) before scaling, or prefer dei_cover/yahoo_secondary when they disagree >10x. Separate card.'
+  - 'vi-us-score.py degenerate_reasons() (OPS-2440) overlaps this harness for the US set; consider having it import the shared check table or at least the same thresholds (iv/px low bound differs: 0.1 there vs 0.2 here).'
+  - 'run-2 scorecard is a dispatch-variant scorer (not master vi-score.py); version_drift flags quantify how unstable scores are across scorer/data variants — unstable names should not feed gates.'

@@ -1,0 +1,190 @@
+= MAI Dual-Momentum God — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: incubate-paper — sole surviving Wave-1 God''' — horizon H2 weeks–H3 months · asset class thai-equity-index (MAI). Registry id <code>mai-dual-momentum</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Long MAI when 126-day MAI momentum > 0 AND 126-day USD/THB momentum < 0; exit to flat when MAI close < SMA200. 100% long or flat, 0.15% per side. Signal at close fills at that close, earns from next close.
+
+== 2. Edge hypothesis — why it should work ==
+
+MAI long exposure is favorable when MAI momentum is positive while USD/THB momentum is negative (domestic equity strength + stable currency); the SMA200 filter avoids bear regimes.
+
+== 3. When it fails ==
+
+MAI is an index, not a tradable instrument — the 2026-12-15 proxy study found NO adequate executable proxy (best tracker is a 199-name equal-weight basket at corr 0.81 but ~0.5M THB/day median member turnover; all SET ETFs track large/dividend names; no MAI futures exist). Also: long flat stretches (24.3% exposure) mean most of the edge is a few good regimes; whipsaw costs can eat the timing gain.
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2015-06-02 → 2026-12-14
+|-
+| Total return || +75.1%
+|-
+| CAGR || +5.0%
+|-
+| Sharpe || 0.63
+|-
+| Max drawdown || -20.9%
+|-
+| Exposure || 24.3%
+|-
+| Benchmark total return || -67.9%
+|-
+| Benchmark Sharpe || -0.53
+|-
+| Rebalances || n/a
+|-
+| Final holdings || n/a
+|-
+| Definition hash || 61b3224a20e2bf29
+|-
+| Holdout || — → —
+|}
+
+'''Sensitivity runs (same window):'''
+{| class="wikitable"
+! Variant !! Return !! Sharpe !! MaxDD !!
+|-
+| trailing-10y || +49.5% || 0.55 || -20.9%
+|}
+
+== 5. Equity curve (ledger_mai-dual-momentum.csv) ==
+
+<graph-mermaid>
+xychart-beta
+    title "MAI Dual-Momentum God equity vs benchmark"
+    x-axis [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 2.1
+    line [1.00, 1.13, 0.99, 0.99, 0.99, 1.08, 1.87, 1.92, 1.92, 1.92, 1.75, 1.75]
+    line [0.81, 0.96, 0.84, 0.56, 0.48, 0.52, 0.91, 0.91, 0.64, 0.49, 0.34, 0.32]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2015 || +0.0% || -18.6% || 1.00x
+|-
+| 2016 || +13.3% || +20.1% || 1.13x
+|-
+| 2017 || -13.1% || -12.5% || 0.99x
+|-
+| 2018 || +0.0% || -33.9% || 0.99x
+|-
+| 2019 || +0.8% || -12.8% || 0.99x
+|-
+| 2020 || +8.5% || +8.1% || 1.08x
+|-
+| 2021 || +72.4% || +72.4% || 1.87x
+|-
+| 2022 || -1.4% || -3.7% || 1.92x
+|-
+| 2023 || -0.0% || -29.2% || 1.92x
+|-
+| 2024 || +0.0% || -25.8% || 1.92x
+|-
+| 2025 || -8.8% || -29.6% || 1.75x
+|-
+| 2026 || +0.0% || -4.8% || 1.75x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-20.9%</b> (2015-06-02 → 2026-12-11, 2805 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/ledger_mai-dual-momentum.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 24.3% of trading days (2805-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2015 || +0.0% || -18.6%
+|-
+| 2016 || +13.3% || +20.1%
+|-
+| 2017 || -13.1% || -12.5%
+|-
+| 2018 || +0.0% || -33.9%
+|-
+| 2019 || +0.8% || -12.8%
+|-
+| 2020 || +8.5% || +8.1%
+|-
+| 2021 || +72.4% || +72.4%
+|-
+| 2022 || -1.4% || -3.7%
+|-
+| 2023 || -0.0% || -29.2%
+|-
+| 2024 || +0.0% || -25.8%
+|-
+| 2025 || -8.8% || -29.6%
+|-
+| 2026 || +0.0% || -4.8%
+|}
+
+== 10. Signal timeline ==
+
+54 canonical round-trips over the window; position state FLAT/LONG flips recorded daily in the ledger (<code>pos</code>/<code>action</code> columns). Shadow-alert lane tracks transitions daily (trading-shadow-alerts, 07:45 ICT) and journals them to [[Reports:Trading-Strategy-Evaluation-Program/Journal]].
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+Trailing-10y sensitivity: +49.5% vs -65.7% bench, Sharpe 0.55, maxDD -20.9% (2016-12-13 → 2026-12-11). MTF-gated variants exist as sensitivity candidates, not the base God.
+
+== 13. Oracle comparison ==
+
+54 canonical round-trips: actual median -0.10%, cost-aware Oracle median +0.20% among positive-cost episodes, capture 100.0%, regret 0.0pp median. Most whipsaws are too short for a cost-covered timing improvement; mean regret is dominated by the 2020–2022 long trade (actual +93.09% vs Oracle +129.13%).
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Only Wave-1 survivor; positive vs deeply negative benchmark
+* Low exposure (24.3%) → small drawdown (-20.9%)
+* Clean daily signal, live shadow-alert lane already running
+* Oracle capture 100% median — execution is not the problem
+
+'''Cons'''
+* MAI not directly tradable — proxy study 2026-12-15 found none adequate
+* Edge concentrated in few regimes (2021 +72.4%)
+* Signal-only evidence; stays in incubate-paper
+
+== 15. Known failure modes ==
+
+* No executable instrument (blocking — confirmed 2026-12-15)
+* Regime dependency — long flat periods earn nothing
+* FX leg (USD/THB momentum) is a coarse proxy for capital flows
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE/PAPER — mild positive signal-quality evidence; promotion blocked: no adequate executable proxy exists (see [[Reports:Trading-Gods/Mai-Executable-Proxy]]).'''
+
+[[Reports:Trading-Gods/Mai-Executable-Proxy]] — proxy question answered 2026-12-15 (no adequate proxy). Only remaining path: PIT mai universe + capacity-constrained basket, likely uneconomic at current liquidity.
+
+== Sources ==
+
+* <code>docs/reports/trading-strategy-eval/ledger_mai-dual-momentum.csv</code>
+* <code>docs/reports/trading-strategy-eval/wave1-oracle-replay.md</code>
+* <code>docs/reports/trading-strategy-eval/wave1-scorecards.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

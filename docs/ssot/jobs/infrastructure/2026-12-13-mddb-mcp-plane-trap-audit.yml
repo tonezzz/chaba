@@ -1,0 +1,95 @@
+id: 2026-12-13-mddb-mcp-plane-trap-audit
+title: mddb MCP :9000 fronts primary :11023 — parked-collection trap audit + decision package
+card: mddb-mcp-9000-fronts-primary-11023-chaba-569c59
+date: 2026-12-13
+runner: devin-dispatch worktree on tony-dell (build-only; no push/deploy)
+
+context: >-
+  Card MEM-2249: the mddb MCP endpoint (idc03 :9000/mcp, X-API-Key) is
+  served in-process by the primary mddbd — the same daemon that answers
+  REST :11023. The MEM-0545 split moved chaba-*/ada-cms-*/kb-*/documents/
+  infrastructure-ssot/devin-kb to the content plane mddb-cms :11027, but
+  stale copies on :11023 keep answering MCP reads, so agents get the
+  parked 2-doc chaba-lessons instead of the live 309-doc mirror.
+
+verified_live_2026-12-13:
+  symptom_repro: >-
+    POST :11023/v1/search {collection:chaba-lessons} -> 2 hits
+    (content-pin-beats-mtime-2026-11-26, ocb-efficiency-lessons-2026-11-25);
+    :11027 same query -> 309 hits. Both :11023 keys exist on :11027.
+  plane_census: >-
+    :11023 (61 colls) = ada-* banks/events/snapshots (live, correct plane)
+    + residue: chaba-lessons 2, chaba-glossary 2, kb-operations 294,
+    kb-features 145, kb-development 24, kb-system 15, ssot 1 (~483 docs).
+    Empty husks remain for chaba-docs/architecture/archive, documents,
+    infrastructure-ssot, devin-kb, ada-cms-*. :11027 (21 colls) holds the
+    live content plane incl. chaba-lessons 308, kb-* 27/172/295/32,
+    infrastructure-ssot 19284, job-runs 308843.
+  subset_proof: >-
+    Key-set diff (:11023 vs :11027, query "a" limit 500) for kb-operations,
+    kb-features, kb-development, kb-system, chaba-glossary, chaba-docs,
+    chaba-architecture, chaba-archive, documents, infrastructure-ssot:
+    ZERO keys exist only on :11023 — every parked doc has a live twin.
+    Deletion loses nothing that :11027 doesn't already hold.
+  regrowth_timeline: >-
+    cms-11023-parked-writers deleted 15 parked collections on :11023 on
+    2026-10-23 (Tony: "delete now", rollback = nightly filecopy). The
+    collections REGREW: kb-* bulk-rewritten 2026-11-25/26 (~291 docs),
+    stragglers to 2026-12-07; chaba-lessons/chaba-glossary rewritten
+    2026-11-23/26. Cause: auto-kb.mjs overrode sync-kb-to-mddb.py's
+    :11027 default with :11023 — fixed TODAY by commit 9ac2d3fe2c4
+    (auto-kb.mjs + info-find.mjs + SKILL.md). sync-kb-to-mddb.py itself
+    has defaulted :11027 since 2026-10-13 (656fd6119e5). Last observed
+    :11023 content-plane write: 2026-12-07; repo defaults clean as of
+    today, but installed copies on hosts may lag until next sync.
+
+options_analysis:
+  a_repoint_mcp_to_11027: >-
+    NOT a repoint — :9000/mcp is not a proxy, it is mddbd's in-process MCP
+    listener on the primary. mddb-cms runs MDDB_MCP_ENABLED=false and
+    cannot share :9000 (network:host). Enabling MCP on mddb-cms at e.g.
+    :9001 and repointing clients would hide every ada-* bank from MCP —
+    devin-dispatch memory_domains and openclaw's mddb server both rely on
+    bank reads through :9000. Rejected as stated.
+  b_per_collection_routing: >-
+    No server-side facade exists to route in — mddbd serves MCP
+    in-process. Real implementations: (i) mddb-fork change so one MCP
+    endpoint fans collections across two stores (real upstream work,
+    different repo); (ii) enable MCP on mddb-cms (:9001) + teach the
+    devin mddb-bridge.py to multiplex two MCP sessions by collection arg
+    — covers only bridge consumers; openclaw connects streamable-HTTP
+    direct and can't be intercepted; (iii) REST-translate in the bridge —
+    fragile. All variants still need a prod change (cms MCP enable or
+    fork deploy) before any client routing helps.
+  c_delete_parked_collections: >-
+    Verified safe today: strict subsets of :11027, nightly mddb backup
+    covers rollback, and — unlike Oct-23 — writers are now verified
+    repointed (auto-kb fixed 9ac2d3fe2c4 today; sync-kb :11027 since
+    Oct-13; fanout.py split this morning 5342873920f). Residual risk:
+    any still-unfound :11023 writer recreates the trap — mitigate by
+    setting collection-config readOnly on the parked names BEFORE
+    delete, or delete-then-watch. Tony already approved this exact
+    operation once ("delete now", 2026-10-23); the regrowth was a writer
+    bug, now fixed — but it is still a destructive prod op, so re-asked.
+  d_readonly_then_delete: >-
+    Middle path surfaced during audit: mddb supports per-collection
+    readOnly via PUT /v1/collection-config (AGT-005, collection_config.go
+    in mddb-fork). Flagging the parked names read-only is non-destructive
+    and reversible, makes any surviving stray writer fail loud
+    immediately, and can precede the actual delete. Recommended sequence:
+    readOnly now -> delete after a quiet window (or same-session if Tony
+    prefers).
+
+mcp_consumers:
+  - devin lanes (tony-dell, tony-omen mcp_config.json) — url :9000/mcp
+    direct; ssot.mcp.yml says bridge mddb-bridge.py is the stdio path;
+    allowed tools incl. search_documents/semantic_search/add_document —
+    queries both ada-* banks AND content collections (chaba-lessons etc.)
+  - openclaw-gateway (tony-omen) — streamable-http :9000/mcp + X-API-Key
+  - ada-voice dispatch trailer tells sessions "Memory domains you may
+    consult via the mddb MCP" (devin_dispatch.py playbook memory_domains)
+
+interim_guidance_until_fixed: >-
+  Agents must use :11027 REST or board-api source:mddb for chaba-*/kb-*/
+  ada-cms-*/documents/infrastructure-ssot/devin-kb reads; :9000 MCP is
+  correct only for ada-* banks and other primary-plane collections.

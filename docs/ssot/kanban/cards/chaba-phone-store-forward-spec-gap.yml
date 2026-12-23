@@ -1,0 +1,134 @@
+id: chaba-phone-store-forward-spec-gap
+title: 'chaba-phone-store-forward: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-23 13:52
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-113948-feature-durable-outbox-in-chab covered only part of
+  chaba-phone-store-forward''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-store-forward — spec_coverage gap declared by dispatch 20261223-113948-feature-durable-outbox-in-chab
+  (outcome doc dispatch-outcome-20261223-113948-feature-durable-outbox-in-chab.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-store-forward.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive
+
+  - VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost
+
+
+  --- parent spec (context) ---
+
+  FEATURE: durable outbox in Chaba App (github.com/tonezzz/chaba-phone) — and mirror the pattern for nest-agent.py
+  if cheap.
+
+
+  REQUIREMENTS:
+
+  - Queue: Room or DataStore entity {kind, payload_json, created_at, attempts, last_error}. Kinds: job-heartbeat,
+  location-ping, phone-cmd-result, board-event, telemetry-batch.
+
+  - Flush: on network-up callback + periodic retry with exponential backoff; cap queue size (drop oldest telemetry,
+  never drop phone-cmd results); idempotency keys so board-api dedupes (POST /job and /comment already tolerate
+  retries — verify).
+
+  - Battery-aware: defer flush when battery <15% and not charging (ties into v0.2 battery exemption work).
+
+  - Surface queue depth in status phone-cmd output.
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive.
+
+
+  VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798003744
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-23 12:29
+  from: chaba
+  text: classified as devin (kw:feature* conf 1.00)
+- at: 2026-12-23 12:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward'' (review/done shares cmd, datastore,
+    drop, flush, heartbeat, location)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (backlog/queued shares
+    20261223, com, feature, github)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares jsonl, ping)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    periodic)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, github)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-score-recalibrate-phase-0-absolute-sc-e87e5a'' (backlog/idle
+    shares mid, size)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares depth)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares aware)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: auto-carded from chaba-phone-store-forward's spec_coverage gap — dispatch 20261223-113948-feature-durable-outbox-in-chab
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-113948-feature-durable-outbox-in-chab.md)
+    carry the context
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.49 > 0.7)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-23 12:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:30
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:58
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 13:00
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-23 13:34
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:52
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+ref: OPS-3145

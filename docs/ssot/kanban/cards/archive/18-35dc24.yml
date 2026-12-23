@@ -1,0 +1,48 @@
+id: 18-35dc24
+title: เฝ้าระวังสถานการณ์น้ำท่วม กทม. 18 เส้นทาง
+column: backlog
+updated: 2026-12-06 19:40
+priority: medium
+note: ติดตามสถานการณ์น้ำท่วมและประกาศแจ้งเตือนเส้นทางจาก กทม. อย่างต่อเนื่อง
+ref: OPS-1659
+comms:
+- at: 2026-12-02 19:21
+  from: ada
+  text: ติดตามสถานการณ์น้ำท่วมและประกาศแจ้งเตือนเส้นทางจาก กทม. อย่างต่อเนื่อง
+- at: 2026-12-05 01:23
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+- at: 2026-12-05 06:55
+  from: tony
+  text: 'answered the-card-requests-continuous-m-ff8e0d: Use chaba repo on idc02 to run a scheduled cron job scraping
+    BMA flood alerts into mddb-fork'
+- at: 2026-12-05 06:55
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 19:40
+  from: tony
+  text: 'retired from backlog: duplicate voice-capture of Bangkok flood watch — consolidated into monitor-bangkok-flood-situation-and-rout-6e801f;
+    monitoring already runs (flood-alert dell, news-flood idc03, ada-flood-news con01)'
+requests:
+- id: the-card-requests-continuous-m-ff8e0d
+  ask: The card requests continuous monitoring of Bangkok flooding and route announcements from BMA (กทม.), but
+    does not specify the integration target, notification channel, or automation script to run.
+  options:
+  - ★ Use ada-voice repo on tony-dell to poll BMA announcements and dispatch alerts to a specified Telegram/Line
+    channel
+  - Use chaba repo on idc02 to run a scheduled cron job scraping BMA flood alerts into mddb-fork
+  - Postpone this card until specific alerting criteria and output channels are defined by the owner
+  status: answered
+  at: 2026-12-05 01:23
+  from: backlog-spec-enrich
+  answer: Use chaba repo on idc02 to run a scheduled cron job scraping BMA flood alerts into mddb-fork
+action:
+  status: idle
+retired:
+  at: 2026-12-06 19:40
+  by: tony
+  from_column: backlog
+  action_status: idle
+  reason: duplicate voice-capture of Bangkok flood watch — consolidated into monitor-bangkok-flood-situation-and-rout-6e801f;
+    monitoring already runs (flood-alert dell, news-flood idc03, ada-flood-news con01)
+claim: {}

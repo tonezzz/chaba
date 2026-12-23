@@ -5,3 +5,4 @@ Description=tailscale-serve watchdog (hourly) (job:check-serve-config, rendered 
 Type=oneshot
 TimeoutStartSec=60
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/check-serve-config.py --alert --probe
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job check-serve-config --host tony_dell --unit %n

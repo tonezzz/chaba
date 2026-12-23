@@ -1,0 +1,197 @@
+id: trading-wave2-replacement-god-tournament
+title: Wave-2 replacement-God tournament — VI quality-value vs global/sector candidates
+column: done
+updated: 2026-12-19 09:21
+brief: Prepare the expansion tournament that selects whether a third active God joins Neglect/Liquidity and MAI
+  Dual-Momentum, using the same registry, scorecard, Oracle, cost, and OOS discipline.
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- wave2
+- vi
+- global
+- sector-momentum
+- oracle
+spec: 'Wave-2 expansion tournament for the trading-strategy-evaluation-program. Do not start until the Session/Intraday
+  baseline and data-quality lanes have landed or Tony explicitly reorders. Context: liquidity-gated-momentum was
+  retired on 2026-12-14; active wave_1 Gods are neglect-liquidity and mai-dual-momentum. Evaluate candidates under
+  one common contract rather than crowning a replacement by narrative. Candidates: vi-quality-value (months-years
+  selection input; strongest prior cross-sectional evidence), global overnight overlay (use global wave-2 evidence:
+  bovespa primary, msci_em/ftse secondary, SPX baseline; likely overlay rather than standalone God), sector momentum
+  with true OOS separation (SET-6m gate evidence exists but prior holdout hygiene was criticized), mean-reversion
+  if a simple executable hypothesis can be frozen. Requirements: exact frozen rules before scoring; same realistic
+  cost/fill/liquidity assumptions; point-in-time discipline; Oracle replay; train/validation/test or walk-forward
+  separation; multiple-testing honesty; no promotion without forward paper plan. Deliverables: updated strategy-registry
+  entries, machine-readable scorecards/Oracle artifacts, docs/reports/trading-strategy-eval/wave2-replacement-tournament.md/json,
+  job evidence YAML, wiki update. Done-when: each candidate has reject/incubate/paper verdict and one recommended
+  replacement or explicit no-replacement decision is presented for Tony.'
+ref: OPS-2445
+comms:
+- at: 2026-12-14 19:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 01:29
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-19 01:29
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 01:29
+  from: chaba
+  text: '[auto-dispatch] wave 56 (2026-12-19 01:29): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.98 > 0.7)'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:33
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:55
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 02:07
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 02:08
+  from: chaba
+  text: started devin-task-25691219-020831-wave-2-expansion-tournament-fo on tony-dell (dispatch)
+- at: 2026-12-19 02:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): `wave1-scorecards.json` regen drops status=retire strategies — preserve a
+    retire; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art; [god-survivor-stress-test-batch]
+    primer injected 8 lesson(s): [edge-exhaust-mom6; [set-factor-paper-liqgate] primer injected 8 lesson(s): A card''s
+    "likely also af; [strategy-eval-holdout-registry-hygiene] primer injected 8 lesson(s): A healthy:; [trading-verdicts-weaviate]
+    primer injected 8 lesson(s): `doc'
+- at: 2026-12-19 02:11
+  from: devin
+  text: 'dispatch started (tony-dell worktree). Preconditions verified: session-intraday-baseline + data-quality-execution-realism
+    both column=done (2026-12-14). Inventory: all 4 candidates already carry contract-scored evidence — vi-quality-value
+    (PIT book +10.4pp excess, holdout since 12-13), sector-mom12 (verified holdout to 2027-03-31, basket-oracle
+    done), global-overlay (in-sample no-edge, oos ledger running), mean-reversion (dead, 5 variants falsified).
+    Plan: uniform contract checklist -> wave2-rep'
+- at: 2026-12-19 02:15
+  from: devin
+  text: 'DONE — wave-2 tournament complete, commit 60728762485 on dispatch branch. Verdicts under the 7-point common
+    contract (all 4 candidates 7/7, zero new scored variants, trials stay 1119): vi-quality-value=PAPER (PIT book
+    +10.4pp vs honest bench, 18 quarterly obs, forward book since 12-13), sector-mom12=PAPER (strongest — verified
+    holdout to 2027-03-31, basket-Oracle done, stock-basket +339.4%/0.59), global-overnight-overlay=REJECT as God
+    (in-sample -151pp vs base, vetoed months +0.93%/mo for the bo'
+- at: 2026-12-19 02:15
+  from: devin
+  text: 'raised request wave-2-tournament-verdicts-are-in-docs-r-ea7042: Wave-2 tournament verdicts are in (docs/reports/trading-strategy-eval/wave2-replacement-tournament.md).
+    Recommendation: '
+- at: 2026-12-19 02:17
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 02:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-020831-wave-2-expansion-tournament-fo no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 02:20
+  from: chaba
+  text: 'merge-sweep: merged 76a9d5a6 (dispatch/25691219-020831-wave-2-expansion-tournament-fo from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-020831-wave-2-expansion-tournament-fo.md)
+    — held in review (open request(s) [''wave-2-tournament-verdicts-are''] block close)'
+- at: 2026-12-19 02:20
+  from: local
+  text: 'pub milestone: card verified: trading-wave2-replacement-god-tournament on idc03 — merged 76a9d5a6 (dispatch/25691219-020831-wave-2-expansion-tournament-fo
+    from tony-dell) -> origin/master — verified — h — merged 76a9d5a6 (dispatch/25691219-020831-wave-2-expansion-tournament-fo
+    from tony-dell) -> origin/master — verified — held in review (open request(s) [''wave-2- [evt-438d2c3eb7b88bb8]'
+- at: 2026-12-19 02:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-020831-wave-2-expansion-tournament-fo,
+    branch dispatch/25691219-020831-wave-2-expansion-tournament-fo on tony-dell'
+- at: 2026-12-19 02:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 02:21
+  from: chaba
+  text: pushed dispatch/25691219-020831-wave-2-expansion-tournament-fo to origin
+- at: 2026-12-19 02:21
+  from: chaba
+  text: dispatch/25691219-020831-wave-2-expansion-tournament-fo already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 02:21
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''wave-2-tournament-verdicts-are''] block close)'
+- at: 2026-12-19 09:10
+  from: tony
+  text: 'answered wave-2-tournament-verdicts-are-in-docs-r-ea7042: Accept no-replacement — keep both survivors in
+    paper; re-tournament at sector-mom12 holdout end 2027-03-31 / vi 2nd refresh 2027-02-15'
+- at: 2026-12-19 09:10
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-19 09:20
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-19 09:20
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.60 > 0.7)'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797646802
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 0
+  sweep:
+    stale_running: 2026-12-19 02:19
+    close_held: 2026-12-19 02:21
+claim:
+  since: 2026-12-19 02:07
+requests:
+- id: wave-2-tournament-verdicts-are-in-docs-r-ea7042
+  ask: 'Wave-2 tournament verdicts are in (docs/reports/trading-strategy-eval/wave2-replacement-tournament.md).
+    Recommendation: explicit NO-REPLACEMENT now — sector-mom12 and vi-quality-value continue forward paper (both
+    already incubate-paper, zero OOS observations yet); global-overlay and mean-reversion rejected. In-sample stats
+    cannot promote at trials N=1119 per program-ledger. How do you want to rule?'
+  status: answered
+  at: 2026-12-19 02:15
+  from: devin
+  options:
+  - Accept no-replacement — keep both survivors in paper; re-tournament at sector-mom12 holdout end 2027-03-31 /
+    vi 2nd refresh 2027-02-15
+  - 'Promote sector-mom12 into wave_1 roster now (strongest candidate: verified holdout + basket-Oracle + tradeable
+    expression)'
+  - Promote vi-quality-value into wave_1 roster now (needs a score_wave1 evaluator — code change, not just registry)
+  - Other / discuss first
+  suggested: Accept no-replacement — keep both survivors in paper; re-tournament at sector-mom12 holdout end 2027-03-31
+    / vi 2nd refresh 2027-02-15
+  answer: Accept no-replacement — keep both survivors in paper; re-tournament at sector-mom12 holdout end 2027-03-31
+    / vi 2nd refresh 2027-02-15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:21
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,24 @@
+title: News-event feeds review pipeline — candidates -> review -> catalog -> CARs
+subtitle: Card lab-news-event-feeds-review (OPS-2607) — follow-on to OPS-2596 news_event_study/news_event_feeds
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: >-
+    Built the review->promote path for the news-event lane so a
+    candidate flows RSS -> review -> catalog -> CAR row with no manual
+    file editing. Architecture: everything lives in the SERVED
+    checkout on idc03 (~/CascadeProjects/chaba-tony-dell) because
+    board-api's REPO is that tree and data/news_candidates.jsonl is
+    gitignored — the feeds job writes candidates into the same tree
+    GET /news-candidates reads, and POST /news-event promotes through
+    the shared news_event_store.py (identical rows from CLI and API).
+
+    Gotchas encoded:
+    - Google News RSS TH: bare ticker queries (OR, TOP, BH) return
+      entertainment noise; '<TICKER> หุ้น' is clean for all SET50 names.
+    - Bare US ETF tickers are noise in news copy — query the sector/
+      asset name instead (US_STOCK_QUERIES map).
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)

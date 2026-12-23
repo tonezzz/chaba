@@ -1,0 +1,146 @@
+id: backup-freshness-heartbeat
+title: Backup freshness heartbeat — alert when any repo's newest snapshot >26h
+column: done
+updated: 2026-12-20 04:23
+brief: 'Tony 2026-12-12. Weakest link in the new backup design (SYS-2208): silent backup failure — dead timer, unwritable
+  repo, expired gdrive OAuth all fail silently until restore time. Need per-repo freshness monitoring + alert. Push
+  model preferred: producers report, one watcher alerts.'
+priority: high
+tags:
+- infra
+- backup
+spec: 'PUSH MODEL (recommended): each backup producer reports success+snapshot-age after each run; one watcher on
+  idc03 alerts on staleness. Producers: (a) fleet-restic-backup.sh — already POSTs board-api on failure; add ExecStartPost
+  or in-script success POST {repo: restic-<host>-<tier>, last_ok, snapshot_age_h}; (b) mddb-backup.sh + mddb-backup-offload.sh
+  same; (c) secrets-backup, obsidian-vault-backup, yomi-backup units — ExecStartPost curl to board-api /inbox or
+  a dedicated /heartbeat endpoint (small board-api addition if needed: POST /backup-heartbeat {repo, ts, age_h}
+  storing latest-per-repo in a state file, GET for watcher). WATCHER: new small job backup-freshness-watch on idc03
+  (ssot.jobs.yml, timer ~30min) — reads heartbeat state, alerts via existing ada-report-fail/board comment+inbox
+  when any declared repo''s age >26h or heartbeat missing entirely (dead producer = also alert, distinguishes ''ran
+  and failed'' vs ''never ran''). DECLARED REPO SET: source of truth = ssot.jobs.yml backup entries or a small ssot.backup-repos.yml
+  listing expected repos per host/tier (sdb-primary, gdrive, mddb-backups, secrets, vault) — watcher fails loudly
+  on undeclared new backup job (same pattern as job-health-sweep). DEVNEST ROLE: dispatch builds the script+unit+board-api
+  endpoint; NOT a runner task itself. ANSIBLE ROLE: playbooks/backup-heartbeat-converge.yml (or extend fleet-restic.yml)
+  ensures ExecStartPost hooks present on all backup units fleet-wide + watcher unit armed on idc03; read-only --check
+  preflight reports which units lack the hook; gated --limit apply. Also fold into converge-check digest: repo staleness
+  = drift signal. ANTI-SPOF NOTE: push model means no single checker host — each host reports its own; idc03 watcher
+  is the only aggregation point (if idc03 down, alerts queue via board-api anyway). DEPENDS ON: SYS-2208 gdrive
+  tier landing first for the gdrive repos to exist; can build heartbeat infra now against sdb/mddb/secrets tiers
+  and add gdrive repos when mirror job ships. DONE WHEN: kill a backup timer on a test host -> alert fires <90min;
+  restore it -> heartbeat resumes; all declared repos show fresh in watcher report.'
+ref: SYS-2213
+comms:
+- at: 2026-12-12 18:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 18:08
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-12 18:08
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-12 18:08
+  from: con01
+  text: claimed
+- at: 2026-12-12 18:08
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-12 18:09
+  from: chaba
+  text: started devin-task-20261212-180859-push-model-recommended-each-ba on con01 (dispatch executor=claude)
+- at: 2026-12-12 18:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gdrive-dr-backup-tier] primer injected 8 lesson(s): [tony-macbook-restic-full-h;
+    [secrets-converge-apply-is-not-a-clean-no-209bfd] TRUE drift (ansible-native aud; ansible-run.sh ledger is per-host
+    — a gated apply from tony-macbook posts the bo; [ansible-ssot-policy-docs] primer injected 8 lesson(s): ansible-run.sh
+    ledger is; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: ansible-repo-sy; [runner-auto-con01]
+    ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:5'
+- at: 2026-12-12 18:16
+  from: devin
+  text: 'build complete in dispatch worktree: board-api POST/GET /backup-heartbeat (off-repo state+own flock), ssot.backup-repos.yml
+    (19 declared repos), producer drop-in renderer + backup-heartbeat-report.sh, watcher job backup-freshness-watch
+    on idc03 (30min), backup-heartbeat-converge.yml playbook, converge-check entries, unit tests 6/6 green. Not
+    deployed — needs board-api restart + playbook apply post-merge.'
+- at: 2026-12-12 18:17
+  from: devin
+  text: 'DONE (build-only dispatch): full push-model heartbeat infra landed in worktree dispatch-wt-20261212-180859
+    — board-api /backup-heartbeat endpoint, ssot.backup-repos.yml (19 repos), producer drop-in renderer + report
+    helper, backup-freshness-watch job on idc03 (30min, rendered units committed), backup-heartbeat-converge.yml
+    playbook, converge-check digest entries, 6/6 unit tests green, render-jobs --check OK. Outcome doc: dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md.
+    Live en'
+- at: 2026-12-12 18:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-180859-push-model-recommended-each-ba no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-12 18:23
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261212-180859-push-model-recommended-each-ba failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-qf64u6cf'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-12 18:23
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261212-180859-push-model-recommended-each-ba failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-qf64u6cf'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-12 18:26
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261212-180859-push-model-recommended-each-ba/transcript.json
+    | devin-t'
+- at: 2026-12-12 18:26
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 18:26
+  from: chaba
+  text: 'session-end checkpoint aaea5922: 20 leftover file(s) committed'
+- at: 2026-12-12 18:26
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 18:26
+  from: chaba
+  text: pushed dispatch/20261212-180859-push-model-recommended-each-ba to origin
+- at: 2026-12-12 18:26
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-12 18:26
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 18:32
+  from: chaba
+  text: 'merge-sweep: merged 1780539a (dispatch/20261212-180859-push-model-recommended-each-ba from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md)
+    — auto-closed'
+- at: 2026-12-12 18:32
+  from: local
+  text: 'pub milestone: card verified: backup-freshness-heartbeat on idc03 — merged 1780539a (dispatch/20261212-180859-push-model-recommended-each-ba
+    from con01) -> origin/master — verified — auto- — merged 1780539a (dispatch/20261212-180859-push-model-recommended-each-ba
+    from con01) -> origin/master — verified — auto-closed [evt-73a7d13cc329ac58]'
+- at: 2026-12-12 18:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-180859-push-model-recommended-each-ba,
+    branch dispatch/20261212-180859-push-model-recommended-each-ba on con01'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 18:21
+    merge_err: 2026-12-12 18:24
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261212-180859-push-model-recommended-each-ba/transcript.json
+    | devin-task-20261212-180859-push-model-recommended-each-ba.service: Consumed 42.754s CPU time, 380.4M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-12 18:08
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 18:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md

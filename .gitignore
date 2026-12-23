@@ -1,4 +1,10 @@
 data/
+!/data/
+/data/*
+!/data/etoro/
+/data/etoro/*
+!/data/etoro/instruments.csv
+!/data/etoro/catalog-summary.json
 !stacks/web/public/apps/focus/data/
 outputs/
 *.ply
@@ -78,6 +84,7 @@ stacks/web/public/apps/board2/index.html
 stacks/web/public/apps/board2/cards.json
 stacks/web/public/apps/board2/archive.html
 stacks/web/public/apps/board2/archive.json
+stacks/web/public/apps/board2/ver.txt
 # generated mirror of docs/ssot/kanban/attachments/ (render-board2.py)
 stacks/web/public/apps/board2/attachments/
 docs/ssot/kanban/.render-state
@@ -91,17 +98,24 @@ stacks/web/public/apps/route-health.json
 # rendered per-deploy (namespace id + hostname baked in)
 edge/claw-channel/wrangler.deploy.toml
 ada-pi-wt/
+ada-voice-wt/
 .bench-tools/
 media/
 
 # dispatch worktree scratch (scratch clones, throwaway envs)
 .scratch/
 
+# ada-voice dispatch scratch dir — a nested-repo checkout that a
+# checkpoint commit once recorded as a gitlink, which breaks
+# sparse-checkout cone mode in shadow-eval worktrees (2026-12-18)
+.dispatch-ada-voice/
+
 # python virtualenvs — never commit, at any depth and whether the entry
 # is a dir, file, or symlink (bare names on purpose; the 2026-10-10
 # .venv-symlink-into-master incident class)
 .venv
 venv
+.venv-*/
 
 # devnest shadow-eval: per-host run worktrees + staged probe cache
 evals/shadow/runs/
@@ -120,3 +134,15 @@ evals/opencode-lane/runs/
 
 # ansible-lint / ansible-galaxy collection cache
 ansible/.ansible/
+
+# recall benchmark scratch renders (untracked runtime artifacts)
+.recall-run/
+
+# NCM model artifacts (weights/tokenizers, run outputs, committed venv)
+ncm-code-blocks/ncm-trained/runs/
+ncm-code-blocks/ncm-trained/.venv/
+ncm-code-blocks/official-ncm/*.pt
+
+# Terraform provider cache
+gemini-colab-iac/terraform/.terraform/
+experiments/fdi-sector-impact/data

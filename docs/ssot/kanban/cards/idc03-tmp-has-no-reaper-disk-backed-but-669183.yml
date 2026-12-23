@@ -1,0 +1,124 @@
+id: idc03-tmp-has-no-reaper-disk-backed-but-669183
+title: idc03 /tmp has no reaper — disk-backed but hit 100% (merge-sweep leak + takeout-x/opencode stale)
+column: done
+updated: 2026-12-19 09:20
+priority: medium
+spec: '2026-12-18 incident: idc03 /tmp (on root disk, NOT tmpfs) hit disk 100% — 85 merge-sweep-* dirs ~35G (fixed
+  in card merge-sweep-leaks-tmp-workdirs-85-stale-2a503f via in-job trap + aging sweep) plus stale /tmp/takeout-x-hdk5epin
+  2.1G and /tmp/opencode 1.2G. tmp-reaper (scripts/ops/tmp-reaper.py) runs tony_dell only — its ssot.jobs.yml note
+  assumed disk-backed /tmp hosts dont need it; this incident disproved that. Options: (a) add an idc03 tmp-reaper
+  job to ssot.jobs.yml (pattern tier already covers takeout-x-*, dispatch-*, devin-task-*; consider adding opencode
+  to JOB_PATTERNS); (b) a tmpfiles.d aging drop-in for /tmp on idc03. Recommend (a) — live-proc gating + pressure
+  escalation already proven on tony-dell tmpfs. Evidence + fix trail: docs/ssot/jobs/infrastructure/2026-12-18-merge-sweep-tmp-workdir-leak.yml'
+ref: OPS-0063
+comms:
+- at: 2026-12-18 09:34
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: con01
+  text: claimed
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:06
+  from: chaba
+  text: started devin-task-20261219-090636-2026-12-18-incident-idc03-tmp- on con01 (dispatch executor=devin)
+- at: 2026-12-19 09:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [disk-auto-idc03-root] primer injected 8 lesson(s): Board request answers
+    do NOT; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; A dispatch "fix merge"
+    can be outcome-doc-only — always check `git show --stat` ; idc02''s kanban-dispatch.service was a linked unit
+    running a stale scripts/-only ; [disk-remediate-sweep-var-tmp-podman-pull-be06c1] primer injected 8 lesson(s):
+    P; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 '
+- at: 2026-12-19 09:07
+  from: devin
+  text: 'dispatch picked up — implementing option (a): adding tmp-reaper job for idc03 in ssot.jobs.yml + opencode
+    pattern in tmp-reaper.py, regenerating systemd units'
+- at: 2026-12-19 09:08
+  from: devin
+  text: 'done (repo-side): option (a) implemented — fleet-shared tmp-reaper job declared for idc03 in ssot.jobs.yml
+    (commit 1a77ee073b8 on dispatch branch), tmp-reaper added to FLEET_SHARED_IDS, JOB_PATTERNS gained opencode*
+    + merge-sweep-*, systemd/generated/idc03/tmp-reaper.{service,timer} rendered, trail doc docs/ssot/jobs/infrastructure/2026-12-19-idc03-tmp-reaper.yml.
+    render-jobs --check OK (533 jobs); tmp-reaper + jobs-render-drift tests pass. NOT installed — units need jobs-units-converge
+    on idc03'
+- at: 2026-12-19 09:18
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-090636-2026-12-18-incident-idc03-tmp-/transcript.json
+    | devin-t'
+- at: 2026-12-19 09:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 09:18
+  from: chaba
+  text: 'session-end checkpoint 566fb7f5: 1 leftover file(s) committed'
+- at: 2026-12-19 09:18
+  from: chaba
+  text: pushed dispatch/20261219-090636-2026-12-18-incident-idc03-tmp- to origin
+- at: 2026-12-19 09:18
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-19 09:18
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'merge-sweep: merged 207aeb6f (dispatch/20261219-090636-2026-12-18-incident-idc03-tmp- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-090636-2026-12-18-incident-idc03-tmp-.md)
+    — auto-closed'
+- at: 2026-12-19 09:20
+  from: local
+  text: 'pub milestone: card verified: idc03-tmp-has-no-reaper-disk-backed-but-669183 on idc03 — merged 207aeb6f
+    (dispatch/20261219-090636-2026-12-18-incident-idc03-tmp- from con01) -> origin/master — verified — auto- — merged
+    207aeb6f (dispatch/20261219-090636-2026-12-18-incident-idc03-tmp- from con01) -> origin/master — verified —
+    auto-closed [evt-97e9c2e6336f7793]'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-090636-2026-12-18-incident-idc03-tmp-,
+    branch dispatch/20261219-090636-2026-12-18-incident-idc03-tmp- on con01'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797645642
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-090636-2026-12-18-incident-idc03-tmp-
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-090636-2026-12-18-incident-idc03-tmp-/transcript.json
+    | devin-task-20261219-090636-2026-12-18-incident-idc03-tmp-.service: Consumed 44.623s CPU time, 203.5M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-19 09:05
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-090636-2026-12-18-incident-idc03-tmp-.md

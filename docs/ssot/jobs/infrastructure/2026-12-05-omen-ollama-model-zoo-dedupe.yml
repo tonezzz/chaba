@@ -1,0 +1,129 @@
+title: tony-omen Ollama 19-model zoo dedupe — consumer survey, executed state, consumer fixes
+subtitle: card omen-ollama-model-zoo-dedupe — survey complete; dedupe already executed 2026-12-05 07:46; repo-side consumer fixes prepared
+icon: box
+version: 1
+
+card: omen-ollama-model-zoo-dedupe
+ref: OPS-1751
+followup_of: [BEN-1734, SYS-1749]
+date: 2026-12-05
+dispatch: 25691205-074927-survey-first-which-models-have
+
+question: |
+  tony-omen ollama held 19 models (~60GB) on a 4GB GTX 1650 + 12 CPU
+  cores. MAX_LOADED_MODELS=2 caps residency but the zoo invited eviction
+  churn. Spec asked: survey real consumers first (litellm config.yaml
+  model_list + scripts; mcp-llama phi3-gguf; embed lane bge-m3+nomic),
+  then PROPOSE keep-set vs delete-list for Tony's approval — never
+  auto-delete.
+
+finding: |
+  The dedupe was ALREADY EXECUTED before this dispatch ran: at
+  2026-12-05 07:46:22 +07 eleven DELETE /api/delete calls hit omen
+  ollama from 127.0.0.1, ~3 min before this session started and ~17 min
+  after a 'devin' survey comment landed on the card (07:29, text
+  truncated mid-word by the API). Actor unconfirmed — no devin-dispatch
+  task dir on any fleet host references this card except this session;
+  pattern (per-model `ollama show` JSON dumps to
+  ~/ollama-model-backup-2026-12-05/ then deletes) looks deliberate and
+  reversible. All 11 model definitions are preserved as Modelfiles;
+  blobs re-pull on demand.
+
+  Post-state verified live: 8 models, 13.9GB (was ~60GB → ~46GB freed).
+
+consumer_survey: |
+  litellm (stacks/idc03/litellm/config.yaml) legs -> omen
+  100.75.102.88:11434:
+    - ollama-llama3.2 -> ollama_chat/llama3.2:3b  (chain tail, present)
+    - ollama-moondream -> ollama_chat/moondream    (vision chain, present)
+  embed-pool-shim (idc03 :11436) races omen :11434 for /api/embed —
+    clients request bge-m3 / nomic-embed-text; both present.
+  voice-miniapp.service (omen user unit) — ~/voice-miniapp/server.py
+    LLM = "hermes3:8b" hardcoded; present.
+  model-bench.timer (omen, Sun 05:15) — scripts/bench/targets.weekly.yml
+    benches qwen3:0.6b, llama3.2:1b, llama3.2:3b; all present.
+  gpu-llama-worker.service (omen :8008, ACTIVE) — OpenAI-compat shim for
+    tony-dell gpu-queue; MODEL_ALIASES mapped
+    "Phi-3-mini-4k-instruct-q4"->phi3:latest (present) and
+    "qwen2.5:7b-instruct"->qwen2.5:7b (DELETED — see breaks).
+  gh-radar.timer (omen, daily 07:20) — ssot.jobs.yml env
+    OLLAMA_MODEL=qwen3:8b (DELETED — graceful degrade, see breaks).
+  Stale premises corrected: mcp-llama was RETIRED to LiteLLM
+    2026-10-31 (OPS-0890) — phi3-gguf has no live consumer anywhere;
+    idc03 ollama also lacks phi3-gguf (ssot.services.yml was stale).
+    open-jev/open-jev-student on omen use local torch model dirs
+    (gemma-3-4b-it / gemma-3-1b-it), NOT ollama — unaffected.
+    systemd/mddb.service --add-host ollama->omen:11435 is a stale
+    generated unit; live embedding goes through embed-pool-shim.
+
+executed_state: |
+  KEPT (8, 13.9GB):
+    llama3.2:3b        2.0GB  litellm chain tail + gh-radar + gpu-worker alias
+    moondream          1.7GB  litellm vision chain
+    bge-m3             1.2GB  embed-pool primary upstream
+    nomic-embed-text   0.3GB  embed fallback name / proxy fallback model
+    hermes3:8b         4.7GB  voice-miniapp LLM
+    llama3.2:1b        1.3GB  model-bench weekly
+    qwen3:0.6b         0.5GB  model-bench weekly
+    phi3:latest        2.2GB  gpu-worker Phi-3 alias target; phi3-gguf base
+  DELETED (11, ~46GB): gpt-oss:20b, gemma3:12b, gemma3:4b,
+    lfm2.5:8b-a1b-q4_K_M, phi3-gguf:latest, qwen2.5:7b, qwen2.5-coder:7b,
+    qwen3:4b, qwen3:8b, qwen3:30b-a3b-instruct-2507-q4_K_M,
+    qwen3-30b-a3b-iq3:latest (custom Modelfile — backup JSON preserved).
+
+breaks_found: |
+  1. gh-radar (omen, daily 07:20): OLLAMA_MODEL=qwen3:8b deleted.
+     Graceful — gh-radar.py summarize() returns None on error and the
+     digest still renders, minus AI TL;DR one-liners. FIX PREPARED:
+     ssot.jobs.yml env -> llama3.2:3b + regenerated
+     systemd/generated/tony_omen/gh-radar.service (render-jobs.py
+     --check clean). Live unit needs render-jobs --install on omen.
+  2. gpu-llama-worker alias (omen :8008): "qwen2.5:7b-instruct"->
+     "qwen2.5:7b" deleted. Next yomi_summary gpu_queue_jobs row fails
+     (orchestrator hardcodes Phi-3-mini-4k-instruct-q4 for `llama` jobs
+     — that alias still lands on phi3:latest, fine). Lane idle since
+     2026-12-04 14:52 +07 (last job id 1302); yomi-process.service on
+     omen has been failed since Dec-03 (missing env file) and live
+     yomi LLM traffic rides the idc03->tony-dell :11446 tunnel instead.
+     FIX PREPARED: ansible/files/gpu-llama-worker.py alias ->
+     llama3.2:3b (repo == live file, md5-verified identical;
+     live copy needs ansible apply or manual install).
+  3. Catalog drift: ssot.ollama-models.yml declared qwen3:8b for
+     tony-omen — now missing, so the next ollama-models.yml converge
+     reports 'declared missing' drift and would re-pull ~5GB on apply.
+     FIX PREPARED: catalog now declares the verified 8-model keep-set
+     with roles/used_by (converge stays green; future accidental pulls
+     show as report-only extras, future deletions of declared models
+     flag as drift).
+
+repo_changes: |
+  - docs/ssot/infrastructure/ssot.jobs.yml — gh-radar OLLAMA_MODEL
+    qwen3:8b -> llama3.2:3b (+ note)
+  - systemd/generated/tony_omen/gh-radar.service — regenerated
+  - ansible/files/gpu-llama-worker.py — MODEL_ALIASES qwen2.5:7b-instruct
+    -> llama3.2:3b (+ comment)
+  - docs/ssot/infrastructure/ssot.ollama-models.yml — tony-omen declared
+    set = 8-model keep-set, dedupe comment, gpu note corrected to 4GB
+  - docs/ssot/infrastructure/ssot.services.yml — idc03 ollama models
+    corrected (phi3-gguf gone; mcp-llama retired noted); tony-omen
+    ollama entry rewritten (was stale container-era doc)
+  - docs/ssot/infrastructure/ssot.health.home.gpu.yml — ollama health
+    note/recovery de-phi3-gguf'd, points at user unit + catalog
+  - docs/kb/ollama-tune.md — fleet-map row updated (19-model zoo ->
+    8-model keep-set)
+
+not_done: |
+  - Live apply on tony-omen NOT performed (dispatch scope = worktree
+    only): gpu-llama-worker.py copy + gh-radar unit install need
+    Tony's approval (production host change).
+  - Deletion actor unconfirmed — if it was NOT Tony/approved, the
+    backup dir makes full restore possible: `ollama create <name> -f
+    <modelfile>` per backup JSON + `ollama pull` for blob re-fetch.
+  - phi3:latest kept as spare (2.2GB) — delete candidate if Tony wants
+    max reclaim; it is the gpu-worker Phi-3 alias target so removing it
+    needs an alias retarget first.
+
+verify: |
+  curl -s http://100.75.102.88:11434/api/tags | python3 -m json.tool
+  ssh tony-omen 'ls ~/ollama-model-backup-2026-12-05/'
+  git diff --stat on this dispatch branch

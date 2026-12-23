@@ -1,0 +1,78 @@
+id: gpu-pilot-xgb-cuda-vs-hgb
+title: 'GPU pilot: xgboost-cuda vs sklearn-HGB on walk-forward kernel'
+column: backlog
+updated: 2026-12-19 20:01
+spec: 'Pilot GPU libraries on tony-omen (GTX1650 4GB, CC7.5, driver 595; torch+cu130 already working in ~/.venvs/{ada-whisper,diarize,thai-tts})
+  for the gold jump-hazard project (OPS-2437 lineage).
+
+
+  Phase 1 (this card): microbenchmark the proven bottleneck kernel — GBDT fit inside monthly walk-forward (sklearn
+  HGB ~3-12s/fit x ~430 refits/cell; caused Phase-B v1 ~4d ETA). Compare sklearn-HGB vs XGBoost device=cuda on a
+  REAL 1260x~30 train matrix extracted from the usd-leg AB feature set. Single-fit timing incl. H2D/D2H transfer
+  — if GPU loses at this data size it loses everywhere (no batching advantage in sequential walk-forward).
+
+
+  Phase 2 (separate card if phase-1 informative): DL retry at MID tiers — lane C failed on ~287 tail events; thr{0.5,1.0,1.5%}
+  labels have thousands of positives -> small TCN/MLP on return/vol sequences is a genuinely different regime. torch+cu130
+  already installed.
+
+
+  Guards (card omen-gpu-display-wedge): nice/ionice + VRAM preflight on any GPU job; GTX1650 4GB fits small models
+  only.
+
+
+  Decision value: if xgb-cuda wins per-fit -> sweep paradigm changes (10-100x more cells affordable); if it loses
+  -> GPU role narrows to DL-retry only, recorded as honest negative.'
+note: 'Tony 2026-12-15: pilot GPU libs for our project; first function = GBDT fit kernel (measured bottleneck).'
+ref: OPS-2518
+comms:
+- at: 2026-12-15 08:50
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 08:51
+  from: devin
+  text: 'PHASE-1 RESULT (2026-12-15, tony-omen GTX1650): GPU does NOT pay for the walk-forward kernel.
+
+
+    Real matrix: 1260x30 AB features, 24% NaN (usd-leg, 2015-06 refit month), fit+predict timed, median of 5:
+
+    - sklearn-HGB (production params): 0.778s
+
+    - xgboost hist CPU (n_jobs=6):   0.375s  <- 2.1x faster than sklearn-HGB
+
+    - xgboost hist CUDA (device=cuda): 0.324s <- only 14% over xgb-CPU
+
+
+    Verdict: CUDA transfer overhead eats the GPU gain at 1260x30 — sequential walk-forward has no batching advantage,
+    ex'
+- at: 2026-12-15 09:38
+  from: devin
+  text: 'CORRECTION (2026-12-15, via BEN-2520 fleet bench): the phase-1 finding ''xgboost-hist CPU 2.1x faster than
+    sklearn-HGB'' was measured on an idle omen and does NOT replicate under fleet-realistic load. Fleet bench on
+    pinned fixtures: dell (load~30) xgb-cpu 53.6s vs sklearn-HGB 0.91s; omen xgb-cpu bimodal median 3.83s/min 0.33s;
+    macbook ~tie 0.33s. xgb-cuda on omen 0.46s ~ sklearn-HGB 0.54s — GPU still no-pay for tabular GBDT at 1260x30.
+    Verdict unchanged (GPU not for GBDT; role = DL retry only) but'
+- at: 2026-12-15 13:26
+  from: devin
+  text: 'CORRECTION-OF-CORRECTION (2026-12-15 13:40): my earlier ''retraction'' was itself contaminated. The 53.6s
+    xgb-cpu figure on dell was measured DURING a phaseB2 OpenMP thread storm (6 workers x unbounded threads on 8
+    cores -> load ~30, mostly self-inflicted). Clean re-run at load ~3-5 (bench_reps=7): xgboost-cpu 0.134s vs sklearn-HGB
+    0.254s — xgb-cpu IS ~1.9x faster on an idle host, confirming the original phase-1 finding. REVISED VERDICT:
+    xgb-cpu is the faster gbdt impl on quiet hosts but has catas'
+- at: 2026-12-16 13:33
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-16 13:35
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+action:
+  sweep:
+    stalled_claim: 2026-12-16 13:33
+spec_verified: '2026-12-19'

@@ -43,6 +43,7 @@ _HERE = Path(__file__).resolve().parent
 
 sys.path.insert(0, str(_HERE))
 import card_io
+import card_schema as cschema
 
 
 def _load_merge_cards():
@@ -83,6 +84,16 @@ def merge_files(ours_p: Path, theirs_p: Path) -> int:
         return 1
     if notes:
         print("merge-card-yaml: " + "; ".join(notes[:6]), file=sys.stderr)
+    # schema warnings on the merged card (card-schema-program-registry-
+    # validation): a dispatch worktree merge must not introduce an
+    # unregistered program / bad column silently — warn on stderr,
+    # never fail the merge during burn-in.
+    try:
+        for w in cschema.card_warnings(merged):
+            print(f"merge-card-yaml: schema warning — {w}",
+                  file=sys.stderr)
+    except Exception:
+        pass
     return 0
 
 

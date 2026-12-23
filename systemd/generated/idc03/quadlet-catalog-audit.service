@@ -1,0 +1,9 @@
+[Unit]
+Description=Quadlet catalog audit - fleet .container files vs stacks/ canonicals (job:quadlet-catalog-audit, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/quadlet-catalog-audit.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job quadlet-catalog-audit --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell

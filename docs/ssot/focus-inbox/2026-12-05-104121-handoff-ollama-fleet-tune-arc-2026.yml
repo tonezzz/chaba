@@ -1,0 +1,63 @@
+title: "handoff: ollama fleet tune arc closeout — KV-quant A/B + bench/memory improvements (2026-12-05)"
+subtitle: Focus inbox item
+icon: inbox
+focus:
+  label: "handoff: ollama fleet tune arc closeout (2026-12-05)"
+  text: "SESSION HANDOFF PACKET — Ollama fleet tuning arc (BEN-1734 -> SYS-1749 -> improvement batch).
+
+    OBJECTIVE: tune the Ollama fleet (env, version, memory) with before/after benchmarks; close out SYS-1749 memory dig; card+dispatch all identified improvements.
+
+    AS_OF: 2026-12-05 ~10:45 ICT.
+
+    CURRENT_STATE (done, all verified):
+
+    - BEN-1734 fleet tune merged earlier (env on idc02/idc03/dell/omen; idc02 drift fixed; runbook docs/kb/ollama-tune.md)
+
+    - idc03 ollama upgraded 0.35.1 -> 0.40.21 (SYS-1749); KV-quant A/B verdict KEEP: OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_CACHE_TYPE=q8_0 live on idc03 — decode within contention noise, KV cache halved per slot; report docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md (PR #315, da42213); raw JSONs on idc03 served checkout reports/model-bench/kvquant-*.json
+
+    - OPS-1751 omen dedupe done (19 -> 8 models, ~81GB freed, modelfiles backed up tony-omen:~/ollama-model-backup-2026-12-05/)
+
+    - MEM-1763 MemorySwapMax bounds live on idc03 (PR #313) — litellm swap.max=3G, current 3.6G draining lazily (cgroup v2: new swap charges blocked, overage pages back lazily)
+
+    - PR #312 kk-mac upgrade script merged (OPS-1750 stays queued — needs kk-mac online + KK sudo; OPEN REQUEST on card awaiting Tony)
+
+    - Improvement batch dispatched + landed same-session: BEN-1780 bench-hardening (PR #316 — server-side cgroup mem sampling + --max-load gate + apply-verify), BEN-1784 parents[2] fix, OPS-1782 earlyoom on idc03 (earlyoom-deploy.yml, verified active), MEM-1783 litellm dig -> verdict dormant allocator accumulation -> follow-up MEM-1785 (weekly restart cadence, backlog/low)
+
+    IN FLIGHT:
+
+    - OPS-1781 ollama-kvquant-fleet-rollout RUNNING on tony-dell — KV-quant to idc02/tony-dell/omen, bench-gated per host, revert path being verified first. Watch for its card comms.
+
+    OPEN ASKS / NEXT ACTIONS (all routed):
+
+    1. Tony/KK: OPS-1750 — kk-mac offline ~10h+; needs KK at machine with sudo for LaunchDaemon upgrade >=0.40.17 (MLX auto-parallel). Card has open request with options.
+
+    2. Watch: idc03 memory.swap.current — litellm over its 3G swap.max; if cgroup-OOM under legit load, bump MemorySwapMax 3072M->4G in ansible/playbooks/idc03-memory-guard.yml.
+
+    3. Watch: unexplained ollama.service restart 09:24 during :00 timer herd (embed 504s preceded — likely health-check remediation under slot saturation). If benches/embeds keep dying at :00/:30, find the actor.
+
+    4. MEM-1785 (backlog/low): weekly litellm restart timer to reset dormant heap/swap ratchet — pick off-peak slot, verify no Ada/voice impact.
+
+    WHERE_FILED: OPS-1781 (running), OPS-1750 (open request), MEM-1785 (backlog), MEM-1763/SYS-1749/OPS-1751/BEN-1734 (done), this inbox entry; findings in card comms + docs/reports/.
+
+    NOTES: idc03 remains structurally memory-bound (16G, swap ~91%); MEM-1783 confirmed litellm accumulation is dormant-not-leak — caps contain RSS, only restart cycles shrink swap. Canonical state: served checkout on idc03 (chaba-tony-dell); report + bench JSONs durable there."
+  priority: medium
+  status: draft
+  tags:
+  - handoff
+  - ollama
+  - memory
+  - idc03
+  - bench
+  missing_info: []
+  safe_to_parallel:
+    value: false
+    reason: ""
+  subtasks: []
+ownership:
+  owner: tony
+  session: ""
+  locked: false
+  lock_reason: ""
+source:
+  session: devin-chaba-20261205
+  date: "2026-12-05"

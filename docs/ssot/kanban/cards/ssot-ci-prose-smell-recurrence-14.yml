@@ -1,0 +1,36 @@
+id: ssot-ci-prose-smell-recurrence-14
+title: "SSOT CI validate red: prose-smell recurrence across 14 job/assessment records"
+column: backlog
+updated: 2026-12-21 12:45
+priority: high
+spec_verified: 2026-12-21
+tags:
+  - ssot
+  - ci
+  - process
+spec: |-
+  Verified 2026-12-21 while settling chaba PR #395: after unrelated missing-title/ref metadata was repaired, `.github/workflows/ssot.yml` advanced to `python3 scripts/ssot-prose-smell.py` and failed with 14 flagged >40-line prose values. The identical 14-value failure was reproduced in a clean `origin/master` worktree, so master is red independent of the phone-remote-access PR.
+
+  FLAGGED FILES / FIELDS:
+  - docs/ssot/apps/ssot.apps.mail-triage.yml :: notes
+  - docs/ssot/jobs/experiments/2026-12-13-usd-thb-stale-recover-wipe.yml :: report.summary
+  - docs/ssot/jobs/experiments/2026-12-20-news-event-screens-harness.yml :: report.summary
+  - docs/ssot/jobs/experiments/2026-12-20-news-event-study-register-closure.yml :: report.summary
+  - docs/ssot/jobs/infrastructure/2026-12-19-disk-alert-ownership-sweep.yml :: verified_state
+  - docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-nonfocus-thaw-probes.yml :: probe_results
+  - docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-nonui-thaw-candidates.yml :: findings
+  - docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v36-exempt-probe-mode.yml :: v36_change_recommended
+  - docs/ssot/jobs/infrastructure/2026-12-21-phone-watchdog-fg-broadcast-experiment.yml :: findings
+  - docs/ssot/jobs/ops/2026-12-19-merge-fix-guard.yml :: change
+  - docs/ssot/jobs/ops/2026-12-19-opencode-lane-con01-enable.yml :: change
+  - docs/ssot/jobs/ops/2026-12-19-superseded-branch-audit-idc02-timeout.yml :: verified
+  - docs/ssot/jobs/ops/2026-12-20-opencode-lane-pool.yml :: live_verification
+  - docs/ssot/jobs/trading/2026-12-19-tg-report-trendline-integration.yml :: report.summary
+
+  REQUIRED OUTCOME: make `python3 scripts/ssot-prose-smell.py` exit 0 on master without deleting evidence. Follow the existing SSOT/Education split rule: move research depth into the appropriate lesson, docs/kb entry, report, or job artifact; keep only verdict rows plus pointers in SSOT.
+
+  Do not weaken the gate merely to make CI pass. If Tony wants a legacy-baseline mechanism instead of condensation, that is a separate explicit policy decision.
+comms:
+  - at: 2026-12-21 12:45
+    from: devin
+    text: captured from PR #395 CI triage; board-api unreachable from the cloud session, so the recurrence card arrives through the PR lane

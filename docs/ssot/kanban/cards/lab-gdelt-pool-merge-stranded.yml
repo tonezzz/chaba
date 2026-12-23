@@ -1,0 +1,47 @@
+id: lab-gdelt-pool-merge-stranded
+title: GDELT news-candidate merge stranded in deleted dispatch worktree — canonical pool missing +9,246
+column: backlog
+updated: 2026-12-22 13:55
+brief: 'lab-gdelt-news-backfill (2026-12-18) merged +9,246 GDELT candidates into experiments/fdi-sector-impact/data/news_candidates.jsonl
+  inside a dispatch worktree on tony-dell. That worktree was cleaned up; data/ is gitignored so the merge never
+  reached the canonical store. Verified 2026-12-20: idc03 served checkout pool and GET /news-candidates?state=all
+  show ~10.1k candidates (not ~16.7k); event_news_study.py re-run scores n=26 events vs the n=46 verdict run — the
+  verdict-dead finding stands on the lost n=46 evidence but cannot be reproduced.'
+priority: medium
+tags:
+- lab
+- news
+- data-loss
+spec: 'Restore the GDELT-backfilled candidate pool to the canonical store (idc03 served checkout experiments/fdi-sector-impact/data/news_candidates.jsonl)
+  so the n=46 event-news window-study verdict is reproducible.
+
+
+  Context: research/gdelt_event_backfill.py has --merge to fold gdelt_candidates.jsonl into the pool; the 2026-12-18
+  run produced data/gdelt_plan.jsonl (251 fetch units), data/gdelt_raw/ (72 JSON shard files collected fleet-wide),
+  data/gdelt_harvested.jsonl, and the merged pool — all gitignored, all inside the deleted dispatch-wt-25691218-141243
+  worktree on tony-dell. Check whether gdelt_raw/gdelt_harvested shards survive on any of the 6 fetch hosts before
+  re-fetching (GDELT throttle was ~1req/few-min/IP — re-fetch is expensive).
+
+
+  DONE WHEN: canonical news_candidates.jsonl on idc03 contains the GDELT candidates (pool ~16.7k url-deduped) OR
+  a documented decision that RSS-pool-only coverage is acceptable and the n=46 verdict is accepted as historical
+  evidence; event_news_study.py re-run reproduces n_scored~46.'
+ref: OPS-2807
+comms:
+- at: 2026-12-20 03:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 03:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card lab-gdelt-pool-merge-stranded (backlog, OPS-2807) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card lab-gdelt-pool-merge-stranded (backlog, OPS-2807) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'

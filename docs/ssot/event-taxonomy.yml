@@ -1,0 +1,533 @@
+# Event taxonomy — master registry of every event class the lab studies
+# (card ops-event-research-framework, OPS-2705; Tony-approved design
+# chat 2026-12-19).
+#
+# One row per event class. This file is the COVERAGE SOURCE for
+# scripts/event-coverage.py -> docs/ssot/generated/event-coverage.yml
+# and the spec source for per-class study cards (each class is an
+# independent card — classes run in PARALLEL, never serialized).
+#
+# Fields:
+#   class        slug — matches experiments/event-store/events/<class>.jsonl
+#   label        human name
+#   market       th|us|global|multi (asset-agnostic: classes are not
+#                bound to SET — same machinery runs XAUUSD, USDTHB,
+#                sector baskets; see docs/kb/event-research-framework.md)
+#   status       untested | harvested | cataloged | studied | verdict
+#                  untested   no events collected yet
+#                  harvested  raw events flowing into the store/pool
+#                            but not yet curated into the class shard
+#                  cataloged  curated event rows exist in the store
+#                  studied    a study/report ran; verdict not final
+#                  verdict    study closed with a verdict value
+#   verdict      NULL | MONITOR | KILL | PROMOTE | n/a
+#                  NULL     adequately powered, no reliable effect
+#                  MONITOR  weak/underpowered or thin-margin signal —
+#                           keep harvesting, revisit at larger n
+#                  KILL     powered evidence AGAINST the hypothesis
+#                           (reliable reversal / anti-predictive)
+#                  PROMOTE  survives placebo + era-split + cost bar —
+#                           candidate for strategy promotion
+#                  n/a      no verdict attempted yet
+#   n_events     best-known event count (store shard count wins when
+#                the store is populated — coverage script reports both)
+#   sources      where events come from (feeds/files/APIs)
+#   cards        kanban cards that produced/own this class
+#   store_class  events/<file>.jsonl shard name (default = class)
+#   last_studied YYYY-MM-DD of the most recent study run, null if none
+#   notes        free text
+#
+# Adding a class = a row here + a harvest config + a pipeline config row
+# (research/event_pipeline.classes.yml). Target: <1 hour for class #21.
+
+title: Event taxonomy — event-class registry
+version: 1
+
+classes:
+
+  # ---------------- scheduled macro (TH) ----------------
+
+  - class: macro_fomc
+    label: "FOMC policy decisions (US)"
+    market: us
+    status: verdict
+    verdict: "NULL"
+    n_events: 95
+    sources: [federalreserve_fomccalendars]
+    cards: [lab-event-calendar-analysis]
+    last_studied: "2026-12-15"
+    notes: >-
+      Timing scheduled (CV 0.14); no pre-event CAR drift vs all-days
+      placebo after cell correction (fomc XLU m60_0 p=0.13 = US drift,
+      not FOMC-specific). Curated dates in
+      experiments/fdi-sector-impact/research/event_classes.yml.
+
+  - class: macro_bot
+    label: "BOT MPC policy-rate decisions (TH)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 38
+    sources: [bot.or.th_mpc_schedules, bot_policy_rate_csv]
+    cards: [lab-event-calendar-analysis, ops-scheduled-events-alpha]
+    last_studied: "2026-12-18"
+    notes: >-
+      Scheduled (CV 0.15, freq changed 8/yr->6/yr 2022). Rate-drift
+      study NULL/underpowered (14 changes/37 meetings); preposition
+      backtest NULL. Watch window machinery live in event_classes.yml.
+
+  - class: macro_cpi_gdp
+    label: "CPI / GDP / inflation prints (TH+US)"
+    market: multi
+    status: untested
+    verdict: n/a
+    n_events: 0
+    sources: []
+    cards: []
+    last_studied: null
+    notes: >-
+      No curated calendar yet. MOC trade release (macro_moc_trade) is
+      the TH precedent — release-lag ~24-28d verified 2026-12-16.
+
+  - class: macro_moc_trade
+    label: "MOC monthly trade statistics releases (TH)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 58
+    sources: [tradereport.moc.go.th, macro_release_events.py]
+    cards: [lab-macro-release-events]
+    store_class: macro_moc_trade
+    last_studied: "2026-12-16"
+    notes: >-
+      Surprise-split CAR study NULL — export surprises do not predict
+      Thai sector or USDTHB moves; release lag much later than assumed
+      (~24-28d after data month). Report:
+      docs/reports/moc-trade-release-events-2026-12-16.md.
+
+  # ---------------- equity corporate actions / filings (SET) ----------------
+
+  - class: earnings_surprise
+    label: "Earnings announcements / PEAD (SET)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 1003
+    sources: [yahoo_earnings_dates, set_filings, pead_build_events.py]
+    cards: [lab-set-pead-study]
+    last_studied: "2026-12-18"
+    notes: >-
+      Surprise->CAR real at announcement (+2.51% T3-T1 d0, t=7.5) but
+      post-entry windows reverse; net-of-cost NULL. F45 events built,
+      746 with estimate coverage. Report: docs/reports/2026-12-18-set-pead-study.md.
+
+  - class: dividend_declaration
+    label: "Cash/stock dividend declarations + ex-dates (SET)"
+    market: th
+    status: verdict
+    verdict: MONITOR
+    n_events: 7342
+    sources: [set_api_xd, yahoo_dividends, corporate-actions-v1.jsonl,
+              set_newswire_ann]
+    cards: [ops-scheduled-events-alpha, lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      REAL anomaly but thin margin: cum-div ~10td pre-ex -> sell before
+      ex = +0.86% gross vs ~0.70% RT cost. Second-order value only —
+      post-fade re-entry timing + over-dropped continuation signal.
+      5,476 scored events / 238 tickers. 2026-12-19 addendum: a SECOND
+      anchor now exists — 1,537 announcement-date rows (board
+      resolutions/convening notices, ann_date set, 30d filing-chain
+      clustering). Announcement-anchor CAR: m1p1 +0.28% / m1p5 +0.43%
+      both survive both placebos but stay under the 0.5% cost bar ->
+      MONITOR confirmed via independent anchor. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: rights_issue
+    label: "Rights issues / warrants / subsidiary rights (SET)"
+    market: th
+    status: verdict
+    verdict: MONITOR
+    n_events: 185
+    sources: [set_api, corporate-actions-v1.jsonl, set_newswire_ann]
+    cards: [lab-corporate-political-events, lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      Two anchors studied 2026-12-19, different lenses. Announcement
+      anchor (79 rows, CAR vs matched+anchor placebos): mechanical
+      KILL at m1p1 (+1.03%, pA=0.018) but FRAGILE — placebo-B
+      p=0.155, median +0.10%~0, yearly signs flip (2022 +3.4 /
+      2023 -2.9) -> NULL-leaning. Effective-date anchor (pipeline,
+      168 cells): MONITOR but effectively thin — median 1
+      event/ticker, no cell reaches min_n=10; 9 MONITOR-grade
+      underpowered hints direction-consistent with dilution
+      (BWG/MBK/SCN/SOLAR negative) n<=4. xdate rows (106) have
+      ann_date=null — declaration date unknown, PIT gap. Pooled
+      cross-sectional test needs pipeline support — candidate
+      follow-on. Reports: docs/reports/event-study-corporate-political-2026-12-19.md,
+      docs/reports/event-batch-cataloged-2026-12-19.md.
+
+  - class: buyback
+    label: "Share buyback announcements (SET)"
+    market: th
+    status: verdict
+    verdict: PROMOTE
+    n_events: 106
+    sources: [set_newswire_ann]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      STRONGEST finding of the batch: announcement-anchor CAR
+      m1p1 +2.86% (t=4.7, pA=pB<0.006), m1p5 +3.54%, m1p21 +5.28%;
+      era-stable (e1/e2 both +), winsorized holds, yearly means
+      positive 4/5y (2023 -2.1% small-n exception). n=106 over
+      2022-2026 (~21/yr). Tradeable requires same-day execution on
+      announcement; no cost model applied — MONITOR-grade until a
+      backtest confirms net-of-cost. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: exec_change
+    label: "CEO/CFO/senior-executive changes (SET)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 1402
+    sources: [set_newswire_ann]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Powered NULL (n=1365 scored): CAR ~0 at all windows
+      (m1p1 -0.09%, m1p21 -0.37%), both placebos flat. Routine
+      director turnover does not move SET prices on average —
+      governance noise, not signal. Thai-regex classifier
+      precision ~95% (sample-checked). Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: product_launch
+    label: "Company product launches (SET)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 63
+    sources: [set_newswire_ann, google_news_pool]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Thin class by construction: SET filings only mandate COD/
+      production-start disclosures (~35 events/5y); true product
+      launches live in media, not filings — news pool adds 28
+      medium-confidence rows (2026-heavy). Powered-NULL on n=60
+      but class UNDER-MEASURES the phenomenon — honest finding:
+      product-launch event study is data-limited on SET, not
+      evidence of no effect. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: ma_announcement
+    label: "M&A / takeover announcements (SET+US)"
+    market: th
+    status: verdict
+    verdict: PROMOTE
+    n_events: 428
+    sources: [set_newswire_ann]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      TH leg studied (US leg still untested): m1p21 CAR -3.44%
+      (t=-2.5, pA=pB=0.0005) — reliable NEGATIVE month-drift after
+      M&A announcements. CAVEAT: effect is regime-concentrated —
+      yearly m1p21 means 2022 -0.5 / 2023 +0.7 / 2024 -9.8 /
+      2025 -5.0 / 2026 -2.2; era-half e1≈0 vs e2=-6.8. Median
+      -0.88% vs mean -3.44% (left tail). Verdict PROMOTE per
+      pre-registered rules but treat as emerging/regime-conditional
+      — short-side candidate needs borrow feasibility check +
+      forward validation before any promotion. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: set_filing_catchall
+    label: "SET filing catch-all (unclassified material events)"
+    market: th
+    status: harvested
+    verdict: n/a
+    n_events: 0
+    sources: [set_newswire, set_filings]
+    cards: [lab-news-event-feeds-review]
+    last_studied: null
+    notes: >-
+      The classification overflow class — SET newswire/filing items
+      that don't map to a named class land here until a study claims
+      them. Feeds the news_candidate pool (news_pool row).
+
+  - class: shareholder_meeting
+    label: "SET shareholder meetings (AGM/EGM)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 1582
+    sources: [set_api, corporate-actions-v1.jsonl]
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      kind=meeting rows; governance-calendar events. Pipeline
+      2026-12-19: per-ticker CAR vs SET on effective_date anchor,
+      726 cells / 119 powered (n>=8). Mechanical best-cell verdict
+      was PROMOTE (4 cells p<=0.05, all negative drift) but it does
+      NOT survive scrutiny -> recorded NULL: (a) 4 survivors vs
+      ~6 expected by chance at alpha=0.05 across powered cells;
+      (b) 32.6% of all meeting xdates coincide +-7d with a dividend
+      XD — the meeting anchor is contaminated by the already-studied
+      dividend ex-date effect (INTUCH's 5 meeting dates ARE its
+      dividend XD dates); (c) no incremental signal beyond
+      dividend_declaration. Adequately powered, no reliable effect.
+      Report: docs/reports/event-batch-cataloged-2026-12-19.md.
+
+  - class: index_review
+    label: "SET index reviews — adds/drops (SET50/SET100)"
+    market: th
+    status: verdict
+    verdict: MONITOR
+    n_events: 567
+    sources: [set.or.th_review_releases, set_constituents_pit.csv, set_index_reviews/rosters.jsonl]
+    cards: [ops-scheduled-events-alpha, anomaly_sweep_H7]
+    last_studied: "2026-12-18"
+    notes: >-
+      Classic index effect real raw (+2.9%/-2.4% CAR) but placebo
+      correction removes most; WEAK — plausible short-side only with
+      borrow/recall risk. Report: docs/reports/ops-scheduled-events-index-reconstitution-2026-12-18.md.
+
+  # ---------------- political / macro events (TH) ----------------
+
+  - class: election
+    label: "General elections (TH)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 6
+    sources: [hand_curated, political-events.csv]
+    cards: [ops-election-window-study]
+    last_studied: "2026-12-19"
+    notes: >-
+      No pump signature across 3 general elections — pre-election
+      run-up absent on SET. Report: docs/reports/election-window-study-2026-12-19.md.
+
+  - class: no_confidence
+    label: "No-confidence motions / coalition collapses (TH)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 6
+    sources: [hand_curated_parliament_news]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Catalog built (6 votes 2020-2026, vote-day anchor, catalog/
+      no_confidence.yml). Study: SET index window returns vs
+      all-days placebo — NULL, underpowered by construction (n=6,
+      all governments survived -> no variance in outcome). m1p21
+      mean -3.2% nominal but p=0.35. Thin-n IS the finding.
+      Report: docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: budget_reading
+    label: "Budget reading / fiscal milestones (TH)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 8
+    sources: [hand_curated_parliament_news]
+    cards: [lab-corporate-political-events]
+    last_studied: "2026-12-19"
+    notes: >-
+      Catalog built (8 House 3rd-reading passages FY2563-FY2570,
+      catalog/budget_reading.yml). Study: SET index window returns
+      vs all-days placebo — NULL (m1p1 +0.34%, p=0.69). n=8 annual
+      events — hypothesis-generating only. Report:
+      docs/reports/event-study-corporate-political-2026-12-19.md.
+
+  - class: political_protest
+    label: "Political protests / coups (TH)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 15
+    sources: [hand_curated_wikipedia]
+    cards: [lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      thai-protest-events catalog (2006-2021). Pipeline 2026-12-19:
+      SET-index window returns, all 3 windows NULL vs anchor-shift
+      placebo (best p=0.224). THIN-N=15 — verdict is
+      adequately-powered-NULL only at MONITOR grade; crisis-cluster
+      events leave wide exclusion zones (conservative). Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
+
+  - class: political_event
+    label: "Thai political alignment events (elections, reforms, coups)"
+    market: th
+    status: verdict
+    verdict: PROMOTE
+    n_events: 24
+    sources: [hand_curated]
+    cards: [lab-corporate-political-events, lab-cataloged-events-batch]
+    last_studied: "2026-12-19"
+    notes: >-
+      political-alignment catalog — benefit-tagged events for
+      alignment scoring. Pipeline 2026-12-19: SET-index CAR
+      [-1,+21] mean +3.71% vs anchor-shift placebo p=0.010,
+      era-stable (e1 +3.5% / e2 +3.9%) -> mechanical PROMOTE.
+      CAVEATS: thin-n=24, crisis-clustered events with overlapping
+      windows (non-independent), likely post-crisis mean-reversion
+      selection rather than tradeable drift; consistent with
+      election-window-study NULL on the pump/reversal hypothesis.
+      Do NOT promote to strategy without a subtype-split +
+      overlap-robustness follow-on. Report:
+      docs/reports/event-batch-cataloged-2026-12-19.md.
+
+  # ---------------- FDI / project announcements ----------------
+
+  - class: fdi_project_announcement
+    label: "FDI / project announcements -> sector baskets (TH+US)"
+    market: multi
+    status: verdict
+    verdict: "NULL"
+    n_events: 38
+    sources: [hand_curated, boi_pr, reuters, company_pr]
+    cards: [fdi-project-announcement-sector-impact-s-8a34d9, lab-event-calendar-analysis]
+    last_studied: "2026-12-15"
+    notes: >-
+      Announcement->sector CAR null at catalog windows; binding
+      constraint is catalog density not method. Report:
+      docs/reports/fdi-sector-impact-2026-12-15.md.
+
+  - class: fdi_boi_news
+    label: "FDI/BOI news events -> stocks (general news lane)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 43
+    sources: [news_event_feeds.py, gdelt_doc_api, google_news_rss, set_newswire]
+    cards: [lab-news-event-stock-study, lab-event-news-window-study, lab-gdelt-news-backfill]
+    last_studied: "2026-12-19"
+    notes: >-
+      News-window study NULL at real n (1,984 candidates, 46 scored
+      events); GDELT backfill confirmed the null wasn't a coverage
+      artifact. Promoted candidates live in news_event shard.
+
+  - class: news_event
+    label: "General promoted news events -> baskets/tickers"
+    market: multi
+    status: verdict
+    verdict: "NULL"
+    n_events: 5
+    sources: [news_candidates_pool, board-api_promote]
+    cards: [lab-news-event-stock-study, lab-event-news-window-study]
+    last_studied: "2026-12-19"
+    notes: >-
+      THIN-N: only 5 promoted events. Verdict NULL is underpowered —
+      the lane exists (feeds->pool->promote->study) but needs volume.
+      sign_hit machinery in news_event_study.py.
+
+  - class: news_pool
+    label: "Unreviewed news candidate pool (harvest layer)"
+    market: multi
+    status: harvested
+    verdict: n/a
+    n_events: 10162
+    sources: [gdelt_doc_api, google_news_rss, set_newswire, boi_feed, sector_feeds]
+    cards: [lab-news-event-feeds-review, lab-gdelt-news-backfill]
+    last_studied: null
+    notes: >-
+      Raw harvest staging (data/news_candidates.jsonl, gitignored,
+      mirrored in $DATA_DIR). NOT canonical events — candidates await
+      promote/classify. Import snapshot: event-store/data/news_pool.jsonl.
+
+  # ---------------- global thematic catalogs ----------------
+
+  - class: tech_shock
+    label: "Global tech-shock / category-launch events (US-centric)"
+    market: us
+    status: verdict
+    verdict: "NULL"
+    n_events: 96
+    sources: [hand_curated_tech_events]
+    cards: [tech-shock-events-study]
+    last_studied: "2026-12-14"
+    notes: >-
+      No detectable average transmission to SET; honest-null precedent
+      for geopolitical H6. Report: docs/reports/tech-shock-events-2026-12-14.md.
+
+  - class: geopolitical_risk
+    label: "Geopolitical risk events (conflict, stress, sanctions, trade walls)"
+    market: global
+    status: verdict
+    verdict: "NULL"
+    n_events: 138
+    sources: [gdelt_doc_api, hand_curated]
+    cards: [geopolitical-risk-phase3-event-study]
+    last_studied: "2026-12-19"
+    notes: >-
+      Phase1-3 studies: SET transmits at ~3/4 US magnitude (real
+      structural finding) but no tradeable event alpha survives
+      controls — honest-null discipline held. Report:
+      docs/reports/geopolitical-risk-event-study-2026-12-19.md.
+
+  - class: health_event
+    label: "Health events — outbreaks, regulatory (TH focus)"
+    market: th
+    status: verdict
+    verdict: "NULL"
+    n_events: 28
+    sources: [hand_curated_who_thai_moph]
+    cards: []
+    last_studied: "2026-12-19"
+    notes: >-
+      Shutdown/reopening policy-announcement effects visible but ~1
+      event deep per phase; not a scoring feature (consistent with
+      OPS-2566 watch verdicts). Report: docs/reports/ops-health-event-study-2026-12-19.md.
+
+  # ---------------- commodities / FX ----------------
+
+  - class: gold_politics
+    label: "Central-bank gold buying / official-sector flows (XAUUSD)"
+    market: global
+    status: verdict
+    verdict: "NULL"
+    n_events: 0
+    sources: [wgc_fsapi_goldhub_qtd, xau_usd_spliced]
+    cards: [lab-fx-intervention-gold-politics]
+    last_studied: "2026-12-19"
+    notes: >-
+      Regime study (not event CAR — see prereg gold_politics.yml):
+      WGC goldhub dashboard API fsapi.gold.org is OPEN (xlsx gated)
+      -> quarterly official gold tonnes 2000Q4-2025Q4, 123 countries;
+      CB net demand = QoQ reserves diff (~40-50% of WGC headline
+      demand; proxy documented). XAUUSD n=100 quarters: high-demand
+      tercile mean qret +1.0% vs low +3.7%, vol 14.8% vs 18.2% —
+      INVERTED vs bullish hypothesis; permutation p=0.125 all /
+      0.42 sign-split -> NULL. Pre-2022 tercile gap p=0.033 is
+      era-unstable (2022+ n=16 degenerate) and opposite-signed to a
+      bullish read. CB buying is a defensive/contrarian regime
+      marker, not a tailwind. XAU-THB leg same pattern. Report:
+      docs/reports/fx-intervention-gold-politics-2026-12-19.md.
+      Announcement-level event shard still unharvested.
+
+  - class: fx_intervention
+    label: "FX intervention / capital-control events (USDTHB, region)"
+    market: multi
+    status: verdict
+    verdict: MONITOR
+    n_events: 40
+    sources: [dxy_residual_detector, bot_press_confirmed]
+    cards: [lab-fx-intervention-gold-politics]
+    last_studied: "2026-12-19"
+    notes: >-
+      BOT publishes NO intervention dates/amounts (bot.or.th net-FX
+      page = single semi-annual aggregate; apigw dead; IMF WPFXI
+      key-gated). Harvest = DXY-residual detector (|resid|>=1%,
+      clustered) + 6 press-confirmed windows -> 40 episodes
+      2015-2026. Pipeline PROMOTE on pooled USDTHB m1p21 (mean
+      -0.66%, p=0.047) but it is detection-selection mean reversion
+      on price_signature rows (n=34, -0.76%); stated_confirmed
+      subset n=5 shows +0.20% — underpowered, no reliable
+      intervention drift. SET index NULL all windows. Verdict
+      MONITOR: keep harvesting if BOT ever publishes dates; do not
+      trade on the proxy signal. Report:
+      docs/reports/fx-intervention-gold-politics-2026-12-19.md.

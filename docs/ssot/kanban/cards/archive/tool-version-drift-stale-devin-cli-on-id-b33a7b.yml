@@ -1,0 +1,73 @@
+id: tool-version-drift-stale-devin-cli-on-id-b33a7b
+title: 'Tool version drift: stale devin CLI on idc02/idc03 + idc02 opencode leftover + @opencode/cli float'
+column: done
+updated: 2026-12-09 04:24
+priority: medium
+tags:
+- ansible
+- fleet-drift
+- devin-cli
+- opencode
+- openchamber
+spec: 'Found 2026-12-01 while defining ansible opencode_hosts/openchamber_hosts groups + devin_cli capability (commit
+  167d8c7b128 on master). Verified live via ssh:
+
+
+  1. devin CLI stale on VPS hosts: idc02=3000.10.35, idc03=3000.11.92 vs fleet 3000.15.14 (dell/omen/con01/macbook/mn01).
+  `devin update` needs interactive TTY (exits 130 headless) — same constraint as card devin-cli-fleet-update-20261108.
+  Options: scheduled TTY session per host, or investigate whether the _versions auto-update channel can be enabled
+  non-interactively.
+
+
+  2. idc02 ~/.opencode/bin/opencode reports v1.19.6 — stale curl-install leftover alongside the npm @opencode/cli
+  lane (~/.local/node/bin/opencode v2.4.3, the one OpenChamber uses via OPENCODE_BINARY). Decide: remove the stale
+  binary or let opencode-upgrade.yml converge it (group now defined; playbook will fail loudly on the old binary
+  — good).
+
+
+  3. openchamber-update.service installs @opencode/cli bare (floats monthly) while inventory/group_vars/ocb_pane.yml
+  declares ocb_cli_version 2.4.2. Pin the CLI version in the host unit ExecStart or accept float deliberately and
+  document — currently the declared pin and installed reality diverge silently between verify runs.
+
+
+  4. Dedup decision (low urgency): host-ready-check.py (weekly Sun 06:00 on idc03) and ansible verify-host-software.yml
+  (manual, tony-dell) both probe ssot.host-software.yml — data stays in sync automatically, but two runner code
+  paths can drift. Pick canonical or document the split.'
+ref: DEV-1567
+comms:
+- at: 2026-12-01 10:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-01 11:36
+  from: devin
+  text: 'Processed 2026-12-01 — items 1+2 resolved live:
+
+
+    - idc03 devin: 3000.11.92 -> 3000.15.14 via `script -qec "$HOME/.local/bin/devin update" /dev/null` over BatchMode
+    SSH (the documented PTY workaround). _versions layout intact, current symlink advanced.
+
+    - idc02 devin: was a standalone static binary (auto-update unavailable, same as old macbook case). Moved to
+    ~/.local/bin/devin.standalone-3000.10.35.bak, ran official installer (cli.devin.ai/install.sh, setup call stripped
+    for non-interactive) -> n'
+- at: 2026-12-01 12:40
+  from: devin
+  text: 'Item 3 resolved 2026-12-01 (commit 36849575fad on master): openchamber-update.service on idc02 now pins
+    @opencode/cli@2.4.3 in ExecStart (was bare float; installed reality was already 2.4.3). Unit backup openchamber-update.service.bak-20261201,
+    daemon-reload done — oneshot picks it up next monthly fire, no restart needed. Contract updated: ocb_pane.yml
+    ocb_cli_version 2.4.2->2.4.3, ssot.audit.hosts.yml notes updated, openchamber-update.yml playbook defaults fixed
+    (were stale at 2.3.2/2.7.3 — wou'
+- at: 2026-12-01 15:30
+  from: devin
+  text: 'Item 4 resolved 2026-12-01 (commit 0191f312105 on master): Tony decision — keep both runners, documented
+    the split. ssot.host-software.yml header now records: host-ready-check.py = SCHEDULED weekly alerter (Sun 06:00,
+    chaba-host-ready-check on idc03, focus-inbox on fail-set change); verify-host-software.yml = ON-DEMAND deep
+    audit (benchmark artifacts under reports/ansible-benchmark/host-software/). Probes live in the SSOT manifest
+    so the runners cannot drift on data — only output surfaces differ'
+- at: 2026-12-01 15:30
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

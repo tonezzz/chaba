@@ -1,0 +1,210 @@
+id: chrome-remote-desktop-dell-host-exits-clean-spec-gap
+title: 'chrome-remote-desktop-dell-host-exits-clean: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-22 17:34
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-150551-observed-2026-12-22-on-tony-de covered only part of
+  chrome-remote-desktop-dell-host-exits-clean''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chrome-remote-desktop-dell-host-exits-clean — spec_coverage gap declared by dispatch 20261222-150551-observed-2026-12-22-on-tony-de
+  (outcome doc dispatch-outcome-20261222-150551-observed-2026-12-22-on-tony-de.md).
+
+  Parent card: docs/ssot/kanban/cards/chrome-remote-desktop-dell-host-exits-clean.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (3) verify remote access survives >5min and across the next boot
+
+
+  --- parent spec (context) ---
+
+  Observed 2026-12-22 on tony-dell: chrome-remote-desktop@tony.service (system unit, enabled via chrome-remote-desktop.service
+  indirect) started 09:49:05 during boot, hosted an XFCE session on Xvfb :20, then exited status=0 at 09:49:27 when
+  session-c1 was torn down — and did NOT restart. Again at 11:40:22 it started (client connect trigger), ran ~68s,
+  exited status=0 at 11:41:30. Unit has Restart=no, so every clean exit kills remote-desktop access AND the :20
+  display until something re-triggers it. Manually restarted 2026-12-22 ~14:54 via `systemctl start chrome-remote-desktop@tony.service`
+  (worked without sudo via polkit); host came up healthy ("Host ready to receive connections", Xvfb :20 socket present).
+
+
+  Investigate: (1) why the host main process exits 0 ~60-70s after activation instead of persisting — check journalctl
+  -u chrome-remote-desktop@tony.service and the CRD host logs for the shutdown reason; (2) decide fix — likely Restart=always/on-abnormal
+  drop-in or correcting whatever makes it exit (possibly session-teardown propagation); (3) verify remote access
+  survives >5min and across the next boot. NOTE: playlive-chrome.service depended on :20 — already disabled on dell;
+  chrome-cdp-headless.service now owns :9222.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797929852
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  attempts: 1
+  task_id: 20261222-171157-remainder-of-chrome-remote-des
+  sweep:
+    stale_running: 2026-12-22 17:27
+  verified: true
+comms:
+- at: 2026-12-22 15:57
+  from: chaba
+  text: classified as devin (fallback conf 0.16)
+- at: 2026-12-22 15:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares boot, came, did, enabled, investigate, kill)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 5min,
+    boot, socket, systemctl)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''playlive-chrome-dell-unit-retire-or-converge'' (backlog/queued
+    shares chrome, playlive)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chrome-remote-desktop-dell-host-exits-clean'' (review/done shares
+    chrome, clean, desktop, drop, exit, remote)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    boot, came, likely)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    connect, desktop, remote)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares present)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares connect)'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: auto-carded from chrome-remote-desktop-dell-host-exits-clean's spec_coverage gap — dispatch 20261222-150551-observed-2026-12-22-on-tony-de
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-150551-observed-2026-12-22-on-tony-de.md)
+    carry the context
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-22 15:58
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.18 > 1.5)'
+- at: 2026-12-22 16:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:56
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-22 17:05
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 3.52 > 1.6)'
+- at: 2026-12-22 17:11
+  from: idc02
+  text: claimed
+- at: 2026-12-22 17:12
+  from: chaba
+  text: started devin-task-20261222-171157-remainder-of-chrome-remote-des on idc02 (dispatch)
+- at: 2026-12-22 17:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; Dispatch cards can be created AFTER the work they describe already landed — alwa; [chrome-remote-desktop-dell-host-exits-clean]
+    primer injected 8 lesson(s): "post; [phone-remote-screen-icon] spec-gap-of-spec-gap cards can see the state
+    change m; job timeout bumps in ssot.jobs.yml only take effect on the live host after jobs-; [timer-alert-idc03-chaba-host-ready-check]
+    merge-sweep: verif'
+- at: 2026-12-22 17:17
+  from: devin
+  text: 'spec-gap dispatch started — verifying item (3): CRD on tony-dell active 1h53m+ since fix (heartbeats to
+    Google relay continuous), session c6 unspecified/active, drop-in persistent. No host rebooted since fix — checking
+    boot-persistence chain + fleet state.'
+- at: 2026-12-22 17:24
+  from: devin
+  text: 'DONE — item (3) verified. >5min: CRD@tony on tony-dell active 15:19:53→17:15+ (~2h, NRestarts=0), chrome-remote-desktop-host
+    heartbeating to chromoting relay continuously, session c6 unspecified/active, zero GDM-kill events since fix.
+    Next boot: no host rebooted since 15:19 fix (reboot is gated) — verified by construction instead: persistent
+    drop-in merged in unit config, enabled auto-start proven at both of today''s pre-fix boots, GDM login-time kill-vector
+    deterministically excluded by session '
+- at: 2026-12-22 17:27
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-171157-remainder-of-chrome-remote-des no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 17:28
+  from: chaba
+  text: 'merge-sweep: merged 07bc9aa8 (dispatch/20261222-171157-remainder-of-chrome-remote-des from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-171157-remainder-of-chrome-remote-des.md)
+    — auto-closed'
+- at: 2026-12-22 17:28
+  from: local
+  text: 'pub milestone: card verified: chrome-remote-desktop-dell-host-exits-clean-spec-gap on idc03 — merged 07bc9aa8
+    (dispatch/20261222-171157-remainder-of-chrome-remote-des from idc02) -> origin/master — verified — auto- — merged
+    07bc9aa8 (dispatch/20261222-171157-remainder-of-chrome-remote-des from idc02) -> origin/master — verified —
+    auto-closed [evt-525ee0f43b74ad39]'
+- at: 2026-12-22 17:28
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261222-171157-remainder-of-chrome-remote-des on idc02 still dirty —
+    8371 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-22 17:28
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-171157-remainder-of-chrome-remote-des,
+    branch dispatch/20261222-171157-remainder-of-chrome-remote-des on idc02'
+- at: 2026-12-22 17:34
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 17:34
+  from: chaba
+  text: pushed dispatch/20261222-171157-remainder-of-chrome-remote-des to origin
+- at: 2026-12-22 17:34
+  from: chaba
+  text: dispatch/20261222-171157-remainder-of-chrome-remote-des already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-3034
+claim:
+  since: 2026-12-22 17:11
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 17:28
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-171157-remainder-of-chrome-remote-des.md

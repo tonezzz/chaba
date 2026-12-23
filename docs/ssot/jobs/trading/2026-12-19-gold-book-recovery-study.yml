@@ -1,0 +1,73 @@
+title: Gold book recovery study — 51 BG at −16.6%/−11.4% — floor map, basis split, lot-level, regime verdict
+subtitle: >
+  lab-gold-book-recovery-study — analysis+advisory only (no trades).
+  Corrected a stale buy_lots usd_total (B-20251006-905 partial lot)
+  that overstated held cost $1,662; mapped the GATA floor trigger in
+  the (XAU,USDTHB) plane, split THB-vs-USD basis, ran lot-level and
+  scenario grids, and confirmed HOLD is the only mechanically-consistent
+  state under watch.py/my_gold.py.
+icon: flask
+version: 1
+
+card: lab-gold-book-recovery-study
+ref: OPS-2652
+date: 2026-12-19
+dispatch: 25691219-123804-tony-approved-chat-2026-12-19-
+
+question: |
+  Tony-approved (chat 2026-12-19): "the book is the biggest unexplored
+  surface — 51BG at -18%, below floor." Study the recovery path:
+  floor-trigger map, THB-vs-USD basis, lot-level treatment, regime
+  hold/wait, scenario table incl. the RBA $4,140 avg-sale level.
+  ANALYSIS+ADVISORY, not trades.
+
+method: |
+  Read-only over ~/gold-eval/{gold_position,watch_state}.json,
+  ylg_ledger.jsonl, ylg_email_events.jsonl and lab CSVs
+  (xau_usd.csv=GC=F, usd_thb.csv) via the exec checkout. Reimplemented
+  watch.py's exact trigger math (BG_OZ=0.4729, SPIKE=0.03, MED_N=20,
+  REGIME 34.85/30.90, HYST_BUF=0.03, floor=60,750) plus
+  my_gold.py suggestion() gates; cross-checked with costbasis.py
+  FIFO/LIFO/avg and a live YLG public-board quote
+  (register.ylgbullion.co.th/api/price/gold, 2026-12-19 12:43 ICT).
+  Scratch: .dispatch-scratch/gold_book_analysis.py (worktree).
+
+findings: |
+  * DATA BUG: buy_lots B-20251006-905 bg=1.1 is the correct partial
+    remainder (0.9 BG of the 2.0 order was consumed by Dec-2025 sells)
+    but usd_total still carries the full $3,693.70 — held cost
+    overstated $1,662; true avg $2,083.92/BG not $2,116.51. Position
+    file is sync-owned — flagged, not edited. cost_basis_audit.py
+    cannot see it (checks bg-sum + usd_bg parity, never usd_total).
+  * Book: 51.0 BG, cost $106,280 (฿3.42M THB-cost, eff purchase fx
+    32.18). Marks Fri close: USD/BG $1,738, XAU-THB ฿59,421/BG;
+    live YLG bar96.tin ฿59,300. P&L −16.6% USD / −11.4% THB — baht
+    weakness since purchase HELPED (~+6% fx tailwind).
+  * Floor (฿60,750) = xau*thb ≥ 128,462.7; current −2.2%. Retest needs
+    XAU 3,757 (+2.2%) — USDTHB >34.955 not seen since 2024-08, so the
+    gold leg does the work; gold vol ~4x THB vol. Floor is alert-only,
+    not an action trigger. Only 2 above-floor episodes in 15y.
+  * Breakeven: THB-basis XAU ~4,148 (+12.9%) vs USD-basis ~4,407
+    (+19.9%). XAU 4,140 (RBA avg sale) ≈ THB-basis breakeven (−0.2%
+    at fx 34.19) while still −6% USD — first level where 25 BG (the
+    Sep-Oct-25+Nov-26 clusters) are individually profitable.
+  * Lot map: Mar-2026 cluster 19 BG @XAU~5,141 BE is the deep core
+    (−28.5%); Sep-Oct-25 20 BG near BE (~3,824). Lot treatment changes
+    only accounting (BG fungible) — harvest-cheap-first books +$1.9k
+    at XAU 4,000 but pushes remaining-book BE to ~4,954.
+  * Regime verdict: HOLD is mechanically correct — sell_window needs
+    r5>+3%/5d + thb_state above + 30.90≤USDTHB≤34.85 (r5 is −0.2%);
+    asks=[] so zone=unknown; usd_lots empty so convert machinery
+    dormant; weak-baht >34.85 hard-blocks the sell trigger even on a
+    spike. Paper strategy itself is LONG and underwater (no stop-loss
+    in the rule set — holding through drawdown is designed behavior).
+  * Lifetime (USD cash): buys $254.8k − sells $157.1k + current $88.6k
+    ≈ −$9.1k (−3.6%) — past sells were profitable; the top-bought core
+    is the hole.
+
+deliverables: |
+  docs/reports/gold-book-recovery-2026-12-19.md — full analysis +
+  draft My-Gold-Portfolio advisory section (NOT posted; review first).
+  Follow-ups for Tony: fix buy_lots usd_total (or extend
+  cost_basis_audit.py with a usd_total≈bg*usd_bg check); decide whether
+  the My-Gold page gets the advisory section.

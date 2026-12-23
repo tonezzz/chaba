@@ -1,0 +1,61 @@
+---
+# ssot-host-context.yml — shared SSOT host-context loader
+# (card ansible-ssot-parity-loader-gates).
+#
+# Loads ONE SSOT `hosts:` document via ansible.builtin.file lookup +
+# from_yaml and resolves this host's block through the canonical
+# inventory->SSOT key map declared in inventory/group_vars/all.yml.
+# Replaces the per-playbook copy-pasted `lookup('file') | from_yaml` +
+# local `ssot_key_map`/`sw_key_map` vars.
+#
+# Include vars:
+#   ssot_ctx_file:  SSOT path relative to the repo root
+#                   (e.g. docs/ssot/infrastructure/ssot.audit.hosts.yml)
+#   ssot_ctx_map:   name of the group_vars key-map var to resolve through
+#                   (default: ssot_key_map -> ssot.audit.hosts.yml)
+#   ssot_ctx_repo:  repo-root override (default: chaba_repo var or
+#                   playbook_dir/../.. — same convention as the audit
+#                   playbooks' repo_root)
+#
+# Facts set (per host):
+#   host_ssot_doc  — the whole parsed SSOT document
+#   host_ssot_key  — resolved `hosts:` key for inventory_hostname
+#   host_ssot      — that host's block, or {} when undeclared
+#
+# One context per host per playbook run — a second include overwrites
+# the facts. Unreachable hosts run no tasks, so they carry no facts
+# (templates must keep a map/default fallback for them).
+
+- name: Resolve SSOT repo root
+  ansible.builtin.set_fact:
+    _ssot_ctx_root: >-
+      {{ (ssot_ctx_repo
+          | default(chaba_repo
+          | default(playbook_dir ~ '/../..')))
+         | regex_replace('/+$', '') }}
+  changed_when: false
+
+- name: Load SSOT document
+  ansible.builtin.set_fact:
+    host_ssot_doc: >-
+      {{ lookup('ansible.builtin.file',
+                _ssot_ctx_root ~ '/' ~ ssot_ctx_file)
+         | from_yaml }}
+  changed_when: false
+
+- name: Resolve inventory->SSOT key map
+  ansible.builtin.set_fact:
+    _ssot_ctx_key_map: >-
+      {{ hostvars[inventory_hostname][ssot_ctx_map | default('ssot_key_map')]
+         | default({}) }}
+  changed_when: false
+
+- name: Resolve this host's SSOT key + block
+  ansible.builtin.set_fact:
+    host_ssot_key: >-
+      {{ _ssot_ctx_key_map.get(inventory_hostname, inventory_hostname) }}
+    host_ssot: >-
+      {{ (host_ssot_doc['hosts'] | default({}))
+         .get(_ssot_ctx_key_map.get(inventory_hostname, inventory_hostname),
+              {}) }}
+  changed_when: false

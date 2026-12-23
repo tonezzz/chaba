@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly WP news retention — trash publish items >90d old (job:wp-news-retention, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ada/news-retention.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-retention.py --scope wp --apply
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job wp-news-retention --host idc03 --unit %n

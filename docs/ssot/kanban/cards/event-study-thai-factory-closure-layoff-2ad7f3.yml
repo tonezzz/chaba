@@ -1,0 +1,81 @@
+id: event-study-thai-factory-closure-layoff-2ad7f3
+title: 'Event-study: Thai factory-closure/layoff/labor-dispute announcements — CAR battery'
+column: review
+updated: 2026-12-22 09:12
+priority: medium
+tags:
+- research
+- trading
+- event-study
+- thailand
+- labor
+spec: 'Explore whether Thai layoff/factory-closure news moves equities — Tony ask 2026-12-19 (''fail jobs''). Mirror-image
+  of contract-wins card (negative corporate events).
+
+
+  SCOPE: factory closure announcements (ปิดโรงงาน), mass-layoff notices (ส่งเลิกจ้าง), labor disputes/strikes (นัดหยุดงาน),
+  supply-chain disruption layoffs. Sources: news (GDELT TH+EN), SET filings (F45 labor-cost notes), labor ministry
+  reports. Target 20-50 events 2015-2026; catalog experiments/event-layoffs-th/catalog/events.jsonl {date, ticker(s),
+  event_type, workers_affected, sectors}.
+
+
+  HYPOTHESES:
+
+  H1: affected company negative CAR_day0/m5p5 persisting m5p20 (job cuts signal demand weakness, not just cost saving).
+
+  H2: sector peers ambiguous — capacity-reallocation positive (tech-shock finding) vs sector-weakness negative;
+  report both, let data decide.
+
+  H3: systemic waves (2020 COVID layoffs, 2023-24 manufacturing slump) hit the whole sector not single names — separate
+  idiosyncratic vs systemic events.
+
+  H4: government-support response (soft loans after closures) partially offsets — check stimulus-calendar overlap.
+
+
+  METHOD: event_study.py CAR machinery; SET names vs ^SET.BK; announcer vs peer roles; pre10 check; placebo + sector
+  controls; DSR deflation.
+
+
+  DONE: per-hypothesis report block on card + BEN-2588. Kill: <10 usable events → inconclusive.'
+ref: OPS-2698
+comms:
+- at: 2026-12-19 16:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 18:12
+  from: devin
+  text: 'Stage-1 first pass done (experiments/event-layoffs-th/, on master).
+
+
+    Catalog: 10 events 2019-09 to 2025-11. DATA LIMIT: only 1/10 events has a measurable listed company (KCE) —
+    APEX and SMET are NOT in the 295-ticker PIT universe, and Thai labor events are not SET disclosure items (zero
+    keyword hits in SET news index). All others are private/MNC subsidiaries → sector read-across only.
+
+
+    Results are regime-dependent, not uniformly negative:
+
+    - COVID electronics wave 2020: KCE -7.2% day0 on closure '
+- at: 2026-12-19 20:34
+  from: devin
+  text: 'Verdict: INCONCLUSIVE per kill criterion — only 1/10 events measurable (APEX/SMET not in PIT universe;
+    Thai labor news is not a SET disclosure). Side finding: layoff headlines act as coincident sector-stress gauge.
+    RESULTS.md on master (experiments/event-layoffs-th/).'
+- at: 2026-12-19 20:34
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-21 20:57
+  from: tony
+  text: verified
+- at: 2026-12-22 07:34
+  from: devin
+  text: 'sweep blocker verification: do not close yet. The comms claim RESULTS.md is on master, but current origin/master
+    does not contain experiments/event-layoffs-th/RESULTS.md. The additive artifacts exist only on stranded branch
+    origin/experiment/thai-protest-events (commit dfa197dc5a1: RESULTS.md, analyze.py, catalog/events.jsonl plus
+    related EIA files), and that commit is not an ancestor of master. Needed next step: rescue those artifacts through
+    a PR/merge, then close.'
+- at: 2026-12-22 09:12
+  from: devin
+  text: 'artifact rescue opened: https://github.com/tonezzz/chaba/pull/399 recovers the stranded additive experiment
+    artifacts — including experiments/event-layoffs-th/RESULTS.md, analyze.py, and catalog/events.jsonl — onto a
+    clean master-based branch. Do not close this card until that PR merges and the artifact is actually on master.'
+review_kind: verify

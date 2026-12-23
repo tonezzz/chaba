@@ -1,0 +1,50 @@
+# PRE-REGISTRATION — rights_issue pipeline run
+# (card lab-cataloged-events-batch, OPS-2705 framework)
+#
+# Written BEFORE the scoring run.
+
+class: rights_issue
+registered_at: "2026-12-19"
+card: lab-cataloged-events-batch
+
+spec:
+  hypothesis: >-
+    Dilutive equity issues (rights issues, warrants, subsidiary
+    rights) carry no reliably tradeable post-event drift on the
+    issuing stock — any apparent drift is small vs costs or
+    era-unstable. Direction is unsigned in the store (ann vs
+    declaration unknown), so the test is two-sided.
+  events: >-
+    experiments/event-store/events/rights_issue.jsonl (93 rows,
+    stock_corpaction import, OPS-2609). Subtypes preserved:
+    rights_issue 42 / warrant 36 / subsidiary_rights 15.
+    anchor=effective_date — ann_date is NULL by design (xdate =
+    ex/effective date only; declaration precedes it, so pre-xdate
+    windows are contaminated — PIT rule, same as
+    dividend_declaration).
+  entities: >-
+    Per-ticker: record.entity -> pit_th panel (set_pit_stocks_tr
+    tr_close vs SET bench, market model).
+  stat: "market-model CAR per (ticker, window); est [-60,-11] min 30"
+  windows: [m1p1, m1p5, m1p21]   # CAR [-1,+1] / [-1,+5] / [-1,+21]
+  era_split: "median event date per cell"
+  placebo: >-
+    anchor_shift B=200 exclusion_td=30 span_pad_td=120 pool_cap=400
+    seed=7 — per-ticker events are sparse (max 4/ticker) so
+    era-matched random anchors minus +-30td around real events.
+    Panels with <3 real t0s get no placebo -> p=None.
+  verdict_rule: >-
+    per cell: PROMOTE iff n>=min_n AND p_placebo<=0.05 AND
+    era-stable AND |mean|>=0.005; MONITOR iff p<=0.20, underpowered
+    with hint, era-unstable survivor, or sub-cost survivor; KILL iff
+    powered opposite-sign (expect unset -> KILL unreachable);
+    else NULL. class verdict = best cell.
+  power_note: >-
+    HONEST POWER LIMIT: 93 events across 57 tickers = median 1
+    event/ticker (max 4). No per-ticker cell can reach min_n=10, so
+    PROMOTE is unreachable by construction; the run can only
+    produce NULL or MONITOR(underpowered-hint). That IS the honest
+    result — a pooled cross-sectional dilution test needs pipeline
+    support that does not exist yet (candidate follow-on card).
+  verdict_config: {min_n: 10, alpha: 0.05, monitor_p: 0.20,
+                   min_effect: 0.005, side: two}

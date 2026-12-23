@@ -116,26 +116,7 @@ services:
         install chromium"
       - "Restart service: ssh tony-dell systemctl --user restart playlived.service"
       - "Fix port: ssh tony-dell ss -tulpn | grep 9230 && kill conflicting process"
-  - id: trade-api
-    name: Trade API
-    type: http
-    url: http://idc03.taila0626a.ts.net:9002/api/health
-    expected_status: 200
-    timeout: 5
-    category: api
-    profiles:
-      - home
-      - mobile
-    host: idc03
-    verification:
-      - "Test container: ssh idc03 podman ps | grep trade-api"
-      - "Test health endpoint: curl -s http://idc03.taila0626a.ts.net:9002/api/health"
-      - "Test root endpoint: curl -s http://idc03.taila0626a.ts.net:9002/"
-      - "Check container logs: ssh idc03 podman logs trade-api"
-    recovery_actions:
-      - "Restart container: ssh idc03 podman restart trade-api"
-      - "Check container networking: ssh idc03 podman inspect trade-api"
-      - "Verify port mapping: ssh idc03 podman port trade-api"
+  # trade-api retired 2026-12-12 (OPS-2197) — removed from health checks
   - id: notebooklm-rest-auth
     name: NotebookLM REST Auth
     type: http

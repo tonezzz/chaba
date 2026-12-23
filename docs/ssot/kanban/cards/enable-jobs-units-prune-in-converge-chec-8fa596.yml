@@ -1,0 +1,187 @@
+id: enable-jobs-units-prune-in-converge-chec-8fa596
+title: Enable jobs_units_prune in converge-check — orphan rendered units accumulate forever
+column: done
+updated: 2026-12-18 17:50
+tags:
+- ansible
+- jobs-units
+- host-hygiene
+- drift
+spec: 'Found via scripts/ops/jobs-render-drift.py audit (2026-12-18): 35 drift fails, of which ~15 orphan rendered-unit
+  pairs on tony_dell alone (news-flood, wp-lane-timeline, wp-news-fetch, wp-news-situation, mail-finance-digest,
+  line-chat-timeline, kraut-rain-watch, hotmail-mail-watch/archive, gmail-mail-watch/archive, chaba-report-watch,
+  chaba-repeat-asks-sync, chaba-nag — .service+.timer each). Jobs were removed/disabled/moved in ssot.jobs.yml but
+  installed unit files were never deleted; all confirmed disabled+inactive (inert, harmless) BUT they fail jobs-render-drift
+  permanently, drowning real drift signals.
+
+
+  The actuator already supports it: ansible/playbooks/jobs-units-converge.yml has a ''Remove orphan rendered units''
+  task gated on jobs_units_prune=true; converge-check.py (~line 256-280) passes jobs_units_apply but deliberately
+  NOT prune (''Orphan prune stays opt-in''). inventory/hosts.yml documents ''-e jobs_units_prune=true for orphans''.
+
+
+  DECISION FOR TONY (card a request): (a) enable prune permanently in converge-check so orphans auto-delete fleet-wide
+  on next cycle — recommended, matches declared-or-dead host hygiene; (b) one-time manual prune per host, keep opt-in;
+  (c) leave as-is.
+
+
+  If (a): add jobs_units_prune to the converge-check jobs-units-converge invocations (all 7 hosts), verify prune
+  task only targets units matching rendered naming (never hand-managed units outside manifest naming), run converge-check
+  --check first, then apply on tony-dell and confirm the 15 orphans are removed and drift count drops. Also re-run
+  render-jobs for the jobs-catalog idc03.yml drift found in the same audit.
+
+
+  Context: ansible/inventory/hosts.yml jobs_units group; playbook playbooks/jobs-units-converge.yml; checker scripts/ops/jobs-render-drift.py;
+  converge driver scripts/ops/converge-check.py.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797584128
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-173527-found-via-scripts-ops-jobs-ren
+  sweep:
+    stale_running: 2026-12-18 17:48
+  verified: true
+ref: OPS-0110
+comms:
+- at: 2026-12-18 15:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 15:45
+  from: tony
+  text: 'raised request orphan-rendered-units-15-pairs-on-tony-d-4ee7b9: Orphan rendered units (~15 pairs on tony-dell,
+    likely more fleet-wide) fail drift-check forever. The converge playbook c'
+- at: 2026-12-18 15:53
+  from: tony
+  text: 'answered orphan-rendered-units-15-pairs-on-tony-d-4ee7b9: Auto-prune fleet-wide (recommended)'
+- at: 2026-12-18 15:53
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 15:55
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 15:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.58 > 0.7)'
+- at: 2026-12-18 15:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 15:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:56
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:56
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:56
+  from: chaba
+  text: 'idc02 defers: disk headroom 310MB < 2048MB floor'
+- at: 2026-12-18 15:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:56
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:57
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.44 > 0.75)'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 16:23
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-12-18 16:24
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 17:34
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 17:35
+  from: chaba
+  text: started devin-task-20261218-173527-found-via-scripts-ops-jobs-ren on tony-omen (dispatch executor=devin)
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): jobs-units-converge --check fails rc=2 on not-yet-installed manifest units
+    (syst; jobs-render-drift''s old WARN deferral assumed audit-fleet-services covered missi; [jobrun-regress-ansible-audit-board-idc02]
+    root cause: jobs-render-drift phase-1; conformance verdicts for playbooks should grep the DECLARING SSOTs (ssot.jobs.ym;
+    jobs-render-drift FAILs split cleanly into repo-side (committed generated/ vs ma; Installed units can carry
+    hand-drift the manifest never decla'
+- at: 2026-12-18 17:35
+  from: devin
+  text: 'dispatch picked up on tony-omen. Prior board request already answered: Auto-prune fleet-wide (option a).
+    Reading converge-check + playbook, will wire jobs_units_prune into the 7 jobs-units-converge pairs, verify prune
+    scope, run --check then apply on tony-dell.'
+- at: 2026-12-18 17:42
+  from: devin
+  text: 'DONE — option (a) implemented per Tony''s earlier answer. converge-check.py gained EXTRA_E (per-playbook
+    extra -e pairs on check+apply+fix_command); jobs-units-converge now always gets jobs_units_prune=true across
+    all 7 hosts — orphan deletes are file-module whitelist-safe so they auto-apply+reverify each cycle. Prune scope
+    verified marker-gated (hand-managed units never match). Live: pruned 28 orphan files/14 pairs on tony-dell +
+    daemon-reload; also installed con01/deploy-map-audit pair and refr'
+- at: 2026-12-18 17:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-173527-found-via-scripts-ops-jobs-ren no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 17:49
+  from: chaba
+  text: 'merge-sweep: merged 84cec57f (dispatch/20261218-173527-found-via-scripts-ops-jobs-ren from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-173527-found-via-scripts-ops-jobs-ren.md)
+    — auto-closed'
+- at: 2026-12-18 17:49
+  from: local
+  text: 'pub milestone: card verified: enable-jobs-units-prune-in-converge-chec-8fa596 on idc03 — merged 84cec57f
+    (dispatch/20261218-173527-found-via-scripts-ops-jobs-ren from tony-omen) -> origin/master — verified — a — merged
+    84cec57f (dispatch/20261218-173527-found-via-scripts-ops-jobs-ren from tony-omen) -> origin/master — verified
+    — auto-closed [evt-7d946254ad4db66c]'
+- at: 2026-12-18 17:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-173527-found-via-scripts-ops-jobs-ren,
+    branch dispatch/20261218-173527-found-via-scripts-ops-jobs-ren on tony-omen'
+- at: 2026-12-18 17:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 17:50
+  from: chaba
+  text: pushed dispatch/20261218-173527-found-via-scripts-ops-jobs-ren to origin
+- at: 2026-12-18 17:50
+  from: chaba
+  text: dispatch/20261218-173527-found-via-scripts-ops-jobs-ren already in origin/master (ancestor check after merge
+    failure)
+requests:
+- id: orphan-rendered-units-15-pairs-on-tony-d-4ee7b9
+  ask: Orphan rendered units (~15 pairs on tony-dell, likely more fleet-wide) fail drift-check forever. The converge
+    playbook can auto-delete them via jobs_units_prune — currently opt-in and never passed. Enable permanently?
+  status: answered
+  at: 2026-12-18 15:45
+  from: tony
+  options:
+  - label: Auto-prune fleet-wide (recommended)
+    detail: Add jobs_units_prune to converge-check's jobs-units-converge calls — orphans self-delete every cycle,
+      drift signal stays clean
+  - label: One-time manual prune
+    detail: Run prune once per host now, keep opt-in for future
+  - label: Leave as-is
+    detail: Orphans stay disabled/inert; drift-check noise accepted
+  answer: Auto-prune fleet-wide (recommended)
+claim:
+  since: 2026-12-18 17:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-173527-found-via-scripts-ops-jobs-ren.md

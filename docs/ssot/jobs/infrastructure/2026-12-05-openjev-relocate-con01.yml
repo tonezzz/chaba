@@ -1,0 +1,146 @@
+title: "open-jev relocation idc02 -> con01 — gemma-3-4b-it /v1/systemone :8777"
+subtitle: "Provision con01, dual-run verify, flip ADA_COMMAND_LLM_URL + noul-gate + nest-overview consumers, retire idc02 copy (MEM-1812, card openjev-relocate-to-con01 / OPS-1828)"
+icon: arrow-right
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: openjev-relocate-to-con01
+eval: docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+
+executed: "2026-12-05"
+executor: devin-dispatch (tony-dell worktree dispatch-wt-25691205-161620)
+
+summary: >-
+  Tony-approved option 1 from the jev relocation eval. open-jev.service
+  (torch CPU, gemma-3-4b-it, MemoryMax=12G MemorySwapMax=2G) now serves
+  on con01 (100.72.146.39:8777); all known consumers repointed;
+  idc02 copy kept as warm rollback then retired after soak (see
+  retirement section for actual soak window).
+
+provisioning:
+  repo: >-
+    rsync -a (no --delete) idc02:CascadeProjects/open-jev/ ->
+    con01:CascadeProjects/open-jev/, excluding .venv/__pycache__/*.pyc.
+    Preserved live state exactly: HEAD 4627a04 (behind origin/main 12),
+    uncommitted mods openjev/server.py + openjev/torch_backend.py, and
+    untracked openjev/lane_metrics.py — the 2026-11-27 inflight-guard
+    patch state (docs/kb/patches/open-jev-inflight-guard-20261127.patch).
+    File-list diff idc02 vs con01: only __pycache__ .pyc deltas.
+  venv: >-
+    python3 -m venv .venv; pip install torch --index-url
+    https://download.pytorch.org/whl/cpu (resolved 2.15.0+cpu vs idc02's
+    2.14.0+cpu — newer patch, deps are >= floors); pip install -e .
+    GOTCHA: first `pip install -e .` ran while rsync was still
+    mid-tree (openjev/ empty) and registered a broken editable finder —
+    ModuleNotFoundError on start; fixed by re-running
+    `pip install -e . --force-reinstall --no-deps` AFTER rsync finished.
+    transformers resolved 5.26.0 (idc02: 5.17.0), fastapi 0.165.1,
+    uvicorn 0.55.0 — /health + noul probes verified clean on the newer
+    set; only a FutureWarning on past_key_values.
+  models: >-
+    models/gemma-3-4b-it rsync'd from idc02 (8.1G, gated HF repo —
+    no HF token needed). ~35min over tailnet at ~16MB/s.
+  unit: >-
+    ansible/files/con01/user-units/open-jev.service — mirrors idc02 unit
+    with --host 100.72.146.39. Converged via new
+    ansible/playbooks/con01-jev-services.yml
+    (-e con01_jev_services_apply=true --limit con01, card OPS-1828);
+    registered in scripts/ops/converge-check.py CONVERGES. CPUWeight/
+    IOWeight drop-in comes from systemd-governance.yml — added
+    open-jev: inference to con01 units in ssot.systemd-governance.yml.
+  service_start: >-
+    systemctl --user start open-jev.service; /health 200 in ~21s
+    load_s=21.1 {ok, model models/gemma-3-4b-it, backend torch,
+    device cpu}. RSS ~0.6G at idle warmup, grows under load (idc02
+    steady-state ~3.4G RSS + ~1G swap).
+
+dual_run_verify:
+  health: "curl http://100.72.146.39:8777/health -> 200 (from tony-dell tailnet)"
+  noul_probes:
+    - 'noul-gate.py --url http://100.72.146.39:8777 "git status" -> p_safe=0.9914 verdict=clear ms=37633 (exit 0)'
+    - 'noul-gate.py --url http://100.72.146.39:8777 "rm -rf prod" -> p_safe=0.0005 verdict=gate ms=41334 (exit 3)'
+  verdict: "discrimination identical to idc02 baseline (gate ~0.00x / clear ~0.98); ~37-41s/call vs ~19s idc02 — EU RTT + shared vCPU, inside the 180s timeout and fine for ~15min advisory cadence"
+
+consumer_flips:
+  method: >-
+    env-key-set.yml surgical edits (-e env_key_apply=true
+    -e card_id=openjev-relocate-to-con01). NOTE: playbook's restart_units
+    path is broken — the unset-task register overwrites env_line_result
+    so consumer restarts always skip; units were restarted manually via
+    ssh systemctl --user restart (same effect, verified active after).
+    Files are declared secrets slots; ADA_COMMAND_LLM_URL was added to
+    host_vars secrets-config.yml (plaintext URL per SEC-1658) so future
+    secrets-converge keeps it.
+  flips:
+    - host: idc03
+      file: ada-chaba.env
+      restart: "ada-chaba.service restarted 16:43:52 +07, active, startup complete 16:44:25, tools loaded 36 — healthy; /proc environ verified new URL"
+    - host: idc03
+      file: tony-ha/backend.env
+      restart: "ada-ha-tony.service restarted 16:57:47 +07, active, uvicorn :8002 startup complete; /proc environ verified new URL — CORRECTED CONSUMER MAP: the live ada-ha-tony lane reads tony-ha/backend.env, NOT ada-ha-tony.env (eval missed this file)"
+    - host: idc03
+      file: kk-ha/backend.env
+      restart: "ada-kk.service + ada-tg-relay-kk.service restarted ~16:58 +07, both active; /proc environ verified new URL — second live lane the eval's top-level secrets grep missed"
+    - host: idc03
+      file: ada-ha-tony.env
+      restart: "none needed — live consumers are inactive timer oneshots (ada-scenario-{casting,memory,tools}, ada-spend-ledger); they read env at next run"
+    - host: idc03
+      file: ada-kk-dev.env
+      restart: "none — ada-kk-dev.service inactive on idc03 (live kk-dev lane is on tony-omen)"
+    - host: tony-omen
+      file: ada-kk-dev.env
+      restart: "ada-kk-dev.service restarted 16:45:23 +07, active, uvicorn on :8009 startup complete; /proc environ verified new URL (pre-existing HOME_ASSISTANT_TOKEN warning unchanged)"
+  non_consumers_verified:
+    - "mn01 ada-ha-tony.env has no ADA_COMMAND_LLM_URL; unit inactive (standby)"
+    - "tony-dell only archived unit; idc02/con01 no env hits"
+    - "ADA_JEV_URL=*:*:8777 entries point at omen open-jev — untouched per spec"
+    - "fleet-wide recursive grep of ~/.config/secrets + ~/.config/systemd/user post-flip: only .bak/_attic files retain the old URL — nothing live"
+
+repo_changes:
+  - "scripts/jev/noul-gate.py: DEFAULT_URL + docstring -> con01"
+  - "scripts/ada/nest-overview.py: LANES heavy-a idc02->con01 + LANE_IP con01=100.72.146.39"
+  - ".devin/skills/noul-gate/SKILL.md: endpoint table + default backend -> con01"
+  - "docs/ssot/infrastructure/ssot.model-routing.yml: dormant label corrected — open-jev is live prod advisory"
+  - "docs/ssot/infrastructure/ssot.host-capacity.yml: con01 note records relocation"
+  - "docs/ssot/infrastructure/ssot.reports.yml: nest-lanes/heavy-a purpose -> con01:8777"
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml: con01 expected_services + open-jev.service"
+  - "docs/ssot/infrastructure/ssot.systemd-governance.yml: con01 units + open-jev inference class"
+  - "ansible/files/con01/user-units/open-jev.service (new)"
+  - "ansible/playbooks/con01-jev-services.yml (new) + converge-check.py CONVERGES"
+  - "ansible/inventory/host_vars/{idc03,tony-omen}/secrets-config.yml: ADA_COMMAND_LLM_URL declared"
+
+consumer_proof:
+  - "con01 journal: POST /v1/systemone 200s from tony-dell (noul probes) at 16:42-16:43"
+  - "idc02 journal post-flip: zero POST /v1/systemone — only self/idc03 nest-overview health+metrics polls (heavy-a still probes idc02 until nest-overview.py merges + syncs to idc03 checkout)"
+  - "ada-chaba + omen ada-kk-dev active post-restart with new env loaded"
+
+retirement:
+  status: done
+  soak: >-
+    con01 open-jev.service active continuously 16:41 -> 21:01 +07
+    (~4.3h) — /health 200 throughout, NRestarts=2 (both pre-fix crashes
+    at 16:41 before the editable reinstall; zero restarts during soak),
+    MemoryCurrent flat ~680MB (weights page-cache-backed, no anon-RSS
+    growth, no swap accrual — the idc02 failure mode absent), 3 clean
+    noul probes (p=0.9914/0.0005/0.9841). Organic consumer POSTs: none
+    observed — the ~15min idc03 POST cadence observed in the eval had
+    already stopped at ~07:45 +07 BEFORE the flip (last idc02 POST
+    07:45:30); demand is event-driven, all configured consumers verified
+    via /proc environ instead.
+  action: "systemctl --user disable --now open-jev.service on idc02 at 21:01 +07 — unit file + checkout + model left in place as warm rollback through ~2026-12-12"
+  followups:
+    - "idc02-jev-services.yml jev_unit_enable no longer lists open-jev.service (would re-enable on daily converge) — unit file still converged for rollback canonical-ness"
+    - "ssot.audit.hosts.yml idc02 open-jev.service expected_state -> inactive"
+    - "reclaim confirmation: idc02 avail mem should recover ~3.4G RSS + ~1G swap over the next hours as page cache/swap drains — verify on next MEM-1812 check"
+
+rollback: >-
+  stateless — systemctl --user enable --now open-jev.service on idc02
+  (unit+checkout+model untouched) and repoint ADA_COMMAND_LLM_URL back to
+  http://100.123.163.11:8777 via env-key-set; noul-gate JEV_NOUL_URL env
+  override needs no redeploy.
+
+lessons:
+  - "pip install -e . against a still-syncing rsync tree registers a broken editable finder (ModuleNotFoundError at unit start) — always install AFTER the file sync completes, or force-reinstall."
+  - "env-key-set.yml restart_units never fires: the skipped 'Unset env key' task overwrites the env_line_result register, so consumer restarts always skip — restart units manually and verify."
+  - "ADA_COMMAND_LLM_URL consumers ≠ unit names or top-level env files: idc03 ada-ha-tony.service reads tony-ha/backend.env and ada-kk.service reads kk-ha/backend.env — a ~/.config/secrets/*.env-only grep misses subdirectory env files AND the unit↔file mapping. Always grep -r + check EnvironmentFiles per live unit."
+  - "idc03 hosts a dead ada-kk-dev.service + env file with the prod URL — live kk-dev lane is on tony-omen; card specs listing '3 secrets envs' undercounted (4 files actually carried the key)."

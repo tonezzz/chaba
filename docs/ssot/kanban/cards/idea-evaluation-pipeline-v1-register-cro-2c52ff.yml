@@ -1,0 +1,400 @@
+id: idea-evaluation-pipeline-v1-register-cro-2c52ff
+title: 'Idea-evaluation pipeline v1: register + cross-check + batch screen + status view'
+column: done
+updated: 2026-12-18 09:07
+priority: high
+tags:
+- meta
+- process
+- research
+- pipeline
+spec: 'Tony directive 2026-12-14: ''for every idea I input, I wish to have a system to cross it with all of our
+  recorded ideas for expanding... make sure that we evaluate/test everything systematically. Computing is cheap
+  and batch work is efficient — explore in big pictures, test in batches, define tools to test them in batch. How
+  do we integrate this into our working flow?''
+
+
+  CONTEXT: we have the pieces but not the connective tissue — kanban cards capture ideas, lessons capture knowledge,
+  dispatch executes, and the lab has ~15 bespoke eval scripts (hypothesis_eval.py, signal_screen.py, factor_test.py,
+  regime_calendar_screen.py, set_sector_rotation.py...) but NO unified registry, NO mandatory cross-check, NO batch
+  harness, NO idea status view.
+
+
+  BUILD v1 (keep scope tight — registry + procedure first, harness grows organically):
+
+
+  1. IDEA REGISTER — docs/ssot/idea-register.yml: entries {id, idea, source(chat|voice|card), stage(captured|data-audit|screening|verdict-survives|verdict-dead|parked|ledger|promoted|retired),
+  hypothesis(falsifiable one-liner), data_needs, cards[], lessons[], revisit_after (for parked — fixes the ''waiting-on-time
+  ideas die'' class like OPS-2408), updated}. SEED with current live ideas: sector-rotation, industry-linkage, seasonal,
+  VI-US, eToro, global wave-2 follow-ups (bovespa overlay, DXY gold), mid-cap (dead — record the negative!), verdict-calibration.
+
+
+  2. RESEARCH-IDEA CARD TEMPLATE — standard spec fields for idea intake: hypothesis (falsifiable), data audit, cheapest
+  possible test, verdict criteria, stage. New idea cards use it; old cards can be backfilled lazily.
+
+
+  3. CROSS-CHECK SCRIPT — scripts/idea-crosscheck.py <idea-text>: searches board-api cards + MDDB chaba-lessons
+  + docs/reports/ filenames for overlap/contradiction/synergy; outputs ''related: X, contradicts: Y, already-tested:
+  Z''. Run at idea intake (agent runs in chat) AND as dispatch primer step for research cards.
+
+
+  4. STATUS VIEW — scripts/idea-status.py: renders register as stage x domain table + parked-past-due list; this
+  is the ''what are we exploring'' answer. Wire into weekly sweep or on-demand.
+
+
+  5. BATCH SCREEN HARNESS v1 (thin): experiments/gold-thb-usd-causality/screens/ — hypothesis config YAMLs (universe,
+  signal def, horizon, benchmark, cost) + runner emitting standard stats block {n, hit_rate, t_stat, spread, per_year_consistency,
+  multiple_testing_flag}. v1 wraps EXISTING tests as plugins (correlation screen, factor sorts, seasonal check)
+  — new cheap tests register as configs, not new scripts. Full harness is v2; do not boil the ocean.
+
+
+  WORKFLOW INTEGRATION (document in the register file header): Tony inputs idea -> agent cards with template + runs
+  crosscheck + reports overlaps in chat -> dispatch tests cheapest version -> verdict recorded on card+lesson ->
+  survivors get mark-only ledger -> promotion via pre-registered criteria (vi-paper pattern generalized). Parked
+  ideas carry revisit_after and resurface in status view.
+
+
+  DONE WHEN: register seeded + schema validated, crosscheck script works on a test idea, status view renders, template
+  documented, one existing idea (e.g. seasonal) migrated end-to-end as proof. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  attempts: 1
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091944-tony-directive-2026-12-14-for-.service:
+    Failed with result ''exit-code''. | devin-task-20261215-091944-tony-directive-2026-12-14-for-.service: Consumed
+    27.831s CPU time.'
+  sweep:
+    stale_running: 2026-12-14 20:30
+    session_gone: 2026-12-14 20:30
+  runner: con01
+  task_id: 20261215-115809-tony-directive-2026-12-14-for-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261215-115809-tony-directive-2026-12-14-for-/transcript.json
+    | devin-task-20261215-115809-tony-directive-2026-12-14-for-.service: Consumed 1min 47.113s CPU time, 227.3M
+    memory peak, 0B memory swap peak.'
+  verified: true
+ref: OPS-2448
+comms:
+- at: 2026-12-14 19:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:30
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-14 19:30
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:30
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 19:31
+  from: chaba
+  text: started devin-task-20261214-193121-tony-directive-2026-12-14-for- on tony-macbook (dispatch)
+- at: 2026-12-14 19:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [chaba-memory-fleet-status-section]
+    primer injected 8 lesson(s): [memory-recall-; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s):
+    The chab; [jobrun-regress-audit-edge-upstreams-con01] primer injected 8 lesson(s): [jobrun; [set-pit-constituents]
+    primer injected 8 lesson(s): Dispatch '
+- at: 2026-12-14 19:31
+  from: devin
+  text: 'started: exploring lab scripts, ssot templates, and idea sources to seed the register'
+- at: 2026-12-14 19:56
+  from: tony-macbook
+  text: 'finished (failed): exit=1 1214-193121-tony-directive-2026-12-14-for-.service: Failed with result ''exit-code''.
+    | devin-task-20261214-193121- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-193121-tony-directive-2026-12-14-for- (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-14 20:26'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T13:26:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T13:26:36Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:03
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-14 20:26
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:27
+  from: con01
+  text: claimed
+- at: 2026-12-14 20:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 20:28
+  from: chaba
+  text: started devin-task-20261214-202821-tony-directive-2026-12-14-for- on con01 (dispatch)
+- at: 2026-12-14 20:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [jobrun-regress-audit-edge-upstreams-con01]
+    primer injected 8 lesson(s): [jobrun; [set-pit-constituents] primer injected 8 lesson(s): Dispatch worktrees
+    on con01 ; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer inje'
+- at: 2026-12-14 20:28
+  from: devin
+  text: 'attempt 2 on con01: worktree is clean (prior run on tony-macbook left no commits), starting fresh build'
+- at: 2026-12-14 20:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-193121-tony-directive-2026-12-14-for- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 20:30
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261214-193121-tony-directive-2026-12-14-for- on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-14 20:33
+  from: con01
+  text: 'finished (failed): exit=1 RE | devin-task-20261214-202821-tony-directive-2026-12-14-for-.service: Failed
+    with result ''exit-code''. | devin-t — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-202821-tony-directive-2026-12-14-for- (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-14 21:03'
+- at: 2026-12-14 20:57
+  from: devin
+  text: 'SCOPE ADDITION (Tony approved 2026-12-14, weakness audit): the register/pipeline must also carry (1) FINDINGS-TO-ARTIFACT
+    dependency links — each merged research finding lists which downstream artifacts it confirms/contradicts/invalidates
+    (e.g. OPS-2446 invalidated the property->construction lead assumption inside SYNTEC/CK/QH verdict triggers —
+    that propagation was manual and will recur); (2) EXPERIMENT-COUNT accounting — running total of tests per family
+    + simple FDR-style disclosure in report'
+- at: 2026-12-15 08:41
+  from: devin
+  text: retry requested
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.43 > 0.7)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.02 > 0.8)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.19 > 0.7)'
+- at: 2026-12-15 08:41
+  from: con01
+  text: claimed
+- at: 2026-12-15 08:42
+  from: chaba
+  text: started devin-task-20261215-084228-tony-directive-2026-12-14-for- on con01 (dispatch)
+- at: 2026-12-15 08:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [jobrun-regress-audit-edge-upstreams-con01]
+    primer injected 8 lesson(s): [jobrun; [set-pit-constituents] primer injected 8 lesson(s): Dispatch worktrees
+    on con01 ; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer inje'
+- at: 2026-12-15 08:44
+  from: devin
+  text: 'attempt 3 on con01: prior failures were provider rate-limit exits with no commits lost; starting build
+    (register + template + crosscheck + status + harness v1)'
+- at: 2026-12-15 08:44
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 08:46
+  from: con01
+  text: 'finished (failed): exit=1 RE | devin-task-20261215-084228-tony-directive-2026-12-14-for-.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-084228-tony-directive-2026-12-14-for- (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-15 09:16'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-15T02:16:45Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:16:46Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-15T02:16:20Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261214-193121-tony-directive-2026-12-14-for- ended 13h ago
+    still dirty — 19 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261214-193121-tony-directive-2026-12-14-for-
+    transcript if the work matters.'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T02:16:20Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:19
+  from: con01
+  text: claimed
+- at: 2026-12-15 09:19
+  from: chaba
+  text: started devin-task-20261215-091944-tony-directive-2026-12-14-for- on con01 (dispatch)
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [jobrun-regress-audit-edge-upstreams-con01]
+    primer injected 8 lesson(s): [jobrun; [set-pit-constituents] primer injected 8 lesson(s): Dispatch worktrees
+    on con01 ; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer inje'
+- at: 2026-12-15 09:24
+  from: con01
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091944-tony-directive-2026-12-14-for-.service:  —
+    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-091944-tony-directive-2026-12-14-for- (rate-limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'con01 retry backoff: fail 2/3 — next claim not before 12-15 10:24'
+- at: 2026-12-15 11:57
+  from: tony
+  text: retry requested
+- at: 2026-12-15 11:57
+  from: con01
+  text: claimed
+- at: 2026-12-15 11:58
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-15 11:58
+  from: chaba
+  text: started devin-task-20261215-115809-tony-directive-2026-12-14-for- on con01 (dispatch)
+- at: 2026-12-15 11:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [jobrun-regress-audit-edge-upstreams-con01]
+    primer injected 8 lesson(s): [jobrun; [set-pit-constituents] primer injected 8 lesson(s): Dispatch worktrees
+    on con01 ; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer inje'
+- at: 2026-12-15 12:02
+  from: devin
+  text: 'attempt 4 (this run): recon done — prior fails were provider rate-limits, no work lost. Building register
+    + template + crosscheck + status + screens harness v1 now; scope addition (findings-to-artifact links + experiment
+    counts) included.'
+- at: 2026-12-15 12:12
+  from: devin
+  text: 'DONE v1 (commits b2944440f29 + outcome doc on dispatch branch). Deliverables: docs/ssot/idea-register.yml
+    (10 ideas seeded incl. mid-cap verdict-dead, findings confirms/contradicts/invalidates links, experiment_counts
+    per family), docs/ssot/templates/research-idea.yml, scripts/idea-crosscheck.py (verified: oil-winter -> CONTRADICTS
+    prior REJECTED verdict; mid-cap -> verdict-dead), scripts/idea-status.py (stage x domain + parked-past-due --check
+    + FDR counts), experiments/gold-thb-usd-causality/s'
+- at: 2026-12-15 12:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 12:17
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 150.1s)
+- at: 2026-12-15 12:17
+  from: chaba
+  text: auto-merged 53debe71 (dispatch/20261215-115809-tony-directive-2026-12-14-for-) → origin/master
+- at: 2026-12-15 12:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-115809-tony-directive-2026-12-14-for-,
+    branch dispatch/20261215-115809-tony-directive-2026-12-14-for-'
+- at: 2026-12-15 12:17
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261215-115809-tony-directive-2026-12-14-for-/transcript.json
+    | devin-task-2'
+- at: 2026-12-15 12:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 12:20
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-115809-tony-directive-2026-12-14-for- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-115809-tony-directive-2026-12-14-for-.md) — auto-closed'
+- at: 2026-12-15 12:20
+  from: local
+  text: 'pub milestone: card verified: idea-evaluation-pipeline-v1-register-cro-2c52ff on idc03 — dispatch/20261215-115809-tony-directive-2026-12-14-for-
+    already in origin/master — verified — auto-closed — dispatch/20261215-115809-tony-directive-2026-12-14-for-
+    already in origin/master — verified — auto-closed [evt-f3de842ee39c3572]'
+- at: 2026-12-18 09:07
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261214-193121-tony-directive-2026-12-14-for-: dropped 19 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261214-193121-tony-directive-2026-12-14-for-
+    transcript if needed.'
+claim:
+  since: 2026-12-15 11:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 12:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-115809-tony-directive-2026-12-14-for-.md

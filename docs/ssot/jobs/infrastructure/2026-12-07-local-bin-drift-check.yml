@@ -1,0 +1,75 @@
+title: ~/.local/bin drift check extended beyond runner-agent to all repo-deployed scripts
+subtitle: 66 repo->bin deploys now registered; installed!=repo surfaces as runner-auto-<host> local-bin violations; desktop-standard.sh deploy path made ansible-canonical
+icon: shield-check
+date: 2026-12-07
+status: deployed
+card: local-bin-drift-check-beyond-runner-agent
+ref: OPS-2047
+check: tests/devin/test_local_bin_deploys.py
+
+context:
+  symptom: "~/.local/bin/desktop-standard.sh on tony-macbook contained a
+    power-profile section missing from scripts/devin/desktop-standard.sh —
+    the installed copy had drifted AHEAD of repo, so the next repo-driven
+    redeploy would have silently removed power profiling (found during the
+    Thai-keyboard fix). runner-agent.py already had a drift-defer check;
+    every other repo-deployed ~/.local/bin script had none."
+  root_cause: "Deploys were scattered: ansible/files pools, per-host
+    playbook copy tasks, systemd ExecStart manual copies, and pure-manual
+    installs — with no registry saying which bin entries are repo-owned
+    and which repo blob they must match."
+
+changes:
+  - "scripts/devin/local-bin-deploys.manifest.json (new): registry of 66
+    repo->~/.local/bin deploys outside runner-tooling.manifest.json —
+    ansible/files pools (dell/omen/idc02/idc03/macbook), playbook-deployed
+    scripts (mn01-canary, macbook-day-awake, run-cpu-job,
+    fleet-restic-backup, kk-external-backup, playlive browser helpers,
+    devin-desktop-watchdog), and repo-canonical manual installs
+    (job-run, session-harvest, devin-usage, health-snapshot,
+    prune-devin-sessions, staleness-sentinel, yt-*, line-chat-timeline,
+    mddb-restart-with-health, rika-wx-alert, cf-dns-upsert). Each entry
+    declares dest, source, hosts, required, deploy path."
+  - "scripts/board/runner-fleet-health.py: REMOTE_PROBE now reads the
+    manifest from origin/master on each probed host, hashes every
+    declared dest, and computes want = sha256(repo blob at origin/master)
+    via `git show` (bytes — run()'s text strip would corrupt the hash).
+    inst probing extended from 2 hardcoded tools to every pinned tool.
+    judge() emits 'local-bin' violations for drift (and missing
+    required deploys) only on hosts the entry declares; unreadable
+    manifest/source degrades to notes, never violations."
+  - "ansible/playbooks/tony-macbook-base.yml: canonical copy tasks for
+    desktop-standard.sh, display-scale-check (installed name has no .sh),
+    incident-capture.sh from scripts/devin/ — ansible is now the single
+    deploy path for the desktop-standard trio."
+  - "tests/devin/test_local_bin_deploys.py (new): manifest contract
+    (well-formed entries, existing sources, unique host+dest, hosts in
+    fleet, disjoint from tool pins, desktop_standard is ansible-canonical)
+    + judge() behavior (drift/missing/host-filter/unjudged cases)."
+
+verification:
+  tests: "pytest tests/devin/test_local_bin_deploys.py -> 11 passed,
+    66 subtests; pytest tests/board/test_fleet_host_parsing.py -> 7 passed"
+  syntax: "py_compile runner-fleet-health.py OK; REMOTE_PROBE string
+    compiles; ansible-playbook --syntax-check tony-macbook-base.yml OK"
+  live_drift_found: "First census already flags real drift:
+    devin-usage (repo newer, DEV-0044), prune-devin-sessions.sh (macbook
+    copy stale), job-run (mn01 diverged), staleness-sentinel.sh (dell+omen
+    carry LAN-IP EVENT_SSH default vs repo tailnet), kk-external-backup.sh
+    (macbook drifted). These surface as runner-auto-<host> card violations
+    on the next fleet-health sweep AFTER this merges — the manifest is
+    read from origin/master, so the check is inert until then."
+
+notes:
+  - "Surface channel: leaf scripts cannot gate claims like runner-agent's
+    _self_stale_check — they are not claim participants. The established
+    channel for host-level drift is the runner-auto-<host> card written
+    by runner-fleet-health.py (same one tool-pin violations use)."
+  - "Deliberately excluded: template/inline deploys whose installed bytes
+    cannot equal a repo blob (chaba-session-capture, ocb-converge.sh),
+    ansible/files pools already checksum-gated by their playbooks are
+    INCLUDED anyway so drift is caught even between converges, and
+    host-local scripts with no repo source are unjudged by definition."
+  - "kk-mac is in the fleet but runs no dispatch lanes here; manifest
+    hosts are runner_fleet names and the contract test asserts
+    membership."

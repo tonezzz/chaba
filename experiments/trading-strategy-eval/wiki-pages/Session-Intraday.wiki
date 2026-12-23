@@ -1,0 +1,86 @@
+= Session/Intraday God (H0) — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: candidate — eval1 2026-12-15 + gap-fade revival 2026-12-18 both rejected at cost; CAND-1 breadth tilt remains sole incubate''' — horizon H0 minutes–hours / H1 days · asset class thai-equities intraday. Registry id <code>session-intraday</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Intraday session-timing edges on SET names: opening-range, first-hour momentum, lunch-gap, close drift, breadth-conditioned afternoon momentum. 5m/15m/1h bars from the set-intraday collector (106 symbols, live since 2026-12-14 17:15 ICT).
+
+== 2. Edge hypothesis — why it should work ==
+
+Session microstructure creates short-horizon predictability — e.g. strong-breadth mornings continue into the afternoon.
+
+== 3. When it fails ==
+
+Transaction costs dominate at H0: eval1 (2026-12-15, 23 pre-registered variants on 49,996 symbol-days) found orb1h anti-predictive on stocks, first-hour momentum and close-trend ~zero edge, closing-auction unobservable in the feed; the only real gross effect — stock lunch-gap fade — was revived 2026-12-18 (13 variants): gap-down-long confirmed (+16.7–18.5bp gross, day-t 5–7, long-only) but still needs ≤~15–18bp RT vs the 30bp bar; passive-limit cheaper execution falsified by adverse selection; deep-gap (≤−1%) nets positive only on the survivorship-flagged thin tier. Baseline Oracle ceiling +140bp/day mean shows the ceiling is high but no simple rule reaches it.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+Baseline docs/reports/trading-strategy-eval/session-intraday-baseline.md (49,890 symbol-days, 106 symbols, 2024-12-16 → 2026-12-14): CAND-1 breadth-conditioned afternoon momentum tilt ≈ +12bp net per traded day on 31–74 event days (day-level t≈3.2, 74% hit). Eval1 docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.md: orb1h/fh1-cont/fh1-rev/gap-fade/gap-cont/auc-mom/close-trend × {idx,liq,all} + 15m sensitivity — all fail cost. Revival docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.md: gap-down-long +16.7–18.5bp gross confirmed but sub-cost; limit-entry execution adversely selected; deep-gap all-tier-only.
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Only untouched horizon class; collector now accumulating honest forward data
+* Breadth-conditioned tilt is a real, cost-aware survivor
+* Same-day Oracle quantifies the ceiling
+* eval1 cheaply retired the four canonical H0 setups
+
+'''Cons'''
+* CAND-1 event-day sample small; needs 6–12 months of 15m/5m bars
+* Full-market breadth history incomplete
+* Real spread/cost evidence still missing
+* Closing-auction prints absent from Yahoo feed
+* Execution vehicle undecided
+
+== 15. Known failure modes ==
+
+* Cost drag kills sub-30bp edges (eval1: 6/7 setups dead or sub-cost)
+* Breadth measure currently partial-universe
+* H0 signals are the most multiple-testing-prone
+* pm_open proxy less verified for stocks than indexes
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE forward-paper only — CAND-1 breadth-conditioned afternoon tilt is the sole survivor; eval1 rejected all four canonical setups and the 2026-12-18 gap-fade revival confirmed the edge is real (gap-down-long) but still sub-cost with no cheaper execution vehicle on this feed. God retires if CAND-1's forward paper also fails.'''
+
+Forward re-run ~2027-01-25 on accumulated 15m/5m bars is the OOS arbiter for CAND-1. Gap-fade revival needs real ≤15bp RT cost evidence (SET spread/fee schedule, maker rebates, block crosses) or ~6mo more intraday accumulation for forward persistence of the gap-down side — either requires fresh registration.
+
+== Sources ==
+
+* <code>docs/reports/trading-strategy-eval/session-intraday-baseline.md</code>
+* <code>docs/reports/trading-strategy-eval/session-intraday-baseline.json</code>
+* <code>docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.md</code>
+* <code>docs/reports/trading-strategy-eval/session-intraday-h0-eval1-2026-12-15.json</code>
+* <code>docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.md</code>
+* <code>docs/reports/trading-strategy-eval/session-gapfade-revival-2026-12-18.json</code>
+* <code>docs/ssot/kanban/cards/god-session-intraday-h0.yml</code>
+* <code>docs/ssot/kanban/cards/god-session-intraday-h0-eval1.yml</code>
+* <code>docs/ssot/kanban/cards/god-session-gap-fade-revival.yml</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

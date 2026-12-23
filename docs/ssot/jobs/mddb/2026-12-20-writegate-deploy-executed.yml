@@ -1,0 +1,42 @@
+title: "mddb-cms :11027 writegate deploy EXECUTED — wedge cleared, post-restart write herd draining"
+date: 2026-12-20
+host: idc03
+action: deploy
+card: mddb-embed-throughput-idc03-spec-gap
+executed_by: dispatch 20261220-111115-remainder-of-ops-report-distil (con01)
+approval: "Tony answered deploy-now on mddb-embed-throughput-idc03-spec-gap request mddb-cms-11027-has-been-write-wedged-8h-8b4baa at 10:30 ('Deploy now — repin quadlet Image=writegate + restart during active wedge')"
+
+summary: >
+  The approved writegate deploy sat unexecuted ~45min after approval
+  (merge-sweep apply_hold: 'approved apply has no observed exec'). This
+  dispatch executed it per the staged runbook: repinned Image to
+  localhost/mddb:2.19.14-writegate (007952d3b3ad) on both the live
+  quadlet and canonical stacks/idc03/mddb-cms/mddb-cms.container,
+  daemon-reload + restart mddb-cms.service at 11:14 +07.
+
+result:
+  wedge_cleared: true
+  evidence:
+    - "Before: /v1/health on :11027 -> 000 after 8s timeout (wedged ~9.5h since ~01:53); mddb-cms 59% CPU on embedstorm"
+    - "After: /v1/health -> 200 in 4.5ms at ~11:18; status healthy; writeAdmission{inflight,limit:16,refused} live"
+    - "Vector index rebuild completed (~20 collections, ada-cms-pages ready early)"
+    - "Writegate working as designed: saturated writes now fail fast 503+Retry-After instead of 30min handler pileups"
+  caveat: >
+    Post-restart thundering herd: ~9h of queued job-runs telemetry +
+    cms-automation writes + embed spill replay now contend for the
+    16-slot write admission. refused counter climbed past 3.3k by
+    ~11:55 and individual writes stayed slow — report-distill manual
+    rerun (11:18-11:48) hit the 30m unit timeout; only flood-digest
+    meta.updated moved (partial write landed). Pages remain stale;
+    herd should drain well before the 04:03 timer.
+
+files:
+  live_quadlet: "idc03 ~/.config/containers/systemd/mddb-cms.container (backup: .bak-20261220-writegate-deploy)"
+  canonical: "stacks/idc03/mddb-cms/mddb-cms.container — Image= repin committed on dispatch branch"
+
+rollback: "repin Image=localhost/mddb:2.19.14-embedstorm + daemon-reload + restart (~5min); embedstorm image retained on idc03"
+
+followups:
+  - "report-distill first post-move scheduled run 2026-12-21 04:03 +07 on idc03 — verify rc=0 once herd drains"
+  - "capacity item still open on wedge card: 57GB bbolt / 553k-doc job-runs on 4 cores — backpressure bounds symptom, does not add throughput"
+  - "quantization rollout path decision still open (separate request on mddb-fork-cms-write-path-backpressure-spec-gap)"

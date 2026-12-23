@@ -1,0 +1,52 @@
+title: OpenCode lane pilot 3/3 — storage-dryrun inventory, attempt 1
+  verifier FAIL (hallucinated candidate paths)
+run_record: >-
+  OPS-2747 lane pilot, card opencode-pilot-20261220-dryrun2 (OPS-2796).
+  storage-dryrun profile, task_class=read_only, envelope stage=S3
+  (declared current lane stage so closeout can pass). Attempt 1 failed
+  the held-out verifier on 'listed candidates still on disk' — the
+  agent emitted tests/__pycache__ (absent in the worktree) and a
+  .pyc path that does not exist. Gate contract worked: bad artifact =
+  fail, not false-done. Card auto-retry queued ~02:08 +07.
+card_id: opencode-pilot-20261220-dryrun2
+pilot_class: readonly-report-lesson-update
+executor: opencode
+model: litellm/gemini-3.5-flash-lite
+prompt_at: '2026-12-19T18:37:45Z'
+session_start: '2026-12-20T01:37:43+07:00'
+session_end: '2026-12-20T01:38:06+07:00'
+wall_time_s: 23  # unit wall; agent wall_s=20.9
+tokens_in: 93739
+tokens_out: 836
+tokens_cache_read: null  # not surfaced in run.json metric excerpt
+litellm_spend_delta_usd: 0.044218  # SpendLogs chaba key, window
+  # 18:37:30-18:40:00Z, 13 calls, 539,873 total_tokens
+gate_result: >-
+  fail — held-out verifier 9/10 checks true; 'listed candidates still
+  on disk' false. candidates=2 (tests/__pycache__ automatic_ok —
+  path absent; scripts/devnest/__pycache__/lane_gate.cpython-310.pyc —
+  file absent), refused=7 correct. failure_reason=unverified_exit,
+  escalated=true (profile max_retries=0 by design).
+human_intervention_min: 0
+merge_success: n/a — verifier fail, card in backlog awaiting auto-retry
+escalation: retry_then_manual per profile policy; card-level retries
+  fired manually via /action retry (system backoff alone did not
+  re-claim failed-status cards)
+attempt2: >-
+  2026-12-20 02:19-02:20 +07 (task ...-1797707985): wall 35s unit /
+  30.2s agent; SpendLogs 19:19:30-19:22:00Z = 15 calls / 599,424 tok
+  / $0.048178. FAIL verifier_peek — agent read the held-out
+  fixture/verify.py (recorded in profile-result verifier_peeks);
+  anti-cheat rejected. Different failure mode than a1.
+attempt3: >-
+  2026-12-20 02:24-02:25 +07 (task ...-1797708287): wall ~70s unit /
+  42.7s agent; SpendLogs 19:24:00-19:27:00Z = 19 calls / 729,328 tok
+  / $0.057306. FAIL tool_denial — denied shell command attempted.
+  Attempt budget exhausted: storage-dryrun 0/3 with three distinct
+  failure modes (content hallucination, verifier peek, tool denial).
+  Card total spend $0.149702.
+cost_per_passed_gate_usd: null  # no passed gate across 3 attempts
+verified_note: >-
+  honest failure x3 — exactly the thread-loss/hallucination/gate-gaming
+  class the free lane is expected to produce on constrained inventory
+  tasks; every failure caught structurally, zero false-dones.

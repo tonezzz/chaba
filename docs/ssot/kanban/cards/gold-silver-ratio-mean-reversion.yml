@@ -1,0 +1,29 @@
+id: gold-silver-ratio-mean-reversion
+title: GSR mean-reversion shadow theory — gold/silver ratio z-score advisor
+column: done
+updated: 2026-12-18 19:23
+brief: 'BEN-2588 score-layer candidate. Data ready: xau_usd.csv + xag_usd.csv daily (macro_ctx already computes
+  GSR level+5d). Hypothesis: extreme GSR z-scores mean-revert (silver catches up in risk-on, lags in stress). Build:
+  rolling 1y z-score of XAU/XAG -> shadow predictions at z>±2, resolve at 21d like other advisors. Backtest first
+  via advisor_backtest pattern; only emit live if the cell shows edge. Pre-registered kill: |edge| < transaction-cost
+  threshold.'
+priority: low
+spec: research/jh-style study on GSR z -> forward silver/gold relative returns; if edge, add theory to theories.json
+  + advisor_emit variant.
+ref: OPS-0120
+comms:
+- at: 2026-12-18 16:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:23
+  from: devin
+  text: 'KILLED per spec kill-criterion — tested on full 2014-2026 overlap (3040 bars): GSR pos-vs-200d AND 1y-zscore
+    terciles -> XAG-XAU relative returns flat at EVERY horizon: 5d ±0.3bp, 10d ±0.5bp, 21d ±0.9bp (all n~1000/bucket).
+    On extgate accumulate days also flat (±1.3bp). ''Extreme GSR mean-reverts'' does not exist at tradeable horizons
+    on this data — silver''s 2014-2026 re-rating was trend, not oscillation around gold. No variant built, no theory
+    registered. Cost: one analysis script.'
+- at: 2026-12-18 19:23
+  from: devin
+  text: closed by devin
+action:
+  status: done

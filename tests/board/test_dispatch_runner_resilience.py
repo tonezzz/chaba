@@ -206,7 +206,11 @@ class RunnerRateLimitTest(unittest.TestCase):
         self._saved = {k: getattr(m, k) for k in (
             "STATE_DIR", "RATELIMIT_FILE", "RATELIMIT_COOLDOWN_S",
             "RETRY_FILE", "RETRY_MAX", "HOST", "CAP", "MAX_LOAD_PC",
-            "WAITING_GATE")}
+            "WAITING_GATE") if hasattr(m, k)}
+        for k in ("FLEET_BRAKE_CACHE", "FLEET_BRAKE_ENABLED",
+                  "FLEET_BRAKE_CACHE_S", "FLEET_BRAKE_TIMEOUT_S"):
+            if hasattr(m, k):
+                self._saved[k] = getattr(m, k)
         self._tmpdir = tempfile.TemporaryDirectory()
         m.STATE_DIR = Path(self._tmpdir.name)
         m.RATELIMIT_FILE = m.STATE_DIR / "ratelimit.json"
@@ -217,6 +221,10 @@ class RunnerRateLimitTest(unittest.TestCase):
         m.CAP = 2
         m.MAX_LOAD_PC = 0
         m.WAITING_GATE = "off"
+        if hasattr(m, "FLEET_BRAKE_ENABLED"):
+            m.FLEET_BRAKE_ENABLED = False
+        if hasattr(m, "FLEET_BRAKE_CACHE"):
+            m.FLEET_BRAKE_CACHE = m.STATE_DIR / "fleet-brake-cache.json"
         self.posts = []
         self._saved_api = m.api
         m.api = lambda path, body=None: (
@@ -347,7 +355,8 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         self._saved = {k: getattr(kd, k) for k in (
             "CARD_DIR", "LOCK", "INDEX_FILE", "RENDER", "DISPATCH",
             "MY_LABELS", "POLICY_FILE", "HOST_CAP", "MAX_LOAD_PC",
-            "WAITING_GATE", "RATELIMIT_FILE", "PUSH_GUARD")}
+            "WAITING_GATE", "RATELIMIT_FILE", "PUSH_GUARD",
+            "DEVIN_LANE_ON")}
         self.cards = self.tmp / "cards"
         self.cards.mkdir()
         kd.CARD_DIR = self.cards
@@ -360,6 +369,11 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         kd.MAX_LOAD_PC = 0
         kd.WAITING_GATE = "off"
         kd.RATELIMIT_FILE = self.tmp / "ratelimit.json"
+        # hermetic lane: runner-agent's import leaks BOARD_API=idc03
+        # into os.environ, so a kd module loaded after it would POST
+        # acquire/status to the LIVE fleet semaphore — a real cap deny
+        # flaked test_push_capable_host_claims into 'queued'.
+        kd.DEVIN_LANE_ON = False
         # dispatch launcher stub — last stdout line is the task id
         self.launcher = self.tmp / "dispatch-stub"
         self.launcher.write_text("#!/bin/sh\necho fake-task-1\n")
@@ -367,12 +381,17 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         kd.DISPATCH = str(self.launcher)
         # host/policy probes that must not leak into the test env
         self._saved_push_capable = kd.push_capable
+        self._saved_push_capable_locked = kd.push_capable_locked
         self._saved_load_policy = kd.load_policy
         self._saved_active = kd.active_tasks
         self._saved_flush = kd._flush_notify
         self._saved_preflight = kd.wc.preflight
         self._saved_fleet = kd.dr.fleet_capabilities
         kd.push_capable = lambda repo: True
+        # audit S9: the in-flock claim path reads push_capable_locked
+        # (None = defer, never probe) — delegate so push_capable
+        # overrides in the tests still drive the real gate
+        kd.push_capable_locked = lambda repo: kd.push_capable(repo)
         kd.load_policy = lambda: {"kill_switch": str(self.tmp / "no-kill")}
         kd.active_tasks = lambda: 0
         kd._flush_notify = lambda: None
@@ -393,6 +412,7 @@ class KanbanDispatchGuardTest(unittest.TestCase):
         for k, v in self._saved.items():
             setattr(kd, k, v)
         kd.push_capable = self._saved_push_capable
+        kd.push_capable_locked = self._saved_push_capable_locked
         kd.load_policy = self._saved_load_policy
         kd.active_tasks = self._saved_active
         kd._flush_notify = self._saved_flush

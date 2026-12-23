@@ -1,0 +1,25 @@
+id: cms-auto-flood-alert
+title: CMS automation `flood-alert` stale
+brief: A scheduled report-page job ('flood-alert') is stale. Re-run it or check the generator — details in the note.
+column: done
+review_kind: triage
+generated: cms-auto-health
+priority: medium
+note: 'Auto-recovered 2026-12-22: flood-alert healthy for 2 consecutive ticks (status=ok, state=ok).'
+help: 'Trigger a manual regen: cms_automation run_now for ''flood-alert'' (or POST /api/cms/pages/flood-alert/regenerate).
+  If it repeats, check the page''s generator command in the registry doc.'
+updated: '2026-12-22'
+comms:
+- at: 2026-12-16 08:50
+  from: tony
+  text: verified
+- at: 2026-12-18 09:07
+  from: devin
+  text: '2026-12-18 sweep: review-column auto card — condition not re-verified this pass (kk-mac unreachable/asleep;
+    sdb already adjudicated false-positive 12-13). Left in review for next monitor cycle.'
+- at: 2026-12-22 09:18
+  from: devin
+  text: 'root cause reproduced locally: flood-alert scanned every ada-cms-automation registry key, so corrupt market-report:news
+    feed entries crashed it before state write. Fix opened in https://github.com/tonezzz/chaba/pull/400 — registry
+    scan is scoped to flood pages and malformed feed entries are skipped. Live dry-run after patch exits rc=0. Do
+    not close until merged, propagated, and the real timer runs green.'

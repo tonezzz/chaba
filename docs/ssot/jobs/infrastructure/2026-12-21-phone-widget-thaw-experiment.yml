@@ -1,0 +1,165 @@
+id: 2026-12-21-phone-widget-thaw-experiment
+title: chaba-phone — Termux:Widget (F-Droid) installed+signature-verified; invisible thaw VERIFIED live (34/34 pokes, zero node impact)
+date: 2026-12-21
+card: phone-watchdog-termux-widget-thaw-experiment
+dispatch: 20261221-141515-controlled-install-experiment-
+status: verified-positive — Termux:Widget invisible thaw works end-to-end; add-on LEFT installed for v3.8 patch per spec
+
+device: |
+  chaba-phone = HONOR NAA-LX2 (tailnet 100.92.65.6), adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb; Termux ssh
+  tony@100.92.65.6:8022 (key ~/.ssh/id_ed25519_phone on idc03).
+  Production watchdog v3.7 on idc03 untouched outside the controlled
+  window (driver trap restores timer+service on any exit).
+
+signature_gate: |
+  Tony's approval was conditional: install Termux:Widget ONLY if the
+  signature matches the F-Droid cert proven for installed com.termux
+  (OPS-2916 recon). All three checks passed:
+
+  1. com.termux re-verified live 14:1x +07: pm dump ->
+     versionName=0.118.3 versionCode=1002, sharedUserId com.termux/10218,
+     signatures=[7c3fcce] (Android Signature.hashCode 07c3fcce = F-Droid),
+     installer/initiating unchanged (shell/adb, 2026-12-15).
+  2. APK file integrity: https://f-droid.org/repo/com.termux.widget_1001.apk
+     downloaded to idc03 /tmp/termux-widget.*/ -> sha256 EXACT
+     45fb3f56a7248cb8e14b24b478357e340c63d6cfabb87ff5be94b667ad1688d6
+     (5,873,060 bytes) — the pinned official F-Droid build hash.
+  3. Signer cert parsed from the APK's own Signing Block (v2 id
+     0x7109871a + v3 id 0xf05368c0, parser: tmp-apk-signer-certs.py,
+     EOCD->"APK Sig Block 42"->length-prefixed signer->certs):
+     cert DER sha256 =
+     228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42
+     for BOTH schemes — byte-identical to the F-Droid Termux cert from
+     the recon (GitHub-debug cert b6da0148... absent).
+
+install: |
+  adb -s 100.92.65.6:5555 install -> "Performing Streamed Install /
+  Success" 14:20:45 +07. pm dump com.termux.widget: versionName=0.15.0
+  versionCode=1001 minSdk=24 targetSdk=28, sharedUserId com.termux/10218,
+  signatures=[7c3fcce] (same F-Droid cert -> shared-uid install
+  compatible), initiatingPackageName=com.android.shell. No prior
+  com.termux.widget existed (recon + pm list confirmed) — nothing
+  replaced.
+
+shortcut_task: |
+  $HOME/.shortcuts/tasks/watchdog-thaw created via Termux ssh:8022
+  (uid u0_a218=10218, HOME=/data/data/com.termux/files/home): mode 700,
+  sha256 18d01cf9b060d561abf566a8a156992c9dad03cf1fa6d717b485992eb9de62b4,
+  content = 3-line no-op (`#!/data/data/com.termux/files/usr/bin/sh`,
+  comment, `exit 0`). No pre-existing file (dir created fresh; sibling
+  ping.sh untouched).
+
+upstream_contract: |
+  Verified against termux-widget v0.15.0 source (the installed build):
+  - AndroidManifest: com.termux.widget/.TermuxLaunchShortcutActivity
+    exported=true, noHistory=true, launchMode=singleInstance,
+    taskAffinity=.TermuxLaunchShortcutActivity,
+    theme=@android:style/Theme.NoDisplay -> invisible, self-finishing.
+  - TermuxLaunchShortcutActivity.onResume ->
+    TermuxWidgetProvider.handleTermuxShortcutExecutionIntent(this,
+    getIntent()): reads extra com.termux.shortcut.token, compares to
+    TermuxWidgetAppSharedPreferences.getGeneratedToken(context) — a
+    lazy UUID.randomUUID() persisted under KEY_TOKEN in
+    shared_prefs/com.termux.widget_preferences.xml (first call
+    generates it — hence the spec's dummy-token launch).
+  - On token match: sendExecutionIntentToTermuxService uses
+    intent.getData().getPath() as executable, requires it under
+    ~/.shortcuts allowed paths, parent dir basename "tasks" ->
+    Runner.APP_SHELL + background=true + brief top-gravity toast
+    ("Executing task watchdog-thaw"), then
+    context.startForegroundService(com.termux/.app.TermuxService,
+    action=com.termux.service_execute, data uri scheme
+    com.termux.service_execute path=<file>) — headless, no
+    TermuxActivity.
+  - Our sent intent: component com.termux.widget/.TermuxLaunchShortcutActivity,
+    action com.termux.service_execute (ignored by handler — only token
+    extra + data path are read), data
+    com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw
+    -> getPath()=/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw.
+
+experiment: |
+  Driver docs/ssot/jobs/infrastructure/2026-12-21-phone-widget-thaw-exp.sh
+  (deployed idc03 ~/phone-widget-thaw-exp.sh). Serialization note: two
+  sibling controlled experiments held the phone first —
+  cyclic-launcher-reset (con01, aborted 14:22 on keyguard-bypass = Tony
+  active) and task-reset driver phone-task-exp.sh (ran until 14:49:34).
+  The driver's gate (locked AND no sibling phone-*-exp*.sh driver AND
+  watchdog active) deferred correctly until 14:52:29 +07, then ran
+  clean. Driver iterations: an early launch was killed pre-window
+  (bash incremental-read hazard after mid-run scp overwrite + a
+  pgrep self-match false-positive on transient $() subshells — fixed
+  by anchoring the pattern and excluding children-of-self; see
+  lessons).
+
+window: |
+  READY 14:52:29 +07 (phone Awake, mDreamingLockscreen=true = keyguard
+  engaged; baseline all uid_10218 freeze=0, ssh ok, phoneapp 200).
+  Token bootstrap 14:52:30-36: dummy-token launch rc=0 -> lazy UUID
+  generated -> prefs XML pulled via Termux ssh:8022 into umask-077
+  file -> UUID extracted to chmod-600 token file -> XML shredded
+  (token never printed/logged/committed; all am output shows
+  "(has extras)" only — raw logcat DID capture the adbd shell command
+  line with the token 34x, so the 96MB raw capture was shredded on
+  idc03 after extracting a token-redacted 80-line excerpt).
+  phone-watchdog.timer+service stopped 14:52:36-37 (both confirmed
+  inactive). Poke window 14:52:39 -> 14:55:42 +07: 34 iterations
+  (~5.4s cadence) of KEYCODE_WAKEUP + widget no-op task intent, all
+  rc=0. Samples every ~3-4s, ssh:8022+phoneapp:8000 probes every ~12s.
+  No aborts. Watchdog restored by explicit call 14:55:42 + trap
+  14:57:13; v3.7 daemon start logged 14:55:42, adb up, ssh
+  fail->ok, start-all.sh ran — production healthy through and after
+  the 90s observe.
+
+results: |
+  SUCCESS on every spec criterion:
+  - Intent chain verified live in logcat: adbd am-start -> START
+    u0 {act=com.termux.service_execute cmp=...TermuxLaunchShortcutActivity}
+    -> HwActivityManagerServiceEx unfreezeForSpeedUp
+    pkg=com.termux.widget pid=2445 uid=10218 -> activity RESUMED ->
+    PAUSED/finished (Theme.NoDisplay, noHistory — never visible; a
+    top-gravity "Executing task" Toast is the only UI, behind keyguard).
+  - Task executed: SELinux avc grants show com.termux.widget (pid 2445)
+    and com.termux (pid 6015) exec'ing
+    /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw and
+    /data/data/com.termux/files/usr/bin/dash — 56 execute grants +
+    6 execute_no_trans + 46 dash execs across the window (~34 task runs
+    + token-gen launch + retries).
+  - Invisible: mFocusedApp/ResumedActivity only ever showed the
+    PRE-EXISTING stale com.termux/.app.TermuxActivity t2171 (present at
+    baseline before any poke) or null — the widget activity never
+    dominated focus; no new visible Termux task. (topResumedActivity
+    is not emitted by this build's dumpsys activity activities —
+    mFocusedApp+ResumedActivity used instead.)
+  - Keyguard: mDreamingLockscreen=true in EVERY sample (0 occurrences
+    of =false in the whole log) — never dismissed/bypassed.
+  - Node health: uid_10218 parent cgroup.freeze and pid_5347 (sshd/
+    python host) NEVER froze (0 samples =1). Only pid_13540 (14
+    samples) and pid_2445 widget process (6 samples) froze transiently
+    and cleared — matching the "transient freeze without ssh/phoneapp
+    failure" success clause. ssh:8022 ok 33/33 probes, phoneapp:8000
+    200 32/32 probes, zero failures.
+  - Widget process itself was unfrozen per-poke by Android's
+    unfreezeForSpeedUp — the mechanism does not depend on the frozen
+    state of the widget app.
+
+post_state: |
+  Per spec success rule: com.termux.widget LEFT INSTALLED (v0.15.0
+  vc1001, F-Droid cert) and ~/.shortcuts/tasks/watchdog-thaw LEFT in
+  place, configured for the follow-up v3.8 patch (invisible thaw =
+  KEYCODE_WAKEUP + this widget intent instead of visible Termux
+  pokes). Token remains in widget shared_prefs (app-internal, never
+  exported); the idc03 chmod-600 token copy was shredded. Full raw
+  phone logcat (96MB, contained token in adbd command lines) shredded;
+  token-redacted 80-line excerpt committed. Experiment driver log
+  (token-free, verified) committed.
+
+artifacts: |
+  docs/ssot/jobs/infrastructure/2026-12-21-phone-widget-thaw-exp.sh
+    (driver, deployed idc03 ~/phone-widget-thaw-exp.sh)
+  docs/ssot/jobs/infrastructure/2026-12-21-phone-widget-thaw-experiment.log
+    (202-line token-free run log)
+  docs/ssot/jobs/infrastructure/2026-12-21-phone-widget-thaw-experiment-logcat-excerpt.txt
+    (80-line token-redacted logcat evidence)
+  idc03 leftovers: ~/.local/state/phone-widget-thaw-exp.log,
+    -logcat-excerpt.txt, -nohup (raw 96MB logcat + token file shredded)

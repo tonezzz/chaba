@@ -1,0 +1,28 @@
+title: KAsset Recon — Order-Ack Feed Closes All Era-B Residuals
+subtitle: Card kasset-kplus-transaction-source (OPS-2256) — recon residuals
+  verified via K PLUS / Wealth PLUS order acks, 2026-12-13
+icon: check
+
+report:
+  status: completed
+  completed_at: "2026-12-13"
+  summary: |
+    Card asked for a transaction-level source for K PLUS / K-My Funds    orders to close era-B recon residuals, or per-residual documentation    of why they are un-closable. The order-ack feed (kasset_trades*.jsonl    role=order rows: date+fund+amount) is now joined into kasset-recon.py    and EVERY residual is VERIFIED — zero unexplained.
+    Changes (kasset-recon.py):    - load_orders()/order_fund(): all role=order acks; leading K-XXXX code      regex-extracted (k-plus parser leaves trailing text in Fund Code).    - era_b_recon(orders=): bank debits matched to buy acks (±5d, ±1%);      the ack's fund is authoritative over the STM channel label.      Unmatched debits fall back to channel/growth attribution.    - explain_residuals(): adjacent-month opposite-sign pairs checked      against straddle legs (buys via month-end rule, sells against the      ACTUAL redemption credit). Verdicts land in the report +      kasset_summary.json era_b.resid_explanations.
+    Verified residuals (all settlement straddles):    - K-TREASURY 202412<->202501 (+22,018u) = Dec-31-2024 ฿300k K PLUS buy.    - K-WPBALANCED 202512<->202601 (21,000u) = Dec-23-2025 ฿214,659.43      sell, credit 2026-01-05.    - K-FIXED-A 202509<->202510 (54,830u) = Sep-29/30 sells paid Oct-1/2.
+    Dead ends documented: 8 old fund-report delivery emails (no    transactions); K-My Funds has no public API (manual export only); the    10 consolidated statement PDFs are position snapshots, not    transactions (harvested separately). No KAsset statement emails exist    after May-2018.
+  verification: |
+    BANK_HARVEST_DIR=/tmp/kasset-test-bh (symlinks to tony-dell
+    ~/bank-harvest) python3 kasset-recon.py on tony-dell:
+    eraA realized -390,084.61; eraB proceeds 4,971,771.48 /
+    subscriptions 5,595,350.00 (unchanged); residual explanations
+    3 pairs verified, 0 partial, 0 no-order-evidence, 0 flagged
+    singles. Report section '-- residual explanations
+    (order-ack verified) --'; summary JSON gains
+    era_b.resid_explanations.
+
+  followups:
+    - Harvest the 10 monthly Consolidated Statement PDFs
+      (Oct-2017->Apr-2018) to extend era-A statement anchors past
+      2016-12 — position-level only, reduces auto_* estimation in
+      the K-GOLD tail.

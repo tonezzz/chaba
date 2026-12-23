@@ -1,0 +1,21 @@
+# oauth2-proxy (musics.surf-thailand.com root) — Google OAuth gate -> Navidrome
+# on tony-dell tailnet :4533. Card kk-music-public-edge.
+# /rest/* bypasses the Google gate (skip-auth-route) so Subsonic/Tempo
+# clients authenticate with Navidrome credentials directly.
+# Shared env: ~/.config/secrets/oauth2-proxy.env (see oauth2-proxy.env.example)
+# Allowlist: ~/.config/oauth2-proxy/emails.txt mounted at /etc/oauth2-proxy/emails.txt
+[Container]
+Image=quay.io/oauth2-proxy/oauth2-proxy:v7.12.0
+ContainerName=oauth2-proxy-music
+Network=host
+Volume=%h/.config/oauth2-proxy/emails.txt:/etc/oauth2-proxy/emails.txt:ro,Z
+EnvironmentFile=%h/.config/secrets/oauth2-proxy.env
+Exec=--http-address=127.0.0.1:4180 --upstream=http://tony-dell.taila0626a.ts.net:4533 --redirect-url=https://musics.surf-thailand.com/oauth2/callback --cookie-domain=musics.surf-thailand.com --skip-auth-route=^/rest/ --email-domain=gmail.com
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

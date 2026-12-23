@@ -1,0 +1,142 @@
+id: board-api-wedge-watchdog-v2
+title: board-api wedge watchdog — probe /health, comms alert after N failures
+column: done
+updated: 2026-12-20 01:19
+brief: board-api is THE write door (cards/lessons/reports/inbox/publish) on idc03 with no health watchdog of its
+  own — mddb has wedge-watchdog, board-api doesn't. A silent stall freezes the whole mutation surface. (Re-file
+  of AUD-2763 — program slug chaba-ops was unregistered.)
+priority: medium
+spec_verified: '2026-12-19'
+tags:
+- board-api
+- monitoring
+- resilience
+spec: 'Context: board-api.service on idc03:10000 is the single mutation door per AGENTS.md unified-mutation-door.
+  mddb-cms has mddb-cms-wedge-watchdog (OPS-2736 exists for its alert log). board-api has outbox-retry (OPS-2738
+  fixes quarantine) but nothing probes whether the service itself is alive/responsive. WORK: (1) Check whether board-api
+  already exposes /health or /status — if not add a trivial health endpoint returning {ok, uptime, outbox_depth}
+  (cheap, no deps). (2) Declare a watchdog job in ssot.jobs.yml following the mddb-cms-wedge-watchdog pattern: probe
+  http://127.0.0.1:10000/health (or the tailnet URL) every 5min from idc03 itself; after 3 consecutive failures
+  file ONE comms alert (deduped — don''t spam per failure) and auto-resolve when healthy again. (3) Render the unit
+  via the normal jobs pipeline (render-jobs-catalog / systemd render) — do NOT hand-install; declared-or-dead. (4)
+  COVER the degraded-but-alive case: health endpoint should include outbox pending count + last successful WP write
+  timestamp so a wedged-outbox state alerts even when HTTP 200s. DONE WHEN: unit declared + rendered + active on
+  idc03, a forced failure produces exactly one comms alert, recovery produces one resolve note, PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797689016
+  runner: tony-omen
+  attempts: 1
+  task_id: 20261220-005832-context-board-api-service-on-i
+  result: 'exit=0 are/devin-dispatch/tasks/20261220-005832-context-board-api-service-on-i/transcript.json | devin-task-20261220-005832-context-board-api-service-on-i.service:
+    Consumed 2min 37.281s CPU time over 9min 45.849s wall clock time, 1.3G memory peak.'
+  verified: true
+ref: AUD-2765
+comms:
+- at: 2026-12-19 21:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1270MB < 2048MB floor'
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.26 > 0.7)'
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:06
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:19
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 23:25
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:57
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 00:58
+  from: chaba
+  text: started devin-task-20261220-005832-context-board-api-service-on-i on tony-omen (dispatch executor=devin)
+- at: 2026-12-20 00:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml `name:` flows verbatim into the rendered unit Description —
+    stale ; timer-alert cards can be re-queued after an already-merged fix — check card comm; timer-alert cards
+    for ada-ocb-eval re-queue a stale runner-agent spec; the real ; [mddb-cms-wedge-alert] [2026-12-14 09:46] AUTO-RESTART
+    — 3 consecutive /health f; [mddb-cms-wedge-alert] [2026-12-14 09:46] WEDGE SUSPECTED — mddb-cms.service /he;
+    [news-jobs-duplicate-timers-cleanup] wp-lane-timeline idc03 d'
+- at: 2026-12-20 01:05
+  from: devin
+  text: 'progress: /health extended ({ok,uptime_s,commit_outbox_pending,pub_outbox_pending,pub_outbox_due,last_wp_write_ts,wp_write_fail_streak});
+    new scripts/board/board-api-watchdog.py; job board-api-watchdog declared in ssot.jobs.yml (5min, idc03, alert-after-3
+    deduped -> card board-api-wedge-alert); rendered units committed under systemd/generated/idc03/; watchdog verified
+    live: forced dead-port probe -> exactly 1 alert + card created, recovery -> 1 RESOLVED. Next: commit + jobs-units-converge
+    on idc'
+- at: 2026-12-20 01:08
+  from: devin
+  text: 'DONE pending merge: /health extended with uptime_s + outbox pending/due counts + WP write stats; new board-api-watchdog.py
+    probes :8787/health every 5min on idc03 (alert-after-3 deduped -> card board-api-wedge-alert, RESOLVED on recovery,
+    spool fallback for hard-down); job declared in ssot.jobs.yml + rendered units committed; timer ACTIVE on idc03
+    (service skips via ConditionPathExists until merge pulls the script); live forced-failure verified: exactly
+    1 alert + 1 resolve. Deliverables: dispatc'
+- at: 2026-12-20 01:18
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261220-005832-context-board-api-service-on-i/transcript.json
+    | devin-task-20261220-005'
+- at: 2026-12-20 01:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 01:18
+  from: chaba
+  text: pushed dispatch/20261220-005832-context-board-api-service-on-i to origin
+- at: 2026-12-20 01:18
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 01:18
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 01:18
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 01:18
+  from: chaba
+  text: auto-merged 5d261b59 (dispatch/20261220-005832-context-board-api-service-on-i) → origin/master
+- at: 2026-12-20 01:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-005832-context-board-api-service-on-i,
+    branch dispatch/20261220-005832-context-board-api-service-on-i'
+- at: 2026-12-20 01:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-20 00:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 01:19
+  note: verified — evidence checks green, closing itself

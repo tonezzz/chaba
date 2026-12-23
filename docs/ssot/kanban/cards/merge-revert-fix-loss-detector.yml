@@ -1,0 +1,335 @@
+id: merge-revert-fix-loss-detector
+title: Merge commits can silently revert landed fixes — detect post-merge
+column: done
+updated: 2026-12-22 07:27
+brief: '2026-12-19: manual merge 9172b0a0ed9 silently reverted all 6 litellm path fixes from d7d3a0e2514 in ssot.jobs.yml
+  (conflict resolution took pre-fix side on exactly the touched hunks). Fix was live ~40min before revert; opencode-models-sync
+  kept failing until re-applied as 68e83a513bc. Same family as KNB-2689 (landed != still-landed) but for merges
+  specifically: a fix can land, get reverted by ANY later merge, and nothing notices until a symptom resurfaces.'
+priority: high
+program: chaba-ci
+tags:
+- ops
+- git
+- merge
+spec: 'Detect when a merge commit reverts lines that a recent fix commit added. Options: (a) pre-push hook on master
+  that diffs merge results vs first-parent for hunks matching recently-landed fix signatures — heavy; (b) extend
+  merge-sweep/kanban-commit to warn when a merge resolution drops lines added in the last N commits; (c) minimal:
+  a ''fix-guard'' CI check that for each merge commit M with parents P1,P2 verifies every line added by P1-side
+  fix commits in the last 24h still exists in M''s tree for non-generated files — reports to board. Start with (c)
+  scoped to ssot.jobs.yml + scripts/ + ansible/ since those are the merge-hot paths.'
+ref: OPS-2706
+comms:
+- at: 2026-12-19 17:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:12
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 18:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:14
+  from: chaba
+  text: started devin-task-20261219-181446-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; A dispatch
+    that edits files OUTSIDE its worktree (live /home/'
+- at: 2026-12-19 18:17
+  from: devin
+  text: 'SECOND instance ~3h later, mechanism now confirmed: dispatch commit ba6731cd9b0 (Devin bot, secrets-catalog
+    work, branched pre-68e83a) explicitly diffs -idc02/+idc03 on all 6 lines — its worktree carried the stale file
+    and its rebase-merge resolution took the branch side. Not a merge-algorithm bug: any branch touching ssot.jobs.yml
+    from a pre-fix base reverts the fix on rebase. Re-applied as 97f98eeee04. Durable options: (a) merge driver
+    for ssot.jobs.yml like card-union (line-level union won''t '
+- at: 2026-12-19 18:18
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-181446-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 18:21
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:21
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: restarted zombie claim as devin-task-20261219-182154-detect-when-a-merge-commit-rev on tony-omen — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 19:22'
+- at: 2026-12-19 18:38
+  from: devin
+  text: 'ROOT CAUSE FOUND + FIXED (d476292b1f6): the jobs-union merge driver itself was the reverter. It unioned
+    entries by (id,host) but resolved same-key divergence as flat ''theirs wins'' — and during rebase %B is the
+    replayed commit carrying STALE content for entries it never touched, so every upstream fix to an existing job
+    entry got clobbered silently. Driver received %O (merge-base) but never read it. Fix: proper 3-way per-entry
+    arbitration — side differing from base wins; both-changed/added-diverge'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~147s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~225s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~70s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:55
+  from: devin
+  text: 'THIRD LAYER FOUND + CLOSED: the ssot.jobs.yml fixes had also never reached the RENDERED manifests — systemd/generated/*/opencode-models-sync.service
+    still carried idc03 paths, so the 18:37 idc02 run failed on stale unit even with correct YAML. Commits 06b6dafa2f1
+    + 62d7b1bbb37 re-rendered all 5 host manifests + jobs.{con01,mn01} catalogs; jobs-render-drift --repo-only now
+    0 fail; jobs-units-converge applied fleet-wide (idc02 54, idc03 178, con01 32, tony-dell 163, tony-omen 84 timers
+    — all 0 pro'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:23
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:24
+  from: chaba
+  text: started devin-task-20261219-192404-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
+    primer injected 8 lesson(s):'
+- at: 2026-12-19 19:24
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-192404-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:24
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-19 19:37
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:39
+  from: chaba
+  text: started devin-task-20261219-193943-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
+    primer injected 8 lesson(s):'
+- at: 2026-12-19 19:40
+  from: devin
+  text: 'VERIFIED LIVE: opencode-models-sync went green 19:39+07 (ok:true, 56 routes, breaking:[]) on the first
+    run after the 3-way driver + manifest re-render + fleet converge. The revert loop is closed at both ends — driver
+    preserves fixes now, and rendered manifests carry them to installed units.'
+- at: 2026-12-19 19:42
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-193943-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 19:43
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:13'
+- at: 2026-12-19 20:13
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:14
+  from: chaba
+  text: started devin-task-20261219-201437-detect-when-a-merge-commit-rev on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; Dispatch branches go stale fast (kanban-commit every ~15min +
+    board-api churn) —; `git merge-tree`/`git merge --no-commit` on the orphan branch is the cheapest wa; [merge-revert-fix-loss-detector]
+    primer injected 8 lesson(s):'
+- at: 2026-12-19 20:17
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-201437-detect-when-a-merge-commit-rev.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 21:18'
+- at: 2026-12-19 20:42
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:43
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1353MB < 2048MB floor'
+- at: 2026-12-19 20:46
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:47
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 21:01
+  from: con01
+  text: claimed
+- at: 2026-12-19 21:01
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 21:02
+  from: con01
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-19 21:32'
+- at: 2026-12-19 21:47
+  from: idc02
+  text: claimed
+- at: 2026-12-19 21:47
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 21:47
+  from: chaba
+  text: started devin-task-20261219-214746-detect-when-a-merge-commit-rev on idc02 (dispatch executor=claude)
+- at: 2026-12-19 21:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-chronic-opencode-models-sync-idc02] Update 17:5x: d7d3a0e2514''s ssot.jobs.y;
+    Merge-sweep/manual merges of dispatch branches based on older master can silentl; Cherry-pick is NOT side-effect-free
+    on a fast-moving shared file: ssot.jobs.yml ; [merge-revert-fix-loss-detector] primer injected 8 lesson(s):
+    [job-chronic-openc; A dispatch that edits files OUTSIDE its worktree (live /home/tony/ansible on idc; Dispatch
+    branches go stale fast (kanban-commit every ~15min +'
+- at: 2026-12-19 21:52
+  from: devin
+  text: 'attempt 3 (idc02): prior runs already fixed the underlying reverter (3-way jobs-union driver d476292b1f6
+    + manifest re-render, verified live 19:40). This run builds the spec deliverable — option (c) fix-guard CI check:
+    scripts/ops/fix-guard.py scanning first-parent merges on origin/master for lines added by recent fix commits
+    (ssot.jobs.yml + scripts/ + ansible/, non-generated) that the merge dropped; board reporting via digest card.
+    Verified algorithm against the real incident: merge 9172b0a0ed'
+- at: 2026-12-19 22:01
+  from: devin
+  text: 'DONE (attempt 3, idc02) — spec option (c) delivered: scripts/ops/fix-guard.py detects first-parent merges
+    on origin/master (24h window) that drop lines added by P1-side fix commits in ssot.jobs.yml + scripts/ + ansible/
+    (non-generated). Verified against the real incident: flags merge 9172b0a0ed9 dropping d7d3a0e2514 lines (restored-on-tip
+    marked correctly), ~8s/scan, zero false positives across ~30h of merges. Reports to board digest card merge-fix-guard
+    (created live + incident comment posted, '
+- at: 2026-12-19 22:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-214746-detect-when-a-merge-commit-rev no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 22:05
+  from: chaba
+  text: 'merge-sweep: merged d913de3d (dispatch/20261219-214746-detect-when-a-merge-commit-rev from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-214746-detect-when-a-merge-commit-rev.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261219-214746-detect-when-a-merge-commit-rev.md
+    declares not-done/partial: "(a) pre-push hook on master / (b) extend merge-sweep/kanban-")'
+- at: 2026-12-19 22:05
+  from: local
+  text: 'pub milestone: card verified: merge-revert-fix-loss-detector on idc03 — merged d913de3d (dispatch/20261219-214746-detect-when-a-merge-commit-rev
+    from idc02) -> origin/master — verified — held — merged d913de3d (dispatch/20261219-214746-detect-when-a-merge-commit-rev
+    from idc02) -> origin/master — verified — held in review (spec coverage incomplete — di [evt-aa929fa3df4fe2d9]'
+- at: 2026-12-19 22:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-214746-detect-when-a-merge-commit-rev,
+    branch dispatch/20261219-214746-detect-when-a-merge-commit-rev on idc02'
+- at: 2026-12-19 22:08
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261219-214746-detect-when-a-merge-commit-rev.md
+    declares not-done/partial: "(a) pre-push hook on master / (b) extend merge-sweep/kanban-")'
+- at: 2026-12-19 22:08
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as merge-revert-fix-loss-detector-spec-gap
+    (1 item(s): (a) pre-push hook on master / (b) extend merge-sweep/kanban-commit)'
+- at: 2026-12-19 22:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 22:09
+  from: chaba
+  text: pushed dispatch/20261219-214746-detect-when-a-merge-commit-rev to origin
+- at: 2026-12-19 22:09
+  from: chaba
+  text: dispatch/20261219-214746-detect-when-a-merge-commit-rev already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (d913de3) [2026-12-19T15:07]
+    — maps to OPS-2706'
+- at: 2026-12-22 07:26
+  from: devin
+  text: 'verified closeout sweep: fix-guard is implemented on master and now deployed/live — MDDB job-runs show
+    repeated rc=0/success runs on idc03 through 2026-12-22 07:09 +07. The required option-(c) detection layer is
+    therefore both merged and operational. Closing.'
+- at: 2026-12-22 07:27
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-214746-detect-when-a-merge-commit-rev — nothing to
+    verify'
+- at: 2026-12-22 07:27
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 07:27
+  from: chaba
+  text: session booming-nebu… hidden on idc02
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797688932
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
+    the slot'
+  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
+    slot'
+  runner: idc02
+  task_id: 20261219-214746-detect-when-a-merge-commit-rev
+  sweep:
+    stale_running: 2026-12-19 22:05
+    close_held: 2026-12-19 22:08
+    spec_cov_carded: merge-revert-fix-loss-detector-spec-gap
+  verified: true
+claim:
+  since: 2026-12-19 21:47
+review_kind: verify

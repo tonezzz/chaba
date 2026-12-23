@@ -1,0 +1,100 @@
+id: dell-usb-camera-integration
+title: Integrate tony-dell USB webcam into camera stack
+column: backlog
+updated: 2026-12-19 20:01
+brief: Verified USB cam capability report saved to lesson-b15cae6063c3; needs scope decision + prod wiring on dell/omen.
+priority: medium
+tags:
+- camera
+- tony-dell
+- usb
+- hardware
+spec: 'Camera: Generic HD video 349c:3307 on tony-dell /dev/video0 (+video1 metadata), uvcvideo, bus-powered USB1-2.
+  MJPEG only: 1280x720@20, 854x480@25, 640x480@30, 480x320@30, 320x240@30. USB mic mono 48k (ALSA card2 dev0). No
+  PTZ/focus/exposure controls. Verified go2rtc exec -> frame.jpeg + RTSP h264 720p20 (throwaway test). Full report:
+  lesson-b15cae6063c3 (wiki Education:Tony-Dell Usb Camera).
+
+
+  Pending Tony scope decision (request on card): full integration vs HA-only vs wall/snapshots-only vs hold.
+
+
+  If approved, recommended path:
+
+  1. dell: dedicated minimal go2rtc config+user service for dell_usb_cam (do NOT unpark existing go2rtc.service
+  — it mirrors omen roster). Stream: exec:ffmpeg v4l2 mjpeg 1280x720 -> libx264 ultrafast mpegts; listen api/rtsp
+  on tailnet/LAN as appropriate.
+
+  2. omen go2rtc.yaml: add dell_usb_cam: ffmpeg:rtsp://100.68.142.13:8554/dell_usb_cam#video=h264 (or dell tailnet
+  name).
+
+  3. HA (omen): repoint camera.tony_dell_usb input from local /dev/video0 (currently omen webcam) to the dell stream;
+  update update-cam-frame.sh USB section to fetch go2rtc frame.jpeg instead of local v4l2.
+
+  4. Repo: add Dell USB cam to cam-wall zones.yml tony-house + wp-cam-snapshot roster (via proper checkout/board
+  write path).
+
+  Done when: camera.tony_dell_usb shows dell cam in HA, last-usb-frame.jpg refreshes, cam-wall/WP snapshot include
+  dell_usb_cam (per chosen scope). Host-hygiene: declare new unit in ssot.jobs/audit; no secrets inline.'
+ref: MED-0059
+comms:
+- at: 2026-12-18 08:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 08:45
+  from: devin
+  text: 'raised request which-scope-should-i-wire-for-the-dell-u-86ea65: Which scope should I wire for the dell
+    USB camera? Verified capability report: lesson-b15cae6063c3.'
+- at: 2026-12-18 08:49
+  from: devin
+  text: 'Flexible-placement design (verified 2026-12-18): go2rtc producer fallback works — a stream with [exec:false,
+    exec:ffmpeg v4l2...] served frames from the 2nd producer. So consumers should reference ONLY the stream name
+    desk_usb_cam on omen go2rtc (or the HA entity), never /dev/videoX or a host IP.
+
+
+    Producer contract per host: serve desk_usb_cam as H.264 RTSP + frame.jpeg (+HLS). On omen = add producer to
+    existing go2rtc.yaml; on dell/other Linux USB hosts = minimal dedicated go2rtc unit (binary a'
+- at: 2026-12-18 09:13
+  from: tony
+  text: 'answered which-scope-should-i-wire-for-the-dell-u-86ea65: Full integration'
+- at: 2026-12-18 09:13
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-19 19:23
+  from: chaba
+  text: classified as manual (kw:camera conf 1.00)
+- at: 2026-12-19 19:35
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — action executor/lane=manual — Tony''s hands, not dispatch-claimable'
+- at: 2026-12-19 19:39
+  from: chaba
+  text: classified as manual (kw:camera conf 1.00)
+- at: 2026-12-19 19:40
+  from: chaba
+  text: lane-health auto do=queue — classified as manual — queue skipped
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+requests:
+- id: which-scope-should-i-wire-for-the-dell-u-86ea65
+  ask: 'Which scope should I wire for the dell USB camera? Verified capability report: lesson-b15cae6063c3.'
+  status: answered
+  at: 2026-12-18 08:45
+  from: devin
+  options:
+  - Full integration
+  - HA only
+  - Wall/snapshots only
+  - Hold for now
+  suggested: Full integration
+  answer: Full integration
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1797683999
+  lane: manual
+  lane_source: kw
+claim: {}
+awaiting_action: true
+spec_verified: '2026-12-19'

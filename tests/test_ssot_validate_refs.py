@@ -35,3 +35,40 @@ class ValidateRefsTests(unittest.TestCase):
         self.assertIsNone(VALIDATOR.resolve_ref(
             "evals/opencode-lane/profiles/ops-readonly/fixture/verify.py",
             "docs/ssot/kanban/cards/example.yml", {}))
+
+    def test_list_item_selector_resolves(self):
+        # indexes[id=mddb] selects the entry of the `indexes` list whose
+        # `id` matches — used by ssot.data-catalog.yml refs into
+        # infrastructure/ssot.search-indexes.yml.
+        files = {
+            "docs/ssot/infrastructure/ssot.search-indexes.yml": {
+                "indexes": [
+                    {"id": "mddb", "kind": "http-api"},
+                    {"id": "board-api", "kind": "http-api"},
+                ]
+            }
+        }
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "infrastructure/ssot.search-indexes.yml#indexes[id=mddb]",
+            "docs/ssot/infrastructure/ssot.data-catalog.yml", files))
+
+    def test_list_item_selector_missing_id_fails(self):
+        files = {
+            "docs/ssot/infrastructure/ssot.search-indexes.yml": {
+                "indexes": [{"id": "mddb"}]
+            }
+        }
+        err = VALIDATOR.resolve_ref(
+            "infrastructure/ssot.search-indexes.yml#indexes[id=nope]",
+            "docs/ssot/infrastructure/ssot.data-catalog.yml", files)
+        self.assertIn("missing key", err)
+
+    def test_prose_ref_is_not_treated_as_file_path(self):
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "OPS-2741 / free-opencode lane (ssot.devnest-lanes.yml)",
+            "docs/ssot/jobs/ops/example.yml", {}))
+
+    def test_home_path_ref_is_external(self):
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "~/set-eval/paper/ledger_oos_lowvolq.csv",
+            "docs/ssot/idea-register.yml", {}))

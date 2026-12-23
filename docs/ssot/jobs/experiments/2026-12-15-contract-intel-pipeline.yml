@@ -1,0 +1,144 @@
+title: Contract-intelligence pipeline — e-GP bids/awards + SET disclosures + news RSS
+subtitle: >-
+  Card contract-intelligence-pipeline-governmen-b10102 (OPS-2449),
+  Tony directive 2026-12-14 + same-day scope expansion to ALL projects
+  (gov + private: malls, airports, factories, hotels). Contracts are
+  the fundamental mechanism behind the industry-linkage thesis
+  (OPS-2446/2447) — this makes contract events a first-class data
+  source. Research/advisory only — never trades.
+icon: search
+
+context:
+  card: contract-intelligence-pipeline-governmen-b10102
+  files:
+    - experiments/contract-intel/live/contract_store.py
+    - experiments/contract-intel/live/contract_govradar.py
+    - experiments/contract-intel/live/contract_set_news.py
+    - experiments/contract-intel/live/contract_rss.py
+    - experiments/contract-intel/live/contract_scan.py
+    - experiments/contract-intel/live/contract_universe.json
+    - experiments/contract-intel/live/contract_sources.json
+    - scripts/contract-intel-commit.sh
+    - docs/ssot/infrastructure/ssot.jobs.yml
+    - systemd/generated/tony_dell/contract-intel-{collect,setnews}.{service,timer}
+  data: >-
+    tony-dell exec checkout data/contract-intel/ (gitignored):
+    contract_events.db (SQLite WAL, canonical) +
+    contract_events.jsonl (flat export) + set_names.json (TH/EN company
+    names from SET overview API) + alert_state.json (inbox dedupe).
+    Committed artifacts: docs/reports/contract-intel-<date>.{md,json}.
+
+sources:
+  govradar-egp:
+    status: live
+    method: >-
+      gov-radar.app mirrors the official DGC e-GP system (1.7M projects).
+      Plain HTTPS, server-rendered Next.js, no auth for list views.
+      Stage pages /tenders/{tor,invite,awarded} carry ALL categories'
+      newest ~50 rows each — the daily set (3 requests). Award rows
+      include winner name + agreed price for sub-Pro-threshold
+      projects; rows >~1M THB show budget ceiling (วงเงิน) with winner
+      behind a Pro badge — documented coverage gap, NOT faked.
+    rate_limit: >-
+      ~1 req/15s sustained; bursts get HTTP 403 with ~60s+ penalty.
+      Collector paces 15s + 60/90/120s backoff, stage pages first.
+      --full adds /tenders + 6 category pages; --deep adds 7
+      construction sub-groups (manual/deep runs only).
+  egp-official:
+    status: blocked
+    method: >-
+      www.gprocurement.go.th (WPS) + process3-5.gprocurement.go.th sit
+      behind F5 BIG-IP ASM (f5_cspm cookie challenge) + Java webapp.
+      Needs the same headed-Chrome/xvfb pattern as SET Incapsula —
+      candidate follow-up card; would unlock bidder lists + contract
+      registers gov-radar Pro-gates.
+  set-news:
+    status: live
+    method: >-
+      /api/set/news/search?symbol=<T>&perPage=20&page=N&fromDate&toDate
+      &lang=th via ONE warmed xvfb playwright session on tony-dell
+      (Incapsula). Per-symbol, last 14d, contract-keyword headline
+      filter -> material_disclosure. Same endpoint family proven by
+      enum_set_filings.py (page zero-indexed, perPage<=20, ~5y window).
+      Also refreshes set_names.json via /api/set/stock/<t>/overview.
+  rss:
+    status: live
+    method: >-
+      thestandard.co/feed/ + bangkokpost.com/rss/data/business.xml —
+      plain GET, keyword filter (TH+EN contract/project terms).
+      type=news_context; catches private-project news (malls, hotels,
+      factories) that never hits procurement portals.
+  planned:
+    - BOI promoted-projects (blocked per sibling FDI card recon —
+      schema already carries project_type+lifecycle for it)
+    - sector authorities MRTA/EXAT/ports/airports (per-authority recon;
+      each = one contract_sources.json row + thin parser)
+
+design:
+  catalog: >-
+    data/contract-intel/contract_events.db — SQLite WAL, table events.
+    Idempotent upsert on dedupe_key = sha1(date|type|issuer|value_thb|
+    source_url) per spec; merge fills empty fields, unions JSON lists,
+    bumps last_seen. contract_events.jsonl regenerated each scan for
+    grep/jq + downstream consumers (the FDI card will read this
+    catalog — schema already carries project_type + lifecycle).
+  event_types: >-
+    bid_notice | award | material_disclosure | program_announcement |
+    news_context. gov-radar pills map: s-tor->program_announcement,
+    s-invite->bid_notice, s-awarded/s-contract->award (contract_signed
+    stage). Thai Buddhist-year dates (ธ.ค. 69) -> ISO CE.
+  match: >-
+    contract_scan.py unions three paths into related_symbols: (1)
+    collector-tagged symbols (SET news), (2) name matching — EN core
+    names + Thai names (contract_universe.json name_th hints +
+    set_names.json runtime cache) with Thai-letter boundary checks so
+    'ปตท.' doesn't hit 'ปตท.สำรวจ…' (PTTEP), (3) sector tags refined by
+    data/set_pit_sectors.csv (SET classification, exec-checkout file).
+  watch_surface: >-
+    report lists held (vi-paper-ledger) + verdict buy/watch +
+    watch_peer symbol hits; held/watch hits >=100M THB in 7d post ONE
+    deduped board-api /inbox alert. vi-paper-monitor weekly-report
+    integration is a documented follow-up — the daily report + inbox
+    covers the watch need for v1.
+  expansion: >-
+    contract_sources.json is the registry — every source carries
+    status/method/coverage/gaps. Tony's "ever expanding coverage
+    systematically" = add a row + thin collector, never ad-hoc.
+
+jobs:
+  contract-intel-collect:
+    schedule: daily 06:30 Asia/Bangkok, tony_dell, timeout 20m
+    runs: >-
+      contract_govradar.py (stage pages) ; contract_rss.py ;
+      contract_scan.py ; contract-intel-commit.sh — each `|| rc=1`
+      so one failure never blocks the rest but the unit still fails
+      for job-health.
+  contract-intel-setnews:
+    schedule: daily 06:50 Asia/Bangkok, tony_dell, timeout 45m
+    runs: >-
+      xvfb-run -a .venv/bin/python contract_set_news.py --days 14
+      (gold-thb venv — only host with playwright+chrome) then
+      contract_scan.py + commit so SET hits land in the same-day
+      report.
+
+verification:
+  - "render-jobs.py --host tony_dell + render-jobs-catalog.py regenerated; render-jobs.py --check OK 503 jobs, 8 hosts"
+  - "contract_govradar.py live run 2026-12-15: 3 stage pages, 150 events (50 tor + 50 invite + 30 award + 20 contract_signed), 0 errors after 15s pacing"
+  - "contract_rss.py live run: 2 feeds, 8 matched items, idempotent re-run merged=8 new=0"
+  - "contract_scan.py: docs/reports/contract-intel-2026-12-15.{md,json} — sector aggregation (energy 13.6B, transport 10.4B, healthcare 4.3B THB in window), top awards/bids tables, 1 watchlist hit (PTT.BK award match)"
+  - "matcher unit-checked: 'บริษัท ซินเทค จำกัด'->SYNTEC, 'ปตท.สำรวจและผลิตน้ำมัน'->PTTEP only, 'ปตท. ลงนาม'->PTT only"
+  - "NOT verified live: contract_set_news.py needs tony-dell xvfb+venv (playwright absent on con01) — py_compile clean, mirrors proven enum_set_filings.py session pattern; first real run on the timer"
+  - "jobs NOT yet installed — dispatch worktrees can't install; jobs-units-converge auto-installs committed units (daily converge-check) or render-jobs --install post-merge"
+
+install: >-
+  After merge + chaba-repo-sync on tony-dell the units arrive via
+  jobs-units-converge.yml (jobs_units group, jobs_units_apply=true) —
+  or scripts/render-jobs.py --host tony_dell --install. Then
+  `systemctl --user list-timers 'contract-intel-*'` and a manual
+  `systemctl --user start contract-intel-collect.service` smoke run;
+  check ~/contract-intel/collect.log + docs/reports/contract-intel-*.md.
+
+open_questions:
+  - "gov-radar Pro tier (~cheap) would unlock ALL award winners + bidder lists — the single biggest coverage upgrade; flagged for Tony, not purchased (spend gate)."
+  - "official e-GP playwright collector (F5 ASM) — worth a card if gov-radar drift/gaps become material."
+  - "sector-authority sources (MRTA/EXAT/ports) — next expansion card; each is a sources.json row + thin parser."

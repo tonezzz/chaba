@@ -1,0 +1,8 @@
+[Unit]
+Description=MDDB con01 follower-bank weekly compaction — bbolt byte reclaim (job:mddb-follower-compact, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10800
+ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-follower-compact.yml --limit con01 -e mddb_follower_compact_apply=true -e card_id=con01-mddb-follower-compaction
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-follower-compact --host tony_dell --unit %n

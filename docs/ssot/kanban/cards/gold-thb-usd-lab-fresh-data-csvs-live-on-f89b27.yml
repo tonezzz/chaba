@@ -1,0 +1,33 @@
+id: gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27
+title: 'gold-thb-usd-lab: fresh data CSVs live only as uncommitted WIP on tony-dell — satellites analyze stale data'
+column: backlog
+updated: 2026-12-19 20:01
+priority: medium
+tags:
+- gold-thb-usd
+- data-freshness
+- ops
+spec: 'experiments/gold-thb-usd-causality/data/*.csv are git-tracked and refreshed daily by the lab job on tony-dell,
+  but the refreshed files stay uncommitted in that exec checkout (exec role blocks commits). Result: every other
+  checkout (idc03 served, mn01, local sessions) sees data frozen at the last manual commit — observed 2026-12-19:
+  local usd_thb.csv ended 12-14 while tony-dell had 12-18; msci_em/ftse end 12-11/12-14 even on tony-dell (collector
+  gaps?). This caused a false staleness card (OPS-2671, closed) and forces every analysis session to scp data manually.
+  Options: (a) lab job commits data/ on a cadence from the exec checkout via CHABA_ROLE_COMMIT_OK=1 scoped to data/
+  only; (b) move lab data to a shared store (MDDB/SSOT-adjacent or a data branch); (c) at minimum document the canonical-freshness
+  host in ssot.jobs.yml so analysts check tony-dell first. Also check why msci_em/ftse collectors stopped 12-11/12-14
+  on tony-dell.'
+ref: OPS-2707
+comms:
+- at: 2026-12-19 17:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

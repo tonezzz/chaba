@@ -1,0 +1,74 @@
+# SSOT Job: OR vault dormant slots tombstoned on mn01 + tony-macbook
+# Card: tombstone-remaining-openrouter-env-vault-cc7130 (SEC-1764).
+# Dispatch 20261205-192121 on mn01, 2026-12-05. Follow-up to
+# 2026-12-05-or-vault-dead-key-slots-tombstone.yml (idc02/idc03).
+
+title: openrouter.env vault slots tombstoned on mn01 + tony-macbook
+subtitle: one live-but-unused key, one dead key — both consumers=[]; rotate-or-key.sh repo copy resynced to deployed litellm.env repoint
+card: tombstone-remaining-openrouter-env-vault-cc7130
+
+decision: >-
+  TOMBSTONE both slots, no re-key. Audit (fp = sha256[:8] of the token,
+  key-watch convention) showed live == vault on both hosts:
+
+  - mn01: fp eea8dade (sk-or-v1-25c...ba3d) — VALID on OR
+    (GET /api/v1/auth/key -> 200, $1 cap, $0.006 spent) but consumers=[]:
+    no systemd unit EnvironmentFile, 0 openrouter.ai hits in 7d of
+    journalctl --user, no script/cron refs. The SAME key remains
+    provisioned via mn01's ada-ha-tony.env vault slot (the file's own
+    header documents the append-to-ada-ha-tony.env flow;
+    ada-ha-tony.service is inactive) — so the credential is NOT orphaned
+    by this tombstone and was NOT revoked.
+  - tony-macbook: fp 9c0e947b (sk-or-v1-e2c...5528) — DEAD on OR
+    (auth/key -> 401 "User not found"), consumers=[] verified the same
+    way. This is the same dead key found in mn01 ada-ha-tony.env line 17
+    (a stale duplicate; effective value there is the live …ba3d on
+    line 25). After tombstone the dead key exists nowhere on macbook.
+
+  rotate-or-key.sh: repo copy still targeted idc03 mddb-gemini.env
+  (stale since the 2026-11-26 deploy-rotate-or-key.yml repoint to
+  litellm.env). Repo file overwritten with the deployed
+  ~/.local/bin/rotate-or-key from tony-dell — now byte-identical
+  (md5 dea30934…). Store-1 (tony-dell openrouter.env, itself tombstoned)
+  remains a known stale target — tracked under SEC-1733 /
+  or-key-rotation-dell-slot, out of scope.
+
+changes:
+  file: ansible/inventory/host_vars/mn01/vault.yml
+  items:
+    - "secrets_vault.openrouter.env: vars.OPENROUTER_API_KEY (live-but-unused …ba3d) -> content !unsafe tombstone comment"
+  file: ansible/inventory/host_vars/tony-macbook/vault.yml
+  items:
+    - "same tombstone — dead …5528 removed"
+  file: ansible/inventory/host_vars/{mn01,tony-macbook}/vars.yml
+  items:
+    - "openrouter.env slot gains format: raw (tony-dell/idc02/idc03 precedent)"
+  file: scripts/ops/rotate-or-key.sh
+  items:
+    - "store-3 IDC03_ENV mddb-gemini.env -> litellm.env + comment fixes; synced byte-identical to deployed ~/.local/bin/rotate-or-key (pin e2dae6ff era, deploy-rotate-or-key.yml 2026-11-26)"
+  file: docs/ssot/infrastructure/ssot.secrets.yml
+  items:
+    - "openrouter-ada-safety notes + slots entries for mn01/tony-macbook tombstones"
+  live_mutations:
+    - "mn01 ~/.config/secrets/openrouter.env — key file quarantined to ~/.config/secrets/_attic-20261205/openrouter.env.live-eea8dade, replaced with tombstone comment (0600)"
+    - "tony-macbook ~/.config/secrets/openrouter.env — quarantined to ~/.config/secrets/_attic-20261205/openrouter.env.dead-9c0e947b, replaced with tombstone comment (0600)"
+
+verified:
+  - "fp parity live==vault on both hosts before edit (mn01 eea8dade, macbook 9c0e947b)"
+  - "OR probes: mn01 key auth/key 200; macbook key auth/key 401"
+  - "consumers=[] proven: no unit refs, 0 journal openrouter.ai hits/7d, no cron/script refs on either host"
+  - "vault edit surgical: decrypted diff shows ONLY the openrouter.env block changed in each vault.yml; YAML parses (SafeLoader+!unsafe)"
+  - "live files sha256 == vault-rendered content sha256 (mn01 6c0bf62a…, macbook 792871d6…) — converge apply will be a no-op for these slots"
+  - "ansible-playbook playbooks/secrets-converge.yml --check --diff --limit 'mn01,tony-macbook' from tony-dell against this worktree's ansible/ — 0 failed, 0 unreachable; openrouter.env -> mode=0600 vault_backed=True consumers=none on both"
+  - "scripts/ops/rotate-or-key.sh md5 == deployed ~/.local/bin/rotate-or-key on tony-dell; bash -n clean"
+
+followups:
+  - "mn01 ada-ha-tony.env carries a stale duplicate OPENROUTER_API_KEY line (dead …5528 line 17 shadowed by live …ba3d line 25) — next secrets-converge apply rewrites the file cleanly from vault; cosmetic, no action needed"
+  - "mn01 ada-ha-tony.env's …ba3d key is the last remaining copy of that OR key outside OR itself — if ada-ha-tony lane is ever retired, revoke sk-or-v1-25c...ba3d via OR mgmt API (or-management.txt on idc03/tony-dell)"
+  - "rotate-or-key store-1 still targets tombstoned tony-dell openrouter.env — SEC-1733 / or-key-rotation-dell-slot"
+  - "key-watch probes only or-tony-omen + or-idc03 slots — per-host dormant OR keys (macbook cline-or-key.txt fp 334b3c97, or-chaba-daily.env fp 9d287abe, devnest-branch-code-fable fp 5caff8d6) are unmonitored; consider extending coverage or accepting"
+
+lessons:
+  - "mn01 has no ansible/vault-password — vault.yml edits must round-trip through tony-dell (ansible-vault decrypt->edit->encrypt->scp back); keep decrypted copies out of the worktree and shred /tmp copies on the controller after."
+  - "A 'dead' OR key can hide as a shadowed duplicate line in another env file (mn01 ada-ha-tony.env line 17 vs effective line 25) — grep ALL sk-or-v1 occurrences per file, not just first match, before declaring a key gone."
+  - "Deployed ~/.local/bin/rotate-or-key was already repointed to litellm.env via deploy-rotate-or-key.yml on 2026-11-26 — the REPO script had drifted stale; when live/deployed differs from repo, sync repo to deployed."

@@ -1,0 +1,134 @@
+id: liq-momentum-demote-or-respec
+title: 'Liquidity-gated momentum: demote or re-spec after Oracle capture -20.66%'
+column: done
+updated: 2026-12-22 04:21
+brief: 'BEN-2373 slice-3 canonical basket-Oracle (merged e630f9ee48f) shows liquidity-gated momentum is reliably
+  wrong-footed: 363 episodes, actual -2.39% vs oracle +13.05%, capture ratio -20.66%. Neglect captures +24.02% on
+  the same machinery. Negative capture means the strategy anti-predicts the hindsight-best path — keeping it in
+  Wave 1 as-is contaminates the benchmark.'
+priority: medium
+tags:
+- trading
+- set
+spec: 'Decision needed on liquidity-gated momentum''s registry status. Options: (a) retire from Wave 1 Gods, keep
+  code+data for provenance; (b) re-spec — the negative capture may come from the liquidity gate itself (turnover>=50M/day
+  cut PIT mom6 from +28.9% to +10.1%, and dualmom/trend variants also failed); test ungated momentum and alternative
+  gates under the same Oracle before judging the factor; (c) keep collecting shadow episodes to grow the sample
+  (363 episodes is already the largest in the set — more data unlikely to flip a -20.66% capture). Recommendation:
+  (b) then (a) — one re-spec pass is cheap, the Oracle machinery now exists. Whatever is chosen, record the decision
+  in strategy-registry.json status field and note it on BEN-2373.'
+ref: OPS-2419
+comms:
+- at: 2026-12-14 16:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 16:13
+  from: devin
+  text: 'raised request liquidity-gated-momentum-captured-20-66-5e535d: Liquidity-gated momentum captured -20.66%
+    of Oracle across 363 episodes — reliably wrong-footed. How should Wave 1 treat'
+- at: 2026-12-14 16:30
+  from: tony
+  text: 'answered liquidity-gated-momentum-captured-20-66-5e535d: respec-then-decide — Tony answered in chat 2026-12-14.
+    Run one re-spec pass: ungated mom6 + alternative liquidity gates through the canonical basket-Oracle, then bring
+    the retire/keep decision back wi'
+- at: 2026-12-14 16:30
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-14 16:31
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-14 16:31
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 16:31
+  from: tony-dell
+  text: claimed
+- at: 2026-12-14 16:31
+  from: chaba
+  text: started devin-task-25691214-163149-decision-needed-on-liquidity-g on tony-dell (dispatch)
+- at: 2026-12-14 16:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): When a card offers "finish vs retire" on infra that already caused an incident,
+    ; idc03 deploy-ada.sh fetches `origin` = tony-dell''s LOCAL checkout path, not GitH; [chaba-memory-fleet-status-section]
+    test gate failed — merge held: suite timeout; [ncm-code-blocks-detail-composer] DECISION 2026-11-27 (Tony):
+    PROMOTE the role-c; [timer-alert-idc03-chaba-bge-education-shadow] merge-sweep: verified gate failed; [timer-alert-tony-omen-chaba-pytest-suite]
+    FIXED 2026-12-05 ~'
+- at: 2026-12-14 16:34
+  from: devin
+  text: dispatch started — Tony answered respec-then-decide. Copying SET data into worktree, then running ungated
+    mom6 + liquidity-gate sweep through the canonical basket-Oracle.
+- at: 2026-12-14 16:40
+  from: devin
+  text: 'DECISION: retire (option a, after the requested re-spec pass). Numbers — canonical SET100 basket-Oracle
+    median capture: ungated -13.41%, 10M -14.52%, 20M -15.25%, 50M(registered) -20.66%, 100M -11.60%, 200M -13.13%,
+    rel-q25 -13.56%. No gate rescues the factor; the 50M floor was the worst variant on both capture and equity
+    (+16.0% vs +18.3% bench). Ungated equity +371.6% is survivorship-inflated momentum premium (PIT +28.9%/Sharpe
+    0.22) and still captures -13.4% — fails the Oracle judge. mom6-liq'
+- at: 2026-12-14 16:44
+  from: devin
+  text: 'dispatch complete — decision RETIRE committed on dispatch/25691214-163149-decision-needed-on-liquidity-g
+    (7717b45 + merge 1046fa6 resolving the strategy-registry conflict with the parallel holdout-hygiene merge; outcome
+    doc updated 668b964). Deliverables: respec_liqgate_momentum.py, docs/reports/trading-strategy-eval/respec-liqgate/,
+    registry status=retire + wave_1 removal, jobs trail 2026-12-14-liq-momentum-respec-retire.yml, BEN-2373 noted.
+    Not pushed — merge-sweep/close-out owns landing.'
+- at: 2026-12-14 16:47
+  from: tony-dell
+  text: 'finished (ok): exit=0 .opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691214-163149-decision-needed-on-l'
+- at: 2026-12-14 16:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 16:47
+  from: chaba
+  text: pushed dispatch/25691214-163149-decision-needed-on-liquidity-g to origin
+- at: 2026-12-14 16:47
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 86.8s)
+- at: 2026-12-14 16:47
+  from: chaba
+  text: auto-merged 82d15ef6 (dispatch/25691214-163149-decision-needed-on-liquidity-g) → origin/master
+- at: 2026-12-14 16:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691214-163149-decision-needed-on-liquidity-g,
+    branch dispatch/25691214-163149-decision-needed-on-liquidity-g'
+- at: 2026-12-14 16:47
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+requests:
+- id: liquidity-gated-momentum-captured-20-66-5e535d
+  ask: Liquidity-gated momentum captured -20.66% of Oracle across 363 episodes — reliably wrong-footed. How should
+    Wave 1 treat it?
+  status: answered
+  at: 2026-12-14 16:13
+  from: devin
+  options:
+  - retire
+  - respec-then-decide
+  - keep-collecting
+  suggested: respec-then-decide
+  answer: 'respec-then-decide — Tony answered in chat 2026-12-14. Run one re-spec pass: ungated mom6 + alternative
+    liquidity gates through the canonical basket-Oracle, then bring the retire/keep decision back with numbers.'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691214-163149-decision-needed-on-liquidity-g
+  result: 'exit=0 .opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691214-163149-decision-needed-on-liquidity-g.service:
+    Consumed 4min 25.219s CPU time over 12min 43.638s wall clock time, 1.2G memory peak, 649M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-14 16:31
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 16:47
+  note: verified — evidence checks green, closing itself

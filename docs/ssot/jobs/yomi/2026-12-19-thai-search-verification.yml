@@ -1,0 +1,52 @@
+---
+job: 2026-12-19-yomi-thai-search-verification
+title: Verify yomi MCP Thai search — FTS5 tokenizer degradation
+area: yomi
+created: '2026-12-19'
+status: done
+host: tony-dell
+targets: [tony-dell]
+related:
+  card: yomi-thai-search-verification
+  ssot: docs/ssot/infrastructure/ssot.search-indexes.yml
+  issue: OPS-2436
+
+goal: >
+  Answer the open question on card yomi-thai-search-verification: does the
+  yomi MCP search_messages/collect_messages path use the FTS5
+  messages_fts table (Thai silently degraded) or the bigram.js path in
+  dist/search/ (fine)?
+
+findings:
+  - "VERIFIED 2026-12-14 (card comms): search_messages 'แม็ก' returned
+    mode:semantic — the keyword/FTS leg contributed zero hits because
+    messages_fts is FTS5(search_text) with the default unicode61
+    tokenizer, which cannot split Thai (no spaces => one token per
+    space-delimited run). The actual 'แม็ก' message (Windsurf ผีทะเล,
+    msgId 624656526925365727) was absent from results; LIKE ground truth
+    finds it."
+  - "fanout.py src_yomi already works around this with a LIKE probe over
+    messages.search_text (~4.5k rows, trivial scan)."
+  - "The index is produced by the yomi MCPB server (~/.yomi on
+    tony-dell) — the index/search code is NOT in the chaba repo, so the
+    tokenizer fix cannot be done from a chaba dispatch worktree."
+
+decision:
+  - "Fix options raised to Tony via board request on
+    yomi-thai-search-verification: (a) rebuild messages_fts with a
+    trigram/bigram-capable tokenizer + LIKE fallback for short terms in
+    the yomi repo (recommended — real fix for all MCP consumers),
+    (b) document-only: LIKE/fanout workaround stands, MCP Thai keyword
+    search stays degraded, (c) upstream patch to the yomi project."
+
+verification:
+  - "LIKE vs MATCH comparison on search-index.db (2026-12-14):
+    MATCH 'แม็ก' = 0 rows; LIKE '%แม็ก%' = the target row."
+  - "MCP search_messages 'แม็ก' -> mode:semantic, keyword leg zero
+    contribution (2026-12-14 card comms)."
+
+ssot_change:
+  - "docs/kb/line-yomi.md — added 'Known limitation — Thai keyword
+    search' section."
+  - "ssot.search-indexes.yml yomi-line-index NOTE already documented the
+    tokenizer limitation (added with fanout src_yomi)."

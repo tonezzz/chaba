@@ -1,0 +1,128 @@
+id: fixture-archive-guard-durable-flag
+title: Cap-archive exemption for eval fixture relies on an unanswered request — fragile
+column: done
+updated: 2026-12-18 22:50
+brief: 'Root cause of 2026-12-14 ada-ocb-eval failures: fixture card ada-ocb-eval-fixture (ADA-1837) was cap-archived
+  because its archive-guard request had been ANSWERED on 2026-12-05 — the exemption only holds while a request stays
+  open, which is one human click away from breaking a 6-hourly eval. Fix: give cards a durable never-archive flag
+  (e.g. tag eval-fixture honored by archive-done.py --cap and do_archive cap path, or an explicit card field), instead
+  of relying on request state. Short-term mitigation applied 2026-12-14: unarchived fixture + raised guard request
+  v2 (still open).'
+priority: medium
+tags:
+- ops
+- kanban
+- eval
+- fixture
+spec: 'In scripts/archive-done.py cap path and board-api do_archive(cap=True): skip cards carrying tag eval-fixture
+  (or new field archive_exempt:true) regardless of request state. Update ada-ocb-eval-fixture spec/brief accordingly.
+  Verify: cap sweep dry-run shows fixture skipped; eval stays green.'
+ref: OPS-2392
+comms:
+- at: 2026-12-14 13:34
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 21:44
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:47
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:17
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.81 > 0.75)'
+- at: 2026-12-18 22:32
+  from: con01
+  text: claimed
+- at: 2026-12-18 22:32
+  from: chaba
+  text: started devin-task-20261218-223246-in-scripts-archive-done-py-cap on con01 (dispatch)
+- at: 2026-12-18 22:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-ocb-eval-fixture] raised request archive-guard-keep-open: PERMANENT FIXTURE;
+    Cap-archive (`do_archive cap=true`) skips only cards with UNANSWERED requests — ; [ada-ocb-eval-fixture] raised
+    request permanent-fixture-do-not-answer-v2-of-ar-7; The fixture card''s archive immunity depended on an unanswered
+    request; Tony answ; systemd ''Start request repeated too quickly'' leaves the unit in failed state for; expected_alert_exit
+    is a code contract, not just a manifest f'
+- at: 2026-12-18 22:35
+  from: devin
+  text: picked up on con01 worktree — implementing durable archive-exempt flag (eval-fixture tag / archive_exempt
+    field) in archive-done.py + board-api do_archive, then fixture card + tests
+- at: 2026-12-18 22:43
+  from: devin
+  text: 'DONE on dispatch branch (1 commit, not pushed): board-api do_archive + archive-done.py now skip cards tagged
+    eval-fixture or carrying archive_exempt:true on BOTH archive passes regardless of request state; ada-ocb-eval-fixture
+    card gained both marks + updated brief/spec; ssot.kanban.yml documents the field; +4 tests (23 pass). Verified:
+    cap dry-run (984 cards) shows fixture skipped, do_archive rejects it cap+verified, live /card/ada-ocb-eval-fixture
+    still resolves so eval stays green. Trail: doc'
+- at: 2026-12-18 22:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-223246-in-scripts-archive-done-py-cap no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 22:49
+  from: chaba
+  text: 'merge-sweep: merged 9e8811d0 (dispatch/20261218-223246-in-scripts-archive-done-py-cap from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-223246-in-scripts-archive-done-py-cap.md)
+    — auto-closed'
+- at: 2026-12-18 22:49
+  from: local
+  text: 'pub milestone: card verified: fixture-archive-guard-durable-flag on idc03 — merged 9e8811d0 (dispatch/20261218-223246-in-scripts-archive-done-py-cap
+    from con01) -> origin/master — verified — auto- — merged 9e8811d0 (dispatch/20261218-223246-in-scripts-archive-done-py-cap
+    from con01) -> origin/master — verified — auto-closed [evt-991c85c02f0bd206]'
+- at: 2026-12-18 22:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-223246-in-scripts-archive-done-py-cap,
+    branch dispatch/20261218-223246-in-scripts-archive-done-py-cap on con01'
+- at: 2026-12-18 22:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 22:50
+  from: chaba
+  text: pushed dispatch/20261218-223246-in-scripts-archive-done-py-cap to origin
+- at: 2026-12-18 22:50
+  from: chaba
+  text: dispatch/20261218-223246-in-scripts-archive-done-py-cap already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605060
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-223246-in-scripts-archive-done-py-cap
+  sweep:
+    stale_running: 2026-12-18 22:48
+  verified: true
+claim:
+  since: 2026-12-18 22:32
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-223246-in-scripts-archive-done-py-cap.md

@@ -1,0 +1,76 @@
+title: tony-dell external-drive backup codified — restic scripts + /dell-backup fstab under ansible
+subtitle: Card codify-tony-dell-external-drive-backup-s-f9c102 — closes host-local gap on the sdb restic backup leg
+date: 2026-12-05
+host: tony-dell
+card: codify-tony-dell-external-drive-backup-s-f9c102
+
+summary: >
+  The dell-restic-* backup leg (declared in ssot.jobs.yml, rendered units in
+  systemd/generated/tony_dell/) had two unmanaged host-local pieces:
+  ~/.local/bin/dell-restic-backup.sh + dell-restic-offsite-copy.sh (hand-copied
+  Nov 16/18) and the /etc/fstab entry mounting sdb (HGST USB, label
+  dell-backup, UUID 88d73722-7d55-4c22-bce8-18dad157caa5) at /dell-backup.
+  Both are now codified in ansible/playbooks/tony-dell-base.yml; the scripts
+  live byte-identical under ansible/files/tony-dell/local-bin/.
+
+what_changed:
+  files_added:
+    - ansible/files/tony-dell/local-bin/dell-restic-backup.sh   # md5 ed4e6b9a245b19702d2c171791a0f815 — identical to live
+    - ansible/files/tony-dell/local-bin/dell-restic-offsite-copy.sh  # md5 b42b6eac1879e2717cafeb97be42c922 — identical to live
+  playbook:
+    path: ansible/playbooks/tony-dell-base.yml
+    changes:
+      - dell_userbin_scripts var + "Deploy tony-owned ~/.local/bin scripts" task
+        (copy -> /home/tony/.local/bin, owner/group tony, mode 0755, gated on
+        tony_dell_base_apply). Separate from the existing /usr/local/bin
+        root-owned loop — the restic units ExecStart=%h/.local/bin/..., so the
+        scripts must stay tony-owned user files, NOT /usr/local/bin.
+      - dell_backup_mount var + "Ensure /dell-backup fstab entry" task using
+        ansible.posix.mount state present — manages ONLY the fstab line.
+        state mounted deliberately avoided — the USB drive is a supported
+        absent-at-boot state (nofail + x-systemd.device-timeout=5), and
+        state mounted would fail the play when unplugged.
+      - /etc/fstab added to dell_etc_targets stat report; header comment updated.
+
+secrets: >
+  None in git. dell-restic-backup.sh takes RESTIC_PASSWORD via the units'
+  EnvironmentFile=-%h/.config/secrets/restic-dell.env; the offsite script
+  greps ~/.config/secrets/restic-{dell,offsite,fleet-<host>}.env at runtime.
+  Repo copies reference those paths only — no secret material templated.
+  restic repo URLs, tags, forget policies and schedules untouched.
+
+verification:
+  check_diff: >
+    ansible-playbook -i inventory/hosts.yml playbooks/tony-dell-base.yml
+    --limit tony-dell -e tony_dell_base_apply=true --check --diff
+    (run 2026-12-05 from a synced copy on the tony-dell controller):
+    ok=25 changed=1 failed=0 unreachable=0; DRIFT-AUDIT drift=no "in sync".
+    Only expected diff: mode 0775 -> 0755 on the two new ~/.local/bin scripts
+    (content byte-identical; group-write on executables not needed).
+    ansible.posix.mount fstab task: ok, no change — live fstab line already
+    matches UUID=88d73722-... defaults,nofail,x-systemd.device-timeout=5 0 2.
+  converge_check: >
+    tony-dell-base.yml remains in the converge-check CONVERGES safe set; the
+    two new tasks are copy + mount(present) — copy is module_safe, mount
+    state:present reports changed only when the fstab line is missing.
+    Post-merge the pair stays clean; the 0775->0755 mode delta is the only
+    pending item and is copy-module auto-appliable.
+  not_done_by_design: >
+    No live apply run — dispatch scope is codify+verify; the mode tighten
+    lands via the normal converge path. Backup schedules, repo passwords,
+    restic flags unchanged.
+
+rollback: >
+  Revert the playbook commit; live scripts/fstab are untouched by this
+  change (check-mode only was run).
+
+lessons:
+  - ansible/files/tony-dell/local-bin/ feeds BOTH /usr/local/bin (root) and
+    ~/.local/bin (tony) dests — check the unit's ExecStart path before
+    assuming which loop a script belongs to.
+  - tony-dell-base.yml resolves scripts/tony-dell-wan-failover.* via
+    playbook_dir/../../scripts — a partial ansible/-only copy of the repo
+    fails that task; mirror repo layout (ansible/ + scripts/) when running
+    the playbook from a scratch dir on the controller.
+  - ansible.posix.mount state:present is the right tool for fstab lines on
+    removable media — state:mounted fails when the device is absent.

@@ -16,6 +16,10 @@ SSOT_DIRS = [REPO / "docs" / "ssot"]
 # Git revision selectors are not documentation paths.
 NON_FILE_REF_KEYS = {"base_ref"}
 
+# List-item selector in a ref path, e.g. indexes[id=mddb] selects the
+# entry of the `indexes` list whose `id` field equals `mddb`.
+SELECTOR_RE = re.compile(r"^([^\[\]]+)\[([^\[\]=]+)=([^\[\]]+)\]$")
+
 
 def is_ref_key(key):
     if not isinstance(key, str):
@@ -40,9 +44,23 @@ def all_ssot_files():
 
 def get_path(obj, parts):
     for p in parts:
-        if not isinstance(obj, dict):
-            return None
-        obj = obj.get(p)
+        m = SELECTOR_RE.match(p)
+        if m:
+            name, key, value = m.groups()
+            if not isinstance(obj, dict):
+                return None
+            obj = obj.get(name)
+            if not isinstance(obj, list):
+                return None
+            obj = next(
+                (i for i in obj
+                 if isinstance(i, dict) and str(i.get(key)) == value),
+                None,
+            )
+        else:
+            if not isinstance(obj, dict):
+                return None
+            obj = obj.get(p)
         if obj is None:
             return None
     return obj
@@ -55,7 +73,7 @@ def is_placeholder(ref):
 def normalize_target(target, source_rel):
     if not target:
         return source_rel
-    if target.startswith("/") or target.startswith(".."):
+    if target.startswith("/") or target.startswith("..") or target.startswith("~"):
         return None  # external, not validated
     if target.startswith("./"):
         target = target[2:]
@@ -74,6 +92,11 @@ def resolve_ref(ref, source_rel, all_files):
         return None
     if is_placeholder(ref):
         return None
+    if any(c.isspace() for c in ref):
+        # refs are also used for prose cross-references ("OPS-123 ...");
+        # repo paths are whitespace-free, so only whitespace-free values are
+        # treated as machine-checkable file pointers.
+        return None
     if ".yml" in ref:
         if "#" in ref:
             target, _, path = ref.partition("#")
@@ -83,7 +106,8 @@ def resolve_ref(ref, source_rel, all_files):
     elif "#" in ref:
         target, _, path = ref.partition("#")
     elif "/" in ref and ref.startswith(
-            ("docs/", "reports/", "scripts/", "evals/", "tests/")):
+            ("docs/", "reports/", "scripts/", "evals/", "tests/",
+             "experiments/", "stacks/", "esp32/")):
         # repo-relative file path to a non-SSOT file (e.g., kb_ref,
         # plan_ref, card verifier refs under evals/)
         target = ref

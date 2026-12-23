@@ -1,0 +1,310 @@
+# Event classes for the event-calendar study (card lab-event-calendar-analysis,
+# follow-on to OPS-2596/2607/2616).
+#
+# Two date sources:
+#   dates:    curated primary-source archive (BOT MPC, FOMC, SET index
+#             review, Motor Expo) — see `source` per class for provenance.
+#   catalog:  derived from catalog/*.jsonl at run time (FDI events, news
+#             events) — filters keep the class definition reproducible as
+#             the catalog grows.
+#
+# Per-date optional fields:
+#   approx: true   date verified to +-1 trading day (press vs effective)
+#   kind:          scheduled|unscheduled (default scheduled) — unscheduled
+#                  dates are excluded from timing-regularity stats but kept
+#                  for CAR (they are still real policy events)
+#   note:          free text
+#
+# Class fields:
+#   id            slug (also the idea-register hypothesis id suffix)
+#   market        th|us
+#   label         human name
+#   baskets       explicit basket/ticker list; for th these are sector_map
+#                 basket names, for us ETF tickers, and single tickers are
+#                 augmented on demand (SET50, GLD, ...). If omitted on a
+#                 catalog class, baskets come from es.event_baskets()
+#                 (sector_tags -> TAG2BASKET / US_TAG2ETF expansion).
+#   expected_dir  bullish|bearish|null — signed CAR test direction;
+#                 null -> absolute-CAR (|drift|) test only
+#   calendar_known  true when an official schedule exists (published
+#                 year+ ahead) — feeds the scheduled/drifting/irregular
+#                 verdict together with the interval stats
+#   source        provenance URL(s)
+
+classes:
+
+  # ---------------- TH curated archives ----------------
+
+  - id: bot_mpc
+    market: th
+    label: "BOT Monetary Policy Committee policy-rate decisions"
+    baskets: [banks]
+    expected_dir: null
+    calendar_known: true
+    source: >-
+      https://www.bot.or.th/en/our-roles/monetary-policy/mpc-meeting.html
+      (schedules 2021-2026; archived copy tvc.co.th web-sched43).
+      NOTE: MPC frequency changed 8/yr (2021) -> 6/yr (2022+); interval
+      stats span the regime change — disclosed, not smoothed.
+      2026-12-23 is the announced future date (timing stats only).
+    dates:
+      - {date: "2021-02-03"}
+      - {date: "2021-03-24"}
+      - {date: "2021-05-05"}
+      - {date: "2021-06-23"}
+      - {date: "2021-08-04"}
+      - {date: "2021-09-29"}
+      - {date: "2021-11-10"}
+      - {date: "2021-12-22"}
+      - {date: "2022-02-09"}
+      - {date: "2022-03-30"}
+      - {date: "2022-06-08"}
+      - {date: "2022-08-10"}
+      - {date: "2022-09-28"}
+      - {date: "2022-11-30"}
+      - {date: "2023-01-25"}
+      - {date: "2023-03-29"}
+      - {date: "2023-05-31"}
+      - {date: "2023-08-02"}
+      - {date: "2023-09-27"}
+      - {date: "2023-11-29"}
+      - {date: "2024-02-07"}
+      - {date: "2024-04-10"}
+      - {date: "2024-06-12"}
+      - {date: "2024-08-21"}
+      - {date: "2024-10-16"}
+      - {date: "2024-12-18"}
+      - {date: "2025-02-26"}
+      - {date: "2025-04-30"}
+      - {date: "2025-06-25"}
+      - {date: "2025-08-13"}
+      - {date: "2025-10-08"}
+      - {date: "2025-12-17"}
+      - {date: "2026-02-25"}
+      - {date: "2026-04-29"}
+      - {date: "2026-06-24"}
+      - {date: "2026-08-26"}
+      - {date: "2026-10-28"}
+      - {date: "2026-12-23", note: "announced future date — timing only"}
+
+  - id: set_index_review
+    market: th
+    label: "SET semi-annual index review results (SET50/SET100/sSET...)"
+    baskets: [SET50]
+    expected_dir: null
+    calendar_known: true
+    source: >-
+      set.or.th news releases "Results of the semi-annual SET Index series
+      review" — verified via mondovisione/RYT9/kaohoon mirrors.
+      Announcement ~mid-Jun (H2 review, eff. Jul 1) and ~mid-Dec (H1
+      review, eff. Jan 1). 2022-06-20 approx (sources differ 20/21 Jun).
+    dates:
+      - {date: "2021-12-20"}
+      - {date: "2022-06-20", approx: true}
+      - {date: "2022-12-20"}
+      - {date: "2023-06-16"}
+      - {date: "2023-12-18"}
+      - {date: "2024-06-17"}
+      - {date: "2024-12-18"}
+      - {date: "2025-06-16"}
+      - {date: "2025-12-15"}
+      - {date: "2026-06-17"}
+      - {date: "2026-12-15", note: "H1-2027 review results (announced today)"}
+
+  - id: motor_show
+    market: th
+    label: "Motor Expo Thailand (IMPACT) public opening"
+    baskets: [autos]
+    expected_dir: bullish
+    calendar_known: true
+    source: >-
+      motorexpo.co.th history page — annual late-Nov/early-Dec window,
+      12-day run. Opening date used (press/VIP day is ~1d earlier).
+      2026 edition upcoming (~late Nov); news_events catalog tracks the
+      results-day variant separately.
+    dates:
+      - {date: "2018-11-29"}
+      - {date: "2019-11-29"}
+      - {date: "2020-12-02"}
+      - {date: "2021-12-01"}
+      - {date: "2022-12-01"}
+      - {date: "2023-11-30"}
+      - {date: "2024-11-29"}
+      - {date: "2025-11-29"}
+
+  # ---------------- TH macro-release classes ----------------
+
+  - id: moc_trade_monthly
+    market: th
+    label: "MOC monthly trade statistics press releases (export/import values, ~24-28th of M+1)"
+    baskets: [electronics, autos, operations, suppliers, utilities,
+              SET50, USDTHB]
+    expected_dir: null
+    calendar_known: true
+    dates_csv: moc_trade_releases.csv
+    source: >-
+      tradereport.moc.go.th/en/documentpublish — official publication
+      table (scraped by fetch_moc_trade.py -> data/moc_trade_releases.csv;
+      data/ is gitignored, rerun the fetcher to regenerate). Monthly
+      releases only; annual/half-year consolidated republication rows
+      are excluded. Release lag ~24-28d after data month — much later
+      than the 5th-8th assumed in the card spec (verified 2026-12-16).
+      Surprise-split CAR analysis lives in
+      research/moc_trade_event_study.py (macro_events_th.jsonl).
+
+  # ---------------- TH catalog-derived classes ----------------
+
+  - id: boi_approval
+    market: th
+    label: "BOI promotion-approval announcement days (batch PRs)"
+    expected_dir: bullish
+    calendar_known: false
+    source: >-
+      catalog/events_th.jsonl entries whose note/source reference BOI
+      (PR numbers, osos.boi.go.th). Board meets ~fortnightly but dates
+      are not fixed far ahead — the irregular-class control.
+    catalog:
+      file: events_th.jsonl
+      where_contains:
+        - {field: note, contains: "BOI"}
+        - {field: source, contains: "boi.go.th"}
+
+  - id: fdi_data_center
+    market: th
+    label: "FDI announcements — data centers"
+    expected_dir: bullish
+    calendar_known: false
+    catalog:
+      file: events_th.jsonl
+      where:
+        target_sector: data_center
+
+  - id: fdi_ev_chain
+    market: th
+    label: "FDI announcements — EV/battery chain"
+    expected_dir: bullish
+    calendar_known: false
+    catalog:
+      file: events_th.jsonl
+      where:
+        target_sector: [bev_assembly, ev_battery_cells, ev_inverters]
+
+  - id: fdi_all
+    market: th
+    label: "All cataloged TH FDI/project announcements (pooled control)"
+    expected_dir: bullish
+    calendar_known: false
+    catalog:
+      file: events_th.jsonl
+
+  # ---------------- US curated archive ----------------
+
+  - id: fomc
+    market: us
+    label: "FOMC policy decisions (scheduled meetings)"
+    baskets: [XLF, XLU]
+    expected_dir: null
+    calendar_known: true
+    source: >-
+      federalreserve.gov fomccalendars.htm — 8 scheduled meetings/yr,
+      decision = 2nd day 14:00 ET. 2020-03-03/03-15 emergency cuts flagged
+      unscheduled: excluded from timing stats, kept for CAR.
+      2022-08-22 notation vote excluded (no meeting held).
+    dates:
+      - {date: "2015-01-28"}
+      - {date: "2015-03-18"}
+      - {date: "2015-04-29"}
+      - {date: "2015-06-17"}
+      - {date: "2015-07-29"}
+      - {date: "2015-09-17"}
+      - {date: "2015-10-28"}
+      - {date: "2015-12-16"}
+      - {date: "2016-01-27"}
+      - {date: "2016-03-16"}
+      - {date: "2016-04-27"}
+      - {date: "2016-06-15"}
+      - {date: "2016-07-27"}
+      - {date: "2016-09-21"}
+      - {date: "2016-11-02"}
+      - {date: "2016-12-14"}
+      - {date: "2017-02-01"}
+      - {date: "2017-03-15"}
+      - {date: "2017-05-03"}
+      - {date: "2017-06-14"}
+      - {date: "2017-07-26"}
+      - {date: "2017-09-20"}
+      - {date: "2017-11-01"}
+      - {date: "2017-12-13"}
+      - {date: "2018-01-31"}
+      - {date: "2018-03-21"}
+      - {date: "2018-05-02"}
+      - {date: "2018-06-13"}
+      - {date: "2018-08-01"}
+      - {date: "2018-09-26"}
+      - {date: "2018-11-08"}
+      - {date: "2018-12-19"}
+      - {date: "2019-01-30"}
+      - {date: "2019-03-20"}
+      - {date: "2019-05-01"}
+      - {date: "2019-06-19"}
+      - {date: "2019-07-31"}
+      - {date: "2019-09-18"}
+      - {date: "2019-10-30"}
+      - {date: "2019-12-11"}
+      - {date: "2020-01-29"}
+      - {date: "2020-03-03", kind: unscheduled, note: "emergency 50bp cut (COVID)"}
+      - {date: "2020-03-15", kind: unscheduled, note: "emergency 100bp cut + QE (COVID)"}
+      - {date: "2020-04-29"}
+      - {date: "2020-06-10"}
+      - {date: "2020-07-29"}
+      - {date: "2020-09-16"}
+      - {date: "2020-11-05"}
+      - {date: "2020-12-16"}
+      - {date: "2021-01-27"}
+      - {date: "2021-03-17"}
+      - {date: "2021-04-28"}
+      - {date: "2021-06-16"}
+      - {date: "2021-07-28"}
+      - {date: "2021-09-22"}
+      - {date: "2021-11-03"}
+      - {date: "2021-12-15"}
+      - {date: "2022-01-26"}
+      - {date: "2022-03-16"}
+      - {date: "2022-05-04"}
+      - {date: "2022-06-15"}
+      - {date: "2022-07-27"}
+      - {date: "2022-09-21"}
+      - {date: "2022-11-02"}
+      - {date: "2022-12-14"}
+      - {date: "2023-02-01"}
+      - {date: "2023-03-22"}
+      - {date: "2023-05-03"}
+      - {date: "2023-06-14"}
+      - {date: "2023-07-26"}
+      - {date: "2023-09-20"}
+      - {date: "2023-11-01"}
+      - {date: "2023-12-13"}
+      - {date: "2024-01-31"}
+      - {date: "2024-03-20"}
+      - {date: "2024-05-01"}
+      - {date: "2024-06-12"}
+      - {date: "2024-07-31"}
+      - {date: "2024-09-18"}
+      - {date: "2024-11-07"}
+      - {date: "2024-12-18"}
+      - {date: "2025-01-29"}
+      - {date: "2025-03-19"}
+      - {date: "2025-05-07"}
+      - {date: "2025-06-18"}
+      - {date: "2025-07-30"}
+      - {date: "2025-09-17"}
+      - {date: "2025-10-29"}
+      - {date: "2025-12-10"}
+      - {date: "2026-01-28"}
+      - {date: "2026-03-18"}
+      - {date: "2026-04-29"}
+      - {date: "2026-06-17"}
+      - {date: "2026-07-29"}
+      - {date: "2026-09-16"}
+      - {date: "2026-10-28"}
+      - {date: "2026-12-09"}

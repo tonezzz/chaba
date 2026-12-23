@@ -8,7 +8,7 @@ status: living — re-check the catalog before reusing any model ID
 Pointer-first record for the board card
 `gemini-dev-capabilities-research-2026-11-26` (ADA-1440). Published to
 `Education:Gemini-Developer-Capabilities-2026-11-26` through the board-api
-`wiki-education` sink (revision 5, MediaWiki revid 809, 2026-11-27).
+`wiki-education` sink (latest: revision 7, MediaWiki revid 886, 2026-12-02).
 **Research only — no key, billing, gateway, or model-pin changes were made.**
 
 ## Why this exists
@@ -225,11 +225,11 @@ Keep preflight preconditions and human dispatch approval; do not adopt a
 threshold from this set. Evidence:
 `scripts/voice-bench/results/g4-decision-gate-spec60-graded.json`.
 
-### Out-of-sample false-negative check (2026-11-30) — local KB only — not published to wiki (revid 853 remains current)
+### Out-of-sample false-negative check (2026-11-30)
 
-A fifth set of 40 cards (29 READY / 11 NOT_READY), disjoint by card ID and normalized brief from every earlier Decisions set, was hand-audited from brief+spec alone and sent in one batched `noul` call using the same prompt template as the spec60 arm. Free-tier key from env; zero output tokens. At the fixed 0.5 threshold: **TP 20, FN 9, TN 9, FP 2**, accuracy 0.725, approve precision 0.9091, approve recall 0.6897. The false-negative rate is **9/29 = 0.3103 (Wilson 95% CI 0.1728–0.4923)**, which confirms out-of-sample the ~30% FN side seen in the exploratory spec60 calibration (12/40). An earlier malformed call (all questions numbered "card 1") produced one constant answer and is preserved as an invalid artifact, excluded from grading.
+A fifth disjoint set of 40 cards (29 READY / 11 NOT_READY), disjoint by card ID and normalized brief from every earlier Decisions set, was hand-audited from brief+spec alone and sent in one batched `noul` call using the same prompt template as the spec60 arm. Free-tier key from env; zero output tokens. At the fixed 0.5 threshold: **TP 20, FN 9, TN 9, FP 2**, accuracy 0.725, approve precision 0.9091, approve recall 0.6897. The false-negative rate is **9/29 = 0.3103 (Wilson 95% CI 0.1728–0.4923)**, which confirms out-of-sample the ~30% FN side seen in the exploratory spec60 calibration (12/40). An earlier malformed call (all questions numbered "card 1") produced one constant answer and is preserved as an invalid artifact, excluded from grading. Published to wiki as revision 7 (revid 886, 2026-12-02).
 
-Caveats: N=29 positives is small, the two false approvals sit on ambiguous decision-gated cards, and this is research only — no threshold tuning, no gate adoption, no wiki publish. Human dispatch approval and `ada_preflight` preconditions remain authoritative. Evidence: `scripts/voice-bench/results/g4-decision-gate-fnfresh-{dataset,payload,response,graded}.json`, `g4-decision-gate-fnfresh-review.txt`, and job SSOT `docs/ssot/jobs/devnest/2026-11-30-decision-gate-fn-fresh.yml`.
+Caveats: N=29 positives is small, the two false approvals sit on ambiguous decision-gated cards, and this is research only — no threshold tuning, no gate adoption. Human dispatch approval and `ada_preflight` preconditions remain authoritative. Evidence: `scripts/voice-bench/results/g4-decision-gate-fnfresh-{dataset,payload,response,graded}.json`, `g4-decision-gate-fnfresh-review.txt`, and job SSOT `docs/ssot/jobs/devnest/2026-11-30-decision-gate-fn-fresh.yml`.
 
 ### Managed Agents
 
@@ -320,9 +320,12 @@ be empty, so code must handle that. This is distinct from the separate
 2. DONE: the 20-fixture voice bench on `gemini-3.8-live-extended-thinking`
    returned 20/20 ok but **zero tool calls** across tool-bearing fixtures. Do
    not promote it as the voice pin; `gemini-3.8-live` remains sole primary.
-3. Gemini 4 Carbon/Neon remains untested — free tier returns 0 output tokens
-   and the paid keys share a project at its monthly cap. Do not change the
-   production agent path without a paid-tier repeat.
+3. DONE (2026-12-02): Gemini 4 Carbon/Neon were repeated on paid capacity.
+   Both complete the synthetic 4-turn tool+recall loop (24/24 recall, 23/24
+   normalized tool) while the paired 3.8-flash legacy arm recalled 0/12.
+   Strict tool misses were topic phrasing only. Keep the production agent path
+   unchanged until a larger, representative task set and cost check justify a
+   move.
 4. `gemini-decision-1` was evaluated: strong reject gate, then a 60-brief
    expansion gave 55/60 agreement with zero output tokens and zero false
    approvals. A 110-brief disjoint holdout bounded the false-approval rate at
@@ -350,8 +353,9 @@ be empty, so code must handle that. This is distinct from the separate
 
 ## 4. Free-tier verification sweep (2026-11-26, follow-up)
 
-All checks below used synthetic text/media and the existing free-tier key;
-no key, billing, gateway, pin or production-path change was made. Full evidence
+Except where marked paid (2026-12-02), all checks below used synthetic
+text/media and the existing free-tier key; no key, billing, gateway, pin or
+production-path change was made. Full evidence
 lives in `docs/ssot/jobs/devnest/2026-11-26-gemini4-interactions-text-agent-eval.yml`
 and `scripts/voice-bench/results/g4-*20261126.json`.
 
@@ -408,17 +412,27 @@ attendees, date and time were exact on 4/4. 3.1 single-call latency varied
 136s / 2.9s / 69s versus 3–6s for 3.5 — free-tier throttling, not a model-speed
 result. Keep 3.5 as the comparison baseline.
 
-### Gemini 4 models (post-reset probe, 2026-11-27)
+### Gemini 4 models (post-reset probe 2026-11-27; paid repeat 2026-12-02)
 
-- **gemini-4-hydrogen**: one raw REST POST to `/v1beta/interactions` on the
-  free key returned **HTTP 503 service_unavailable** ("currently experiencing
-  high demand"), `retry-after: 30`. Hydrogen free-tier pricing is documented as
-  free of charge, but 503 high demand was observed on 2026-11-26 and again on
-  2026-11-27. The six-task eval was skipped (no retry loop); no Hydrogen result
-  is claimed yet.
-- **gemini-4-neon** and **gemini-4-carbon**: still report 0 free input
-  tokens/min. They were not probed in this retry and still need paid capacity;
-  no Neon/Carbon results are claimed.
+- **gemini-4-hydrogen**: access works on the free key (single
+  `/v1beta/interactions` call returned HTTP 200 on 2026-12-10; the earlier 503
+  was transient high demand). The eval is **quota-infeasible**: the free tier
+  allows **20 interactions/day** and the six-task design needs **48** (24 per
+  arm), so no retry can complete it. A bounded attempt finished 4 of 6 stateful
+  tasks (tool 3/4, cross-turn recall 4/4) before the cap, which matches the paid
+  Neon/Carbon signal but is not a complete arm; no Hydrogen grade is claimed.
+  Options: a 3-task single-arm sample (12 calls), a paid run (well under $0.50),
+  or leave the row ungraded. Evidence: `hydrogen_free_tier_eval` in the job
+  receipt.
+- **gemini-4-neon** and **gemini-4-carbon**: free tier still reports 0 input
+  tokens/min. On paid capacity (2026-12-02) both completed the six-task
+  Interactions run: Neon scored 6/6 recall in both arms with 5/6 stateful and
+  4/6 stateless strict tool (6/6 normalized each); Carbon scored 6/6 recall in
+  both arms with 4/6 stateful and 5/6 stateless strict tool (5/6 and 6/6
+  normalized). The paired 3.8-flash legacy arm scored 0/12 recall. Evidence:
+  `g4-neon-paid-eval-20261202.json`, `g4-carbon-paid-eval-20261202.json`, and
+  the job receipt's `paid_tier_eval` section. No Hydrogen result is claimed
+  here.
 
 ## Evidence and references
 

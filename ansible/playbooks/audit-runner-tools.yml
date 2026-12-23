@@ -20,6 +20,7 @@
   hosts: all:!disabled
   gather_facts: false
   become: false  # read-only audit of the login user's files — no sudo
+  strategy: free
   vars:
     tool_pins: "{{ lookup('file', playbook_dir + '/../../scripts/devin/runner-tooling.manifest.json') | from_json }}"
     runner_tools:
@@ -80,6 +81,7 @@
   hosts: all:!disabled:!macos
   gather_facts: false
   become: false
+  strategy: free
   vars:
     sync_tools:
       - src: scripts/board/runner-agent.py

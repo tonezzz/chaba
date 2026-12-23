@@ -146,6 +146,17 @@ memory-recall or person-keyed scenarios.
 cd stacks/services/ada-scenario-runner && ./install.sh
 ```
 
+Script-only changes don't need the full install (image rebuild + unit
+re-arm): the staged copies under `~/.local/share/ada-scenario-runner/`
+(`scenario-suite-run.sh`, `scenario-provider-gate.py`, `chaba_event.py`)
+re-stage automatically every `chaba-repo-sync` tick via `stage-sync.sh`
+— hooked into `git-safe-pull.sh`'s tail, the same self-heal path as
+`sync-runner-tools.sh` (card `ada-scenario-runner-staged-drift-auto-stage`).
+Force a restage with `./install.sh --stage-only`. A
+`stage-sync.disabled` file in the staged dir holds auto-sync off;
+`scripts/ops/scenario-runner-drift-check.py` (hourly) still verifies the
+payload matches the repo.
+
 ## Run
 
 ```bash

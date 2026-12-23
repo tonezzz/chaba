@@ -1,0 +1,143 @@
+id: set-sector-momentum-dollar-neutral-long-0bda5d
+title: SET sector momentum — dollar-neutral long-short variant for FLAT regime
+column: done
+updated: 2026-12-19 06:03
+tags:
+- trading-strategy-eval
+- set
+- sector-rotation
+- long-short
+spec: 'Origin: 2026-12-15 scan — sector mom12 dispersion is still extreme (CONS +149%, FIN -1.7%, FASHION -3.0%)
+  while SET 6m momentum is -9%, so the live sector-mom12 ledger is gated FLAT. The 2026-12-14 eval (docs/reports/set-sector-rotation-2026-12-14.md)
+  only tested long-only top-tercile EW with the regime gate; it never tested whether the cross-sectional SPREAD
+  survives in bear regimes.
+
+
+  Hypothesis: long top-tercile fine sectors / short bottom-tercile (dollar-neutral) earns the sector-momentum spread
+  even when the market gate says flat — the FLAT verdict may be an artifact of long-only beta, not absence of sector
+  signal.
+
+
+  Test: extend research/set_sector_rotation.py (or sibling script) with an LS variant — monthly rebalance, fine-level
+  sector groups, mom12 signal, gross and net of 0.15% cost x turnover (short leg costs higher in practice; test
+  0.3-0.5% sensitivity). Condition results on market regime (SET mom6 >0 vs <=0) and report spread t-stats per regime.
+  Compare vs the existing long-only gated ledger.
+
+
+  Caveat to check: Thai single-stock shorting is restricted; if LS is not implementable, the honest output is ''spread
+  exists but not harvestable'' — still worth knowing for pair/CFD structures.
+
+
+  Deliverable: docs/reports/set-sector-ls-<date>.md + .json; registry candidate if net edge survives.'
+ref: OPS-2602
+comms:
+- at: 2026-12-15 19:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 19:40
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 19:40
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-15 19:40
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 19:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.04 > 0.7)'
+- at: 2026-12-15 19:40
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 19:40
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 19:41
+  from: chaba
+  text: started devin-task-25691215-194101-origin-2026-12-15-scan-sector- on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 19:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): Registry `wave_1` now only contains mai-dual-momentum (+paper_summary sector-mom;
+    sector-mom12 ungated monthly ledger regenerates via `live/set_sector_paper.py` w; [edge-exhaust-sector-mom12-pit]
+    primer injected 8 lesson(s): Dispatch worktrees ; [strategy-eval-holdout-registry-hygiene] primer injected 8
+    lesson(s): A healthy:; Self-removing @reboot verifiers leave dead cron lines: check whether the script ; `docs/reports/`
+    IS tracked in chaba (unlike root `reports/`);'
+- at: 2026-12-15 19:42
+  from: devin
+  text: Started. Staged PIT data (set_pit_stocks 295 files, set.csv, set_pit_sectors.csv) into worktree; writing
+    research/set_sector_ls.py reusing set_sector_rotation panels — LS tercile spread net of asymmetric long/short
+    costs, conditioned on SET trailing-6m regime, vs the gated LO ledger.
+- at: 2026-12-15 19:53
+  from: devin
+  text: 'Done. Hypothesis REJECTED: fine mom12 LS spread is -5.25%/yr gross in SET-mom6-down regimes, negative net
+    at all cost levels — FLAT gate is not a long-only-beta artifact. BUT gated LS is better risk-adjusted: +405.8%/Sharpe
+    0.75/maxDD -25.8% vs LO gated +358.3%/0.55/-44.1% (asym 15/45 short still 0.65). Short-leg implementability
+    is the binding caveat (Thai short-sale list; CFD/ETF-pair feasibility check suggested as follow-up). Registered
+    sector-mom12-ls as status=candidate in strategy-registry'
+- at: 2026-12-15 19:57
+  from: tony-dell
+  text: 'finished (ok): exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-194101-origin-2026-12-15-scan'
+- at: 2026-12-15 19:57
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 19:57
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-25691215-194101-origin-2026-12-15-scan-sector-'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 1 le'
+- at: 2026-12-15 19:57
+  from: chaba
+  text: pushed dispatch/25691215-194101-origin-2026-12-15-scan-sector- to origin
+- at: 2026-12-15 19:57
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 19:57
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 90.8s)
+- at: 2026-12-15 19:57
+  from: chaba
+  text: auto-merged de57b75f (dispatch/25691215-194101-origin-2026-12-15-scan-sector-) → origin/master
+- at: 2026-12-15 19:57
+  from: chaba
+  text: 'worktree kept: dirty — 2 uncommitted file(s)'
+- at: 2026-12-15 20:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-15 21:16
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691215-194101-origin-2026-12-15-scan-sector- ended 1h ago
+    still dirty — 2 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691215-194101-origin-2026-12-15-scan-sector-
+    transcript if the work matters.'
+- at: 2026-12-18 21:20
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-25691215-194101-origin-2026-12-15-scan-sector-: dropped 2 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/25691215-194101-origin-2026-12-15-scan-sector-
+    transcript if needed.'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (a037bc3) [2026-12-18T13:06]
+    — maps to OPS-2602'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691215-194101-origin-2026-12-15-scan-sector-
+  result: 'exit=0 ntextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-194101-origin-2026-12-15-scan-sector-.service:
+    Consumed 5min 52.105s CPU time over 12min 49.245s wall clock time, 1.2G memory peak, 749.8M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-15 19:40
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 20:03
+  note: verified — evidence checks green, closing itself

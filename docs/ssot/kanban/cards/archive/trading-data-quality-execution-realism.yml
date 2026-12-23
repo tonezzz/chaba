@@ -1,0 +1,129 @@
+id: trading-data-quality-execution-realism
+title: Trading data quality — missing-close repair, re-score, and execution realism audit
+column: done
+updated: 2026-12-22 04:21
+brief: 'Foundation lane exposed by canonical basket-Oracle: quantify and repair legacy missing-close semantics,
+  re-score affected Wave-1/Oracle artifacts, and document execution-realism gaps before adding more strategy layers.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- data-quality
+- oracle
+- execution
+spec: 'Fix and audit the data-quality/execution-realism issues exposed by the canonical basket position Oracle.
+  Context: basket-position-schema v2 deliberately preserves close_used exactly as the legacy scorer saw it while
+  close_oracle fills explicit internal missing closes only for cleaner timing measurement. This exposed, but did
+  not fix, missing-close behavior. Scope: (1) audit missing/unexpected close rows across basket-position-paths.csv
+  and source panels; quantify affected lots/episodes and whether returns or Oracle capture change; (2) define one
+  explicit missing-close policy for scorer vs Oracle (what is carried forward, what is treated as untradable, what
+  is excluded) with rationale; (3) patch implementation with minimal change and regression checks; (4) re-run/re-score
+  affected Wave-1 ledgers, position episodes, and Oracle outputs; report before/after without hiding survivorship
+  bias; (5) audit execution realism gaps: liquidity cap, executable size, stale Yahoo/corporate-action effects,
+  dividend/total-return limitations; do not try to solve every gap in this card, but card remaining gaps precisely.
+  Requirements: do not change strategy rules or promote/demote any God based on this alone; preserve provenance
+  of old artifacts; no silent data rewriting. Deliverables: reproducible audit script if needed, updated canonical
+  artifacts or clearly versioned replacements, docs/reports/trading-strategy-eval/data-quality-execution-realism.md/json,
+  job evidence YAML, README/registry notes where needed. Done-when: missing-close policy is explicit, re-scored
+  impact is quantified, validation passes, and remaining execution gaps are either fixed or carded.'
+ref: OPS-2444
+comms:
+- at: 2026-12-14 19:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:17
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-14 19:17
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:17
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 19:17
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 19:17
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:18
+  from: chaba
+  text: started devin-task-20261214-191834-fix-and-audit-the-data-quality on tony-macbook (dispatch executor=claude)
+- at: 2026-12-14 19:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): basket-position-{lots,paths,episodes}.csv are regenerated wholesale by score_wav;
+    Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be stal; vi-paper promotion evidence
+    needed windowed (re-based) comparisons — naive cum_r; [vi-paper-promotion-review-delta-auto-pro-819572] primer
+    injected 8 lesson(s): i; runbook docs/kb/quality-standard.md: Quality Standard — CI / QA / QC / Audit — *; A
+    parked-plane audit report can itself be poisoned: the :1102'
+- at: 2026-12-14 19:20
+  from: devin
+  text: 'dispatch started: auditing missing-close handling in score_wave1/oracle_replay; fetching siamchart stock
+    panels into worktree data dir (gitignored) to reproduce scoring'
+- at: 2026-12-14 19:43
+  from: devin
+  text: 'v3 missing-close policy landed + all artifacts re-scored: neglect-liquidity SET100 +650.5%->+586.9% (13
+    gap-resumption days now booked, largest THAI -41% reopen -4.1pp); Oracle stale fills 1->0; PIT rescore re-run
+    -23.5->-22.9% (collapse verdict unchanged). Report+JSON+audit script+job YAML written; 3 execution gaps carded
+    (capacity, corp-actions/TR, feed freshness). Committing next.'
+- at: 2026-12-14 19:44
+  from: devin
+  text: 'DONE — commits 3bd6232 + b2804f5 on dispatch branch (not pushed). Missing-close policy explicit at basket-position-ledger/v3;
+    all Wave-1 artifacts + PIT respec re-scored under it. Headline: neglect-liquidity SET100 +650.5%->+586.9% (13
+    halt-resumption days now booked; THAI -41% reopen was the big one); Oracle stale fills 1->0; PIT collapse unchanged
+    (-22.9% vs +18.3% bench) so retire stands. Execution gaps carded: trading-execution-realism-capacity, trading-corporate-action-total-return,
+    trading'
+- at: 2026-12-14 19:45
+  from: tony-macbook
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261214-191834-fix-and-audit-the-data-quality/transcript.json
+    | devin-task-20261214-191'
+- at: 2026-12-14 19:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 19:45
+  from: chaba
+  text: pushed dispatch/20261214-191834-fix-and-audit-the-data-quality to origin
+- at: 2026-12-14 19:45
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 19:45
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'merge-sweep: merged 4c6f10b1 (dispatch/20261214-191834-fix-and-audit-the-data-quality from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-191834-fix-and-audit-the-data-quality.md)
+    — auto-closed'
+- at: 2026-12-14 19:49
+  from: local
+  text: 'pub milestone: card verified: trading-data-quality-execution-realism on idc03 — merged 4c6f10b1 (dispatch/20261214-191834-fix-and-audit-the-data-quality
+    from tony-macbook) -> origin/master — verified — merged 4c6f10b1 (dispatch/20261214-191834-fix-and-audit-the-data-quality
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-4777146d6b5ccc70]'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-191834-fix-and-audit-the-data-quality,
+    branch dispatch/20261214-191834-fix-and-audit-the-data-quality on tony-macbook'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  task_id: 20261214-191834-fix-and-audit-the-data-quality
+  result: 'exit=0 are/devin-dispatch/tasks/20261214-191834-fix-and-audit-the-data-quality/transcript.json | devin-task-20261214-191834-fix-and-audit-the-data-quality.service:
+    Consumed 6min 55.896s CPU time over 26min 9.084s wall clock time, 1.4G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-14 19:17
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 19:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-191834-fix-and-audit-the-data-quality.md

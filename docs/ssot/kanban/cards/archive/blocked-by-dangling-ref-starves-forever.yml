@@ -1,0 +1,159 @@
+id: blocked-by-dangling-ref-starves-forever
+title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
+column: done
+updated: 2026-12-19 04:24
+brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
+  Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
+  cards/, not in cards/archive/ — fully deleted by close-out GC). In runner-agent claim_pass, by_id.get(blocker)
+  returns {} and blocker_released({}) returns False (no column=done, no action.status=done) -> ''continue'' with
+  NO defer note -> silent permanent starvation. Two defects: (1) blocker_released treats a MISSING blocker as unreleased
+  — a deleted/archived-purged blocker should '
+priority: medium
+tags:
+- board
+- infra
+spec: 'REPRO (already observed): card with blocked_by: <id> where <id> has no card file -> claim_pass skips it every
+  pass, no comms, forever. Observed live on tei-cuda-leg-vram-budget + llm-speculative-decode-bench ~30h (fixed
+  manually by removing the blocked_by line on the served checkout 2026-12-08 ~20:10 — BEN-2057 claimed within a
+  minute of the fix, proving the gate was the only blocker).
+
+
+  WORK:
+
+  1. runner-agent.py blocker_released(): decide + implement missing-blocker semantics (recommend: absent -> released
+  True + one-time comms note via note_defer-style helper so the release is auditable).
+
+  2. claim_pass blocked_by branch: add note_defer when the hold is due to a missing blocker (rate-limited like other
+  defers) so silent starvation can''t recur.
+
+  3. Audit pass: script or one-off check listing every card with blocked_by whose target id resolves to no card
+  on the board (cards/ + archive/) — report list in outcome.
+
+  4. Optional hardening: board-api /card create could validate blocked_by target exists (warn not block).'
+ref: KNB-2104
+comms:
+- at: 2026-12-08 20:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:22
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-08 20:22
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.53 > 0.7)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:23
+  from: con01
+  text: claimed
+- at: 2026-12-08 20:25
+  from: chaba
+  text: started devin-task-20261208-202403-repro-already-observed-card-wi on con01 (dispatch)
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): The runner posts "defers: installed runner-agent drifted" on EVERY card it
+    scans; [devin-sessions-db-prune] progress: audit complete — no native CLI prune/vacuum ; [lesson-audit-scheduled]
+    DONE (dispatch branch, unpushed): lessons-audit.py rewr; [ops-kanban-commit-guard] [root cause + fix 17:28 +07]
+    Not a lifecycle bounce. S; Card state visible via `GET /cards` flips done→doing on re-queue — check `action;
+    Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<e'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:32
+  from: devin
+  text: dispatch started — root cause confirmed in runner-agent.claim_pass (by_id.get -> {} -> blocker_released
+    False -> silent continue). kanban-dispatch already treats missing blocker as released; aligning runner-agent
+    + adding rate-limited note + board-invariants audit rule.
+- at: 2026-12-08 20:42
+  from: devin
+  text: 'DONE (dispatch branch, unpushed): blocker_released({}) now releases + claim_pass posts rate-limited note_defer
+    (verb=notes) so dangling blocked_by is auditable; verdict_pass/claim_pass lookups str().strip() (list values
+    no longer TypeError the pass). board-invariants D1 flags backlog/doing cards whose blocked_by resolves nowhere
+    in cards/+archive/; board-api /card create warns-not-blocks on unresolvable targets. Audit: 0 live dangling
+    refs, 6 archived (all done, incl. free-text tony/approval not'
+- at: 2026-12-08 20:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-202403-repro-already-observed-card-wi no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-08 20:46
+  from: chaba
+  text: 'merge-sweep: merged 8827f36b (dispatch/20261208-202403-repro-already-observed-card-wi from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-202403-repro-already-observed-card-wi.md)
+    — auto-closed'
+- at: 2026-12-08 20:46
+  from: local
+  text: 'pub milestone: card verified: blocked-by-dangling-ref-starves-forever on idc03 — merged 8827f36b (dispatch/20261208-202403-repro-already-observed-card-wi
+    from con01) -> origin/master — verified — auto- — merged 8827f36b (dispatch/20261208-202403-repro-already-observed-card-wi
+    from con01) -> origin/master — verified — auto-closed [evt-8d87ea4920931f89]'
+- at: 2026-12-08 20:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202403-repro-already-observed-card-wi,
+    branch dispatch/20261208-202403-repro-already-observed-card-wi on con01'
+- at: 2026-12-08 20:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:48
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:48
+  from: chaba
+  text: pushed dispatch/20261208-202403-repro-already-observed-card-wi to origin
+- at: 2026-12-08 20:48
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (12b5452) [2026-12-08T13:51]
+    — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (524a63b) [2026-12-08T13:49]
+    — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (4ee6bf0)
+    [2026-12-08T13:49] — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c37d1ab) [2026-12-08T13:48]
+    — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4ee6bf0) [2026-12-08T13:48]
+    — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (8827f36) [2026-12-08T13:47]
+    — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (4ee6bf0) [2026-12-08T13:47]
+    — maps to KNB-2104'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (8827f36) [2026-12-08T13:47]
+    — maps to KNB-2104'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (9d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 20:46
+  verified: true
+claim:
+  since: 2026-12-08 20:23
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-202403-repro-already-observed-card-wi.md

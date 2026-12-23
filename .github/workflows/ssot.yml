@@ -8,10 +8,15 @@ on:
       - "scripts/ssot-*.mjs"
       - "scripts/ssot-*.py"
       - "scripts/ssot-validate-refs.py"
+      - "scripts/gen-tool-surfaces.py"
+      - "scripts/generate-mcp-config.py"
+      - "scripts/ops/mcp-config-merge.py"
+      - "ansible/files/mcp-scripts/**"
       - "reports/SSOT_OPTIMIZATION_*.json"
       - "stacks/con01/cline-kanban/**"
       - "scripts/colab/packs/cline-kanban-nest-bridge/**"
       - "tests/test_cline_kanban_proxy.mjs"
+      - "tests/test_ssot_validate_all.mjs"
       - "tests/ada/test_cline_kanban_nest_bridge.py"
   pull_request:
     branches: [master, main]
@@ -20,9 +25,14 @@ on:
       - "scripts/ssot-*.mjs"
       - "scripts/ssot-*.py"
       - "scripts/ssot-validate-refs.py"
+      - "scripts/gen-tool-surfaces.py"
+      - "scripts/generate-mcp-config.py"
+      - "scripts/ops/mcp-config-merge.py"
+      - "ansible/files/mcp-scripts/**"
       - "stacks/con01/cline-kanban/**"
       - "scripts/colab/packs/cline-kanban-nest-bridge/**"
       - "tests/test_cline_kanban_proxy.mjs"
+      - "tests/test_ssot_validate_all.mjs"
       - "tests/ada/test_cline_kanban_nest_bridge.py"
 
 jobs:
@@ -42,6 +52,8 @@ jobs:
         run: |
           node --test tests/test_cline_kanban_proxy.mjs
           python3 -m unittest tests.ada.test_cline_kanban_nest_bridge
+      - name: Test SSOT validator bloat exemptions
+        run: node --test tests/test_ssot_validate_all.mjs
       - name: Smoke test mcp-debug server wiring
         run: |
           pip install pyyaml
@@ -50,6 +62,17 @@ jobs:
         run: bash scripts/ssot-check-stale-urls.sh
       - name: Validate operational MCP server source files exist
         run: python3 scripts/ssot-validate-mcp-sources.py
+      # NestTools drift gate (card nesttools-phase-4-wire-gen-tool-surfaces):
+      # repo-local subset — committed docs/ssot/generated/tool-surfaces
+      # artifacts must equal a fresh generation and ssot.mcp-wrappers.yml
+      # must document every generated launcher (ansible pool counts).
+      # Live-surface drift needs fleet checkouts; the scheduled
+      # tool-surfaces-drift-check job on idc03 (ssot.jobs.yml) covers it.
+      - name: Tool-surfaces drift gate (repo-local)
+        run: |
+          pip install pyyaml
+          python3 scripts/gen-tool-surfaces.py --check --repo-only --host tony_omen
+          python3 scripts/gen-tool-surfaces.py --check --repo-only --host tony_dell
       - name: Development system assessment
         run: python3 scripts/dev-system-assess.py --check
       - name: Check SSOT optimization warnings

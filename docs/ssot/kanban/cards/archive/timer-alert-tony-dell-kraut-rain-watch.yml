@@ -1,0 +1,41 @@
+id: timer-alert-tony-dell-kraut-rain-watch
+title: Timer kraut-rain-watch on tony-dell failing
+column: done
+updated: 2026-12-21 04:21
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-08 10:20) of `kraut-rain-watch.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u kraut-rain-watch.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-2089
+comms:
+- at: 2026-12-08 10:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 10:43
+  from: devin
+  text: '[still suspicious] Last run (12-08 10:20) of `kraut-rain-watch.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u kraut-rain-watch.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-08 19:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 17:06
+  from: devin
+  text: 'closed in timer-alert cleanup sweep: live-verify shows the underlying timer now Result=success — the alert
+    condition healed. timer-sentinel live-verifies before any reopen, so this stays closed unless the failure genuinely
+    recurs.'
+- at: 2026-12-13 17:06
+  from: tony
+  text: closed by tony
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+spec: 'Goal: Investigate the failure of `kraut-rain-watch.service` on `tony-dell` by inspecting its systemd journal
+  (`journalctl --user -u kraut-rain-watch.service`) and checking CMS `timer-timeline-tony-dell`. Host: tony-dell.
+  Repo: chaba (fleet ops, systemd, journal, timer services). Constraints: Only assert facts present in the card/context;
+  investigate the logged exit-code failure. Done-condition: A diagnostic note or root-cause summary regarding the
+  `kraut-rain-watch.service` exit-code failure on `tony-dell` is produced.'
+action:
+  status: done

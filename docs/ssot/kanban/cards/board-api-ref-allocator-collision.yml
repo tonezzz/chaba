@@ -1,0 +1,52 @@
+id: board-api-ref-allocator-collision
+title: board-api ref allocator hands out duplicate refs (MEM-1732 x2, KNB-1749 x2 on 2026-12-19)
+column: done
+updated: 2026-12-22 07:22
+brief: 'Ref display handles collide: two card pairs created within minutes share refs (cms-to-wiki + wiki-kb-namespace
+  both MEM-1732; kanban-cms-attention-rollup + card-schema-program-registry both KNB-1749). Likely cause: alloc_ref
+  scans committed card files / .ref-seq but card writes sit uncommitted in the served checkout between kanban-commit
+  cycles (~15min), so a second create inside the window re-allocates the same number. Refs resolve first-match per
+  call — voice/board lookups can pull the wrong card.'
+priority: medium
+tags:
+- board
+- bug
+- refs
+spec: 'Diagnose alloc_ref/note_ref in scripts/board/board-api.py: confirm whether the sequence source is .ref-seq
+  file, committed-file scan, or both; reproduce by creating two cards rapidly. Fix so refs are unique: e.g. persist
+  the high-water mark immediately on create (the .ref-seq write must not depend on the card-file commit), or allocate
+  under a dedicated ref lock, or include a per-create nonce check that bumps on collision. Add a uniqueness check
+  at create time that auto-bumps if the computed ref already exists in load_cards() OR in pending/uncommitted state.
+  DONE WHEN: two rapid /card creates return distinct refs; existing duplicates (MEM-1732, KNB-1749, plus historical
+  DEV-2266/SEC-1910/MEM-2190/SEC-1706/OPS-0087/OPS-2453 found 2026-12-19) documented — renumbering optional since
+  id is canonical, but the create-time collision must be impossible.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+ref: KNB-1750
+comms:
+- at: 2026-12-19 10:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 10:38
+  from: devin
+  text: 'FIX MERGED — PR #381 (67d166a). Root cause confirmed: .ref-seq is a TRACKED file under docs/ssot/kanban/cards/,
+    a path git-safe-pull resolves upstream-wins — uncommitted increments get reverted by pull/autostash pops and
+    the next alloc re-issues the ref. Fix: alloc_ref/note_ref now use max(committed-card seed, .ref-seq mirror,
+    ~/.local/state/chaba/board-api-ref.seq durable state file written synchronously under the write flock, in-process
+    high-water). Selftest-disabled for tmp CARD_DIR; BOARD_AP'
+- at: 2026-12-19 10:38
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-22 07:22
+  from: devin
+  text: 'verified closeout sweep: PR #381 / 67d166a is merged. I also exercised the allocator against a simulated
+    upstream-wins .ref-seq revert: rapid same-process allocations returned OPS-0001/OPS-0002, and a restart simulation
+    using the durable state file returned OPS-0003 rather than reusing a ref. Existing duplicates are documented
+    in the commit/card evidence. Closing.'
+- at: 2026-12-22 07:22
+  from: devin
+  text: closed by devin
+review_kind: verify

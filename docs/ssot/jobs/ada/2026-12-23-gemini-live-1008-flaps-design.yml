@@ -1,0 +1,139 @@
+title: Gemini Live 1008 flaps on chaba-phone/Termux — root-cause analysis and fix design
+subtitle: >
+  Journal-verified: the recurring "Gemini Live websocket instability" is
+  mostly intentional context-window rotation misread as flapping, plus
+  Gemini's documented 120s client-inactivity kill when the phone client
+  stops streaming. Genuine upstream 1008s are rare (2 all day). Real
+  defects: notify notes stranded on corpse providers across reconnects,
+  and a silent resumption-handle path that makes resumed=False
+  undiagnosable.
+icon: activity
+id: 2026-12-23-gemini-live-1008-flaps-design
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-23"
+completed: "2026-12-23"
+card: gemini-live-1008-flaps-on-chaba-phone-te-53041b
+
+context: >
+  Card spec (ADA-3057) reported recurring Gemini Live websocket
+  instability on the chaba-phone/Termux voice path: 1008 aborts,
+  reconnects with resumed=False, chat_send notify timeouts during
+  flaps, and Termux WS drops at ~40-50s. Investigation questions:
+  (a) why Gemini closes 1008 on client-inactivity, (b) why session
+  resume returns resumed=False, (c) notify_or_defer should queue
+  delivery across reconnects, (d) this card is the server/Gemini-side
+  half (PWA keepalive is tracked in phone-watchdog-v39-*).
+
+verified_evidence:
+  journal_2026_12_22_full_day:
+    - "11 total 'provider stream ended' events on ada-ha-tony: 9x code 1000 (self-initiated closes), 2x code 1008 (both session 6cd899932c). Genuine Gemini-side kills are rare."
+    - "12 'provider reconnected' events: 10 resumed=False, 2 resumed=True."
+    - "63 'deferred notify send failed' warnings — stranded notify notes on dying provider objects."
+  session_6cd899932c_pwa_0739_0751:
+    - "07:40:04 provider connected; 07:48:59 'provider stream ended: 1008 The operation was aborted' (~8m55s uptime — consistent with the ~10min per-connection lifetime cap on conversational Live models); 07:49:05 reconnect resumed=True (resumption handle WORKED); 07:51:05 '1008 Session closed due to client inactivity' exactly 120s after the resumed connect; 07:51:11 reconnect resumed=False; 07:51:50 client session closed."
+    - "Audio archive ~/.local/share/ada/audio/2026-12-22-6cd899932c.pcm = 2,471,568 B ≈ 77s of 16kHz PCM across a ~12min session — the PWA client genuinely stopped streaming (suspended/backgrounded phone), it did not stream-and-get-misdetected."
+  session_d31924678c_pwa_1435_1446:
+    - "5x 'provider stream ended: 1000' at 14:39:33 / 14:41:13 / 14:43:24 / 14:44:21 / 14:45:21, every one immediately preceded by 'usage turn in=' >45000 (49813, 50718, 53556...) and 'usage summary' logged BEFORE 'stream ended' — i.e. RealtimeProvider.close() ran first. These are _context_rotate_when_idle fires (ADA_CONTEXT_TURN_BUDGET=45000), NOT Gemini flaps. Card's 'repeated 1008 aborts' claim for this session is inaccurate — journal shows 1000s."
+    - "Audio archive 18.1MB ≈ 566s ≈ ~92% of the 616s session — client streamed near-continuously and sessions still 'flapped' every ~60-100s. Proof the closes were server-side rotates, not client dropouts."
+  session_2284d9bf35_termux_spike_1511_1527:
+    - "caller=devin-spike-20261222 (Termux ada-ws-spike.py). 3x 'provider stream ended: 1000' at 15:12:56 / 15:15:43 / 15:18:29 — same rotate signature (in=52733 at 15:15:43.263 -> summary .868 -> ended .906). All reconnects resumed=False BY DESIGN (rotate clears the handle to reset the saturated context window)."
+    - "Audio archive 31.3MB ≈ 980s ≈ full session — Termux spike streams PCM+silence continuously, so Gemini never saw inactivity here either."
+    - "chat_send completion notifies (urgent=0, pre-503b3a4 payload had NO session param): 'chat_send notify failed: timed out' at 15:15:34/15:16:01/15:18:23/15:18:48/15:19:23 while 'notify queued'+'POST /api/notify 200 OK' appear in the same seconds — notifies landed but Ada never received the context (see notify_stranding below)."
+  session_77f2fbb30f_zombie:
+    - "caller=devin-spike-20261222 connected 14:59:04. Its provider corpses logged 'deferred notify send failed: received 1008 ... client inactivity' ~20x between 15:11-15:19 — _pending_notifications notes queued on provider instances that died before _flush_soon/_drain_notifications could deliver are popped-and-lost."
+
+code_verified:
+  - "backend/realtime_provider.py:5157-5159 — session_resumption config always sent (SessionResumptionConfig(handle=resumption_handle)); google-genai 2.23.0 docstring: 'If included server will send LiveServerSessionResumptionUpdate messages.'"
+  - "backend/realtime_provider.py:5639-5641 — provider captures update.new_handle only when update.resumable AND update.new_handle non-empty; Gemini docs: resumable=false while the model is executing function calls or generating — handles are not continuously available."
+  - "pwa_server.py:2002-2071 — reconnect path: handle=old.resumption_handle -> new_provider.connect(resumption_handle=handle) -> logs 'provider reconnected (resumed=%s)'. resumed=False means handle was None — either intentional rotate clear (realtime_provider.py:4392) or no fresh handle had arrived."
+  - "backend/realtime_provider.py:3555-3570,5056-5070,4382-4398 — ADA_CONTEXT_TURN_BUDGET=45000: a single turn's prompt_token_count over budget schedules _context_rotate_when_idle -> _wait_for_idle -> resumption_handle=None -> close(). BY DESIGN; the saturated context must not resume."
+  - "pwa_server.py:1626-1632 — every client PCM frame is written to the audio archive BEFORE send_audio; archive size therefore measures true client-send volume, independent of provider state."
+  - "pwa_server.py:3199-3211 — api_notify retries notify_or_defer 15x/1s only while the error contains 'not connected'; urgent=0 notify_or_defer (realtime_provider.py:5496-5512) never touches _session — it appends to _pending_notifications and returns 'queued' instantly, so it cannot raise and cannot block."
+  - "backend/realtime_provider.py:3604-3605,5505-5566 — _pending_notifications/_flush_scheduled live ON THE PROVIDER INSTANCE. pwa_server.py:2043 swaps provider_ref[0]=new_provider on reconnect; notes queued on the corpse are stranded (drain fails on the dead _session, note popped and lost — the 63 warnings). Notes queued during the swap window also land on the corpse because pref[0] still points at it until the swap."
+  - "backend/tool_runner/chat.py (pre-503b3a4) — notify POST carried only {text, urgent:'0'}; api_notify's no-session path picks max(_live_sessions, connected_at) — during multi-session flaps notifies could target the wrong (possibly dead-corpse) session. 503b3a4 added session=self.session_id + 45s timeout + retry — verified deployed; residual gap is the stranded-queue, not targeting."
+  - "google-genai docs (aistudio session-management/best-practices): BidiGenerateContent sessions close 1008 'Session closed due to client inactivity' after 120s with no post-setup client messages or active model output; WebSocket Ping/Pong does NOT reset the timer. Matches the observed exactly-120s kill."
+  - "google-genai docs: per-connection WS lifetime ~10min on earlier conversational Live models (~60min + GoAway on gemini-live-1/4-live); audio-only sessions cap at 15min without compression (we run context_window_compression 32k/24k). The 8m55s 'operation was aborted' fits the per-connection cap — reconnect+resume is the designed answer and it worked (resumed=True)."
+
+analysis:
+  item_a_why_1008_client_inactivity: >
+    RESOLVED — it is real client silence, not Gemini mis-detection.
+    Gemini's documented rule: 120s without post-setup client messages
+    (or active model output) -> 1008 'Session closed due to client
+    inactivity', no GoAway, ping/pong doesn't count. The PWA only
+    streams PCM while its audio pipeline runs; a suspended/backgrounded
+    phone tab stops ScriptProcessor callbacks entirely -> zero frames
+    -> 120s -> kill. Audio-archive byte counts prove it: 6cd899932c
+    sent ~77s of audio in ~12min; d31924678c ~92% (and still rotated —
+    different cause); 2284d9bf35 ~100% (Termux streams silence
+    continuously and never hit inactivity). The ~40-50s Termux 'WS
+    drops' in the spike notes are the client<->idc03 leg (doze/network),
+    a different layer again. Server-side options considered: injecting
+    silence audio to hold the session open REJECTED — it bills realtime
+    minutes for an absent user and the resume path already covers the
+    gap; proactively closing on detected silence saves nothing (Gemini
+    kills at 120s anyway and resume works). The correct server-side
+    response is observability (log the silence window) + making the
+    post-resume experience seamless — both in the impl card.
+  item_b_resumed_false: >
+    RESOLVED — resumption IS supported and DOES work (resumed=True
+    observed twice). resumed=False has three benign-by-design causes:
+    (i) context rotates intentionally clear the handle (realtime_provider
+    .py:4392 — resuming would keep the saturated context that triggered
+    the rotate); (ii) a session that dies <~2min after (re)connect may
+    not have received a fresh session_resumption_update — Gemini only
+    guarantees updates while connected and sets resumable=false during
+    generation/tool calls; (iii) handles can be consumed/expired.
+    The observability gap: session_resumption_update receipt is never
+    logged, and _context_rotate_when_idle logs NOTHING on success — so
+    journal audits cannot distinguish 'Gemini flapped' from 'we rotated
+    on purpose'. Both get one-line INFO logs in the impl card.
+  item_c_notify_or_defer_queue: >
+    CONFIRMED DEFECT, fix specced. _pending_notifications is
+    per-provider-instance; on every provider swap (rotate OR flap) the
+    corpse's queued notes are lost — 63 'deferred notify send failed'
+    warnings on 2026-12-22, and chat_send completion notes during
+    2284d9bf35's rotate storm never reached Ada (she re-sent 6
+    duplicates). KNB-3054's 45s+retry+session-param fix addressed
+    targeting and caller timeout but NOT stranding. Fix: carry the
+    pending list old->new provider at swap time + suppress corpse
+    flushing after close() + park undeliverable (urgent) notifies at
+    pwa_server session level and drain on next successful connect.
+  item_d_scope: >
+    CONFIRMED — all defects found are server/Gemini-side in ada-voice
+    (pwa_server.py + backend/realtime_provider.py). Client-side
+    keepalive/background-mic is the phone-watchdog-v39 track; nothing
+    here requires client changes. The Termux spike's continuous-silence
+    streaming already prevents inactivity kills on that path.
+
+recommended_design: >
+  One ada-voice impl card (filed alongside this doc) with four items:
+  L1 notify carry-over at provider swap (pwa_server.py ~2043: move
+  old._pending_notifications into new_provider before/with the ref
+  swap, reschedule _flush_soon); L2 corpse-flush suppression
+  (_flush_soon/_drain_notifications early-return when self._closed,
+  or cancel the task in close()); L3 session-level notify parking —
+  api_notify appends undeliverable entries to sess['notify_parked']
+  (bounded) and provider_to_browser drains it after each successful
+  (re)connect, urgent first; L4 observability — INFO log on
+  session_resumption_update receipt (on change only), INFO log when
+  _context_rotate_when_idle actually closes, INFO log when client PCM
+  silent >120s (detection only, NO silence injection). Tests for the
+  swap carry-over, corpse suppression, parked drain, and the new logs.
+
+considered_and_deferred:
+  - "Server-side silence injection to defeat the 120s inactivity kill — rejected: bills Gemini audio minutes for an absent user; resume already restores context; the dead-air is a client-foreground problem owned by phone-watchdog-v39."
+  - "Raising ADA_CONTEXT_TURN_BUDGET or tightening compression to reduce rotate frequency — deferred: rotates are the designed protection against context degeneration (card ada-context-budget); the cost was misdiagnosis + notify loss, both fixed by L1-L4. Revisit only if rotates themselves prove disruptive after observability lands."
+  - "google-genai SessionResumptionConfig(transparent=True) — unnecessary: it only adds last_consumed_client_message_index for SDK-managed transparent reconnects; ada-voice runs its own reconnect loop for prime-injection and suppression, so manual handle handling stays."
+
+residual:
+  - "The ~10min per-connection lifetime cap on gemini-3.1-flash-live-preview means every long session still reconnects ~every 10min — by design; resumed=True makes it near-seamless. If GoAway messages start arriving for this model, the pump already handles them (event -> clean reconnect)."
+  - "api_notify's newest-session heuristic remains for callers that don't pass session= — 503b3a4 fixed chat_send; other notify producers should adopt the param (note in impl card, not blocking)."
+  - "Termux-spike ~40-50s client-ws drops are a client/network-layer issue outside this card's server scope."
+
+lessons:
+  - "'provider stream ended: 1000' + 'usage summary' BEFORE the warning = self-initiated close (rotate/stall/watchdog); 'usage summary' AFTER = remote-initiated. Ordering in the journal distinguishes them instantly."
+  - "The pcm archive (~/.local/share/ada/audio/<date>-<sid>.pcm, written before send_audio) is ground truth for how much audio the CLIENT actually sent — use it before blaming Gemini for 'client inactivity'."
+  - "Gemini Live inactivity timeout is 120s of no post-setup client messages; ws ping/pong does not count — only real client_content/realtime_input resets it."
+  - "Provider-instance state (_pending_notifications, _flush_scheduled) does not survive the pwa_server provider swap — anything queued on a dying provider is silently lost; carry-over or session-level parking is required."

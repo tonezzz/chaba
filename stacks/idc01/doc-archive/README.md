@@ -18,7 +18,7 @@ see `drive_client.py` (factored from `scripts/gdrive-archive.py`).
 | `doc-archive.service` | systemd **user** unit (venv + uvicorn) |
 | `doc-archive.container` | rootless-podman quadlet alternative (host net) |
 | `Dockerfile` | image for the quadlet (`localhost/doc-archive`) |
-| `deploy.sh` | copies source + unit to idc03, builds venv, enables service |
+| `deploy.sh` | **superseded** by `ansible/playbooks/deploy-doc-archive.yml` — kept for reference only |
 | `doc-archive.env.example` | env template → `~/.config/secrets/doc-archive.env` |
 | `tests/` | pytest suite; Drive + MDDB fully mocked |
 
@@ -55,6 +55,29 @@ these:
   with no api key
 - `GET /v1/drive/media/{id}?t=<token>` — streams file bytes; the `?t=`
   token is the auth (file-bound)
+
+### Gmail door (2026-12-15)
+
+`/v1/gmail/*` federates the `ada-gmail-token.json` OAuth grant (scopes
+`gmail.readonly` + `gmail.modify` + `gmail.send`, minted by
+`scripts/ada/gmail-auth.py`) to agents through this same X-API-Key door —
+agents never hold the token. `gmail_client.py` is stdlib-only like
+`drive_client.py`.
+
+- `GET /v1/gmail/profile` — account profile (`emailAddress`, `messagesTotal`)
+- `GET /v1/gmail/labels` — label list
+- `GET /v1/gmail/messages?q=&unread=&label=&limit=` — Gmail-search
+  summaries `[{id,threadId,date,from,to,subject,snippet,labels}]`;
+  `limit` capped at `GMAIL_LIST_MAX` (each hit costs an extra metadata
+  fetch — the per-user quota is tight)
+- `GET /v1/gmail/messages/{id}?full=true` — one message; `full=true`
+  adds decoded text body capped at `GMAIL_TEXT_MAX_BYTES`
+- `POST /v1/gmail/send` `{to, subject, body, cc?, bcc?}` — plain-text
+  send as the ada-gmail account. Write op: lanes must gate behind
+  confirmed + owner-tier; the door itself only checks the shared key
+  (accepted-risk until the lane identity contract lands)
+
+Returns 503 when `GMAIL_TOKEN_FILE` is absent.
 
 ### Google Photos Picker (2026-09-30)
 
@@ -94,8 +117,26 @@ curl -s http://100.102.134.91:11025/v1/archive \
 | `DRIVE_ROOT` | `ada-documents` | root folder **name** (name-keyed lookup, not a path); lives at `ada-nest/ada-documents` since 2026-11 |
 | `DHASH_MAX_HAMMING` | `6` | near-dup threshold |
 | `DOC_ARCHIVE_MAX_FILES` | `50` | per request |
+| `GMAIL_TOKEN_FILE` | `~/.config/secrets/ada-gmail-token.json` | OAuth JSON; `/v1/gmail/*` → 503 when absent |
+| `GMAIL_LIST_MAX` | `50` | cap on `/v1/gmail/messages` `limit=` |
+| `GMAIL_TEXT_MAX_BYTES` | `65536` | cap on decoded body in `?full=true` |
 
-## Deploy (review first — not yet run)
+## Deploy
+
+Canonical actuator: `ansible/playbooks/deploy-doc-archive.yml` (registered
+in `scripts/ops/converge-check.py` — daily `--check` drift detection,
+apply-gated restart):
+
+```bash
+ansible-playbook ansible/playbooks/deploy-doc-archive.yml --limit idc03 --check --diff
+ansible-playbook ansible/playbooks/deploy-doc-archive.yml --limit idc03 -e doc_archive_apply=true
+```
+
+`deploy.sh` below is superseded (manual scp+ssh; it once left
+`gmail_client.py` undeployed for 3 days — DEV-0109/OPS-0113). Kept for
+reference; do not run for routine deploys.
+
+Manual fallback only:
 
 1. Copy `[gdrive]` rclone.conf creds to idc03 (design doc §4, option a).
 2. `install -m600 doc-archive.env.example ~/.config/secrets/doc-archive.env`

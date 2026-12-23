@@ -1,0 +1,46 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "edge-exhaust-sector-mom12-pit",
+ "strategy": "sector-mom12",
+ "stage": 2,
+ "verdict": "pass",
+ "retrofit": true,
+ "metrics": {
+  "pit_total_ret_pct": 362.7,
+  "pit_sharpe": 0.56,
+  "pit_maxdd_pct": -37.4,
+  "bench_ret_pct": 114.2,
+  "excess_vs_bench_pp": 248.5,
+  "eop_insample_total_ret_pct": 358.3,
+  "collapse_pct": -1.8,
+  "overlay_pit_total_ret_pct": 236.9,
+  "overlay_collapse_pct": -32.4,
+  "industry_pit_total_ret_pct": 392.0,
+  "n_months": 239,
+  "invested_months": 137,
+  "membership_convention": "BoP — members_on at the rebalance date (set_pit_factor_paper.py convention); EoP lag-0 reproduced the published +358.3%/0.55 insample bit-for-bit",
+  "universe": "SET50 ∪ SET100 PIT members (set_constituents_pit.csv) + 45d liveness; set_pit_sectors.csv current-only snapshot (~7.55% member-months UNKNOWN sector, excluded)",
+  "window": ["2007-01-31", "2026-12-14"],
+  "caveats": [
+   "sector classification is a current snapshot, not PIT — quantified, unfixable without an archive",
+   "mark-only sector-level weights, NOT a tradable instrument ledger; execution mapping decided only if OOS holds",
+   "regime6m gate was selected on this same window (in-sample selection bias)"
+  ]
+ },
+ "reproduce_cmd": "cd experiments/gold-thb-usd-causality && ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python research/set_sector_pit_audit.py --out docs/reports/edge-exhaust  # needs gitignored data/ (set_pit_stocks, set_constituents_pit.csv, set_pit_sectors.csv) from tony-dell exec checkout",
+ "data_snapshot": {
+  "window": ["2007-01-31", "2026-12-14"],
+  "sources": [
+   "experiments/gold-thb-usd-causality/data/set_pit_stocks/",
+   "experiments/gold-thb-usd-causality/data/set_constituents_pit.csv",
+   "experiments/gold-thb-usd-causality/data/set_pit_sectors.csv"
+  ]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2026-12-15",
+ "notes": "Retrofit of card edge-exhaust-sector-mom12-pit (OPS-2537). Verdict: NO COLLAPSE — BoP-gated PIT rescore is slightly better than the EoP insample on every book tested; do not retire. Evidence: docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.{md,json} + ledger_{sector,industry}_{eop,bop}_*_pit-20261215.csv.",
+ "evidence": [
+  "docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.md",
+  "docs/reports/edge-exhaust/sector-mom12-pit-2026-12-15.json"
+ ]
+}

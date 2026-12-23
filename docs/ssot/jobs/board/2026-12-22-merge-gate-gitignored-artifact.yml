@@ -1,0 +1,52 @@
+title: merge-sweep verified gate recognizes gitignored-artifact profile-run lanes
+subtitle: executor=opencode:profile-run delivers via taskdir artifact evidence, not commit delta
+icon: git-merge
+version: 1
+
+card: ops-merge-gate-gitignored-artifact
+date: 2026-12-22
+dispatch: 20261222-204205-2026-12-15-ops-2558-paid-canar
+
+summary: |
+  The 2026-12-15 OPS-2558 paid canary ran executor=opencode:profile-run
+  to a VERIFIED result (exit=0, held-out verifier PASS, artifact
+  sha256 recorded) — but its deliverable lives under gitignored
+  evals/opencode-lane/, so the session branch had zero commits.
+  merge-sweep's verified gate read "nothing committed" as failure,
+  re-armed the card queued, and burned 8 retries overnight (7 cheap
+  missing_artifact fails + one $6.80 executor_error inference run).
+
+change: |
+  scripts/board/merge-sweep.py:
+  - REMOTE_SESSION_PROBE + _local_exit_evidence now collect
+    profile_verified (parsed profile-verified.json) and artifact_out
+    (taskdir artifact.out exists) from the task dir.
+  - New profile_run_gate(probe, card): 'verified' when
+    meta.executor=opencode:profile-run AND profile-verified.json has
+    an artifact_sha256 for THIS card AND usage.json shows
+    artifact_landed=true + verifier pass (verdict=pass or
+    verifier_pass) AND artifact.out exists; 'pending' when the
+    executor matches but closeout evidence is incomplete; 'none'
+    otherwise.
+  - verify_gate: 'verified' substitutes the artifact proof for gate
+    (b) regardless of commit delta; 'pending' + empty diff HOLDS
+    (verify_hold flag) instead of failing — finish_profile_dispatch
+    owns the pass/fail verdict and posts verified=False itself on a
+    real failure, so the sweep never double-fails (or auto-retries) a
+    paid run.
+  - gc_runner_worktree skips profile-run sessions (pending OR
+    verified): the gitignored run dir is the deliverable's evidence;
+    dispatch-wt-sweep's forensic window remains the reaper.
+
+done_when_evidence: |
+  tests/board/test_merge_sweep.py — 5 new cases (verified artifact
+  closes to done with zero commits; pending closeout holds without
+  requeue/zero_commit stamp; mismatched-card and unlanded-artifact
+  evidence hold; worktree GC guard). Full file: 94 passed.
+
+notes: |
+  The stranded-branch reconcile lane needed no change — it only maps
+  origin dispatch/* heads carrying commits NOT in base, which a
+  zero-commit profile branch never is. Runner-unreachable sessions
+  degrade to the existing session_gone/fetch_failed holds, not the
+  zero-commit fail.

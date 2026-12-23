@@ -188,6 +188,30 @@ class BoardApiQueueWarnTest(unittest.TestCase):
             self.assertTrue(any("human-owned" in c["text"]
                                 for c in saved["comms"]))
 
+    def test_create_requeue_verified_card_resets_delivered_cycle(self):
+        """on_exists:'queue' parity with do=queue: a verified card's
+        delivered-cycle stamp/budget must not survive into the new run —
+        a stale verified reads to merge-sweep as a regressed delivered
+        card (verified+running -> close decision, not the merge lane)."""
+        import yaml
+        with tempfile.TemporaryDirectory() as td:
+            self.mod.CARD_DIR = Path(td)
+            _write_card(Path(td), "c-v", column="done",
+                        action={"type": "dispatch", "status": "done",
+                                "attempts": 2, "verified": True},
+                        claim={"session": "s1", "since": "x"})
+            res = self.mod.do_create(
+                {"id": "c-v", "title": "v", "on_exists": "queue"},
+                "tony")
+            self.assertEqual(res["status"], "queued")
+            saved = yaml.safe_load((Path(td) / "c-v.yml").read_text())
+            a = saved["action"]
+            self.assertEqual(a["status"], "queued")
+            self.assertEqual(a["attempts"], 0)
+            self.assertNotIn("verified", a)
+            self.assertNotIn("session", saved.get("claim") or {})
+            self.assertEqual(saved["column"], "backlog")
+
     def test_requeue_updates_approved_executor_envelope(self):
         with tempfile.TemporaryDirectory() as td:
             self.mod.CARD_DIR = Path(td)
@@ -216,6 +240,121 @@ class BoardApiQueueWarnTest(unittest.TestCase):
             self.assertEqual(action["target_host"], "idc02")
             self.assertEqual(action["artifact"],
                              "evals/opencode-lane/out/ops-1039.json")
+
+
+class CreateAutoArmTest(unittest.TestCase):
+    """OPS-2688 loop closure (ops-loop-closure-batch FIX 1, option a):
+    /card create default-arms agent-filed specced backlog cards —
+    lab-set-52w-high-paper sat action.status-less ~2h until a human
+    queued it. queue:false opts out; tony/ada/chaba filings and
+    spec-less cards keep the explicit queue:true contract."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("board-api.py")
+        # queue-time classification is not under test here — keep it
+        # off so no jevos call leaves the process
+        cls._saved_classify = cls.mod.BOARD_CLASSIFY_AT_QUEUE
+        cls.mod.BOARD_CLASSIFY_AT_QUEUE = False
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.mod.BOARD_CLASSIFY_AT_QUEUE = cls._saved_classify
+
+    def _create(self, td: str, body: dict, frm: str = "devin"):
+        import yaml
+        self.mod.CARD_DIR = Path(td)
+        res = self.mod.do_create(body, frm)
+        p = Path(td) / f"{res['id']}.yml"
+        return res, yaml.safe_load(p.read_text())
+
+    def test_devin_spec_backlog_auto_arms(self):
+        """The incident replay: spec+note, no action, from=devin —
+        lands queued with an auto-arm audit comm."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-follow", "title": "follow-up study",
+                "spec": "PROMOTED by parent gauntlet — build the "
+                        "mark-only paper ledger.",
+                "note": "Created by parent dispatch."})
+            self.assertEqual(res["status"], "queued")
+            self.assertEqual(saved["action"]["status"], "queued")
+            self.assertTrue(any("auto-armed at create" in c["text"]
+                                for c in saved["comms"]))
+
+    def test_queue_false_opts_out(self):
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-triage", "title": "triage me",
+                "spec": "look at this", "queue": False})
+            self.assertNotEqual(res.get("status"), "queued")
+            self.assertNotEqual(
+                (saved.get("action") or {}).get("status"), "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_tony_filing_stays_unarmed(self):
+        """Human captures keep the explicit contract — Tony files a
+        card to look at later, not to auto-dispatch."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(
+                td, {"id": "c-tony", "title": "idea", "spec": "do X"},
+                frm="tony")
+            self.assertNotEqual(res.get("status"), "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_chaba_and_ada_stay_unarmed(self):
+        """Job/voice filings keep the explicit queue:true contract —
+        daemons that want arming already pass it (lessons-audit)."""
+        for frm in ("chaba", "ada"):
+            with tempfile.TemporaryDirectory() as td:
+                res, saved = self._create(
+                    td, {"id": f"c-{frm}", "title": "job card",
+                         "spec": "do the thing"}, frm=frm)
+                self.assertNotEqual(res.get("status"), "queued", frm)
+
+    def test_specless_never_auto_arms(self):
+        """The specless-queue contract: no spec: means the dispatch
+        prompt would fall back to title+note — stays unarmed."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-specless", "title": "bare ask",
+                "note": "no spec here"})
+            self.assertNotEqual(res.get("status"), "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_non_backlog_column_stays_unarmed(self):
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-review", "title": "already done-ish",
+                "column": "review", "spec": "verify this"})
+            self.assertNotEqual(res.get("status"), "queued")
+
+    def test_manual_action_flagged_not_armed(self):
+        """A devin-filed card declaring action.type=manual is
+        human-owned — the human_wait_reason guard parks it with
+        awaiting_action instead of arming."""
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-man", "title": "buy the cams",
+                "spec": "physically install", 
+                "action": {"type": "manual"}})
+            self.assertIn("not queued", res["message"])
+            self.assertEqual(saved["action"]["status"], "idle")
+            self.assertTrue(saved.get("awaiting_action"))
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
+
+    def test_explicit_queue_true_unchanged(self):
+        with tempfile.TemporaryDirectory() as td:
+            res, saved = self._create(td, {
+                "id": "c-q", "title": "explicit", "queue": True,
+                "spec": "do it"}, frm="tony")
+            self.assertEqual(res["status"], "queued")
+            self.assertFalse(any("auto-armed" in c["text"]
+                                 for c in saved["comms"]))
 
 
 class QueueViewHumanWaitingTest(unittest.TestCase):
@@ -280,6 +419,11 @@ class DispatchSkipLogTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = _load("kanban-dispatch.py")
+        # runner-agent's import leaks BOARD_API=<live idc03> into
+        # os.environ — without this the module's /devin-lane status
+        # POST hits the real fleet semaphore and a live rate-limit
+        # hold makes main() exit before the skip log under test.
+        cls.mod.DEVIN_LANE_ON = False
 
     def test_manual_queued_card_logs_skip(self):
         m = self.mod
@@ -376,8 +520,11 @@ class FleetCapabilitiesTest(unittest.TestCase):
         self.assertIn("ada", fleet["idc03"]["labels"])
         self.assertIn("container", fleet["idc03"]["types"])
         self.assertIn("push:chaba", fleet["tony-dell"]["labels"])
-        # macbook declares dispatch+script only (no podman)
+        # macbook declares script only — dispatch suspended 2026-12-06
+        # (card macbook-dispatch-push-guard: no push:chaba creds)
         self.assertNotIn("container",
+                         fleet["tony-macbook"]["types"])
+        self.assertNotIn("dispatch",
                          fleet["tony-macbook"]["types"])
 
     def test_kkmac_is_declared(self):
@@ -490,6 +637,7 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = _load("kanban-dispatch.py")
+        cls.mod.DEVIN_LANE_ON = False  # same live-API leak guard
 
     def _run(self, *cards):
         import yaml
@@ -505,7 +653,8 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
             for cid, fields in cards:
                 _write_card(Path(td), cid, **fields)
             saved = (m.load_policy, m.overloaded, m.active_tasks,
-                     m.push_capable, m.start_pending)
+                     m.push_capable, m.push_capable_locked,
+                     m.start_pending)
             started = []
             m.load_policy = lambda: {
                 "kill_switch": str(Path(td) / "k"),
@@ -513,6 +662,9 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
             m.overloaded = lambda: False
             m.active_tasks = lambda: 0
             m.push_capable = lambda repo: True
+            # audit S9: in-flock claims read push_capable_locked —
+            # delegate so the probe mock still drives the gate
+            m.push_capable_locked = lambda repo: m.push_capable(repo)
             m.start_pending = lambda p: (started.append(p.stem)
                                          or "started")
             try:
@@ -521,7 +673,8 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
                     m.main()
             finally:
                 (m.load_policy, m.overloaded, m.active_tasks,
-                 m.push_capable, m.start_pending) = saved
+                 m.push_capable, m.push_capable_locked,
+                 m.start_pending) = saved
             cards_out = {}
             for p in Path(td).glob("*.yml"):
                 cards_out[p.stem] = yaml.safe_load(p.read_text())
@@ -558,10 +711,14 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
         self.assertEqual(started, [])
 
     def test_staged_lane_envelope_never_a_devin_claim(self):
-        """kanban-free-lane-routing-contract: a card carrying
-        action.lane_envelope is opencode-bound even with executor
-        unset — this devin-only dispatcher must skip it, not steal it.
-        executor=devin remains the escape hatch and still claims."""
+        """kanban-free-lane-routing-contract + OPS-2612: a card
+        carrying action.lane_envelope is opencode-bound even with
+        executor unset — this devin-only dispatcher must skip it, not
+        steal it. An executor=devin pin that leaves the STALE envelope
+        behind is now a routing conflict (OPS-2601) — skipped with a
+        defer note, not claimed; the escape hatch is a routing edit
+        that drops the envelope, after which a clean devin card
+        claims."""
         env = {"id": "j1", "card": "c-env"}
         out, cards, started = self._run(
             ("c-env", {"column": "backlog",
@@ -574,15 +731,24 @@ class DispatchUnclaimableFlagTest(unittest.TestCase):
                                   "status": "queued",
                                   "executor": "devin",
                                   "lane": "free_lane",
-                                  "lane_envelope": env}}))
+                                  "lane_envelope": env}}),
+            ("c-clean", {"column": "backlog",
+                         "action": {"type": "dispatch",
+                                    "status": "queued",
+                                    "executor": "devin"}}))
         self.assertIn("staged", out)
         self.assertIn("lane_envelope", out)
-        # opencode-bound card skipped; the devin pin still claims
+        self.assertIn("routing conflict", out)
+        # opencode-bound card skipped; the contradictory devin pin is
+        # held (no attempt burned); the clean devin card claims
         # (mark_start leaves status=starting — start_pending is stubbed)
-        self.assertEqual(started, ["c-pin"])
+        self.assertEqual(started, ["c-clean"])
         self.assertEqual(cards["c-env"]["action"]["status"], "queued")
-        self.assertEqual(cards["c-pin"]["action"]["status"], "starting")
-        self.assertEqual(cards["c-pin"]["column"], "doing")
+        self.assertEqual(cards["c-pin"]["action"]["status"], "queued")
+        self.assertTrue(any("routing conflict" in (x.get("text") or "")
+                            for x in cards["c-pin"].get("comms") or []))
+        self.assertEqual(cards["c-clean"]["action"]["status"], "starting")
+        self.assertEqual(cards["c-clean"]["column"], "doing")
 
     def test_flag_debounced_on_second_pass(self):
         """An unchanged reason isn't re-logged every pass."""

@@ -1,0 +1,66 @@
+title: set-factor-paper stripped to fetch-only — mom6 legs retired (OPS-2589)
+date: 2026-12-18
+dispatch: 25691218-123026-find-the-set-factor-paper-job-
+card: ops-mom6-legs-strip-set-factor-paper
+ref: OPS-2589
+
+problem: |
+  edge-exhaust-mom6-pit-verify verdict = RETIRE (Tony-confirmed
+  2026-12-15): the daily set-factor-paper job still ran three
+  set_pit_factor_paper.py --score mom6 legs
+  (insample/oos/oos-liqgate) whose OOS book had ~1 day and no
+  decision value — cost-fragile (~0.22%/side breakeven), only 1/48
+  perturbation cells positive, walk-forward picks lose, edge donated
+  in bear regimes.
+
+change: |
+  - docs/ssot/infrastructure/ssot.jobs.yml — set-factor-paper exec
+    reduced to the fetch leg only:
+    `fetch_set_pit_stocks.py --refresh` (kept — it is the ONLY daily
+    updater of data/set_pit_stocks/, which set-sector-paper depends
+    on). name + note rewritten to reflect fetch-only role; job id
+    kept for unit/timer continuity.
+  - systemd/generated/tony_dell/set-factor-paper.{service,timer}
+    re-rendered via scripts/render-jobs.py --host tony_dell.
+  - docs/ssot/generated/jobs.*.yml re-rendered via
+    scripts/render-jobs-catalog.py — picked up pre-existing catalog
+    drift (news-event-feeds/news-event-study/primary-source-boi on
+    idc03; primary-source-set/settrade-email-sync/trading-daily-*
+    on tony_dell) that jobs-render-drift.py was already flagging.
+
+semantics: |
+  mom6 ledgers ~/set-eval/paper/ledger_{insample,oos,oos-liqgate}_
+  mom6.csv + summaries are FROZEN at their last run — retained for
+  provenance; vi-scoreboard.py keeps listing them as last-known
+  state (read-only glob, no breakage). set_pit_factor_paper.py
+  itself stays in the repo for research reruns.
+
+deployment: |
+  Live unit ~/.config/systemd/user/set-factor-paper.service on
+  tony-dell still carries the OLD ExecStart (3 mom6 legs) until the
+  normal path lands it: merge to master -> chaba-repo-sync on
+  tony-dell (15-min cadence) -> ansible-converge-check daily ~07:20
+  copies the committed manifest + daemon-reload (COPY is ungated
+  auto-apply). Next timer elapse Sat 2026-12-19 ~07:34 — converge at
+  07:20 should beat it; even if not, one extra mom6 scoring run is
+  harmless. No new units, no enable/start needed (timer already
+  active).
+
+verify: |
+  - python3 scripts/render-jobs.py --check -> OK 512 jobs, 8 hosts
+  - python3 -c yaml.safe_load(ssot.jobs.yml) -> OK
+  - rendered ExecStart contains fetch_set_pit_stocks.py --refresh
+    only; zero set_pit_factor_paper/mom6 invocations
+    (systemd-analyze --user verify: clean)
+  - systemctl --user cat set-factor-paper.* on tony-dell confirmed
+    live unit = pre-merge state (expected; converge updates it)
+  - next elapse: systemctl --user list-timers set-factor-paper.timer
+    -> Sat 2026-12-19 07:34
+
+notes: |
+  - Card spec's "verify next run skips mom6" is satisfied at the
+    manifest level; live-unit activation is the standard post-merge
+    converge path (same as set-factor-paper-liqgate 2026-12-13).
+  - If faster activation is wanted, run jobs-units-converge for
+    tony_dell or render-jobs.py --ids set-factor-paper --install
+    post-merge — not done in-dispatch (no deploys from worktrees).

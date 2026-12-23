@@ -1,0 +1,127 @@
+id: signal-geom-mai-det-basket
+title: 'MAI determinism-feature basket test: do RQA-det / vg_h / pe survive PIT small-cap mapping + costs?'
+column: done
+updated: 2026-12-19 05:21
+brief: 'Gate-advance for the strongest signal-geometry screen survivor: the determinism screen (MED-2575) found
+  RQA determinism predicts MAI 63d returns (IC +0.21-0.22, t~3, all regimes, beats the mtf_score benchmark) plus
+  PASS-leaning vg_h/vg_deg and weak pe. Same trap as MAI dual-mom and ord100: an index-level feature may be microstructure
+  — test it on the PIT small-cap basket with real costs before believing it.'
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- mai
+- basket
+- rqa
+- signal-geometry
+spec: 'On tony-dell. Follow-up to signal-geom-determinism-screen — read docs/reports/edge-exhaust/determinism-screen-2026-12-15.md
+  first. Reuse the OPS-2562/OPS-2622 basket machinery exactly as experiments/trading-strategy-eval/mai_ordinal_basket.py
+  does: PIT small-cap basket, BoP membership effective-dated, TR prices, cost-model-v2 panel at data/cost-model-v2
+  (run at 1x and 2x stress).
+
+
+  FEATURES: recompute det (RQA determinism), vg_h/vg_deg (visibility-graph degree->Hurst proxy), pe (permutation
+  entropy), lam, lbar on MAI index daily log returns using the SAME construction as experiments/trading-strategy-eval/determinism_screen.py
+  (windows W in {126,252}, step 5d; ordpy + pyunicorn already in the gold-lab venv on tony-dell). Caveat from the
+  screen: pe saturates near 0.99 at order-3 (only 6 patterns) — test it but flag the measurement weakness; optionally
+  add order-4 for resolution.
+
+
+  SIGNALS per feature: trailing percentile -> position map on the basket. Primary spec: quintile/tercile -> {flat,
+  half, long} AND flat-when-bottom-tercile variants (det ret63 IC was POSITIVE — high determinism predicted higher
+  forward returns, so long-when-high; also run the sign-flipped variant to confirm direction isn''t an artifact).
+  det and vg_h correlate rho~0.4-0.6 — add a rank-average combined score as a third variant. The screen''s target
+  was ret63: test 21d and 63d rebalance horizons, not just daily.
+
+
+  BENCHMARKS on the same basket @1x cost: always-long, MAI dual-mom->basket (+18.6%/SR0.25/maxDD-20.1%), ord100-flat
+  (+182.1%/SR0.80 — current best per mai-ordinal-basket-2026-12-15). Metrics: total return, CAGR, Sharpe, maxDD,
+  turnover, cost sensitivity 1x/2x, IS/OOS split (last 30% holdout).
+
+
+  VERDICTS per feature x horizon: survives-basket / index-only mirage / cost-dead. Report docs/reports/edge-exhaust/mai-det-basket-<date>.md
+  + .json; script experiments/trading-strategy-eval/mai_det_basket.py. Update multiple_testing_census.py trial count.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797630584
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691219-050437-on-tony-dell-follow-up-to-sign
+  sweep:
+    stale_running: 2026-12-19 05:19
+  verified: true
+ref: OPS-1715
+comms:
+- at: 2026-12-19 04:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:04
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 05:04
+  from: chaba
+  text: started devin-task-25691219-050437-on-tony-dell-follow-up-to-sign on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 05:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): [signal-geom-ordinal-grammar] primer injected 8 lesson(s): ordpy permutation
+    ent; ordpy permutation entropy at dx=3 on daily returns saturates ~0.99 (6 patterns) ; [signal-geom-determinism-screen]
+    primer injected 8 lesson(s): `mtf_score` has be; Sibling dispatches may already cover part of an "unused data
+    asset" card — check; [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit aler; [trading-verdicts-weaviate]
+    primer injected 8 lesson(s): `doc'
+- at: 2026-12-19 05:08
+  from: devin
+  text: 'dispatch started on tony-dell: read screen report + mai_ordinal_basket/determinism_screen machinery; writing
+    mai_det_basket.py (features via ds.window_features same construction + pe4, trailing-pct position maps, generalized
+    fractional-exposure sim reusing OPS-2562 basket + cost-model-v2).'
+- at: 2026-12-19 05:15
+  from: devin
+  text: 'DONE: det survives-basket — all 18 hi-dir cells; best det_W126_t3_hi_h63 +149.9%/SR0.79/maxDD-25.6% @1x,
+    +138.1%/0.75 @2x, turnover 2.0/yr, OOS +42.7%/SR0.90 (OOS>IS). vs ord100 +182.1%/0.80: lower total ret but better
+    OOS-SR/DD/cost-robustness. comb +119.3%/0.72, lam +89%/0.54 survive; vg_h/vg_deg h63-only; pe saturated; pe4
+    IS-artifact (lo-dir, OOS fails). 288 variants: 116 surv/127 mirage/20 costdead/25 noedge. Construction check
+    vs screen panel: max diff 0.0. Deliverables: docs/reports/edge-'
+- at: 2026-12-19 05:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-050437-on-tony-dell-follow-up-to-sign no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 05:20
+  from: chaba
+  text: 'merge-sweep: merged 882a6f2d (dispatch/25691219-050437-on-tony-dell-follow-up-to-sign from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-050437-on-tony-dell-follow-up-to-sign.md)
+    — auto-closed'
+- at: 2026-12-19 05:20
+  from: local
+  text: 'pub milestone: card verified: signal-geom-mai-det-basket on idc03 — merged 882a6f2d (dispatch/25691219-050437-on-tony-dell-follow-up-to-sign
+    from tony-dell) -> origin/master — verified — a — merged 882a6f2d (dispatch/25691219-050437-on-tony-dell-follow-up-to-sign
+    from tony-dell) -> origin/master — verified — auto-closed [evt-b807d685e618c711]'
+- at: 2026-12-19 05:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-050437-on-tony-dell-follow-up-to-sign,
+    branch dispatch/25691219-050437-on-tony-dell-follow-up-to-sign on tony-dell'
+- at: 2026-12-19 05:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 05:21
+  from: chaba
+  text: pushed dispatch/25691219-050437-on-tony-dell-follow-up-to-sign to origin
+- at: 2026-12-19 05:21
+  from: chaba
+  text: dispatch/25691219-050437-on-tony-dell-follow-up-to-sign already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 05:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-050437-on-tony-dell-follow-up-to-sign.md

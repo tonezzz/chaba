@@ -1,0 +1,120 @@
+id: gmail-auth-health-timer
+title: Daily gmail/google OAuth token health-check timer (tony-dell)
+column: done
+updated: 2026-12-18 21:03
+brief: 'Add a daily timer on tony-dell running scripts/ada/gmail-auth.py --check (and google-calendar-auth.py --check)
+  so OAuth token expiry is caught in <24h instead of via failed pipeline jobs. Wire through ssot.jobs.yml + ansible
+  jobs-units converge; alert via existing timer-sentinel path on non-zero exit. Root cause context: refresh tokens
+  die every 7 days while GCP consent screen is in Testing mode (card gmail-oauth-publish-consent-screen / SEC-2586).'
+priority: low
+tags:
+- gmail
+- oauth
+- timer
+ref: SEC-2587
+comms:
+- at: 2026-12-15 18:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 17:17
+  from: devin
+  text: 'SUPERSEDED by gmail-token-watch (card gmail-oauth-token-expires-every-7-days-t-a91796, merged 345af4ae):
+    scripts/ops/gmail-token-watch.py now probes refresh grant + gmail profile whoami daily on BOTH token hosts (idc03
+    06:50, tony_dell 06:55), state-tracks last_ok_at + 7d consent-age fuse + blind window, alerts via deduped board-api
+    /inbox. Timers installed+active on both hosts 2026-12-18. Safe to close as superseded.'
+- at: 2026-12-18 20:20
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-18 20:20
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 20:20
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.48 > 0.7)'
+- at: 2026-12-18 20:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:20
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 20:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:39
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 20:39
+  from: chaba
+  text: started devin-task-25691218-203949-daily-gmail-google-oauth-token on tony-dell (dispatch)
+- at: 2026-12-18 20:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): Sibling cards overlap: gmail-auth-health-timer (backlog) is superseded by
+    this j; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; [gmail-oauth-token-expires-every-7-days-t-a91796]
+    primer injected 8 lesson(s): S; [gmail-oauth-token-expires-every-7-days-t-a91796] primer injected 8 lesson(s):
+    T; Card specs age fast: ansible-disk-headroom/ansible-fleet-services were listed as; jobs-units-converge.yml
+    (landed same day) auto-installs commi'
+- at: 2026-12-18 20:44
+  from: devin
+  text: 'dispatch started — gmail leg already covered by gmail-token-watch (merged 345af4ae, live both hosts). Residual
+    gap: calendar leg (google-calendar-auth.py --check) has NO watch — ada-google-calendar-token died twice pre-publish.
+    Plan: extend gmail-token-watch.py with a calendar service preset + declare google-calendar-token-watch on the
+    4 verified token hosts (tony-dell, mn01, tony-omen, idc03).'
+- at: 2026-12-18 20:51
+  from: devin
+  text: 'DONE (dispatch 25691218-203949, branch dispatch/25691218-203949-daily-gmail-google-oauth-token, commits
+    8332813279f + merge + b987e96e689). Gmail leg was already covered by gmail-token-watch (345af4ae). Residual
+    calendar leg delivered: gmail-token-watch.py now has GMAIL_WATCH_SERVICE presets; google-calendar-token-watch
+    declared on all 4 verified ada-google-calendar-token hosts (idc03 06:52, tony_dell 06:57, mn01 07:00, tony_omen
+    07:03); secrets.yml slots corrected (+tony-dell,+idc03); google-ca'
+- at: 2026-12-18 20:56
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691218-203949-daily-gmail-google-oauth-token/transcript.json | devin-task-25691218-203949-daily-gmail-google-o'
+- at: 2026-12-18 20:56
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:56
+  from: chaba
+  text: pushed dispatch/25691218-203949-daily-gmail-google-oauth-token to origin
+- at: 2026-12-18 20:56
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 20:56
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 20:56
+  from: chaba
+  text: auto-merged 501134c1 (dispatch/25691218-203949-daily-gmail-google-oauth-token) → origin/master
+- at: 2026-12-18 20:56
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-203949-daily-gmail-google-oauth-token,
+    branch dispatch/25691218-203949-daily-gmail-google-oauth-token'
+- at: 2026-12-18 21:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797600002
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-203949-daily-gmail-google-oauth-token
+  result: 'exit=0 /25691218-203949-daily-gmail-google-oauth-token/transcript.json | devin-task-25691218-203949-daily-gmail-google-oauth-token.service:
+    Consumed 3min 26.350s CPU time over 11min 38.853s wall clock time, 1.1G memory peak, 677M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-18 20:39
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 21:03
+  note: verified — evidence checks green, closing itself

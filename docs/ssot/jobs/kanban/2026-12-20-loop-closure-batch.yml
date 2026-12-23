@@ -1,0 +1,119 @@
+title: "ops-loop-closure-batch — auto-arm follow-ups + coverage digest + classifier kw precision"
+subtitle: >-
+  Three loop-closure fixes from the Tony-approved 2026-12-19 batch:
+  (1) /card create now default-arms agent-filed specced backlog cards
+  (OPS-2688's lab-set-52w-high-paper sat ~2h invisible with no
+  action.status); (2) the nightly delivery digest carries a standing
+  event-coverage table and event-coverage.yml regenerates nightly;
+  (3) classify_lane keyword matching went word-boundary with a
+  research-tag exemption (OPS-2691's 'gold-BUYING' -> manual FP).
+icon: 🔁
+id: 2026-12-20-loop-closure-batch
+status: done
+owner: devin-dispatch
+project: chaba
+card: ops-loop-closure-batch
+started: "2026-12-20"
+completed: "2026-12-20"
+
+context:
+  incident_1: >-
+    lab-anomaly-survivor-validation filed lab-set-52w-high-paper via
+    POST /card (from=devin, spec+note, NO action block) at 15:29 on
+    2026-12-19; it sat in backlog with no action.status until a human
+    queued it at 17:48 — invisible to kanban-dispatch the whole time.
+  incident_2: >-
+    scripts/event-coverage.py emits docs/ssot/generated/
+    event-coverage.yml only on demand; nothing regenerated or surfaced
+    it, so untested/cataloged-not-studied event classes were invisible
+    without someone asking.
+  incident_3: >-
+    classify_lane's manual lane substring-matched 'buy' inside
+    'gold-BUYING' in the lab-fx-intervention-gold-politics title and
+    routed a read-only event study to manual at conf 1.00 (OPS-2691).
+    The same substring sweep hit free_lane/devin kws ('gui'->guide,
+    'install'->installed, 'plan'->airplane, 'try'->country) and the
+    manual '.*' macbook patterns were dead code under substring
+    matching.
+
+decisions:
+  - id: fix1-option-a
+    text: >-
+      Chose spec option (a): the door defaults queue for automation
+      callers — implemented as from=devin + column=backlog + non-empty
+      spec: when `queue` is absent. Actor sniffing beyond `devin` was
+      rejected: opencode_session_audit.py and ada/session-audit.py
+      (daemons) also post from=devin with spec, so they now pass
+      queue:false explicitly to keep filing unarmed triage. tony/ada/
+      chaba filings keep the explicit queue:true contract; spec-less
+      cards never auto-arm (the specless-queue rule); queue:false is
+      the caller opt-out. A "auto-armed at create" chaba comm lands
+      only when the card actually stays queued (a manual
+      classification inside _apply_classify_at_queue parks it idle).
+      TASK_RAILS gained a bullet teaching dispatches the contract.
+  - id: fix2-reuse-generator
+    text: >-
+      report-delivery-digest.py calls `event-coverage.py --json` via
+      subprocess each run (never recomputes counts) and renders a
+      ~4-line standing table: stage split, verdict split, and
+      cataloged-not-studied backlog size + top classes. The nightly
+      job gained a first exec step regenerating event-coverage.yml
+      (auto-committer picks it up, same as report-ledger.yml). Posts
+      fire on new deliveries OR a coverage_sig move (stored in the
+      digest state file) — event-driven, no heartbeat noise; the
+      /publish idempotency key now includes the sig so a
+      coverage-triggered post can't be deduped against a same-day
+      delivery post.
+  - id: fix3-word-boundary
+    text: >-
+      _kw_hit gained word-boundary matching for all lane kw lists with
+      '*' as the deliberate word-prefix stem marker ('diagnos*' ->
+      diagnose, 'report*' -> reports); trailing non-word chars keep
+      prefix semantics ('docs/'). _manual_kw_hit wraps it: word-
+      boundary for plain kws, regex semantics preserved for the
+      'restore.*macbook'-style entries (previously dead under
+      substring matching — now live again). Cards tagged
+      lab|research|event-study|anomaly skip manual keywords entirely
+      (RESEARCH_LANE_EXEMPT_TAGS — a study can't spend). Both
+      dispatch_repos.py and the vendored runner-agent.py copy changed
+      in lockstep (LockstepTest asserts LANE_KW parity); both sha256s
+      bumped in runner-tooling.manifest.json.
+
+files:
+  - scripts/board/board-api.py            # _auto_arm_followup + do_create queue default + selftest asserts + /card doc
+  - scripts/board/dispatch_repos.py       # _kw_hit stems, _manual_kw_hit, RESEARCH_LANE_EXEMPT_TAGS, LANE_KW precision
+  - scripts/board/runner-agent.py         # vendored lockstep copy of the classifier change
+  - scripts/board/dispatch_task.py        # TASK_RAILS follow-up filing bullet
+  - scripts/devin/runner-tooling.manifest.json  # sha256 bumps (contract test)
+  - scripts/devnest/opencode_session_audit.py   # queue:false opt-out (devin-posting daemon)
+  - scripts/ada/session-audit.py          # queue:false opt-out x2 (devin-posting daemon)
+  - scripts/report-delivery-digest.py     # coverage_doc/coverage_sig/render_coverage + post gating
+  - docs/ssot/infrastructure/ssot.jobs.yml      # report-ledger-nightly gains event-coverage step
+  - systemd/generated/idc03/report-ledger-nightly.service  # re-rendered (lands via jobs-units-converge)
+  - tests/board/test_codemod_lane_gate.py       # ManualKwPrecisionTest — gold-buying replay + hazard sweep
+  - tests/board/test_queue_starvation.py        # CreateAutoArmTest — 8 auto-arm cases
+  - tests/board/test_queue_time_classify.py     # kw:report -> kw:report* src label
+  - tests/test_report_delivery_digest.py        # coverage render/sig/state tests (new)
+  - docs/kb/board-api-write-door.md             # /card auto-arm contract
+  - docs/kb/report-request-ledger.md            # digest + coverage cadence note
+
+verification:
+  - "pytest tests/board/test_codemod_lane_gate.py tests/board/test_queue_time_classify.py — 85 passed"
+  - "pytest tests/board/test_queue_starvation.py — 39 passed"
+  - "pytest tests/board/test_runner_tooling_contract.py tests/board/test_executor_contract.py — 161 passed"
+  - "pytest tests/test_report_delivery_digest.py — 6 passed"
+  - "python3 scripts/board/board-api.py --selftest — selftest ok"
+  - "python3 scripts/render-jobs.py --host idc03 --check — OK 557 jobs, 8 hosts"
+  - "manual: unpinned lab-fx-intervention-gold-politics -> ('devin','fallback') not manual; 'buy hw'/'hardware rotation'/'costs money'/'restore macbook' still manual"
+  - "manual: render_digest with real coverage_doc -> 4-line event coverage table, ledger URL stays last"
+
+followups:
+  - >-
+    report-ledger-nightly's generated unit is committed but install
+    lands via jobs-units-converge on idc03 (per the job's own note) —
+    no dispatch-side install was performed; first nightly run with the
+    new ExecStart is the live verification.
+  - >-
+    chaba/ada-filed specced cards still need explicit queue:true —
+    widening _auto_arm_followup beyond from=devin is a deliberate
+    follow-up decision, not an oversight.

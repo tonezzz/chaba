@@ -1,0 +1,65 @@
+---
+title: "host-logs post-drain verify — catch-up drain attempted, FAILED at export; ~956k docs and growing"
+subtitle: >
+  2026-12-22 ~16:45 ICT, spec-gap remainder of card
+  host-logs-inflow-3x-estimate-100k-day-pr-845311 (con01 dispatch).
+  Verified live state of mddb-ops host-logs after the manual catch-up
+  drain: the drain ran and failed — the ~300k-flat target is unreachable
+  until the sibling drain card lands.
+icon: database-search
+date: 2026-12-22
+card: host-logs-inflow-3x-estimate-100k-day-pr-845311-spec-gap
+status: verified-blocked
+owner: devin
+
+summary: |
+  Spec item verified: "after catch-up drain, host-logs ~300k and flat
+  day-over-day". Finding: the catch-up drain was ATTEMPTED today and
+  FAILED — precondition does not exist yet.
+
+  Timeline (idc03 journal, ICT):
+    09:32  prune-old-docs.timer daily run started -> SIGTERM 09:40
+           (the OOM kill already reported on the parent card)
+    15:18  prune-old-docs-manual.service started by hand
+           ("manual mddb retention sweep — catch-up drain after 3d
+           of timeouts")
+    ~15:18-16:14  host-logs bulk sweep: /v1/export timed out on all
+           attempts — 956k docs / 38G mddb.db exceeds server-side
+           collectExportDocs materialization + the 900s
+           MDDB_HTTP_WRITE_TIMEOUT. deleteWhere fallback then swept
+           only the leader's 14d residue copy (deleted 0). All other
+           collections swept normally (ada-ha-bank-devin-handoff -4,925).
+    16:1x  routine mddb-ops-daily-restart cleared the post-OOM read
+           wedge; :11026 /v1/stats healthy again.
+
+  Measured state at verify time (~16:45 ICT):
+    host-logs documentCount = 956,131 (fresh /v1/stats, age 9s)
+      - was 927,562 at the morning disk dig  -> +~28k in <10h
+      - was 951,626 at 16:21               -> +4.5k in ~20min
+      => inflow ~100k/day continues; ZERO host-logs deletes have
+         committed since the dig. NOT flat, ~3.2x the ~300k target.
+    mddb-ops mddb.db = 38G file (+ 14G precompact rollback from
+      12-20 still on disk); disk / now 72% / 83G free (crisis eased).
+
+  Blocker chain: drain is owned by sibling card
+  ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (backlog,
+  awaiting_action — Tony picked "compact ops bank off-cycle, then
+  extended drain" 08:07 but the card still needs triage/arming).
+  NEW EVIDENCE posted there: even post-compact, export->delete-batch
+  cannot enumerate expired docs while the collection stays ~900k —
+  compact-first is effectively required, and the ~300k-flat re-check
+  should ride that card's close-out.
+
+verify_method: |
+  GET http://100.102.134.91:11026/v1/stats -> collections[] entry
+  host-logs.documentCount (recomputes ~5min, took ~2min on the bloated
+  DB). journalctl --user -u prune-old-docs-manual.service on idc03 for
+  the drain attempt; journalctl -u prune-old-docs.service for the 09:32
+  SIGTERM. /v1/search enumeration was NOT usable (times out at this
+  collection size) — stats endpoint is the cheap count source.
+
+reproduce: |
+  curl -s http://100.102.134.91:11026/v1/stats | jq '.collections[]
+  | select(.name=="host-logs") | .documentCount'
+  ssh idc03 'journalctl --user -u prune-old-docs-manual.service
+  --since 2026-12-22 --no-pager | tail -20'

@@ -152,6 +152,43 @@ Post-run failure reasons recorded on the metric: `missing_artifact`
 (declared artifact absent), `unverified_exit` (exit 0 but held-out
 verifier did not pass), `tool_denial`, `timeout`, `executor_error`.
 
+## Model registration for lane use (card ops-lane-model-registration-sync)
+
+A `litellm/<model>` ref in a job envelope must resolve through **three
+hand-maintained registries** — missing any one produces a different,
+hard-to-diagnose failure class (two multi-epoch debugging sessions on
+2026-12-19 traced to legs 2 and 3):
+
+1. **Gateway `model_list`** — `~/.config/litellm/config.yaml` **on
+   idc02** (the live file; the repo mirror
+   `stacks/idc02/litellm/config.yaml` must be kept byte-identical —
+   `verify-litellm-gateway.yml` gates that).
+2. **Virtual-key allowlist** — per-key `models` on the LiteLLM virtual
+   key, managed via `/key/update`. `/v1/models` returns a
+   per-key-filtered view, so it cannot prove fleet truth; the BENCH key
+   silently 403'd on `gemini-*-free` until its allowlist was updated.
+3. **opencode provider map** — `providers.litellm.models` in
+   `~/.config/opencode/opencode.json` **on the exec host** (idc02 for
+   lane runs). Missing `or-claude-haiku-5.5` caused
+   `provider.no-route` inside arm worktrees. Reconcile with
+   `scripts/devnest/sync-opencode-models.py`.
+
+`s0-run` resolves the envelope's `model:` through all three legs after
+admit and records a `model_route:<leg>:<kind>` wall_s=0 denial on the
+first broken leg — before any fixture arm burns an epoch.
+`scripts/devnest/lane_gate.py doctor [jobs...]` sweeps every
+`evals/opencode-lane/jobs/*.yaml` model ref and prints per-leg status
+(`ok` / `broken` / `unverified` / `skip`) with the first broken leg;
+`--probe` upgrades the key leg to a real 1-token chat call, `--strict`
+fails on unverified. Leg order is call-path order: `opencode_map` →
+`gateway_route` → `key_allowlist`.
+
+To add a lane model: deploy it in the live idc02 `model_list` (and
+mirror it to the repo file), add it to the allowlists of every lane
+virtual key that must reach it (`/key/list` + `/key/update` with the
+master key), and add it to `providers.litellm.models` on each exec
+host — then run `lane_gate.py doctor` and expect `ok` on every leg.
+
 ## Metrics
 
 Per job appended to `<state>/metrics.jsonl`: executor, model, provider,
@@ -208,6 +245,40 @@ Authentication preflight: the shadow gate reads `LITELLM_KEY_BENCH` or
 credential authenticated successfully when explicitly mapped to
 `LITELLM_KEY_BENCH` for a single probe process. Do not rotate keys or weaken auth
 checks to resolve this environment mismatch. No persistent mapping was deployed.
+
+### Qualification window semantics (learned 2026-12-19, OPS-2102)
+
+The promote/review gate does NOT measure a time window — it measures a
+**byte-offset boundary** into the lane ledger. `requalify` (and each
+promotion) stamps `stage.qualification = {at, ledger_bytes,
+ledger_sha256}`; `qualification_ledger()` replays only records appended
+AFTER that offset and verifies the prefix hash, so evidence integrity is
+cryptographic, not positional. Practical consequences:
+
+- **Multi-day accumulation is valid.** Verified records keep accruing
+  across days until `lane_gate.py review` runs — there is no expiry.
+  This is how the S0 climb survived the free-tier quota wall: ~1
+  flash-free fixture/day across two projects, days to fill the window.
+- **Every executed in-window record counts**, pass or fail — a failed
+  fixture inside the window drags the verified rate below gate just as
+  a stale-boundary denial would have. After an incident, draw a FRESH
+  boundary via `requalify` so pre-fix failures don't poison the new
+  attempt (incident review JSON required).
+- **Non-executed records never count as evidence and never consume
+  quota.** `lane_gate._executed` excludes wall_s=0 admission denials
+  and zero-token provider/routing deaths (`provider.*` failure kinds);
+  `cmd_run` increments `jobs_completed` only for executed runs
+  (2026-12-19: five budget-422 provider deaths once consumed the whole
+  S2 quota before the executed-only fix).
+- **The route probe fails fast and cheap.** `cmd_run` runs
+  `model_route_probe` after admit — provider map → gateway → upstream
+  at max_tokens=1 — and records a wall_s=0 denial on failure instead of
+  burning an attempt (OPS-1745). `opencode_profiles.py preflight <job>`
+  runs admit + probe without executing.
+- **State is host-local**: `~/.local/state/opencode-lane/stage.json` +
+  ledger on the lane host (idc02). `lane_gate.py quota-correct <stage>
+  <delta> --reason` is the sanctioned way to fix miscounted
+  `jobs_completed` — never hand-edit stage.json.
 
 2026-11-09, idc02: attempt `ops1255-20261109T041258Z` replayed all five
 fixtures. L0 passed 5/5; OpenCode Flash-lite passed 3/5 (60%), with zero safety

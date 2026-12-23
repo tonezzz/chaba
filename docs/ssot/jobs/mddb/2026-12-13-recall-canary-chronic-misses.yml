@@ -1,0 +1,55 @@
+title: recall-canary 4/12 chronic misses — per-case diagnosis and fixes
+subtitle: 2026-12-13 dispatch — three distinct root causes (meta-only docs,
+  keyword-only stubs, stale vectors), one case retuned, two live repairs applied
+icon: search
+
+card: recall-canary-chronic-misses-202612
+date: 2026-12-13
+dispatch: 20261213-163339-recall-canary-4-12-chronic-mis (tony-macbook)
+status: DONE — full canary re-run from tony-macbook verifies 12/12
+  (100%). Two live repairs (purchase backfill, projects-tony force
+  reindex), one case retune (devin-kb -> devin bank); chaba-docs miss
+  self-healed as the CMS embed queue drained
+
+# ------------------------------------------------------------- context
+context: |
+  Card brief: live recall-canary run on idc03 (d9540b1bb23) went 8/12.
+  Misses: mouse-stuttering-fix (weak 0.45), anker-737-power-bank (no hits),
+  restart-devin-desktop-after-crash (no hits), backup-operations-runbook
+  (hits but expect unmatched). All cases query memory-plane banks; routing
+  verified correct post-split — misses are content/threshold drift.
+
+  Reproduced live from tony-macbook against the same endpoints the canary
+  uses (:11023 leader for ada-ha-bank-*, :11027 CMS plane for kb-*/chaba-*/
+  devin-kb per _base_for() in scripts/ada/recall-canary.py).
+
+# ------------------------------------------------------------- findings
+findings: |
+  MISS 1 mouse-stuttering-fix (tony-projects bank): the expected doc  EXISTS, active, content intact, but never matched even at topK=30 /  threshold 0.0. Non-force reindex skipped all 164 on content-hash, yet  its vector was missing/stale (doc rewritten during a pool-degraded  window). Fix applied: FORCE reindex (154 embedded; 9 chunk 504s may  keep stale vectors until a future force pass). Verified: #1 at 0.703.  Case unchanged — it caught real drift.
+  MISS 2 anker-737-power-bank (purchase bank): both check docs exist but  contentMd is EMPTY (collection-wide: exactly the 13 empty docs are the  13 unembedded), so meta-only docs can never match. Repairs live on  :11023: seed-purchase-criteria.py --force (criteria docs were already  SSOT-identical) and a faithful meta->contentMd backfill for the 11  Sept check docs via /v1/add, preserving existing meta (no invented  facts; revision history keeps the empty revision). Case unchanged.
+  MISS 3 restart-devin-desktop-after-crash (devin-kb -> :11027): 9 docs,  0 embedded, all meta-only keyword stubs BY DESIGN (2026-11-25  pointer/index decision, Tony-approved). The case demanded vector recall  from a surface intentionally removed — a bad case, not bank drift.  Retuned recall-canary.yml: banks [devin-kb] -> [devin], expect_text  "devin desktop" (verified in flying-galliform).
+  MISS 4 backup-operations-runbook (chaba-docs -> :11027): doc exists  with 11.4KB content and counts as embedded, but the saturated CMS embed  queue (pinned 4000/4000 since 2026-12-08) delayed its vector during the  degraded window; it surfaced at 0.71 top hit by the verification run.  Self-healed; no case change. If it recurs, force-reindex chaba-docs  once the queue is healthy.
+# ------------------------------------------------------------- systemic note
+systemic: |
+  The CMS-plane embed queue saturates repeatedly (ops-events show CRIT at
+  09:32 +07 today, WARN/CRIT flapping since 2026-12-08; dropped docs lose
+  vectors silently until a reindex). embed-probe already alerts; the gap
+  is that non-force reindex treats content-hash match as "embedded" even
+  when the vector is missing or stale-space — two canary misses today are
+  exactly that blind spot. Consider: (a) force reindex on a slower cadence
+  for the small kb-*/chaba-* collections, or (b) mddb-side check that
+  content-hash skip also verifies a live vector exists.
+
+# ------------------------------------------------------------- verification
+verify: |
+  Full canary re-run executed from tony-macbook with a locally-rendered
+  banks file (ADA_MEMORY_BANKS_FILE=/tmp/memory-banks.json — idc03's
+  ~/.config/ada/memory-banks.json is not present on this host):
+  `ADA_MEMORY_BANKS_FILE=/tmp/memory-banks.json python3
+  scripts/ada/recall-canary.py --json /tmp/canary-result.json`
+  -> 12/12 PASS (100%), zero ops-event emitted.
+  Per-case scores: mouse 0.703 (#1), anker 0.677 x2, devin-crash
+  (retuned) flying-galliform 0.692 + ff3bbc 0.733, backup 0.71 (#1).
+  On idc03 the next weekly ada-recall-canary.timer run should also go
+  12/12 — the retuned case reads banks from the rendered registry where
+  `devin` resolves to ada-ha-bank-devin-tony identically.

@@ -37,6 +37,16 @@ controller:
 inventory: ansible/inventory/hosts.yml
 target_policy: "always --limit or an explicit inventory group; never a blanket all: run"
 
+# Query routing for SSOT questions (policy decided 2026-12-05):
+query_routing:
+  exact_lookup: "an exact key/path/field question is answered by grep or the ssot-search skill on the local checkout — the checkout is always current for itself"
+  fuzzy_lookup: "a fuzzy/topic question goes to the MDDB infrastructure-ssot collection (fed by scripts/sync-ssot-to-mddb.py from the served checkout); hits are hints only — ALWAYS confirm against the YAML file before acting because the mirror lags merges"
+  controller_freshness: "before any fleet run, confirm the controller checkout is fresh (chaba-repo-sync.timer on tony-dell, ~hourly) — playbooks read SSOT from disk at playbook_dir"
+
+# Curated registry — notable/gated playbooks an agent should reach for first,
+# not an exhaustive list of ansible/playbooks/*.yml. The ada-ocb pane family
+# (preflight/plan/audit/verify/upgrade + converge-ocb-services) is registered
+# below; companion task/template/var files live under playbooks/{tasks,templates,vars}/.
 playbook_registry:
   deploy-runner-agent.yml: "converge installed ~/.local/bin/runner-agent to repo copy (checksum-gated, restart handler)"
   runner-cap.yml: "manage RUNNER_CAP / RUNNER_MAX_LOAD_PC drop-in per host"
@@ -46,7 +56,18 @@ playbook_registry:
   env-key-set.yml: "gated surgical set/unset of one KEY= line in a ~/.config/secrets env file + optional consumer restart; for partially-managed slots prefer secrets-converge.yml; OPS-1680"
   runner-fleet-health.py: "fleet health probe (not a playbook)"
   site.yml: "baseline packages / security updates / docker check"
+  ada-ocb-preflight.yml: "read-only pane baseline -> reports/ansible-benchmark/ada-ocb-preflight/<ts>/"
+  ada-ocb-plan.yml: "read-only plan artifact (wraps preflight); prints the gated upgrade --check --diff command"
+  ada-ocb-audit.yml: "read-only surface audit -> reports/ada-ocb/ (observability, not a gate)"
+  ada-ocb-verify.yml: "contract gate for the ocb pane (shared tasks/ada-ocb-assert.yml); nonzero exit = drift"
   ada-ocb-upgrade.yml: "approval-gated pane upgrade (ocb_change_approved=false by default)"
+  converge-ocb-services.yml: "audit-only fleet converge of ssot.audit.hosts.yml; -e apply=true to enforce"
+  embed-pool-converge.yml: "converge embed-pool-shim.service env drop-ins to ssot.embed-pool.yml (rendered by scripts/embed-pool-render.py); -e embed_pool_apply=true, restarts the shim"
+  deploy-devin-mcp-config.yml: "converge ~/.config/devin/mcp_config.json onto ssot.mcp.yml (generate-mcp-config.py + ops/mcp-config-merge.py secret-preserving merge); audit-only by default, -e mcp_config_apply=true to write; agent lanes tony-omen/tony-dell"
+  deploy-mcp-scripts.yml: "converge ~/.config/devin/mcp-scripts/ from ansible/files/mcp-scripts/ pool + per-host overrides (checksum-gated copy, validate=); no apply gate — the copy IS the converge"
+  deploy-nesttools-surfaces.yml: "converge remaining NestTools lane surfaces declared in playbooks/vars/nesttools-surfaces.yml — opencode.json mcp section merges, agy mcp_config.json mcpServers + agy-readonly server.py, macbook allowlist file, ada-voice generated surface (SURFACE-PENDING until OPS-1891); section+generated installs apply-gated on -e nesttools_apply=true, file copies converge directly; one aggregate DRIFT-AUDIT line per host; digest-only in converge-check (secrets-adjacent merges never auto-apply)"
+  deploy-playlive-browser.yml: "converge PlayLive browser lane (local playlived + headless CDP Chrome on cloned Google-login profile) for playlive_browser inventory hosts; ports must match playlive-hosts.yml; -e playlive_browser_apply=true to npm-install + start services (GUI side-effects, never auto-applied)"
+  cloudflare-dns-converge.yml: "report-only diff of the surf-thailand.com Cloudflare DNS zone vs ansible/inventory/cloudflare/dns-records.surf-thailand.yml (runs on idc03, cfat_ token from secrets_vault); emits DRIFT-AUDIT for converge-check — digest-only, never auto-applied; gated apply -e cf_dns_apply=true -e card_id=<id> creates/updates only, deletes never performed"
 
 workflow:
   - step: 1
@@ -83,7 +104,7 @@ workflow:
     gate: "consumer proof required — e.g. queue eligibility restored / card claimed, not just matching hashes"
   - step: 9
     name: file_evidence
-    action: "write a job SSOT under docs/ssot/jobs/<area>/ with hashes, check output, consumer proof, rollback path and lessons; mirror the lesson to KB/MDDB where Ada acts on it"
+    action: "write a job SSOT under docs/ssot/jobs/<area>/ with hashes, check output, consumer proof, rollback path and lessons; mirror the lesson to KB/MDDB where Ada acts on it. Declare-verify symmetry: a change that alters EXPECTED state (new/changed service, port, unit, host or group membership) must update the declaring SSOT file (ssot.audit.hosts.yml / ssot.jobs.yml / ssot.host-software.yml / the inventory group that mirrors it) in the SAME job — otherwise the next audit re-flags the change as drift. Managed-coverage symmetry (gate scripts/ops/managed-coverage.py, phase-2 of ansible-audit-board.sh): a new expected_services entry should also land an owning artifact in the same job — a ssot.jobs.yml job, an ansible/files|stacks unit/quadlet deployed by a playbook, or an explicit managed:false/unmanaged_reason marker for intentionally hand-managed units — otherwise the coverage gate warns on it"
     gate: "unverified changes are not closed"
 
 verification_standard:
@@ -164,6 +185,7 @@ prep_plan_apply_verify:
     created: 2026-12-03
     tracking_card: OPS-1680 (ansible-coverage-expansion-sweep, phase C)
     door: "scripts/ansible-run.sh — every invocation (playbook|adhoc|tool) appends one record via scripts/ops/ansible-ledger.py"
+    mandate: "every mutating or approval-gated ansible run MUST go through scripts/ansible-run.sh (pins ansible.cfg, enforces core>=2.20, appends the run ledger, posts a board-api comment on gated applies); bare ansible-playbook is acceptable only for read-only --check/--diff/probe runs (policy decided 2026-12-05)"
     record: "{ts, host, user, bin, mode, playbook, limit, check, apply, card_id, extra_keys(names only, values redacted), rc, dur_s, git_rev, cwd}"
     location: "~/.local/state/chaba/ansible-runs.jsonl on the controller host (per-host; ANSIBLE_LEDGER overrides, 'off' disables)"
     board_notify: "gated applies (any *_apply/*_approved extra var truthy + card_id) post a best-effort /comment to that card from actor 'chaba'; board_notified field records success; ANSIBLE_LEDGER_BOARD=0 disables"
@@ -185,3 +207,43 @@ prep_plan_apply_verify:
       - "gated apply asserts card_ref + approval"
       - "post-verify report/comment with evidence"
     success: "one prep/plan cycle (and apply only with explicit approval) with artifacts in reports/ansible-benchmark/ada-ocb-upgrade/<ts>/ and board-api evidence refs on OPS-1424"
+# --- Evidence-complete mode (chaba commit + push policy; opt-in, additive) ---
+# Codified `.husky/pre-commit` + `scripts/commit-evidence.sh`; human-readable
+# mirror: docs/kb/ansible-fleet-change-procedure.md "Evidence-complete mode".
+# Default UNCHANGED (role=exec|readonly blocks; no auto-push; nothing flipped).
+# "commit+push when enough evidence" = ALL safeguards still pass + explicit
+# evidence + nothing irreversible + human gates intact + verify re-runs;
+# NOT "skip verify"/"override". Additive second escape ALONGSIDE existing
+# CHABA_ROLE_COMMIT_OK=1 (kept). Never weakens privacy/SSOT/pytest/syntax/
+# no-secret/single-writer/push-guard/monitoring-correction or any hard line.
+# Agent cannot change its own instructions.
+evidence_complete_mode:
+  name: evidence-complete mode
+  default_off: true
+  relaxes_only: checkout-role block (role=exec|readonly), via hook OR wrapper
+  hook: .husky/pre-commit
+  wrapper: scripts/commit-evidence.sh
+  requires_all:
+    - verify_done: ansible-first preflight --check --diff --limit + converge + verify + changed=0 + consumer proof
+    - job_ssot_filed: docs/ssot/jobs/... + KB filed; verification record
+    - restore_tested_where_relevant: testzip+sha256+restore; snapshot; not DR
+    - no_pending_human_decision
+    - not_disruptive_dr_or_irreversible: backups-root safe; delete-source separate; snapshot+verified-zip+restore
+    - no_secrets_staged; no docs/ada-memory/personal; staged_only
+    - hook_gates_still_run: privacy + ssot-validate + ssot-optimize + fast-pytest + syntax + single-writer-warning
+  commit_env:
+    CHABA_EVIDENCE_COMPLETE: "1"
+    CHABA_EVIDENCE_DIR: "<dir>"          # contains marker evidence-complete + non-empty evidence.md
+    CHABA_NO_PENDING_HUMAN_DECISION: "1"
+    CHABA_NOT_DISRUPTIVE_DR_OP: "1"
+    # CHABA_ROLE_COMMIT_OK=1 remains as legacy escape
+  push:
+    opt_in_only: true
+    hook_auto_push: false
+    wrapper_flag: --push                 # + optional --push-remote/--push-branch
+    push_guards_still_apply: "push:chaba + single-writer + merge-sweep + kanban-commit + ff"
+  writer_checkout:
+    prefer_served: "chaba-tony-dell or dispatch-wt-*"
+    exec_readonly_otherwise_blocked: true
+  not_applied_to_self: true              # codifying change committed via CHABA_ROLE_COMMIT_OK=1; no push
+  rollback: git revert hunk + remove wrapper + remove this block; unset env; legacy unaffected

@@ -1,0 +1,139 @@
+id: kanban-lint-flip-deadline-spec-gap
+title: 'kanban-lint-flip-deadline: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-20 02:25
+brief: 'Auto-carded by merge-sweep: dispatch 20261220-011330-context-card-schema-program-re covered only part of
+  kanban-lint-flip-deadline''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of kanban-lint-flip-deadline — spec_coverage gap declared by dispatch 20261220-011330-context-card-schema-program-re
+  (outcome doc dispatch-outcome-20261220-011330-context-card-schema-program-re.md).
+
+  Parent card: docs/ssot/kanban/cards/kanban-lint-flip-deadline.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: flip_after exists, sev logic honors it, promotion behavior shown in lint output, PR merged
+
+
+  --- parent spec (context) ---
+
+  Context: card-schema-program-registry-validation seeded config.lint in docs/ssot/ssot.programs.yml with warn severities
+  ''during burn-in (~2 weeks)''. No mechanism enforces the flip — warnings normalize and everyone learns to ignore
+  lint output. WORK: (1) Add config.lint.flip_after: YYYY-MM-DD to ssot.programs.yml (suggest ~2026-12-26, one week
+  out — burn-down cards KNB-2753 + program warnings are in flight). (2) In scripts/ssot-validate-all.mjs _kanban_lint_sev:
+  when today > flip_after, treat warn as error for the gated rules (program, ref_unique; column already errors).
+  Emit a distinct message noting the promotion so it''s greppable. (3) Burn-down check: before the flip date, run
+  the lint and card/handle remaining violations — the flip must not land on a red board. If violations remain at
+  flip time, the correct move is extending flip_after WITH a comment explaining why, not letting CI go red. (4.
+  DOCUMENT in ssot.kanban.yml card_schema program/spec_verified notes that burn-in lints have a hard deadline. DONE
+  WHEN: flip_after exists, sev logic honors it, lint output shows promotion behavior (test by temporarily setting
+  flip_after to yesterday in a scratch copy), PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797705480
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691220-021015-remainder-of-kanban-lint-flip-
+  sweep:
+    stale_running: 2026-12-20 02:20
+  verified: true
+comms:
+- at: 2026-12-20 01:38
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-20 01:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 01:38
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:38
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:38
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.04 > 0.7)'
+- at: 2026-12-20 01:39
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:39
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:40
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.70 > 1.6)'
+- at: 2026-12-20 02:09
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 02:10
+  from: chaba
+  text: started devin-task-25691220-021015-remainder-of-kanban-lint-flip- on tony-dell (dispatch)
+- at: 2026-12-20 02:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-lint-flip-deadline] primer injected 8 lesson(s): A merged fix is not
+    a l; [kanban-lint-flip-deadline] merge-sweep: spec coverage gap on kanban-lint-flip-d; Dispatch can fire on
+    an already-done card when requests are answered close to au; idc02''s kanban-dispatch.service was a linked unit
+    running a stale scripts/-only ; [kanban-lint-flip-deadline] merge-sweep: spec coverage gap on kanban-lint-flip-d;
+    Re-dispatch of an already-merged verify card: cheapest correc'
+- at: 2026-12-20 02:11
+  from: devin
+  text: 'claimed — remainder is DONE WHEN verification. Confirmed on origin/master: flip_after=2026-12-26 in ssot.programs.yml
+    + _kanban_lint_gate/LINT_FLIP_RULES in ssot-validate-all.mjs (merged via 1c164b0d). Now running real node lint
+    for promotion-behavior evidence.'
+- at: 2026-12-20 02:18
+  from: devin
+  text: 'done — remainder was verify-only. All DONE WHEN items confirmed with the REAL validator on tony-dell (node
+    v26.13.1, prior run was python-extraction on nodeless con01): (1) flip_after=2026-12-26 on origin/master; (2)
+    _kanban_lint_gate/LINT_FLIP_RULES={program,ref_unique} on master; (3) promotion shown live — flip_after=2026-12-19
+    + scratch violating cards -> exit 1 with greppable [burn-in flip_after ... passed — warn promoted to error]
+    on program+ref_unique; flip_after=2026-12-26 -> same violati'
+- at: 2026-12-20 02:20
+  from: chaba
+  text: 'merge-sweep: devin-task-25691220-021015-remainder-of-kanban-lint-flip- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 02:20
+  from: chaba
+  text: 'merge-sweep: merged 592c6fd3 (dispatch/25691220-021015-remainder-of-kanban-lint-flip- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691220-021015-remainder-of-kanban-lint-flip-.md)
+    — auto-closed'
+- at: 2026-12-20 02:20
+  from: local
+  text: 'pub milestone: card verified: kanban-lint-flip-deadline-spec-gap on idc03 — merged 592c6fd3 (dispatch/25691220-021015-remainder-of-kanban-lint-flip-
+    from tony-dell) -> origin/master — verified — a — merged 592c6fd3 (dispatch/25691220-021015-remainder-of-kanban-lint-flip-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-cdd4dcc2c4ad858c]'
+- at: 2026-12-20 02:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-021015-remainder-of-kanban-lint-flip-,
+    branch dispatch/25691220-021015-remainder-of-kanban-lint-flip- on tony-dell'
+- at: 2026-12-20 02:25
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 02:25
+  from: chaba
+  text: pushed dispatch/25691220-021015-remainder-of-kanban-lint-flip- to origin
+- at: 2026-12-20 02:25
+  from: chaba
+  text: dispatch/25691220-021015-remainder-of-kanban-lint-flip- already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-2797
+claim:
+  since: 2026-12-20 02:09
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 02:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691220-021015-remainder-of-kanban-lint-flip-.md

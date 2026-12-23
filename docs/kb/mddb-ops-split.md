@@ -1,5 +1,26 @@
 # MDDB ops split — migration plan
 
+> **Current state (2026-12-13)** — the plan below is the original
+> design; the as-built system has since grown to **five planes**.
+> Do not read the topology/collection tables below as current —
+> they predate the content-plane split (MEM-0545) and the logs plane.
+>
+> | port | host | plane | collections |
+> |---|---|---|---|
+> | 11023 | idc03 (100.102.134.91) | memory/primary | `ada-ha-bank-*`, `devin-lesson-bank`, misc small |
+> | 11025 | idc02 (100.123.163.11) | ops | `ada-ha-events-*`, `ada-ha-actions-*`, `ada-ha-snapshots-*`, `ada-ha-recall-summary-*`, `ada-ha-scenario-reports`, `yomi-digest` |
+> | 11026 | idc03 | logs | `host-logs`, `device-telemetry`, `host-logs-state`, `ops-digests` |
+> | 11027 | idc03 | content/CMS | `ada-cms-*`, `chaba-*`, `kb-*`, `documents`, `infrastructure-ssot`, `chaba-lessons` |
+> | 11028 | ~~idc02~~ RETIRED 2026-12-20 | embed replica | plane retired (card mddb-embed-11028-retire-execution) — prod :11023 already serves bge-m3 dense via embed-pool-shim :11436; cold DB copy `idc02:~/backups/mddb-embed-11028-retired-20261220/` kept to ~2026-12-27 |
+>
+> Routing is per-collection: ada-voice `backend/mddb_planes.py`
+> (`plane_base_for`), chaba scripts use `MDDB_OPS_URL`/`MDDB_CMS_URL`/
+> `MDDB_LOGS_URL` envs with canonical-plane defaults. The mddb MCP on
+> `:9000` fronts :11023 only (MEM-2249 boundary decision). Historical
+> note: all pre-split residue collections were migrated off :11023 and
+> deleted 2026-12-13 (`scripts/ops/mddb-plane-residue-cleanup.py`);
+> `scripts/audit/mddb-plane-guard.py` keeps new stragglers out.
+
 Goal: move high-volume append-only telemetry off the authoritative
 leader (idc01) so the semantic index stays small and fast. Vector
 index cold start is currently ~2h on 21k docs; ~80% of that is
@@ -36,6 +57,10 @@ tony-dell          follower (ro)        — geo DR of leader only
 | yomi-digest | 487 | digest-to-mddb.mjs |
 
 **Keep on leader** (~4.1k docs — semantic content):
+
+> Superseded 2026-12: everything in this list except the memory banks
+> later moved to the :11027 content plane — see the current-state
+> table at the top of this doc.
 
 - `ada-ha-bank-*` (all memory banks — tony, kk, handoff, general, …)
 - `ada-cms-pages`, `ada-cms-automation`

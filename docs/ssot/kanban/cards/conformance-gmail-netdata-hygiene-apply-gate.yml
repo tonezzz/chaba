@@ -1,0 +1,152 @@
+id: conformance-gmail-netdata-hygiene-apply-gate
+title: idc03-gmail-netdata-hygiene.yml apply gate lacks card_id assert; copies ungated
+column: done
+updated: 2026-12-20 22:10
+brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/idc03-gmail-netdata-hygiene.yml
+  diverges from the ssot.ansible-change-procedure gated-apply contract. (1) The apply var is gmail_hygiene_apply,
+  not the <playbook>_approved convention, and no card_id/card_ref assert exists even though usage passes -e card_id=<card>
+  — a gated apply can run untracked. (2) The copy tasks (script + units + daemon-reload) are NOT gated by gmail_hygiene_apply
+  — a plain non-check run mutates the host while the header claims converge needs the apply var.'
+priority: low
+program: chaba-ci
+tags:
+- conformance
+- ansible
+- audit
+spec: 'Fix ansible/playbooks/idc03-gmail-netdata-hygiene.yml to match the gated-apply contract in docs/ssot/infrastructure/ssot.ansible-change-procedure.yml
+  (prep_plan_apply_verify.stages.apply): add an assert requiring card_id or card_ref when gmail_hygiene_apply is
+  true (same pattern as idc03-memory-guard.yml), and either (a) gate the copy/daemon-reload tasks behind gmail_hygiene_apply
+  too, or (b) keep copies ungated (deploy-mcp-scripts.yml precedent: the copy IS the converge) and correct the header
+  so it no longer claims converge needs the apply var. Option (b) is the smaller honest fix if ungated idempotent
+  converge is intended. Verify: ansible-playbook --syntax-check; read-only --check --limit idc03 run from tony-dell.
+  Verdict file: docs/reports/conformance/verdicts/ansible-playbooks-idc03-gmail-netdata-hygiene-yml.json'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797777690
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261220-220026-fix-ansible-playbooks-idc03-gm
+  sweep:
+    stale_running: 2026-12-20 22:08
+  verified: true
+comms:
+- at: 2026-12-20 21:41
+  from: chaba
+  text: classified as devin (fallback conf 0.32)
+- at: 2026-12-20 21:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, header, var)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-openrouter-keys-hosts-all'' (backlog/queued shares
+    limit, procedure)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares contract,
+    precedent)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares untracked)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares longer)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares limit,
+    usage)'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:41
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.21 > 0.7)'
+- at: 2026-12-20 21:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-20 21:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:59
+  from: idc02
+  text: claimed
+- at: 2026-12-20 22:00
+  from: chaba
+  text: started devin-task-20261220-220026-fix-ansible-playbooks-idc03-gm on idc02 (dispatch)
+- at: 2026-12-20 22:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): Playbook-embedded unit copies and ssot.jobs.yml rendered units drift silently
+    — ; `ansible-playbook --check` catches mode drift (0660 vs declared 0644) that a man; `jobs-units-converge.yml`
+    must run from `ansible/` (ansible.cfg inventory is rel; conformance verdicts for playbooks should grep the DECLARING
+    SSOTs (ssot.jobs.ym; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [job-chronic-ansible-audit-board-idc02]
+    Root cause + fix (a09'
+- at: 2026-12-20 22:04
+  from: devin
+  text: 'done (option b): added card_id/card_ref assert for gated apply (verified failing closed on tony-dell before
+    mutation), kept copies ungated per deploy-mcp-scripts precedent, corrected header. --check --diff --limit idc03
+    from tony-dell: 0 unreachable/0 failed; surfaced real live mode drift (0775/0664 vs 0755/0644, content identical)
+    — converges on next plain run, playbook not in converge-check CONVERGES. Verdict file -> conformant. Commits
+    2e7a959ac4b + 460460b4f7f on dispatch branch; outcome doc'
+- at: 2026-12-20 22:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-220026-fix-ansible-playbooks-idc03-gm no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 22:08
+  from: chaba
+  text: 'merge-sweep: merged e8ee2b73 (dispatch/20261220-220026-fix-ansible-playbooks-idc03-gm from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-220026-fix-ansible-playbooks-idc03-gm.md)
+    — auto-closed'
+- at: 2026-12-20 22:08
+  from: local
+  text: 'pub milestone: card verified: conformance-gmail-netdata-hygiene-apply-gate on idc03 — merged e8ee2b73 (dispatch/20261220-220026-fix-ansible-playbooks-idc03-gm
+    from idc02) -> origin/master — verified — auto- — merged e8ee2b73 (dispatch/20261220-220026-fix-ansible-playbooks-idc03-gm
+    from idc02) -> origin/master — verified — auto-closed [evt-775cdd59c3b4f11d]'
+- at: 2026-12-20 22:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-220026-fix-ansible-playbooks-idc03-gm,
+    branch dispatch/20261220-220026-fix-ansible-playbooks-idc03-gm on idc02'
+- at: 2026-12-20 22:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 22:10
+  from: chaba
+  text: pushed dispatch/20261220-220026-fix-ansible-playbooks-idc03-gm to origin
+- at: 2026-12-20 22:10
+  from: chaba
+  text: dispatch/20261220-220026-fix-ansible-playbooks-idc03-gm already in origin/master (ancestor check after merge
+    failure)
+ref: AUD-2886
+claim:
+  since: 2026-12-20 21:59
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 22:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-220026-fix-ansible-playbooks-idc03-gm.md

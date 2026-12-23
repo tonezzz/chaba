@@ -1,0 +1,2584 @@
+generated_at: '2026-12-19T16:05:59'
+generated_by: scripts/data-asset-catalog.py
+host: con01
+card: lab-data-asset-catalog
+guardrail: generated index — no hand-maintained registry; cadence derives live from ssot.jobs.yml exec/cwd matches;
+  declared assets merge from ssot.data-catalog.yml; freshness contract owned by ssot.search-indexes.yml + search-index-audit;
+  sensitivity classes carried from the declared catalog — no secrets or values, paths+schemas only
+sources:
+  jobs_yml: docs/ssot/infrastructure/ssot.jobs.yml
+  jobs_total: 426
+  data_catalog_yml: docs/ssot/infrastructure/ssot.data-catalog.yml
+  seeds: 61
+  declared_catalog_errors: []
+  probe:
+    probed_hosts:
+    - tony-dell
+    - tony-macbook
+    - idc03
+    - idc02
+    unreachable_hosts: []
+    api_probed: 12
+    api_failed: 0
+    skipped: 0
+  mddb:
+    leader: ok
+    cms: ok
+summary:
+  stores: 83
+  by_kind:
+    file: 43
+    dir: 20
+    db: 7
+    api: 9
+    feed: 4
+  by_status:
+    ok: 48
+    stale: 4
+    untracked: 17
+    missing: 2
+    declared: 12
+  stale: 4
+  stale_ids:
+  - gold-watch-state
+  - gold-tg-report-state
+  - macbook-bank-harvest
+  - macbook-gold-eval
+  untracked_freshness: 13
+stores:
+- id: gold-position-json
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/gold_position.json
+  endpoint: null
+  schema_hint: 'json: YLG book state (position_bg, lots, cost basis)'
+  update:
+    jobs:
+    - ylg-email-sync
+    related_jobs:
+    - kasset-ext-watchdog
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      ylg-email-sync: 30m
+  consumers:
+  - live/my_gold.py
+  - portfolio-my-page
+  - gold-my-page
+  - costbasis.py
+  owner_card: OPS-2201
+  sensitivity: confidential
+  source: seed
+  notes: 'Authoritative gold book; ylg-email-sync merges broker statements, manual edits possible. EVENT-DRIVEN
+    — the sync writes only when changes>0 (verified 2026-12-19: runs every 30m, changes=0 for days = no new broker
+    mail, NOT a dead job). 7d mtime silence is the stale line; producer health lives on ylg-email-sync.timer.'
+  declared_in: []
+  last_write:
+    at: '2026-12-13T12:34:22+00:00'
+    age_hours: 140.53
+  status: ok
+  stale: false
+  stale_after_hours: 168.0
+  is_dir: false
+  bytes: 14059
+  files: null
+- id: gold-watch-state
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/watch_state.json
+  endpoint: null
+  schema_hint: 'json: intraday signal state (sell-window/zones/regime)'
+  update:
+    jobs:
+    - gold-watch
+    related_jobs: []
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      gold-watch: 30m
+  consumers:
+  - live/watch.py
+  - gold-tg-report
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T00:32:45+00:00'
+    age_hours: 8.56
+  status: stale
+  stale: true
+  stale_after_hours: 2.0
+  is_dir: false
+  bytes: 317
+  files: null
+- id: gold-trades-ledger
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/trades.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: FIFO gold trades from YLG monthly statements'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - live/my_gold.py
+  - live/costbasis.py
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: Statement-aggregate ledger — NOT auto-synced (ylg_email_sync.py writes ylg_ledger.jsonl instead); manual/statement
+    cadence -> freshness untracked.
+  declared_in: []
+  last_write:
+    at: '2026-12-12T10:56:49+00:00'
+    age_hours: 166.16
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: false
+  bytes: 1794
+  files: null
+- id: ylg-email-events
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/ylg_email_events.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: YLG order-confirmation emails (auto-synced)'
+  update:
+    jobs:
+    - ylg-email-sync
+    related_jobs:
+    - kasset-ext-watchdog
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      ylg-email-sync: 30m
+  consumers:
+  - live/ylg_email_sync.py
+  - my_gold.py
+  owner_card: OPS-2201
+  sensitivity: confidential
+  source: seed
+  notes: EVENT-DRIVEN append — mtime moves only on new YLG broker mail; 7d silence = stale line (see gold-position-json
+    note).
+  declared_in: []
+  last_write:
+    at: '2026-12-12T10:53:50+00:00'
+    age_hours: 166.21
+  status: ok
+  stale: false
+  stale_after_hours: 168.0
+  is_dir: false
+  bytes: 2676
+  files: null
+- id: ylg-ledger
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/ylg_ledger.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: sync-owned YLG position ledger'
+  update:
+    jobs:
+    - ylg-email-sync
+    related_jobs:
+    - kasset-ext-watchdog
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      ylg-email-sync: 30m
+  consumers:
+  - live/ylg_email_sync.py
+  owner_card: OPS-2201
+  sensitivity: confidential
+  source: seed
+  notes: EVENT-DRIVEN append — same writer/cadence caveat as ylg-email-events.
+  declared_in: []
+  last_write:
+    at: '2026-12-12T10:49:25+00:00'
+    age_hours: 166.28
+  status: ok
+  stale: false
+  stale_after_hours: 168.0
+  is_dir: false
+  bytes: 13448
+  files: null
+- id: my-gold-state
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/my_gold_state.json
+  endpoint: null
+  schema_hint: 'json: rendered-state sha for Education:My-Gold-Portfolio'
+  update:
+    jobs:
+    - gold-my-page
+    related_jobs: []
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      gold-my-page: 30m
+  consumers:
+  - live/my_gold.py
+  - kasset-ext-watchdog
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Written only on content flips — quiet periods are normal; kasset-ext-watchdog owns the dead-man alert.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:47:44+00:00'
+    age_hours: 0.31
+  status: ok
+  stale: false
+  stale_after_hours: 2.0
+  is_dir: false
+  bytes: 277
+  files: null
+- id: gold-tg-report-state
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/gold_tg_report_state.json
+  endpoint: null
+  schema_hint: 'json: last-sent report state (edit-in-place dedupe)'
+  update:
+    jobs:
+    - gold-tg-report
+    related_jobs: []
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      gold-tg-report: 30m
+  consumers:
+  - live/gold_tg_report.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T00:32:46+00:00'
+    age_hours: 8.56
+  status: stale
+  stale: true
+  stale_after_hours: 2.0
+  is_dir: false
+  bytes: 218
+  files: null
+- id: gold-paper-ledgers
+  kind: dir
+  host: tony_dell
+  path: ~/gold-eval/paper
+  endpoint: null
+  schema_hint: 'dir: ledger_{oos,oos-vol,oos-sm2t15mh730,...}.csv + cron.log — daily paper-trade variants'
+  update:
+    jobs:
+    - gold-paper-trade
+    related_jobs:
+    - vi-scoreboard-weekly
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      gold-paper-trade: '*-*-* 06:45:00'
+  consumers:
+  - live/paper_trade.py
+  - portfolio-pulse
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T05:43:12+00:00'
+    age_hours: 3.39
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: true
+  bytes: 735459
+  files: 26
+- id: gold-forecast-store
+  kind: dir
+  host: tony_dell
+  path: ~/gold-eval/forecast
+  endpoint: null
+  schema_hint: 'dir: predictions.jsonl, report.{md,json}, trail/set_trail probe state — forecast-vs-reality ledger'
+  update:
+    jobs:
+    - gold-forecast-eval
+    - backtest-qc
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      gold-forecast-eval: '*-*-* 08:10:00'
+      backtest-qc: Sun *-*-* 09:30:00
+  consumers:
+  - live/advisor_emit.py
+  - forecast_resolve.py
+  - forecast_report.py
+  owner_card: OPS-2434
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:28:45+00:00'
+    age_hours: 0.63
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: true
+  bytes: 2595680
+  files: 26
+- id: kasset-summary
+  kind: file
+  host: tony_dell
+  path: ~/bank-harvest/kasset_summary.json
+  endpoint: null
+  schema_hint: 'json: KAsset fund positions summary (era A/B)'
+  update:
+    jobs:
+    - kasset-my-page
+    - kasset-trade-harvest
+    related_jobs:
+    - kasset-nav-harvest
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      kasset-my-page: 30m
+      kasset-trade-harvest: Sun *-*-* 05:30:00
+  consumers:
+  - kasset-recon.py
+  - my_funds.py
+  - portfolio-my-page
+  - kasset-ext-watchdog
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:36:53+00:00'
+    age_hours: 0.49
+  status: ok
+  stale: false
+  stale_after_hours: 2.0
+  is_dir: false
+  bytes: 3769
+  files: null
+- id: kasset-ledger
+  kind: file
+  host: tony_dell
+  path: ~/bank-harvest/kasset_ledger.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: KAsset trade/position ledger rows'
+  update:
+    jobs:
+    - kasset-my-page
+    - kasset-trade-harvest
+    related_jobs:
+    - kasset-nav-harvest
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      kasset-my-page: 30m
+      kasset-trade-harvest: Sun *-*-* 05:30:00
+  consumers:
+  - kasset-recon.py
+  - my_funds.py
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:36:53+00:00'
+    age_hours: 0.49
+  status: ok
+  stale: false
+  stale_after_hours: 2.0
+  is_dir: false
+  bytes: 23841
+  files: null
+- id: kasset-trades
+  kind: file
+  host: tony_dell
+  path: ~/bank-harvest/kasset_trades.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: harvested KAsset trade emails (+ kasset_trades_gmail.jsonl sibling)'
+  update:
+    jobs:
+    - kasset-nav-harvest
+    - kasset-trade-harvest
+    related_jobs: []
+    cadence: every 12h
+    interval_hours: 12.0
+    schedules:
+      kasset-nav-harvest: 12h
+      kasset-trade-harvest: Sun *-*-* 05:30:00
+  consumers:
+  - kasset-recon.py
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: Written by kasset-trade-harvest (Sun 05:30 weekly) — 200h covers the weekly gap + slack; matched-job min-interval
+    (12h nav-harvest) would false-positive.
+  declared_in: []
+  last_write:
+    at: '2026-12-13T01:09:38+00:00'
+    age_hours: 151.95
+  status: ok
+  stale: false
+  stale_after_hours: 200.0
+  is_dir: false
+  bytes: 96859
+  files: null
+- id: cash-summary
+  kind: file
+  host: tony_dell
+  path: ~/bank-harvest/cash_summary.json
+  endpoint: null
+  schema_hint: 'json: cash/wallet/securities-cash positions'
+  update:
+    jobs:
+    - portfolio-cash-harvest
+    related_jobs:
+    - kasset-ext-watchdog
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      portfolio-cash-harvest: '*-*-* 06:45:00'
+  consumers:
+  - portfolio-my-page
+  - portfolio-morning-digest
+  - kasset-ext-watchdog
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:46:34+00:00'
+    age_hours: 9.33
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 4332
+  files: null
+- id: my-portfolio-state
+  kind: file
+  host: tony_dell
+  path: ~/bank-harvest/my_portfolio_state.json
+  endpoint: null
+  schema_hint: 'json: rendered-state sha for Education:My-Portfolio'
+  update:
+    jobs:
+    - portfolio-my-page
+    related_jobs: []
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      portfolio-my-page: 30m
+  consumers:
+  - live/my_portfolio.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Written only on content change (sha1 gate) — portfolio inputs refresh daily, so >30h silence means the
+    page job or its inputs are quiet/stuck.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T03:47:05+00:00'
+    age_hours: 5.32
+  status: ok
+  stale: false
+  stale_after_hours: 30.0
+  is_dir: false
+  bytes: 89
+  files: null
+- id: bank-txns-db
+  kind: db
+  host: tony_dell
+  path: ~/bank-harvest/txns.db
+  endpoint: null
+  schema_hint: 'sqlite: txns(bank,account,posted_date,counterparty,debit,credit,balance,source,doc) — the structured
+    finance source'
+  update:
+    jobs:
+    - bank-statement-harvest
+    related_jobs: []
+    cadence: every 30.4d
+    interval_hours: 729.5999999999999
+    schedules:
+      bank-statement-harvest: '*-*-05 04:00:00'
+  consumers:
+  - scripts/ops/bank-tx.py
+  - portfolio-cash-harvest
+  owner_card: OPS-2365
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-18T18:54:23+00:00'
+    age_hours: 14.2
+  status: ok
+  stale: false
+  stale_after_hours: 1094.3999999999999
+  is_dir: false
+  bytes: 3780608
+  files: null
+- id: bank-pdf-index-db
+  kind: db
+  host: tony_dell
+  path: ~/bank-harvest/pdf-index.db
+  endpoint: null
+  schema_hint: 'sqlite FTS5: docs(path,bank,status) + statement text'
+  update:
+    jobs:
+    - bank-statement-harvest
+    related_jobs: []
+    cadence: every 30.4d
+    interval_hours: 729.5999999999999
+    schedules:
+      bank-statement-harvest: '*-*-05 04:00:00'
+  consumers:
+  - bank-pdf-index.py
+  - search-index-audit
+  - fanout pdf-index
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-13T10:18:23+00:00'
+    age_hours: 142.8
+  status: ok
+  stale: false
+  stale_after_hours: 1094.3999999999999
+  is_dir: false
+  bytes: 48574464
+  files: null
+- id: bank-harvest-manifest
+  kind: file
+  host: tony_dell
+  path: ~/bank-harvest/manifest.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: harvest manifest rows (resumable state)'
+  update:
+    jobs:
+    - bank-statement-harvest
+    related_jobs: []
+    cadence: every 30.4d
+    interval_hours: 729.5999999999999
+    schedules:
+      bank-statement-harvest: '*-*-05 04:00:00'
+  consumers:
+  - bank-harvest.py
+  owner_card: OPS-1797
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-12T12:09:33+00:00'
+    age_hours: 164.95
+  status: ok
+  stale: false
+  stale_after_hours: 1094.3999999999999
+  is_dir: false
+  bytes: 1444091
+  files: null
+- id: hotmail-meta
+  kind: file
+  host: tony_dell
+  path: ~/hotmail-meta.jsonl
+  endpoint: null
+  schema_hint: 'jsonl: ~77k hotmail message metadata rows'
+  update:
+    jobs:
+    - bank-statement-harvest
+    related_jobs: []
+    cadence: every 30.4d
+    interval_hours: 729.5999999999999
+    schedules:
+      bank-statement-harvest: '*-*-05 04:00:00'
+  consumers:
+  - fanout.py
+  - bank-harvest discovery
+  - ylg-email-sync
+  - kasset harvests
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in:
+  - ssot.data-catalog.yml#hotmail-meta
+  last_write:
+    at: '2026-12-05T07:04:45+00:00'
+    age_hours: 338.03
+  status: ok
+  stale: false
+  stale_after_hours: 1094.3999999999999
+  is_dir: false
+  bytes: 27440495
+  files: null
+- id: bank-alerts-dir
+  kind: dir
+  host: tony_dell
+  path: ~/bank-alerts
+  endpoint: null
+  schema_hint: 'dir: per-domain alert *.jsonl + txns/ parse output'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - bank-alert-index.py
+  - bank-tx-index.py
+  - catalog-drift.py
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in:
+  - ssot.data-catalog.yml#bank-alerts
+  last_write:
+    at: '2026-12-13T09:24:07+00:00'
+    age_hours: 143.7
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 25569658
+  files: 29
+- id: kasset-search-cache
+  kind: dir
+  host: tony_dell
+  path: ~/bank-harvest/kasset-search
+  endpoint: null
+  schema_hint: 'dir: persistent KAsset mail-search caches'
+  update:
+    jobs:
+    - kasset-my-page
+    - kasset-ext-watchdog
+    - kasset-nav-harvest
+    - kasset-trade-harvest
+    related_jobs: []
+    cadence: every 0.5h
+    interval_hours: 0.5
+    schedules:
+      kasset-my-page: 30m
+      kasset-ext-watchdog: 30m
+      kasset-nav-harvest: 12h
+      kasset-trade-harvest: Sun *-*-* 05:30:00
+  consumers:
+  - kasset-harvest.py --search
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: Cache dir — rewritten only when --search turns up new KAsset mail; 7d silence = stale line, not per-run.
+  declared_in: []
+  last_write:
+    at: '2026-12-13T01:06:56+00:00'
+    age_hours: 151.99
+  status: ok
+  stale: false
+  stale_after_hours: 168.0
+  is_dir: true
+  bytes: 128300
+  files: 5
+- id: macbook-bank-harvest
+  kind: dir
+  host: macbook
+  path: ~/bank-harvest
+  endpoint: null
+  schema_hint: 'dir: kasset_{summary.json,ledger.jsonl,recon_report.txt}'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - (legacy — nothing live reads this)
+  owner_card: null
+  sensitivity: confidential
+  source: seed
+  notes: 'LEGACY copy — the live bank-harvest store and all its jobs run on tony-dell. Frozen ~2026-12-13; kept
+    for history. Cataloged so ''where is bank data'' doesn''t resolve here by accident. [expect_stale: legacy copy]'
+  declared_in: []
+  last_write:
+    at: '2026-12-13T03:35:42+00:00'
+    age_hours: 149.51
+  status: stale
+  stale: true
+  stale_after_hours: null
+  is_dir: true
+  bytes: 27039
+  files: 3
+- id: macbook-gold-eval
+  kind: dir
+  host: macbook
+  path: ~/gold-eval
+  endpoint: null
+  schema_hint: 'dir: vestigial (paper/ only)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers: []
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: 'Vestigial — live gold-eval is on tony-dell. [expect_stale: legacy copy]'
+  declared_in: []
+  last_write:
+    at: '2026-12-12T11:37:17+00:00'
+    age_hours: 165.49
+  status: stale
+  stale: true
+  stale_after_hours: null
+  is_dir: true
+  bytes: 2040393
+  files: 21
+- id: gold-lab-data
+  kind: dir
+  host: tony_dell
+  path: ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data
+  endpoint: null
+  schema_hint: 'dir ~380 files: xau_usd*.csv, usd_thb*.csv, mai.csv, set{,50,100}*.csv, set-foreign-trade.csv, set_intraday/,
+    gdelt_raw/, news_sentiment_*.csv, set_market_stats_monthly.csv, bot_interest_rates_monthly.csv, th_cpi_monthly.csv,
+    set_breadth_daily.csv, set_*_daily.csv (set-market-expansion job outputs)'
+  update:
+    jobs:
+    - gold-thb-usd-lab
+    - set-intraday-collect
+    - pm25-air-lab
+    - set-market-expansion
+    - global-index-bars
+    - etoro-bars-refresh
+    - set-timing-overlay-paper
+    related_jobs:
+    - thai-assets-lab
+    - trading-daily-track-midday
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      gold-thb-usd-lab: '*-*-* 06:30:00'
+      set-intraday-collect: '*-*-* 17:15:00'
+      pm25-air-lab: '*-*-* 06:45:00'
+      set-market-expansion: '*-*-* 07:20:00'
+      global-index-bars: '*-*-* 06:40:00'
+      etoro-bars-refresh: Mon *-*-* 07:05:00 Asia/Bangkok
+  consumers:
+  - live/*.py
+  - daily_loop.py
+  - research/*
+  - paper_trade.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Market-calendar store — weekends/hols legitimately go days without writes; 96h threshold covers that.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:02:17+00:00'
+    age_hours: 0.07
+  status: ok
+  stale: false
+  stale_after_hours: 96.0
+  is_dir: true
+  bytes: 1478579780
+  files: 8728
+- id: set-eval-state
+  kind: dir
+  host: tony_dell
+  path: ~/set-eval
+  endpoint: null
+  schema_hint: 'dir: screen_state.json, set_positions_live.json, shadow-alerts/, paper/, mean-reversion/ — SET paper
+    eval state'
+  update:
+    jobs:
+    - set-paper-trade
+    - set-ord100-paper
+    - set-stock-screen
+    - set-factor-paper
+    - trading-shadow-alerts
+    - set-intraday-collect
+    - trading-daily-brief
+    - trading-daily-reconcile
+    related_jobs:
+    - settrade-email-sync
+    - data-durability-sync
+    - vi-scoreboard-weekly
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      set-paper-trade: '*-*-* 07:15:00'
+      set-ord100-paper: '*-*-* 07:55:00'
+      set-stock-screen: '*-*-* 07:20:00'
+      set-factor-paper: '*-*-* 07:30:00'
+      trading-shadow-alerts: '*-*-* 07:45:00'
+      set-intraday-collect: '*-*-* 17:15:00'
+  consumers:
+  - trading-strategy-eval/daily_loop.py
+  - set-paper-trade
+  - trading-shadow-alerts
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Trading-day store — 96h covers weekends.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:02:11+00:00'
+    age_hours: 0.07
+  status: ok
+  stale: false
+  stale_after_hours: 96.0
+  is_dir: true
+  bytes: 18297206
+  files: 101
+- id: pm25-lab-data
+  kind: dir
+  host: tony_dell
+  path: ~/CascadeProjects/chaba/experiments/pm25-lab/data
+  endpoint: null
+  schema_hint: 'dir: pm25-{bkk,cnx,kk}.csv + brief_lesson.wikitext'
+  update:
+    jobs:
+    - pm25-air-lab
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      pm25-air-lab: '*-*-* 06:45:00'
+  consumers:
+  - pm25-air-lab job
+  - lesson-add.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:46:23+00:00'
+    age_hours: 9.33
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: true
+  bytes: 36161
+  files: 4
+- id: news-candidates-pool
+  kind: file
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/news_candidates.jsonl
+  endpoint: null
+  schema_hint: 'jsonl ~16.7k rows: news-event candidate pool (cid-deduped; GET /news-candidates reads this file)'
+  update:
+    jobs:
+    - primary-source-boi
+    - primary-source-set
+    - news-event-feeds
+    related_jobs: []
+    cadence: every 0.2h
+    interval_hours: 0.25
+    schedules:
+      primary-source-boi: 15m
+      primary-source-set: 15m
+      news-event-feeds: '*-*-* 06:05:00'
+  consumers:
+  - board-api /news-candidates
+  - event_news_study.py
+  - news-event-feeds
+  - primary-source-boi
+  owner_card: OPS-2607
+  sensitivity: internal
+  source: seed
+  notes: GITIGNORED — lives only in the served checkout; the card's 'data/news_candidates.jsonl' shorthand resolves
+    HERE (experiments/fdi-sector-impact/data/). Event-driven appends — 30h silence = feeds likely broken.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:08:31+00:00'
+    age_hours: 9.96
+  status: ok
+  stale: false
+  stale_after_hours: 30.0
+  is_dir: false
+  bytes: 7514747
+  files: null
+- id: news-event-study-csv
+  kind: file
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/news_event_study_th.csv
+  endpoint: null
+  schema_hint: 'csv: event x basket x window CAR results (news_event_study_{th,us}.csv pair — th shown, us sibling
+    same dir)'
+  update:
+    jobs:
+    - news-event-study
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      news-event-study: '*-*-* 06:35:00'
+  consumers:
+  - news-event-study job
+  - event_classes.yml
+  - backtest_rules_*.yml
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Daily 06:35 news-event-study output on the served checkout. Verified present 2026-12-19.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:40:06+00:00'
+    age_hours: 9.44
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 38773
+  files: null
+- id: news-es-summary
+  kind: file
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/news_es_summary_th.json
+  endpoint: null
+  schema_hint: 'json: per-basket/window stats + hypothesis verdicts (news_es_summary_{th,us}.json pair)'
+  update:
+    jobs:
+    - news-event-study
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      news-event-study: '*-*-* 06:35:00'
+  consumers:
+  - news-event-study job
+  - idea-register
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Daily 06:35 news-event-study output (us sibling same dir). Verified present 2026-12-19.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:40:06+00:00'
+    age_hours: 9.44
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 8471
+  files: null
+- id: moc-trade-monthly
+  kind: file
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/moc_trade_monthly.csv
+  endpoint: null
+  schema_hint: 'csv: Thailand monthly trade stats (MOC OPENDATA) + moc_trade_releases.csv sibling'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - moc_trade_event_study.py
+  - backtest_rules_*.yml
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: 'Written by fetch_moc_trade.py — AD-HOC (no declared job). Verified ABSENT on the idc03 served checkout
+    2026-12-19 -> status missing is honest: expected by the card seed + moc_trade_event_study.py but never run there.'
+  declared_in: []
+  last_write: null
+  status: missing
+  stale: null
+  stale_after_hours: null
+  probe: '[Errno 2] No such file or directory: ''/home/tony/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/moc_'
+- id: fdi-set-stocks
+  kind: dir
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/set_stocks
+  endpoint: null
+  schema_hint: 'dir: per-ticker price panels (SET50+watch universe)'
+  update:
+    jobs:
+    - news-event-study
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      news-event-study: '*-*-* 06:35:00'
+  consumers:
+  - event_news_study.py
+  - news-event-study job
+  - primary_source_feeds.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Panels refreshed by news-event-study daily (fetch_set_archive.py --refresh); market-calendar quiet spells
+    -> 96h.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:40:05+00:00'
+    age_hours: 9.44
+  status: ok
+  stale: false
+  stale_after_hours: 96.0
+  is_dir: true
+  bytes: 20955656
+  files: 87
+- id: fdi-us-prices
+  kind: dir
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/us_prices
+  endpoint: null
+  schema_hint: 'dir: US-listed price panels for cross-market CARs'
+  update:
+    jobs:
+    - news-event-study
+    related_jobs:
+    - data-durability-sync
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      news-event-study: '*-*-* 06:35:00'
+  consumers:
+  - event_news_study.py
+  - news-event-study job
+  - fetch_us_prices.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Panels refreshed daily by news-event-study (fetch_us_prices.py --force); weekends -> 96h.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:40:01+00:00'
+    age_hours: 9.44
+  status: ok
+  stale: false
+  stale_after_hours: 96.0
+  is_dir: true
+  bytes: 4495802
+  files: 14
+- id: fdi-event-catalog
+  kind: dir
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/catalog
+  endpoint: null
+  schema_hint: 'dir: events_{th,us}.jsonl, news_events_*.jsonl, macro_events_th.jsonl — promoted event catalog'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - event_news_study.py
+  - POST /news-event promote
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Continuous writes via board-api /news-event promote + study runs — freshness untracked.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T08:58:27+00:00'
+    age_hours: 24.13
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 86004
+  files: 6
+- id: fdi-data-dir
+  kind: dir
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data
+  endpoint: null
+  schema_hint: 'dir: remainder of the fdi data plane (news_es_summary_*.json, *_seen.txt, watch.txt, primary_source_seen.txt)'
+  update:
+    jobs:
+    - primary-source-boi
+    - primary-source-set
+    - news-event-feeds
+    related_jobs: []
+    cadence: every 0.2h
+    interval_hours: 0.25
+    schedules:
+      primary-source-boi: 15m
+      primary-source-set: 15m
+      news-event-feeds: '*-*-* 06:05:00'
+  consumers:
+  - news_event_feeds.py
+  - primary_source_feeds.py
+  - event_news_study.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Umbrella for the dir; named files above are the card-spot-check stores. Event-driven — 30h threshold.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:58:02+00:00'
+    age_hours: 0.14
+  status: ok
+  stale: false
+  stale_after_hours: 30.0
+  is_dir: true
+  bytes: 35065099
+  files: 111
+- id: served-checkout-data
+  kind: dir
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/data
+  endpoint: null
+  schema_hint: 'dir: etoro/, vi-{backtest,flags,paper,score}/, report-ledger-digest-state.json, migration-snapshots/'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - board-api (etoro catalog)
+  - vi-paper jobs
+  - report-delivery-digest
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: Mixed producers + gitignored runtime state + committed subtrees (data/etoro is git-tracked) — per-subdir
+    entries own freshness where it matters.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T00:48:46+00:00'
+    age_hours: 8.29
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 24031865
+  files: 252
+- id: report-ledger-digest-state
+  kind: file
+  host: idc03
+  path: ~/CascadeProjects/chaba-tony-dell/data/report-ledger-digest-state.json
+  endpoint: null
+  schema_hint: 'json: last-digest baseline for delivery transitions'
+  update:
+    jobs:
+    - report-ledger-nightly
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      report-ledger-nightly: '*-*-* 07:45:00'
+  consumers:
+  - report-delivery-digest.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T00:48:46+00:00'
+    age_hours: 8.29
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 31069
+  files: null
+- id: kanban-cards
+  kind: dir
+  host: checkout
+  path: docs/ssot/kanban/cards
+  endpoint: null
+  schema_hint: 'dir: one yml per card (+ archive/) — comms/requests/action append-only trails'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - board-api
+  - dispatch lanes
+  - report-ledger.py
+  - merge-sweep
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: 'Single-writer: board-api on idc03 served checkout; kanban-commit.timer auto-commits ~15min. Git tree —
+    freshness owned by the writer jobs, not file mtime.'
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:35+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 33890496
+  files: 3447
+- id: focus-inbox
+  kind: dir
+  host: checkout
+  path: docs/ssot/focus-inbox
+  endpoint: null
+  schema_hint: 'dir: dated yml inbox items (+ processed/)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - sweeps
+  - report-ledger.py
+  - focus-dispatcher
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:35+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 4603341
+  files: 5910
+- id: ssot-generated
+  kind: dir
+  host: checkout
+  path: docs/ssot/generated
+  endpoint: null
+  schema_hint: 'dir: generated indexes — report-ledger.yml (nightly), jobs.<host>.yml (render-jobs), data-assets.yml
+    (this)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - board-api /report-ledger
+  - /data-assets
+  - jobs-render
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:05:34+00:00'
+    age_hours: 0.01
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 299810
+  files: 20
+- id: docs-reports
+  kind: dir
+  host: checkout
+  path: docs/reports
+  endpoint: null
+  schema_hint: 'dir: *.md report artifacts (committed + generated)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - report pipelines
+  - digests
+  - agents
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:34+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 219670451
+  files: 1040
+- id: idea-register
+  kind: file
+  host: checkout
+  path: docs/ssot/idea-register.yml
+  endpoint: null
+  schema_hint: 'yml: idea pipeline register (hypotheses -> verdicts)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - idea-evaluation-pipeline
+  - news-event-rescore
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:35+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: false
+  bytes: 56351
+  files: null
+- id: ssot-jobs-manifest
+  kind: file
+  host: checkout
+  path: docs/ssot/infrastructure/ssot.jobs.yml
+  endpoint: null
+  schema_hint: 'yml: THE scheduled-work manifest — cadence SSOT this catalog derives from'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - render-jobs.py
+  - job-dispatcher.py
+  - data-asset-catalog.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:05:28+00:00'
+    age_hours: 0.02
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: false
+  bytes: 545040
+  files: null
+- id: ssot-data-catalog
+  kind: file
+  host: checkout
+  path: docs/ssot/infrastructure/ssot.data-catalog.yml
+  endpoint: null
+  schema_hint: 'yml: OPS-1989 declared analytical asset registry (merged into this catalog as source=declared-catalog)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - data-census.py
+  - catalog-drift.py
+  - data-asset-catalog.py
+  owner_card: OPS-1989
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:35+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: false
+  bytes: 23720
+  files: null
+- id: ssot-search-indexes
+  kind: file
+  host: checkout
+  path: docs/ssot/infrastructure/ssot.search-indexes.yml
+  endpoint: null
+  schema_hint: 'yml: searchable-index registry + freshness contracts (search-index-audit owns drift)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - search-index-audit
+  - catalog-drift.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:35+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: false
+  bytes: 13146
+  files: null
+- id: ada-memory-tree
+  kind: dir
+  host: checkout
+  path: docs/ada-memory
+  endpoint: null
+  schema_hint: 'dir: ada memory mirror docs (general/projects/people/home/inbox banks)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - ada-voice recall
+  - fanout mddb
+  - agents
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:33+00:00'
+    age_hours: 0.48
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  is_dir: true
+  bytes: 511823
+  files: 1175
+- id: etoro-catalog
+  kind: dir
+  host: checkout
+  path: data/etoro
+  endpoint: null
+  schema_hint: 'dir: instruments.csv (~15.3k slugs) + catalog-summary.json — GIT-TRACKED, refreshed by etoro-bars-refresh
+    on tony_dell then synced'
+  update:
+    jobs:
+    - etoro-bars-refresh
+    related_jobs: []
+    cadence: every 7.0d
+    interval_hours: 168.0
+    schedules:
+      etoro-bars-refresh: Mon *-*-* 07:05:00 Asia/Bangkok
+  consumers:
+  - etoro-bars-refresh
+  - advisory scans
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write:
+    at: '2026-12-19T08:37:33+00:00'
+    age_hours: 0.48
+  status: ok
+  stale: false
+  stale_after_hours: 252.0
+  is_dir: true
+  bytes: 1089461
+  files: 2
+- id: mddb-cms-plane
+  kind: db
+  host: idc03
+  path: http://100.102.134.91:11027/v1
+  endpoint: http://100.102.134.91:11027/v1
+  schema_hint: 'MDDB plane: ada-cms-pages(~1951), chaba-lessons(354), job-runs(~522k), infrastructure-ssot(~20k),
+    documents, chaba-glossary, kb-* — the CMS content plane'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - ada-voice
+  - info-find
+  - lesson mirror
+  - report-ledger.py
+  - board-api
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: Collections are partitioned across planes — chaba-lessons lives HERE (:11027), not on the :11023 leader
+    (OPS-2015 split-brain trap).
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  volume:
+    collections: 22
+    total_docs: 564481
+  probe: http 200
+- id: mddb-leader-plane
+  kind: db
+  host: idc03
+  path: http://100.102.134.91:11023/v1
+  endpoint: http://100.102.134.91:11023/v1
+  schema_hint: 'MDDB leader plane: ada-ha-bank-* (~20 banks), devin-lesson-bank, ada-ha-nlm-answers-*, events'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - ada-voice memory
+  - mddb-vector-reindex
+  - embed lanes
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  volume:
+    collections: 35
+    total_docs: 256357
+  probe: http 200
+- id: mddb-chaba-lessons
+  kind: db
+  host: idc03
+  path: collection:chaba-lessons@mddb-cms
+  endpoint: http://100.102.134.91:11027/v1
+  schema_hint: 'collection: one doc per lesson topic slug (upsert); html content + level + thai mirror'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - agents via MDDB search
+  - spaced review
+  - Education surface
+  - embed-lane-lessons
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: Written via board-api /lesson -> MDDB mirror (mddb-cms content plane).
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  volume:
+    docs: 362
+  probe: http 200
+- id: mddb-ada-cms-pages
+  kind: db
+  host: idc03
+  path: collection:ada-cms-pages@mddb-cms
+  endpoint: http://100.102.134.91:11027/v1
+  schema_hint: 'collection: CMS report/wiki pages (~1951 docs)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - report-ledger.py
+  - CMS surface
+  - digests
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  volume:
+    docs: 1953
+  probe: http 200
+- id: mddb-job-runs
+  kind: db
+  host: idc03
+  path: collection:job-runs@mddb-cms
+  endpoint: http://100.102.134.91:11027/v1
+  schema_hint: 'collection: ~522k job-run envelopes (jobrun metadata rollout)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - job-run-distill.py
+  - fleet-jobs-report.py
+  - jobruns.py
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  volume:
+    docs: 540558
+  probe: http 200
+- id: board-api-cards
+  kind: api
+  host: idc03
+  path: /cards
+  endpoint: https://idc03.taila0626a.ts.net:10000/cards
+  schema_hint: 'api: filtered card reads (?id&column&tag&fields&compact)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - agents
+  - dispatch
+  - digests
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 200
+- id: board-api-lesson
+  kind: api
+  host: idc03
+  path: /lesson
+  endpoint: https://idc03.taila0626a.ts.net:10000/lesson
+  schema_hint: 'api: WP lesson CPT + wiki pages door — Education:My-Gold-Portfolio, My-Portfolio, My-Funds-Portfolio
+    live here'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - lesson-add.py
+  - kasset-my-page
+  - gold-my-page
+  - portfolio-my-page
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 404 (no GET route)
+- id: board-api-report
+  kind: api
+  host: idc03
+  path: /report
+  endpoint: https://idc03.taila0626a.ts.net:10000/report
+  schema_hint: 'api: WP report CPT + ada-cms-pages reports (search|note|create)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - report pipelines
+  - data-census --publish
+  - report-delivery-digest
+  owner_card: null
+  sensitivity: private
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 404 (no GET route)
+- id: board-api-report-ledger
+  kind: api
+  host: idc03
+  path: /report-ledger
+  endpoint: https://idc03.taila0626a.ts.net:10000/report-ledger
+  schema_hint: 'api: filtered view of generated/report-ledger.yml'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - /apps/report-ledger page
+  - agents
+  owner_card: KNB-0070
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 200
+- id: board-api-news-candidates
+  kind: api
+  host: idc03
+  path: /news-candidates
+  endpoint: https://idc03.taila0626a.ts.net:10000/news-candidates
+  schema_hint: 'api: paginated read over news_candidates.jsonl (?state=&limit=&offset=)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - news-event studies
+  - agents
+  - dispatch worktrees (pull-then-study)
+  owner_card: OPS-2607
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 200
+- id: board-api-jobs
+  kind: api
+  host: idc03
+  path: /jobs
+  endpoint: https://idc03.taila0626a.ts.net:10000/jobs
+  schema_hint: 'api: read-only execution evidence (lane metrics, runner usage, envelopes)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - control pane
+  - agents
+  owner_card: KNB-0229
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 400
+- id: board-api-publish
+  kind: api
+  host: idc03
+  path: /publish
+  endpoint: https://idc03.taila0626a.ts.net:10000/publish
+  schema_hint: 'api: canonical PublicationEvent fan-out (nest_job, lesson, report, news CPT, telegram, comms, ledger)'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - all producers
+  owner_card: null
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: ok
+  stale: null
+  stale_after_hours: null
+  probe: http 404 (no GET route)
+- id: feed-ylg-email
+  kind: feed
+  host: tony_dell
+  path: hotmail:ylggoldwallet@* via Graph
+  endpoint: null
+  schema_hint: 'feed: YLG statement PDFs + order confirmations -> gold_position.json / ylg_*.jsonl'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - ylg-email-sync job
+  owner_card: OPS-2201
+  sensitivity: confidential
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  probe: no probe applicable (external feed / no endpoint)
+- id: feed-set-newswire
+  kind: feed
+  host: tony_dell
+  path: set.or.th /api/set/news/search (Incapsula-walled, xvfb Chrome)
+  endpoint: null
+  schema_hint: 'feed: SET filings/news -> news_candidates via api sink'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - primary-source-set job
+  owner_card: OPS-2616
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  probe: no probe applicable (external feed / no endpoint)
+- id: feed-boi-osos
+  kind: feed
+  host: idc03
+  path: osos.boi.go.th E-NEWS year groups (plain HTTPS)
+  endpoint: null
+  schema_hint: 'feed: BOI/OSOS items -> news_candidates.jsonl'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - primary-source-boi job
+  owner_card: OPS-2616
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  probe: no probe applicable (external feed / no endpoint)
+- id: feed-google-news-rss
+  kind: feed
+  host: idc03
+  path: Google News RSS queries (news_event_feeds.py)
+  endpoint: null
+  schema_hint: 'feed: curated queries -> news_candidates.jsonl + digest'
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+    note: no exec-matched producer — manual/continuous/event-driven; see related_jobs
+  consumers:
+  - news-event-feeds job
+  owner_card: OPS-2607
+  sensitivity: internal
+  source: seed
+  notes: null
+  declared_in: []
+  last_write: null
+  status: untracked
+  stale: null
+  stale_after_hours: null
+  probe: no probe applicable (external feed / no endpoint)
+- id: cat-board-api
+  kind: api
+  host: fleet
+  path: https://idc03.taila0626a.ts.net:10000
+  endpoint: https://idc03.taila0626a.ts.net:10000
+  schema_hint: one card per id; comms[] append-only; requests[] answerable
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - agents
+  - dispatch lanes
+  - digests
+  - parity-delta
+  owner_card: board-api service + kanban-commit.timer ~15min on idc03
+  sensitivity: internal
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (board-api); census probe: board_stats — data-census.py owns its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#board-api
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-ssot-repo
+  kind: file
+  host: checkout
+  path: ~/CascadeProjects/chaba
+  endpoint: null
+  schema_hint: file tree; SSOT YAMLs are the declarative layer
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - all agents
+  - fanout repo source
+  - audits
+  owner_card: chaba-repo-sync hourly; idc03 served checkout auto-commits
+  sensitivity: private
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (ssot-repo); census probe: repo_tree — data-census.py owns its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#ssot-repo
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-lessons
+  kind: file
+  host: external
+  path: MDDB chaba-lessons collection on the CMS content plane (:11027 — NOT the :11023 leader, which holds a 2-doc
+    stub); WP lesson CPT via board-api /lesson; scripts/lesson-add.py
+  endpoint: null
+  schema_hint: one lesson per topic slug (upsert by topic)
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - agents via MDDB search
+  - spaced review
+  - Education surface
+  owner_card: scripts/lesson-add.py on write-capable hosts
+  sensitivity: private
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (lessons); census probe: mddb_stats — data-census.py owns its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#lessons
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-yomi-digest
+  kind: api
+  host: external
+  path: MDDB yomi-digest collection
+  endpoint: null
+  schema_hint: digest docs summarizing LINE conversations
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - digest reports
+  - recall
+  owner_card: yomi pipeline
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (yomi-digest); census probe: mddb_stats — data-census.py owns its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#yomi-digest
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-gmail-index
+  kind: file
+  host: gdrive
+  path: gdrive:bank-statements/index
+  endpoint: null
+  schema_hint: one row per bank-related gmail message
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - fanout gdrive source
+  - bank-statement finds
+  owner_card: scripts/ops/gmail-index.py — PILOT; daily timer under gmail-statement-service
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (gmail-index); census probe: rclone_stats — data-census.py owns its
+    freshness'
+  declared_in:
+  - ssot.data-catalog.yml#gmail-index
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-bank-manifest
+  kind: file
+  host: gdrive
+  path: gdrive:bank-statements/_manifest.jsonl
+  endpoint: null
+  schema_hint: one row per harvested attachment
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - bank-pdf-index
+  - statement finds
+  - fanout gdrive
+  owner_card: bank-harvest.py inside bank-statement-harvest.timer monthly
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (bank-manifest); census probe: rclone_stats — data-census.py owns its
+    freshness'
+  declared_in:
+  - ssot.data-catalog.yml#bank-manifest
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-bank-statement-pdfs
+  kind: file
+  host: gdrive
+  path: gdrive:bank-statements/<bank>/<yyyymm>-<name>.pdf
+  endpoint: null
+  schema_hint: one PDF per bank per period
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - bank-pdf-index
+  - fanout
+  - statement finds
+  owner_card: bank-harvest.py monthly
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (bank-statement-pdfs); census probe: rclone_stats — data-census.py owns
+    its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#bank-statement-pdfs
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-info-find-findings
+  kind: file
+  host: gdrive
+  path: gdrive:search-index/findings/<host>/<project>/sessions/<id>/{audit.ndjson,
+  endpoint: null
+  schema_hint: one audit.ndjson per session + plan cache JSONs
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - future recall layer
+  - session audits
+  - this catalog's census
+  owner_card: findings-sync.sh daily 05:40 on 5 hosts (OPS-1843)
+  sensitivity: private
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (info-find-findings); census probe: rclone_stats — data-census.py owns
+    its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#info-find-findings
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-job-results
+  kind: file
+  host: external
+  path: '%h/var/chaba/reports/timeline.jsonl per job host'
+  endpoint: null
+  schema_hint: one record per dispatcher job run
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - job-health sweep
+  - fleet reports
+  owner_card: job-dispatcher.py per ssot.jobs.yml
+  sensitivity: internal
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (job-results); census probe: job_results_stats — data-census.py owns
+    its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#job-results
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-immich-library
+  kind: file
+  host: gdrive
+  path: gdrive:immich-library
+  endpoint: null
+  schema_hint: one file per Immich asset original + generated thumbs/encoded
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - Immich web/app
+  - immich-slip-watch.py
+  - future photo find
+  owner_card: Immich mobile backup uploads -> immich-server (con01)
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (immich-library); census probe: rclone_stats — data-census.py owns its
+    freshness'
+  declared_in:
+  - ssot.data-catalog.yml#immich-library
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-iphone-dcim-import
+  kind: file
+  host: gdrive
+  path: gdrive:iphone-dcim-import/dcim
+  endpoint: null
+  schema_hint: one file per iPhone DCIM object (JPG/HEIC/PNG/MOV/AAE)
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - Immich external library 'iPhone DCIM import' (/import)
+  - immich-slip-watch.py via imported assets
+  owner_card: 'scripts/immich/iphone-dcim-sync.sh on tony-macbook (iphone-dcim-sync.service) — '
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (iphone-dcim-import); census probe: rclone_stats — data-census.py owns
+    its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#iphone-dcim-import
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: cat-iphone-slip-register
+  kind: file
+  host: gdrive
+  path: gdrive:takeout-nest/classified/iphone-slips
+  endpoint: null
+  schema_hint: one JSON row per classified Immich asset
+  update:
+    jobs: []
+    related_jobs: []
+    cadence: null
+    interval_hours: null
+    schedules: {}
+  consumers:
+  - slip filing audit
+  - gold-trading pipeline
+  - future finds
+  owner_card: scripts/immich/slip-watch.py on con01 (immich-slip-watch.timer, 10min)
+  sensitivity: confidential
+  source: declared-catalog
+  notes: 'Declared in ssot.data-catalog.yml (iphone-slip-register); census probe: rclone_stats — data-census.py
+    owns its freshness'
+  declared_in:
+  - ssot.data-catalog.yml#iphone-slip-register
+  last_write: null
+  status: declared
+  stale: null
+  stale_after_hours: null
+- id: disc--cascadeprojects-chaba-stacks-web-public-apps-system-report--idc02
+  kind: file
+  host: idc02
+  path: ~/CascadeProjects/chaba/stacks/web/public/apps/system-report/data/
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - web-srv-sync
+    related_jobs: []
+    cadence: every 0.2h
+    interval_hours: 0.25
+    schedules:
+      web-srv-sync: '*:0/15:00'
+  consumers:
+  - job:web-srv-sync
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:02:49+00:00'
+    age_hours: 0.06
+  status: ok
+  stale: false
+  stale_after_hours: 2.0
+  is_dir: true
+  bytes: 44844
+  files: 5
+- id: disc--web-srv-public-apps-system-report-data--idc02
+  kind: file
+  host: idc02
+  path: ~/web-srv/public/apps/system-report/data/
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - web-srv-sync
+    related_jobs: []
+    cadence: every 0.2h
+    interval_hours: 0.25
+    schedules:
+      web-srv-sync: '*:0/15:00'
+  consumers:
+  - job:web-srv-sync
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:02:49+00:00'
+    age_hours: 0.06
+  status: ok
+  stale: false
+  stale_after_hours: 2.0
+  is_dir: true
+  bytes: 44844
+  files: 5
+- id: disc--var-chaba-jobs-host-ready-check-json-idc03
+  kind: file
+  host: idc03
+  path: ~/var/chaba/jobs/host-ready-check.json
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - chaba-host-ready-check
+    related_jobs: []
+    cadence: every 7.0d
+    interval_hours: 168.0
+    schedules:
+      chaba-host-ready-check: Sun *-*-* 06:00:00
+  consumers:
+  - job:chaba-host-ready-check
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T00:43:14+00:00'
+    age_hours: 8.39
+  status: ok
+  stale: false
+  stale_after_hours: 252.0
+  is_dir: false
+  bytes: 5843
+  files: null
+- id: disc--cascadeprojects-chaba-experiments-gold-thb-usd-causality-da-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - gold-thb-usd-lab
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      gold-thb-usd-lab: '*-*-* 06:30:00'
+  consumers:
+  - job:gold-thb-usd-lab
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:31:19+00:00'
+    age_hours: 9.58
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 2910
+  files: null
+- id: disc--cascadeprojects-chaba-experiments-gold-thb-usd-causality-da-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - portfolio-morning-advice
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      portfolio-morning-advice: '*-*-* 07:00:00'
+  consumers:
+  - job:portfolio-morning-advice
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T00:01:02+00:00'
+    age_hours: 9.09
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 2427
+  files: null
+- id: disc--cascadeprojects-chaba-experiments-pm25-lab-data-brief-lesso-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/CascadeProjects/chaba/experiments/pm25-lab/data/brief_lesson.wikitext
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - pm25-air-lab
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      pm25-air-lab: '*-*-* 06:45:00'
+  consumers:
+  - job:pm25-air-lab
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-18T23:46:23+00:00'
+    age_hours: 9.33
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: false
+  bytes: 714
+  files: null
+- id: disc--gold-eval-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - backtest-qc
+    related_jobs: []
+    cadence: every 7.0d
+    interval_hours: 168.0
+    schedules:
+      backtest-qc: Sun *-*-* 09:30:00
+  consumers:
+  - job:backtest-qc
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:02:50+00:00'
+    age_hours: 0.06
+  status: ok
+  stale: false
+  stale_after_hours: 252.0
+  is_dir: true
+  bytes: 17809104
+  files: 752
+- id: disc--gold-eval-forecast-backtests-qc-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/forecast/backtests/qc
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - backtest-qc
+    related_jobs: []
+    cadence: every 7.0d
+    interval_hours: 168.0
+    schedules:
+      backtest-qc: Sun *-*-* 09:30:00
+  consumers:
+  - job:backtest-qc
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T07:34:48+00:00'
+    age_hours: 1.53
+  status: ok
+  stale: false
+  stale_after_hours: 252.0
+  is_dir: true
+  bytes: 6965
+  files: 2
+- id: disc--gold-eval-forecast-backtests-qc-date-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/gold-eval/forecast/backtests/qc/$(date
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - backtest-qc
+    related_jobs: []
+    cadence: every 7.0d
+    interval_hours: 168.0
+    schedules:
+      backtest-qc: Sun *-*-* 09:30:00
+  consumers:
+  - job:backtest-qc
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write: null
+  status: missing
+  stale: null
+  stale_after_hours: null
+  probe: '[Errno 2] No such file or directory: ''/home/tony/gold-eval/forecast/backtests/qc/$(date'''
+- id: disc--set-eval-shadow-alerts-tony_dell
+  kind: file
+  host: tony_dell
+  path: ~/set-eval/shadow-alerts
+  endpoint: null
+  schema_hint: 'discovered: path token in job exec/cwd — probe resolves file vs dir'
+  update:
+    jobs:
+    - trading-daily-brief
+    - trading-daily-reconcile
+    - trading-daily-track-close
+    - trading-daily-track-midday
+    - trading-shadow-alerts
+    related_jobs: []
+    cadence: every 24h
+    interval_hours: 24.0
+    schedules:
+      trading-daily-brief: '*-*-* 08:45:00'
+      trading-daily-reconcile: '*-*-* 17:30:00'
+      trading-daily-track-close: '*-*-* 16:00:00'
+      trading-daily-track-midday: '*-*-* 12:45:00'
+      trading-shadow-alerts: '*-*-* 07:45:00'
+  consumers:
+  - job:trading-daily-brief
+  - job:trading-daily-reconcile
+  - job:trading-daily-track-close
+  - job:trading-daily-track-midday
+  owner_card: null
+  sensitivity: internal
+  source: jobs-exec
+  notes: Auto-discovered from ssot.jobs.yml exec paths; verify before relying.
+  declared_in: []
+  last_write:
+    at: '2026-12-19T09:02:11+00:00'
+    age_hours: 0.07
+  status: ok
+  stale: false
+  stale_after_hours: 48.0
+  is_dir: true
+  bytes: 87959
+  files: 5

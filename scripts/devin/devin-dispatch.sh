@@ -32,6 +32,14 @@
 # doc-archive task died after two rejections). Worktree isolation +
 # the no-push/no-deploy prompt rails are the real guardrails.
 #
+# Guardrail hook (DEV-1709 follow-up): cmd_start merges a PreToolUse hook
+# into <worktree>/.devin/hooks.v1.json (never clobbering an existing hooks
+# file) that runs scripts/devin/dispatch-guard-hook.py on exec calls and
+# blocks push/deploy/tailscale/board-api-write/card-write/system-systemctl/
+# unchecked-ansible commands. Off switch: DISPATCH_GUARD=off. Escape hatch:
+# DISPATCH_GUARD_ALLOW=1 plus an approved-push marker file in the task dir.
+# Full deny list, marker name and log location: the hook's docstring.
+#
 # Gotcha: worktrees are cut from origin/<default_branch> as last fetched —
 # files committed on another host won't exist in the worktree until
 # tony-dell pulls/fetches (cmd_start does a best-effort fetch first).
@@ -178,12 +186,14 @@ _load_repos() {
     REPOS=(
       [chaba]="$HOME/CascadeProjects/chaba"
       [ada-voice]="$HOME/CascadeProjects/ada-voice"
+      [ada-pi]="$HOME/CascadeProjects/ada-voice"
       [sunsynk-card]="$HOME/CascadeProjects/sunsynk-power-flow-card"
       [mddb-fork]="$HOME/CascadeProjects/mddb-fork"
+      [gods-eye-view]="$HOME/gods-eye-view"
     )
     REPO_DEFAULT_BRANCH=(
-      [chaba]="master" [ada-voice]="main"
-      [sunsynk-card]="main" [mddb-fork]="main"
+      [chaba]="master" [ada-voice]="main" [ada-pi]="main"
+      [sunsynk-card]="main" [mddb-fork]="main" [gods-eye-view]="main"
     )
   fi
 }
@@ -192,13 +202,16 @@ _load_repos
 _slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | tr -cs 'a-z0-9' '-' | sed 's/^-//;s/-$//' | cut -c1-30; }
 
 # job/<id> doc in the devin-handoff bank — the shared job ledger Ada's
-# devin_pending and the Report tab's dispatch layer read. Best-effort.
+# devin_pending and the Report tab's dispatch layer read. Posted through
+# the board-api /memory write door (SEC-2236): ada-ha-bank-devin-handoff
+# is registry-governed write_policy=confirmed, so the service writer
+# asserts confirmed. Best-effort.
 mddb_job() { # id status summary question
   local id="$1" st="$2" summ="${3:-}" q="${4:-}"
   ID="$id" ST="$st" SUMM="$summ" Q="$q" HOSTN="$(hostname)" python3 - <<'PY' \
     | curl -sf -m 30 --retry 2 --retry-delay 2 -X POST \
       -H "Content-Type: application/json" -d @- \
-      "${MDDB_URL:-http://100.102.134.91:11023/v1}/add" >/dev/null 2>&1
+      "${BOARD_API:-https://idc03.taila0626a.ts.net:10000}/memory" >/dev/null 2>&1
 import json, os
 from datetime import datetime, timezone
 meta = {"kind": ["job"], "status": [os.environ["ST"]],
@@ -214,9 +227,11 @@ if os.environ.get("Q"):
     body += f"\n\nNeeds input: {os.environ['Q']}"
 if os.environ.get("SUMM"):
     body += f"\n\n{os.environ['SUMM']}"
-print(json.dumps({"collection": "ada-ha-bank-devin-handoff",
+print(json.dumps({"op": "put", "bank": "devin-handoff",
                   "key": "job/" + os.environ["ID"], "lang": "en",
-                  "contentMd": body, "meta": meta}))
+                  "contentMd": body, "meta": meta,
+                  "confirmed": True, "tool": "devin-dispatch",
+                  "from": "chaba"}))
 PY
   return 0
 }
@@ -261,6 +276,111 @@ json.dump(usage, open(f"{d}/usage.json", "w"), indent=1)
 PY
 }
 
+# SEC-2125 (card nesttools-devin-mcp-tighten-allowlists): unattended
+# dispatch sessions get the tightened MCP surface via a project-scope
+# shadow. Devin merges .devin/mcp_config*.json mcpServers BY NAME over
+# ~/.config/devin/mcp_config.json (project > user), so pointing a key at
+# mcp-allowlist.py + a tightened allowfile replaces that server for this
+# worktree only — interactive sessions keep the full surface.
+#
+# Shadow map: server key -> allowlist file in ~/.config/devin/mcp-scripts/.
+# A key is shadowed only when (a) it exists in the user mcp_config and
+# (b) the allowlist file is deployed on this host — hosts without the
+# files (mn01 has no devin mcp_config at all) are untouched.
+#
+# .devin/mcp_config.local.json is covered by .git/info/exclude and the
+# dispatch session itself is permission-blocked from writing it (verified
+# 2026-12-09), so the shadow cannot be self-removed mid-run. Never fatal:
+# a shadow failure must not block a dispatch.
+_mcp_shadow_write() { # worktree
+  local wt="$1"
+  [ -d "$wt" ] || return 0
+  python3 - "$wt" <<'PY' || echo "warn: mcp shadow write failed for $wt" >&2
+import json, os, sys
+wt = sys.argv[1]
+home = os.path.expanduser("~")
+msdir = os.path.join(home, ".config/devin/mcp-scripts")
+usercfg_path = os.path.join(home, ".config/devin/mcp_config.json")
+SHADOW = {
+    # RCE-grade full mcp-debug -> audited OPS-0902 8-tool read-only set
+    "mcp-debug": "allowlist.mcp-debug-readonly.json",
+    # playlive minus playlive_eval (arbitrary JS in logged-in profiles)
+    "playlive": "allowlist.playlive-unattended.json",
+    # doc-archive door: unattended dispatches get reads only —
+    # drive_update + gmail_send stay interactive/owner-tier
+    # (card nesttools-gmail-gdrive-door-for-non-ada-bb4c2c)
+    "doc-archive": "allowlist.doc-archive-readonly.json",
+}
+try:
+    user_keys = set(json.load(open(usercfg_path)).get("mcpServers", {}))
+except Exception:
+    user_keys = set()
+servers = {}
+for key, allowfile in SHADOW.items():
+    af = os.path.join(msdir, allowfile)
+    if key in user_keys and os.path.isfile(af) and \
+            os.path.isfile(os.path.join(msdir, "mcp-allowlist.py")):
+        servers[key] = {
+            "command": "/usr/bin/python3",
+            "args": [os.path.join(msdir, "mcp-allowlist.py"),
+                     "--allowfile", af],
+        }
+if not servers:
+    sys.exit(0)
+devin_dir = os.path.join(wt, ".devin")
+os.makedirs(devin_dir, exist_ok=True)
+out = os.path.join(devin_dir, "mcp_config.local.json")
+with open(out, "w") as f:
+    json.dump({"mcpServers": servers}, f, indent=2)
+    f.write("\n")
+print(f"mcp shadow: {sorted(servers)} -> {out}")
+PY
+}
+
+# --- Dispatch guardrail (DEV-1709 follow-up) ------------------------------
+# Devin hooks are config-only (probe 2026-12-19): .devin/hooks.v1.json in the
+# worktree, PreToolUse exit 2 blocks the tool call. The guard script lives in
+# the chaba checkout; the installed ~/.local/bin/devin-dispatch copy has no
+# sibling script, so the canonical-checkout fallbacks below cover it.
+_guard_hook_path() {
+  local self_dir c
+  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for c in "$self_dir/dispatch-guard-hook.py" \
+           "$HOME/.local/bin/dispatch-guard-hook" \
+           "$HOME/CascadeProjects/chaba/scripts/devin/dispatch-guard-hook.py" \
+           "$HOME/CascadeProjects/chaba-tony-dell/scripts/devin/dispatch-guard-hook.py"; do
+    [ -f "$c" ] && { printf '%s\n' "$c"; return 0; }
+  done
+  return 1
+}
+
+# Keep the harness-written hooks file out of the dispatch branch. The exclude
+# file is shared by every worktree of the repo, so the append is idempotent.
+_git_exclude_add() { # worktree pattern
+  local wt="$1" pat="$2" excl
+  excl="$(git -C "$wt" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null \
+          || git -C "$wt" rev-parse --git-path info/exclude 2>/dev/null || true)"
+  [ -n "$excl" ] || return 0
+  case "$excl" in /*) ;; *) excl="$wt/$excl" ;; esac
+  grep -qxF "$pat" "$excl" 2>/dev/null || echo "$pat" >> "$excl"
+}
+
+_dispatch_guard_write() { # worktree
+  local wt="$1" guard
+  [ -d "$wt" ] || return 0
+  if [ "${DISPATCH_GUARD:-on}" = off ]; then
+    echo "dispatch-guard: disabled via DISPATCH_GUARD=off" >&2
+    return 0
+  fi
+  guard="$(_guard_hook_path)" || {
+    echo "warn: dispatch-guard hook script not found — dispatch continues unguarded" >&2
+    return 0
+  }
+  python3 "$guard" --install "$wt" \
+    || echo "warn: dispatch-guard wiring failed for $wt" >&2
+  _git_exclude_add "$wt" '.devin/hooks.v1.json'
+}
+
 _devin_run() { # unit worktree prompt_file extra-args...
   local unit="$1" wt="$2" prompt="$3"; shift 3
   # Model preflight BEFORE systemd-run (devin-executor-model-routing):
@@ -283,12 +403,24 @@ _devin_run() { # unit worktree prompt_file extra-args...
   # swallowed here ("Invalid environment variable name ... PIPESTATUS[0]")
   # so the real pipeline status was lost. Use pipefail + $? instead
   # (probe-verified on idc02 2026-11-21: a failing pipeline yields rc=7).
+  # Shared data tier (card ops-shared-data-tier): when this host's
+  # ~/CascadeProjects/chaba-data exists (populated nightly by
+  # chaba-data-sync), export DATA_DIR so the session consumes the
+  # read-only mirror of gitignored lab datasets instead of re-staging
+  # them. Hosts without the tier export nothing — the DATA_TIER prompt
+  # block (dispatch_task.py) tells sessions to pull live instead.
+  local -a data_dir_env=()
+  local data_dir="${CHABA_DATA_DIR:-$HOME/CascadeProjects/chaba-data}"
+  [ -d "$data_dir" ] && data_dir_env=(--setenv=DATA_DIR="$data_dir")
   # shellcheck disable=SC2086
   systemd-run --user --unit="$unit" --working-directory="$wt" --collect \
     ${DISPATCH_UNIT_PROPS:-} \
     --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
     --setenv=DEVIN_BIN="$DEVIN_BIN" --setenv=PERMISSION_MODE="$PERMISSION_MODE" \
+    ${DISPATCH_GUARD:+--setenv=DISPATCH_GUARD="$DISPATCH_GUARD"} \
+    ${DISPATCH_GUARD_ALLOW:+--setenv=DISPATCH_GUARD_ALLOW="$DISPATCH_GUARD_ALLOW"} \
     ${MODEL:+--setenv=DEVIN_MODEL="$MODEL"} \
+    ${data_dir_env[@]+"${data_dir_env[@]}"} \
     --setenv=PROMPT="$prompt" --setenv=TASK_DIR="$(dirname "$prompt")" \
     ${DISPATCH_RETRY_MAX:+--setenv=DISPATCH_RETRY_MAX="$DISPATCH_RETRY_MAX"} \
     ${DISPATCH_RETRY_SLEEP:+--setenv=DISPATCH_RETRY_SLEEP="$DISPATCH_RETRY_SLEEP"} \
@@ -347,6 +479,8 @@ cmd_start() {
   mkdir -p "$dir"
   git -C "$root" worktree add "$wt" -b "dispatch/$id" "$base" >/dev/null 2>&1 || {
     echo "worktree failed for $root (base $base)" >&2; exit 1; }
+  _mcp_shadow_write "$wt"
+  _dispatch_guard_write "$wt"
   cat > "$dir/prompt.txt" <<EOF
 You are running unattended via devin-dispatch (a headless, user-triggered
 session). Work only inside this worktree. Do not commit to the default

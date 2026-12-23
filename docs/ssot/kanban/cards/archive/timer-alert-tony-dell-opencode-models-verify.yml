@@ -1,0 +1,82 @@
+id: timer-alert-tony-dell-opencode-models-verify
+title: Timer opencode-models-verify on tony-dell failing
+column: done
+updated: 2026-12-14 04:23
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-05 11:33) of `opencode-models-verify.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u opencode-models-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-1791
+comms:
+- at: 2026-12-05 11:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 11:57
+  from: devin
+  text: '[still suspicious] Last run (12-05 11:33) of `opencode-models-verify.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u opencode-models-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 12:37
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 12:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-05 12:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-05 12:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-05 12:33) of `opencode-models-verify.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u opencode-models-verify.service` on the host. See
+    CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 12:57
+  from: devin
+  text: '[still suspicious] Last run (12-05 12:33) of `opencode-models-verify.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u opencode-models-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 13:37
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 13:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-05 13:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-05 13:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-05 13:33) of `opencode-models-verify.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u opencode-models-verify.service` on the host. See
+    CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 13:48
+  from: devin
+  text: 'ROOT-CAUSE FOUND + FIX SHIPPED (2026-12-05 ~13:5x ICT sweep): every fleet run since 11:27 failed with NameError
+    — verify-opencode-models.py v2 (24ea9563ff7) calls lit_key_global() but the helper is litellm_key_global().
+    Fixed on master: commit df6f98e552d, merge 4a9e3917ad1. Hosts pick it up via chaba-repo-sync (15min idc03/dell,
+    hourly idc02/omen); manual re-run via ansible unit-lifecycle queued for verification. NOTE: timer-sentinel auto-closed
+    the dell/idc03/idc02 cards at 13:37 claiming ''las'
+- at: 2026-12-05 13:57
+  from: devin
+  text: '[still suspicious] Last run (12-05 13:33) of `opencode-models-verify.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u opencode-models-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 14:03
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-dell apply=True check=False rc=2 dur=118s git=9b7c9a7347a
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 14:05
+  from: devin
+  text: 'VERIFIED 2026-12-05 14:03 ICT: post-fix re-run Result=success — fleet-wide NameError resolved (df6f98e552d).
+    Card was auto-closed during the false-heal window; closing comment for the record.'
+- at: 2026-12-05 14:17
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-05 14:03 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 14:17
+  from: tony
+  text: closed by tony
+- at: 2026-12-14 04:23
+  from: tony
+  text: archived (8d in done, board over card cap)
+action:
+  status: done

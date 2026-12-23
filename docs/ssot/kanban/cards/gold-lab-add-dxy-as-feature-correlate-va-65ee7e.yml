@@ -1,0 +1,275 @@
+id: gold-lab-add-dxy-as-feature-correlate-va-65ee7e
+title: 'gold-lab: add DXY as feature/correlate variant (OPS-2426 H-C survivor)'
+column: done
+updated: 2026-12-18 09:07
+priority: low
+tags:
+- gold
+- dxy
+- features
+spec: 'Follow-on to OPS-2426 H-C (docs/reports/global-indexes-2026-12-14.md): DXY is a real additional correlate
+  for XAU — adding it to the USD/THB leg lifts daily XAU-return R² 0.170 -> 0.205 (+3.5pp; dxy-only R²=0.130, beta
+  -0.90). VIX adds ~nothing, US10Y marginal, SPX weak. Bars already ingested (data/dxy.csv via fetch_global_indexes.py).
+
+
+  TASK: small variant in the gold-lab framework — add dxy (and optionally us10y) as candidate features to the existing
+  feature set / causality model, evaluate whether it improves the lab''s existing metrics (whatever the lab''s eval
+  harness reports — jump-hazard AUC, bias accuracy, etc.). Follow the lab''s existing variant/tag pattern (paper_track
+  --tag or feature-flag).
+
+
+  CONSTRAINTS: research variant only — do NOT change the production gold watch/advisor outputs. Honest negative
+  OK: daily-return R² is modest; this is context enrichment, not a tradable signal. If the lab''s downstream metrics
+  don''t improve, document and close.
+
+
+  DONE WHEN: variant implemented + eval numbers in a short report or card comm; committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  attempts: 1
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-210622-follow-on-to-ops-2426-h-c-docs.service:
+    Failed with result ''exit-code''. | devin-task-20261214-210622-follow-on-to-ops-2426-h-c-docs.service: Consumed
+    11.376s CPU time.'
+  runner: tony-macbook
+  task_id: 20261215-084144-follow-on-to-ops-2426-h-c-docs
+  result: 'exit=0 /share/devin-dispatch/tasks/20261215-084144-follow-on-to-ops-2426-h-c-docs/transcript.json | devin-task-20261215-084144-follow-on-to-ops-2426-h-c-docs.service:
+    Consumed 39.628s CPU time over 4min 13.613s wall clock time, 617.4M memory peak.'
+  verified: true
+ref: OPS-2439
+comms:
+- at: 2026-12-14 19:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:14
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-14 19:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-14 19:14
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.27 > 0.7)'
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-14 19:15
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:16
+  from: chaba
+  text: started devin-task-20261214-191635-follow-on-to-ops-2426-h-c-docs on tony-macbook (dispatch executor=devin)
+- at: 2026-12-14 19:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack the gitignored experiment `data/` — point `--data`
+    at th; tony-macbook sudo is password-only except a small NOPASSWD list — any /etc chang; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c]
+    merge-sweep: verified gate fail; [global-index-macro-bars-ingest-regime-le-dbcdb1] primer injected 8 lesson(s):
+    [; [gold-lab-vah-break-signal-validate-produ-475372] Closing as documented negative; [news-sentiment-auto-eval]
+    primer injected 8 lesson(s): [lab-'
+- at: 2026-12-14 19:19
+  from: devin
+  text: 'variant implemented: jump_hazard.py gains --macro (dxy/us10y causal features + AB_*_dxy/_dxy_us10y sets)
+    and --tag (output isolation from prod series). Running eval on tony-dell exec checkout data via scratch overlay.'
+- at: 2026-12-14 19:57
+  from: devin
+  text: 'picked up: --macro/--tag variant already landed on branch (fortune-scourge checkpoint). running eval on
+    tony-dell exec data now.'
+- at: 2026-12-14 20:03
+  from: chaba
+  text: 'stagnation gate: replan (noul p=None choice=replan backends={''noul'': None, ''choice'': ''jevos''}) —
+    job still running, watching'
+- at: 2026-12-14 20:31
+  from: tony-macbook
+  text: 'finished (failed): exit=1 ps-2426-h-c-docs.service: Failed with result ''exit-code''. | devin-task-20261214-191635-follow-on-to-ops-2426-h-c-
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 20:31
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-191635-follow-on-to-ops-2426-h-c-docs (529) — tony-macbook
+    holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 20:31
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-14 21:01'
+- at: 2026-12-14 20:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T14:01:48Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:32
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:01:48Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:32
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 5.86 > 0.7)'
+- at: 2026-12-14 20:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:01:48Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:32
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:01:48Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:32
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:01:48Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-14T14:03:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T14:03:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-14T14:03:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:01:48Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T14:03:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:35
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:35
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.76 > 0.75)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:05
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 21:05
+  from: idc02
+  text: claimed
+- at: 2026-12-14 21:06
+  from: chaba
+  text: started devin-task-20261214-210622-follow-on-to-ops-2426-h-c-docs on idc02 (dispatch executor=devin)
+- at: 2026-12-14 21:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] primer injected 8 lesson(s):
+    D; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] finished (failed): exit=1 ps-2; Dispatch worktrees lack
+    the gitignored experiment `data/` — point `--data` at th; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c] merge-sweep:
+    verified gate fail; [backup-second-copy-sdb] primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [backup-second-copy-sdb]
+    primer injected 8 lesson(s): [gdrive'
+- at: 2026-12-14 21:08
+  from: idc02
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-210622-follow-on-to-ops-2426-h-c-docs.service:  —
+    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 21:08
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-210622-follow-on-to-ops-2426-h-c-docs (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:08
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 21:38'
+- at: 2026-12-14 21:15
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:40
+  from: devin
+  text: retry requested
+- at: 2026-12-15 08:40
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 08:41
+  from: chaba
+  text: started devin-task-20261215-084144-follow-on-to-ops-2426-h-c-docs on tony-macbook (dispatch executor=devin)
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] primer injected 8 lesson(s):
+    D; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] finished (failed): exit=1 oces; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e]
+    finished (failed): exit=1 ps-2; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at
+    th; tony-macbook sudo is password-only except a small NOPASSWD list — any /etc chang; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c]
+    merge-sweep:'
+- at: 2026-12-15 08:43
+  from: devin
+  text: 'done: --macro/--tag variant (cherry-picked fortune-scourge checkpoint) + full eval already ran on tony-dell
+    12-14. Verdict: documented negative — DXY/us10y features do not improve jump-hazard lift or Brier on either
+    leg (usd LR Brier worse everywhere; thb primary h1 LR degrades 3.634->3.407 lift, Brier +0.0008). Report: docs/reports/2026-12-15-gold-jump-hazard-dxy-macro.md;
+    artifacts jump_hazard_*_dxy.* on tony-dell exec data. Commits 83d00243fa8 + cff70247123 on dispatch branch.'
+- at: 2026-12-15 08:44
+  from: devin
+  text: 'verified landed: prior attempts crashed post-commit. Branch carries jump_hazard.py --macro/--tag variant
+    (83d00243fa8) + eval report docs/reports/2026-12-15-gold-jump-hazard-dxy-macro.md (cff70247123). Verdict: documented
+    negative — DXY/US10Y features do not improve jump-hazard lift/Brier on either leg; do not promote _dxy sets.
+    Outcome doc committed (97552794d13).'
+- at: 2026-12-15 08:45
+  from: devin
+  text: 'attempt-1 re-verify: work was already landed by prior attempts (crash was post-commit). Confirmed on branch:
+    jump_hazard.py --macro/--tag (83d00243fa8) compiles clean; eval report docs/reports/2026-12-15-gold-jump-hazard-dxy-macro.md
+    (cff70247123) documents the negative; outcome doc 97552794d13. Verdict stands: DXY/US10Y features do NOT improve
+    jump-hazard lift/Brier — do not promote _dxy sets. Research variant only; production outputs untouched.'
+- at: 2026-12-15 08:46
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261215-084144-follow-on-to-ops-2426-h-c-docs/transcript.json
+    | devin-task-20261215-'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 08:46
+  from: chaba
+  text: pushed dispatch/20261215-084144-follow-on-to-ops-2426-h-c-docs to origin
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 08:49
+  from: chaba
+  text: 'merge-sweep: merged 5940c6ad (dispatch/20261215-084144-follow-on-to-ops-2426-h-c-docs from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-084144-follow-on-to-ops-2426-h-c-docs.md)
+    — auto-closed'
+- at: 2026-12-15 08:49
+  from: local
+  text: 'pub milestone: card verified: gold-lab-add-dxy-as-feature-correlate-va-65ee7e on idc03 — merged 5940c6ad
+    (dispatch/20261215-084144-follow-on-to-ops-2426-h-c-docs from tony-macbook) -> origin/master — verified — merged
+    5940c6ad (dispatch/20261215-084144-follow-on-to-ops-2426-h-c-docs from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-1e9c84be1515d000]'
+- at: 2026-12-15 08:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-084144-follow-on-to-ops-2426-h-c-docs,
+    branch dispatch/20261215-084144-follow-on-to-ops-2426-h-c-docs on tony-macbook'
+- at: 2026-12-18 09:07
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261214-191635-follow-on-to-ops-2426-h-c-docs
+    head 97d101e5 → origin refs/heads/wip/dispatch/20261214-191635-follow-on-to-ops-2426-h-c-docs'
+claim:
+  since: 2026-12-15 08:40
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 08:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-084144-follow-on-to-ops-2426-h-c-docs.md

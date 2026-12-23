@@ -1,0 +1,196 @@
+id: digest-engine-multi-source-spec-gap
+title: 'digest-engine-multi-source: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-22 13:12
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-115700-concept-one-digest-engine-n-so covered only part of
+  digest-engine-multi-source''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of digest-engine-multi-source — spec_coverage gap declared by dispatch 20261222-115700-concept-one-digest-engine-n-so
+  (outcome doc dispatch-outcome-20261222-115700-concept-one-digest-engine-n-so.md).
+
+  Parent card: docs/ssot/kanban/cards/digest-engine-multi-source.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: fleet-health daily digest arrives email+TG
+
+
+  --- parent spec (context) ---
+
+  CONCEPT: one digest engine, N sources. Source = {name, fetch(), items[], template}. Cadences day/week/month/year
+  per source. Delivery email (gmail.send) + Telegram (board_notify/ada-tg-relay :8911 idc03). Marker/state per source
+  in ~/.local/state/digest-engine/.
+
+
+  TENANTS (priority order):
+
+  1. fleet-health — job-runs.jsonl (/home/tony/var/chaba/reports/job-runs.jsonl on each host), timer failures, unit
+  crashes. Daily ''what broke/what recovered'' digest.
+
+  2. tier-C mail noise — OPS-2680 Phase B consumer.
+
+  3. netdata alerts — OPS-1733 consumer (optional: Netdata Cloud incident API as cleaner source, evaluate during
+  OPS-1733).
+
+  4. CMS infra-digests — fold existing digest jobs into same envelope instead of parallel sends.
+
+
+  DESIGN NOTES: deterministic templates only (no LLM for v1); storm-dedup (count by class, list top-N examples);
+  per-source off switch; flock; ssot.jobs.yml timers on idc03.
+
+
+  DONE WHEN: fleet-health daily digest arrives email+TG; mail digests migrated onto engine; no duplicate sends from
+  legacy digest jobs.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797918129
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691222-124651-remainder-of-digest-engine-mul
+  result: 'exit=0 ersion=1.11.0, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691222-124651-remainder-of-digest-engine-mul.service:
+    Consumed 3min 37.451s CPU time over 12min 49.790s wall clock time, 1.4G memory peak.'
+  verified: true
+comms:
+- at: 2026-12-22 12:42
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 12:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares 1733, 2680, cadence,
+    email, engine, jsonl)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares deterministic, optional)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares 2680, engine, tier)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares switch)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares onto)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares migrated)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: auto-carded from digest-engine-multi-source's spec_coverage gap — dispatch 20261222-115700-concept-one-digest-engine-n-so
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-115700-concept-one-digest-engine-n-so.md)
+    carry the context
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.51 > 0.7)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:43
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:46
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 12:46
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 12:46
+  from: chaba
+  text: started devin-task-25691222-124651-remainder-of-digest-engine-mul on tony-dell (dispatch executor=claude)
+- at: 2026-12-22 12:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [digest-engine-multi-source] DONE (attempt 2, commit f8047ef on dispatch branch);
+    [netdata-mail-digest-lane] primer injected 8 lesson(s): [news-jobs-duplicate-tim; auto_done_when service_active:<unit>@<host>
+    needs the SSH alias (tony-dell), not; job timeout bumps in ssot.jobs.yml only take effect on the live host after
+    jobs-; tony-omen dispatch failures on trading-eval cards are environmental: the lab CSV; [board-api-wedge-watchdog-v2]
+    primer injected 8 lesson(s): ss'
+- at: 2026-12-22 12:48
+  from: devin
+  text: 'remainder underway on tony-dell: engine+sources merged (87c28ceb) and present on idc03 exec checkout, but
+    the 4 digest units were never installed — installing digest-engine-fleet-health/tierc-mail + repointed gmail-netdata-digest/mail-finance-digest
+    via render-jobs --ids, then a manual first run to verify email+TG arrival.'
+- at: 2026-12-22 12:59
+  from: devin
+  text: 'DONE — fleet-health daily digest verified arriving email+TG on idc03. Installed all 4 digest units via
+    render-jobs --ids (timers active: fleet-health 07:10, tierc 07:33, netdata 06:45, finance Mon 07:32; legacy
+    ExecStarts repointed). Manual first run rc=0: day/email+day/tg sent — email confirmed in Gmail SENT (1a29c4bbc213dd35),
+    TG relay 2xx post-sendMessage. Found+fixed live defect: jobruns.fetch_runs strips _ts so job-run sections rendered
+    empty — re-attach in _fetch_runs_retry + bucket-edge h'
+- at: 2026-12-22 13:04
+  from: tony-dell
+  text: 'finished (ok): exit=0 ersion=1.11.0, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-25691222-1246'
+- at: 2026-12-22 13:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 13:04
+  from: chaba
+  text: pushed dispatch/25691222-124651-remainder-of-digest-engine-mul to origin
+- at: 2026-12-22 13:04
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 13:04
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 13:04
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 13:04
+  from: chaba
+  text: auto-merged 2121c2df (dispatch/25691222-124651-remainder-of-digest-engine-mul) → origin/master
+- at: 2026-12-22 13:04
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-124651-remainder-of-digest-engine-mul,
+    branch dispatch/25691222-124651-remainder-of-digest-engine-mul'
+- at: 2026-12-22 13:12
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3003
+claim:
+  since: 2026-12-22 12:46
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 13:12
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,106 @@
+title: 'vi-us-build — EDGAR adapter + universe + sector overrides + validation (OPS-2407 GO)'
+subtitle: advisory VI-US extension build, card vi-us-build-edgar-adapter-universe-secto-3c0d75
+date: 2026-12-14
+icon: chart
+
+decision:
+  summary: >
+    Tony approved the VI-US build 2026-12-14 ('build it') following the
+    OPS-2407 design+pilot (docs/reports/vi-us-extension-2026-12-14.md,
+    GO recommendation explicit). Built the full advisory pipeline:
+    scripts/vi-us-edgar.py (companyfacts adapter), scripts/vi-us-universe.py
+    (index constituents + dollar-volume filter), scripts/vi-us-score.py
+    (orchestrator + sector overrides), scripts/vi-us-validate.py
+    (run-2 overlap validation). NO changes to live vi-score.py
+    gate/selection semantics; NO US names in the paper book; promotion
+    remains a separate future decision.
+  behavior: >
+    vi-us-edgar.py: ticker->CIK via SEC company_tickers.json + a
+    periodic-filings guard on submissions JSON (catches holdco/rename
+    mappings like XOM->2115436; verified fix CIK 34088 in CIK_OVERRIDE).
+    companyfacts cached ~21d under data/vi-us/facts/. Extraction keeps
+    the pilot's CONCEPTS fallback map, ~1y duration window, fp=='FY'
+    instant filter, latest-filed dedupe, and adds asof= PIT filtering
+    (filed<=date — cheap approximation; true as-filed PIT needs the
+    SEC Financial Statement Data Sets). Shares chain: wavg ->
+    dei-cover(fresh) -> eps-implied -> Yahoo quoteSummary secondary
+    fill, with two new heterogeneity guards found in the build:
+    (a) wavg-share unit rescale anchored on the dei cover count
+    (MCD tags wavg in MILLIONS under unit "shares" — >50x mismatch =>
+    x10^k rescale, shares_wavg_scaled tag); (b) stale-wavg demotion
+    (>550d vs latest FY end -> falls through to dei/eps/yahoo;
+    BRK-B's wavg series ends 2014). Yahoo secondary fill is ONE
+    quoteSummary call per name returning sector (summaryProfile),
+    sharesOutstanding/impliedSharesOutstanding, heldPercentInsiders/
+    Institutions — closes the owner-alignment gap the pilot flagged.
+    vi-us-universe.py: S&P500 (503) + Nasdaq-100 list page (101)
+    Wikipedia constituents -> 518-name union; median daily dollar
+    volume over trailing 63 bars via candle-backtest.fetch_bars,
+    >=$25M floor -> ALL 518 pass (index members are all mega-liquid;
+    the filter is a formality at this tier, kept for future broader
+    universes). PIT membership: CURRENT constituents with disclosed
+    survivorship caveat — Wayback-CDX quarter-end snapshots and paid
+    constituent history were evaluated and rejected for v1 (fragile /
+    out of scope); documented in the module docstring and the
+    committed snapshot docs/reports/vi-us-universe-2026-12-14.json.
+    vi-us-score.py: scores a ticker set through the UNMODIFIED
+    vi-score.py score()/intrinsic_value(). Sector overrides v1:
+    Financials (Yahoo 'Financial Services') -> balance_sheet and
+    moat_proxies neutralized to 0.5, FCF-derived inputs nulled,
+    IV = earnings leg only; Real Estate -> excluded
+    (reit_ffo_not_modeled — FFO variant pending); Utilities -> scored
+    as-is flagged degraded FCF leg. Scorer canonical: master v1/v2
+    (run-2's dispatch-variant scorer + flat 8% req yield stays
+    exploratory — pilot note confirmed by validation).
+
+validation:
+  overlap: 85 run-2 US names rescored on EDGAR + master scorer v1/v2
+  results:
+    scored: "85/85, errors: 0, REIT-excluded: 0 (run-2 overlap has no REITs)"
+    gated_v1: "3 (BKNG, CMCSA, T) vs run-2's 5 — consistent with the
+      pilot's 0/12 and the expectation that US large-cap MOS passes
+      are rare by construction"
+    spearman_vs_run2: 0.55 (directional only — different scorer
+      formulas; 0.4-0.7 band = same names ranked similarly)
+    spearman_v1_v2_same_data: 0.90 (master v1/v2 agree strongly;
+      v2 runs ~8pts lower via cyclical penalty — same direction as TH)
+    score_dist_v1: mean 62.2 median 63.8 | run-2 mean 69.7 median 72.0
+      (run-2 variant scores systematically higher — different
+      subscore formulas + 8% req yield)
+    pilot_crosscheck: 12 pilot names reproduce within ~1-9pts; V drops
+      69.7->54.0 (real insider% now filled = honest owner-alignment),
+      JPM/BAC +~9pts (financials neutralization working as designed)
+  artifacts:
+    - docs/reports/vi-us-scores-2026-12-14.{md,json} (85-name scorecard)
+    - docs/reports/vi-us-validation-2026-12-14.{md,json}
+    - docs/reports/vi-us-universe-2026-12-14.json (518-name snapshot)
+    - tests/test_vi_us_edgar.py — 12 offline unit tests (FY-instant
+      filter, duration window, filed-dedupe, asof PIT, tag-recency
+      pick, shares chain incl. unit rescale + yahoo fill, sector
+      overrides)
+
+design_deltas_vs_ops2407: >
+  - CIK guard implemented as specified (submissions filings.recent
+    periodic-form check + CIK_OVERRIDE for verified cases; XOM->34088)
+  - PIT: asof= filed-date filter added to all series extraction —
+    approximation only, true as-filed PIT still needs SEC Financial
+    Statement Data Sets (documented)
+  - Shares: pilot's manual SHARES_OVERRIDE replaced by the fallback
+    chain + yahoo_secondary; unit-scale and staleness guards added
+    (new findings not in the pilot)
+  - Sector labels: Yahoo summaryProfile sector (GICS-ish labels like
+    'Financial Services', 'Real Estate') — NOT GICS proper; sufficient
+    for the three override buckets
+  - Financials override shape chosen: neutral components (0.5) +
+    earnings-leg IV rather than a dedicated bank subscore — simpler,
+    keeps scorer untouched; a bank subscore remains a future option
+  - REITs excluded rather than FFO-scored (spec allowed either;
+    FFO tags exist in CONCEPTS as 'dep_re' groundwork)
+  - Universe: current-membership snapshot accepted for v1 with
+    survivorship caveat (spec's fallback option, documented)
+
+go_no_go: >
+  GO for a future US paper-track card. Advisory pipeline complete and
+  validated; next step would be a promotion-decision card (paper-book
+  semantics, cadence, currency sleeve sizing) — explicitly out of
+  scope here.

@@ -1,0 +1,9 @@
+[Unit]
+Description=Autostart+cron audit - fleet schedulers outside systemd (job:autostart-cron-audit, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/autostart-cron-audit.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job autostart-cron-audit --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell

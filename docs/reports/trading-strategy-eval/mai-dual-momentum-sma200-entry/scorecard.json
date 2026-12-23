@@ -1,0 +1,157 @@
+{
+ "schema_version": "trading-strategy-scorecard/v1",
+ "generated_at": "2026-12-18T21:50:45+00:00",
+ "card": "edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99",
+ "strategy_id": "mai-dual-momentum-sma200-entry",
+ "definition_hash": "ef35ca6d63670b80",
+ "registered": "2026-12-19",
+ "data": {
+  "path": "experiments/gold-thb-usd-causality/data (mai.csv + usd_thb.csv; gitignored lab data)",
+  "end": "2026-12-17",
+  "notes": [
+   "Scored by score_wave1.evaluate_mai(entry_sma_gate=True) \u2014 the same engine as the canonical mai-dual-momentum scorecard; no rule re-implementation.",
+   "Variant discovered 2026-12-15 during edge-exhaust-mai-dual-mom (OPS-2536): an external re-implementation added px>=sma200 at entry; the live rule and research/set_backtest.py D_dual_mom have NO entry SMA gate (50/54 canonical entries below sma200).",
+   "On the 2026-12-14 data cut the gated variant measured +97.32%/Sharpe 0.76/maxDD -15.2% on 5 round-trips (docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.json reproduction.wrong_variant_entry_px_ge_sma); this scorecard re-scores on the latest data.",
+   "Post-hoc selection caveat: the gate was chosen because it won on this same window \u2014 in-sample numbers are hypothesis-generating only; the oos-sma200entry forward ledger (set-paper-trade job, from 2026-12-19) is the honest arbiter."
+  ]
+ },
+ "strategies": [
+  {
+   "id": "mai-dual-momentum-sma200-entry",
+   "name": "MAI Dual-Momentum + SMA200 Entry Gate",
+   "wave": null,
+   "horizon": "H2-weeks-to-H3-months",
+   "status": "candidate",
+   "registered": "2026-12-19",
+   "holdout_start": null,
+   "holdout_end": null,
+   "definition_hash": "ef35ca6d63670b80",
+   "exact_rules": {
+    "source": "live/set_paper_trade.py --entry-sma-gate (opt-in flag added 2026-12-19; default off \u2014 canonical rule untouched); scorer experiments/trading-strategy-eval/score_wave1.py run_mai(entry_sma_gate=True)",
+    "momentum_window_trading_days": 126,
+    "entry": "long when mom6m(MAI) > 0 and mom6m(USD/THB) < 0 AND MAI close >= SMA200(MAI)",
+    "exit": "exit when MAI close < SMA200(MAI) \u2014 unchanged from canonical",
+    "sma_window_trading_days": 200,
+    "fill_convention": "signal at close transitions position at that close; new position earns from the next close-to-close return",
+    "cost_model": "0.15% per side",
+    "position_sizing": "100% long or 100% flat; no leverage",
+    "start_window": "2015-06-01 because usable USD/THB history begins 2014-11 and momentum warmup consumes about six months"
+   },
+   "oos_ledger": {
+    "tag": "oos-sma200entry",
+    "runner": "live/set_paper_trade.py --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate --mtf-log",
+    "dir": "~/set-eval/paper on tony-dell",
+    "files": [
+     "ledger_oos-sma200entry.csv",
+     "trades_oos-sma200entry.json",
+     "summary_oos-sma200entry.json"
+    ],
+    "wired_in_job": "set-paper-trade (docs/ssot/infrastructure/ssot.jobs.yml), added 2026-12-19",
+    "note": "Separate tag from canonical 'oos' \u2014 the gated variant is a different strategy and must never share the canonical book. OOS start = registry date 2026-12-19; anything earlier is post-hoc in-sample."
+   },
+   "evidence": {
+    "window": [
+     "2015-06-02",
+     "2026-12-17"
+    ],
+    "years": 11.54,
+    "total_ret_pct": 97.32,
+    "cagr_pct": 6.07,
+    "sharpe": 0.76,
+    "maxdd_pct": -15.2,
+    "exposure_pct": 22.51,
+    "benchmark": {
+     "total_ret_pct": -68.13,
+     "cagr_pct": -9.43,
+     "sharpe": -0.53,
+     "maxdd_pct": -70.34
+    },
+    "excess_total_vs_benchmark_pct": 165.45,
+    "final_holdings": "",
+    "n_trades": 5,
+    "n_roundtrips": 5,
+    "win_rate_pct": 40.0,
+    "mean_roundtrip_pct": 19.16,
+    "cost_model": "0.15% per side",
+    "fill_convention": "close signal; new position earns next close-to-close return",
+    "final_pos": "FLAT",
+    "sensitivities": [
+     {
+      "window": [
+       "2016-12-19",
+       "2026-12-17"
+      ],
+      "years": 9.99,
+      "total_ret_pct": 71.49,
+      "cagr_pct": 5.55,
+      "sharpe": 0.73,
+      "maxdd_pct": -14.76,
+      "exposure_pct": 20.26,
+      "benchmark": {
+       "total_ret_pct": -66.24,
+       "cagr_pct": -10.3,
+       "sharpe": -0.62,
+       "maxdd_pct": -70.34
+      },
+      "excess_total_vs_benchmark_pct": 137.73,
+      "final_holdings": "",
+      "label": "trailing-10y",
+      "n_roundtrips": 3,
+      "win_rate_pct": 33.33
+     },
+     {
+      "window": [
+       "2015-06-02",
+       "2026-12-17"
+      ],
+      "years": 11.54,
+      "total_ret_pct": 75.09,
+      "cagr_pct": 4.97,
+      "sharpe": 0.63,
+      "maxdd_pct": -20.9,
+      "exposure_pct": 24.29,
+      "benchmark": {
+       "total_ret_pct": -68.13,
+       "cagr_pct": -9.43,
+       "sharpe": -0.53,
+       "maxdd_pct": -70.34
+      },
+      "excess_total_vs_benchmark_pct": 143.22,
+      "final_holdings": "",
+      "n_trades": 54,
+      "n_roundtrips": 54,
+      "win_rate_pct": 42.59,
+      "mean_roundtrip_pct": 1.56,
+      "cost_model": "0.15% per side",
+      "fill_convention": "close signal; new position earns next close-to-close return",
+      "final_pos": "FLAT",
+      "label": "canonical-rule-same-window (mai-dual-momentum, no entry gate)"
+     }
+    ],
+    "entry_sma_gate": true,
+    "oos_ledger_tag": "oos-sma200entry"
+   },
+   "verdict": {
+    "state": "incubate",
+    "reasons": [
+     "total return +97.3% vs benchmark -68.1% over the tested window",
+     "Sharpe 0.76 under the baseline daily close-to-close engine",
+     "only 5 round-trips \u2014 far less statistically meaningful than the canonical rule's 54; would fail deflated-Sharpe at any plausible trial count",
+     "entry gate selected on the same window it is scored on (post-hoc variant) \u2014 forward OOS ledger tag oos-sma200entry is the deciding evidence"
+    ],
+    "caveats": [
+     "MAI index is not directly tradable \u2014 same caveat as mai-dual-momentum; signal-quality evidence only until an executable proxy is chosen (see parent executable_proxy: NO ADEQUATE PROXY verdict 2026-12-15).",
+     "Parent proxy verdict stands: NO ADEQUATE PROXY for MAI (docs/reports/trading-strategy-eval/mai-proxy-2026-12-15/proxy-scorecard.json) \u2014 the gate does not change executability.",
+     "In-sample outperformance vs canonical is concentrated in fewer, later entries; see the canonical-rule-same-window sensitivity for the head-to-head on identical data."
+    ]
+   },
+   "verification": {
+    "state": "insample-only",
+    "reasons": [
+     "the px>=sma200 entry gate was selected on the same 2015-06->data-end window it is scored on (post-hoc variant of an already in-sample-evaluated rule); registry freeze 2026-12-19 post-dates the window but does not create OOS separation",
+     "no frozen holdout declared; forward ledger oos-sma200entry accumulates from 2026-12-19 via the set-paper-trade job"
+    ]
+   }
+  }
+ ]
+}

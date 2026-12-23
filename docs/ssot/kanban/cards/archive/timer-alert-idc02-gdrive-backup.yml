@@ -1,0 +1,42 @@
+id: timer-alert-idc02-gdrive-backup
+title: Timer gdrive-backup on idc02 failing
+column: done
+updated: 2026-12-21 04:21
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-13 04:31) of `gdrive-backup.service` on `idc02` result=exit-code — investigate journal: `journalctl
+  --user -u gdrive-backup.service` on the host. See CMS `timer-timeline-idc02`.'
+ref: OPS-2242
+comms:
+- at: 2026-12-13 04:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 04:56
+  from: devin
+  text: '[still suspicious] Last run (12-13 04:31) of `gdrive-backup.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u gdrive-backup.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-13 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 08:16
+  from: devin
+  text: '[still suspicious] Last run (12-13 08:10) of `gdrive-backup.service` on `idc02` result=timeout — investigate
+    journal: `journalctl --user -u gdrive-backup.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-13 09:06
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-13 08:44 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-13 09:06
+  from: tony
+  text: closed by tony
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+spec: 'Goal: Investigate the failing `gdrive-backup.service` systemd timer/service on host `idc02` by inspecting
+  its journal logs via `journalctl --user -u gdrive-backup.service`. Target host: idc02. Target repo: chaba. Constraints:
+  Only use facts and commands provided in the card note; do not invent paths or decisions. Done-condition: The journal
+  logs for `gdrive-backup.service` on `idc02` have been inspected and the root cause of the exit-code failure identified.'
+action:
+  status: done

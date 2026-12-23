@@ -5,4 +5,5 @@ Description=Ada OpenCode bridge answer-quality eval (6-hourly) (job:ada-ocb-eval
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/env bash -lc 'PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ocb-eval.py'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-ocb-eval --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/ada-voice

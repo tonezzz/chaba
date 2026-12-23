@@ -5,4 +5,5 @@ Description=Retry-storm / hot-container watch (podman CPU + log sigs + MDDB queu
 Type=oneshot
 TimeoutStartSec=240
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/retry-storm-watch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job retry-storm-watch --host idc03 --unit %n
 Environment="MDDB_WATCH_URLS=http://127.0.0.1:11023,http://127.0.0.1:11027"

@@ -1,0 +1,326 @@
+id: lab-corporate-political-events
+title: 'Event study: corporate actions (exec changes, product launches, M&A, dividends/rights) + Thai political
+  events (elections, no-confidence, budget)'
+column: done
+updated: 2026-12-19 22:23
+brief: 'Coverage audit: earnings done (PEAD NULL), FDI/BOI news done (NULL). UNTESTED: exec changes, product launches,
+  M&A, dividend/rights issues, elections, no-confidence motions, budget readings. Harvest event dates, run CAR event-study
+  vs matched placebo.'
+priority: high
+tags:
+- lab,trading,event-study,corporate,politi
+spec: 'Tony asked (chat 2026-12-19): ''company preparing to open new products, events, changing executive. Political
+  events, elections, have we explored them all yet?'' Honest answer: NO — only earnings (OPS-0137, NULL tradeable)
+  and FDI/BOI news (OPS-2643, NULL) were tested. Everything below is untested.
+
+
+  DATA SOURCES (reuse, don''t rebuild):
+
+  - SET newswire/FILINGS already collected (news_event_feeds.py, catalog/news_events_*.jsonl) — mine filing categories
+  for: executive changes (chairman/CEO/CFO appointments), product launches, M&A announcements, dividend declarations,
+  rights issues.
+
+  - If filing text lacks categories: GDELT pool (catalog/, 16,688 candidates) + Thai news archive.
+
+  - Political events: hand-build the known calendar — general elections (2019-03-24, 2023-05-14), no-confidence
+  motions, budget-reading dates, cabinet formations. Small n — that IS the honest finding for political.
+
+  - Prices: existing set_stocks PIT panels + event_study.py machinery.
+
+
+  METHOD (same discipline as anomaly sweep):
+
+  1. Build event catalogs per class with announcement dates (PIT-safe — announcement date, not effective date).
+
+  2. CAR [-1,+1], [-1,+5], [-1,+21] vs matched placebo (same-sector same-era non-event names) + market-adjusted.
+
+  3. Pre-register hypotheses: exec-change drift direction, product-launch pop-and-fade (PEAD-analog), dividend/rights
+  issue drift, election-cycle drift (pre/post), budget-cycle drift.
+
+  4. Report ALL incl NULLs + n per class honestly — political n will be tiny, say so plainly.
+
+
+  Done-when: per-class event catalog committed (catalog/), report docs/reports/event-study-corporate-political-<date>.md
+  with CAR tables + verdicts, idea-register updated.
+
+
+  Constraints: pandas .venv; reuse event_study.py/backtest.py; no new paid data; filing-category mining may need
+  NLP-lite keyword rules — document precision honestly (sample-check ~20 events).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797688977
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 25691219-193113-tony-asked-chat-2026-12-19-com/transcript.json | devin-task-25691219-193113-tony-asked-chat-2026-12-19-com.service:
+    Consumed 15min 56.439s CPU time over 56min 59.314s wall clock time, 1.7G memory peak, 1.2G memory swap peak.'
+  sweep:
+    conflict_sig: 51fdb1489b95|docs/ssot/event-taxonomy.yml
+    stale_running: 2026-12-19 22:19
+  runner: idc02
+  task_id: 20261219-221037-tony-asked-chat-2026-12-19-com
+  verified: true
+comms:
+- at: 2026-12-19 17:17
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 17:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:18
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:18
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:18
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:20
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:21
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~189s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~145s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~223s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~50s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:30
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 19:31
+  from: chaba
+  text: started devin-task-25691219-193113-tony-asked-chat-2026-12-19-com on tony-dell (dispatch)
+- at: 2026-12-19 19:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-event-news-window-study] primer injected 8 lesson(s): [news-sentiment-thai-;
+    [ops-scheduled-events-alpha] DONE — all 5 known-timing anomalies verdicted. Sibl; [technology-shock-event-study-catalog-pro-28b3f5]
+    DONE attempt 2 (con01): 96-eve; Dispatch worktrees need BOTH the .venv (system python3 lacks pandas) AND the
+    git; [advisor-benchmark-loop-multi-venue-sugge-accdcd] Event-study batch-3 done (expe; [trading-verdicts-weaviate]
+    primer injected 8 lesson(s): `doc'
+- at: 2026-12-19 19:35
+  from: devin
+  text: 'started. recon: elections/policy already verdicted NULL today (election-window-study); dividend_declaration
+    MONITOR (xdate). Remaining scope: exec_change/product_launch/ma_announcement/buyback (untested, mining SET newswire+news
+    pool), rights_issue+shareholder_meeting+political_event+political_protest (cataloged, unstudied), no_confidence+budget_reading
+    (hand-build, tiny n). pulling SET newswire history via playwright for deep filing coverage.'
+- at: 2026-12-19 19:53
+  from: devin
+  text: 'progress: SET newswire backfill resumed (was at 2023-05/60mo, ~30min left). Classifier v2 + study engine
+    done — CAR math verified identical to event_study.car; prereg.yml committed before scoring. Political calendars
+    done (n=6 NC, n=8 budget — tiny-n honest). study.py pools cross-sectionally (event_pipeline cells are per-entity,
+    cant pool single-stock events — documented).'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.42659366922073944 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-19 20:27
+  from: devin
+  text: 'DONE — all 8 classes scored on 266,712 SET filings (2022-01..2026-12) + political calendars. Verdicts:
+    BUYBACK PROMOTE (strongest: +2.9% announce-day, +5.3%/21d, era-stable, both placebos pass, n=106). MA_ANN PROMOTE
+    but regime-conditional (-3.4%/21d concentrated 2024-26; short-side candidate). DIVIDEND-ANN MONITOR confirms
+    xdate verdict via independent anchor; post-hoc no-div subgroup -1.43%/5d (p<0.001, hypothesis-generating). RIGHTS-ISSUE
+    KILL fragile/NULL-leaning. EXEC-CHANGE powered NULL (n'
+- at: 2026-12-19 20:29
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691219-193113-tony-asked-chat-2026-12-19-com/transcript.json | devin-task-25691219-193113-tony-asked-chat-2026-'
+- at: 2026-12-19 20:29
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 20:29
+  from: chaba
+  text: 'session-end checkpoint 51fdb148: 1 leftover file(s) committed'
+- at: 2026-12-19 20:29
+  from: chaba
+  text: pushed dispatch/25691219-193113-tony-asked-chat-2026-12-19-com to origin
+- at: 2026-12-19 20:29
+  from: chaba
+  text: 'auto-merge not done: merge: commit after conflict resolution failed — 2 commit(s) not in origin/master:
+    work is STRANDED, not merged — merge-sweep picks up pushed dispatch branches; rescue by hand if it stays'
+- at: 2026-12-19 20:29
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: 'merge-sweep: dispatch/25691219-193113-tony-asked-chat-2026-12-19-com conflicts with origin/master: docs/ssot/event-taxonomy.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 20:34
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691219-193113-tony-asked-chat-2026-12-19-com:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-19 20:56
+  from: devin
+  text: 'merge conflict resolved manually (event-taxonomy.yml rights_issue: union of both anchor studies — announcement-anchor
+    KILL/n=185 + effective-date MONITOR/n=93). Merge commit da8b57a34d0 pushed to dispatch/25691219-193113-tony-asked-chat-2026-12-19-com;
+    also baselined 7 spec_verified lints on auto-filed cards (master''s new debt). Ready for merge-sweep.'
+- at: 2026-12-19 21:00
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-19 21:03
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 21:03
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1270MB < 2048MB floor'
+- at: 2026-12-19 22:09
+  from: idc02
+  text: claimed
+- at: 2026-12-19 22:10
+  from: chaba
+  text: started devin-task-20261219-221037-tony-asked-chat-2026-12-19-com on idc02 (dispatch)
+- at: 2026-12-19 22:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-corporate-political-events] primer injected 8 lesson(s): [lab-event-news-wi;
+    [lab-event-news-window-study] primer injected 8 lesson(s): [news-sentiment-thai-; [ops-scheduled-events-alpha]
+    DONE — all 5 known-timing anomalies verdicted. Sibl; [technology-shock-event-study-catalog-pro-28b3f5] DONE
+    attempt 2 (con01): 96-eve; [advisor-benchmark-loop-multi-venue-sugge-accdcd] Event-study batch-3 done (expe;
+    [trading-verdicts-weaviate] primer injected 8 lesson(s): `doc'
+- at: 2026-12-19 22:11
+  from: devin
+  text: 'attempt 2 on idc02: prior branch dispatch/25691219-193113 found on origin — work is complete (report +
+    8 catalogs + prereg committed). Merging it onto current master and resolving the event-taxonomy/idea-register
+    conflicts, then landing.'
+- at: 2026-12-19 22:15
+  from: devin
+  text: 'DONE (attempt 2, idc02): landed attempt-1 study — merged dispatch/25691219-193113 onto master, union-resolved
+    idea-register.yml conflict (kept both nb10 + corporate-political-event-classes entries). Deliverables: docs/reports/event-study-corporate-political-2026-12-19.md,
+    8 catalogs in experiments/event-corporate-political/catalog/, +3629 event-store records, taxonomy + idea-register
+    updated. Verdicts: buyback PROMOTE (+2.86% announce/+5.28% 21d, n=106), M&A PROMOTE regime-conditional (-3.44%/21'
+- at: 2026-12-19 22:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-221037-tony-asked-chat-2026-12-19-com no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 22:20
+  from: chaba
+  text: 'merge-sweep: merged 75762f49 (dispatch/20261219-221037-tony-asked-chat-2026-12-19-com from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-221037-tony-asked-chat-2026-12-19-com.md)
+    — auto-closed'
+- at: 2026-12-19 22:20
+  from: local
+  text: 'pub milestone: card verified: lab-corporate-political-events on idc03 — merged 75762f49 (dispatch/20261219-221037-tony-asked-chat-2026-12-19-com
+    from idc02) -> origin/master — verified — auto- — merged 75762f49 (dispatch/20261219-221037-tony-asked-chat-2026-12-19-com
+    from idc02) -> origin/master — verified — auto-closed [evt-b057c10a685c25ee]'
+- at: 2026-12-19 22:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-221037-tony-asked-chat-2026-12-19-com,
+    branch dispatch/20261219-221037-tony-asked-chat-2026-12-19-com on idc02'
+- at: 2026-12-19 22:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 22:23
+  from: chaba
+  text: pushed dispatch/20261219-221037-tony-asked-chat-2026-12-19-com to origin
+- at: 2026-12-19 22:23
+  from: chaba
+  text: dispatch/20261219-221037-tony-asked-chat-2026-12-19-com already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-2704
+claim:
+  since: 2026-12-19 22:09
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691219-193113-tony-asked-chat-2026-12-19-com: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/event-taxonomy.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691219-193113-tony-asked-chat-2026-12-19-com
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-19 20:34
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-19 queue (already queued)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 22:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-221037-tony-asked-chat-2026-12-19-com.md

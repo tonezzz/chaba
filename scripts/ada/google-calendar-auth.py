@@ -47,6 +47,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 import webbrowser
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -150,23 +151,31 @@ def _consent_manual(client: dict) -> dict:
     pasted = input("Paste the redirect URL or code here: ").strip()
     if not pasted:
         raise SystemExit("nothing pasted — re-run and paste the redirect URL")
-    code = pasted
-    if "://" in pasted or "=" in pasted:
-        parsed = urllib.parse.urlparse(pasted)
-        params = urllib.parse.parse_qs(parsed.query or parsed.fragment)
-        if "error" in params:
-            raise SystemExit(f"consent denied: {params['error'][0]}")
-        code = (params.get("code") or [None])[0]
-        if not code:
-            raise SystemExit("no code= in the pasted URL — copy the full address-bar URL")
-    code = urllib.parse.unquote(code)
+    code = _code_from_pasted(pasted)
+    return _exchange(client, code, MANUAL_REDIRECT_URI)
+
+
+def _exchange(client: dict, code: str, redirect_uri: str) -> dict:
     return _post_form(TOKEN_URI, {
         "grant_type": "authorization_code",
         "code": code,
         "client_id": client["client_id"],
         "client_secret": client["client_secret"],
-        "redirect_uri": MANUAL_REDIRECT_URI,
+        "redirect_uri": redirect_uri,
     })
+
+
+def _code_from_pasted(pasted: str) -> str:
+    if "://" not in pasted and "=" not in pasted:
+        return urllib.parse.unquote(pasted.strip())
+    parsed = urllib.parse.urlparse(pasted.strip())
+    params = urllib.parse.parse_qs(parsed.query or parsed.fragment)
+    if "error" in params:
+        raise SystemExit(f"consent denied: {params['error'][0]}")
+    code = (params.get("code") or [None])[0]
+    if not code:
+        raise SystemExit("no code= in the pasted URL — copy the full address-bar URL")
+    return urllib.parse.unquote(code)
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -195,6 +204,11 @@ def _write_token(client: dict, tokens: dict, out: Path) -> None:
         "refresh_token": tokens["refresh_token"],
         "token_uri": TOKEN_URI,
         "scopes": SCOPES,
+        # mint timestamp — *-token-watch anchors the 7-day Testing-mode
+        # fuse to this (file mtime is the fallback and is unreliable:
+        # secrets-converge rewrites can reset it)
+        "consented_at": datetime.now(timezone.utc).isoformat(
+            timespec="seconds"),
     }
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n")
@@ -227,7 +241,10 @@ def main() -> int:
     ap.add_argument("--output", type=Path, help="token file to write (default: derived from --member/--service)")
     ap.add_argument("--manual", action="store_true",
                     help="member-on-phone flow: print the auth URL, paste the dead-localhost redirect back")
-    ap.add_argument("--host", help="scp the token file to this SSH host afterwards")
+    ap.add_argument("--code", metavar="REDIRECT_URL_OR_CODE",
+                    help="exchange a pasted redirect URL/code non-interactively")
+    ap.add_argument("--host", action="append", default=[],
+                    help="scp the token file to this SSH host afterwards (repeatable)")
     ap.add_argument("--check", action="store_true", help="verify the stored token refreshes + list calendars")
     args = ap.parse_args()
 
@@ -237,15 +254,18 @@ def main() -> int:
         return _check(out)
 
     client = _load_client(args.client)
-    tokens = _consent_manual(client) if args.manual else _consent(client)
+    if args.code:
+        tokens = _exchange(client, _code_from_pasted(args.code), MANUAL_REDIRECT_URI)
+    else:
+        tokens = _consent_manual(client) if args.manual else _consent(client)
     _write_token(client, tokens, out)
 
-    if args.host:
+    for host in args.host:
         remote = f"~/.config/secrets/{out.name}"
-        subprocess.run(["ssh", args.host, "mkdir -p ~/.config/secrets"], check=True)
-        subprocess.run(["scp", "-q", str(out), f"{args.host}:{remote}"], check=True)
-        subprocess.run(["ssh", args.host, f"chmod 600 {remote}"], check=True)
-        print(f"copied -> {args.host}:{remote}")
+        subprocess.run(["ssh", host, "mkdir -p ~/.config/secrets"], check=True)
+        subprocess.run(["scp", "-q", str(out), f"{host}:{remote}"], check=True)
+        subprocess.run(["ssh", host, f"chmod 600 {remote}"], check=True)
+        print(f"copied -> {host}:{remote}")
     return 0
 
 

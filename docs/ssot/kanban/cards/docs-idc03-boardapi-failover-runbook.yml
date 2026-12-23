@@ -1,0 +1,35 @@
+id: docs-idc03-boardapi-failover-runbook
+title: 'Runbook: board-api failover if idc03 dies — reads via git, writes via card-file edits'
+column: backlog
+updated: 2026-12-19 20:01
+brief: 'idc03 board-api is the single write door for all card mutation. Full multi-writer failover is over-engineering
+  for a never-materialized risk — instead write the cheap runbook: (1) READS always survive: every host has a chaba
+  checkout; cards are docs/ssot/kanban/cards/*.yml — git pull gives full board state. (2) WRITES degraded mode:
+  edit card YAML directly on any checkout + push via git-safe-push.sh (card-union merge driver handles concurrent
+  writes since 2026-10-23); or wait for idc03 return. (3) What breaks: /action transitions, /respond, dispatch claims,
+  WP lesson/job/report writes, publish'
+priority: low
+tags:
+- docs
+- runbook
+- board-api
+- resilience
+spec: docs/kb/board-api-failover-runbook.md — one page, concrete commands, honest about what has NO manual equivalent
+  (dispatch claims freeze until idc03 returns — that's acceptable). Link from AGENTS.md host-hygiene section. No
+  code changes.
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+ref: KNB-2604
+comms:
+- at: 2026-12-15 19:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

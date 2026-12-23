@@ -1,0 +1,108 @@
+id: vi-paper-off-cycle-monitor-weekly-mark-a-da33ab
+title: 'vi-paper off-cycle monitor: weekly mark + anomaly alert (no trading)'
+column: done
+updated: 2026-12-21 04:21
+spec: "Close the 'quarterly cadence is slow' gap WITHOUT changing strategy. Add a weekly monitor job for the vi-paper
+  ledger: mark-to-market only (scripts/vi-paper.py status already does this — no trades, no writes to ledger).\n\nBEHAVIOR:\n-
+  Weekly (suggest Sun 06:00 Asia/Bangkok, after weekend data settles) run vi-paper.py status\n- Compare vs last
+  refresh baseline: portfolio return, per-holding returns, benchmark\n- ALERT ONLY on anomalies — post a one-line
+  board comm / ops note when any of:\n  * any holding ret <= -15% since entry (or -10% since last weekly mark)\n
+  \ * any holding marked stale (delisted/halted/data gap — the new report flag)\n  * portfolio excess vs bench diverges
+  >10pp since last refresh\n  * kill streaks change\n- Normal weeks: silent (or one-line job-runs entry via emit_run)
+  — no report spam\n\nIMPLEMENTATION: small wrapper script (scripts/vi-paper-monitor.py) reading docs/reports/vi-paper-ledger.json
+  + calling the same mark logic, plus ssot.jobs.yml entry + render-jobs install on tony_dell (same host/pattern
+  as vi-paper-refresh). Reuse vi-paper.py internals via importlib like vi-flags-backtest.py does.\n\nWHY: catastrophic
+  events (fraud, delisting, blown earnings) currently wait up to 3 months for the next refresh. This gives early
+  WARNING visibility — it does NOT trigger trades; exits remain a quarterly-refresh decision (or a manual Tony call
+  surfaced via the alert).\n\nNot urgent: useful any time before the Feb-15 refresh so the first live quarter is
+  watched."
+ref: OPS-2305
+comms:
+- at: 2026-12-13 15:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 15:02
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 15:02
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 15:02
+  from: idc02
+  text: claimed
+- at: 2026-12-13 15:02
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 15:03
+  from: chaba
+  text: started devin-task-20261213-150329-close-the-quarterly-cadence-is on idc02 (dispatch executor=claude)
+- at: 2026-12-13 15:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): Never delete stale ~/.local/bin copies in the same change that repoints exec
+    — i; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f]
+    Dispatch closeout:; `docs/ssot/infrastructure/ssot.home-assistant.tony.yml` is stale (still says hos; `render-jobs.py
+    --host <h>` regenerates ALL of a host''s units'
+- at: 2026-12-13 15:05
+  from: devin
+  text: 'dispatch picked up: designing scripts/vi-paper-monitor.py (importlib reuse of vi-paper.py mark logic, alert-only
+    via deduped board-api /inbox), ssot.jobs.yml entry vi-paper-monitor Sun 06:00 Asia/Bangkok on tony_dell, render-jobs
+    generated units + remote --install. condition_path will guard the not-yet-merged script.'
+- at: 2026-12-13 15:11
+  from: devin
+  text: 'DONE (commit aaaf5f88155 on dispatch branch). Delivered: scripts/vi-paper-monitor.py (importlib reuse of
+    vi-paper.py mark path — no trades, no ledger writes; alert-only via deduped board-api /inbox on the 4 spec anomaly
+    classes), ssot.jobs.yml job vi-paper-monitor (tony_dell, Sun 06:00 Asia/Bangkok, emit_run, condition_path guards
+    pre-merge script), rendered+committed units, runbook docs/ssot/jobs/trading/2026-12-13-vi-paper-monitor.yml.
+    INSTALLED on tony_dell via render-jobs --ids --install (un'
+- at: 2026-12-13 15:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-150329-close-the-quarterly-cadence-is no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 15:17
+  from: chaba
+  text: 'merge-sweep: merged 1fd105a4 (dispatch/20261213-150329-close-the-quarterly-cadence-is from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-150329-close-the-quarterly-cadence-is.md)
+    — auto-closed'
+- at: 2026-12-13 15:17
+  from: local
+  text: 'pub milestone: card verified: vi-paper-off-cycle-monitor-weekly-mark-a-da33ab on idc03 — merged 1fd105a4
+    (dispatch/20261213-150329-close-the-quarterly-cadence-is from idc02) -> origin/master — verified — auto- — merged
+    1fd105a4 (dispatch/20261213-150329-close-the-quarterly-cadence-is from idc02) -> origin/master — verified —
+    auto-closed [evt-b62cb5783865afa5]'
+- at: 2026-12-13 15:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-150329-close-the-quarterly-cadence-is,
+    branch dispatch/20261213-150329-close-the-quarterly-cadence-is on idc02'
+- at: 2026-12-13 15:20
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 15:20
+  from: chaba
+  text: pushed dispatch/20261213-150329-close-the-quarterly-cadence-is to origin
+- at: 2026-12-13 15:20
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because a p — close will block until merged"
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 15:17
+  verified: true
+claim:
+  since: 2026-12-13 15:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 15:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-150329-close-the-quarterly-cadence-is.md

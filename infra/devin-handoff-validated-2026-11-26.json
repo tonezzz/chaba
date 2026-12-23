@@ -1,0 +1,101 @@
+{
+  "ok": true,
+  "validated_at": "2026-11-26T12:19:31.271331+00:00",
+  "deterministic": true,
+  "mode": "validate_only — no queue write, no Devin session, no quota spent",
+  "quota": {
+    "remaining_pct": null,
+    "min_required_pct": 30.0
+  },
+  "counts": {
+    "input": 4,
+    "accepted": 2,
+    "rejected": 2
+  },
+  "accepted": [
+    {
+      "task_id": "ada-0062",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "chaba",
+      "repo_source": "operator default",
+      "devin_mode": "swe-2-medium",
+      "card_ref": "ADA-0062",
+      "card_id": "consultant-fixture-grow-20-cases",
+      "source_hash": "699114b14e12",
+      "score_why": "priority high, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card ADA-0062: Grow consultant bench fixture to ~20 real consult prompts\n\nGrow consultant bench fixture to ~20 real consult prompts\n\nfixtures/consultant-tasks.jsonl is only 6 toy cases — cannot distinguish candidates (qwen3:8b 6/6 vs deepseek-v3.2 5/6 is within noise). Mine ~20 real answer/escalate consult prompts from kanban card history (failed dispatches, manual-escalation comms, answered requests) with expected verdicts; rerun consultant-bench on qwen3:8b + deepseek-v3.2 + fable; result decides the consultant first-filter model.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-ada-0062.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible",
+      "validated_at": "2026-11-26T12:19:31.271331+00:00",
+      "source_verified": true,
+      "live_updated": "2026-11-26 03:58",
+      "next": "broker staging (lane devin_cloud) — not yet implemented"
+    },
+    {
+      "task_id": "dev-1209",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "chaba",
+      "repo_source": "operator default",
+      "devin_mode": "swe-2-medium",
+      "card_ref": "DEV-1209",
+      "card_id": "diagnose-unattended-devin-session-storm-20261108",
+      "source_hash": "1480d7bbea8f",
+      "score_why": "priority high, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card DEV-1209: Diagnose repeated unattended Devin sessions before re-enabling runners\n\nInvestigate the repeated unattended Devin sessions and keep their runner source paused until the trigger is understood.\n\nInvestigate the repeated session entries using the title/prompt prefix `You are running unattended via...` on tony-omen, tony-macbook, and tony-dell. Verify source, status transitions, and safe re-enable conditions. Evidence 2026-11-08: Omen runner-agent.timer was active and repeated runner-agent logs showed finish failed with `not running (status=queued)` followed by new claims; one active devin-task unit had the unattended prompt marker when first observed. Omen and MacBook runner-agent.timer are now stopped and disabled; no active devin-task units remain. Dell had no active devin-task units or runner-agent timer. Devin Desktop ACP processes remain active on Omen/Dell and were not stopped because they do not match the unattended title. Do not re-enable either timer until the root cause is identified and Tony approves resume. Preserve task artifacts; do not delete session/task data.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-dev-1209.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible",
+      "validated_at": "2026-11-26T12:19:31.271331+00:00",
+      "source_verified": true,
+      "live_updated": "2026-11-26 03:58",
+      "next": "broker staging (lane devin_cloud) — not yet implemented"
+    }
+  ],
+  "rejected": [
+    {
+      "task_id": "ada-0020",
+      "card_ref": "ADA-0020",
+      "reasons": [
+        "accepted limit 2 reached — rerun with --limit"
+      ]
+    },
+    {
+      "task_id": "ada-0012",
+      "card_ref": "ADA-0012",
+      "reasons": [
+        "accepted limit 2 reached — rerun with --limit"
+      ]
+    }
+  ]
+}

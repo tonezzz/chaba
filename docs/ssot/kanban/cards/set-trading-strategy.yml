@@ -1,0 +1,255 @@
+id: set-trading-strategy
+title: SET index trading strategy — research, backtest, paper-trade
+column: done
+updated: 2026-12-19 02:07
+brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
+  + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
+  gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
+  paper_trade.py harness; (3) execution rail TBD — KAsset account exists but SET50 ETF availability unclear; may
+  need securities broker. Caveat: Thai->gold links weak/noisy — SET needs its OWN proven edge.'
+priority: medium
+tags:
+- gold
+- thai
+- set
+- automation
+spec: 'Phases: A) strategy research+backtest on tony-dell data/*.csv (set.csv, set50.csv, set100.csv, sethd.csv,
+  mai.csv, tdex-set50.csv, usd_thb.csv, dxy.csv, xau_usd.csv) — candidate families: trend-gated momentum (gold r5/med20-hysteresis
+  analog), mean-reversion, dual momentum vs USD/THB; B) OOS paper-trade ledger like gold paper/oos; C) execution
+  only after edge proven — open ask: which broker/instrument (KAsset SET50 ETF vs Bualuang/Innovest/KGI). Done-when:
+  backtest + OOS paper results on card; execution decision is Tony-gated.'
+ref: OPS-2222
+comms:
+- at: 2026-12-12 19:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 19:17
+  from: devin
+  text: 'Tony decision 2026-12-12: execution rail = securities broker (not KAsset, not funds-only). Phase A/B (strategy+backtest+paper)
+    proceeds without it; Phase C needs a broker account — candidates Bualuang/Innovest/KGI, instrument likely SET50
+    ETF (TDEX.BK already in data panel) or index stocks. Open sub-question for later: which broker + does he already
+    have an account.'
+- at: 2026-12-12 19:21
+  from: devin
+  text: 'Phase A first pass DONE (commit 900c6cf). set_backtest.py: 4 families x 6 indices x full+10y, 0.15%/side,
+    correct next-day-fill sim. RESULT: no timing edge — every variant underperforms buy-and-hold. 10y window: best
+    = dual-mom on MAI +49%/sharpe0.5, everything else flat-to-negative; full history: buy-hold SET +217%/SET50 +440%
+    vs best strategy +75% (MAI dual-mom). C_gold_analog (THB-state pattern) actively harmful on SET — it was gold-specific.
+    Read: SET is rangebound/choppy, not trending like '
+- at: 2026-12-12 19:26
+  from: devin
+  text: 'Phase B DONE — OOS paper-trade live. live/set_paper_trade.py (commit 1cb1b1c) ports D_dual_mom into the
+    gold ledger pattern; job set-paper-trade.timer installed on tony-dell, daily 07:15 after thai-assets-lab, first
+    fire Sun 07:19. Manual run verified status=0. Insample ledger 2015-06->2026-12: +75.1% vs MAI buy-hold -67.9%,
+    sharpe 0.63, maxdd -20.9%, 54 roundtrips, win 42.6% — in-sample only, OOS tag starts 2026-12-12 accumulating
+    forward. Currently FLAT (mom6m -4.8%, thb_mom6m +3.4% — neither '
+- at: 2026-12-12 19:34
+  from: devin
+  text: 'Stock-level path activated (Tony: has broker, wants SET50 stocks). Built data/set50_stocks/<T>.csv for
+    all 51 wiki-listed SET50 constituents + indices via fetch_set50_stocks.py (siamchart full archive + year zip,
+    through 2026-12-11) — commit 2927e46. analyze_set50_stocks.py 10y panel findings: (1) NO lead-lag — no stock
+    leads SET50 at daily close, all contemporaneous; daily-frequency pairs/leadlag dead end. (2) corr to SET50:
+    BANPU lowest 0.26 + top mom6 +111.9% (gold/energy-linked — resonates w'
+- at: 2026-12-12 19:45
+  from: devin
+  text: 'SET50 stock screen LIVE (commit aaf62d4 + relay fix 105ebfa). New DevNestHA topic SET stocks (thread 393,
+    project set-stocks) created + registered in topics.json. set-stock-screen.timer on tony-dell daily 07:20 after
+    thai-assets-lab: refreshes data/set50_stocks/*.csv from siamchart year zip (upsert, self-healing), computes
+    BUY_ZONE/ABOVE/BELOW vs SMA200+r5, posts signature-gated edit-in-place card. First card live mid=397 — currently
+    14 BUY_ZONE names led by BANPU/KCE/CRC. Also fixed devnest-tg-'
+- at: 2026-12-12 19:47
+  from: devin
+  text: 'MTF overlay extended to SET (2026-12-12, commit 3d22cebadc4) — same machinery as gold OPS-2214.
+
+
+    BACKTEST (set_backtest.py --mtf-gate N, all 4 families x 6 indices x full+y10):
+
+    - On MAI (the live instrument) D_dual_mom + gate 0: y10 sharpe 0.47->0.54, ret +45.9->+48.2%, trades 49->26,
+    maxdd -22.8->-16.3%. Robust across gates -1.5/0/2 (y10 sharpe 0.54/0.54/0.56; full-history sharpe 0.44/0.33/0.44
+    vs base 0.38). Ledger-verify insample 2015-06->2026-10: gate0 28rt +52.4% sharpe0.52 maxdd-17.4 vs ba'
+- at: 2026-12-12 19:50
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'Stock-level OOS evidence layer complete (commit e8dd8fc). THREE daily ledgers now on tony-dell: (1) set-paper-trade
+    07:15 — MAI index dual-mom OOS; (2) set-stock-screen 07:20 — buy-zone TG card thread 393; (3) set-factor-paper
+    07:30 — momentum basket OOS. KEY FINDING: per-stock TIMING fails — trend basket -19% and dualmom basket -36%
+    vs SET50 +23% insample (set_stock_paper.py). But momentum SELECTION wins: top10-by-mom6 monthly basket +183%/sharpe
+    0.58/maxdd -39% vs +23% (lookahead-fixed; surviv'
+- at: 2026-12-13 08:04
+  from: devin
+  text: '2026-12-13 updates: (1) set-stock-screen card now carries a risk block per buy-zone name — rng52 (52w range
+    position), ddH (drawdown from high), r63 (~3m mom); commit 6d8fcb0a0a7, live on tony-dell, card mid=397 updated.
+    (2) BANPU fundamentals gap-fills fetched from Yahoo and saved under data/set50_factsheets/: dividends/BANPU.json
+    (20 semi-annual divs 2017-2026 — FY26 run-rate ~0.75 THB ≈ 6% yield at 12.50) + fundamentals/BANPU_annual.json
+    (2022-25 annual NI/equity/debt/OCF, USD). NOTE: fundame'
+- at: 2026-12-13 13:00
+  from: devin
+  text: 'Liquidity disentangle done (card set-factor-liquidity-premium, OPS-2222). The mom6 basket edge = SET neglect/illiquidity
+    premium, NOT momentum: pure turnover-ASC bottom-10 beats mom6 on both universes (SET50 +267% vs +183%; SET100
+    +650% vs +372%, 2016->2026-12-11, same engine/costs). mom6 within liquid half is flat (+13%/+1%); within thin
+    half turnover sort still wins. Implication for the strategy card: any stock-selection edge here is a liquidity/size
+    phenomenon concentrated in ~20M THB/day nam'
+- at: 2026-12-13 13:02
+  from: devin
+  text: 'PIT fill-convention check (2026-12-13): added --fill next-open to research/set_backtest.py — signal at
+    close i fills at next session''s open (entry day earns open->close, exit day earns prevclose->open; telescoping
+    verified). Re-ran full family table, y10 window:
+
+
+    MAI D_dual_mom: close-fill +45.9%/sharpe 0.47 -> next-open +51.1%/sharpe 0.51 (n=49). The convention was NOT
+    flattering this strategy — next-open slightly improves it.
+
+    MAI D_dual_mom+mtf-g0: close +48.2%/0.54 -> next-open +49.3%/sharpe '
+- at: 2026-12-13 13:48
+  from: devin
+  text: 'SET factor paper — liquidity-gated OOS ledger wired (card set-factor-paper-liqgate / OPS-2284, dispatch
+    commit 6baf2d951fe pending merge). First-month ledger state: BOTH OOS ledgers (raw mom6 + new oos-liqgate @
+    >=50M THB/day trailing-12m-median-turnover floor, point-in-time at each rebalance) are initialized but EMPTY
+    — stock data ends 2026-12-11 and OOS window starts 2026-12-12, so first rows land with Monday 07:30 job run;
+    portfolio stays flat until first month-end rebalance that is a trading'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4d4ad0b) [2026-12-13T09:49]
+    — maps to OPS-2222'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3a2f22f) [2026-12-13T09:45]
+    — maps to OPS-2222'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (394ed5c)
+    [2026-12-13T06:06] — maps to OPS-2222'
+- at: 2026-12-14 09:49
+  from: devin
+  text: 'Tony direction 2026-12-14 (chat, for review before implementation): evolve this card into a simple multi-horizon
+    strategy-evaluation program.
+
+
+    Proposed shape: (1) Strategy/God registry — evaluate separate personas rather than one blended black box: Trend/momentum,
+    mean-reversion/session, liquidity+neglect selection, VI/fundamental, macro/gold/THB, event/news. Each gets explicit
+    universe, horizon, data inputs, costs, risk limits, executable instrument, and verdict state. (2) Horizon ladders:
+    intr'
+- at: 2026-12-14 10:21
+  from: devin
+  text: 'Tony approved the expanded multi-asset strategy-evaluation direction 2026-12-14. Canonical wiki review
+    brief published: Reports:Trading-Strategy-Evaluation-Program — https://wiki.h3.gizmo-thailand.com/index.php?title=Reports:Trading-Strategy-Evaluation-Program
+    (pageid 519). Implementation card created in backlog: trading-strategy-evaluation-program / BEN-2373. Locked
+    inputs: everything in scope from day one; collect intraday/history as needed; first deep-dives = Neglect/Liquidity,
+    Liquidity-Gate'
+- at: 2026-12-15 10:22
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-15 10:33
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: classified as devin (fallback conf 0.25)
+- at: 2026-12-19 01:29
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 01:29
+  from: chaba
+  text: '[auto-dispatch] wave 56 (2026-12-19 01:29): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.98 > 0.7)'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:33
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:55
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 01:58
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 01:58
+  from: chaba
+  text: started devin-task-25691219-015832-phases-a-strategy-research-bac on tony-dell (dispatch)
+- at: 2026-12-19 01:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lab CSVs (set.csv, mai.csv, xau_usd.csv, usd_thb.csv) are gitignored and absent
+    ; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; Dispatch worktrees on con01
+    have no `experiments/gold-thb-usd-causality/data/set; [edge-exhaust-sector-mom12-pit] primer injected 8 lesson(s):
+    Dispatch worktrees ; Dispatch worktrees lack `experiments/gold-thb-usd-causality/data/` (gitignored) ; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 01:59
+  from: devin
+  text: dispatch 25691219-015832 picked up (card was stall-reaped to backlog 12-15, re-queued by overnight dispatcher).
+    Prior phases A/B landed 12-12; this pass = verify + refresh on data through 12-18, collect OOS ledger state,
+    confirm Phase C gate status.
+- at: 2026-12-19 02:00
+  from: devin
+  text: 'dispatch 25691219-015832 DONE — Phase A/B verified+refreshed, report committed (830a859, docs/reports/set-trading-strategy-oos-2026-12-19.md).
+
+
+    PHASE A (data thru 12-17): no new edge. MAI D_dual_mom still sole survivor — y10 +49.5%/sharpe0.50 vs buy-hold
+    -66.2%; cov2021+ +60.3%/0.86 vs -39.8%. All other index/family combos fail vs buy-hold. Mean-revert + gold-analog
+    + sentiment variants confirmed dead ends.
+
+
+    PHASE B (OOS, 3 rows 12-14/15/17): MAI dual-mom FLAT whole window — mom6m~-4%, thb_mom6m'
+- at: 2026-12-19 02:05
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-015832-phases-a-strategy-research-bac no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 02:05
+  from: chaba
+  text: 'merge-sweep: merged 336b107f (dispatch/25691219-015832-phases-a-strategy-research-bac from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-015832-phases-a-strategy-research-bac.md)
+    — auto-closed'
+- at: 2026-12-19 02:05
+  from: local
+  text: 'pub milestone: card verified: set-trading-strategy on idc03 — merged 336b107f (dispatch/25691219-015832-phases-a-strategy-research-bac
+    from tony-dell) -> origin/master — verified — a — merged 336b107f (dispatch/25691219-015832-phases-a-strategy-research-bac
+    from tony-dell) -> origin/master — verified — auto-closed [evt-819eebfce2602fa1]'
+- at: 2026-12-19 02:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-015832-phases-a-strategy-research-bac,
+    branch dispatch/25691219-015832-phases-a-strategy-research-bac on tony-dell'
+- at: 2026-12-19 02:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 02:07
+  from: chaba
+  text: pushed dispatch/25691219-015832-phases-a-strategy-research-bac to origin
+- at: 2026-12-19 02:07
+  from: chaba
+  text: dispatch/25691219-015832-phases-a-strategy-research-bac already in origin/master (ancestor check after merge
+    failure)
+action:
+  sweep:
+    stalled_claim: 2026-12-15 10:22
+    stale_running: 2026-12-19 02:05
+  type: dispatch
+  status: done
+  queued_at: 1797618565
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-015832-phases-a-strategy-research-bac
+  verified: true
+claim:
+  since: 2026-12-19 01:58
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 02:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-015832-phases-a-strategy-research-bac.md

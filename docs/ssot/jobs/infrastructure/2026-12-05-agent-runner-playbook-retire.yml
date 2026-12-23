@@ -1,0 +1,78 @@
+title: Retire ansible/playbooks/agent-runner.yml — silent no-op duplicate of
+  deploy-runner-agent.yml
+subtitle: conformance-sweep verdict debt; the playbook's untracked ada-ocb twin
+  already caused a fleet-wide runner-agent drift incident. Deleted and live SSOT
+  owner notes repointed at the canonical playbook.
+icon: trash
+
+date: 2026-12-05
+card: agent-runner-yml-is-a-silent-no-op-agent-b62e7b
+ref: OPS-1779
+related_cards: [conformance-sweep-20261205, timer-alert-idc02-ada-ocb-agent-runner-converge]
+status: deployed
+
+context:
+  finding: "SSOT-conformance sweep 2026-12-05 verdict
+    docs/reports/conformance/verdicts/ansible-playbooks-agent-runner-yml.json:
+    ansible/playbooks/agent-runner.yml targets `hosts: agent_runners`, a group
+    that exists nowhere in ansible/inventory/hosts.yml, group_vars, host_vars,
+    or SSOT. ansible-playbook --syntax-check only warns ('Could not match
+    supplied host pattern, ignoring: agent_runners') and both plays skip
+    silently. ~12 consumed runner_agent_* vars are likewise undefined
+    repo-wide, so the play would fail on the first undefined var even if the
+    group were added. It is absent from playbook_registry in
+    ssot.ansible-change-procedure.yml and duplicates the scope of the
+    canonical, scheduled deploy-runner-agent.yml (runner-agent-converge.timer,
+    nightly, checksum-gated)."
+  decision: "Option A — retire. The card offered A (retire) or B (finish:
+    declare group + vars, register, document divergence). B was rejected
+    because this playbook is not a missing-context draft; it is the exact file
+    whose untracked ada-ocb copy already overwrote the canonical runner-agent
+    install fleet-wide on 2026-11-26 (see
+    2026-11-26-runner-agent-stale-converge-retire.yml — 216/GROUP failure, pin
+    1514c75c reverted to stale 8c28da6b on all 7 Linux hosts). Keeping a second
+    converge path for the same installed artifact recreates the drift-fight
+    condition that caused that incident. Option A also satisfies the
+    declared-or-dead host-hygiene rule."
+  origin: "Merged here from the ada-ocb checkout without its inventory/vars
+    context; in ada-ocb it presumably paired with an agent_runners group that
+    never made it across."
+
+changes:
+  - "ansible/playbooks/agent-runner.yml — deleted (was a silent no-op; no
+    functional loss, canonical path unchanged)."
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml — two runner-agent.timer
+    owner notes (tony-dell + con01 sections) repointed from
+    'agent-runner.yml + deploy-runner-agent.yml' to
+    deploy-runner-agent.yml only, with a retirement note citing this card."
+  - "No playbook_registry change needed — agent-runner.yml was never
+    registered; deploy-runner-agent.yml remains the sole registry entry for
+    runner-agent convergence."
+
+procedure:
+  - "Verified scope: grep for agent_runners/agent-runner.yml across the repo —
+    live references were only the playbook itself and the two
+    ssot.audit.hosts.yml owner notes; all other hits are dated job records,
+    kanban card comms, and conformance report artifacts (historical — left
+    intact). preflight.yml runner_pilot profile is generic and also used by
+    aihub-bridge.yml — untouched."
+  - "Deleted the playbook; updated the two live SSOT owner notes via edit."
+  - "Verification: re-grep confirms zero live references to agent_runners or
+    agent-runner.yml outside historical records. ansible --syntax-check no
+    longer applies (file gone). No inventory/vars/group changes required."
+
+verification:
+  - "grep -rn 'agent_runners' ansible/ -> no matches outside git history."
+  - "grep -rn 'agent-runner.yml' docs/ssot/infrastructure/ -> only the
+    retirement notes citing this card."
+  - "Canonical path unaffected: runner-agent-converge.timer on tony-dell still
+    invokes deploy-runner-agent.yml nightly (ssot.ansible-change-procedure.yml
+    controller note)."
+
+notes:
+  - "If a future need arises for opt-in per-host runner-agent converge with
+    host_vars, write a NEW playbook with a declared inventory group and
+    registered vars — do not resurrect this file; its ada-ocb lineage is the
+    documented drift source."
+  - "Conformance verdict + frontier.json entries for agent-runner.yml remain
+    as the dated audit record; the followup they point at is this card."

@@ -1,0 +1,159 @@
+id: ops-merge-gate-gitignored-artifact
+title: merge-sweep false-fails report lanes whose artifact is gitignored
+column: done
+updated: 2026-12-22 21:11
+priority: high
+tags:
+- dispatch
+- merge-sweep
+- bug
+spec: '2026-12-15 OPS-2558 paid canary: profile run VERIFIED (exit=0, held-out verifier PASS, artifact sha256 recorded)
+  but evals/opencode-lane/out/ is gitignored so the session branch has nothing to merge. merge-sweep read nothing-committed
+  as failure -> card failed -> re-armed queued -> retried overnight: 7 cheap missing_artifact fails + one $6.80
+  executor_error inference run. The merge gate must recognize gitignored-artifact lanes: for executor=opencode:profile-run
+  with artifact_landed=true + verifier pass + profile-verified.json present, verified=true regardless of commit
+  delta — the artifact IS the deliverable (worktree + taskdir/artifact.out). Done: a verified profile-run card closes
+  to review/done without needing a merge; no retry loop.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797947939
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-22 20:58
+    zero_commit: 2026-12-22 20:58
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+ref: OPS-0082
+comms:
+- at: 2026-12-18 14:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 16:28
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-18 16:28
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 14:26
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 14:26
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-22 20:04
+  from: devin
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-22 20:04
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-22 20:05
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-22 20:05
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 20:05
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-22 20:05
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
+- at: 2026-12-22 20:05
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.47 > 0.7)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.40 > 0.7)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:10
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:40
+  from: con01
+  text: claimed
+- at: 2026-12-22 20:42
+  from: chaba
+  text: started devin-task-20261222-204205-2026-12-15-ops-2558-paid-canar on con01 (dispatch executor=devin)
+- at: 2026-12-22 20:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [board2-needs-you-parity] merge-sweep: zero-commit retry 2/2 — verified gate
+    fai; [chaba-bge-education-shadow-times-out-dai-e44272] merge-sweep: zero-commit retry; [devin-sandbox-partial-containment-acp-review-blocked]
+    merge-sweep: zero-commit ; [god-vi-quality-value] merge-sweep: verified gate failed — no delivered work — h;
+    [jobrun-regress-audit-edge-upstreams-con01] merge-sweep: verified gate failed — ; [jobs-units-converge-new-unit-autocapply]
+    merge-sweep: verifi'
+- at: 2026-12-22 20:53
+  from: devin
+  text: done — merge-sweep verified gate now recognizes gitignored-artifact profile-run lanes. profile_run_gate()
+    reads taskdir closeout evidence (profile-verified.json + artifact_landed + verifier pass + artifact.out) via
+    both session probes; complete evidence verifies regardless of commit delta, pending evidence HOLDS (no fail/requeue
+    — finish_profile_dispatch owns the verdict), and worktree GC skips profile-run sessions. 5 new tests, 94/94
+    pass. Commits 5c22dd720c6 + outcome doc on dispatch/20261222-
+- at: 2026-12-22 20:58
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-204205-2026-12-15-ops-2558-paid-canar no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 20:58
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 20:59
+  from: chaba
+  text: 'merge-sweep: merged f75d8d59 (dispatch/20261222-204205-2026-12-15-ops-2558-paid-canar from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-204205-2026-12-15-ops-2558-paid-canar.md)
+    — auto-closed'
+- at: 2026-12-22 20:59
+  from: local
+  text: 'pub milestone: card verified: ops-merge-gate-gitignored-artifact on idc03 — merged f75d8d59 (dispatch/20261222-204205-2026-12-15-ops-2558-paid-canar
+    from con01) -> origin/master — verified — auto- — merged f75d8d59 (dispatch/20261222-204205-2026-12-15-ops-2558-paid-canar
+    from con01) -> origin/master — verified — auto-closed [evt-32be0fa994c18408]'
+- at: 2026-12-22 20:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-204205-2026-12-15-ops-2558-paid-canar,
+    branch dispatch/20261222-204205-2026-12-15-ops-2558-paid-canar on con01'
+- at: 2026-12-22 21:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 21:11
+  from: chaba
+  text: pushed dispatch/20261222-204205-2026-12-15-ops-2558-paid-canar to origin
+- at: 2026-12-22 21:11
+  from: chaba
+  text: dispatch/20261222-204205-2026-12-15-ops-2558-paid-canar already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-22 20:40
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 20:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-204205-2026-12-15-ops-2558-paid-canar.md

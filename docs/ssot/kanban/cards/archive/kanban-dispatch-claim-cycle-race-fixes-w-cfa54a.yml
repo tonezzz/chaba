@@ -1,0 +1,158 @@
+id: kanban-dispatch-claim-cycle-race-fixes-w-cfa54a
+title: kanban-dispatch claim-cycle race fixes — write-back guards, launch crash paths, starvation clock
+column: done
+updated: 2026-12-23 04:24
+tags:
+- dispatch
+- kanban-dispatch
+- race-condition
+- bugfix
+spec: 'Audit 2026-12-15 (dispatch pipeline review). All in scripts/board/kanban-dispatch.py claim/start/merge cycle:
+
+
+  S1 start_pending phase-B write-back has no ownership guard (~L1250-1290): mark_start claims under lock, then devin-dispatch
+  start runs unlocked (~120s window); apply() unconditionally stamps status=running/task_id/runner even if card
+  was held/retried/reclaimed meanwhile. Sibling _lane_defer_revert DOES check status==starting and runner==HOST
+  — apply() lacks it. Fix: bail unless a.status==''starting'' and a.runner==HOST.
+
+
+  S2 devin-dispatch start crash paths (~L1248,1261): subprocess timeout raises uncaught -> kills whole drain pass;
+  rc==0 with empty stdout -> IndexError on [-1]; card stuck ''starting'', next pass burns attempts+1 and double-launches
+  (first systemd-run may have succeeded). Fix: try/except -> _fail_or_requeue; verify stdout non-empty; release
+  devin-lane lease on exception path.
+
+
+  S4 merge_pending_one write-back (~L1338-1422): close_out runs minutes unlocked; apply() stamps verified/merge_pending
+  without checking card still status==done with merge_pending — a mid-merge do=retry gets overwritten, false verified
+  lands on new cycle. Fix: early-return unless status==''done'' and merge_pending set.
+
+
+  S5 starvation tier resets on own writes (dispatch_repos.py:1828-1839 + kanban-dispatch.py:765-767): claim_sort_key
+  starve promotion measures card.updated, but save_card bumps updated on every defer-note/comms write — chronically-deferred
+  cards never reach starve tier. Fix: stamp action.queued_at on transition into queued; sort starvation on that.
+
+
+  S10 minor: _blocker_released defined twice verbatim (L493,507); no run-level mutex — manual run + timer overlap
+  can both mark_start a ''starting'' card (systemd skips when active, exposure is manual+timer).
+
+
+  Acceptance: each fix has a test or documented manual verification; no behavior change for the happy path.'
+ref: OPS-2613
+comms:
+- at: 2026-12-15 20:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:18
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 20:18
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 20:18
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 20:18
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:19
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.09 > 0.7)'
+- at: 2026-12-15 20:19
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:20
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.24 > 0.75)'
+- at: 2026-12-15 20:39
+  from: con01
+  text: claimed
+- at: 2026-12-15 20:40
+  from: chaba
+  text: started devin-task-20261215-204021-audit-2026-12-15-dispatch-pipe on con01 (dispatch executor=devin)
+- at: 2026-12-15 20:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): kanban-dispatch mark_start burns attempts before start_pending runs — any
+    pre-la; tony-macbook runner-agent.service PATH lacks ~/.local/bin → the dispatch_repos u; [dispatch-auto-re-arm-retry-capped-cards-734426]
+    primer injected 8 lesson(s): ti; Every dead-claim path uses one rule: under the cap -> status=queued + column=bac;
+    [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; A manual "retry requested"
+    after verified work merged re-runs'
+- at: 2026-12-15 21:11
+  from: devin
+  text: S1/S2/S4/S5/S10 implemented + tested (19 new tests in test_claim_cycle_races.py); fixing a live-API test-isolation
+    flake (runner-agent BOARD_API leak) found along the way; full suite re-running, outcome doc next
+- at: 2026-12-15 21:15
+  from: devin
+  text: 'DONE: S1/S2/S4/S5/S10 all implemented in kanban-dispatch.py + dispatch_repos.py (+queued_at stamps across
+    board-api/answer-sweep/merge-sweep). 19 new tests in tests/board/test_claim_cycle_races.py (added to REPO_TESTS
+    chaba gate); 390 passed / 16 subtests across the claim-cycle suite. Also fixed a pre-existing test-isolation
+    flake: runner-agent import leaks live BOARD_API into os.environ -> pinned DEVIN_LANE_ON=False in 4 test classes.
+    Outcome doc: dispatch-outcome-20261215-204021-audit-2026-12-'
+- at: 2026-12-15 21:17
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261215-204021-audit-2026-12-15-dispatch-pipe/transcript.json
+    | devin-task-2'
+- at: 2026-12-15 21:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 21:17
+  from: chaba
+  text: pushed dispatch/20261215-204021-audit-2026-12-15-dispatch-pipe to origin
+- at: 2026-12-15 21:17
+  from: chaba
+  text: 'auto-merge not done: merge: runner-tooling pin contract gate blocked: (failures=1) — 1 commit(s) not in
+    origin/master: work is STRANDED, not merged — merge-sweep picks up pushed dispatch branches; rescue by hand
+    if it stays'
+- at: 2026-12-15 21:17
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'merge-sweep: merged 7c916cf6 (dispatch/20261215-204021-audit-2026-12-15-dispatch-pipe from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-204021-audit-2026-12-15-dispatch-pipe.md)
+    — auto-closed'
+- at: 2026-12-15 21:20
+  from: local
+  text: 'pub milestone: card verified: kanban-dispatch-claim-cycle-race-fixes-w-cfa54a on idc03 — merged 7c916cf6
+    (dispatch/20261215-204021-audit-2026-12-15-dispatch-pipe from con01) -> origin/master — verified — auto- — merged
+    7c916cf6 (dispatch/20261215-204021-audit-2026-12-15-dispatch-pipe from con01) -> origin/master — verified —
+    auto-closed [evt-dbf95dcd4e554f96]'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-204021-audit-2026-12-15-dispatch-pipe,
+    branch dispatch/20261215-204021-audit-2026-12-15-dispatch-pipe on con01'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261215-204021-audit-2026-12-15-dispatch-pipe
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261215-204021-audit-2026-12-15-dispatch-pipe/transcript.json
+    | devin-task-20261215-204021-audit-2026-12-15-dispatch-pipe.service: Consumed 7min 40.204s CPU time, 534.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-15 20:39
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 21:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-204021-audit-2026-12-15-dispatch-pipe.md

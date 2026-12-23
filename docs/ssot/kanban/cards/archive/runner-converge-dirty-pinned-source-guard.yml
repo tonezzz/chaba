@@ -1,0 +1,113 @@
+id: runner-converge-dirty-pinned-source-guard
+title: 'runner-tools-converge: detect dirty pinned sources before deploy (fail-loop + drift churn)'
+column: done
+updated: 2026-12-05 04:21
+brief: 'idc02 exec checkout had an uncommitted edit to scripts/board/dispatch_repos.py (JEVOS_URL WIP). Its runner-tools-converge.timer
+  (~2min cadence) ran deploy-runner-tools.yml --limit idc02 from the dirty checkout: copy installed the WIP bytes,
+  post-copy pin assert failed, drifted file stayed -> audit DRIFT -> runner-tool-drift-fleet re-armed ~50x on 2026-11-27.
+  sync-runner-tools.sh already refuses mismatched sources; the ansible converge has no equivalent pre-check.'
+priority: medium
+program: chaba-ci
+tags:
+- ansible
+- runner-tools
+- hygiene
+spec: 'Add a pre-flight to scripts/devin/runner-tools-converge.sh (or deploy-runner-tools.yml): before apply, verify
+  each manifest source sha256 == pin in the checkout being deployed FROM; on mismatch, skip that host with a loud
+  warn naming the dirty file(s) instead of deploying bytes that cannot pass the assert. Alternative/complement:
+  have the converge failure mode post to the drift card with the dirty-file list. Evidence + resolution: docs/ssot/jobs/infrastructure/2026-11-27-runner-tool-drift-fleet-idc02-wip.yml'
+ref: OPS-1512
+comms:
+- at: 2026-11-27 20:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-27 20:40
+  from: tony
+  text: 'IMPLEMENTED 2026-11-27 20:45 +07: pushed branch fix/20261127-runner-converge-dirty-guard. runner-tools-converge.sh
+    now hashes every manifest source against its pin before check/apply; on mismatch it logs DIRTY_PINNED_SOURCES
+    with checkout-vs-pin hashes and skips the pass with rc=0 instead of installing bytes that fail the post-copy
+    assert. Added scratch-checkout tests for both clean and dirty paths; python3 -m pytest -q tests/devin/test_runner_tools_converge.py
+    tests/board/test_runner_tooling_co'
+- at: 2026-11-27 20:46
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-11-27 20:46
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 20:47
+  from: chaba
+  text: '[auto-dispatch] wave 34 (2026-11-27 20:47): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 20:47
+  from: mn01
+  text: claimed
+- at: 2026-11-27 20:48
+  from: chaba
+  text: started devin-task-20261127-204825-add-a-pre-flight-to-scripts-de on mn01 (dispatch)
+- at: 2026-11-27 20:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip;
+    [chaba-exec-checkout-idc02-dirty-files] DECISION 2026-11-24: all 7 code/WIP file; [con01-runner-pilot-smoke-2]
+    primer injected 8 lesson(s): [chaba-exec-checkout-i; `_self_stale_check`/`_claimable` gate every claim on installed==checkout-ref
+    byt; `docs/ssot/infrastructure/ssot.home-assistant.tony.yml` is stale (still says hos; runner-tooling.manifest.json
+    pins sha256 of runner-agent.py a'
+- at: 2026-11-27 20:53
+  from: devin
+  text: 'dispatch picked up: implementation already exists on origin branch fix/20261127-runner-converge-dirty-guard
+    (4b767cc7e1, authored 20:39). Verifying + cherry-picking onto this dispatch branch so it lands via close-out.'
+- at: 2026-11-27 20:55
+  from: devin
+  text: 'DONE: implementation was already on origin fix/20261127-runner-converge-dirty-guard (4b767cc7e1, Tony 20:39)
+    — verified and cherry-picked onto dispatch branch as 91285c1300 so it lands via close-out merge. Guard: converge()
+    now sha256-checks every manifest source vs its pin before check/apply on both local+fleet passes; mismatch logs
+    DIRTY_PINNED_SOURCES with checkout-vs-pin hashes and skips rc=0. Tests: 9/9 pass via stdlib harness (no pytest
+    on host). Complement (post dirty list to drift card) '
+- at: 2026-11-27 20:59
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-204825-add-a-pre-flight-to-scripts-de no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 20:59
+  from: chaba
+  text: 'merge-sweep: merged 0058faa9 (dispatch/20261127-204825-add-a-pre-flight-to-scripts-de from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261127-204825-add-a-pre-flight-to-scripts-de.md)
+    — auto-closed'
+- at: 2026-11-27 20:59
+  from: local
+  text: 'pub milestone: card verified: runner-converge-dirty-pinned-source-guard on idc03 — merged 0058faa9 (dispatch/20261127-204825-add-a-pre-flight-to-scripts-de
+    from mn01) -> origin/master — verified — auto-c — merged 0058faa9 (dispatch/20261127-204825-add-a-pre-flight-to-scripts-de
+    from mn01) -> origin/master — verified — auto-closed [evt-697ebe65210f12c5]'
+- at: 2026-11-27 20:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-204825-add-a-pre-flight-to-scripts-de,
+    branch dispatch/20261127-204825-add-a-pre-flight-to-scripts-de on mn01'
+- at: 2026-11-27 21:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 21:00
+  from: chaba
+  text: banked 360 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 21:00
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261127-204825-add-a-pre-flight-to-scripts-de'':
+    No such file or directory'
+- at: 2026-11-27 21:00
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 20:59
+  verified: true
+claim:
+  since: 2026-11-27 20:47
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 20:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261127-204825-add-a-pre-flight-to-scripts-de.md

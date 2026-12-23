@@ -1,0 +1,112 @@
+title: Data-quality audit — recurring catalog-driven dataset checks (weekly)
+date: 2026-12-19
+dispatch: 20261219-173740-manual-scan-2026-12-19-found-s
+card: ops-data-quality-audit
+ref: OPS-1731
+
+problem: |
+  Tony's manual scan on 2026-12-19 found real data issues by hand —
+  SET100's 60-day hole (2005-10-14..2005-12-13), index series ending
+  ~Dec-11, expected monthly foreign-trade gaps. Nothing recurred:
+  the next hole or stalled producer would again be found by luck.
+  The card asked for the scan to become a STABLE recurring check.
+
+change: |
+  - scripts/data-quality-audit.py — catalog-driven auditor. Store
+    inventory comes from docs/ssot/generated/data-assets.yml (never
+    hardcoded); per-series check params (columns, date fields,
+    gap/freshness thresholds, declared structural_gaps, known_stale)
+    from docs/ssot/infrastructure/ssot.data-quality.yml. Checks per
+    dataset: freshness vs cadence+grace, completeness gaps >
+    threshold, integrity (dup dates, null key fields, non-positive
+    prices, monotonic order, unparseable rows), schema (expected
+    columns present). CSV/JSONL/SQLite + dir member expansion via
+    glob. Emits data-quality-report.{json,yml} + timestamped run +
+    runs.jsonl under ~/.local/state/data-quality-audit/reports/.
+    Statuses ok|stale|hole|schema-drift|integrity|missing|error with
+    structural gaps reported but never filed as findings.
+  - Apply mode (--apply): fingerprint-deduped (dataset|check|window
+    sha1) findings post ONE comment on the standing audit card +
+    one /inbox entry for non-freshness error-severity findings;
+    state ~/.local/state/data-quality-audit/state.json makes repeat
+    runs silent, records resolved findings (scoped to datasets
+    actually audited so partial --store runs can't false-resolve).
+    Report mode is the default — no posts, no state writes.
+    NO auto-repair: data fixes stay with producer jobs.
+  - ansible/playbooks/data-quality-audit.yml — disk-remediate.yml
+    contract: report-only default, -e data_quality_apply=true for
+    apply, apply requires --limit (assert), check_mode:false so the
+    report still generates under --check while --apply is withheld.
+    New data_quality_audit inventory group (tony-dell, idc03, idc02,
+    tony-macbook); resolves idc03's served checkout
+    ~/CascadeProjects/chaba-tony-dell when the script exists there.
+  - docs/ssot/infrastructure/ssot.jobs.yml — job data-quality-audit
+    declared on tony_dell/idc03/macbook (Sun 06:20/06:25/06:30 +07,
+    Persistent, 15m timeout, emit_run, condition_path guard until
+    chaba-repo-sync lands the script post-merge). Fleet-shared id
+    registered in scripts/render-jobs.py FLEET_SHARED_IDS;
+    systemd/generated/<host>/data-quality-audit.{service,timer}
+    rendered; docs/ssot/generated/jobs.<host>.yml catalogs regenerated.
+
+acceptance: |
+  - Manual scan reproduction: set100.csv reports the exact
+    2005-10-14..2005-12-13 60d gap classified structural:true (index
+    base 2005-04-30 verified vs set.or.th — launch-backfill, not a
+    harvest hole); set50.csv's 482d 2004-06..2005-10 vendor boundary
+    likewise structural. Freshness ages computed per series
+    (last_ts vs bound). 10 gold-lab datasets ok, 0 findings.
+  - Live playbook --check --limit runs on all four hosts (files
+    staged to /tmp/dqa pre-merge): tony-dell 30 stores / idc03 16 /
+    idc02 2 / macbook 2 — 0 unreachable, 0 failed.
+  - Apply+dedupe proven earlier this session against a mock board:
+    one /comment + one /inbox on first apply, second run new:0
+    posted:{comment:false,inbox:false}.
+
+first_run_findings: |
+  Real findings the first full-host runs surfaced (all legit, dedupe
+  means each posts once ever):
+  - idc03 news-candidates-pool: 1 unparseable jsonl line + 3 duplicate
+    cid values (warn+error).
+  - idc03 moc-trade-monthly: catalog path
+    ~/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/
+    data/moc_trade_monthly.csv does not exist — fetch_moc_trade.py
+    exists but its output was never found; producer never ran or
+    catalog guessed the name.
+  - idc03 fdi-set-stocks:GIFT.csv stale 726d — delisted ticker;
+    per-panel freshness flags each future delisting once (signal,
+    not noise — check_gaps stays off for these panels).
+  - tony-dell disc--gold-eval-forecast-backtests-qc-date-tony_dell:
+    catalog path literally '~/gold-eval/forecast/backtests/qc/$(date'
+    — data-asset-catalog.py captured an unexpanded shell fragment;
+    catalog-generator bug worth a follow-up card.
+  - tony-dell gold-watch-state / gold-tg-report-state: 10h stale on
+    a Saturday — market-hours-only producers (self-skip when GC=F
+    bars stale >3h); spec freshness_max_age_hours:120 covers
+    weekends+TH holidays while still catching dead producers inside
+    the weekly cadence.
+
+verification: |
+  ansible-playbook -i inventory/hosts.yml playbooks/data-quality-audit.yml \
+    --check --diff --limit tony-dell        # report-only, writes
+                                           # ~/.local/state/.../reports/
+  ansible-playbook -i inventory/hosts.yml playbooks/data-quality-audit.yml \
+    --limit idc03 -e data_quality_apply=true   # posts NEW findings only
+  python3 scripts/render-jobs.py --check    # generated units in sync
+  # first scheduled fire: Sun 06:20/06:25/06:30 +07 post-merge +
+  # chaba-repo-sync; condition_path skips until the script lands.
+
+lessons:
+  - posixpath/os.path has NO lstat — use os.lstat; dir-walk code paths
+    only exercised on real dir-kind stores, not the CSV subset tests.
+  - kind:db mixes local sqlite files AND remote endpoints —
+    collection:name@plane paths need a URI-scheme check, not a
+    kind-based skip, or mddb collections report as missing datasets.
+  - market-hours producers (self-skip on closed market) need wide
+    freshness bounds in the spec or every weekend files a stale
+    finding — the audit's job is dead producers, not intraday lag.
+  - the OPS-1731 catalog itself has artifacts — one store path is a
+    literal $(date shell fragment — the audit correctly flags it;
+    catalog generator needs a path-sanity filter (follow-up).
+  - render-jobs-catalog.py regenerates ALL host catalogs — unrelated
+    manifest drift (ada-nest-heartbeat-*) rides along; keep only the
+    files your change touches when committing generated output.

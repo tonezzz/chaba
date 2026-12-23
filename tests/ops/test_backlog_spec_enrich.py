@@ -79,6 +79,20 @@ class EnrichProviderTest(unittest.TestCase):
         cj.assert_not_called()
         gj.assert_called_once()
 
+    def test_repo_directory_lists_whitelist_with_domains(self):
+        # dispatch-repos-ownership-and-routing-ssot: the spec prompt's
+        # repo pick-list comes from dispatch_repos.repo_domains() —
+        # every whitelisted repo appears with its domain + keywords.
+        import dispatch_repos as dr
+        out = bse.repo_directory()
+        domains = dr.repo_domains()
+        for name in domains:
+            self.assertIn(name, out)
+            self.assertIn(domains[name]["domain"], out)
+        # prompt template carries the {repos}/{hosts} slots
+        self.assertIn("{repos}", bse.PROMPT)
+        self.assertIn("{hosts}", bse.PROMPT)
+
     def test_provider_gemini_still_works_without_key(self):
         # generate_json itself handles the missing-key print; the wrapper
         # must not pre-empt it differently than the legacy path did.

@@ -1,0 +1,51 @@
+job: ssot-mddb-sync-scope-fix
+title: sync-ssot-to-mddb — exclude kanban card substrate + add circuit-breaker (MEM-2534 follow-up)
+date: 2026-12-18
+domain: mddb
+card: ops-ssot-sync-scope-fix
+ref: MEM-2548
+summary: >-
+  Follow-up to the 2026-12-15 MDDB write storm (MEM-2534). Root cause
+  confirmed: sync-ssot-to-mddb.py walked ALL of docs/ssot/**/*.yml —
+  10,865 files, of which 3,411 are kanban card substrate
+  (kanban/cards/ 3,376 + kanban/card-archive/ 35). Every board mutation
+  rewrites card YAML (updated:/comms:) so content_md5 dedup never
+  skipped them; ~2,000 card-file touches/day x a re-embed each = the
+  /v1/add flood. Card substrate already has its own surfaces —
+  board2/board-api (interactive), kanban-cms -> ada-cms-pages
+  'dev-kanban' (rendered search), fanout.py 'board' lane (grep) — so
+  excluding it from MDDB loses no retrieval path. Changes:
+  (a) EXCLUDE_PREFIXES = kanban/cards/, kanban/card-archive/ —
+      ~7,454 files remain in scope; ssot.kanban.yml and all other
+      SSOT docs still sync.
+  (b) /v1/add now has timeout=(10,120) — previously NO timeout, which
+      is how one service call wedged for 38h. urllib3 Retry reduced
+      total=5 -> 3.
+  (c) Circuit breaker: SSOT_SYNC_MAX_CONSECUTIVE_FAILURES (default 10)
+      consecutive sync_file failures abort the run with exit 2 —
+      progress is durable (md5 dedup), next daily run resumes.
+  (c-alt) batching/skip-by-revision: not implemented — MDDB /v1/add is
+      per-doc only and md5 dedup already collapses unchanged docs;
+      the real fix was shrinking the volatile set, not the transport.
+verify: >-
+  Fixture run: 4 docs + 2 excluded card files enumerated correctly;
+  breaker tripped at SSOT_SYNC_MAX_CONSECUTIVE_FAILURES=2 with rc=2.
+  Live run against MDDB :11027 from the dispatch worktree — see card
+  comms for add-rate (skips vs adds).
+followups: >-
+  - Re-enable ssot-mddb-sync.timer on tony-omen via
+    ansible/playbooks/unit-lifecycle.yml (unit_name=ssot-mddb-sync.timer
+    unit_scope=user unit_state=started unit_enabled=enabled
+    unit_lifecycle_apply=true --limit tony-omen) ONLY AFTER this merge
+    reaches tony-omen's exec checkout (chaba-repo-sync.timer). Until
+    then the timer stays stopped+disabled per MEM-2534.
+  - Stale card docs already in MDDB infrastructure-ssot are NOT deleted
+    by this change (no delete path); they simply stop updating. If
+    board-search noise becomes an issue, a one-off /v1/delete sweep of
+    keys matching kanban-cards-* / kanban-card-archive-* is the cleanup.
+  - docs/ssot/focus-inbox/ (5,834 files) is the next-largest volatile
+    set (~200 touches/3d vs ~2,000/day for cards). Still in sync scope;
+    revisit if storms recur.
+lessons:
+  - sync-ssot-to-mddb.py /v1/add had no timeout at all — that, not just
+    Retry(total=5), is what let one run wedge for 38h.

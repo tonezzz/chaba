@@ -1,0 +1,109 @@
+id: ops-paid-frontier-unattended-profile
+title: Build unattended paid_frontier lane — paid-report profile + budget gate (OPS-2523 option A)
+column: done
+updated: 2026-12-22 07:23
+priority: high
+tags:
+- dispatch
+- lanes
+- paid
+- infra
+spec: 'Tony decision 2026-12-15 (OPS-2523 option A): build the unattended paid_frontier path for report/research-class
+  cards.
+
+
+  CURRENT STATE (verified): paid_frontier -> litellm/or-claude-fable-5.1 is live on the gateway (OPS-2528, probes
+  green) but UNREACHABLE for unattended dispatch: the only profile admitting the paid model is branch-code-supervised-pilot
+  (unattended:false, S5, idc02-only); all unattended profiles are cheap-tier; lane_envelope_fallback explicitly
+  refuses paid_frontier; auto-staging profiles = {ops-readonly, ssot-research, storage-dryrun}.
+
+
+  BUILD:
+
+  1. New profile evals/opencode-lane/profiles/paid-frontier-report/profile.yml: unattended=true, task_classes=[report]
+  (evaluate adding read_only), stages S1-S3, model tier=strong allowed=[litellm/or-claude-fable-5.1], providers=[litellm],
+  tools read+write confined to allowed_paths (docs/reports/, experiments/), bash allowlist for tests only, verifier
+  floor per profile contract.
+
+  2. Claim gate: paid_frontier must NEVER auto-classify into spend — guard classify_lane/JEV path so paid_frontier
+  requires explicit action.lane=paid_frontier pin AND action.paid_approved=true (or daily-cap token); document in
+  ssot.devnest-lanes.yml.
+
+  3. Budget guard: check lane ledger / litellm spend before claim; daily cap env (e.g. PAID_FRONTIER_DAILY_USD,
+  start conservative ~$10); refuse+defer when exceeded.
+
+  4. Envelope staging: extend lane_envelope_plan or document author-staging for paid lane; target_host=idc02 (OPENCODE_LANES=1)
+  — evaluate tony-dell as second site.
+
+  5. Tests: tests/board/test_lane_envelope_staging.py + test_runner_agent_lane.py patterns; profile lint clean.
+
+
+  ACCEPTANCE: one real report-class card (candidate: next VI research report) runs end-to-end on paid_frontier unattended;
+  cost visible in lane ledger; cap enforced; zero paid spend without explicit pin.
+
+
+  Refs: scripts/board/dispatch_repos.py (LANE_MODELS/LANE_PROFILES/STAGED_LANE_PROFILES/lane_envelope_fallback),
+  scripts/board/runner-agent.py (LANE_PROFILES, claim gates ~line 2154-2230), evals/opencode-lane/profiles/*/profile.yml,
+  card decision-paid-frontier-fallback-policy-w-6cb5ea (OPS-2523).'
+ref: OPS-2555
+comms:
+- at: 2026-12-15 14:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 17:41
+  from: devin
+  text: 'Built manually in-session (dispatch was stuck behind the quota problem it solves). Merged to master as
+    04ff905efe0 via worktree dispatch-wt-ops2555-paid-frontier + idc03 served-checkout merge. What landed: paid-frontier-report
+    unattended profile (S3/idc02, strong tier, read-only tools — write/bash/network denied by construction); paid_frontier->paid-frontier-report
+    mapping in dispatch_repos + runner-agent lockstep; auto-classification can no longer emit paid_frontier (kw
+    loop, LANE_COMPARE, JEV '
+- at: 2026-12-15 17:41
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (7c916cf) [2026-12-15T14:21]
+    — maps to OPS-2555'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ca88d88) [2026-12-15T14:17]
+    — maps to OPS-2555'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (955b806) [2026-12-15T14:15]
+    — maps to OPS-2555'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (fc686f8) [2026-12-15T13:51]
+    — maps to OPS-2555'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (889a403) [2026-12-15T11:12]
+    — maps to OPS-2555'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (587da5b) [2026-12-15T11:11]
+    — maps to OPS-2555'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (04ff905) [2026-12-15T10:43]
+    — maps to OPS-2555'
+- at: 2026-12-18 09:02
+  from: tony
+  text: verified
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 07:23
+  from: devin
+  text: 'verified closeout sweep: 04ff905efe0 is merged with the paid-frontier-report profile and routing safeguards;
+    the card already carries an explicit verified comm. Closing.'
+- at: 2026-12-22 07:23
+  from: devin
+  text: closed by devin
+review_kind: verify
+spec_verified: '2026-12-19'
+action:
+  status: done

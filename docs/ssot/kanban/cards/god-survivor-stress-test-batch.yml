@@ -1,0 +1,168 @@
+id: god-survivor-stress-test-batch
+title: Survivor stress-test batch — walk-forward gates, borrow-constrained LS replay, sensitivity, correlation
+column: done
+updated: 2026-12-18 18:37
+tags:
+- trading
+- stress-test
+- god-survivors
+spec: 'Backtesting work while forward OOS accumulates. Robustness/stress on EXISTING registry candidates only —
+  NO new variant screens (N=1,119+ DSR bar; expected value of new screens is low until Feb/Mar OOS marks land).
+
+
+  Scope (four analyses, one report docs/reports/god-survivor-stress-2026-12-18.md + JSON artifacts):
+
+
+  1. sector-mom12 gate honesty: the regime6m gate was selected in-sample. Re-evaluate with walk-forward / purged-CPCV:
+  gate-on vs gate-off vs always-on vs a naive always-invested baseline across sub-periods. Report whether the gated
+  edge survives honest OOS-style evaluation or was gate-selection bias. Parameter sensitivity: score lookback 9/12/18m,
+  tercile vs quintile picks — flag if edge exists only at the exact chosen params.
+
+
+  2. sector-mom12-ls borrow realism (de-risks OPS-0100 paper ledger BEFORE it accumulates): (a) breakeven borrow
+  rate — at what annualized short-financing rate does the LS Sharpe edge die? (b) constrained replay using docs/reports/set-ls-short-coverage-monthly.csv:
+  mask short-leg names not in the monthly borrowable set, apply same-sector next-best substitution (the DECIDED
+  expression), re-run net equity/Sharpe. Report expected net Sharpe under real borrow vs the idealized +0.75.
+
+
+  3. vi-quality-value sensitivity: sub-period splits of the 18 quarterly obs, sector/score concentration, sensitivity
+  to PIT universe definition. Flag any single-period or single-name dependence.
+
+
+  4. Survivor correlation: monthly returns of sector-mom12 (live ledger + in-sample), vi-quality-value, mai-dual-momentum
+  proxy — correlation matrix + combined-portfolio Sharpe. Are the 3 survivors actually diversifying?
+
+
+  Constraints: read-only research; reuse existing scripts (experiments/gold-thb-usd-causality/research/set_sector_ls.py,
+  set_ls_short_coverage.py, sector paper tooling); frozen rules — do NOT retune parameters to improve results, sensitivity
+  is measurement not optimization; cite data sources; where data is missing say so.
+
+
+  Done when: report + artifacts landed, each analysis ends in a one-line verdict (robust / fragile / biased / insufficient-data),
+  and registry status_reason fields updated ONLY if a verdict materially changes a candidate (e.g. LS collapses
+  under borrow constraint -> flag on card for Tony, do not unilaterally reject).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  queued_at: 1797584047
+  runner: con01
+  attempts: 1
+  task_id: 20261218-180507-backtesting-work-while-forward
+  sweep:
+    stale_running: 2026-12-18 18:34
+  verified: true
+ref: OPS-0112
+comms:
+- at: 2026-12-18 15:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 15:54
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 15:54
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.66 > 0.7)'
+- at: 2026-12-18 15:54
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:54
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:55
+  from: chaba
+  text: 'idc02 defers: disk headroom 310MB < 2048MB floor'
+- at: 2026-12-18 15:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 15:56
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:57
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.44 > 0.75)'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 16:23
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-12-18 16:24
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 18:04
+  from: con01
+  text: claimed
+- at: 2026-12-18 18:05
+  from: chaba
+  text: started devin-task-20261218-180507-backtesting-work-while-forward on con01 (dispatch executor=devin)
+- at: 2026-12-18 18:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-mom6-pit-verify] primer injected 8 lesson(s): Dispatch worktrees
+    o; Registry `wave_1` now only contains mai-dual-momentum (+paper_summary sector-mom; [set-daily-gainer-follow-through-eval-do-bc89a5]
+    primer injected 8 lesson(s): se; [set-sector-momentum-dollar-neutral-long-0bda5d] primer injected 8 lesson(s):
+    Re; [edge-exhaust-sector-mom12-pit] primer injected 8 lesson(s): Dispatch worktrees ; [sector-ls-v2-cover-on-demotion-rule-real-0fca7f]
+    v2 done: st'
+- at: 2026-12-18 18:10
+  from: devin
+  text: 'dispatch on con01: lab data was absent from worktree — rsynced set_pit_stocks(+_tr), index/sector/constituent
+    CSVs and vi-* caches from tony-dell exec checkout into worktree data/ (read-only source). pandas venv created
+    in-worktree. Starting the 4 analyses.'
+- at: 2026-12-18 18:27
+  from: devin
+  text: 'DONE — god-survivor stress batch landed. Report: docs/reports/god-survivor-stress-2026-12-18.md + JSON/CSV
+    artifacts in docs/reports/god-survivor-stress-2026-12-18/; script research/god_survivor_stress.py (commit 1ba493b9aaf
+    on dispatch branch). Verdicts: A1 sector-mom12 gate = FRAGILE (uplift 3/6 folds positive, mean +0.03 Sharpe,
+    one -0.83 fold — in-sample selection confirmed; ungated mom12 edge robust across all 9 param cells). A2 LS borrow
+    = FRAGILE->PARITY: breakeven ~14.5%/yr borrow for Sh'
+- at: 2026-12-18 18:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-180507-backtesting-work-while-forward no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 18:35
+  from: chaba
+  text: 'merge-sweep: merged 20c8bc66 (dispatch/20261218-180507-backtesting-work-while-forward from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-180507-backtesting-work-while-forward.md)
+    — auto-closed'
+- at: 2026-12-18 18:35
+  from: local
+  text: 'pub milestone: card verified: god-survivor-stress-test-batch on idc03 — merged 20c8bc66 (dispatch/20261218-180507-backtesting-work-while-forward
+    from con01) -> origin/master — verified — auto- — merged 20c8bc66 (dispatch/20261218-180507-backtesting-work-while-forward
+    from con01) -> origin/master — verified — auto-closed [evt-a6406f5de7b2975c]'
+- at: 2026-12-18 18:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-180507-backtesting-work-while-forward,
+    branch dispatch/20261218-180507-backtesting-work-while-forward on con01'
+- at: 2026-12-18 18:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:37
+  from: chaba
+  text: pushed dispatch/20261218-180507-backtesting-work-while-forward to origin
+- at: 2026-12-18 18:37
+  from: chaba
+  text: dispatch/20261218-180507-backtesting-work-while-forward already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-18 18:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-180507-backtesting-work-while-forward.md

@@ -1,0 +1,19 @@
+# oauth2-proxy-photos (photos.surf-thailand.com) — Google OAuth gate ->
+# Immich on con01 tailnet :2283. /api/* bypasses the Google gate so the
+# Immich mobile app's own /api/auth login keeps working (card
+# immich-public-edge-photos — Tony picked "oauth2-proxy + API bypass").
+[Container]
+Image=quay.io/oauth2-proxy/oauth2-proxy:v7.12.0
+ContainerName=oauth2-proxy-photos
+Network=host
+Volume=%h/.config/oauth2-proxy/emails.txt:/etc/oauth2-proxy/emails.txt:ro,Z
+EnvironmentFile=%h/.config/secrets/oauth2-proxy.env
+Exec=--http-address=127.0.0.1:4182 --upstream=http://100.72.146.39:2283 --redirect-url=https://photos.surf-thailand.com/oauth2/callback --cookie-domain=photos.surf-thailand.com --skip-auth-route=^/api/
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

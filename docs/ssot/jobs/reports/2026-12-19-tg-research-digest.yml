@@ -1,0 +1,73 @@
+title: TG research digest — VI/research section in comms digest + ops-event batching
+id: 2026-12-19-tg-research-digest
+status: implemented-pending-install
+owner: devin
+project: chaba
+started: "2026-12-19"
+card: ops-tg-research-digest
+
+summary: |
+  Tony directive 2026-12-15 (source doc tg-channels-control-surface,
+  ada-cms-pages — open decisions 1+2 approved): research/VI findings
+  get a Telegram surface via the ada persona in the ada-ha group
+  (-5410424865), folded into the existing morning/evening comms-digest
+  editions — a section, not a new message. The three low-priority
+  ada-ha group watchers stop live-posting and batch into the digest.
+
+implementation:
+  - "scripts/report-daily-brief.py — new research_section() appended to
+    comms_md (tony-team-digest CMS page + narration stdin): '## Research
+    & VI pulse' = VI scoreboard snapshot (newest docs/reports/
+    vi-scoreboard-*.json headline + forward rows with n_obs>1), study
+    findings (cards tagged `research` updated in window — linkage /
+    FDI / bank-credit / tech-shock et al.), verdict queue depth (pending
+    docs/reports/assessments drafts, same signal as
+    vi-verdict-triage.py), cards awaiting Tony decision (open board
+    requests), and 'Ops event watch' — events since window start read
+    from the watcher JSONL sinks (COMMS_OPS_SINK_DIR, default
+    ~/.local/state)."
+  - "scripts/report-comms-narrate.py — lanes now carry a chat list.
+    ada posts the same narration to Tony DM (relay default) AND the
+    ada-ha group -5410424865 (was DM-only). kaewta unchanged. Env:
+    COMMS_NARRATE_CHAT_<LANE> still wins as a single-target override;
+    COMMS_NARRATE_CHATS_<LANE> replaces the whole list."
+  - "ssot.jobs.yml — kanban-notify, nest-queue-watch,
+    devin-dispatch-tg-watch env flipped BOARD_NOTIFY_CHANNEL=tg ->
+    file with stable sinks BOARD_NOTIFY_FILE=%h/.local/state/<name>.jsonl
+    (not the /tmp default). Generated units re-rendered under
+    systemd/generated/idc03/ (env lines verified)."
+  - "scripts/board/board_notify.py — file channel now mkdirs the sink
+    parent; docstring notes the stable-sink convention."
+  - "docs/ssot/infrastructure/ssot.comms-digest.yml — research_pulse
+    section + ops_event_batching rule documented; ada lane chats now
+    'Tony DM + ada-ha group -5410424865'."
+
+verified:
+  - "research_section() exercised against the live card dir + reports:
+    scoreboard headline + 4 forward rows, 9 research cards in window,
+    verdict queue 52 pending / 8 verdicted, 11 open requests, ops
+    sinks section degrades cleanly when files absent."
+  - "tests/test_comms_narrate.py — 16 tests pass incl. new
+    ada-DM+group and chat-override coverage."
+  - "render-jobs.py --host idc03 --ids <3 watchers> regenerates units
+    with Environment=BOARD_NOTIFY_CHANNEL=file + BOARD_NOTIFY_FILE=%h/..."
+
+pending-install:
+  - "Job-card rule: ssot.jobs.yml env changes need unit re-install on
+    idc03 — render-jobs --host idc03 --ids kanban-notify,nest-queue-watch,
+    devin-dispatch-tg-watch --install (or jobs-units-converge) post-merge.
+    Until then the three watchers keep live-posting TG (old env)."
+  - "First live narration to the group: next daily-brief.timer fire
+    (19:05 +07) after merge — watch for '[ada]' posts in -5410424865."
+  - "Source doc docs/reports/tg-channels-control-surface-2026-12-15.md
+    is NOT committed to the repo — it lives as ada-cms-pages/
+    tg-channels-control-surface (MDDB). Consider committing a copy."
+
+gotchas:
+  - "board_notify file sink writes UTC ISO `at`; digest window compare
+    uses _parse_iso -> local tz — naive 'YYYY-MM-DD HH:MM' card stamps
+    parse via _parse_card_ts only."
+  - "vi-scoreboard forward rows with n_obs<=1 are mark-only placeholders
+    (0.0% noise) — filter is n_obs>1, not evidence==forward alone."
+  - "The digest narration prompt caps digest[:8000] chars — the research
+    section adds ~1-2k; still fits, but keep sections terse."

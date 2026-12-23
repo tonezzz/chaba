@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/host-preboot.yml",
+ "purpose": "Read-only single-host pre-reboot baseline: captures system+user failed units, active devin-task-* jobs, runner-agent state and kernel into reports/ansible-benchmark/host-reboot/<host>/preboot.json; optionally stops runner-agent when drain_approved=true.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Fleet-run impossible by construction: assert ansible_play_hosts|length == 1 with run_once, on top of hosts: all:!disabled:!macos excluding retired/desktop groups — the target_policy 'always --limit' rule is enforced mechanically, not by operator discipline",
+  "Read-only default: every capture uses changed_when:false/failed_when:false; the single mutation (runner-agent stop via ansible.builtin.systemd_service) is gated on drain_approved=true AND the unit actually being active",
+  "Abort guard before drain: active devin-task-* units fail the play unless force_reboot=true — protects in-flight dispatch work, consistent with the reboot runbook's must-pass gates",
+  "Artifact lands in the canonical reports/ansible-benchmark/ tree via delegate_to:localhost, same shape as the postboot sibling and the prep/plan/apply/verify artifact contract",
+  "ansible.builtin.systemd_service is a real ansible-core 2.21 module (verified via ansible-doc); consistent with 10 sibling usages across the playbook fleet",
+  "Correctly NOT in converge-check CONVERGES — it is a gated ops playbook like unit-lifecycle/env-key-set, not a drift converge"
+ ],
+ "drift_or_risk": [
+  "report_dir uses <host> rather than the <playbook>/<ts> artifact-contract shape — but this matches the host-reboot/host-postboot pair convention (one dir per host reboot cycle), judged acceptable by the host-postboot verdict",
+  "Not in playbook_registry — informational only (registry is curated, non-exhaustive); a locate-step agent would not discover it there",
+  "user failed-unit capture assumes a user systemd session exists on the target; on a host where lingering is off and no session is active the command returns empty/failed — failed_when:false keeps it non-fatal but the baseline may under-report"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (103 lines); ansible-playbook --syntax-check OK (ansible-core 2.21.7); yaml.safe_load OK; verified hosts:!disabled:!macos groups exist in inventory/hosts.yml; sibling host-postboot.yml + host-reboot.yml import chain + docs/kb/host-reboot-verification.md + ssot.operations.yml transition sections all present; job evidence 2026-12-06-omen-nvidia-595-mismatch-reboot.yml confirms the playbook family is live infrastructure",
+ "at": "2026-12-18T21:55:00+07:00",
+ "actor": "devin"
+}

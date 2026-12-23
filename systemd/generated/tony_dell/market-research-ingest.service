@@ -1,0 +1,8 @@
+[Unit]
+Description=Broker research mail -> market-report ingest (14:45 ICT) (job:market-research-ingest, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/market-research-update.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job market-research-ingest --host tony_dell --unit %n

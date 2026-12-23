@@ -524,12 +524,12 @@ cat >> "$REPORT_FILE" << EOF
 ### SSOT Validation
 EOF
 
-# Run SSOT validation
+# Run SSOT validation (repo-native validator; exits 1 on SSOT errors)
 cd /home/tony/CascadeProjects/chaba-tony-dell
-if command -v devin &> /dev/null; then
-    devin skill ssot-validate invoke >> "$REPORT_FILE" 2>&1 || echo "SSOT validation failed" >> "$REPORT_FILE"
+if command -v node &> /dev/null && [ -f scripts/ssot-validate-all.mjs ] && [ -d docs/ssot ]; then
+    node scripts/ssot-validate-all.mjs >> "$REPORT_FILE" 2>&1 || echo "SSOT validation failed" >> "$REPORT_FILE"
 else
-    echo "Devin CLI not available for SSOT validation" >> "$REPORT_FILE"
+    echo "SSOT validator not available (need node, scripts/ssot-validate-all.mjs and docs/ssot in $(pwd))" >> "$REPORT_FILE"
 fi
 
 cat >> "$REPORT_FILE" << EOF

@@ -1,0 +1,138 @@
+id: disk-remediate-yml-lost-ops-2013-part-c-ffe98f
+title: 'disk-remediate.yml lost OPS-2013 part-C handlers in #342 rewrite — restore or formally retire'
+column: done
+updated: 2026-12-18 22:48
+priority: medium
+tags:
+- conformance
+- ansible
+- disk
+spec: 'Conformance sweep 2026-12-13 (unit ansible/playbooks/disk-remediate.yml, verdict drift — docs/reports/conformance/verdicts/ansible-playbooks-disk-remediate-yml.json).
+
+
+  PR #342 (d65337b47ec, 2026-12-10) rewrote disk-remediate.yml and silently dropped the OPS-2013 part-C handlers
+  added by PR #328 (f904ae9a395) + 7cc8b6ce09c:
+
+  - Chrome Service-Worker CacheStorage probe+sweep (var disk_chrome_sw_cap_gib)
+
+  - devin sessions.db VACUUM double-gate (fuser-idle + post-cleanup headroom)
+
+  - tony-dell devin prune parity
+
+
+  Current file has none of these (grep-verified). Consumers still reference them: scripts/ops/chrome-sw-cache-gc.py
+  header claims ''disk-remediate.yml already has a Chrome SW sweep'' and ''CHROME_SW_CAP_GIB (5 — matches disk-remediate
+  disk_chrome_sw_cap_gib)''; docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-cache-gc.yml + 2026-12-06-disk-response-playbooks.yml
+  repeat the claim — the ''reactive backstop'' they describe no longer exists.
+
+
+  DONE-WHEN: either (a) restore the three handlers onto current disk-remediate.yml (rebase the #328/7cc8b6c hunks
+  onto the #342 structure, keep T1-only + pressure gates), or (b) formally retire them — remove the stale references
+  in chrome-sw-cache-gc.py header + the two jobs docs and record the decision here. Option (a) preferred: the 2026-12-06
+  disk emergency showed the SW cache is the regrowing class; chrome-sw-cache-gc.py is scheduled but disk-remediate
+  is the pressure-time backstop.'
+ref: MED-2351
+comms:
+- at: 2026-12-13 21:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 21:44
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:17
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.81 > 0.75)'
+- at: 2026-12-18 22:24
+  from: mn01
+  text: claimed
+- at: 2026-12-18 22:25
+  from: chaba
+  text: started devin-task-20261218-222516-conformance-sweep-2026-12-13-u on mn01 (dispatch)
+- at: 2026-12-18 22:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml
+    for s; Remote unit install that worked: scp scripts/render-jobs.py + ssot.jobs.yml to /; conformance-frontier.py
+    `record --verdict-file <path>` treats an existing file a; [config-drift-audit] [config-drift-audit 2026-12-06
+    06:47] drift signature chang; [config-drift-audit] [config-drift-audit 2026-12-10 06:48] drift signature chang;
+    [conformance-devin-desktop-capability] DONE (option a): devin'
+- at: 2026-12-18 22:38
+  from: devin
+  text: 'DONE (option a — restore). Rebased #328/7cc8b6c hunks onto the #342 structure in ansible/playbooks/disk-remediate.yml
+    (commit 5a7b2b9191c on dispatch branch): Chrome SW probe+sweep (disk_chrome_sw_cap_gib=5/age=7d, cap-gated),
+    sessions.db VACUUM double-gate (fuser-idle + post-cleanup headroom, disk_df_final feeds post level), root-owned
+    count + disk_escalate_card board escalation. Third card bullet (tony-dell devin prune parity) verified NOT dropped
+    — it lives in ssot.jobs.yml (devin-session-pru'
+- at: 2026-12-18 22:43
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261218-222516-conformance-sweep-2026-12-13-u/transcript.json
+    | devin-task-20261218-222516'
+- at: 2026-12-18 22:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 22:43
+  from: chaba
+  text: pushed dispatch/20261218-222516-conformance-sweep-2026-12-13-u to origin
+- at: 2026-12-18 22:43
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 22:43
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 22:43
+  from: chaba
+  text: auto-merged ee43c49a (dispatch/20261218-222516-conformance-sweep-2026-12-13-u) → origin/master
+- at: 2026-12-18 22:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-222516-conformance-sweep-2026-12-13-u,
+    branch dispatch/20261218-222516-conformance-sweep-2026-12-13-u'
+- at: 2026-12-18 22:48
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605046
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-222516-conformance-sweep-2026-12-13-u
+  result: 'exit=0 /devin-dispatch/tasks/20261218-222516-conformance-sweep-2026-12-13-u/transcript.json | devin-task-20261218-222516-conformance-sweep-2026-12-13-u.service:
+    Consumed 2min 13.190s CPU time over 13min 39.674s wall clock time, 866.9M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 22:24
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:48
+  note: verified — evidence checks green, closing itself

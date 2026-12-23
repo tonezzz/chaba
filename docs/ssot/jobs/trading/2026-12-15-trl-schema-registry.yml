@@ -1,0 +1,55 @@
+title: 'TRL stage-0: artifact schema + trl_stage.py + registry writeback + exemplar retrofit (trl-schema-and-registry)'
+subtitle: >
+  Foundation layer of the Trading Research Lifecycle program
+  (OPS-2598, parent trading-lifecycle-program OPS-2597): canonical
+  9-stage gate machine, per-stage JSON artifacts, graveyard-search
+  gate, next-stage card emitter, and the stage-6 verdict ->
+  strategy-registry consume door.
+icon: list-check
+
+decision:
+  summary: >
+    docs/ssot/trading-lifecycle.yml is the canonical stage spec —
+    9 stages 0-indexed (idea, screen, pit, cost, book, stress,
+    verdict, paper, live) so the VERDICT artifact is literally
+    stage-6.json. Each stage declares entry_gate + exit_gate
+    (allow_verdicts, terminal_verdicts, require_metric_paths /
+    require_fields / any_of_metric_paths, stage-specific rules like
+    the cost-stage flat->marginal downgrade and paper min_paper_days).
+    Artifact contract trl-stage-artifact/v1 lives in
+    schemas/trading-stage-artifact.schema.json; trl_stage.py implements
+    an equivalent stdlib+PyYAML validator (no jsonschema dep on job
+    hosts). Graveyard gate (OPS-2581): stage-0 exit requires
+    metrics.graveyard_search{query, not_a_rerun_justification} with
+    weaviate:trading-verdicts primary and registry/report-scan fallback
+    until OPS-2581 lands.
+    IMPORTANT: no strategy-registry writer script existed — entries
+    were hand-edited inside dispatch commits. trl_stage.py
+    registry-apply is now THE canonical consume door for stage-6
+    verdicts (dry-run default, --write mutates, resurrect + LIVE
+    guards, idempotent).
+
+usage:
+  - 'python3 scripts/trading/trl_stage.py stages                    # stage/gate table'
+  - 'python3 scripts/trading/trl_stage.py validate <stage-N.json>   # schema check'
+  - 'python3 scripts/trading/trl_stage.py gate <stage-N.json>       # exit-gate eval (rc 0=advance)'
+  - 'python3 scripts/trading/trl_stage.py next <stage-N.json>       # emit POST /card payload'
+  - 'python3 scripts/trading/trl_stage.py registry-apply <stage-6.json> [--write] [--allow-resurrect]'
+  - 'python3 -m pytest tests/test_trl_stage.py -x -q                # 29 gate/registry unittests'
+
+artifacts:
+  schema: schemas/trading-stage-artifact.schema.json
+  path_template: 'docs/reports/trading-lifecycle/<card-id>/stage-<n>.json'
+  exemplars:
+    - 'docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-{2,3,7}.json  # PIT pass, COST pass (cost-model-v2), PAPER marginal in-progress'
+    - 'docs/reports/trading-lifecycle/edge-exhaust-mom6-pit-verify/stage-{5,6}.json    # STRESS dead, VERDICT dead (registry writeback proof)'
+    - 'docs/reports/trading-lifecycle/edge-exhaust-candlestick-screen/stage-1.json     # SCREEN dead'
+  report: docs/reports/trading-lifecycle/schema-2026-12-15.md
+
+notes:
+  - 'Stage numbering is 0-indexed and deliberate: "stage-6 verdicts" in card specs = VERDICT artifacts.'
+  - 'fail verdict = rework (never terminal, never writes registry); dead = terminal evidence -> graveyard + registry.'
+  - 'registry-apply refuses dead/retire/reject -> incubate-paper without --allow-resurrect, and refuses LIVE-status entries entirely.'
+  - 'Cost gate: pass on flat-15bps-side downgrades to marginal; pass requires cost-model-v2 (or declared successor) evidence.'
+  - 'Retrofit artifacts carry "retrofit": true; missing earlier-stage artifacts on pre-TRL cards are expected — trl-sweep-job must treat retrofit as legacy-complete for earlier stages.'
+  - 'Next consumers: trl-sweep-job (OPS-2599) reads stage map + artifacts weekly; trl-scoreboard-page (KNB-2600) renders the funnel; trading-verdicts-weaviate (OPS-2581) indexes verdict reports.'

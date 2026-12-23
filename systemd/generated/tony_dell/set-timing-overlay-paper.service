@@ -1,0 +1,8 @@
+[Unit]
+Description=SET sector-mom12 + global-timing overlay paper ledger — monthly mark-only refresh (job:set-timing-overlay-paper, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse >> %h/set-eval/paper/cron.log 2>&1; .venv/bin/python live/set_timing_overlay_paper.py --from 2007-01-01 --tag global-overlay >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_timing_overlay_paper.py --from 2026-12-14 --tag global-overlay-oos >> %h/set-eval/paper/cron.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-timing-overlay-paper --host tony_dell --unit %n

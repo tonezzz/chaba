@@ -1,0 +1,138 @@
+id: srch-023-checkpoint-coverage-flat-quanti-7c6707
+title: 'SRCH-023 checkpoint coverage: flat,quantized banks get no .ann benefit — decide accept vs enable persistable
+  algos'
+column: done
+updated: 2026-12-19 04:24
+priority: low
+tags:
+- mddb
+- vector-index
+- decision
+spec: 'Verified 2026-12-06 (card verify-mddb-2-19-14-vector-index-disk-ch-b90655, job doc docs/ssot/jobs/mddb/2026-12-06-vector-index-checkpoint-verify.yml):
+  v2.19.14-mem1904 vector-index checkpoints work — idc02 embed has /app/data/mddb.db.ann/ (22 files, 116.9MB) and
+  its 19:36 boot read ~20 collections from checkpoint at 51-282ms each. BUT only idc02 embed benefits: it is the
+  ONLY bank without MDDB_VECTOR_ALGORITHMS=flat,quantized. idc03 leader :11023, cms :11027, ops :11026 and con01
+  follower all restrict to flat,quantized — neither searcher implements vec.Persistable (upstream design: flat/binary
+  indexes ARE their vectors), so annStamp()==0 and the checkpoint writer skips/removes every collection. Zero .ann
+  artifacts on those banks, confirmed in code + on disk ~25min after index load.
+
+
+  Impact assessment: leader index rebuild was ~40s (266k docs/65 cols), cms ~10s (17.7k) — the ~35-45min restart
+  figure from earlier was embedding catch-up, not index build. So the coverage gap costs little today; it matters
+  only if restart downtime grows or algorithms are re-enabled.
+
+
+  Options: (a) ACCEPT — document that SRCH-023 payoff is embed-lane-only under current config; (b) enable hnsw (Persistable,
+  no k-means training) on leader/cms to gain checkpoint coverage at RAM/build cost; (c) request upstream make QuantizedVectorIndex
+  Persistable — bigger win since quantized is the disk-only path we actually use.'
+ref: MEM-2025
+comms:
+- at: 2026-12-06 19:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-10 10:08
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-10 10:08
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.75 > 0.7)'
+- at: 2026-12-10 10:08
+  from: chaba
+  text: '[auto-dispatch] wave 50 (2026-12-10 10:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:09
+  from: con01
+  text: claimed
+- at: 2026-12-10 10:09
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-10 10:09
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-10 10:09
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-10 10:09
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-10 10:09
+  from: chaba
+  text: started devin-task-20261210-100935-verified-2026-12-06-card-verif on con01 (dispatch executor=claude)
+- at: 2026-12-10 10:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): SRCH-023 checkpoints require a Persistable searcher (hnsw/ivf/pq/opq/sq/sq4);
+    ba; MDDB_VECTOR_ALGORITHMS=flat,quantized gets zero .ann checkpoint coverage — the "; [mddb-add-ready-endpoint-503-until-vector-a6da78]
+    primer injected 8 lesson(s): M; [verify-mddb-2-19-14-vector-index-disk-ch-b90655] primer injected 8 lesson(s):
+    [; embed-pool-shim :11436 on idc03 is the single funnel for ALL mddb embed traffic ; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-12-10 10:10
+  from: devin
+  text: 'working: reviewing verify job doc + 10-08 warmup eval + flat-vs-quantized bench; drafting decision (accept
+    vs hnsw vs upstream persistable) into docs/ssot/jobs/mddb/'
+- at: 2026-12-10 10:11
+  from: devin
+  text: 'DONE — decision: (a) ACCEPT, SRCH-023 .ann payoff is embed-lane-only under flat,quantized allowlist (rebuild
+    ~40s leader/~10s cms — the 35-45min was embedding catch-up + follower snapshot, not index build). (b) hnsw rejected:
+    changes serving index to approx-NN, needs own bench for a 40s saving. (c) carded as MEM-2158 mddb-make-quantizedvectorindex-persistab-0047f4
+    (Persistable QuantizedVectorIndex, upstream-first). Trail: docs/ssot/jobs/mddb/2026-12-10-srch-023-checkpoint-coverage-decision.yml
+    o'
+- at: 2026-12-10 10:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-100935-verified-2026-12-06-card-verif no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-10 10:17
+  from: chaba
+  text: 'merge-sweep: merged db48a664 (dispatch/20261210-100935-verified-2026-12-06-card-verif from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-100935-verified-2026-12-06-card-verif.md)
+    — auto-closed'
+- at: 2026-12-10 10:17
+  from: local
+  text: 'pub milestone: card verified: srch-023-checkpoint-coverage-flat-quanti-7c6707 on idc03 — merged db48a664
+    (dispatch/20261210-100935-verified-2026-12-06-card-verif from con01) -> origin/master — verified — auto- — merged
+    db48a664 (dispatch/20261210-100935-verified-2026-12-06-card-verif from con01) -> origin/master — verified —
+    auto-closed [evt-4f606cd333183acf]'
+- at: 2026-12-10 10:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-100935-verified-2026-12-06-card-verif,
+    branch dispatch/20261210-100935-verified-2026-12-06-card-verif on con01'
+- at: 2026-12-10 10:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 10:20
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:20
+  from: chaba
+  text: pushed dispatch/20261210-100935-verified-2026-12-06-card-verif to origin
+- at: 2026-12-10 10:20
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 10:20
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261210-100935-verified-2026-12-06-card-verif - not something
+    we can merge — close will block until merged'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-10 10:17
+  verified: true
+claim:
+  since: 2026-12-10 10:09
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261210-100935-verified-2026-12-06-card-verif.md

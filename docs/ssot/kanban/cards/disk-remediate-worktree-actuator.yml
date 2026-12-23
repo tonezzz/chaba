@@ -1,0 +1,111 @@
+id: disk-remediate-worktree-actuator
+title: 'Disk actuator: provably-safe worktree GC in disk-remediate (idc02 hit 100%/310MB from 125 stale dispatch-wt)'
+column: done
+updated: 2026-12-18 18:04
+brief: 'Incident 2026-12-18: idc02 / hit 100% (310MB free), dispatches deferring on disk floor. Root cause: ~125
+  dispatch-wt-* worktrees ~788MB each (~98GB) in ~/CascadeProjects. git-worktree-gc.sh only removes clean+ancestor-of-default
+  or salvages dirty after WT_GC_RETAIN_DAYS=7 — squash-merged dispatch branches are never ancestors, so nearly all
+  took retention path. Manual fix: removed 77 worktrees that were clean AND HEAD ancestor of origin/master -> 60G
+  free, zero loss.'
+priority: high
+spec: 'Two changes: (1) scripts/ops/git-worktree-gc.sh — add safe-removal paths beyond ancestor check: (a) clean
+  worktree + HEAD ancestor of origin/<default> (already partially there via merged fast-path — verify it covers
+  non-self repos under ~/CascadeProjects), (b) clean worktree + dispatch card done/verified + HEAD sha present in
+  git ls-remote origin (fully pushed — covers squash-merge case). Consider WT_GC_RETAIN_DAYS 7->3 for dispatch-wt-*
+  pattern only. (2) ansible/playbooks/disk-remediate.yml — add T2 step gated on disk_level high|crit AND disk_remediate_apply:
+  run the safe-removal pass (never dirty/unmerged — those stay human-escalated per existing policy line ~579). Dry-run
+  first, report projected reclaim. Verify on idc02: recreate pressure scenario or dry-run output shows WOULD-RM
+  list.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797589939
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-173915-two-changes-1-scripts-ops-git-
+  result: 'exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-173915-two-changes-1-scripts-ops-git-.service:
+    Consumed 2min 38.506s CPU time over 11min 51.459s wall clock time, 1.5G memory peak, 673.1M memory swap peak.'
+  verified: true
+ref: OPS-0117
+comms:
+- at: 2026-12-18 16:20
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 17:32
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 17:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-18 17:33
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.88 > 0.75)'
+- at: 2026-12-18 17:33
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 17:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:37
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:38
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 17:39
+  from: chaba
+  text: started devin-task-25691218-173915-two-changes-1-scripts-ops-git- on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 17:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later
+    a; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; Check `git merge-base
+    --is-ancestor <prior-commit> origin/master` before re-impl; Dispatch can fire on an already-done card when requests
+    are answered close to au; The card was already implemented+pushed (fix/20261127-runner-converge-dirty-guar;
+    The live `~/CascadeProjects/ada-voice` checkout may sit on so'
+- at: 2026-12-18 17:50
+  from: devin
+  text: 'dispatch done: git-worktree-gc.sh gained pushed fast-path (clean dispatch-wt-* + card done/verified + HEAD
+    sha on origin via ls-remote — covers squash-merge), dispatch-wt-* repo auto-discovery under ~/CascadeProjects,
+    WT_GC_DISPATCH_RETAIN_DAYS=3, and WT_GC_SAFE_ONLY=1 mode. disk-remediate.yml gained a T2 step gated on level
+    high|crit + apply: always dry-run-projects WOULD-RM + reclaim first, applies safe-only pass; dirty/unmerged
+    stay human-escalated. Verified on idc02 (--check, level=crit): 24'
+- at: 2026-12-18 17:55
+  from: tony-dell
+  text: 'finished (ok): exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-173915-two-changes-1-scripts-'
+- at: 2026-12-18 17:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 17:55
+  from: chaba
+  text: pushed dispatch/25691218-173915-two-changes-1-scripts-ops-git- to origin
+- at: 2026-12-18 17:55
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 17:55
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 17:55
+  from: chaba
+  text: auto-merged 72a98657 (dispatch/25691218-173915-two-changes-1-scripts-ops-git-) → origin/master
+- at: 2026-12-18 17:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-173915-two-changes-1-scripts-ops-git-,
+    branch dispatch/25691218-173915-two-changes-1-scripts-ops-git-'
+- at: 2026-12-18 18:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-18 17:38
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:04
+  note: verified — evidence checks green, closing itself

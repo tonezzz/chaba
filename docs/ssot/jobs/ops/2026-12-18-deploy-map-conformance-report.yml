@@ -1,0 +1,74 @@
+id: 2026-12-18-deploy-map-conformance-report
+title: Daily deploy-map conformance audit — deploy-map-audit.py + deploy-map-audit job + canonical-origin fold-in
+card: deploy-map-conformance-report
+ref: OPS-2485
+date: 2026-12-18
+runner: con01 dispatch worktree (attempt 2 — attempt 1 produced no commits)
+status: committed on dispatch branch — install via render-jobs --host con01
+  --install after merge + repo-sync on con01
+
+what_landed:
+  - scripts/deploy/deploy-map-audit.py (new, read-only) —
+      parses deploy-ada.sh host_config() case arms, deploy-diff.sh
+      DEPLOY_POINTS rows, deploy-mn-ha-dev.sh DEV_SERVICE default
+      (host via ssot.services.yml), promote-lane.sh scope vocabulary +
+      lanes/instances registry resolved to quadlet units via
+      ssot.services.yml; ssot.jobs.yml rendered <id>.service/.timer
+      names are coverage-only (jobs-render-drift owns that verdict).
+      Probes each deploy target over ssh `systemctl --user
+      list-unit-files` + `show -p LoadState` (read-only). Classes —
+      MAPPED-MISSING / LIVE-UNMAPPED / MAP-UNPARSEABLE. Writes
+      reports/deploy-map-audit/<host>.yml + meta.deploy-map-audit.yml;
+      --cards upserts deploymap-auto-<host> via board-api
+      (create/reopen/comment/close, converge-check lifecycle).
+  - "ssot.jobs.yml job deploy-map-audit: con01, daily 07:10
+      Asia/Bangkok (after the 06:45 audit pileup, same host family as
+      chaba-system-report). Rendered units committed under
+      systemd/generated/con01/."
+  - ssot.reports.yml node deploy-map-audit (L1-producer, child of fleet)
+      + scripts/report-system.py "Deploy-map conformance" section fed
+      by the node's meta (survives pull-report-metas).
+  - 'ansible/playbooks/repo-sync-recover.yml: new checkout class
+      noncanonical-origin — repo_sync_origin_allow (github.com|gh-chaba)
+      only proved "looks like github"; repo_sync_origin_canonical
+      (tonezzz/chaba(\.git)?$) proves it is OUR repo. Attention-flagged
+      through the existing ansible-repo-sync-report board_notify — no
+      second origin job (card item 4).'
+
+first_live_run_2026-12-18:
+  note: real drift, cards created
+  tony-dell: >-
+    MAPPED-MISSING chaba-board-api.service, chaba-guest.service,
+    chaba-monitoring-dashboard.service (all LoadState=not-found —
+    maps are stale post-migration); LIVE-UNMAPPED chaba-nag,
+    chaba-postgres-16, chaba-repeat-asks-sync, chaba-report-watch,
+    chaba-services-regen-fail.
+  idc03: >-
+    LIVE-UNMAPPED ada-relay-fwd, ada-scenario-full,
+    ada-scenario-smoke, ada-stt.
+  mn01/idc02/tony-macbook: clean
+  cards: >-
+    deploymap-auto-tony-dell + deploymap-auto-idc03 cards are open in
+    review for triage; remediation stays behind those cards.
+
+verify:
+  - python3 scripts/deploy/deploy-map-audit.py            # fleet probe, rc=0
+  - python3 scripts/deploy/deploy-map-audit.py --no-probe # parse-only
+  - reports/deploy-map-audit/*.yml + meta.deploy-map-audit.yml
+  - system-report page "Deploy-map conformance" section
+  - "board: /card/deploymap-auto-tony-dell, /card/deploymap-auto-idc03"
+  - "repo-sync: next ansible-repo-sync-report run classes any
+    non-tonezzz/chaba origin as noncanonical-origin (attention)"
+
+lessons:
+  - promote-lane.sh has NO systemd unit map of its own — its deploy
+    surface is lanes->prod-instance->container; units only resolve when
+    ssot.services.yml declares a quadlet/service_unit for that host+
+    container (tony-ha/ada-ha on tony-omen resolve to nothing today).
+  - deploy-diff.sh DEPLOY_POINTS is a SECOND hard-coded unit map that
+    drifts independently — it still claims ada-dev/ada-kk-dev on idc03
+    and dead chaba-* units on tony-dell.
+  - "board-api has no card-field upsert: per-host audit cards need the
+    converge-check lifecycle (GET /card/<id> -> POST /card create |
+    /action move reopen | /comment | /action close), not file writes —
+    file writes only persist from the idc03 served checkout."

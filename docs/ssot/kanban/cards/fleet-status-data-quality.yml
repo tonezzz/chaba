@@ -1,0 +1,48 @@
+id: fleet-status-data-quality
+title: 'Fleet status data quality: mcp-health stale checks + Postgres false-FAIL + backup freshness + idc01 inventory
+  drift'
+column: backlog
+updated: 2026-12-19 20:01
+brief: '2026-12-18 assessment findings: get_health_status served checks stamped 2026-11-15 as current; Postgres
+  check FAILs while chaba-postgres-16 container is healthy (config drift after podman move); chaba-backup failed
+  02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
+priority: low
+tags:
+- infra
+- monitoring
+- data-quality
+spec: 'Four small fixes from the 2026-12-18 status assessment:
+
+
+  D. mcp-health freshness: get_health_status/check_health must stamp last_checked and mark results stale >24h as
+  ''unknown'' rather than pass/fail; live check_health already re-probes, get_health_status should not imply freshness
+  it doesn''t have.
+
+
+  E. Postgres check config: ssot.health.yml Postgres entry FAILs (2141ms) while podman container chaba-postgres-16
+  is healthy on 127.0.0.1:5432 — repoint the check at the container/podman path or correct DSN.
+
+
+  F. Backup freshness in fleet-status digest: ''last success Xh ago'' per backup job (chaba-backup on omen, mddb-backups,
+  restic-offsite); >26h = finding. chaba-backup.service + chaba-backup-monitor.service on tony-omen are failed units
+  needing repair/reset.
+
+
+  G. idc01 inventory: SSOT says retired (node 2026-10-07, ada stack 2026-11-14) but audits/monitors still count
+  it ''unreachable'' alongside sleeping portables, and chaba memory host-inventory still describes it as warm-DR.
+  Stamp status:retired in ssot.idc01.yml consumers or drop from audit host lists; refresh memory render.
+
+
+  Done when: health status cannot present month-old results as current, Postgres check reflects reality, digest
+  shows backup freshness, and idc01 stops generating unreachable-audit noise.'
+ref: SYS-0004
+comms:
+- at: 2026-12-18 08:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

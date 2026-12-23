@@ -1,0 +1,108 @@
+id: fleet-jobs-chronic-failure-triage
+title: 'Fleet digest: split new vs chronic job failures; auto-card chronic (>7d) offenders'
+column: done
+updated: 2026-12-18 13:49
+brief: '2026-12-18: jobs failing=76 but top offenders are chronic — doc-mirror@con01 consec=32, log-shipper@mn01
+  consec=29, log-shipper@tony-dell consec=28 (+timer-no-next-elapse). Chronic failures roll up as noise and never
+  get fixed.'
+priority: medium
+tags:
+- infra
+- monitoring
+- fleet-status
+spec: 'In scripts/chaba/fleet-status.py jobs section: classify each failing job by first-seen/consecutive-failure
+  age. Render two groups: ''new (<24h)'' and ''chronic (>7d or consec>=20)''. Chronic group should stand out (worst-first
+  already helps — extend it). Auto-card or at least pin chronic offenders so they can''t silently persist for weeks.
+  Evidence: 2026-12-18 digest — doc-mirror@con01 consec=32, log-shipper@mn01 consec=29, log-shipper@tony-dell consec=28,
+  tmp-reaper@tony-dell consec=6. Done when: next digest visibly separates chronic failures and at least the top
+  chronic offenders have cards.'
+ref: SYS-0065
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 13:27
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-18 13:27
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 13:27
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-18 13:27
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 13:28
+  from: chaba
+  text: started devin-task-20261218-132815-in-scripts-chaba-fleet-status- on tony-macbook (dispatch executor=claude)
+- at: 2026-12-18 13:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [audit-fleet-for-stale-11023-content-plan-091dd4] AUDIT COMPLETE — fleet sweep
+    f; [chaba-memory-fleet-status-section] primer injected 8 lesson(s): [memory-recall-; [colab-embed-bakeoff-thai]
+    primer injected 8 lesson(s): [chaba-memory-fleet-stat; [economic-linkage-atlas-input-output-tabl-7828e1] primer
+    injected 8 lesson(s): [; [jobrun-regress-ansible-audit-board-idc02] fixed: phase-1 jobs-render-drift had ; [lab-news-event-feeds-review]
+    primer injected 8 lesson(s): Ch'
+- at: 2026-12-18 13:34
+  from: devin
+  text: 'started — plan: fleet-status.py age-classes failures (chronic >7d|consec>=20 / new <24h / aging) and renders
+    chronic first with !! marker; job-health-sweep.py gains job-chronic-<job>-<host> pin cards (create/reopen/daily-refresh/auto-close)
+    + fixes frozen consec state for continuing failures'
+- at: 2026-12-18 13:41
+  from: devin
+  text: 'done — fleet-status.py jobs block now renders chronic(>7d|consec>=20)/new(<24h)/aging groups worst-first
+    with !! markers; job-health-sweep.py pins each chronic offender as job-chronic-<job>-<host> review card (auto-closes
+    on recovery). Also fixed frozen consec/last_error state for continuing failures. 46 tests pass; live --check
+    shows 9 chronic incl doc-mirror@con01 consec=32. Commit 4207419 on dispatch branch + outcome doc 851993c. Trail:
+    docs/ssot/jobs/monitoring/2026-12-18-fleet-jobs-chronic-'
+- at: 2026-12-18 13:42
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261218-132815-in-scripts-chaba-fleet-status-/transcript.json
+    | devin-task-20261218-13281'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 13:42
+  from: chaba
+  text: pushed dispatch/20261218-132815-in-scripts-chaba-fleet-status- to origin
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 13:49
+  from: chaba
+  text: 'merge-sweep: merged f9031205 (dispatch/20261218-132815-in-scripts-chaba-fleet-status- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-132815-in-scripts-chaba-fleet-status-.md)
+    — auto-closed'
+- at: 2026-12-18 13:49
+  from: local
+  text: 'pub milestone: card verified: fleet-jobs-chronic-failure-triage on idc03 — merged f9031205 (dispatch/20261218-132815-in-scripts-chaba-fleet-status-
+    from tony-macbook) -> origin/master — verified — merged f9031205 (dispatch/20261218-132815-in-scripts-chaba-fleet-status-
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-be28c8be211ebb33]'
+- at: 2026-12-18 13:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-132815-in-scripts-chaba-fleet-status-,
+    branch dispatch/20261218-132815-in-scripts-chaba-fleet-status- on tony-macbook'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797575243
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-132815-in-scripts-chaba-fleet-status-
+  result: 'exit=0 e/devin-dispatch/tasks/20261218-132815-in-scripts-chaba-fleet-status-/transcript.json | devin-task-20261218-132815-in-scripts-chaba-fleet-status-.service:
+    Consumed 1min 32.804s CPU time over 13min 5.519s wall clock time, 521.3M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 13:27
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 13:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-132815-in-scripts-chaba-fleet-status-.md

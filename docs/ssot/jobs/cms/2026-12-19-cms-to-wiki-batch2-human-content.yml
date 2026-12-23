@@ -1,0 +1,99 @@
+id: 2026-12-19-cms-to-wiki-batch2-human-content
+title: "CMS→wiki batch 2 — human-grade content migration to KB:"
+date: 2026-12-19
+card: cms-to-wiki-human-content-migration
+ref: MEM-1732
+decision: wiki-canonical-review-surface (docs/ssot/decisions/ssot.technical-decisions.yml)
+status: done
+
+namespace_decision: |
+  BLOCKER resolved upstream by card wiki-kb-namespace-registration
+  (merged 80186d40): single new KB: namespace, live ids 3014/3015
+  (spec's 3008/3009 were already Home/Home_talk). /wiki/page door
+  WIKI_PAGE_PREFIXES += "KB:"; Lockdown read+edit [inhouse, sysop]
+  mirrors Infrastructure:. Rejected: folding under Infrastructure:
+  (semantic pollution) and main-ns subpages (public ns).
+
+audience_boundary: |
+  Human-review/reference content -> wiki. Machine telemetry (digests,
+  cam-*, job-runs, per-host nest reports, telemetry clusters) stays CMS.
+
+inventory_mapping:
+  # source collection -> wiki family; leaf = doc key ('.md' stripped,
+  # first letter capitalized); 1:1 traceable via <!-- src:coll/key -->
+  kb-operations:    {wiki: "KB:Operations/*",   docs: 295}
+  kb-features:      {wiki: "KB:Features/*",     docs: 174}
+  kb-system:        {wiki: "KB:System/*",       docs: 31}
+  kb-development:   {wiki: "KB:Development/*",  docs: 29}
+  documents:        {wiki: "KB:Documents/*",    docs: 275}
+  ada-cms-pages research&notes: {
+    wiki: "KB:Research/*",
+    rule: "kind in (report,page), status not in EXCLUDED_STATUS,
+      report_role != digest, domain in {research, architecture, ada,
+      chaba-core, memory, direction} — the cms-render 'Research & notes'
+      nav section; one doc per key, en preferred",
+    docs: 43}
+  ada-cms-pages bench: {
+    wiki: "KB:Bench/*",
+    rule: "same exclusions, domain in {bench, lab}; per-host
+      nest-<host> machine reports excluded (telemetry class)",
+    docs: 19}
+  indexes: "KB:<Family>/Index per family + KB:Index rollup, generated"
+
+subset_notes: |
+  The card's '~47 research/notes' and '~21 benchmark' were estimates
+  from the 2026-11-19 assessment; live counts are 43 and 19 after the
+  documented exclusions. documents/* are archive-manifest stubs for
+  Google-Drive PDFs (starboard catalogs etc.) — the wiki page carries
+  the manifest + drive links, not the PDF bytes.
+
+mechanism:
+  script: scripts/wiki-kb-migrate.py
+  write_path: "POST board-api /wiki/page (title KB:*, wikitext,
+    markers=[src:coll/key]) — server-side OPS-2450 readback on every
+    write; the door serializes wiki writes under WP_LOCK so the run is
+    sequential (~6-10s/page, ~2h for ~870 pages)"
+  source_marking: "PATCH mddb-cms /v1/update meta-only — meta map is
+    REPLACED wholesale so existing meta is merged client-side; stamps
+    wiki_title / migrated_at / migrated_by. CMS docs stay live as the
+    agent-retrieval store (dual-surface by design)."
+  markdown_conversion: "md->wikitext in-script: headings, bold/italic,
+    inline code -> <code><nowiki>, fenced blocks -> <pre> (mermaid ->
+    <mermaid>), tables -> wikitable, lists, quotes, hr; {{ }} escaped
+    outside code; relative md links render as italic text"
+
+verification:
+  - "door readback on every write (OPS-2450) — delivered only after
+     size>0 + full-text match + marker"
+  - "meta stamp readback via /v1/get on samples"
+  - "final: allpages count per namespace + index pages present"
+
+status_log:
+  - "2026-12-19 ~10:45 +07: dry-run plan = 874 pages (866 docs + 7
+     family indexes + KB:Index), 0 build errors; single-page apply
+     verified end-to-end (pageid 589 + meta stamp)"
+  - "2026-12-19 ~10:50 +07: full --apply started sequential
+     (--workers 1; parallel attempt hit WP_LOCK 503s — door serializes
+     remote writes)"
+  - "2026-12-19 ~12:40 +07: tony-omen runner died mid-run at 866/866
+     content docs applied; attempt 2 on tony-dell recovered
+     scripts/wiki-kb-migrate.py + .wiki-kb-migrate-state.json from the
+     omen worktree via scp (no branch was pushed)"
+  - "2026-12-19 ~14:05 +07: final --apply wrote the 8 index pages
+     (7 family + KB:Index); allpages ns=3014 = 875 titles = 874 migrated
+     + 1 pre-existing KB:Development/ latency-probe. --restamp recovered
+     240 meta stamps lost to mddb restarts (626 already stamped, 0
+     failed). Spot-readback of CMS meta confirms wiki_title/
+     migrated_at on documents, kb-system, ada-cms-pages sources."
+
+result: |
+  DONE. 874 wiki pages live under KB: (866 content docs across
+  Operations 295 / Features 174 / System 31 / Development 29 /
+  Documents 275 / Research 43 / Bench 19, + 7 family Index pages +
+  KB:Index). Every write passed the /wiki/page door's server-side
+  OPS-2450 readback. All 866 CMS sources carry meta.wiki_title +
+  migrated_at=2026-12-19 (meta-only PATCH; docs stay live as the
+  agent-retrieval store — dual-surface by design). Full inventory
+  mapping: 2026-12-19-cms-to-wiki-batch2-inventory.jsonl (874 rows).
+  KB ns is Lockdown read+edit [inhouse,sysop] — anonymous allpages
+  lists titles but content reads need a session, as designed.

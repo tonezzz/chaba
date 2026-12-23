@@ -211,7 +211,7 @@ const MAX_BACKOFF_MS = 30000;
 // for ~30min on 2026-11-12 (298 failed embeds) before its next tick.
 // Emitting HERE at the circuit-open / failure-streak moment is what pages
 // at minute ~2 instead.
-const MDDB_OPS_URL = (process.env.MDDB_OPS_URL || "http://100.102.134.91:11023")
+const MDDB_OPS_URL = (process.env.MDDB_OPS_URL || "http://100.123.163.11:11025")
   .replace(/\/+$/, "").replace(/\/v1$/, "");
 const OPS_COLLECTION = process.env.ADA_OPS_COLLECTION || "ada-ha-events-tony";
 // N consecutive failed embed requests before embed_providers_down fires.

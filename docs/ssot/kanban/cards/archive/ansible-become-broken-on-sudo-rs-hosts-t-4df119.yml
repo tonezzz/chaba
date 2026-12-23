@@ -1,0 +1,123 @@
+id: ansible-become-broken-on-sudo-rs-hosts-t-4df119
+title: ansible become broken on sudo-rs hosts (tony-dell) — timeout waiting for privilege escalation prompt
+column: done
+updated: 2026-12-09 04:24
+priority: medium
+tags:
+- ops
+- ansible
+- tony-dell
+- found-during-sync-to-hdd
+note: 'Found 2026-12-01 while applying tony-dell-base.yml for card sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176.
+  ansible-playbook become tasks all fail: "Timeout (12s) waiting for privilege escalation prompt" / "Timed out waiting
+  for become success or become password prompt". Root cause: tony-dell runs sudo-rs 0.2.13 (Ubuntu 26.04) whose
+  prompt renders as [sudo: <custom -p prompt>] Password: — ansible 2.20.1 become plugin never matches its expected
+  prompt, so it never sends the vaulted ansible_becom'
+ref: OPS-1597
+comms:
+- at: 2026-12-01 19:02
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-01 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-01 19:33
+  from: chaba
+  text: classified as devin (fallback conf 0.29)
+- at: 2026-12-01 19:33
+  from: chaba
+  text: queued for processing
+- at: 2026-12-01 19:33
+  from: chaba
+  text: '[auto-dispatch] wave 43 (2026-12-01 19:33): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-01 19:33
+  from: chaba
+  text: 'idc02 defers: disk headroom 645MB < 2048MB floor'
+- at: 2026-12-01 19:34
+  from: tony-dell
+  text: claimed
+- at: 2026-12-01 19:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-01 19:34
+  from: chaba
+  text: started devin-task-25691201-193455-goal-fix-ansible-privilege-esc on tony-dell (dispatch)
+- at: 2026-12-01 19:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ncm-code-blocks-detail-composer] Ollama installed on tony-macbook via new
+    Ansib; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; verify.py resolves
+    REPO via `Path(__file__).parents[5]` — to replay an OLD verif; [ansible-chaba-stale-quadlet-inventory] primer
+    injected 8 lesson(s): [ansible-ve; [ansible-verify-host-software-r7] Full-fleet run 2026-11-23 (controller tony-ome;
+    [education-lesson-no-th-marker-readback] [done] Root cause: c'
+- at: 2026-12-01 19:58
+  from: devin
+  text: 'fix implemented: new sudo_rs inventory group (tony-dell/tony-omen/mn01/tony-macbook) + group_vars ansible_become_exe=sudo.ws
+    (GNU sudo shipped by sudo pkg as /usr/bin/sudo.ws). Verified: reproduced 12s timeout on ansible-core 2.20.1,
+    passes after fix on 2.20.1 AND 2.21.6; idc02 GNU-sudo regression clean; mn01 (password-required since today)
+    passes. New become-smoke.yml playbook added.'
+- at: 2026-12-01 19:59
+  from: devin
+  text: 'DONE. Root cause: ansible-core 2.20.1 (apt /usr/bin/ansible-playbook, used by systemd units) cannot match
+    sudo-rs 0.2.13 prompt format [sudo: <prompt>] Password: — only 2.21+ has the sudo-rs regex. Fix: new sudo_rs
+    inventory group (tony-dell/tony-omen/mn01/tony-macbook) + group_vars ansible_become_exe=sudo.ws — the GNU sudo
+    the sudo deb ships alongside sudo-rs; verbatim -p prompt, works on any ansible version/controller. Verified:
+    reproduced 12s timeout pre-fix, become-smoke.yml passes post-fix '
+- at: 2026-12-01 20:01
+  from: chaba
+  text: 'merge-sweep: devin-task-25691201-193455-goal-fix-ansible-privilege-esc no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-01 20:01
+  from: chaba
+  text: 'merge-sweep: merged bf43604b (dispatch/25691201-193455-goal-fix-ansible-privilege-esc from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691201-193455-goal-fix-ansible-privilege-esc.md)
+    — auto-closed'
+- at: 2026-12-01 20:01
+  from: local
+  text: 'pub milestone: card verified: ansible-become-broken-on-sudo-rs-hosts-t-4df119 on idc03 — merged bf43604b
+    (dispatch/25691201-193455-goal-fix-ansible-privilege-esc from tony-dell) -> origin/master — verified — a — merged
+    bf43604b (dispatch/25691201-193455-goal-fix-ansible-privilege-esc from tony-dell) -> origin/master — verified
+    — auto-closed [evt-e731033a29607eb9]'
+- at: 2026-12-01 20:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691201-193455-goal-fix-ansible-privilege-esc,
+    branch dispatch/25691201-193455-goal-fix-ansible-privilege-esc on tony-dell'
+- at: 2026-12-01 20:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-01 20:02
+  from: chaba
+  text: 'session-end checkpoint 32837b2a: 1 leftover file(s) committed'
+- at: 2026-12-01 20:02
+  from: chaba
+  text: banked 62 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-01 20:02
+  from: chaba
+  text: pushed dispatch/25691201-193455-goal-fix-ansible-privilege-esc to origin
+- at: 2026-12-01 20:02
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691201-193455-goal-fix-ansible-privilege-esc - not something
+    we can merge — close will block until merged'
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (7d in done, verified)
+spec: 'Goal: Fix ansible privilege escalation on hosts running sudo-rs (specifically tony-dell) where become tasks
+  fail with a timeout waiting for the prompt due to a custom sudo-rs prompt format. Host: tony-dell. Repo: chaba.
+  Constraints: Verify the fix against the actual sudo-rs prompt behavior on tony-dell without breaking standard
+  sudo behavior elsewhere. Done-condition: An ansible-playbook run containing a become task on tony-dell completes
+  successfully without timing out on privilege escalation.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-01 20:01
+  verified: true
+claim:
+  since: 2026-12-01 19:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-01 20:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691201-193455-goal-fix-ansible-privilege-esc.md

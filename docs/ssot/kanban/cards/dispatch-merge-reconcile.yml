@@ -1,0 +1,147 @@
+id: dispatch-merge-reconcile
+title: 'Dispatch pipeline: reconcile pushed-but-unmerged branches (OPS-2291 stranded ~2h)'
+column: done
+updated: 2026-12-20 09:40
+brief: OPS-2291 dispatch exit=0, branch pushed to origin, auto-merge rejected non-fast-forward x3, worktree GC'd,
+  merge-sweep found no session — complete work stranded on origin/dispatch/20261213-131131-*. Card sits in review
+  until a human notices.
+priority: high
+tags:
+- dispatch
+- ops
+spec: 'Observed 2026-12-13: card news-sentiment-thai-coverage dispatch finished exit=0 and pushed dispatch/20261213-131131-problem-verified-2026-12-13-in
+  to origin (2 commits, complete work). Auto-merge rejected non-fast-forward after 3 attempts; worktree GC''d; merge-sweep
+  reported ''no session/worktree found on tony-macbook — if the work was never pushed it may be gone'' (it WAS pushed).
+  Card stuck in review; master lacks the feature.
+
+
+  Fix (dispatch chooses):
+
+  1) merge-sweep (or a small reconcile job) scans origin/dispatch/* branches: for each, if branch is ahead of master
+  AND its card is in review/doing without a merged outcome -> attempt merge (git rebase onto master first, then
+  merge; the card-union merge driver handles card yml) or post a card comms flag ''merge-ready branch X''.
+
+  2) Auto-merge should try rebase-before-reject rather than failing after 3 plain attempts.
+
+  3) Dispatch close-out should not report done until merge is confirmed OR explicitly mark ''merge-pending'' so
+  sweeps pick it up.
+
+
+  Immediate: OPS-2291''s branch dispatch/20261213-131131-problem-verified-2026-12-13-in is merge-ready (verified
+  content: en+th dual feeds, Thai lexicons) — land it as part of this or manually now.
+
+
+  Done-when: stranded-branch detection exists and OPS-2291''s branch is merged; outcome doc notes mechanism.'
+ref: OPS-2321
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:38
+  from: chaba
+  text: classified as devin (kw:pipeline conf 1.00)
+- at: 2026-12-13 16:38
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 16:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.15 > 0.7)'
+- at: 2026-12-13 16:39
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.25 > 0.75)'
+- at: 2026-12-13 16:39
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 16:39
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 16:40
+  from: chaba
+  text: started devin-task-25691213-164015-observed-2026-12-13-card-news- on tony-dell (dispatch)
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): [audit-gap-boot-target-display-manager-dr-2d2274] re-dispatch 2026-12-12:
+    prior ; [news-sentiment-thai-coverage] merge-sweep: no session/worktree found for devin-; [audit-gap-boot-target-display-manager-dr-2d2274]
+    triage 2026-12-08: dispatch wo; [news-sentiment-thai-coverage] auto-merge not done: push rejected after 3 attemp;
+    [secrets-subdir-env-vault-gap] triage 2026-12-08: dispatch work exists but is ST; Attempt 3 of a card can still
+    be dispatched after merge-sweep'
+- at: 2026-12-13 16:45
+  from: devin
+  text: 'Known stranded branches to land (verified 2026-12-13 ~16:45): (1) dispatch/20261213-131131-problem-verified-2026-12-13-in
+    = OPS-2291 news-sentiment-thai-coverage — complete en+th dual-feed work, card in review; (2) dispatch/20261213-142526-goal-data-backed-answer-to-doe
+    = OPS-2290 sentiment-backfill-backtest — complete GDELT backfill+eval code (commit 03f8ddd), card in doing with
+    attempt-3 wrapping up. BOTH were rejected non-fast-forward by auto-merge — rebase onto current master before
+    merging '
+- at: 2026-12-13 16:51
+  from: devin
+  text: 'progress: OPS-2291 branch dispatch/20261213-131131-problem-verified-2026-12-13-in LANDED on origin/master
+    as merge e173b7b5adf (clean merge-tree, verified ancestor). Note: an empty single-parent commit 8dff7657 with
+    the same merge message slipped in first (FETCH_HEAD ambiguity) — content-neutral, real merge is on top. Now
+    implementing: merge-sweep origin-branch fallback + dispatch/* reconcile scan, auto-merge fast-rebase retry,
+    merge-pending marker.'
+- at: 2026-12-13 17:27
+  from: devin
+  text: 'done: merge-reconcile landed as 0367bdc74da on dispatch/25691213-164015-observed-2026-12-13-card-news-.
+    Three fixes: (1) close_out push-retries now gate once then cheap _merge_and_guard rebuilds (was re-running ~70s
+    pytest inside every non-FF race window — the OPS-2291 killer), attempts 3->5; (2) merge-sweep resolve_repo synthesizes
+    a probe from the session branch on origin when session evidence is GC''d, plus new sweep_stranded_branches pass
+    scanning origin dispatch/* refs -> same _merge_head la'
+- at: 2026-12-13 17:28
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691213-164015-observed-2026-12-13-card-news-/transcript.json | devin-task-25691213-164015-observed-2026-12-13-ca'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:28
+  from: chaba
+  text: pushed dispatch/25691213-164015-observed-2026-12-13-card-news- to origin
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 14b29b25f92)
+
+    error: unable to write file .dispatch-scratch/list-now.json
+
+    error: unable to write file .dispatch-scratch/litellm-cache-readout.sql
+
+    error: unable to writ — close will block until merged'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 17:32
+  from: chaba
+  text: 'merge-sweep: merged faf0643c (dispatch/25691213-164015-observed-2026-12-13-card-news- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-164015-observed-2026-12-13-card-news-.md)
+    — auto-closed'
+- at: 2026-12-13 17:32
+  from: local
+  text: 'pub milestone: card verified: dispatch-merge-reconcile on idc03 — merged faf0643c (dispatch/25691213-164015-observed-2026-12-13-card-news-
+    from tony-dell) -> origin/master — verified — a — merged faf0643c (dispatch/25691213-164015-observed-2026-12-13-card-news-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-80550b4a5f9f4510]'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-164015-observed-2026-12-13-card-news-,
+    branch dispatch/25691213-164015-observed-2026-12-13-card-news- on tony-dell'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: '[strand-conflict:1c0f34bef454|docs/ssot/jobs/lab/2026-12-13-news-sentiment-backfill.yml, experiments/gold-thb-usd-causality/score_window.py]
+    merge-sweep: dispatch/20261213-142526-goal-data-backed-answer-to-doe conflicts with origin/master: docs/ssot/jobs/lab/2026-12-13-news-sentiment-backfill.yml,
+    experiments/gold-thb-usd-causality/score_window.py — merge aborted. The card is already done+verified; resolve
+    by hand or re-dispatch'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 5691213-164015-observed-2026-12-13-card-news-/transcript.json | devin-task-25691213-164015-observed-2026-12-13-card-news-.service:
+    Consumed 17min 4.647s CPU time over 47min 33.818s wall clock time, 1.3G memory peak, 773.6M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-13 16:39
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-164015-observed-2026-12-13-card-news-.md

@@ -16,11 +16,13 @@
 #     --limit tony-macbook -e kk_backup_apply=true
 #
 # Notes:
-#   * The 2026-11-30 initial copy lands in gdrive:KK-External-Backup/2026-11-30/
-#     01_Irreplaceable/. Once it completes, move it server-side:
-#       rclone moveto gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable \
-#                      gdrive:KK-External-Backup/current
-#     so the weekly job dedups against `current/` instead of re-uploading 244G.
+#   * RESOLVED 2026-12-05: the 2026-11-30 initial-copy tree
+#     (gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable) has been
+#     consolidated into current/ — the dated dir verified empty and was
+#     purged. The weekly job dedups against current/; no moveto needed.
+#   * Drive hardware is flaky (Ugreen enclosure, repeated USB dropouts):
+#     absent drive => script skips rc=0; a stale mount can still produce
+#     I/O-error storms — check findmnt + lsblk before assuming health.
 #   * ansible.cfg sets become=True globally; this play sets become:false —
 #     everything is user-level (BatchMode SSH safe).
 - name: KK exFAT drive -> Google Drive recurring backup (tony-macbook)
@@ -181,12 +183,11 @@
         - kk_backup_apply | bool
         - kk_backup_listtimers is not skipped
 
-    - name: Reminder — post-copy server-side move to current/
+    - name: Reminder — dest tree state
       ansible.builtin.debug:
         msg: >-
-          After the 2026-11-30 initial rclone copy finishes, run on
-          tony-macbook: rclone moveto
-          gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable
-          gdrive:KK-External-Backup/current  — so this weekly job dedups
-          against current/ instead of re-uploading ~244 GiB.
+          gdrive:KK-External-Backup/current is the single backup tree
+          (the 2026-11-30 dated copy was consolidated into it and the
+          empty dated dir purged 2026-12-05). Partial until the drive
+          finishes a clean traversal — currently ~91 GiB of ~249 GiB.
       when: kk_backup_apply | bool

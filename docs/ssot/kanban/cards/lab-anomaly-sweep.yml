@@ -1,0 +1,209 @@
+id: lab-anomaly-sweep
+title: 'Anomaly sweep: ~12 cheap structural hypotheses on existing SET/XAU/THB history, batch pre-registered vs
+  placebo'
+column: done
+updated: 2026-12-22 21:23
+brief: 'Probe for luck efficiently: one dispatch tests ~12 untested anomaly classes on data we already have. Survivors
+  get promotion path; all results documented.'
+priority: medium
+tags:
+- lab,trading,anomaly
+spec: 'Tony: ''we have lots of history data, what speculations haven''t we crossed? happy with system, probing for
+  luck.'' Batch design — ONE dispatch, MANY hypotheses, all pre-registered BEFORE scoring, same era-matched placebo
+  machinery (OPS-0077 design), all results reported.
+
+
+  DATA (verified local 2026-12-19): SET index 2000+, SET50 2001+, SET100 2005+ (note: 60d hole Oct-Dec 2005 — exclude
+  or document), XAUUSD 2011+, USDTHB 2014+, foreign-trade monthly 1995+, set_stocks 67 tickers, set_constituents_pit.csv
+  + set_index_reviews/ (index inclusion data EXISTS).
+
+
+  HYPOTHESES (pre-register each, report ALL):
+
+  1. SHORT-TERM REVERSAL: 5d/21d loser decile -> next 5d/21d excess vs SET (retail overreaction prior).
+
+  2. 52-WEEK-HIGH MOMENTUM: distance-to-52wh high -> next 21d returns (George-Hwang prior).
+
+  3. TURN-OF-MONTH: last-1 + first-3 trading days vs rest (institutional flow calendar).
+
+  4. DAY-OF-WEEK: mean return by weekday, TH market.
+
+  5. MAX/LOTTERY: past-21d max daily return -> next 21d (distinct from lowvol factor — event-level lottery).
+
+  6. POST-CRASH DRIFT: after >15% drawdown from 6m high, next 20/60d excess (1973/97/2008/2020 in sample).
+
+  7. INDEX-INCLUSION EFFECT: stocks added to SET50/SET100 -> [−5,+20] CARs vs SET (we have review dates + constituents_pit).
+
+  8. SET-SEASONALITY: Apr-May (Songkran) + Oct (fiscal-year start) monthly dummies vs other months.
+
+  9. US->SET LEAD-LAG: SPX daily ret -> SET next-day open gap / same-day ret (use SPY or ^GSPC from us_prices panel).
+
+  10. XAU SEASONALITY: monthly XAU returns by calendar month (Dec-Jan hypothesis from earlier screen — proper backtest
+  now).
+
+  11. USDTHB BOT-CYCLE: USDTHB returns in 21d pre/post MPC dates vs other days.
+
+  12. VOLUME-ANOMALY: |ret|/volume spike days -> next-day reversal (informed vs noise split by sign).
+
+
+  METHOD: reuse experiments/fdi-sector-impact/backtest.py + placebo anchors; for cross-sectional ones (1,2,5) basket-sort
+  portfolios; report effect size, n, p vs placebo, era split. Cost model where tradeable.
+
+
+  Done-when: sweep report docs/reports/anomaly-sweep-<date>.md with scorecard table (12 rows x {effect, n, p_placebo,
+  era-stability}); survivors (p<0.05 AND era-consistent) -> idea-register entries + optional promotion card; explicit
+  NULL list so nothing re-treads.
+
+
+  Constraints: pandas .venv; pre-register in research/anomaly_sweep.yml committed BEFORE scoring run; handle SET100
+  2005 hole; survivorship caveat on set_stocks universe.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797662006
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  result: 'exit=1 task-25691219-133019-tony-we-have-lots-of-history-d.service: Failed with result ''exit-code''.
+    | devin-task-25691219-133019-tony-we-have-lots-of-history-d.service: Consumed 36.007s CPU time over 2min 10.522s
+    wall clock time, 1.8G memory peak.'
+  last_failure: 'exit=1 task-25691219-133019-tony-we-have-lots-of-history-d.service: Failed with result ''exit-code''.
+    | devin-task-25691219-133019-tony-we-have-lots-of-history-d.service: Consumed 36.007s CPU time over 2min 10.522s
+    wall clock time, 1.8G memory peak.'
+  runner: mn01
+  task_id: 20261219-134723-tony-we-have-lots-of-history-d
+  sweep:
+    stale_running: 2026-12-19 14:07
+  verified: true
+comms:
+- at: 2026-12-19 12:19
+  from: chaba
+  text: classified as devin (fallback conf 0.44)
+- at: 2026-12-19 12:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.17 > 0.7)'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:26
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:26
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:29
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 13:30
+  from: chaba
+  text: started devin-task-25691219-133019-tony-we-have-lots-of-history-d on tony-dell (dispatch)
+- at: 2026-12-19 13:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks + vi; Dispatch worktrees
+    lack `experiments/fdi-sector-impact/data/` — set_stocks lives; Dispatch worktrees lack `experiments/gold-thb-usd-causality/data/`
+    (gitignored) ; [fund-index-trend-rule-eval] primer injected 8 lesson(s): Dispatch worktrees lac; Dispatch worktrees
+    lack BOTH `experiments/fdi-sector-impact/d'
+- at: 2026-12-19 13:33
+  from: tony-dell
+  text: 'finished (failed): exit=1 task-25691219-133019-tony-we-have-lots-of-history-d.service: Failed with result
+    ''exit-code''. | devin-task-2569121 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 13:33
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-19 14:03'
+- at: 2026-12-19 13:46
+  from: mn01
+  text: claimed
+- at: 2026-12-19 13:47
+  from: chaba
+  text: started devin-task-20261219-134723-tony-we-have-lots-of-history-d on mn01 (dispatch)
+- at: 2026-12-19 13:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; [fund-index-trend-rule-eval]
+    primer injected 8 lesson(s): Dispatch worktrees lac; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; Dispatch worktrees lack `experiments/gold-thb-usd-causality/data/` (gitignored) ; [lab-set-microstructure-study]
+    primer injected 8 lesson(s): s'
+- at: 2026-12-19 13:52
+  from: devin
+  text: 'attempt 2 (mn01): prior run died at 2min on tony-dell — likely sandboxed path access. This run: data rsynced
+    into worktree (set_pit_stocks 295 + _tr 290 + set_stocks 87 + idx csvs), .venv pandas built, 12 hyps PRE-REGISTERED+committed
+    (research/anomaly_sweep.yml @1f49be1). Prior-art map: H7 done yesterday (WEAK), H9 done 12-14 (modest lead-lag),
+    H3/H4 partially screened, H11 equity-side NULL — sweep re-tests all 12 under one placebo yardstick.'
+- at: 2026-12-19 14:05
+  from: devin
+  text: 'DONE (attempt 2, mn01). 12 pre-registered hypotheses scored vs all history (OPS-0077 placebo machinery).
+    SURVIVORS: 5d reversal +0.85%/5d (p=0.0025), 21d momentum + 52w-high +2.83%/21d (George-Hwang confirmed), turn-of-month
+    +0.44%/4d (refines yesterday NULL), day-of-week Mon-/Fri+, XAU January +3.8%/mo, SPX->SET lead-lag re-confirmed.
+    NULLS: MAX/lottery, post-crash drift, index inclusion, SET Apr-May/Oct, USDTHB-BOT, volume-spike. Report: docs/reports/anomaly-sweep-2026-12-19.md;
+    register: 2 ne'
+- at: 2026-12-19 14:07
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-134723-tony-we-have-lots-of-history-d no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 14:09
+  from: chaba
+  text: 'merge-sweep: merged 3b1371dd (dispatch/20261219-134723-tony-we-have-lots-of-history-d from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-134723-tony-we-have-lots-of-history-d.md)
+    — auto-closed'
+- at: 2026-12-19 14:09
+  from: local
+  text: 'pub milestone: card verified: lab-anomaly-sweep on idc03 — merged 3b1371dd (dispatch/20261219-134723-tony-we-have-lots-of-history-d
+    from mn01) -> origin/master — verified — auto-c — merged 3b1371dd (dispatch/20261219-134723-tony-we-have-lots-of-history-d
+    from mn01) -> origin/master — verified — auto-closed [evt-5caaf41d15d8dfbb]'
+- at: 2026-12-19 14:09
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-134723-tony-we-have-lots-of-history-d,
+    branch dispatch/20261219-134723-tony-we-have-lots-of-history-d on mn01'
+- at: 2026-12-19 14:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 14:13
+  from: chaba
+  text: pushed dispatch/20261219-134723-tony-we-have-lots-of-history-d to origin
+- at: 2026-12-19 14:13
+  from: chaba
+  text: dispatch/20261219-134723-tony-we-have-lots-of-history-d already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 21:20
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691219-133019-tony-we-have-lots-of-history-d ended 8h ago
+    still dirty — 3 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691219-133019-tony-we-have-lots-of-history-d
+    transcript if the work matters.'
+- at: 2026-12-22 21:23
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-25691219-133019-tony-we-have-lots-of-history-d
+    head 53fc9d64 → origin refs/heads/wip/dispatch/25691219-133019-tony-we-have-lots-of-history-d'
+- at: 2026-12-22 21:23
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-25691219-133019-tony-we-have-lots-of-history-d: dropped 3 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/25691219-133019-tony-we-have-lots-of-history-d
+    transcript if needed.'
+ref: OPS-2656
+claim:
+  since: 2026-12-19 13:46
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 14:09
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-134723-tony-we-have-lots-of-history-d.md

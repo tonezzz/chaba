@@ -150,7 +150,11 @@ class FileSink(Sink):
                 r.pop("answer", None)
                 self.comment(cid, f"re-opened request {request_id}: {ask[:120]}")
                 return
-        reqs.append({"id": request_id, "ask": ask, "status": "open"})
+        # parity with ApiSink/the board-api door: never write a
+        # buttonless request — the generic proceed/hold gate applies
+        # (ssot-card-schema-producer-fields)
+        reqs.append({"id": request_id, "ask": ask, "status": "open",
+                     "options": ["proceed", "hold"]})
         self.comment(cid, f"raised request {request_id}: {ask[:120]}")
 
     def set_pipeline(self, cid: str, pipeline: dict) -> None:

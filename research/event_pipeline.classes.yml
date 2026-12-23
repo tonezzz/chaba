@@ -1,0 +1,245 @@
+# Event pipeline class configs — card ops-event-research-framework.
+#
+# One row per event class = CONFIG, not code. Adding class #21 =
+# taxonomy row (docs/ssot/event-taxonomy.yml) + harvest config + a row
+# here + a prereg file (research/prereg/<class>.yml). Target <1h.
+#
+# Fields:
+#   store_class    events/<file>.jsonl shard to read (default = class)
+#   anchor         ann_date | effective_date — REQUIRED explicit choice
+#                  (PIT rule: never conflate; corporate-action rows have
+#                  ann_date=null so effective_date is the only anchor)
+#   asset          price-panel preset (see event_pipeline.ASSETS):
+#                  fdi_th | fdi_us | pit_th | series
+#   asset_args     asset-specific overrides (series: price_csv/bench_csv)
+#   extra_assets   optional list of additional asset jobs — same class,
+#                  different universe (e.g. MOC prints -> fdi_th sectors
+#                  + USDTHB series). Each row may override any asset
+#                  field incl. resolver/entity; cells aggregate into
+#                  one class verdict (best cell wins).
+#   resolver       how store records map to study entities:
+#                  baskets_field — record.entities/meta.baskets, resolved
+#                    against asset panels (SMAP basket names + single
+#                    tickers for fdi_*; raw tickers for pit_th)
+#   windows        CAR window names subset (engine WINDOWS keys)
+#   primary        verdict focus: {window: p20} or {entity: banks,
+#                  window: p20}; omit = evaluate all cells
+#   placebo        {kind: anchor_shift|all_days, B, exclusion_td, seed,
+#                  span_pad_td, pool_cap} | {kind: none}
+#                  anchor_shift: era-matched random anchors minus
+#                    +-exclusion_td around real events (sparse classes)
+#                  all_days: every valid trading day is a candidate —
+#                    for dense classes (monthly/quarterly/clustered
+#                    events) where exclusion zones blanket the span;
+#                    event-adjacent contamination biases toward NULL
+#                    (conservative, same convention as event_calendar)
+#   verdict        {min_n, alpha, monitor_p, min_effect, side}
+#   harvest        informational — the command/feed that fills the
+#                  class shard (single writer per class)
+#   schema_map     informational — source-field -> store-field notes
+#
+# Verdict vocab: NULL | MONITOR | KILL | PROMOTE — semantics in
+# docs/kb/event-research-framework.md.
+
+classes:
+
+  macro_moc_trade:
+    store_class: macro_moc_trade
+    anchor: ann_date
+    asset: fdi_th
+    resolver: baskets_field
+    windows: [d0, p5, p20, p63, m5p20, m5p63]
+    placebo: {kind: all_days, B: 200, seed: 7, pool_cap: 400}
+    verdict: {min_n: 15, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    # prior study also tested USDTHB — a series asset (window log-return
+    # vs unconditional mean), same class, second universe
+    extra_assets:
+      - label: USDTHB
+        asset: series
+        asset_args: {price_csv: usd_thb.csv, price_col: close,
+                     data_dir: gold-thb-usd-causality/data}
+        resolver: self_asset   # every macro print anchors USDTHB
+        entity: USDTHB
+    harvest: "research/macro_release_events.py (MOC tradereport fetch)"
+    schema_map: "date->ann_date; baskets->entities; surprise/flags->meta"
+
+  fdi_project_announcement:
+    store_class: fdi_project_announcement
+    anchor: ann_date
+    asset: fdi_th
+    resolver: baskets_field
+    windows: [m5_0, d0, p5, p20, p63, m5p20, m5p63, m5p126]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 60, seed: 7,
+              span_pad_td: 60}
+    verdict: {min_n: 10, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "hand-curated catalog/events_{th,us}.jsonl -> import_catalogs.py"
+    schema_map: "date->ann_date; target_sector->entity; sector_tags->entities"
+
+  news_event:
+    store_class: news_event
+    anchor: ann_date
+    asset: fdi_th
+    resolver: baskets_field
+    windows: [m5_0, d0, p5, p20, p63]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 30, seed: 7,
+              span_pad_td: 30}
+    verdict: {min_n: 10, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "news_candidates pool -> board-api /news-event promote"
+    schema_map: "date->ann_date; baskets->entities; direction kept"
+
+  dividend_declaration:
+    store_class: dividend_declaration
+    anchor: effective_date      # xdate — declaration date NOT in source
+    asset: pit_th               # stock-level tr_close panels vs SET
+    resolver: entity_field
+    entity_field: entity        # ticker
+    windows: [m5_0, d0, p5, p20, p63, m5p20]
+    placebo: {kind: all_days, B: 200, seed: 7, pool_cap: 400}
+    verdict: {min_n: 30, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "corporate-actions-v1.jsonl (set_api XD + yahoo merge)"
+    schema_map: "xdate->effective_date (ann_date=null, PIT gap disclosed)"
+
+  earnings_surprise:
+    store_class: earnings_surprise   # populated by pead_build_events.py
+    anchor: ann_date
+    asset: pit_th
+    resolver: entity_field
+    entity_field: entity
+    windows: [d0, p5, p20, p63, m5p20]
+    placebo: {kind: all_days, B: 200, seed: 7, pool_cap: 400}
+    verdict: {min_n: 30, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "research/pead_build_events.py -> data/pead_events.csv (not yet in store — import pending)"
+    schema_map: "announce_date->ann_date; ticker->entity; eps_yoy/surprise->meta"
+
+  index_review:
+    store_class: index_review        # populated from rosters.jsonl diffs
+    anchor: effective_date
+    asset: pit_th
+    resolver: entity_field
+    entity_field: entity
+    windows: [m5_0, d0, p5, p20, m5p20]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 30, seed: 7,
+              span_pad_td: 120}
+    verdict: {min_n: 20, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "set_index_reviews/rosters.jsonl period diffs"
+    schema_map: "period_start->effective_date; add/drop->subtype; symbol->entity"
+
+  geopolitical_risk:
+    store_class: geopolitical_risk
+    anchor: ann_date
+    asset: fdi_us                   # US-sector ETF panels + SPY bench
+    resolver: entities_field
+    entities_field: entities        # sectors + countries_exposed
+    windows: [d0, p5, p20, p63]
+    placebo: {kind: all_days, B: 200, seed: 7, pool_cap: 400}
+    verdict: {min_n: 15, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "geopolitical-risk-events catalog (GDELT-derived)"
+    schema_map: "date->ann_date; type->subtype; geography->entity"
+
+  gold_politics:
+    store_class: gold_politics
+    anchor: ann_date
+    asset: series
+    asset_args: {price_csv: xau_usd.csv, price_col: close,
+                 data_dir: gold-thb-usd-causality/data}
+    resolver: self_asset            # entity = XAUUSD itself
+    entity: XAUUSD
+    windows: [d0, p5, p20, p63]
+    placebo: {kind: anchor_shift, B: 400, exclusion_td: 10, seed: 7,
+              span_pad_td: 120}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.01, side: two}
+    harvest: "WGC fsapi.gold.org QTD_FULL quarterly CB gold tonnes (open API; xlsx gated) — regime study in experiments/gold-thb-usd-causality/research/gold_cb_regime.py; event-shard harvest still TODO"
+    schema_map: "announcement date->ann_date; asset XAUUSD->entity"
+
+  fx_intervention:
+    store_class: fx_intervention
+    anchor: ann_date
+    asset: series
+    asset_args: {price_csv: usd_thb.csv, price_col: close,
+                 data_dir: gold-thb-usd-causality/data}
+    resolver: self_asset
+    entity: USDTHB
+    windows: [m1p1, m1p5, m1p21]   # spec: 1d/5d/21d forward drift
+    # risk-sentiment channel: SET index reaction on intervention days
+    extra_assets:
+      - label: SET
+        asset: series
+        asset_args: {price_csv: SET.csv, price_col: close,
+                     data_dir: gold-thb-usd-causality/data/set_pit_stocks}
+        resolver: self_asset
+        entity: SET
+    placebo: {kind: anchor_shift, B: 400, exclusion_td: 10, seed: 7,
+              span_pad_td: 120}
+    verdict: {min_n: 5, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "research/fx_intervention_harvest.py — DXY-residual detector + stated windows (BOT publishes no dates)"
+    schema_map: "episode anchor->ann_date; pair->entity; resid/dxy->meta"
+
+  # ---- cataloged-not-studied batch (card lab-cataloged-events-batch)
+  rights_issue:
+    store_class: rights_issue
+    anchor: effective_date      # ann_date NULL — XR xdate only (PIT)
+    asset: pit_th               # stock-level tr_close panels vs SET
+    resolver: entity_field
+    entity_field: entity        # ticker
+    windows: [m1p1, m1p5, m1p21] # CAR [-1,+1]/[-1,+5]/[-1,+21]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 30, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 10, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "corporate-actions-v1.jsonl -> import_catalogs.py (OPS-2609)"
+    schema_map: "xdate->effective_date; kind->subtype; symbol->entity"
+
+  shareholder_meeting:
+    store_class: shareholder_meeting
+    anchor: effective_date      # ann_date NULL — meeting/ex date only
+    asset: pit_th
+    resolver: entity_field
+    entity_field: entity
+    windows: [m1p1, m1p5, m1p21]
+    placebo: {kind: anchor_shift, B: 200, exclusion_td: 30, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.005, side: two}
+    harvest: "corporate-actions-v1.jsonl -> import_catalogs.py (OPS-2609)"
+    schema_map: "xdate->effective_date; kind=meeting->subtype"
+
+  political_protest:
+    store_class: political_protest
+    anchor: ann_date
+    asset: series               # SET index itself — market-wide class
+    asset_args: {price_csv: SET.csv, price_col: close,
+                 data_dir: gold-thb-usd-causality/data/set_pit_stocks}
+    resolver: self_asset
+    entity: SET
+    windows: [m1p1, m1p5, m1p21]
+    placebo: {kind: anchor_shift, B: 400, exclusion_td: 15, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.01, side: two}
+    harvest: "thai-protest-events hand catalog -> store (n=15, thin)"
+    schema_map: "date->ann_date; type->subtype; sectors->entities"
+
+  political_event:
+    store_class: political_event
+    anchor: ann_date
+    asset: series               # SET index itself — market-wide class
+    asset_args: {price_csv: SET.csv, price_col: close,
+                 data_dir: gold-thb-usd-causality/data/set_pit_stocks}
+    resolver: self_asset
+    entity: SET
+    windows: [m1p1, m1p5, m1p21]
+    placebo: {kind: anchor_shift, B: 400, exclusion_td: 15, seed: 7,
+              span_pad_td: 120, pool_cap: 400}
+    verdict: {min_n: 8, alpha: 0.05, monitor_p: 0.20,
+              min_effect: 0.01, side: two}
+    harvest: "political-alignment catalog/political-events.csv (OPS-2704)"
+    schema_map: "date->ann_date; type->subtype; benefit->direction"

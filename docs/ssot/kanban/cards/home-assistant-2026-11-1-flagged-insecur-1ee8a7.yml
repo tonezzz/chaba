@@ -1,0 +1,58 @@
+id: home-assistant-2026-11-1-flagged-insecur-1ee8a7
+title: Home Assistant 2026.11.1 flagged insecure - upgrade HA instances
+column: backlog
+updated: 2026-12-19 19:34
+priority: medium
+tags:
+- ops
+- security
+- home-assistant
+spec: 'Evidence: forwarded Gmail 2026-12-11 "Fwd: Update Home Assistant now: insecure version (2026.11.1) detected"
+  (filed to Archive/General).
+
+  What: upgrade every Home Assistant instance still on 2026.11.1 (see ssot.home-assistant.instances.yml) or record
+  why it is pinned. Follow the HA deployment policy: build/preview on mn-ha-dev, promote only with explicit approval.
+
+  Done when: each instance reports a current version (or a documented pin) and the ada-ha PWAs/dashboards smoke-test
+  after the upgrade.'
+ref: OPS-2733
+comms:
+- at: 2026-12-19 19:03
+  from: chaba
+  text: card captured via board-api
+- at: 2026-12-19 19:09
+  from: chaba
+  text: '**Upgrade plan (2026-12-19)** by chaba.
+
+
+    **Verified live state**
+
+    - tony-ha (prod, tony-omen :8123): 2026.8.3
+
+    - ada-ha (lab, tony-omen :8125): 2026.8.3
+
+    - mn-ha-dev (mn01 :8124): 2026.12.2  <- target version already previewed here
+
+    - michael-ha: 2026.12.2
+
+    - Both quadlets use `Image=...home-assistant:stable`; local image is 3 months old (bfdd6332e2f4); no podman
+    auto-update timer. The mail that named 2026.11.1 is stale - the real gap is tony-ha/ada-ha at 2026.8.3.
+
+
+    **Step 0 - backups/rollback (befor'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: '**Lab rung executed (ada-ha) - 2026-12-19 19:35 +07**
+
+
+    Result: ada-ha now runs 2026.12.2, state RUNNING, zero ERROR/CRITICAL since start.
+
+
+    What was done (tony-omen):
+
+    - Rollback tag: `2026.8.3-rollback` -> bfdd6332e2f4 (old :stable image; :stable tag itself untouched so tony-ha
+    cannot upgrade by accident).
+
+    - Backup: `~/ha-upgrade-backups/ada-ha-20261219/config.tar.gz` (116M) + old `ha_mcp_tools-2.0.1`.
+
+    - ada-ha quadlet pinned `Image=...:2026.12.2` (backup `.bak-20261219`), daemon-reload, restart.'

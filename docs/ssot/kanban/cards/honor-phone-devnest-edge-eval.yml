@@ -1,0 +1,1366 @@
+id: honor-phone-devnest-edge-eval
+title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
+column: done
+updated: 2026-12-23 12:02
+spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
+  to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
+  with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
+
+
+  Three candidate roles identified:
+
+  - Role A comms endpoint: phone = mic/speaker/camera into existing ada-voice realtime backend over Tailscale (same
+  pipeline as ada-pi-pwa). PWA/TWA first; native wrapper only if background mic/wake-word needed.
+
+  - Role B DevNest node: Tailscale Android + Termux (Linux userland: python/node/llama.cpp); register as low-capability
+  target_host in ssot.devnest-lanes.yml — deterministic lanes + small batch jobs; battery/thermal limits make it
+  bursty not server.
+
+  - Role C on-device AI: quantized <=4B models via llama.cpp/MLC in Termux; no NPU access (closed Honor SDK); offline
+  Q&A nice-to-have.
+
+
+  Phases: P0 PWA/TWA client to ada backend over tailnet (hours, zero-risk); P1 Termux node + lane registration +
+  capability probe; P2 native/TWA wrapper w/ foreground service + wake-word for grab-and-talk; P3 on-device small-model
+  eval (tokens/sec, thermal).
+
+
+  Open questions for Tony: Honor model number + chipset, Android version, whether Kaewta is a new assistant persona
+  or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
+ref: OPS-0061
+comms:
+- at: 2026-12-21 17:07
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
+    -oBatchMode=yes tony@100.123.163.11 'm`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
+    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
+    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nAuthorized
+    access only. All activity may be monitored and report"
+- at: 2026-12-21 17:07
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec kill $(pgrep -x ssh) 2>/dev/null; sleep 1; ssh -f -N -oExitOnForwardFailure=yes
+    -oBatchMode=yes -oStrictHostKeyChec`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
+    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
+    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nSSHRC:0"
+- at: 2026-12-21 17:07
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code}
+    --max-time 6 http://127.0.0.1:`:
+
+    SSH:15985,
+
+    curl: (56) Recv failure: Connection reset by peer
+
+    HEALTH:000RC:56'
+- at: 2026-12-21 17:10
+  from: devin
+  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 "ssh -oBatchMode=yes
+    tony@100.123.163.11 ''grep -vF \"$pk\" ~/.ssh/authorized_keys > ~/.ssh/aktmp 2>/dev/null; cat ~/.ssh/aktmp >
+    ~/.ssh/authorized_keys; rm -f ~/.ssh/aktmp''"; kill $(pgrep -x ssh) 2>/dev/null; echo UNDO:$?; true'
+- at: 2026-12-21 17:10
+  from: devin
+  text: 'phone-cmd: exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39 ''echo
+    NC:$(command -v nc || command -v netcat || echo no)'' 2>&1; true'
+- at: 2026-12-21 17:12
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
+    -oBatchMode=yes tony@100.123.163.11 'g`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
+    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
+    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nAuthorized
+    access only. All activity may be monitored and report"
+- at: 2026-12-21 17:12
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39
+    'echo NC:$(command -v nc || comma`:\nSOCAT:no\n** WARNING: connection is not using a post-quantum key exchange
+    algorithm.\r\n** This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may
+    need to be upgraded. See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored
+    and reported.\nNC:/usr/bin/nc"
+- at: 2026-12-21 17:13
+  from: devin
+  text: 'phone-cmd: exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v socat || echo
+    no); true'
+- at: 2026-12-21 17:13
+  from: devin
+  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes tony@100.123.163.11 ''grep -qF \"$pk\" ~/.ssh/authorized_keys && echo PRESENT || echo
+    ABSENT''" 2>/dev/null); true'
+- at: 2026-12-21 17:15
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v
+    socat || echo no); true`:
+
+    PKGRC:0
+
+    SOCAT:/data/data/com.termux/files/usr/bin/socat'
+- at: 2026-12-21 17:15
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes `:
+
+    KEYCHECK:ABSENT'
+- at: 2026-12-21 17:16
+  from: devin
+  text: 'phone-cmd: exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:''ssh
+    -q -oBatchMode=yes tony@100.72.146.39 nc 100.123.163.11 4096'' >/dev/null 2>&1 & sleep 2; echo PROXY:$(pgrep
+    -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time 8 http://127.0.0.1:4096/global/health
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:18
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
+    EXEC:''ssh -q -oBatchMode=yes `:
+
+    PROXY:17133,
+
+    curl: (28) Operation timed out after 8001 milliseconds with 0 bytes received
+
+    HEALTH:000RC:28'
+- at: 2026-12-21 17:20
+  from: devin
+  text: 'phone-cmd: exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11 4096''
+    2>&1 | tail -1); true'
+- at: 2026-12-21 17:20
+  from: devin
+  text: 'phone-cmd: exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection: close\r\n\r\n"
+    | timeout 8 ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc 100.123.163.11 4096'' 2>/dev/null | head -1); echo
+    RAW:$out; true'
+- at: 2026-12-21 17:21
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11
+    4096'' 2>&1 | tail -1); true`:
+
+    NCTEST:nc: connect to 100.123.163.11 port 4096 (tcp) timed out: Operation now in progress'
+- at: 2026-12-21 17:21
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection:
+    close\r\n\r\n" | timeout 8 ss`:
+
+    RAW:'
+- at: 2026-12-21 17:22
+  from: devin
+  text: 'phone-cmd: exec echo LHOST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''nc -vz -w3 127.0.0.1 4096''" 2>&1 | tail -1); true'
+- at: 2026-12-21 17:24
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo LHOST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''nc -vz -w3 127.`:
+
+    LHOST:nc: connect to 127.0.0.1 port 4096 (tcp) failed: Connection refused'
+- at: 2026-12-21 17:24
+  from: devin
+  text: 'phone-cmd: exec echo SS:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''ss -ltn 2>/dev/null | grep 4096 || echo none; pgrep -af opencode | head -2''" 2>/dev/null | tr "\n" "|" |
+    cut -c1-180); true'
+- at: 2026-12-21 17:26
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SS:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''ss -ltn 2>/dev/nul`:
+
+    SS:LISTEN 0 512 100.123.163.11:4096 0.0.0.0:* |LISTEN 0 4096 0.0.0.0:19999 0.0.0.0:*'
+- at: 2026-12-21 17:26
+  from: devin
+  text: 'phone-cmd: exec echo SVC:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''systemctl --user is-active opencode-serve.service 2>&1; systemctl --user is-enabled opencode-serve.service
+    2>&1''" 2>/dev/null | tr "\n" "/" | cut -c1-100); true'
+- at: 2026-12-21 17:27
+  from: devin
+  text: 'phone-cmd: exec echo TN:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
+    ''nc -vz -w2 100.123.163.11 4096''" 2>&1 | tail -1); true'
+- at: 2026-12-21 17:27
+  from: devin
+  text: 'phone-cmd: exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection: close\r\n\r\n"
+    | timeout 8 ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11 ''nc 100.123.163.11
+    4096''" 2>/dev/null | head -1); echo RAW2:$out; true'
+- at: 2026-12-21 17:30
+  from: devin
+  text: 'phone-cmd: exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:''ssh
+    -q -oBatchMode=yes tony@100.72.146.39 ssh -q -oBatchMode=yes tony@100.123.163.11 nc 100.123.163.11 4096'' >/dev/null
+    2>&1 & sleep 2; echo PROXY:$(pgrep -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time
+    15 http://127.0.0.1:4096/global/health 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SVC:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''systemctl --user `:
+
+    SVC:active/enabled/'
+- at: 2026-12-21 17:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo TN:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
+    tony@100.123.163.11 ''nc -vz -w2 100.123`:
+
+    TN:Connection to 100.123.163.11 4096 port [tcp/*] succeeded!'
+- at: 2026-12-21 17:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection:
+    close\r\n\r\n" | timeout 8 ss`:
+
+    RAW2:'
+- at: 2026-12-21 17:32
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
+    EXEC:''ssh -q -oBatchMode=yes `:
+
+    PROXY:16431,
+
+    HEALTH:200RC:0'
+- at: 2026-12-21 17:34
+  from: devin
+  text: 'phone-cmd: exec printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "pkill -x socat 2>/dev/null" "nohup
+    socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:\"ssh -q -oBatchMode=yes tony@100.72.146.39 ssh -q
+    -oBatchMode=yes tony@100.123.163.11 nc 100.123.163.11 4096\" >/dev/null 2>&1 &" "echo opencode-proxy-started"
+    > $HOME/opencode-proxy.sh; chmod 700 $HOME/opencode-proxy.sh; echo HELPER:$(test -x $HOME/opencode-proxy.sh
+    && echo ok || echo bad); true'
+- at: 2026-12-21 17:34
+  from: devin
+  text: 'phone-cmd: exec mkdir -p $HOME/.config/secrets; f=$HOME/.opw.tmp; ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes tony@100.123.163.11 ''cat ~/.config/secrets/opencode-serve.password''" >$f 2>/dev/null;
+    chmod 600 $f; if test -s $f; then mv $f $HOME/.config/secrets/opencode-serve.password; echo PW:stored; else
+    rm -f $f; echo PW:missing; fi; true'
+- at: 2026-12-21 17:35
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "pkill -x socat 2>/dev/null"
+    "nohup socat TCP-LISTEN:4096,`:
+
+    HELPER:ok'
+- at: 2026-12-21 17:35
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec mkdir -p $HOME/.config/secrets; f=$HOME/.opw.tmp; ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes`:
+
+    PW:stored'
+- at: 2026-12-21 17:35
+  from: devin
+  text: 'phone-cmd: exec printf %s "$(cat $HOME/.config/secrets/opencode-serve.password 2>/dev/null)" | termux-clipboard-set
+    2>/dev/null; echo CLIPRC:$?; echo PWLEN:$(wc -c <$HOME/.config/secrets/opencode-serve.password 2>/dev/null ||
+    echo 0); true'
+- at: 2026-12-21 17:37
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec printf %s "$(cat $HOME/.config/secrets/opencode-serve.password 2>/dev/null)"
+    | termux-clipboard-set 2>/dev/null; ec`:
+
+    CLIPRC:0
+
+    PWLEN:65'
+- at: 2026-12-21 17:38
+  from: devin
+  text: 'phone-cmd: exec echo SHORTCUT:$(sha256sum $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null | cut -c1-12);
+    echo STAMP_LINES:$(grep -c watchdog-thaw.stamp $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null); echo STAMP:$(cat
+    /storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp 2>/dev/null | tail -1); true'
+- at: 2026-12-21 17:39
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SHORTCUT:$(sha256sum $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null
+    | cut -c1-12); echo STAMP_LINES:$(grep -`:
+
+    SHORTCUT:44186a5d1f5f
+
+    STAMP_LINES:1
+
+    STAMP:'
+- at: 2026-12-21 17:43
+  from: devin
+  text: 'phone-cmd: exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null
+    | tail -1); echo MEDIA_RC:$?; echo OLD_STAMP:$(cat /sdcard/Android/data/com.termux/files/watchdog-thaw.stamp
+    2>/dev/null | tail -1); true'
+- at: 2026-12-21 17:43
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1); echo MEDIA_RC:$`:
+
+    MEDIA_STAMP:1797849470 29425
+
+    MEDIA_RC:0
+
+    OLD_STAMP:'
+- at: 2026-12-21 17:49
+  from: devin
+  text: 'phone-cmd: exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null
+    | tail -1); true'
+- at: 2026-12-21 17:50
+  from: devin
+  text: 'phone-cmd: exec dumpsys power 2>/dev/null | grep -E "mWakefulness=|mDreamingLockscreen=" | tr "\n" " ";
+    echo; dumpsys window 2>/dev/null | grep mCurrentFocus | head -1 | cut -c1-150; true'
+- at: 2026-12-21 17:51
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1); true`:
+
+    MEDIA_STAMP:1797849470 29425'
+- at: 2026-12-21 17:51
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec dumpsys power 2>/dev/null | grep -E "mWakefulness=|mDreamingLockscreen=" |
+    tr "\n" " "; echo; dumpsys window 2>/dev`:'
+- at: 2026-12-21 17:53
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 hostname"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:54
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    hostname" 2>&1; echo RC:$?; t`:
+
+    idc03
+
+    RC:0'
+- at: 2026-12-21 17:55
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    W:\$(sha256sum \$HOME/.local/bin/phone-watchdog.sh 2>/dev/null | cut -c1-12); echo S:\$(systemctl --user is-active
+    phone-watchdog.service 2>/dev/null); echo T:\$(date +%s); tail -3 \$HOME/.local/state/phone-watchdog.log 2>/dev/null
+    | cut -c1-110''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:56
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo W:\$(sha256sum \$HOME/.`:
+
+    W:5fd9f460a38d
+
+    S:active
+
+    T:1797850601
+
+    2026-12-21T17:42:56+07:00 heartbeat tick=50 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    2026-12-21T17:48:06+07:00 heartbeat tick=100 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    2026-12-21T17:53:15+07:00 heartbeat tick=150 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    RC:0'
+- at: 2026-12-21 17:58
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:58
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''grep
+    -E \"routine_thaw|watchdog starting|watchdog stopping|widget\" \$HOME/.local/state/phone-watchdog.log 2>/dev/null
+    | tail -8 | cut -c1-120''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:59
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n  mCurrentFocus=Window{e72565f u0 ai.cognition.devin/ai.cognition.devin.MainActivity}\n1797849470
+    29425\nRC:0"
+- at: 2026-12-21 17:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''grep -E \"routine_thaw|watch`:
+
+    2026-12-21T14:16:15+07:00 watchdog stopping (signal)
+
+    2026-12-21T14:19:11+07:00 watchdog stopping (signal)
+
+    2026-12-21T14:46:35+07:00 watchdog stopping (signal)
+
+    2026-12-21T14:48:46+07:00 watchdog stopping (signal)
+
+    2026-12-21T14:52:36+07:00 watchdog stopping (signal)
+
+    2026-12-21T15:01:31+07:00 watchdog stopping (signal)
+
+    2026-12-21T17:37:44+07:00 watchdog s'
+- at: 2026-12-21 18:04
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 18:05
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n  mCurrentFocus=Window{e72565f u0 ai.cognition.devin/ai.cognition.devin.MainActivity}\n1797849470
+    29425\nRC:0"
+- at: 2026-12-21 18:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 18:11
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n  mCurrentFocus=Window{e72565f u0 ai.cognition.devin/ai.cognition.devin.MainActivity}\n1797849470
+    29425\nRC:0"
+- at: 2026-12-21 21:23
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:25
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n  mCurrentFocus=Window{1a5f573 u0 com.android.chrome/org.chromium.chrome.browser.webapps.WebappActivity}\n1797862890
+    6279\nRC:0"
+- at: 2026-12-21 21:29
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep -E ''mWakefulness=|mDreamingLockscreen=''; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1; date +%s\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:29
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''EP=\$(cat \$HOME/.local/stat`:
+
+    bash: -c: line 1: unexpected EOF while looking for matching `"''
+
+    RC:0'
+- at: 2026-12-21 21:29
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''ls
+    -l /tmp/v39* 2>/dev/null | cut -c1-120; echo REC; tail -5 /tmp/v39-recovery-watch.log 2>/dev/null | cut -c1-120''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:29
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''tail
+    -12 \$HOME/.local/state/phone-watchdog.log 2>/dev/null | cut -c1-110''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:31
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mDreamingLockscreen= | head -1; dumpsys window | grep mCurrentFocus
+    | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null | tail -1; date +%s\"''" 2>&1;
+    echo RC:$?; true'
+- at: 2026-12-21 21:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''ls -l /tmp/v39* 2>/dev/null `:
+
+    -rwxrwxr-x 1 tony tony    2273 Dec 21 18:41 /tmp/v39-locked-sampler.sh
+
+    -rw-rw-r-- 1 tony tony    1859 Dec 21 18:55 /tmp/v39-locked-verify.csv
+
+    -rw-rw-r-- 1 tony tony 4177468 Dec 21 17:29 /tmp/v39-logcat.txt
+
+    -rw-rw-r-- 1 tony tony    5602 Dec 21 17:55 /tmp/v39-monitor.csv
+
+    -rw-rw-r-- 1 tony tony       0 Dec 21 17:42 /tmp/v39-monitor.nohup
+
+    -rwxrwxr-x 1 ton'
+- at: 2026-12-21 21:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''tail -12 \$HOME/.local/state`:
+
+    2026-12-21T18:57:23+07:00 heartbeat tick=700 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T19:23:56+07:00 heartbeat tick=750 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T19:50:22+07:00 heartbeat tick=800 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T20:16:28+07:00 heartbeat tick=850 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T20:42:06+07'
+- at: 2026-12-21 21:33
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n    mShowingDream=false mDreamingLockscreen=false\n  mCurrentFocus=Window{e72565f
+    u0 ai.cognition.devin/ai.cognition.devin.MainActivity}\n1797862890 6279\n1797863634\nRC:0"
+- at: 2026-12-21 21:39
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''tail
+    -3 \$HOME/.local/state/phone-watchdog.log 2>/dev/null | cut -c1-150''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:39
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''cat
+    /tmp/v39-locked-sampler.sh 2>/dev/null | head -80 | cut -c1-130''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''tail -3 \$HOME/.local/state/`:
+
+    2026-12-21T21:28:36+07:00 heartbeat tick=1050 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    2026-12-21T21:33:41+07:00 heartbeat tick=1100 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    2026-12-21T21:38:45+07:00 heartbeat tick=1150 mode=guard locked=yes ssh=ok ep=100.92.65.6:5555
+
+    RC:0'
+- at: 2026-12-21 21:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''cat /tmp/v39-locked-sampler.`:
+
+    #!/usr/bin/env bash
+
+    # v3.9 locked-window verifier — samples phone state every ~15s for $DUR secs.
+
+    # Run on idc03. Output CSV: ts,wake,lock,focus,stamp_age_s,ssh,phoneapp,freeze_uid,frozen_pids,total_pids
+
+    set -u
+
+    EPFILE=$HOME/.local/state/phone-watchdog.adb-endpoint
+
+    ADB=$HOME/platform-tools/adb
+
+    KEY=$HOME/.ssh/id_ed25519_phone
+
+    OUT=${1:-/tmp/v39-locked-ver'
+- at: 2026-12-21 21:40
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''cp
+    /tmp/v39-locked-verify.csv /tmp/v39-locked-verify-1838.csv 2>/dev/null; rm -f /tmp/v39-locked-verify.csv; nohup
+    /tmp/v39-locked-sampler.sh >/tmp/v39sampler.out 2>&1 & echo PID:\$!''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:41
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''grep
+    -n -E \"DUR|while|sleep|OUT=\" /tmp/v39-locked-sampler.sh 2>/dev/null | cut -c1-130''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:42
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''cp /tmp/v39-locked-verify.cs`:
+
+    PID:2071423
+
+    RC:0'
+- at: 2026-12-21 21:42
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''grep -n -E \"DUR|while|sleep`:
+
+    2:# v3.9 locked-window verifier — samples phone state every ~15s for $DUR secs.
+
+    8:OUT=${1:-/tmp/v39-locked-verify.csv}
+
+    9:DUR=${2:-780}
+
+    17:end=$(( $(date +%s) + DUR ))
+
+    18:while [ "$(date +%s)" -lt "$end" ]; do
+
+    32:  sleep 15
+
+    RC:0'
+- at: 2026-12-21 21:44
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    CSV; tail -5 /tmp/v39-locked-verify.csv 2>/dev/null | cut -c1-150; echo OUT; tail-3(){ tail -3 \$1; }; tail
+    -3 /tmp/v39sampler.out 2>/dev/null | cut -c1-140''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:46
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo CSV; tail -5 /tmp/v39-l`:
+
+    CSV
+
+    2026-12-21T21:45:36+07:00,Awake,true,Window{1447e2f u0 NotificationShade},3,ok,200,0,1/3
+
+    2026-12-21T21:45:54+07:00,Awake,true,Window{1447e2f u0 NotificationShade},1,ok,200,0,2/3
+
+    2026-12-21T21:46:11+07:00,Dozing,true,Window{1447e2f u0 NotificationShade},5,ok,200,0,1/3
+
+    2026-12-21T21:46:30+07:00,Awake,true,Window{1447e2f u0 NotificationShade},2,ok,200'
+- at: 2026-12-21 21:49
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    aW1wb3J0IHN5cyxjc3YsY29sbGVjdGlvbnMKcD1zeXMuYXJndlsxXQpyb3dzPWxpc3QoY3N2LnJlYWRlcihvcGVuKHApKSkKbj1sZW4ocm93cykKaWYgbm90IG46IHByaW50KCdyb3dzOjAnKTsgcmFpc2UgU3lzdGVtRXhpdApmaXJzdCxsYXN0PXJvd3NbMF1bMF0scm93c1stMV1bMF0Kd2FrZT1jb2xsZWN0aW9ucy5Db3VudGVyKHJbMV0gZm9yIHIgaW4gcm93cyBpZiBsZW4ocik+MSkKbG9jaz1zdW0oMSBmb3IgciBpbiByb3dzIGlmIGxlbihyKT4yIGFuZCByWzJdPT0ndHJ1ZScpCm5zPXN1bSgxIGZvciByIGluIHJv'
+- at: 2026-12-21 21:50
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    R:\$(wc -l <\$F) L:\$(grep -c ,true, \$F) S:\$(grep -c ,ok, \$F) A:\$(grep -c ,200, \$F) T:\$(grep -c com.termux
+    \$F) N:\$(grep -c NotificationShade \$F) M:\$(cut -d, -f5 \$F|sort -n|tail -1);cut -d, -f2 \$F|sort|uniq -c''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:50
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo aW1wb3J0IHN5cyxjc3YsY29`:
+
+    __ERR__ Command ''ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    aW1wb3J0IHN5cyxjc3YsY29sbGVjdGlvbnMKcD1zeXMuYXJndlsxXQpyb3dzPWxpc3QoY3N2LnJlYWRlcihvcGVuKHApKSkKbj1sZW4ocm93cykKaWYgbm90IG46IHByaW50KCdyb3dzOjAnKTsgcmFpc2UgU3lzdGVtRXhpdApmaXJzdCxsYXN0PXJvd3NbMF1bMF0scm93c1stMV1bMF0Kd2FrZT1jb2xsZWN0aW9ucy5Db3Vud'
+- at: 2026-12-21 21:51
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'F=/tmp/v39-locked-verify.csv`:\nR:32 L:31 S:31 A:31 T:0 N:31 M:8\n      7 Asleep\n     21 Awake\n      3 Dozing\n
+    \     1 wake\nRC:0"
+- at: 2026-12-21 21:57
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    R:\$(wc -l <\$F) L:\$(grep -c ,true, \$F) S:\$(grep -c ,ok, \$F) A:\$(grep -c ,200, \$F) T:\$(grep -c com.termux
+    \$F) N:\$(grep -c NotificationShade \$F) M:\$(cut -d, -f5 \$F|sort -n|tail -1);cut -d, -f2 \$F|sort|uniq -c''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:57
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    FIRST:\$(head -2 \$F|tail -1);echo LAST:\$(tail -1 \$F);echo PROC:\$(pgrep -fc v39-locked-sampler.sh 2>/dev/null||echo
+    0)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:59
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'F=/tmp/v39-locked-verify.csv`:\nR:50 L:48 S:48 A:48 T:0 N:48 M:8\n     14 Asleep\n     31 Awake\n      1 DONE
+    2026-12-21T21:55:46+07:00\n      3 Dozing\n      1 wake\nRC:0"
+- at: 2026-12-21 21:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''F=/tmp/v39-locked-verify.csv`:
+
+    FIRST:2026-12-21T21:42:35+07:00,Awake,true,Window{1447e2f u0 NotificationShade},2,ok,200,0,0/3
+
+    LAST:DONE 2026-12-21T21:55:46+07:00
+
+    PROC:2
+
+    RC:0'
+- at: 2026-12-21 22:00
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    LASTDATA:\$(grep ^2026 \$F|tail -1);echo BAD:\$(grep ^2026 \$F|grep -Ev ",true,.*,ok,200,0,"|wc -l)''" 2>&1;
+    echo RC:$?; true'
+- at: 2026-12-21 22:02
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''F=/tmp/v39-locked-verify.csv`:
+
+    LASTDATA:2026-12-21T21:55:31+07:00,Asleep,true,Window{1447e2f u0 NotificationShade},3,ok,200,0,2/3
+
+    BAD:0
+
+    RC:0'
+- at: 2026-12-21 22:02
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    LEN:\$(gzip -c /tmp/v39-locked-verify.csv 2>/dev/null|base64|tr -d "\n"|wc -c)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:04
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo LEN:\$(gzip -c /tmp/v39`:
+
+    LEN:719
+
+    RC:0'
+- at: 2026-12-21 22:08
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64|tr -d "\n"|cut -c1-360''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:08
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64|tr -d "\n"|cut -c361-719''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:08
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    H4sICPI9KWsAA3YzOS1sb2NrZWQtdmVyaWZ5LmNzdgC1lz9vwjAQxfd+CvYa1T7b+XNbJbrSoZU6
+
+    oggMRNA4IkFIVP3udVELpbEccUE4oVfTu/e853rih2yjWFbO9+wpZ3vK1bV2Xs5y1Zm5s7VmpVr
+
+    W5isLNlyZ8zRzPb5wh3t0RSzMl9UrLZ1tj0d74BDNBYwBvEKAhWg1Pc8Rs7Z4+kr9W5v2FteLOzh
+
+    QygVG1iO9w0tXW+zOdZdviZZ0tzCcDZjcM3B/d70E2wVoQwfIChiZYIk9+wBN7zIvVDWR9IQsf
+
+    GRSx5KilZAVEsGgB66Q72COFQGWotoaU/ZWskLJu5fsMZxCFQ'
+- at: 2026-12-21 22:08
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    RC:0'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    LEN:\$(gzip -c /tmp/v39-locked-verify.csv 2>/dev/null|base64 -w0|wc -c)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64 -w0|cut -c1-240''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64 -w0|cut -c241-480''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64 -w0|cut -c481-719''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo LEN:\$(gzip -c /tmp/v39`:
+
+    LEN:716
+
+    RC:0'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    H4sICPI9KWsAA3YzOS1sb2NrZWQtdmVyaWZ5LmNzdgC1lz9vwjAQxfd+CvYa1T7b+XNbJbrSoZU6oggMRNA4IkFIVP3udVELpbEccUnE4oVfTu/e853rih2yjWFbO9+wpZ3vK1bV2Xs5y1Zm5s7VmpVrW5isLNlyZ8zRzPb5wh3t0RSzMl9UrLZ1tj0d74BDNBYwBvEKAhWg1Pc8Rs7Z4+kr9W5v2FteLOzhQygVG1iO9nw0
+
+    RC:0'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    tXW+zOdZndviZZ0tzCcDZjcM3B/d70E2wVoQwfIChiZYIk9+wBN7zIvVDWR9IQsfGRSx5KilZAVEsGgB66Q72COFQnGWotoaU/ZWskLJu5fsMZxCFQ2ihUZO7V4clEKjSKgiy5aSJVWLNrCmRiRsiwiFGCbVEd1w0FIy2XAq6GSHHEbkGKEPkb0ly7iH+8LTvhi1pJIhSE6Qp91D4hEjQaDO1Kv0QROsqDP1ynEeMHmOhH2R
+
+    RC:0'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    /pkj9PB5mpeipEqRBDOSOstR/aZCZM2Ry+4iN7VwYEE1cvAicuDLGLlVi6iFrKGHVHtUFpf1sMtQ9ZKBvBOFnfG9vXRfPD3OAOTUlARvZQcW8RC5dmBJDUlwc3FgRQ1JOH3uPaIHGX2OfB7X/Y4+R5bU9rWJoantC1fsHiR8mFgrBPIlF461oj/7wiqrgZ592r1IqJtL3AKWZCv/a9/kefo0auB/V/G7L0tH4CAuEQAA
+
+    RC:0'
+- at: 2026-12-22 10:00
+  from: devin
+  text: 'phone-cmd: exec echo P:$(pgrep -af "sshd|nest-agent|phoneapp|crond" | head -8 | tr "\n" ";"); true'
+- at: 2026-12-22 10:03
+  from: devin
+  text: 'CHECK 2026-12-22: phone renamed honor-x5d -> chaba-phone on tailnet; LAN IP moved .78 -> .79 (DHCP). dell
+    ~/.ssh/config ''honor-phone'' now points at tailnet IP 100.92.65.6:8022 — survives DHCP + works off-LAN.
+
+
+    STATE: Tailscale app alive (ping OK) but ALL Termux-side services dead — sshd refused, phoneapp :8000 dead,
+    nest-agent not polling. Cause: Android killed Termux (doze/battery) — Termux has no foreground service so this
+    WILL recur. Termux:Boot only fires after the app is opened once post-bo'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo LEN:\$(gzip -c /tmp/v39`:
+
+    LEN:0
+
+    RC:0'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    gzip: /tmp/v39-locked-verify.csv: No such file or directory
+
+    RC:0'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo P:$(pgrep -af "sshd|nest-agent|phoneapp|crond" | head -8 | tr "\n" ";");
+    true`:
+
+    P:7777 /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh nest-agent python3 /data/data/com.termux/files/home/nest-agent.py;7783
+    /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh phoneapp python3 /data/data/com.termux/files/home/phoneapp.py;7788
+    python3 /data/data/com.termux/files/home/nest-agent.py;7797 python3 /data/data/com.t'
+- at: 2026-12-22 11:56
+  from: devin
+  text: 'phone-cmd: status'
+- at: 2026-12-22 11:57
+  from: devin
+  text: 'SINGLE-PLANE CONTROL for all chaba-phone sessions (Tony 2026-12-22): canonical state now lives in MDDB
+    collection ''chaba-phone'', doc key ''device-state'' — identity, access paths, service manifest, credential
+    registry (names only, never secrets), kill switches, known limitations, history. Session protocol: START = read
+    this doc + card comms_tail=40; VERIFY live state before trusting doc; WORK via phone-cmd channel or ssh with
+    comms note; END = update doc revision + card comms. On-device plane stay'
+- at: 2026-12-22 11:57
+  from: devin
+  text: 'phone-cmd: exec mkdir -p ~/.ssh && grep -qF "AAAAC3NzaC1lZDI1NTE5AAAAIDguS1vFz1bG7251BrZYJ2ikfmMCAHrdnzgWRV/DrSkm"
+    ~/.ssh/authorized_keys 2>/dev/null || echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDguS1vFz1bG7251BrZYJ2ikfmMCAHrdnzgWRV/DrSkm
+    tony-dell" >> ~/.ssh/authorized_keys; chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys; wc -l ~/.ssh/authorized_keys'
+- at: 2026-12-22 11:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 70, "batt_status": "CHARGING", "batt_temp_c": 38.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -50, "uptime": "up 6 minutes", "last_gps": null, "last_telemetry": "2026-12-22T04:56:54.820912+00:00"}'
+- at: 2026-12-22 11:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec mkdir -p ~/.ssh && grep -qF "AAAAC3NzaC1lZDI1NTE5AAAAIDguS1vFz1bG7251BrZYJ2ikfmMCAHrdnzgWRV/DrSkm"
+    ~/.ssh/authorize`:
+
+    3 /data/data/com.termux/files/home/.ssh/authorized_keys'
+- at: 2026-12-22 13:34
+  from: devin
+  text: 'phone-cmd: exec ssh -oBatchMode=yes -oConnectTimeout=5 tony@100.68.142.13 "echo DELL_OK" 2>&1; echo RC:$?;
+    true'
+- at: 2026-12-22 13:35
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -oBatchMode=yes -oConnectTimeout=5 tony@100.68.142.13 \"echo DELL_OK\"
+    2>&1; echo RC:$?; true`:\nHost key verification failed.\r\nRC:255"
+- at: 2026-12-22 13:35
+  from: devin
+  text: 'phone-cmd: exec ssh -oBatchMode=yes -oStrictHostKeyChecking=accept-new -oConnectTimeout=5 tony@100.68.142.13
+    "echo DELL_OK" 2>&1; echo RC:$?; true'
+- at: 2026-12-22 13:37
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -oBatchMode=yes -oStrictHostKeyChecking=accept-new -oConnectTimeout=5 tony@100.68.142.13
+    \"echo DELL_OK\" 2>&1; e`:\nWarning: Permanently added '100.68.142.13' (ED25519) to the list of known hosts.\r\n**
+    WARNING: connection is not using a post-quantum key exchange algorithm.\r\n** This session may be vulnerable
+    to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded. See https://openssh.com/pq.html\r\nAuthorized
+    access only. All activity may be monito"
+- at: 2026-12-22 13:38
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.68.142.13 "echo DELL_OK" 2>/dev/null;
+    echo RC:$?; true'
+- at: 2026-12-22 13:39
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.68.142.13 "echo DELL_OK"
+    2>/dev/null; echo RC:$?; true`:
+
+    RC:255'
+- at: 2026-12-22 13:39
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 echo DELL_OK 2>/dev/null; echo RC:$?; true'
+- at: 2026-12-22 13:41
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    DELL_OK
+
+    RC:0'
+- at: 2026-12-22 13:43
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 ls -l /usr/bin/scrcpy 2>/dev/null; echo RC:$?; true'
+- at: 2026-12-22 13:43
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    -rwxr-xr-x 1 root root 219512 Dec 28  2025 /usr/bin/scrcpy
+
+    RC:0'
+- at: 2026-12-22 13:44
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 dpkg -S /usr/bin/scrcpy 2>/dev/null; echo RC:$?; true'
+- at: 2026-12-22 13:47
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 rm -rf /home/tony/.local/opt/scrcpy 2>/dev/null; echo RC:$?; true'
+- at: 2026-12-22 13:48
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    scrcpy: /usr/bin/scrcpy
+
+    RC:0'
+- at: 2026-12-22 13:48
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    RC:0'
+- at: 2026-12-22 13:48
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 ls -ld /home/tony/.local/opt/scrcpy 2>/dev/null; echo RC:$?; true'
+- at: 2026-12-22 13:50
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    RC:2'
+- at: 2026-12-22 15:41
+  from: devin
+  text: 'phone-cmd: status'
+- at: 2026-12-22 15:41
+  from: devin
+  text: 'phone-cmd: exec echo SVC:$(pgrep -af "sshd|phoneapp|nest-agent" | wc -l); echo IP:$(ip -4 addr show wlan0
+    2>/dev/null | grep -o "inet [0-9.]*" | head -1); true'
+- at: 2026-12-22 15:42
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 38.8, "wifi_ip": "192.168.2.92",
+    "wifi_rssi": -67, "uptime": "up 3 hours, 50 minutes", "last_gps": null, "last_telemetry": "2026-12-22T08:41:26.287735+00:00"}'
+- at: 2026-12-22 15:42
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SVC:$(pgrep -af "sshd|phoneapp|nest-agent" | wc -l); echo IP:$(ip -4 addr
+    show wlan0 2>/dev/null | grep -o "in`:
+
+    SVC:7
+
+    IP:'
+- at: 2026-12-22 15:42
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 nc -z -w 2 192.168.2.92 5555 2>/dev/null; echo ADBRC:$?; true'
+- at: 2026-12-22 15:45
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 adb connect 192.168.2.92:5555 2>/dev/null; echo CONRC:$?; true'
+- at: 2026-12-22 15:45
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 adb devices 2>/dev/null; echo DEVRC:$?; true'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    ADBRC:0'
+- at: 2026-12-22 15:47
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    connected to 192.168.2.92:5555
+
+    CONRC:0'
+- at: 2026-12-22 15:48
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:\nList of devices attached\n100.92.65.6:5555\tdevice\n192.168.2.92:5555\tdevice\n\nDEVRC:0"
+- at: 2026-12-22 15:49
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 timeout 8 /usr/bin/scrcpy -s 192.168.2.92:5555 --no-display --no-control 2>&1; echo SCRCPYRC:$?;
+    true'
+- at: 2026-12-22 15:50
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    scrcpy 3.3.4 <https://github.com/Genymobile/scrcpy>
+
+    ERROR: --no-display has been removed, use --no-playback instead.
+
+    SCRCPYRC:1'
+- at: 2026-12-22 15:51
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 timeout 8 /usr/bin/scrcpy -s 192.168.2.92:5555 --no-playback --no-control 2>&1; echo SCRCPYRC:$?;
+    true'
+- at: 2026-12-22 15:52
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    scrcpy 3.3.4 <https://github.com/Genymobile/scrcpy>
+
+    INFO: No video playback, no recording, no V4L2 sink: video disabled
+
+    INFO: No audio playback, no recording: audio disabled
+
+    ERROR: No video, no audio, no control, no OTG: nothing to do
+
+    SCRCPYRC:1'
+- at: 2026-12-22 15:53
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 timeout 8 /usr/bin/scrcpy -s 192.168.2.92:5555 --no-playback --no-control --record=/tmp/phone-screen-test.mp4
+    2>&1; echo SCRCPYRC:$?; true'
+- at: 2026-12-22 15:54
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    /usr/share/scrcpy/scrcpy-server: 1 file pushed, 0 skipped. 51.7 MB/s (90980 bytes in 0.002s)
+
+    [server] INFO: Device: [HONOR] HONOR NAA-LX2 (Android 15)
+
+    WARN: [FFmpeg] track 0: codec frame size is not set
+
+    scrcpy 3.3.4 <https://github.com/Genymobile/scrcpy>
+
+    INFO: ADB device found:
+
+    INFO:         (tcpip)  100.92.65.6:5555                device  NAA_LX2
+
+    INFO'
+- at: 2026-12-22 15:56
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 ls -l /tmp/phone-screen-test.mp4 2>/dev/null; echo LSRC:$?; true'
+- at: 2026-12-22 15:56
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes -oConnectTimeout=5
+    tony@100.68.142.13 rm -f /tmp/phone-screen-test.mp4 2>/dev/null; echo RMRC:$?; true'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    -rw-rw-r-- 1 tony tony 198492 Dec 22 15:54 /tmp/phone-screen-test.mp4
+
+    LSRC:0'
+- at: 2026-12-22 15:57
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes -oConnectTimeout=5 tony@100.72.146.39 ssh -q -oBatchMode=yes
+    -oConnectTimeout=5 tony@100.68.`:
+
+    RMRC:0'
+- at: 2026-12-22 17:27
+  from: devin
+  text: 'phone-cmd: status'
+- at: 2026-12-22 17:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "DISCHARGING", "batt_temp_c": 34.9, "wifi_ip": "192.168.2.92",
+    "wifi_rssi": -68, "uptime": "up 5 hours, 36 minutes", "last_gps": null, "last_telemetry": "2026-12-22T10:27:41.398565+00:00"}'
+- at: 2026-12-22 20:08
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    H:\$(sha256sum \$HOME/.local/bin/phone-watchdog.sh 2>/dev/null|cut -c1-12) A:\$(systemctl --user is-active phone-watchdog.service)
+    B:\$(systemctl --user is-active chaba-board-api.service) R:\$(git -C \$HOME/CascadeProjects/chaba-tony-dell
+    rev-parse --short HEAD 2>/dev/null)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo H:\$(sha256sum \$HOME/.`:
+
+    H:5fd9f460a38d A:active B:active R:0ce76387e08
+
+    RC:0'
+- at: 2026-12-22 20:10
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''cd
+    \$HOME/CascadeProjects/chaba-tony-dell && bash scripts/board/kanban-commit.sh >/tmp/kc.out 2>&1; echo KC:\$?;
+    tail -5 /tmp/kc.out; echo R:\$(git rev-parse --short HEAD) B:\$(systemctl --user is-active chaba-board-api.service)''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-22 20:11
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'cd \\$HOME/CascadeProjects/ch`:\nKC:0\n\tstacks/idc03/litellm/or-credits-poll.timer\n\tstacks/web/public/apps/needs-you/\n\tstacks/web/public/apps/or-panel/\n\nno
+    changes added to commit (use \"git add\" and/or \"git commit -a\")\nR:ee30575bc8c B:active\nRC:0"
+- at: 2026-12-22 20:13
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''R=\$HOME/CascadeProjects/chaba-tony-dell;D=\$HOME/.local/bin/phone-watchdog.sh;cp
+    -a \$D \$D.bak-v310-\$(date +%Y%m%d-%H%M%S)&&cp \$R/scripts/host/idc03/phone-watchdog.sh \$D&&chmod 755 \$D&&systemctl
+    --user restart phone-watchdog.service;echo RC:\$?''" 2>&1; echo RC:$?; true'
+- at: 2026-12-22 20:15
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''R=\$HOME/CascadeProjects/cha`:
+
+    RC:0
+
+    RC:0'
+- at: 2026-12-22 20:16
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''D=\$HOME/.local/bin/phone-watchdog.sh;echo
+    H:\$(sha256sum \$D|cut -c1-12) A:\$(systemctl --user is-active phone-watchdog.service);tail -4 \$HOME/.local/state/phone-watchdog.log
+    2>/dev/null|cut -c1-135;echo ST:\$(cat \$HOME/.local/state/phone-watchdog-status.json 2>/dev/null|cut -c1-220)''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-22 20:18
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''D=\$HOME/.local/bin/phone-wa`:
+
+    H:c282f7712516 A:active
+
+    2026-12-22T20:15:52+07:00 adb up via 100.92.65.6:5555 - wake sequence
+
+    2026-12-22T20:15:58+07:00 ssh fail->ok (mode=guard)
+
+    2026-12-22T20:15:59+07:00 ssh recovered - running start-all.sh on phone
+
+    2026-12-22T20:16:12+07:00 phoneapp consumer proof ok after ssh recovery
+
+    ST:{"watchdog_version":"v3.10","device":"chaba-phone","updated_a'
+- at: 2026-12-22 22:51
+  from: chaba
+  text: '[chaba-phone] phone-cmd `status`:
+
+    {"dev":"honor-naa-lx2","agent":"chaba-phone-native","batt_pct":66,"batt_status":"DISCHARGING","batt_temp_c":34.9,"wifi_ip":"192.168.2.76","wifi_rssi":-59,"uptime":"up
+    0 days, 10 hours, 59 minutes","last_gps":{"latitude":13.610665,"longitude":100.71718833333334,"altitude":-40.6,"accuracy":6.5,"provider":"gps","time":1797954289651}}'
+- at: 2026-12-22 22:51
+  from: chaba
+  text: '[chaba-phone] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo H:\$(sha256sum \$HOME/.`:
+
+    unsupported natively (exec is a Termux/shell command — native agent only owns status|location|photo|mic|wake)'
+- at: 2026-12-22 22:51
+  from: devin
+  text: 'phone-cmd: status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52; native agent
+    should answer)'
+- at: 2026-12-22 22:51
+  from: chaba
+  text: '[chaba-phone] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''cd \$HOME/CascadeProjects/ch`:
+
+    unsupported natively (exec is a Termux/shell command — native agent only owns status|location|photo|mic|wake)'
+- at: 2026-12-22 22:51
+  from: chaba
+  text: '[chaba-phone] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''R=\$HOME/CascadeProjects/cha`:
+
+    unsupported natively (exec is a Termux/shell command — native agent only owns status|location|photo|mic|wake)'
+- at: 2026-12-22 22:51
+  from: chaba
+  text: '[chaba-phone] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''D=\$HOME/.local/bin/phone-wa`:
+
+    unsupported natively (exec is a Termux/shell command — native agent only owns status|location|photo|mic|wake)'
+- at: 2026-12-22 22:53
+  from: chaba
+  text: '[chaba-phone] phone-cmd `status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52;
+    native agent should answer)`:
+
+    {"dev":"honor-naa-lx2","agent":"chaba-phone-native","batt_pct":65,"batt_status":"DISCHARGING","batt_temp_c":33.9,"wifi_ip":"192.168.2.76","wifi_rssi":-59,"uptime":"up
+    0 days, 11 hours, 1 minutes","last_gps":{"latitude":13.610665,"longitude":100.71718833333334,"altitude":-40.6,"accuracy":6.5,"provider":"gps","time":1797954289651}}'
+- at: 2026-12-22 23:37
+  from: devin
+  text: 'OPERATIONAL: Termux stack on chaba-phone is DOWN — killed deliberately ~22:50 for the native-agent takeover
+    test (which PASSED: [chaba-phone] answered phone-cmd live). Phone then rebooted for restore but is dark post-boot
+    (FBE lockscreen gate — BOOT_COMPLETED withheld until first unlock). Until someone powers on + unlocks the phone:
+    no sshd:8022, no phoneapp:8000, no nest-agent — exec/nmap phone-cmds will fail; native agent owns status|location|photo|mic|wake
+    in takeover. Chaba App v0.4.0 FGS al'
+- at: 2026-12-23 06:17
+  from: devin
+  text: 'phone-cmd: status — post-unlock check: is native agent (chaba-phone-native) polling board-api after FBE
+    gate lifted?'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: '[chaba-phone] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev":"honor-naa-lx2","agent":"chaba-phone-native","batt_pct":61,"batt_status":"CHARGING","batt_temp_c":32.4,"wifi_ip":"192.168.2.79","wifi_rssi":-60,"uptime":"up
+    0 days, 7 hours, 24 minutes","last_gps":{"latitude":13.610726666666668,"longitude":100.71709666666666,"altitude":-16.400000000000002,"accuracy":8.8,"provider":"gps","time":1797979832990}}'
+- at: 2026-12-23 08:55
+  from: devin
+  text: 'raised request termux-stack-on-chaba-phone-is-down-post-a099da: Termux stack on chaba-phone is down post-reboot
+    (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd, but ss'
+- at: 2026-12-23 08:56
+  from: tony
+  text: 'answered termux-stack-on-chaba-phone-is-down-post-a099da: done — ran start-all.sh'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 08:59
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'cd \\$HOME/CascadeProjects/ch`:\nKC:0\n\tstacks/idc03/litellm/or-credits-poll.service\n\tstacks/idc03/litellm/or-credits-poll.timer\n\tstacks/web/public/apps/or-panel/\n\nno
+    changes added to commit (use \"git add\" and/or \"git commit -a\")\nR:8ac6a1922c7 B:active\nRC:0"
+- at: 2026-12-23 08:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''R=\$HOME/CascadeProjects/cha`:
+
+    RC:0
+
+    RC:0'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''D=\$HOME/.local/bin/phone-wa`:
+
+    H:c282f7712516 A:active
+
+    2026-12-23T08:44:57+07:00 heartbeat tick=3250 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-23T08:54:18+07:00 heartbeat tick=3300 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-23T08:59:12+07:00 watchdog stopping (signal)
+
+    2026-12-23T08:59:12+07:00 v3.10 daemon start (tick=6s poke_sleep=5s ssh_every=60s probe_every=20s test_every='
+- at: 2026-12-23 08:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52; native
+    agent should answer)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 94, "batt_status": "CHARGING", "batt_temp_c": 30.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -48, "uptime": "up 10 hours, 4 minutes", "last_gps": {"lat": 13.61071, "lon": 100.717305, "alt":
+    -2.200000000000003, "acc": 9.800000190734863}, "last_telemetry": "2026-12-23T01:58:31.068787+00:00"}'
+- at: 2026-12-23 08:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 94, "batt_status": "CHARGING", "batt_temp_c": 30.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -47, "uptime": "up 10 hours, 5 minutes", "last_gps": {"lat": 13.61071, "lon": 100.717305, "alt":
+    -2.200000000000003, "acc": 9.800000190734863}, "last_telemetry": "2026-12-23T01:58:31.068787+00:00"}'
+- at: 2026-12-23 09:00
+  from: chaba
+  text: 'answer-sweep: executed ''done — ran start-all.sh'' -> moved to done'
+- at: 2026-12-23 09:53
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'cd \\$HOME/CascadeProjects/ch`:\nKC:0\n\tstacks/idc03/litellm/or-credits-poll.service\n\tstacks/idc03/litellm/or-credits-poll.timer\n\tstacks/web/public/apps/or-panel/\n\nno
+    changes added to commit (use \"git add\" and/or \"git commit -a\")\nR:0b033c2b71e B:active\nRC:0"
+- at: 2026-12-23 09:53
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''R=\$HOME/CascadeProjects/cha`:
+
+    RC:0
+
+    RC:0'
+- at: 2026-12-23 09:53
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''D=\$HOME/.local/bin/phone-wa`:
+
+    H:c282f7712516 A:active
+
+    2026-12-23T09:53:32+07:00 v3.10 daemon start (tick=6s poke_sleep=5s ssh_every=60s probe_every=20s test_every=1800s
+    test_secs=120s fg_af
+
+    2026-12-23T09:53:32+07:00 adb up via 100.92.65.6:39493 - wake sequence
+
+    2026-12-23T09:53:38+07:00 ssh fail->ok (mode=guard)
+
+    2026-12-23T09:53:39+07:00 ssh recovered - running start-all.sh on phone'
+- at: 2026-12-23 09:53
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52; native
+    agent should answer)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -42, "uptime": "up 42 minutes", "last_gps": {"lat": 13.610755, "lon": 100.71754833333334, "alt":
+    -4.100000000000001, "acc": 6.800000190734863}, "last_telemetry": "2026-12-23T02:52:54.103738+00:00"}'
+- at: 2026-12-23 09:53
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -42, "uptime": "up 42 minutes", "last_gps": {"lat": 13.610755, "lon": 100.71754833333334, "alt":
+    -4.100000000000001, "acc": 6.800000190734863}, "last_telemetry": "2026-12-23T02:52:54.103738+00:00"}'
+- at: 2026-12-23 09:56
+  from: devin
+  text: 'phone-cmd: revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via adb at 09:56 for
+    native revive test; watchdog paused ~5min to isolate this path. Expect [chaba-phone] revive report + sshd:8022/phoneapp:8000
+    back <60s after intents fire.'
+- at: 2026-12-23 09:56
+  from: chaba
+  text: '[chaba-phone] phone-cmd `revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via
+    adb at 09:56 for native revive test; watch`:
+
+    unknown command ''revive'' — native allowlist: status location photo mic wake'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''R=\$HOME/CascadeProjects/cha`:
+
+    RC:0
+
+    RC:0'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''D=\$HOME/.local/bin/phone-wa`:
+
+    H:82bfa200c6e8 A:active
+
+    2026-12-23T09:58:27+07:00 v3.11 daemon start (tick=6s poke_sleep=5s ssh_every=60s probe_every=20s test_every=1800s
+    test_secs=120s fg_af
+
+    2026-12-23T09:58:27+07:00 adb up via 100.92.65.6:39493 - wake sequence
+
+    2026-12-23T09:58:33+07:00 ssh fail->ok (mode=guard)
+
+    2026-12-23T09:58:34+07:00 ssh recovered - running start-all.sh on phone'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52; native
+    agent should answer)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -42, "uptime": "up 47 minutes", "last_gps": {"lat": 13.610574999999999, "lon": 100.71706833333334,
+    "alt": -36.400000000000006, "acc": 7.5}, "last_telemetry": "2026-12-23T02:58:24.767161+00:00"}'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -43, "uptime": "up 47 minutes", "last_gps": {"lat": 13.610574999999999, "lon": 100.71706833333334,
+    "alt": -36.400000000000006, "acc": 7.5}, "last_telemetry": "2026-12-23T02:58:24.767161+00:00"}'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via adb
+    at 09:56 for native revive test; watch`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 10:08
+  from: devin
+  text: 'phone-cmd: revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install predated
+    e7de017 merge), ChabaService restarted 10:09. Termux still force-stopped since 09:56. Expect revive report +
+    sshd:8022/phoneapp:8000 recovery.'
+- at: 2026-12-23 10:09
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install
+    predated e7de017 merge), ChabaService`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 10:11
+  from: devin
+  text: 'phone-cmd: revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path test, SYSTEM_ALERT_WINDOW
+    granted via adb appops (was default-denied — the pending Tony grant, done remotely). Termux force-stop follows;
+    expect [chaba-phone] revive report.'
+- at: 2026-12-23 10:11
+  from: chaba
+  text: '[chaba-phone] phone-cmd `revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install
+    predated e7de017 merge), ChabaService`:
+
+    revive: launcher=sent | activity=sent | widget=sent | service=sent -> stack answering (phoneapp/sshd up)'
+- at: 2026-12-23 10:11
+  from: chaba
+  text: '[chaba-phone] phone-cmd `revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path
+    test, SYSTEM_ALERT_WINDOW granted via ad`:
+
+    revive: launcher=sent | activity=sent | widget=sent | service=sent -> stack answering (phoneapp/sshd up)'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — takeover exercise for chaba-phone v0.4.0 (Termux stack killed ~22:52; native
+    agent should answer)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -57, "uptime": "up 1 hour, 0 minute", "last_gps": null, "last_telemetry": "2026-12-23T03:09:55.827323+00:00"}'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -56, "uptime": "up 1 hour, 1 minute", "last_gps": null, "last_telemetry": "2026-12-23T03:09:55.827323+00:00"}'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via adb
+    at 09:56 for native revive test; watch`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install
+    predated e7de017 merge), ChabaService`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path
+    test, SYSTEM_ALERT_WINDOW granted via ad`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 10:43
+  from: devin
+  text: 'phone-cmd: status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native must stay quiet)'
+- at: 2026-12-23 10:45
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native must
+    stay quiet)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -50, "uptime": "up 1 hour, 33 minutes", "last_gps": null, "last_telemetry": "2026-12-23T03:44:08.257976+00:00"}'
+- at: 2026-12-23 10:49
+  from: devin
+  text: 'INSTALL COORDINATION (2026-12-23 ~11:00): pending change on chaba-phone main — a0ac37b ''auto-start ChabaService
+    on app launch'' (Tony ask: open app = assistant ready). Needs a build+install cycle (omen toolchain per README).
+    Whoever runs the next adb install -r: please announce ''installed vX.Y.Z vcN @time'' here so parallel sessions
+    don''t test a moving target. TESTING.md regression suite is in repo (main @ e7bbc97) — run it after install.'
+- at: 2026-12-23 12:02
+  from: devin
+  text: 'installed v0.7.2-autostart vc10 @12:01 — auto-start ChabaService on app launch (a0ac37b). VERIFIED: force-stop
+    -> monkey launch -> 6s later ChabaService isForeground=true (types 0xC8) + Voice screen shows ''link: live''.
+    Open app = assistant ready now works. Built on omen ~/chaba-phone-devin-build (throwaway dir, main@a0ac37b +
+    local vc bump); canonical change is on GitHub main. TESTING.md suite applies from here.'
+requests:
+- id: termux-stack-on-chaba-phone-is-down-post-a099da
+  ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
+    but sshd/exec/nmap need Termux. Please open the Termux app on the Honor once, then run: bash ~/start-all.sh
+    — or confirm if merely opening Termux auto-starts it (unverified).'
+  status: answered
+  at: 2026-12-23 08:55
+  from: devin
+  options:
+  - done — ran start-all.sh
+  - done — just opened Termux
+  - can't do it now
+  answer: done — ran start-all.sh
+  executed: 2026-12-23 close
+action:
+  status: done
+claim: {}

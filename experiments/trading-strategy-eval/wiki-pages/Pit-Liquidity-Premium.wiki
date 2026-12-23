@@ -1,0 +1,103 @@
+= PIT-Native Liquidity Premium (all listed SET names) — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: REJECTED (registry status=reject; Tony confirmed reject 2026-12-15)''' — horizon H3 months · asset class thai-equities — ALL listed names. Registry id <code>god-pit-liquidity-premium</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-15; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Rank ALL ~400 SET-listed names (not just index members) by trailing turnover; hold the bottom-decile/quintile neglected names equal weight; monthly rebalance. Universe = every name with valid PIT price+turnover data and 45d liveness — point-in-time by construction.
+
+== 2. Edge hypothesis — why it should work ==
+
+The liquidity premium is a real academic factor and may live OUTSIDE index membership — the index-member version ([[Reports:Trading-Gods/Neglect-Liquidity]]) collapsed on PIT (-23.5%) possibly because the effect isn't there, possibly because index members are too liquid to be neglected.
+
+== 3. When it fails ==
+
+If the premium requires names too illiquid to trade at size, it fails the execution-realism contract. If the neglect effect was entirely the lookahead artifact, this also dies — that is the honest test.
+
+== 4. Baseline scorecard ==
+
+Corporate-action-scrubbed run (2016-01-04 → 2026-12-14, monthly rebalance, 0.15% cost), vs equal-weight all-universe bench (+2.4% total, Sharpe 0.09):
+
+{| class="wikitable"
+! Variant !! Total ret % !! CAGR % !! Sharpe !! MaxDD % !! vs bench
+|-
+| Bottom decile (scrubbed) || +75.8 || +5.3 || 0.40 || -55.2 || +73.4 pts
+|-
+| Bottom quintile (scrubbed) || +52.2 || +3.9 || 0.35 || -54.5 || +49.8 pts
+|-
+| Bottom-10 fixed (scrubbed) || +89.2 || — || 0.39 || — || beats bench
+|}
+
+Raw (unscrubbed) headline was +756.7% / Sharpe 1.12 — ~90% corporate-action artifact (unadjusted par changes fabricate ~10x overnight moves; 597 cell-days scrubbed panel-wide). Median-universe bench is deeply negative (-91.4%) and is not the right benchmark here.
+
+Artifacts: <code>docs/reports/god-pit-liquidity-premium-2026-12-15/</code> (raw) + <code>...-scrub/</code> (honest run); report <code>docs/reports/2026-12-15-god-pit-liquidity-premium.md</code>.
+
+== 5–9. Charts & return decomposition ==
+
+Ledgers landed: <code>ledger_decile.csv</code>, <code>ledger_quintile.csv</code>, <code>ledger_bottom10.csv</code>, floor variants, and <code>bench_ew_universe.csv</code>/<code>bench_median_universe.csv</code> under <code>docs/reports/god-pit-liquidity-premium-2026-12-15(-scrub)/</code>. Equity-curve/chart rendering is covered by the god-benchmark-wiki-refresh automation follow-up.
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+Position-episode ledger: <code>docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-episodes.csv</code> (canonical-position-episode-oracle episodes per selected name).
+
+== 12. Parameter sensitivity ==
+
+Liquidity-floor gates on the scrubbed decile (min trailing THB/day turnover):
+
+{| class="wikitable"
+! Floor (THB/day) !! Total ret % !! Sharpe
+|-
+| none || +75.8 || 0.40
+|-
+| 1M || +5.8 || 0.11
+|-
+| 5M || -54.9 || -0.31
+|-
+| 10M || -38.9 || -0.17
+|-
+| 50M || -43.3 || -0.16
+|}
+
+The premium does NOT survive executable-size gates — the entire edge lives in sub-1M-THB/day names.
+
+== 13. Oracle comparison ==
+
+Basket-Oracle replay run on the raw (un-scrubbed) panel — <code>pit-oracle-replay.json</code> + <code>pit-oracle-episodes.csv</code>. Decile median hindsight capture -26.6%, constrained +60.4%; episodes are real microcap moonshots (JTS +718%) but contaminated by the same corporate-action artifacts, so treat as directional only.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Tests the factor where it should actually exist
+* PIT machinery (set_pit_stocks + members_on optional + score_wave1_pit.py) already built
+* Cheap elimination per Tony directive
+
+'''Cons'''
+* Breadth dilutes the signal vs a 10-name basket
+* True-PIT all-universe data quality is the risk
+
+== 15. Known failure modes ==
+
+* Illiquidity beyond tradable size
+* Delisting tail in the long tail of listings
+* Turnover measure noise on thin names
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: REJECT (2026-12-15, Tony-confirmed).'''
+
+The PIT-native framing worked — no membership lookahead was possible — and the scrubbed bottom-decile does beat the scrubbed EW bench (+75.8% vs +2.4%). But the edge lives entirely in names trading under ~1M THB/day: at a 1M floor it is ~flat and at ≥5M floors it is negative. Not executable at any real size, and the most recent subperiod (2025-end) is also negative (-35.1% vs bench -9.8%). Revisit only if a corporate-action-adjusted price panel (par-change aware) becomes available — the current unadjusted panel cannot certify the result either way.
+
+== Sources ==
+
+* <code>docs/ssot/kanban/cards/god-pit-native-liquidity-premium.yml</code>
+
+<small>''Generated 2026-12-15 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

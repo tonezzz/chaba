@@ -6,4 +6,5 @@ ConditionPathExists=%h/CascadeProjects/chaba/scripts/host-ready-check.py
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/host-ready-check.py --json-out %h/var/chaba/jobs/host-ready-check.json
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-host-ready-check --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

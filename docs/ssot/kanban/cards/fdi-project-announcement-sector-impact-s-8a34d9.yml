@@ -1,0 +1,455 @@
+id: fdi-project-announcement-sector-impact-s-8a34d9
+title: FDI/project announcement -> sector impact study + cross-country expansion framework
+column: done
+updated: 2026-12-18 21:37
+priority: high
+tags:
+- set
+- fdi
+- macro
+- research
+- global
+spec: 'Tony directive 2026-12-14: ''Thai government announces many new foreign factories to be built in Thailand
+  (and vice versa), more employment. How will this affect each market sector? How can we expand and test it? This
+  can expand to cover every market US, EU, China, Vietnam etc — how can we expand and test systematically?''
+
+
+  CONCEPT: FDI/project announcements are events with a chain of sector impact: announcement -> industrial estates/landlords
+  first (AMATA/WHA/ROJNA-type) -> construction+materials -> fit-out/electrical -> operations phase: employment/wages
+  -> consumption, suppliers, logistics, utilities, banks. Vice versa (Thai outbound capex) affects the investing
+  companies + foreign markets. Events largely OVERLAP OPS-2449 contract-intel catalog (BOI promotions ARE foreign-factory
+  announcements) — CONSUME/extend that catalog, do not duplicate.
+
+
+  TH PHASE (build first):
+
+  1. EVENT CATALOG: extend the OPS-2449 schema with project_types: fdi_investment + lifecycle status field {announced|approved|under_construction|commissioned|cancelled}
+  + fields {investor_name, investor_home_country, value_thb, jobs_projected, target_sector, estate/location}. Seed
+  collectors: BOI promotions feed + SET announcements of foreign capex + reverse: Thai companies'' outbound projects
+  (CP/ThaiBev/PTT-type). If OPS-2449 not yet merged when this starts, note dependency and structure code to consume
+  its catalog format.
+
+  2. EVENT STUDY (the test for ''how does it affect each sector''): for each announcement with value/sector tags,
+  measure SET sector-index abnormal returns in windows [-5d,0,+5d,+20d,+3m] using the market model (SET as factor).
+  Sector indices from set_sector_rotation.py machinery. Output: which sectors react, sign, magnitude, decay.
+
+  3. ACTIVITY REGRESSION: aggregate monthly FDI-announcement value/count/jobs per sector-tag -> next-month sector
+  returns (same monthly harness as OPS-2369/2446). Does announcement ACTIVITY predict sector returns?
+
+  4. CHAIN-ORDERING TEST: regress sector returns on lagged announcement activity by chain position — do estates
+  react at lag-0/1 while consumption/suppliers react at lag 3-6m? That''s Tony''s ''follow with different pace and
+  size'' applied to investment cycles.
+
+
+  CROSS-COUNTRY FRAMEWORK (the systematic expansion):
+
+  5. GENERALIZE schema: {country, date, investor, home_country, target_sector, value, jobs, lifecycle, source}.
+  Per-market registry entries: {market, announcement_source, sector_index_proxy}. Sector proxies by market: US ->
+  sector ETFs (XLK/XLE/... or GICS-grouped returns), EU -> Stoxx sector indices, Vietnam -> VN sector indexes if
+  fetchable, China -> CSI sector indexes. PILOT on 1 market (US easiest — EDGAR/press releases, or Vietnam for the
+  FDI-shifting thesis — pick by data availability, document choice).
+
+  6. Same event-study + activity-regression harness runs per market — methodology is shared, only data plugs differ.
+
+
+  HONESTY NOTES: many announced projects never materialize (lifecycle status matters — cancelled/quiet events are
+  noise); announcements are news events with thin counts (statistical power is limited — report n per window honestly);
+  event-study alphas near zero are the common literature result — the ACTIVITY-REGRESSION and CHAIN-ORDERING tests
+  are more promising than single-event alphas.
+
+
+  DONE WHEN: TH event catalog seeded >=1 source, event-study + activity regression + chain-ordering results in docs/reports/fdi-sector-impact-<date>.{md,json},
+  cross-country schema + per-market registry committed with 1 pilot market documented; lesson updated. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  attempts: 1
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091855-tony-directive-2026-12-14-thai.service:
+    Failed with result ''exit-code''. | devin-task-20261215-091855-tony-directive-2026-12-14-thai.service: Consumed
+    35.717s CPU time.'
+  runner: mn01
+  task_id: 20261215-115547-tony-directive-2026-12-14-thai
+  result: 'exit=0 /devin-dispatch/tasks/20261215-115547-tony-directive-2026-12-14-thai/transcript.json | devin-task-20261215-115547-tony-directive-2026-12-14-thai.service:
+    Consumed 1min 39.026s CPU time over 16min 16.574s wall clock time, 557.2M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-15 12:18
+ref: OPS-2460
+comms:
+- at: 2026-12-14 19:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:58
+  from: chaba
+  text: classified as paid_frontier (kw:construct conf 1.00)
+- at: 2026-12-14 19:58
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T13:26:36Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:59
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:59
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:59
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:03
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-14 20:26
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:26
+  from: con01
+  text: claimed
+- at: 2026-12-14 20:27
+  from: chaba
+  text: started devin-task-20261214-202737-tony-directive-2026-12-14-thai on con01 (dispatch)
+- at: 2026-12-14 20:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [global-markets-wave-2-china-japan-india-b8d2e8] primer injected 8 lesson(s):
+    id; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [trading-skill-gym-tools-for-clawbot-herm-2eef71]
+    Tony approved 2026-12-14: test; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [jobrun-regress-audit-edge-upstreams-con01]
+    primer injected 8'
+- at: 2026-12-14 20:32
+  from: devin
+  text: dispatch started on con01 worktree — exploring OPS-2449 catalog, set_sector_rotation machinery, and market-data
+    availability before building
+- at: 2026-12-14 20:33
+  from: con01
+  text: 'finished (failed): exit=1 RE | devin-task-20261214-202737-tony-directive-2026-12-14-thai.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-202737-tony-directive-2026-12-14-thai (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-14 21:03'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T14:03:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-14T14:03:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.27 > 0.7)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-14T14:03:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:01:48Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T14:03:50Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:35
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:35
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.76 > 0.75)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:04
+  from: con01
+  text: claimed
+- at: 2026-12-14 21:05
+  from: chaba
+  text: started devin-task-20261214-210452-tony-directive-2026-12-14-thai on con01 (dispatch)
+- at: 2026-12-14 21:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [global-markets-wave-2-china-japan-india-b8d2e8] primer injected 8 lesson(s):
+    id; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; [trading-skill-gym-tools-for-clawbot-herm-2eef71]
+    Tony approved 2026-12-14: test; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [jobrun-regress-audit-edge-upstreams-con01]
+    primer injected 8'
+- at: 2026-12-14 21:09
+  from: con01
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261214-210452-tony-directive-2026-12-14-thai.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 21:09
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-210452-tony-directive-2026-12-14-thai (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:09
+  from: chaba
+  text: 'con01 retry backoff: fail 2/3 — next claim not before 12-14 22:09'
+- at: 2026-12-14 21:15
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:39
+  from: tony
+  text: retry requested
+- at: 2026-12-15 08:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.48 > 0.7)'
+- at: 2026-12-15 08:39
+  from: con01
+  text: claimed
+- at: 2026-12-15 08:40
+  from: chaba
+  text: started devin-task-20261215-084015-tony-directive-2026-12-14-thai on con01 (dispatch)
+- at: 2026-12-15 08:40
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fdi-project-announcement-sector-impact-s-8a34d9] primer injected 8 lesson(s):
+    [; [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01): 96-eve; [fdi-project-announcement-sector-impact-s-8a34d9]
+    finished (failed): exit=1 RE |; [fdi-project-announcement-sector-impact-s-8a34d9] finished (failed): exit=1
+    roce; [global-markets-wave-2-china-japan-india-b8d2e8] primer injected 8 lesson(s): id; [jobrun-regress-ansible-converge-check-tony-dell]
+    primer inje'
+- at: 2026-12-15 08:41
+  from: devin
+  text: retry requested
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.43 > 0.7)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.02 > 0.8)'
+- at: 2026-12-15 08:41
+  from: idc02
+  text: claimed
+- at: 2026-12-15 08:42
+  from: chaba
+  text: started devin-task-20261215-084216-tony-directive-2026-12-14-thai on idc02 (dispatch)
+- at: 2026-12-15 08:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fdi-project-announcement-sector-impact-s-8a34d9] primer injected 8 lesson(s):
+    [; [fdi-project-announcement-sector-impact-s-8a34d9] finished (failed): exit=1 RE |; [fdi-project-announcement-sector-impact-s-8a34d9]
+    finished (failed): exit=1 roce; [global-markets-wave-2-china-japan-india-b8d2e8] primer injected 8 lesson(s):
+    id; [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01): 96-eve; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer inject'
+- at: 2026-12-15 08:42
+  from: devin
+  text: attempt 3 on idc02 — prior failures were devin provider rate-limits, not code. Exploring OPS-2449 catalog
+    + sector-index machinery now.
+- at: 2026-12-15 08:43
+  from: devin
+  text: 'attempt 3 (retry after rate-limit fails): recon done — OPS-2449 contract-intel never merged (card failed
+    x2), so catalog schema extended standalone; SET price data lives on tony-dell (set_pit_stocks 295 names + set.csv
+    through 2026-12-14), study will run there via ssh; BOI site is Incapsula-blocked, seeding events via date-scoped
+    Google News RSS (en+th) + curated majors; GDELT 429s from con01'
+- at: 2026-12-15 08:44
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-084015-tony-directive-2026-12-14-thai (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-15 09:16'
+- at: 2026-12-15 08:46
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261215-084216-tony-directive-2026-12-14-thai.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-084216-tony-directive-2026-12-14-thai (429) — idc02
+    holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:16'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-15T02:16:45Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:16:46Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-15T02:16:20Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T02:16:20Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: con01
+  text: claimed
+- at: 2026-12-15 09:19
+  from: chaba
+  text: started devin-task-20261215-091855-tony-directive-2026-12-14-thai on con01 (dispatch)
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fdi-project-announcement-sector-impact-s-8a34d9] attempt 3 (retry after rate-li;
+    [fdi-project-announcement-sector-impact-s-8a34d9] primer injected 8 lesson(s): [; [fdi-project-announcement-sector-impact-s-8a34d9]
+    primer injected 8 lesson(s): [; [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01): 96-eve;
+    [fdi-project-announcement-sector-impact-s-8a34d9] finished (failed): exit=1 RE |; [fdi-project-announcement-sector-impact-s-8a34d9]
+    finished (f'
+- at: 2026-12-15 09:21
+  from: devin
+  text: 'attempt 4 on con01 — prior fails were provider rate-limits. Picking up attempt-3 recon: OPS-2449 unmerged
+    -> standalone catalog schema; SET data on tony-dell; BOI blocked -> News RSS seeding.'
+- at: 2026-12-15 09:24
+  from: con01
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091855-tony-directive-2026-12-14-thai.service:  —
+    attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-091855-tony-directive-2026-12-14-thai (rate-limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'con01 retry backoff: fail 2/3 — next claim not before 12-15 10:24'
+- at: 2026-12-15 11:53
+  from: tony
+  text: retry requested
+- at: 2026-12-15 11:54
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.89 > 1.5)'
+- at: 2026-12-15 11:55
+  from: mn01
+  text: claimed
+- at: 2026-12-15 11:55
+  from: chaba
+  text: started devin-task-20261215-115547-tony-directive-2026-12-14-thai on mn01 (dispatch)
+- at: 2026-12-15 11:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fdi-project-announcement-sector-impact-s-8a34d9] attempt 3 (retry after rate-li;
+    [fdi-project-announcement-sector-impact-s-8a34d9] primer injected 8 lesson(s): [; [fdi-project-announcement-sector-impact-s-8a34d9]
+    finished (failed): exit=1 RE |; [fdi-project-announcement-sector-impact-s-8a34d9] finished (failed): exit=1
+    RE |; [fdi-project-announcement-sector-impact-s-8a34d9] finished (failed): exit=1 oces; [fdi-project-announcement-sector-impact-s-8a34d9]
+    finished (f'
+- at: 2026-12-15 11:57
+  from: devin
+  text: 'attempt 5 on mn01 — prior fails were provider rate-limits. Plan adjusted for sandbox: no ssh; building
+    SET sector proxies via siamchart EOD archive + Yahoo .BK, US pilot via sector ETFs. Starting catalog+schema
+    now.'
+- at: 2026-12-15 12:11
+  from: devin
+  text: 'DONE attempt-1 retry: all 4 phases built+run. Catalog: standalone cross-country JSONL schema (OPS-2449
+    never merged), TH 29 events 2020-2025 (BOI/press seeds, 25in/4out), US pilot 9 events. Event study TH: utilities
+    +2.83% p20 t2.31, estates +1.47%, construction -1.85% t-2.47, power -2.35% t-2.27 (n=19/basket); US: XLI -2.16%
+    t-4.98, XLK +1.14% t2.53, XLY -5.03%. Activity regression NULL both mkts (TH pooled r-0.05 t-1.67 n1050; US
+    r-0.04). Chain ordering unresolved at this density. Binding cons'
+- at: 2026-12-15 12:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-115547-tony-directive-2026-12-14-thai,
+    branch dispatch/20261215-115547-tony-directive-2026-12-14-thai'
+- at: 2026-12-15 12:17
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261215-115547-tony-directive-2026-12-14-thai/transcript.json
+    | devin-task-20261215-115547'
+- at: 2026-12-15 12:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 12:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-115547-tony-directive-2026-12-14-thai no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-15 12:18
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-115547-tony-directive-2026-12-14-thai already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-115547-tony-directive-2026-12-14-thai.md) — auto-closed'
+- at: 2026-12-15 12:18
+  from: local
+  text: 'pub milestone: card verified: fdi-project-announcement-sector-impact-s-8a34d9 on idc03 — dispatch/20261215-115547-tony-directive-2026-12-14-thai
+    already in origin/master — verified — auto-closed — dispatch/20261215-115547-tony-directive-2026-12-14-thai
+    already in origin/master — verified — auto-closed [evt-2cb72437e41a3a80]'
+- at: 2026-12-15 21:28
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261215-084216-tony-directive-2026-12-14-thai ended 13h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261215-084216-tony-directive-2026-12-14-thai
+    transcript if the work matters.'
+- at: 2026-12-15 21:32
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261215-084015-tony-directive-2026-12-14-thai ended 13h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261215-084015-tony-directive-2026-12-14-thai
+    transcript if the work matters.'
+- at: 2026-12-18 21:37
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261215-084015-tony-directive-2026-12-14-thai: dropped 1 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261215-084015-tony-directive-2026-12-14-thai
+    transcript if needed.'
+claim:
+  since: 2026-12-15 11:55
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 12:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-115547-tony-directive-2026-12-14-thai.md

@@ -3,501 +3,1072 @@ subtitle: Lightweight per-session plan and follow-up log
 icon: 📒
 version: 1
 overview:
-  purpose: "Keep a chronological, low-noise record of what was planned, what was done, and what
+  purpose: 'Keep a chronological, low-noise record of what was planned, what was done, and what
 
     needs follow-up for each focus session. This is not a duplicate of ssot.focus.yml
 
     history; it is a short-term working memory for the assistant and the user.
 
-    "
+    '
   scope: active and recently completed focuses only
   max_in_memory: 10
   archive_to: docs/ssot/ssot.focus.yml history section when a focus is archived
 principles:
-  - Append-only. Never rewrite past entries; create a new entry each session.
-  - One entry per session, tied to one focus by label.
-  - Skip empty fields. If there is no follow-up, omit it.
-  - No full duplication of ssot.focus.current.yml or ssot.focus.yml.
-  - Keep text terse; long artifacts belong in reports/ or KB.
+- Append-only. Never rewrite past entries; create a new entry each session.
+- One entry per session, tied to one focus by label.
+- Skip empty fields. If there is no follow-up, omit it.
+- No full duplication of ssot.focus.current.yml or ssot.focus.yml.
+- Keep text terse; long artifacts belong in reports/ or KB.
 entry_schema:
   date: ISO date of the session
   session: optional session id
   focus: label of the active focus being worked on
   source: how the session started (e.g., user request, continue, dispatcher)
   plan:
-    - concise bullet of what was planned to do
+  - concise bullet of what was planned to do
   done:
-    - concise bullet of what was actually completed
+  - concise bullet of what was actually completed
   follow_up:
-    - next step, unresolved question, or deferred work
+  - next step, unresolved question, or deferred work
   next_action: one-line recommendation for the next session
   decisions:
-    - optional list of key technical or focus decisions made during the session
-    - each decision should include id, title, and chosen option
+  - optional list of key technical or focus decisions made during the session
+  - each decision should include id, title, and chosen option
   kb_items:
-    - optional list of KB entries created or updated
+  - optional list of KB entries created or updated
 workflow:
-  - At session start, read the most recent session entry for the active focus to pick up follow_ups.
-  - If the user asks for a plan, create a new entry with plan filled in and done/follow_up empty.
-  - At session end, update done and follow_up in a new entry (do not edit the plan entry).
-  - The mcp_focus tool may read the latest follow_up when there is no explicit user request.
-  - The focus-dispatcher may append a summary entry after auto-activation.
+- At session start, read the most recent session entry for the active focus to pick up follow_ups.
+- If the user asks for a plan, create a new entry with plan filled in and done/follow_up empty.
+- At session end, update done and follow_up in a new entry (do not edit the plan entry).
+- The mcp_focus tool may read the latest follow_up when there is no explicit user request.
+- The focus-dispatcher may append a summary entry after auto-activation.
 example:
-  - date: "2026-08-16"
-    focus: TCP/IP link monitoring with auto-scan and safe fix
-    source: continue
-    plan:
-      - Add 60s cache to mcp_debug/http_server.py
-      - Update ssot.index.yml
-    done:
-      - Added cache and background refresh
-      - Added ssot.index.yml entries
-    follow_up:
-      - Monitor whether 60s is too long for live CORS data
-    next_action: Continue with mcp_focus implementation or activate next backlog item
+- date: '2026-08-16'
+  focus: TCP/IP link monitoring with auto-scan and safe fix
+  source: continue
+  plan:
+  - Add 60s cache to mcp_debug/http_server.py
+  - Update ssot.index.yml
+  done:
+  - Added cache and background refresh
+  - Added ssot.index.yml entries
+  follow_up:
+  - Monitor whether 60s is too long for live CORS data
+  next_action: Continue with mcp_focus implementation or activate next backlog item
 sessions:
-  - focus: yomi-llm-rate-limits
-    source: mcp_focus next
-    plan:
-      - Activate yomi-llm-rate-limits
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on yomi-llm-rate-limits
-    date: "2026-08-23"
-  - focus: Yomi conversation processing and UI recovery
-    source: mcp_focus next
-    plan:
-      - Activate Yomi conversation processing and UI recovery
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Yomi conversation processing and UI recovery
-    date: "2026-08-23"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-23"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: MacBook macOS App Development
-    source: mcp_focus sweep bulk defer
-    plan:
-      - Hold MacBook macOS App Development
-      - Defer Tony-Dell cannot see iPhone Personal Hotspot SSID to tony-dell
-    done: []
-    follow_up:
-      - Re-assess process queue after bulk defer
-    next_action:
-      - Continue MacBook macOS App Development
-    date: "2026-08-24"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus defer
-    plan:
-      - Defer Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up: []
-    next_action:
-      - Resume Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: Tony-Dell cannot see iPhone Personal Hotspot SSID
-    source: mcp_focus next
-    plan:
-      - Activate Tony-Dell cannot see iPhone Personal Hotspot SSID
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Tony-Dell cannot see iPhone Personal Hotspot SSID
-    date: "2026-08-24"
-  - focus: MacBook macOS App Development
-    source: mcp_focus sweep bulk defer
-    plan:
-      - Hold MacBook macOS App Development
-      - Defer Tony-Dell cannot see iPhone Personal Hotspot SSID to tony-dell
-    done: []
-    follow_up:
-      - Re-assess process queue after bulk defer
-    next_action:
-      - Continue MacBook macOS App Development
-    date: "2026-08-24"
-  - date: "2026-08-25"
-    session: chaba-2026-08-25-rview-rename
-    focus: Rename gemini-live to rview-live
-    source: continue
-    plan:
-      - Rename gemini-live to rview-live in chaba and chaba-h3 repos
-      - Deploy the new rview-live podman unit on tony-dell
-    done:
-      - Renamed directories and references across chaba and chaba-h3
-      - Updated Caddy, proxy, SSOT index, and apps.yml
-      - Deployed and started rview-live Quadlet on tony-dell
-      - Verified health on 127.0.0.1:3008, 100.68.142.13:3008, and Caddy /api/rview-live
-    follow_up:
-      - Resolve Misdirected Request on https://tony-dell.taila0626a.ts.net:8443/api/rview-live/health
-      - Clean up old gemini-live images on tony-dell when convenient
-    next_action: Optionally fix the 8443 Funnel/Caddy host matching or move to next focus
-    decisions:
-      - id: rview-live-port
-        title: Keep rview-live on port 3008
-        chosen_option: Yes, retain the existing gemini-live port to avoid changing Caddy/Tailscale funnel setup beyond the rename
-      - id: live-deploy-copy
-        title: Use chaba-deploy worktree on tony-dell
-        chosen_option: Copy updated rview-live files from chaba and rebuild the podman image; no git operations on tony-dell
-  - focus: MacBook macOS App Development
-    source: mcp_focus defer
-    plan:
-      - Defer Install or update Xcode 15.x command line tools
-    done: []
-    follow_up: []
-    next_action:
-      - Resume MacBook macOS App Development
-    date: "2026-08-25"
-  - focus: MacBook macOS App Development
-    source: mcp_focus defer
-    plan:
-      - Defer Verify macOS app build toolchain
-    done: []
-    follow_up: []
-    next_action:
-      - Resume MacBook macOS App Development
-    date: "2026-08-25"
-  - focus: Sync worktree yomi with master
-    source: mcp_focus next
-    plan:
-      - Activate Sync worktree yomi with master
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Sync worktree yomi with master
-    date: "2026-09-02"
-  - focus: Sync worktree raceman with master
-    source: mcp_focus next
-    plan:
-      - Activate Sync worktree raceman with master
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Sync worktree raceman with master
-    date: "2026-09-02"
-  - focus: Sync worktree michael-ha with master
-    source: re-assess
-    plan:
-      - Re-assess michael-ha branch state and update SSOT
-    done:
-      - Confirmed local michael-ha worktree is gone; remote chaba/michael-ha is 72 ahead / 51 behind master.
-      - Updated ssot.focus.current.active.yml and ssot.dev-system.assessment.yml with current counts.
-      - Committed and pushed SSOT/focus updates to master.
-    follow_up:
-      - Decide whether to merge, rebase, or archive chaba/michael-ha (large shared sunsynk history).
-    next_action:
-      - Start merge review of chaba/michael-ha or archive the branch if its unique work is already in master.
-  - focus: Sync worktree mcp-kbman with master
-    source: mcp_focus next
-    plan:
-      - Activate Sync worktree mcp-kbman with master
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Sync worktree mcp-kbman with master
-    date: "2026-09-02"
-  - focus: Sync worktree experiment/tony-dell-task-runner with master
-    source: mcp_focus next
-    plan:
-      - Activate Sync worktree experiment/tony-dell-task-runner with master
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Sync worktree experiment/tony-dell-task-runner with master
-    date: "2026-09-02"
-  - focus: Sync worktree chaba.h3 with master
-    source: mcp_focus next
-    plan:
-      - Activate Sync worktree chaba.h3 with master
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Sync worktree chaba.h3 with master
-    date: "2026-09-02"
-  - focus: Sync worktree chaba-mcp-experiments with master
-    source: mcp_focus next
-    plan:
-      - Activate Sync worktree chaba-mcp-experiments with master
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on Sync worktree chaba-mcp-experiments with master
-    date: "2026-09-02"
-  - focus: SSOT optimize - infrastructure/ssot.mac-address-registry.yml
-    source: mcp_focus next
-    plan:
-      - Review ssot.mac-address-registry.yml for bloat and split Michael network entries into a separate file
-    done: []
-    follow_up:
-      - Split or archive stale MAC entries to get the file under 350 lines
-    next_action:
-      - Analyze ssot.mac-address-registry.yml and create ssot.mac-address-registry.michael.yml
-    date: "2026-09-02"
-  - focus: "mcp-health: 1 failing"
-    source: mcp_focus next
-    plan:
-      - "Activate mcp-health: 1 failing"
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - "Work on mcp-health: 1 failing"
-    date: "2026-09-02"
-  - focus: "SSOT optimize: focus-inbox/2026-08-31-015934-dev-system-regression.yml"
-    source: mcp_focus next
-    plan:
-      - "Activate SSOT optimize: focus-inbox/2026-08-31-015934-dev-system-regression.yml"
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - "Work on SSOT optimize: focus-inbox/2026-08-31-015934-dev-system-regression.yml"
-    date: "2026-09-02"
-  - focus: SSOT optimization warnings
-    source: mcp_focus next
-    plan:
-      - Activate SSOT optimization warnings
-    done: []
-    follow_up:
-      - Complete the focus or defer it
-    next_action:
-      - Work on SSOT optimization warnings
-    date: "2026-09-02"
-  - focus: MCP and health infrastructure verification
-    source: continue
-    plan:
-      - Verify all configured MCP servers and fix connection/configuration drift
-      - Reconcile mcp-health SSOT with live services
-      - Resolve Chaba Funnel port documentation and gemini-ollama-proxy healthcheck
-    done:
-      - Restored mcp-debug on tony-dell and verified capture tool schemas
-      - Fixed mcp-health Caddyfile path, alert SQL boolean literals, and validate_proxy_config false positives
-      - Restored MDDB MCP at tony-dell:9000/mcp; updated KB and ssot.mcp.yml
-      - Fixed gemini-ollama-proxy health-check.mjs and container is healthy
-      - Reconciled health SSOT timers and service names; health score is 100
-      - Resolved Chaba Funnel/8444 documentation drift and disabled obsolete night job
-      - Added home-assistant, michael-dev, michael-ha to ssot.mcp.yml with token placeholders
-    follow_up:
-      - Monitor mcp-health and mcp-debug stability over next day
-      - Complete any remaining GPU/inference diagnostics with user approval before restart
-    next_action: Continue with infrastructure hardening or next focus item
-    date: "2026-09-04"
-  - focus: MacBook macOS App Development
-    source: mcp_focus defer
-    plan:
-    - Defer Install or update Xcode 15.x command line tools
-    done: []
-    follow_up: []
-    next_action:
-    - Resume MacBook macOS App Development
-    date: '2026-09-09'
-
-  - focus: MacBook macOS App Development
-    source: user
-    plan:
-    - Archive MacBook macOS App Development
-    done:
-    - Archived focus to ssot.focus.inactive.archive.2026.yml
-    - Removed active branch focus and backlog duplicate
-    - Deferred Xcode 15.x CLT subtask (App Store/Apple ID blocker)
-    follow_up: []
-    next_action:
-    - No further action unless Apple ID / Xcode install becomes available
-    date: '2026-09-09'
-
-  - date: "2026-11-23"
-    focus: Capture harvester gated apply door (OPS-0024)
-    source: Tony approved option b on OPS-0024 (explicit chat approval)
-    plan:
-      - Fix exact sink scope from the live proposal report
-      - Implement an explicit gated apply path: dry-run, dedupe, audit, bounded retries, rollback
-      - Respect board-api / single-writer; verify producer + consumer surfaces
-    done:
-      - Landed origin/master ac369526db (capture-apply.py + harvester ledger preservation + SSOT doc)
-      - All self-tests green (apply 8/8, harvester 5/5, router 13/13, metrics 21/21, miss-add 7/7, pointer-stale 7/7)
-      - One approved apply: kanban:065d94f97e90 -> card OPS-0029, GET-verified, ledger audit appended
-      - Idempotence re-apply blocked by 3 gates; producer + consumer surfaces verified
-      - OPS-0024 closed with evidence comm
-    follow_up:
-      - Future slices: add allowlisted sinks (kb/lesson/oc-note/ssot) each with their own write door + explicit approval
-      - runner-agent drift notices on idc02/tony-dell are unrelated infra debt
-    next_action: Leave the apply door as-is; add a new sink only when a concrete consumer justifies it
-    decisions:
-      - id: capture-apply-gated-sink-write
-        title: Keep harvester read-only; separate key-scoped gated writer, board-api first slice
-        chosen: Separate gated writer (capture-apply.py), no bulk mode, dry-run default
-    kb_items:
-      - docs/ssot/ssot.knowledge-capture.yml (gated apply write path section)
-
-  - date: "2026-11-23"
-    focus: Triage OPS-0029 from the approved capture apply (wiki login polish)
-    source: Tony said "please proceed" after the OPS-0029 triage recommendation
-    plan:
-      - Verify live board state before acting (not memory)
-      - Fix safely-fixable infra drift (runner-agent on tony-omen)
-      - Fix the confirmed h3 PluggableAuth button-label defect with backup + surface verification
-      - Route the unresolved iframe UX decision to a durable board request
-    done:
-      - tony-omen runner-agent drift fixed (installed md5 e9cbd25e... matches repo HEAD); backup runner-agent.bak-20261123-145018
-      - Confirmed "0" label live on both wiki hosts; PluggableAuth 7.5.0 uses buttonLabelMessage
-      - Created MediaWiki:pluggableauth-google-label (rev 444) + buttonLabelMessage in LocalSettings.php on h3 with named backup; byte-for-byte readback
-      - Surface-verified h3 login button renders "Sign in with Google" (2x cache-busted)
-      - OPS-0029 evidence comm + open request ops-0029-item-2-decision-needed-google-s-3917cf with 3 options
-    follow_up:
-      - Tony to choose iframe UX treatment (weblink card recommended / userloginprompt note / defer-close); live HA dashboard push needs same-session approval
-      - wiki.surf-thailand.com cosmetic "0" label unchanged; needs separate host approval
-      - idc02 SSH key denies access; its drift comms are stale/unrelated
-    next_action: Await the OPS-0029 request answer; do not push dashboard or touch surf-thailand without approval
-    decisions:
-      - id: wiki-h3-pluggableauth-button-label
-        title: Use buttonLabelMessage + MediaWiki message on h3, backup before edit, h3-only scope
-    kb_items:
-      - docs/ssot/decisions/ssot.technical-decisions.yml (wiki-h3-pluggableauth-button-label)
-  - date: "2026-12-01"
-    focus: tony-dell devin-desktop startup error fix + upgrade + memory relief
-    source: Tony request "fix tony-dell/devin startup error and upgrade to the latest version", then "merge and proceed the card, also improve the memory relief"
-    plan:
-      - Diagnose the devin-desktop launch failure on tony-dell
-      - Upgrade devin-desktop to latest
-      - Codify fix, merge, relieve memory pressure
-    done:
-      - Root cause found via /var/log/syslog: earlyoom SIGTERMed --type=renderer (oom_score_adj=300) whenever MemAvailable<10%; single 8G swap partition ~100% used. Not an app bug.
-      - Deployed earlyoom --avoid '(^|/)(devin-desktop|devin)$' via new ansible/playbooks/earlyoom-avoid-devin-desktop.yml (merged 93b089a)
-      - Upgraded devin-desktop 3.14.30833 -> 3.15.14-1795636274 via ansible apt
-      - Parameterized zram-swap-deploy.yml hosts (zram_deploy_hosts var, merged 2481d32); deployed /dev/zram0 8G zstd prio 100 on tony-dell — swap free 0->~7G
-      - Post-upgrade Agent-mode chunk error fixed by full app restart (stale in-memory manifest vs new files on disk)
-      - Card DEV-1603 moved to review; seat-drift request raised for Tony
-      - Learnings recorded in AGENTS.md tony-dell section (earlyoom signature, post-upgrade restart rule, zram, seat drift, upgrade path)
-    follow_up:
-      - Tony to answer DEV-1603 seat-drift request (keep LXQt :0 / back to xfce :1 / dual-seat)
-      - Watch whether earlyoom exemption shifts too many kills onto chrome renderers
-      - llama-server on tony-dell grew to ~2.3GB RSS and gpu-queue jobs were 502ing — separate issue if it persists
-    next_action: Await DEV-1603 request answer; monitor earlyoom/syslog on tony-dell for the next memory dip
-    decisions:
-      - id: tony-dell-devin-earlyoom-exempt
-        title: Exempt devin-desktop+devin comms from earlyoom victim selection (chrome renderers take the hits instead)
-      - id: tony-dell-zram-8g
-        title: Deploy fleet-standard 8G zstd zram at priority 100 ahead of the nvme swap partition
-    kb_items:
-      - AGENTS.md "Devin on tony-dell — Memory pressure, earlyoom & post-upgrade restart (learned 2026-12-01)"
-  - date: "2026-12-02"
-    focus: Fleet hygiene arc — ansible audit, workspace+remote GC, stale-PR rescue, host fixes (mn01 net, omen GUI)
-    source: Tony requests across session — ansible usage audit, "process the stale", "sweep", "please proceed all in order", "ops-1631", "cms automation", "dig it" (mn01), "use ansible to fix", "tony-omen text screen", "process both", "tidy & close"
-    plan:
-      - Audit ansible fleet tooling coverage and close gaps
-      - Remediate fleet version drift found by new probes
-      - GC local worktrees/branches then remote branches
-      - Work the 4-item queue: stale PRs, rescue/* review, repeat-asks, backlog triage
-      - Fix mn01 chaba-repo-sync failure, omen text screen, dead CMS automations
-    done:
-      - Ansible groups opencode_hosts/openchamber_hosts defined; version-reporting opencode probe + devin_cli capability; runner split documented (167d8c7b128, 0191f312105)
-      - Fleet converged: devin CLI 3000.15.14 on idc02/idc03, idc02 opencode v1-clobber fixed to v2.4.2, @opencode/cli pinned 2.4.3 (36849575fad); DEV-1567 closed
-      - Local GC: 46->3 worktrees, 73->16 branches; 14 dirty worktrees rescued to origin rescue/* branches; AUD-1589 closed
-      - Remote GC: ~1,223 branches deleted (918 merged + 62 patch-equiv + 243 option-B); origin 1,244->14 refs; OPS-1610 closed; rescue/* reviewed (dispatch WIP residue) then deleted per Tony
-      - Stale PRs: #164 landed as 3ad862f647d (gh-radar declare), #160/#181 superseded — all closed with comments
-      - 4 orphan bkk-traffic CMS automations disabled via production MDDB /add (NOT mddb MCP add_document — writes to different instance, verified trap)
-      - mn01 chaba-repo-sync: root-caused to wedged NetworkManager (LAN+WAN+DNS dead, ARP chaos, tailscale alive); fixed remote via ansible vaulted become — no physical access needed; OPS card updated
-      - tony-omen: multi-user.target since Oct 23 -> set-default+isolate graphical.target, gdm active; AUD-1640 carded for boot-target audit gap
-      - Job-health triage: removed stale units chaba-review-digest (idc03, merged into board-janitor Nov 9) + timer-health-converge (idc02, declared tony_dell only); declared devin-taskdir-prune on idc03+tony_dell (7511d2d9bf3)
-      - Learned: card notes go stale when the sweep itself fails — job-health-sweep OOM-killed twice on memory-pressured idc03 (12/15Gi, 7.4/11Gi swap); verified journals before carding phantom failures; MEM-1646 filed (high)
-    follow_up:
-      - MEM-1646 (high): job-health-sweep OOM on idc03 — lighten script or relieve memory; board notes unreliable until it completes
-      - OPS-1636: net-wedge watchdog carded (controller-side NM restart via vaulted become)
-      - AUD-1640: boot-target/display-manager audit gap carded
-      - OPS-1631: idc03 drift clean; macbook iphone-usb half clears when tony-macbook-net.yml converge lands
-      - kk-mac offline (last seen ~54m at check) — runner-auto card will recur until host wakes
-      - tony-dell fallback pane web 2.8.1 vs declared 2.8.0 (INFO-only, pending fallback-retire decision)
-      - Tony in-flight ansible work in exec checkout: restic_backup group (OPS-1566), wifi-profiles + config-drift-audit (SYS-1638/OPS-1649) — commits landing as 7cfef88e0cf/afa940833f4
-    next_action: MEM-1646 dispatch or manual fix; then board is clear for whatever Tony picks next
-    decisions:
-      - id: remote-gc-option-b
-        title: Delete all unmerged remote branches except rescue/*, chaba.h3, live-local, open-PR heads
-      - id: rescue-branches-delete
-        title: rescue/* content reviewed = abandoned dispatch WIP residue — safe to delete (done 2026-12-02)
-      - id: runner-split-keep-both
-        title: Keep host-ready-check.py (weekly alerter) + verify-host-software.yml (on-demand audit) — documented in ssot.host-software.yml
-    kb_items:
-      - MDDB mddb MCP add_document writes to different instance than production /add API — verify via /get before trusting MCP writes on ada-cms-* collections
-      - ansible become works fleet-wide via vaulted ansible_become_password (inventory/host_vars/*/vault.yml) — remote NM/service fixes need no physical access
-      - job-health-sweep card notes are only as fresh as the sweep's last completed run — verify journals before acting on failure lists
-  - date: "2026-12-04"
-    focus: Devin fleet self-update automation — CLI+Desktop converge, rollback, gdrive snapshot pool
-    source: Tony requests — "update Devin everywhere using Ansible", "also update the desktops", "make this automatic with verification and roll back", "cache and share snapshot control by ansible via gdrive", "any tidy up?", "close"
-    plan:
-      - Update devin CLI fleet-wide via ansible
-      - Update Devin Desktop (.deb) on all desktops
-      - Automate daily with verification + rollback
-      - Share/cache rollback snapshots via gdrive
-    done:
-      - ansible/playbooks/devin-cli-update.yml created — devin update under script-PTY on devin_cli_hosts (7 hosts); fleet converged to 3000.16.11 then 3000.16.16 (45168df4ef2)
-      - ansible/playbooks/devin-desktop-update.yml created — apt state=latest on devin-desktop+windsurf for devin_desktop_hosts (4 hosts); converged to 3.16.16-1796313491 (f485d367d9b, 30c4b74a99d)
-      - block/rescue rollback both playbooks: CLI repoints _versions/current symlink; desktop apt-get --allow-downgrades from ~/.local/share/devin-desktop-rollback/ deb snapshots (89b268d7a01)
-      - scripts/devin/devin-fleet-update.sh wrapper + devin-fleet-update job in ssot.jobs.yml — daily 05:40 on tony_dell, ping-probe + --limit, preflight_fail_fast=false; timer installed via render-jobs.py, next run 2026-12-05 05:40 (89b268d7a01)
-      - gdrive snapshot pool gdrive:backups/devin-snapshots/{cli,desktop} — post_tasks upload (deterministic tar / deb sync) + prune keep-3; rescue paths fall back to pool; new devin-snapshot-ctl.yml for list/prune/restore (55af22aa76e)
-      - Verified end-to-end on tony-dell: real uploads (98.5MB cli tarball, 5 debs), tarball download integrity, desktop restore-fetch round-trip
-      - Job evidence: docs/ssot/jobs/infrastructure/2026-12-03-devin-cli-fleet-update.yml, 2026-12-03-devin-desktop-fleet-update.yml, 2026-12-04-devin-fleet-update-automation.yml, 2026-12-04-devin-snapshot-gdrive-pool.yml
-      - Worktree chaba-wt-devin-cli-update removed, branch merged+deleted; ssot.jobs.yml note updated for pool fallback (2a96e80d25d)
-    follow_up:
-      - First scheduled devin-fleet-update run 2026-12-05 05:40 +07 — confirm job-health-sweep stays quiet; pool fills to keep-3 over coming releases
-      - idc03 ambient load_high (~11-14 vs limit 8) observed during verifies — unrelated runner load, watch if persistent
-      - Desktop hosts keep running old build until Devin Desktop relaunch — expected, no action needed
-    next_action: None — all requests completed and verified; monitor first scheduled run tomorrow
-    decisions:
-      - id: devin-fleet-daily-0540
-        title: Daily 05:40 fleet converge — after restic backup window, before 08:50 ansible-host-software audit verifies post-update state for free
-      - id: snapshot-pool-shared-by-version
-        title: gdrive pool keyed by version not host — vendor artifacts identical across fleet; first uploader wins via rclone dedup
-      - id: snapshot-upload-best-effort
-        title: Pool upload/prune failed_when:false — gdrive outage degrades coverage but never fails an otherwise-good update; local rollback stays primary
-    kb_items:
-      - docs/kb/ansible-fleet-change-procedure.md "Lessons that generalise" — shell arg-splitter rejects ${#arr[@]} and apostrophes in # comments
-      - rclone+gdrive remote exists on all 11 devin hosts but binary path varies (~/.local/bin vs /usr/bin, absent from non-login PATH) — export PATH or resolve RBIN in every rclone shell task; become:true rescue paths need /home/<user>/.local/bin fallback
+- date: '2026-08-25'
+  session: chaba-2026-08-25-rview-rename
+  focus: Rename gemini-live to rview-live
+  source: continue
+  plan:
+  - Rename gemini-live to rview-live in chaba and chaba-h3 repos
+  - Deploy the new rview-live podman unit on tony-dell
+  done:
+  - Renamed directories and references across chaba and chaba-h3
+  - Updated Caddy, proxy, SSOT index, and apps.yml
+  - Deployed and started rview-live Quadlet on tony-dell
+  - Verified health on 127.0.0.1:3008, 100.68.142.13:3008, and Caddy /api/rview-live
+  follow_up:
+  - Resolve Misdirected Request on https://tony-dell.taila0626a.ts.net:8443/api/rview-live/health
+  - Clean up old gemini-live images on tony-dell when convenient
+  next_action: Optionally fix the 8443 Funnel/Caddy host matching or move to next focus
+  decisions:
+  - id: rview-live-port
+    title: Keep rview-live on port 3008
+    chosen_option: Yes, retain the existing gemini-live port to avoid changing Caddy/Tailscale funnel setup beyond the rename
+  - id: live-deploy-copy
+    title: Use chaba-deploy worktree on tony-dell
+    chosen_option: Copy updated rview-live files from chaba and rebuild the podman image; no git operations on tony-dell
+- focus: MacBook macOS App Development
+  source: mcp_focus defer
+  plan:
+  - Defer Install or update Xcode 15.x command line tools
+  done: []
+  follow_up: []
+  next_action:
+  - Resume MacBook macOS App Development
+  date: '2026-08-25'
+- focus: MacBook macOS App Development
+  source: mcp_focus defer
+  plan:
+  - Defer Verify macOS app build toolchain
+  done: []
+  follow_up: []
+  next_action:
+  - Resume MacBook macOS App Development
+  date: '2026-08-25'
+- focus: Sync worktree yomi with master
+  source: mcp_focus next
+  plan:
+  - Activate Sync worktree yomi with master
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on Sync worktree yomi with master
+  date: '2026-09-02'
+- focus: Sync worktree raceman with master
+  source: mcp_focus next
+  plan:
+  - Activate Sync worktree raceman with master
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on Sync worktree raceman with master
+  date: '2026-09-02'
+- focus: Sync worktree michael-ha with master
+  source: re-assess
+  plan:
+  - Re-assess michael-ha branch state and update SSOT
+  done:
+  - Confirmed local michael-ha worktree is gone; remote chaba/michael-ha is 72 ahead / 51 behind master.
+  - Updated ssot.focus.current.active.yml and ssot.dev-system.assessment.yml with current counts.
+  - Committed and pushed SSOT/focus updates to master.
+  follow_up:
+  - Decide whether to merge, rebase, or archive chaba/michael-ha (large shared sunsynk history).
+  next_action:
+  - Start merge review of chaba/michael-ha or archive the branch if its unique work is already in master.
+- focus: Sync worktree mcp-kbman with master
+  source: mcp_focus next
+  plan:
+  - Activate Sync worktree mcp-kbman with master
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on Sync worktree mcp-kbman with master
+  date: '2026-09-02'
+- focus: Sync worktree experiment/tony-dell-task-runner with master
+  source: mcp_focus next
+  plan:
+  - Activate Sync worktree experiment/tony-dell-task-runner with master
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on Sync worktree experiment/tony-dell-task-runner with master
+  date: '2026-09-02'
+- focus: Sync worktree chaba.h3 with master
+  source: mcp_focus next
+  plan:
+  - Activate Sync worktree chaba.h3 with master
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on Sync worktree chaba.h3 with master
+  date: '2026-09-02'
+- focus: Sync worktree chaba-mcp-experiments with master
+  source: mcp_focus next
+  plan:
+  - Activate Sync worktree chaba-mcp-experiments with master
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on Sync worktree chaba-mcp-experiments with master
+  date: '2026-09-02'
+- focus: SSOT optimize - infrastructure/ssot.mac-address-registry.yml
+  source: mcp_focus next
+  plan:
+  - Review ssot.mac-address-registry.yml for bloat and split Michael network entries into a separate file
+  done: []
+  follow_up:
+  - Split or archive stale MAC entries to get the file under 350 lines
+  next_action:
+  - Analyze ssot.mac-address-registry.yml and create ssot.mac-address-registry.michael.yml
+  date: '2026-09-02'
+- focus: 'mcp-health: 1 failing'
+  source: mcp_focus next
+  plan:
+  - 'Activate mcp-health: 1 failing'
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - 'Work on mcp-health: 1 failing'
+  date: '2026-09-02'
+- focus: 'SSOT optimize: focus-inbox/2026-08-31-015934-dev-system-regression.yml'
+  source: mcp_focus next
+  plan:
+  - 'Activate SSOT optimize: focus-inbox/2026-08-31-015934-dev-system-regression.yml'
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - 'Work on SSOT optimize: focus-inbox/2026-08-31-015934-dev-system-regression.yml'
+  date: '2026-09-02'
+- focus: SSOT optimization warnings
+  source: mcp_focus next
+  plan:
+  - Activate SSOT optimization warnings
+  done: []
+  follow_up:
+  - Complete the focus or defer it
+  next_action:
+  - Work on SSOT optimization warnings
+  date: '2026-09-02'
+- focus: MCP and health infrastructure verification
+  source: continue
+  plan:
+  - Verify all configured MCP servers and fix connection/configuration drift
+  - Reconcile mcp-health SSOT with live services
+  - Resolve Chaba Funnel port documentation and gemini-ollama-proxy healthcheck
+  done:
+  - Restored mcp-debug on tony-dell and verified capture tool schemas
+  - Fixed mcp-health Caddyfile path, alert SQL boolean literals, and validate_proxy_config false positives
+  - Restored MDDB MCP at tony-dell:9000/mcp; updated KB and ssot.mcp.yml
+  - Fixed gemini-ollama-proxy health-check.mjs and container is healthy
+  - Reconciled health SSOT timers and service names; health score is 100
+  - Resolved Chaba Funnel/8444 documentation drift and disabled obsolete night job
+  - Added home-assistant, michael-dev, michael-ha to ssot.mcp.yml with token placeholders
+  follow_up:
+  - Monitor mcp-health and mcp-debug stability over next day
+  - Complete any remaining GPU/inference diagnostics with user approval before restart
+  next_action: Continue with infrastructure hardening or next focus item
+  date: '2026-09-04'
+- focus: MacBook macOS App Development
+  source: mcp_focus defer
+  plan:
+  - Defer Install or update Xcode 15.x command line tools
+  done: []
+  follow_up: []
+  next_action:
+  - Resume MacBook macOS App Development
+  date: '2026-09-09'
+- focus: MacBook macOS App Development
+  source: user
+  plan:
+  - Archive MacBook macOS App Development
+  done:
+  - Archived focus to ssot.focus.inactive.archive.2026.yml
+  - Removed active branch focus and backlog duplicate
+  - Deferred Xcode 15.x CLT subtask (App Store/Apple ID blocker)
+  follow_up: []
+  next_action:
+  - No further action unless Apple ID / Xcode install becomes available
+  date: '2026-09-09'
+- date: '2026-11-23'
+  focus: Capture harvester gated apply door (OPS-0024)
+  source: Tony approved option b on OPS-0024 (explicit chat approval)
+  plan:
+  - Fix exact sink scope from the live proposal report
+  - Implement an explicit gated apply path: dry-run, dedupe, audit, bounded retries, rollback
+  - Respect board-api / single-writer; verify producer + consumer surfaces
+  done:
+  - Landed origin/master ac369526db (capture-apply.py + harvester ledger preservation + SSOT doc)
+  - All self-tests green (apply 8/8, harvester 5/5, router 13/13, metrics 21/21, miss-add 7/7, pointer-stale 7/7)
+  - One approved apply: kanban:065d94f97e90 -> card OPS-0029, GET-verified, ledger audit appended
+  - Idempotence re-apply blocked by 3 gates; producer + consumer surfaces verified
+  - OPS-0024 closed with evidence comm
+  follow_up:
+  - Future slices: add allowlisted sinks (kb/lesson/oc-note/ssot) each with their own write door + explicit approval
+  - runner-agent drift notices on idc02/tony-dell are unrelated infra debt
+  next_action: Leave the apply door as-is; add a new sink only when a concrete consumer justifies it
+  decisions:
+  - id: capture-apply-gated-sink-write
+    title: Keep harvester read-only; separate key-scoped gated writer, board-api first slice
+    chosen: Separate gated writer (capture-apply.py), no bulk mode, dry-run default
+  kb_items:
+  - docs/ssot/ssot.knowledge-capture.yml (gated apply write path section)
+- date: '2026-11-23'
+  focus: Triage OPS-0029 from the approved capture apply (wiki login polish)
+  source: Tony said "please proceed" after the OPS-0029 triage recommendation
+  plan:
+  - Verify live board state before acting (not memory)
+  - Fix safely-fixable infra drift (runner-agent on tony-omen)
+  - Fix the confirmed h3 PluggableAuth button-label defect with backup + surface verification
+  - Route the unresolved iframe UX decision to a durable board request
+  done:
+  - tony-omen runner-agent drift fixed (installed md5 e9cbd25e... matches repo HEAD); backup runner-agent.bak-20261123-145018
+  - Confirmed "0" label live on both wiki hosts; PluggableAuth 7.5.0 uses buttonLabelMessage
+  - Created MediaWiki:pluggableauth-google-label (rev 444) + buttonLabelMessage in LocalSettings.php on h3 with named backup;
+    byte-for-byte readback
+  - Surface-verified h3 login button renders "Sign in with Google" (2x cache-busted)
+  - OPS-0029 evidence comm + open request ops-0029-item-2-decision-needed-google-s-3917cf with 3 options
+  follow_up:
+  - Tony to choose iframe UX treatment (weblink card recommended / userloginprompt note / defer-close); live HA dashboard
+    push needs same-session approval
+  - wiki.surf-thailand.com cosmetic "0" label unchanged; needs separate host approval
+  - idc02 SSH key denies access; its drift comms are stale/unrelated
+  next_action: Await the OPS-0029 request answer; do not push dashboard or touch surf-thailand without approval
+  decisions:
+  - id: wiki-h3-pluggableauth-button-label
+    title: Use buttonLabelMessage + MediaWiki message on h3, backup before edit, h3-only scope
+  kb_items:
+  - docs/ssot/decisions/ssot.technical-decisions.yml (wiki-h3-pluggableauth-button-label)
+- date: '2026-12-01'
+  focus: tony-dell devin-desktop startup error fix + upgrade + memory relief
+  source: Tony request "fix tony-dell/devin startup error and upgrade to the latest version", then "merge and proceed the
+    card, also improve the memory relief"
+  plan:
+  - Diagnose the devin-desktop launch failure on tony-dell
+  - Upgrade devin-desktop to latest
+  - Codify fix, merge, relieve memory pressure
+  done:
+  - Root cause found via /var/log/syslog: earlyoom SIGTERMed --type=renderer (oom_score_adj=300) whenever MemAvailable<10%;
+      single 8G swap partition ~100% used. Not an app bug.
+  - Deployed earlyoom --avoid '(^|/)(devin-desktop|devin)$' via new ansible/playbooks/earlyoom-avoid-devin-desktop.yml (merged
+    93b089a)
+  - Upgraded devin-desktop 3.14.30833 -> 3.15.14-1795636274 via ansible apt
+  - Parameterized zram-swap-deploy.yml hosts (zram_deploy_hosts var, merged 2481d32); deployed /dev/zram0 8G zstd prio 100
+    on tony-dell — swap free 0->~7G
+  - Post-upgrade Agent-mode chunk error fixed by full app restart (stale in-memory manifest vs new files on disk)
+  - Card DEV-1603 moved to review; seat-drift request raised for Tony
+  - Learnings recorded in AGENTS.md tony-dell section (earlyoom signature, post-upgrade restart rule, zram, seat drift, upgrade
+    path)
+  follow_up:
+  - Tony to answer DEV-1603 seat-drift request (keep LXQt :0 / back to xfce :1 / dual-seat)
+  - Watch whether earlyoom exemption shifts too many kills onto chrome renderers
+  - llama-server on tony-dell grew to ~2.3GB RSS and gpu-queue jobs were 502ing — separate issue if it persists
+  next_action: Await DEV-1603 request answer; monitor earlyoom/syslog on tony-dell for the next memory dip
+  decisions:
+  - id: tony-dell-devin-earlyoom-exempt
+    title: Exempt devin-desktop+devin comms from earlyoom victim selection (chrome renderers take the hits instead)
+  - id: tony-dell-zram-8g
+    title: Deploy fleet-standard 8G zstd zram at priority 100 ahead of the nvme swap partition
+  kb_items:
+  - AGENTS.md "Devin on tony-dell — Memory pressure, earlyoom & post-upgrade restart (learned 2026-12-01)"
+- date: '2026-12-02'
+  focus: Fleet hygiene arc — ansible audit, workspace+remote GC, stale-PR rescue, host fixes (mn01 net, omen GUI)
+  source: Tony requests across session — ansible usage audit, "process the stale", "sweep", "please proceed all in order",
+    "ops-1631", "cms automation", "dig it" (mn01), "use ansible to fix", "tony-omen text screen", "process both", "tidy &
+    close"
+  plan:
+  - Audit ansible fleet tooling coverage and close gaps
+  - Remediate fleet version drift found by new probes
+  - GC local worktrees/branches then remote branches
+  - Work the 4-item queue: stale PRs, rescue/* review, repeat-asks, backlog triage
+  - Fix mn01 chaba-repo-sync failure, omen text screen, dead CMS automations
+  done:
+  - Ansible groups opencode_hosts/openchamber_hosts defined; version-reporting opencode probe + devin_cli capability; runner
+    split documented (167d8c7b128, 0191f312105)
+  - Fleet converged: devin CLI 3000.15.14 on idc02/idc03, idc02 opencode v1-clobber fixed to v2.4.2, @opencode/cli pinned
+      2.4.3 (36849575fad); DEV-1567 closed
+  - Local GC: 46->3 worktrees, 73->16 branches; 14 dirty worktrees rescued to origin rescue/* branches; AUD-1589 closed
+  - Remote GC: ~1,223 branches deleted (918 merged + 62 patch-equiv + 243 option-B); origin 1,244->14 refs; OPS-1610 closed;
+      rescue/* reviewed (dispatch WIP residue) then deleted per Tony
+  - Stale PRs: null
+  - 4 orphan bkk-traffic CMS automations disabled via production MDDB /add (NOT mddb MCP add_document — writes to different
+    instance, verified trap)
+  - mn01 chaba-repo-sync: root-caused to wedged NetworkManager (LAN+WAN+DNS dead, ARP chaos, tailscale alive); fixed remote
+      via ansible vaulted become — no physical access needed; OPS card updated
+  - tony-omen: multi-user.target since Oct 23 -> set-default+isolate graphical.target, gdm active; AUD-1640 carded for boot-target
+      audit gap
+  - Job-health triage: removed stale units chaba-review-digest (idc03, merged into board-janitor Nov 9) + timer-health-converge
+      (idc02, declared tony_dell only); declared devin-taskdir-prune on idc03+tony_dell (7511d2d9bf3)
+  - Learned: card notes go stale when the sweep itself fails — job-health-sweep OOM-killed twice on memory-pressured idc03
+      (12/15Gi, 7.4/11Gi swap); verified journals before carding phantom failures; MEM-1646 filed (high)
+  follow_up:
+  - MEM-1646 (high): job-health-sweep OOM on idc03 — lighten script or relieve memory; board notes unreliable until it completes
+  - OPS-1636: net-wedge watchdog carded (controller-side NM restart via vaulted become)
+  - AUD-1640: boot-target/display-manager audit gap carded
+  - OPS-1631: idc03 drift clean; macbook iphone-usb half clears when tony-macbook-net.yml converge lands
+  - kk-mac offline (last seen ~54m at check) — runner-auto card will recur until host wakes
+  - tony-dell fallback pane web 2.8.1 vs declared 2.8.0 (INFO-only, pending fallback-retire decision)
+  - Tony in-flight ansible work in exec checkout: restic_backup group (OPS-1566), wifi-profiles + config-drift-audit (SYS-1638/OPS-1649)
+      — commits landing as 7cfef88e0cf/afa940833f4
+  next_action: MEM-1646 dispatch or manual fix; then board is clear for whatever Tony picks next
+  decisions:
+  - id: remote-gc-option-b
+    title: Delete all unmerged remote branches except rescue/*, chaba.h3, live-local, open-PR heads
+  - id: rescue-branches-delete
+    title: rescue/* content reviewed = abandoned dispatch WIP residue — safe to delete (done 2026-12-02)
+  - id: runner-split-keep-both
+    title: Keep host-ready-check.py (weekly alerter) + verify-host-software.yml (on-demand audit) — documented in ssot.host-software.yml
+  kb_items:
+  - MDDB mddb MCP add_document writes to different instance than production /add API — verify via /get before trusting MCP
+    writes on ada-cms-* collections
+  - ansible become works fleet-wide via vaulted ansible_become_password (inventory/host_vars/*/vault.yml) — remote NM/service
+    fixes need no physical access
+  - job-health-sweep card notes are only as fresh as the sweep's last completed run — verify journals before acting on failure
+    lists
+- date: '2026-12-04'
+  focus: Devin fleet self-update automation — CLI+Desktop converge, rollback, gdrive snapshot pool
+  source: Tony requests — "update Devin everywhere using Ansible", "also update the desktops", "make this automatic with verification
+    and roll back", "cache and share snapshot control by ansible via gdrive", "any tidy up?", "close"
+  plan:
+  - Update devin CLI fleet-wide via ansible
+  - Update Devin Desktop (.deb) on all desktops
+  - Automate daily with verification + rollback
+  - Share/cache rollback snapshots via gdrive
+  done:
+  - ansible/playbooks/devin-cli-update.yml created — devin update under script-PTY on devin_cli_hosts (7 hosts); fleet converged
+    to 3000.16.11 then 3000.16.16 (45168df4ef2)
+  - ansible/playbooks/devin-desktop-update.yml created — apt state=latest on devin-desktop+windsurf for devin_desktop_hosts
+    (4 hosts); converged to 3.16.16-1796313491 (f485d367d9b, 30c4b74a99d)
+  - block/rescue rollback both playbooks: CLI repoints _versions/current symlink; desktop apt-get --allow-downgrades from
+      ~/.local/share/devin-desktop-rollback/ deb snapshots (89b268d7a01)
+  - scripts/devin/devin-fleet-update.sh wrapper + devin-fleet-update job in ssot.jobs.yml — daily 05:40 on tony_dell, ping-probe
+    + --limit, preflight_fail_fast=false; timer installed via render-jobs.py, next run 2026-12-05 05:40 (89b268d7a01)
+  - gdrive snapshot pool gdrive:backups/devin-snapshots/{cli,desktop} — post_tasks upload (deterministic tar / deb sync) +
+    prune keep-3; rescue paths fall back to pool; new devin-snapshot-ctl.yml for list/prune/restore (55af22aa76e)
+  - Verified end-to-end on tony-dell: real uploads (98.5MB cli tarball, 5 debs), tarball download integrity, desktop restore-fetch
+      round-trip
+  - Job evidence: docs/ssot/jobs/infrastructure/2026-12-03-devin-cli-fleet-update.yml, 2026-12-03-devin-desktop-fleet-update.yml,
+      2026-12-04-devin-fleet-update-automation.yml, 2026-12-04-devin-snapshot-gdrive-pool.yml
+  - Worktree chaba-wt-devin-cli-update removed, branch merged+deleted; ssot.jobs.yml note updated for pool fallback (2a96e80d25d)
+  follow_up:
+  - First scheduled devin-fleet-update run 2026-12-05 05:40 +07 — confirm job-health-sweep stays quiet; pool fills to keep-3
+    over coming releases
+  - idc03 ambient load_high (~11-14 vs limit 8) observed during verifies — unrelated runner load, watch if persistent
+  - Desktop hosts keep running old build until Devin Desktop relaunch — expected, no action needed
+  next_action: None — all requests completed and verified; monitor first scheduled run tomorrow
+  decisions:
+  - id: devin-fleet-daily-0540
+    title: Daily 05:40 fleet converge — after restic backup window, before 08:50 ansible-host-software audit verifies post-update
+      state for free
+  - id: snapshot-pool-shared-by-version
+    title: gdrive pool keyed by version not host — vendor artifacts identical across fleet; first uploader wins via rclone
+      dedup
+  - id: snapshot-upload-best-effort
+    title: Pool upload/prune failed_when:false — gdrive outage degrades coverage but never fails an otherwise-good update;
+      local rollback stays primary
+  kb_items:
+  - docs/kb/ansible-fleet-change-procedure.md "Lessons that generalise" — shell arg-splitter rejects ${#arr[@]} and apostrophes
+    in
+  - rclone+gdrive remote exists on all 11 devin hosts but binary path varies (~/.local/bin vs /usr/bin, absent from non-login
+    PATH) — export PATH or resolve RBIN in every rclone shell task; become:true rescue paths need /home/<user>/.local/bin
+    fallback
+- date: '2026-12-04'
+  focus: ada-ocb openrouter cookie-auth fix -> LiteLLM routing (AUD-0054 spend tracking)
+  source: 'Tony report - Opencode failed to send message with error: No cookie auth credentials found (ada-ocb); then I want
+    the spend to be tracked -> chose Route via LiteLLM'
+  plan:
+  - Diagnose the ada-ocb send failure
+  - Fix auth, then make OR spend tracked
+  done:
+  - Root cause: ~/tony-projects/infra/opencode.json pinned built-in openrouter provider ("openrouter/free") + session_v2.model;
+      no OPENROUTER_API_KEY in env (deliberate per AUD-0054)
+  - Repointed project opencode.json + session_v2.model to litellm/or-free-nemotron-ultra on idc02 (infra commit fc6bcf65);
+    verified alias answers via gateway 100.102.134.91:4000
+  - Removed direct-key wiring on all 3 hosts: drop-ins deleted idc02+tony-dell, openrouter.env re-tombstoned (incl. idc03
+      which held the same dead key for ada-embed-bench), services restarted, env verified absent
+  - Deleted OR-side key or-new-key (sk-or-v1-e55...810, $1 cap, zero usage) via management API; chaba probe/assert/verify
+    + secrets consumers + SSOT notes reverted (93d7de54303); dell slot annotated pending decision (b58b53dc69e)
+  - Card comms on or-direct-bypass-leak-audit; KB auto-kb-20261204-verified-root-cause-fix (verified, MDDB kb-development,
+    ef4d4f73482)
+  - Carded SEC-1733 or-key-rotation-dell-slot - rotate-or-key store-1 vs AUD-0054 reconcile before fleet key expiry 2026-12-23;
+    idc02 rotator copy also stale
+  follow_up:
+  - SEC-1733 (backlog): Tony decides whether tony-dell stays a rotate-or-key store; sync rotate-or-key.sh + deployed copies
+      + ssot.secrets.yml + key-watch WATCHLIST to match
+  next_action: Tony answers SEC-1733; otherwise nothing pending - monitor first litellm/or-* ocb spend in SpendLogs/usage-feed
+  decisions:
+  - id: ocb-or-via-litellm
+    title: OR models on ocb panes route through LiteLLM (litellm/or-*) - direct OPENROUTER_API_KEY stays removed per AUD-0054;
+      built-in openrouter/* failing cookie-auth is intended behavior
+  kb_items:
+  - docs/kb/auto-kb-20261204-verified-root-cause-fix-2026-12-04-card-or-direct-.md
+- date: '2026-12-05'
+  focus: ollama fleet tune arc closeout — SYS-1749 KV-quant A/B verdict + bench/memory improvement batch carded & dispatched
+  source: 'Tony: sys-1749 please -> KV-quant A/B on idc03 -> suggest improvement -> yes proceed -> tidy up finish close'
+  plan:
+  - Finish SYS-1749 KV-quant A/B (before/after model-speed.py on llama3.2:3b)
+  - Keep or revert OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 on idc03
+  - Card + dispatch all suggested improvements
+  done:
+  - KV-quant A/B complete — verdict KEEP on idc03 (decode within contention noise; KV cache halved per slot; Thai gen re-verified
+    after external ollama restart killed one leg); report docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md PR
+  - Bench JSONs salvaged to idc03 served checkout reports/model-bench/ (worktree removed)
+  - 5 improvement cards dispatched same-session, 4 already done: BEN-1780 bench-hardening PR
+  - OPS-1781 KV-quant fleet rollout (idc02/dell/omen) still running on tony-dell
+  follow_up:
+  - OPS-1781 in-flight — watch card comms for per-host keep/revert
+  - OPS-1750 kk-mac upgrade — open request awaiting Tony/KK (device offline, needs sudo)
+  - MEM-1785 backlog/low — weekly litellm restart cadence
+  - Watch idc03 memory.swap.current (litellm 3.6G vs 3G swap.max, draining); unexplained ollama restarts at :00/:30 timer
+    herd
+  next_action: monitor OPS-1781 rollout results; nothing needed from Tony except OPS-1750 kk-mac window
+  decisions:
+  - id: kvquant-keep-idc03
+    title: KEEP OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 — memory win justifies noise-level decode delta
+      on memory-bound host; fleet rollout bench-gated per host (OPS-1781)
+  kb_items:
+  - docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md
+  - docs/kb/ollama-tune.md (BEN-1734 runbook)
+- date: '2026-12-05'
+  focus: Devin lane control — job 1 readiness, Path A devin_read daily action, worktree hygiene
+  source: 'Tony: continue Devin related sessions lead; run overnight; proceed Path A; deploy mn01; clean dispatch worktrees;
+    add ansible loop'
+  plan:
+  - Verify overnight/sensor-reader and close host-actions
+  - Pick and dispatch Devin job 1 (read-only)
+  - Implement Path A (devin_read action=daily) and deploy
+  - Clean safe dispatch worktrees and close loop with Ansible
+  done:
+  - Overnight assessment rerun on idc03 completed ok (manual 2026-12-04 20:19:43 +07 + scheduled 02:10:13 +07, 6/6 steps ok=True);
+    sensor-reader on tony-omen healthy (200); timer-health-converge installed/enabled on tony-dell
+  - 'Devin job 1 (spec 20260930-125800 ada_devin_daily_summary readiness) dispatched read-only on tony-omen (swe-2-flash-high,
+    included quota); completed exit_code=0, no follow-ups; verdict BLOCKED (spec stale, covered by devin_read). Outcome: /home/tony/CascadeProjects/dispatch-wt-20261205-083633-read-only-readiness-investigat/dispatch-outcome-20260930-125800.md'
+  - 'Path A implemented in ada-voice (backend/tool_runner/devin.py, backend/realtime_provider.py, tests/test_tool_runner.py):
+    devin_read action=daily (Asia/Bangkok dispatch date from job_id prefix, awaiting-user not date-scoped). tool-lint clean;
+    pytest devin_read 6 passed. Committed/pushed a509df4; deployed to mn01 (ada-ha-michael active, /api/auth/status 200).
+    ada-ha-tony left inactive.'
+  - 'Safe dispatch worktrees cleaned across fleet (28 removed earlier + 6 salvaged/removed in closeout; 2 left: mn01 dispatch-wt-20261201-213353-goal-eliminate-ambiguous-which
+    salvaged to /tmp/opencode/salvage/dispatch-213353, idc02 dispatch-wt-20261205-070915-gap-found-2026-12-02-during-ge salvaged
+    to /tmp/opencode/salvage/dispatch-070915, both not deleted due to real/sensitive work)'
+  - worktree-prune-audit SSOT job added (docs/ssot/infrastructure/ssot.jobs.yml), committed/pushed 4531cabdbfa, rendered+installed
+    on tony-dell; dry-run proof run succeeded fleet-wide (ok=2 failed=0 unreachable=0); Devin schedules repointed to ses_dbad869e4ffeJrs5G607i6zbRR
+    (opencode/iceman-free) and daily baseline manual run triggered
+  follow_up:
+  - OpenChamber Devin lane ses_dd4acc16affeO8gH0Wj182pSpJ hit free-usage limit; repointed daily/weekly schedules to ses_dbad869e4ffeJrs5G607i6zbRR
+    but confirm next scheduled runs succeed
+  - Review/salvage mn01 dispatch-wt-20261201-213353-goal-eliminate-ambiguous-which (staged real code/SSOT/tests, pre-commit
+    blocked on old base) and idc02 dispatch-wt-20261205-070915-gap-found-2026-12-02-during-ge (ansible/secrets/vault changes)
+    — 213353 pushed as wip/dispatch/20261201-213353-goal-eliminate-ambiguous-which-salvage, 070915 pushed as wip/dispatch/20261205-070915-gap-found-2026-12-02-during-ge
+  - Local /home/tony/CascadeProjects/chaba has unrelated dirty/ahead state; tony-dell chaba has pre-existing modified stacks/web/public/apps/ha/ssot.ui.ha.yml
+  next_action: Confirm next Devin scheduled run lands cleanly on replacement session; review/merge the 2 wip salvage branches
+  decisions:
+  - id: devin-job1-readonly-blocked
+    title: Job 1 (ada_devin_daily_summary) treated as read-only readiness; verdict BLOCKED, implement Path A (devin_read action=daily)
+      not a new tool
+  - id: devin-lane-replacement-session
+    title: Created replacement OpenChamber Devin-lane session ses_dbad869e4ffeJrs5G607i6zbRR on opencode/iceman-free; schedules
+      repointed
+  kb_items:
+  - /home/tony/CascadeProjects/chaba-tony-dell/reports/meta.overnight-assessment.yml
+- date: '2026-12-12'
+  focus: mn-ha Kraut windspeed unit verification + get_rk600_weather wind_kt dispatch/deploy
+  source: 'Tony: check mn-ha TG group windspeed unit conversion -> verify Kraut reports kt on mn-ha + michael-ha -> yes use
+    kt, dispatch -> yes pick up deploy verify -> tidy up finish close'
+  plan:
+  - Audit every wind-reporting surface feeding KrautMNBot group -5426710106
+  - Verify windspeed unit conversion live against ground truth
+  - Fix the m/s leak on get_rk600_weather and deploy
+  done:
+  - 'Audited all 4 wind paths: weather_station tool (kt), rika-wx-alert (kt, e2>=772=15kt), weather-bakeoff/rain-watch (kts),
+    get_rk600_weather (raw HA sensors = m/s since 2026-11-24 relabel) — 3/4 correct, 1 gap carded KNB-2100'
+  - 'Live-verified chain: RikaCloud e2 raw/100=m/s x1.94384=kt; michael-ha Modbus sensor agrees; michael-ha dashboards intentionally
+    stay m/s (Tony 2026-11-24 decision, untouched)'
+  - 'Dispatched OPS-2101 (ada-voice, free_lane->devin, idc02): _wind_kt() + _WIND_KT_FACTORS in backend/home_assistant.py,
+    wind_kt in rk600_weather() output, tool_guide kt narration rule, tests — merged bb911d95/87de2b3e, card auto-verified'
+  - 'Deployed to idc03 prod via deploy-ada.sh detached (systemd-run): tool-lint clean, pytest 2097 pass, drain clean, all
+    7 ada services restarted+active @9321d80'
+  - 'Consumer-verified: POST :8003/api/tools/call get_rk600_weather returns wind_kt=2.51 with raw 1.29 m/s'
+  - Closed KNB-2100 superseded; comms on OPS-2101 record deploy+verify
+  follow_up: []
+  next_action: none — wind surface fully in kt; watch Kraut narrations for any residual m/s phrasing
+  decisions:
+  - id: kraut-wind-narrate-kt
+    title: Kraut narrates windspeed in knots on all mn-ha/michael-ha surfaces; get_rk600_weather emits wind_kt (unit-aware)
+      rather than relabeling raw sensors
+  kb_items:
+  - lesson rk600-windspeed-unit-chain
+  - lesson deploy-ada-over-ssh-run-detached (lesson-827363ef68f3)
+  - card OPS-2101 kraut-weather-emit-wind-kt-on-get-rk600-95ed6e
+- focus: iphone-slip-ingest-immich — USB bulk-ingest bridge + closeout
+  source: devin session (continuation of OPS-1786)
+  plan:
+  - Speed up >150G iPhone->Immich sync via USB on tony-macbook
+  - Verify sync completion, tidy, close card
+  done:
+  - 'Measured paths: macbook->con01 tailscale ~1.7MB/s ceiling (195ms RTT), macbook->gdrive ~3.5MB/s; Immich app path stalled
+    (iOS suspend)'
+  - 'Built bridge: gvfs->rclone->gdrive:iphone-dcim-import->con01 /import mount->Immich external library ''iPhone DCIM import''
+    (15min scan cron, checksum dedup); merged to master'
+  - 'Fixed stalls: iPhone recovery mode (Tony), gvfs no-auto-mount-after-boot (iphone-dcim-mount.service keeper + ensure_mount),
+    systemd PATH rclone 127 hot-loop'
+  - 'Verified complete: DCIM = ~1.2k files/2.4GiB (the >150G figure was Google Photos/takeout-nest, per Tony); last scan queued
+    0 imports; card -> done'
+  - 'Tidied: con01 empty dir+token, deployed script synced, worktree+branches removed, catalog corrected (staging = permanent
+    library source)'
+  follow_up: []
+  next_action: none — iphone-dcim-sync.service re-runs each macbook boot for incremental picks; slip-watch timer class/files
+    new slips
+  decisions:
+  - id: iphone-dcim-via-drive-not-tailnet
+    title: Bulk iPhone ingest routes USB->macbook->Drive->con01-FUSE->Immich external library, not tailnet/Immich-API — Drive
+      path ~2x faster and rclone-resumable; staging kept permanently (purge would offline library assets)
+  kb_items:
+  - card iphone-slip-ingest-immich (OPS-1786)
+  - scripts/immich/iphone-dcim-sync.sh + iphone-dcim-mount-keep.sh
+  - ansible/files/con01/user-units/immich-import.service + immich-server.service.d/10-import-ordering.conf
+- focus: candlestick fact-check -> gold-strategy hub -> review-column triage sweep
+  date: '2026-12-12'
+  source: user request (continue thread)
+  plan:
+  - Backtest Thai candlestick cheat-sheet claims on real data; file the lesson
+  - Centralize gold-strategy knowledge in one recalable hub (en+th)
+  - Triage review column: real items vs auto-alert noise; fix group C
+  done:
+  - 'Backtest ~125k stock-days (12 SET + 8 US): patterns show no standalone edge; evening_star only real signal (-0.76%/10d,
+    t=-2.1); bearish signals anti-predictive under bull drift. Filed lesson-552bed5c398b -> mddb chaba-lessons'
+  - Created gold-strategy knowledge-hub in ada-cms-pages (en + th mirror, verified); pinned refs OPS-2055
+  - Found + carded MDDB /v1/search ignores query params (MEM-2117, fixed Dec 9 by dispatch); semantic = POST /v1/vector-search,
+    filterMeta camelCase
+  - 'Runner drift converged: kk-mac clone 14154->0 behind + sync-runner-tools; 11 ~/.local/bin files redeployed on 4 hosts,
+    sha256-verified; kk-mac ssh = kkkakk@ via idc03 only'
+  - 'idc03 disk: T1 remediate (+0.2G); root cause = backup vicious cycle (46G bank skipped on headroom); fleet dispatch compacted
+    banks same-day -> 55%/133G free; retention-tighten KEEP_COPIES 2/CAP 40 implemented by dispatch 20261212-192853'
+  - restic-offsite 38G verified NOT legacy — tony-dell's weekly offsite replica on idc03 (sftp target, on-schedule); correction
+    posted to card
+  - OPS-0526 closed (conflict file gone); OPS-2091 closed (TG-topic delivery accepted); OPS-2231 created+fixed+closed (job-emit
+    journal line now prints service_result+rc; ledger was always truthful)
+  follow_up:
+  - OPS-2116 inference box purchase — open decision (tier1 used 3090 ~40k recommended; kk-mac ollama lane down, on paid fallbacks)
+  - OPS-2072 KAsset+SET/TSD — request answered (chaba repo on tony-dell), awaiting implementation claim
+  - disk-auto-idc03-root stays open until tonight's 02:30 mddb-backup verifies all banks land
+  - 'Review column still holds ~12 alert cards: jobrun-regress x7 + job-auto-health x5 (failing jobs per host) — not yet triaged'
+  - Working tree had a stale-buffer jobs.yml revert (erased compact-lane + oos-mtf-g0 text) — restored to HEAD; watch for
+    it recurring (editor overwrites)
+  next_action: OPS-2116 tier answer from Tony is the only real gate; then runner-audit clears + tonight's backup verification
+  decisions:
+  - id: kk-mac-access-via-idc03-kkkakk
+    title: kk-mac is probed as kkkakk@ from idc03's ssh config (member device) — not tony@ from dev hosts; runner fixes route
+      ssh idc03 -> ssh kk-mac
+  - id: restic-offsite-is-dell-replica
+    title: ~/restic-offsite on idc03 = tony-dell's weekly offsite replica (dell-restic-offsite.timer Sun 06:00); never offload
+      — declared in ssot.disaster-recovery.yml
+  kb_items:
+  - card OPS-2231 (job-emit journal line), OPS-0526, OPS-2091 closed; MEM-2117 search fix verified
+  - 'cards commented: runner-auto-{kk-mac,tony-dell,tony-omen,mn01,tony-macbook}, disk-auto-idc03-root'
+  - dispatch-outcome-20261212-192853-goal-execute-the-approved-rete.md (retention-tighten trail)
+- date: '2026-12-18'
+  session: devin-macbook-trading-lifecycle
+  focus: Trading research lifecycle (TRL) + edge-exhaustion program + fleet ops hardening
+  source: user request (status/weakpoint/improvement loop across session)
+  plan:
+  - Continue signal-geometry exploration; card remaining screens
+  - Design TRL gate pipeline; card program + schema + scoreboard + sweep
+  - Triage ops weakpoints (idc03 load, Jev starvation, queue stalls)
+  done:
+  - 'In-session card verdicts: OPS-2578 ordinal-grammar PASS (MAI-only structure), OPS-2580 lyapunov ceiling NULL, OPS-2582
+    jev-gate REJECTED (student zero-discrimination, jevos starved)'
+  - 'edge-exhaust-mai-ordinal-basket DONE: pattern 100->FLAT 20d SURVIVES-BASKET +182%/SR0.80 @1x, +136%/SR0.67 @2x vs always-long
+    +7.6% — first nonlinear signal with tradable path; up-letter LONG side COST-DEAD'
+  - TRL program OPS-2597 carded; schema OPS-2598 done; scoreboard KNB-2600 + sweep OPS-2599 queued
+  - 'idc03 netdata fixed: stream.conf chart filter (was send charts=*, 3737 charts/78% CPU) -> 9.5%; load 22-26 -> ~7; jevos
+    recovered un-wedged'
+  - 'Gmail Netdata hygiene: label + 7d retention + hourly timer on idc03 (311-msg backlog cleared)'
+  - 7 stranded backlog cards re-queued via board-api /action do=queue; cap=3 trial live (BOARD_API_DEVIN_CAP drop-in) — 0
+    rate-limits so far
+  - 'Carded: board-api-priority-edit-door KNB-0080, card-comms-rotation KNB-0083, devin-lane-adaptive-cap DEV-0096, idc03
+    failover runbook KNB-2604'
+  follow_up:
+  - 'cap=3 trial verdict ~48h: abort to 2 if rate_limits>5/day or hold_s accumulates'
+  - trl-sweep-job spec must include auto-filing next-stage cards — verify on dispatch
+  - Forward books need 8-12w marks before PAPER-stage verdicts mean anything
+  - mddb-scheduled-compaction completed; ops-mddb-write-storm card still in doing
+  next_action: TRL scoreboard + sweep dispatches; cap=3 trial monitoring; jev-gate dryrun re-run now that jevos is healthy
+  decisions:
+  - id: netdata-stream-chart-filter
+    title: 'idc03 netdata stream.conf: excluded app.*/user.*/usergroup.*/systemdunits_*/prometheus_*/chrony_*/redis_* — omen
+      parent keeps host-level charts only; backup stream.conf.<ts> on idc03'
+  - id: devin-cap-3-trial
+    title: BOARD_API_DEVIN_CAP=3 trial through ~2026-12-20; revert to 2 on rate_limits>5/day or sustained hold_s
+  kb_items:
+  - gmail-netdata-hygiene.py on idc03 ~/.local/bin + gmail-netdata-hygiene.timer (hourly)
+  - board-api /devin-lane status endpoint; cap lives in chaba-board-api.service.d/devin-cap.conf
+- date: '2026-12-18'
+  session: devin-cli-trading-eval-flywheel
+  focus: SET trading hypothesis flywheel — top-gainer scan → event studies → daily plan/reconcile loop → fleet/host hardening
+  source: user requests (gainers scan, dispatch evals, daily loop, host status, tidy/close)
+  plan:
+  - Test whether daily top gainers fit existing theories; dispatch evals
+  - Build daily pre-open/intraday/post-close opportunity loop with ChabaGold reporting
+  - Card+dispatch pipeline weakpoints found en route; keep queue drained
+  done:
+  - 'OPS-2601 gainer follow-through DONE: two-phenotype split real but edge narrow — 1-day regime-gated LS only; registered
+    wave-2 candidate set-daily-gainer-ls'
+  - 'OPS-2638 dead-cat v2 DONE: verdict REJECT — borrow coverage 47%<50%, edge was overnight-gap artifact; registry updated'
+  - 'OPS-2602 sector LS DONE: v1 Sharpe 0.75 illusory; OPS-2621 v2 execution-realistic (cover-on-demotion, 3.5%/yr borrow,
+    CA rules) → Sharpe 0.53 ≈ LO 0.55, kept candidate + forward paper ledger live/set_sector_ls_paper.py wired into set-sector-paper
+    job'
+  - 'OPS-2618+OPS-0073 feasibility DONE: TTB Wealth SBL confirmed (SEC-licensed) — SET shorts harvestable; broker map recorded
+    (SET=TTB, gold/usdthb/foreign=PoTang, eToro reactivating)'
+  - 'OPS-2640+OPS-0079 daily loop DONE+LIVE: daily_loop.py orchestration over shadow_alerts; trading-daily-brief.timer 08:45
+    + trading-daily-reconcile.timer 17:30 ICT on tony-dell; v2 adds shadow book (kind=shadow-position counterfactuals), plan→paper
+    bridge (next-session 1h open fills), distance-to-trigger; verified journal+ChabaGold msg_ids'
+  - 'OPS-2623 FLAT-regime DONE: gold_THB defensive sleeve beats cash decisively (composite +1010%/Sharpe0.73/maxDD-26.6% vs
+    +358%/0.55/-44.1%); caveat post-2019 regime concentration; OPS-0135 wired --flat-sleeve gold_thb forward-OOS leg'
+  - 'OPS-2624 index reconstitution DONE: weak/marginal — only short-deletion leg hint'
+  - 'Dispatch-infra fixes merged: OPS-2612 routing (stale lane_envelope, claim-time executor check, data-locality), OPS-2613
+    claim-cycle races, OPS-2614 board-api claim gaps, OPS-2615 hygiene, OPS-0110 jobs_units_prune auto-apply in converge-check'
+  - 'Host ops: VMS stack off on mn01 (xmeye-vms+vms-snap disabled — load 1.3→0.13); set-factor-paper stale unit re-converged;
+    mddb-cms CPU root-caused (stats walk 5min/5min duty cycle + embed retry storm) → MEM-0131 applied MDDB_STATS_TTL=3600,
+    idc03 load recovering'
+  - Recovered stranded OPS-2602 idea-register verdict entry from GC'd worktree → commit a037bc3 pushed
+  follow_up:
+  - OPS-2625 foreign-flow eval running; OPS-2645 intraday tracking + OPS-0141 gold feasibility + OPS-2603 anomaly scan queued;
+    OPS-2646 Phase-3 digest held until 2645 merges (same file)
+  - 'MEM-0132 follow-up: collection embed policy + scalable stats walk; MEM-0071 compaction gaps; OPS-0107 job-runs retention'
+  - Forward books need 8-12w marks before promote/retire verdicts — gold-sleeve edge is post-2019-concentrated, treat headline
+    as upper bound
+  - 'Tomorrow 07:32 ICT: first set-sector-paper run with LS + flat-gold legs; 08:45 first loop-v2 brief in ChabaGold'
+  next_action: Drain queue (2625→2645→0141→2603); review OPS-2625 foreign-flow verdict vs OPS-0128/OPS-0133 sibling coverage;
+    queue OPS-2646 after 2645 merges
+  decisions:
+  - id: pin-executor-at-creation
+    title: Pin action.executor=devin at /card creation for host-local-data work — classifier misrouted 3 cards to free_lane
+      before OPS-2612 fix
+  - id: gold-flat-sleeve-candidate
+    title: Gold_THB accepted as FLAT-regime defensive candidate pending forward OOS + OPS-0141 instrument feasibility (PoTang
+      bars/savings/XAUUSD cost reality)
+  - id: vms-off-mn01
+    title: XMEye VMS stack disabled on mn01 per Tony — re-arm via systemctl --user enable --now xmeye-vms.service vms-snap.service
+  kb_items:
+  - jobs-render-drift.py + jobs-units-converge.yml is the ansible actuator for ssot.jobs.yml units; jobs_units_prune now auto-applies
+  - 'mddb-cms stats walks: MDDB_STATS_TTL env on quadlet controls duty cycle — 3600s sane for large DBs'
+  - 'embed-pool-shim upstreams: tony-omen ollama saturates under inference load → mddb embed 504 retry storms; watch /api/embed
+    latency not /api/version'
+- date: '2026-12-18'
+  session: devin-portfolio-pulse-advisor-bench
+  focus: BEN-2588 gold/SET advisor benchmark — consultant review, live probes, DR80 lane, OPS-0140 overlay
+  source: user requests (consultant-lane review, process decisions, next-candidate builds, overnight assurance)
+  plan:
+  - Revive ada_consult lane (mint LITELLM_KEY_CONSULT, verify tiers)
+  - External-model critique of the trading system via bench LiteLLM key
+  - Process Tony's decisions: both-tiny probes, consult tiers, DR80 build
+  - Build probe ledgers + DR80 screen + lane scoreboard
+  done:
+  - 'Consult lane LIVE: LITELLM_KEY_CONSULT minted on idc02 LiteLLM; consult-flash/pro/claude verified end-to-end; ADA_CONSULT_*
+    envs + spend caps set; ada-dev still only declaring instance (prod lanes don''t declare it — v1-soak decision pending)'
+  - 'External critique (gemini-3.5-flash-free via bench key): convergent catches — PIT lookahead, no portfolio layer, MAI
+    single-trade anomaly; cards AUD-0139 (closed, 2 real gaps fixed: GLD +1d publish lag, FRED per-series lags) + OPS-0140
+    filed'
+  - 'Variant gates shipped: extgate (revived dead ACCUMULATE path — ensx evt-saturated), extgate-bearveto, extgate-gdxgate
+    (GDX/XAU level = rotation fossil record; THB +68.5bp best variant, first positive USD accumulate)'
+  - 'Rotation framework lesson filed (lesson-97ef8083dc94): money-flow daily prints ~0 discrimination; relative-price LEVELS
+    carry the signal — GDX/XAU ~220bp, XAU/DXY ~95bp USD-only, real10y killed, XAU/BTC −474bp thin-data deferred to post-backfill
+    retest'
+  - 'Probes live in daily chain: gld_probe.py (GLD.BK mirrors extgate-gdxgate USD actions, eq 1.000 HOLD) + set_trail_probe.py
+    (ZT12_stop → 8×3,750 THB slots, 37 signals→8 entered, eq 0.997)'
+  - 'DR80 lane built end-to-end (dr80-us-stock-screen → doing): dr80_screen.py + emit_dr80 + DR80: resolver + theory dr80-buy-zone-ladder;
+    first run 34/50 names, 9 BUY_ZONE → 9 predictions in ledger'
+  - 'OPS-0140 lane scoreboard in forecast_report: theories pooled to lanes (gold=1 signal per §5), evidence grades vs §2 gates;
+    caught+fixed honesty bug — set_trail_trades.jsonl is full-history backtest, gate now uses live cohort ≥2026-12-15 only'
+  - 'Units gap found+fixed: ssot.jobs.yml edits don''t reach running units — rendered manifests + jobs-units-converge applied
+    on tony-dell; all 3 new chain entries verified in installed units'
+  follow_up:
+  - 'Tomorrow 06:42/07:20/08:10 ICT: first fully-wired chain — global-index-bars(33 series), set-stock-screen+dr80_screen,
+    gold-forecast-eval full chain incl. both probes; check screen.log + cron.log + probe ledgers'
+  - '~Dec 20-23: first SET 5d resolutions; DR80 first resolutions ~5d; lane scoreboard grades start moving'
+  - Mon 2026-12-21 07:05 etoro-bars-refresh 5yr backfill → XAU/BTC rotation retest unblocks (trigger noted on BEN-2588)
+  - OPS-0140 close proposal on card (scoreboard-as-overlay-v1; sizing math deferred until a lane nears core) — Tony's call
+  - ada-dev consult enablement in prod lanes — Tony's v1-soak decision
+  - Audit FRED vintage handling if FRED phase-2 feature sets ever win primary (currently latent, AUD-0139 noted)
+  next_action: Morning verify first wired run (logs + ledgers + digest); let ledger accumulate; XAU/BTC retest after Monday
+    backfill
+  decisions:
+  - id: both-tiny-probe-sizing
+    title: 'Tony approved both-tiny probe ~15-50k THB/lane → implemented 30k budget: GLD single-position + SET-trails 8×3,750
+      THB slots'
+  - id: trail-probe-variant-choice
+    title: ZT12_stop carries the probe (backtest leader); ZT8 stays shadow-only — correlated entries would double-count the
+      same idea
+  - id: dr80-advisory-only
+    title: DR80 emits predictions for all screened names but only NVDA80 ~102M THB/mo is truly liquid — rest signal-grade;
+      theory kill criteria include <5-name concentration
+  kb_items:
+  - 'ssot.jobs.yml edit ≠ deployed: units install via committed systemd/generated manifests + jobs-units-converge.yml — verify
+    installed ExecStart after any chain change'
+  - set_trail_trades.jsonl = full-history backtest recomputed daily (entries from 1984); live shadow cohort = entry_date ≥
+    2026-12-15 (overlay ship e6f113400aa)
+  - 'forecast_resolve SET:/DR80: both strip asset[4:] → data/set50_stocks/<T>.csv — DR80 tickers ride the same siamchart store
+    via WATCH'
+- date: '2026-12-19'
+  session: devin-portfolio-pulse-advisor-bench
+  focus: BEN-2588 buy-zone screen evidence — paper-trade replay, deep dives, invest-now verdict
+  source: user requests (paper-trade replay on stored history, dig deeper, wiki-worthy findings)
+  plan:
+  - Replay SET+DR80 buy-zone entries on stored px history
+  - Per-name autopsy + conditioning cuts on leaders
+  - Zone-vs-random control + regime decomposition (does the screen time entries?)
+  - Persist verified findings to lessons/wiki
+  done:
+  - 'First wired morning run verified green: 06:42 indexes(33), 07:20 screen+dr80(10 BUY_ZONE, breadth 47%), ~07:33 emit (DR80:MSFT80/SP500US80
+    on zone entry), 08:10 full chain — 136 preds/88 resolutions, probes eq 0.9989/1.0000'
+  - 'OPS-0140 closed per Tony: overlay-v1 = design doc + both-tiny probes + lane scoreboard; scale-up trigger documented (fresh
+    card when a lane''s probe survives ~6mo live)'
+  - 'SET screen backtest: 20,492 zone entries UNDERPERFORM index @5/10/21d, only +0.54% xs @63d; ladder bp negative all horizons
+    — accumulation signal not trade signal'
+  - 'DR80 backtest (ad-hoc): 591 entries, +0.50% fwd21, 49% hit; winners PANW80/VISA80/AMD80/XIAOMI80/AAPL80/CRWD80/BRKB80/AMZN80/MSFT80;
+    China DRs + high-vol names weak'
+  - 'Deep dive: BTS exposed as one-trade mirage (ex-best +1.64→−0.10); KCE/COM7/BJC/CBG/BANPU robust; MAE profiles split shallow-dip-high-hit
+    (BRKB80/AAPL80/BJC) vs deep-dip-coinflip (PANW80/CRWD80/AMD80/KCE)'
+  - 'dist_sma gradient OPPOSITE: SET stretch helps (+1.73% fwd21 @30%+), DR80 stretch hurts (−1.14% @20-30%, 38% hit) — CRWD80+37.9%/PANW80+63.9%
+    in poison bucket'
+  - 'DECISIVE: zone-vs-random control — real edge +0.8pp@63d/+3.8pp@126d BUT regime-concentrated: below-SMA200 zone +1.38%
+    ≈ rand +1.67% (no edge); ladder −53bp below vs +11bp above; invest-now quantified = probe-size only, scale-up trigger
+    = index reclaim SMA200'
+  - 'Lessons filed: lesson-fc16e6297d6c (screen evidence verdict, deep) + lesson-d938ec42649b (ex-best outlier check, working);
+    findings in BEN-2588 comms ×3; artifacts ~/gold-eval/forecast/backtests/*_2026-12-19.md'
+  - 'Trail QC battery: ZT12_stop PASSES all checks (ex-best 86% kept, survives 1% RT PF1.73, both regimes +, HHI 0.040) BUT
+    era decay — 2016-25 only +1.07%/trade vs <=2005 +7.14%; 2026 +4.73% n=81 encouraging-small; ZT8 modern era ~dead (+0.28%);
+    trails = most robust edge found, size on recent-era rates not full-history mean'
+  - 'QC institutionalized: live/backtest_qc.py (any *trades*.jsonl → standard battery) + weekly backtest-qc job (Sun 09:30,
+    ssot.jobs.yml→units→converge, verified live run); caught+fixed systemd specifier bug (date +%F invalid → date -I); forecast_report
+    lane scoreboard now carries per-lane qc verdict column (set-trails shows pass·decay n=2722 live in today''s digest)'
+  - 'Trail-family QC battery (backtest_qc.py + weekly backtest-qc job + daily qc column in forecast_report): ZT12 passes all
+    checks (ex-best5 keeps 86%, survives 1% RT, regime-robust, diversified) but era-decays (+7.1% ≤2005 → +1.07% 2016-25);
+    ZT8 marginal; entry-feature decomposition found dist_sma 30-60% dead zone + r5 -3..-1% sweet spot — BUT filter variants
+    failed era-split (all gain pre-2016) → rejected, probe stays unfiltered'
+  - 'Gold trade ledger built (gold_trail_ledger.py, 138 trades/6 variants, verified exact vs cum_strat_logret): exbest5 flags
+    are small-n episode artifacts; real metric delta_vs_bh (usd_perst +0.277 log); era trend POSITIVE (opposite SET decay);
+    deliberately not in QC_LANES (research shadow)'
+  - 'Regime/calendar pass-1: regime_calendar_screen.py bug fixed (eom dup); TOM effect regime-robust but SET-decayed — XAUTHB
+    only live candidate (+0.43-0.65%/window, 92% posY, growing); Thai MOY strong Dec/Jan/Mar weak Feb/Sep; XAUTHB Oct -1.5%/30%
+    worst cell'
+  - Payday hypothesis DEAD (mid-month flat; TOM = institutional month-start days 1-7, global not Thai-specific); bonus-month
+    sector test weak (CONSUMER only consistent); buy-at-last-trading-day→hold-5d = refined TOM window XAUTHB +0.74%/63%hit
+  - 'OPS-2699 Thai protest event study FIRST PASS: 15 verified episodes; index bleeds ~1.6-1.8%/wk around anchors (significant)
+    then V-recovers; KEY INVERSION sev-3 resolutions strongly positive (m5p60 +7.86%) — market fears uncertainty not protest;
+    tradeable read marginal (fade onsets/buy resolutions = descriptive-grade); RESULTS.md committed'
+  - 'OPS-2700 dividend deep-dive partial: harvest already existed (230 tickers); ex-date study n=1,699 — cum-div RUN-UP +0.72%/5d
+    pre-ex (t=8.3, era-consistent) is real; day0 -2.37% mostly mechanical; NO post-ex drift; = timing overlay ~+1.4%/yr not
+    standalone'
+  - 'OPS-2697 contract/BOI event study stage-1: 37 curated events from SET news index (2021-12→2026-12); market-model CAR
+    analyzer built; headline = GULF concentration artifact (18/36 events, ex-GULF all negative m5p60; GULF placebo p90 +20.5%
+    — vol not alpha); H1 sell-news REJECTED, H2 peer spillover REJECTED (peers underperform), H3 BOI untested (absent from
+    company filings), H4 untestable (no values in headlines)'
+  - 'Buyback signal operationalized (BEN-2588): live/buyback_watch.py deployed as daily buyback-watch job on tony-dell
+    08:15 — scans board-api /news-candidates (feed==set SET disclosures) for buyback/rights announcement regexes mirrored
+    from harvest_corporate_actions.py (progress/mechanical excluded, 45d cluster dedupe), appends
+    ~/gold-eval/forecast/buyback_live/events.jsonl, maintains day0/m5p5/m5p20/m5p60 CARs vs set.csv index + same-sector
+    PIT peer basket; after-close (>=16:30 ICT) disclosures anchor next trading day (study used date-only); new events
+    post /comment to BEN-2588; recall verified by market-wide API probe (TTB id 107189201 returned with symbol field);
+    first live run green — 0 events since feed start Dec-15 (no announcements in window, matches news_index ground truth)'
+  - 'OPS-2697 catalog v2 CLOSED (H3 rejected): GDELT killed → OSOS E-NEWS enum complete (1,127 articles ids 1100-2500)
+    → 48 BOI candidates → redesigned as sector-basket events (18 project approvals → SET sector codes, beneficiary vs
+    all-other control); paired CAR ~zero all horizons (day0 -0.22%, m5p20 +0.05%, m5p60 +0.82%, n=18); contract-win + BOI
+    headlines = no tradeable signal; primary-source-boi job already feeds OSOS into candidates pool 15m'
+  - 'buyback-watch job LIVE on tony-dell (daily 08:15): operationalizes KEEP-grade buyback signal as paper-test cohort —
+    scans /news-candidates feed==set disclosures, CARs vs index+sector peers, notifies BEN-2588; first run green'
+  - 'SET50 review v2 = best event finding yet: roster PDF published dates give announcement leg (n=24, 2015-2026);
+    paired added-dropped +5.05% runup ann→effective (79% hit) + +2.77% pre-drift − −2.78% post give-back = full
+    anticipation→reaction→reversal lifecycle; long-added/short-dropped ~2wk window = paper-test candidate'
+  follow_up:
+  - OPS-2695/2696/2697/2698 event-study cards remain in backlog (govt stimulus, EIA, contracts/BOI, layoffs)
+  - 'OPS-2699 follow-ups if wanted: company-level CAR pass, 2024 MFP events, THP-0003 confound-cleaned rerun'
+  - 'OPS-2700 remaining: extend ex-date study to all 230 names, beta-adjusted CAR, yield conditioning'
+  - Trail probe cohort accumulating (~20 closed trades needed, weeks out); Monday backfill unblocks XAU/BTC retest
+  - 'OPS-2697 pending: GDELT article backfill (rate-limited, resumable) + OSOS BOI news enum id 1100-2500 running on dell
+    (~2h) → catalog v2 merges BOI promotions + pre-2022 mega-contracts; then rerun analyze.py'
+  - OPS-2695/2696/2698 event-study cards remain in backlog
+  - Trail probe cohort accumulating; Monday backfill unblocks XAU/BTC retest
+  next_action: Await dispatch on remaining event-study cards (OPS-2695-2698) or next exploration thread
+  decisions:
+  - id: invest-now-verdict
+    title: 'Tony asked ''should we invest now'' — quantified answer NO at size: below-SMA200 zone entries ≈ random (+1.38%
+      vs +1.67%/63d); screen timing edge lives in bull tape; probes remain the invest-now mechanism'
+  - id: screen-edge-nature
+    title: Buy-zone screen = slow-accumulation signal (edge compounds to +3.8pp @126d), not a trading signal — ladder loses
+      vs naive entry on average
+  kb_items:
+  - 'Zone-vs-random control is the foundational screen test: real edge must beat same-stock random dates, not just the index
+    — run it before citing any screen''s timing value'
+  - 'dist_sma stretch gradient is universe-specific: SET momentum-continuation vs DR80 mean-reversion — never transfer zone
+    parameters across markets without re-testing'
+  - Ex-best-trade mean is mandatory QC for any backtest edge claim (caught MAI dual-mom + BTS in one week)
+  - DR80 buy-zone screen has NEGATIVE edge vs random (+0.50/+3.25% vs +1.99/+4.14% @21d/63d) — zone transition adversely selected
+    in DR80; live ledger arbitrates but prior is negative (lesson-fc16e6297d6c updated)
+  - 'Best historical cell for SET zone entries: idx above SMA200 + r5 -5%..-3% dip (63d +4.58%/hit57%/lvl+91.6bp); below-regime
+    deep dips are lottery not edge'
+  - Zone-breadth is a weak standalone index signal (mostly regime repackaging); current breadth bz 33.9%/bl 53.6%/above 12.5%
+    quantifies the hostile tape
+  - 'Trail edge decomposition (lesson-b51c6748dce5): dist_sma dead zone 30-60% at entry ~zero edge (probe cohort clean 0.1-16.6%);
+    r5 sweet spot = MODERATE -3..-1% dips not deep; era decay is market-structure-wide both regimes (below-regime was historically
+    BEST +13.97%<=2005 → +0.17% 2016-25); top5% trades = 104% of P&L, payoff 3.09, needs >120d holds'
+  - 'Probe cohort watch: 3/8 positions now below own SMA200 (SIRI/CPN/HMPRO) — 12% trail still holding, stoz-variant would
+    have exited; regime×era table says modern below-regime trails ~+0.17%/trade = weakest cohort'
+  - 'Trail entry-filter variant test = NEGATIVE (BEN-2588): dist<30&r5-3..-1 combo looked +21% on headline (PF 1.89→2.19)
+    but era split shows ALL gain pre-2016; 2016-25 flat (+0.96 vs +1.08), 2026 WORSE (+2.62 vs +4.29) — filters rejected,
+    probe stays unfiltered; lesson-b51c6748dce5 updated; descriptive bucket stats ≠ prescriptive filter — era-split before
+    adopting'
+  - 'Gold trail ledger built (live/gold_trail_ledger.py, commit 9f4daa669c6): reconstructs round-trips from trail_frame pos-transitions
+    over full 1991→2026 hazard history → gold_trail_trades.jsonl (138 trades, 6 variants), verified exact vs cum_strat_logret;
+    QC run shows exbest5 FAIL on all variants BUT that''s small-n artifact (n=11-33 episodes of 255-882d, per-trade ret ≈
+    asset drift not edge); era trend POSITIVE (2016-25 strongest, opposite of SET decay); real metric stays delta_vs_bh (usd_perst
+    +0.277 log); NOT added to scoreboard QC_LANES (research shadow, correlated variants); weekly backtest-qc job auto-covers
+    the file'
+  - 'Season/regime hunt pass-1 (lesson-e8406617e9e8 deep): regime_calendar_screen.py first-ever run (889 cells) after fixing
+    eom bug (a275df55cec — last3 was dup of first3); TOM effect regime-robust but SET-decayed (~breakeven h2), XAUTHB alive+growing
+    (92% posY) = only live calendar candidate for overlay paper-test; MOY map: Thai strong Dec/Jan/Mar weak Feb/Sep, XAUTHB
+    Oct −1.5%/30% worst cell; 3-state regime shows chop is era-dependent, XAU bear = dead money; artifacts ~/gold-eval/forecast/backtests/calendar/'
+  - 'Bonus/event-study carding (2026-12-19): payday hypothesis DEAD (mid-month dom windows flat — TOM is institutional month-start
+    days 1-7, not salary flows); bonus-month sector test weak (CONSUMER +0.18% only consistent); employee-bonus timing unobservable
+    in data; dividend ex-date pilot n=20 post-ex drop hint; CARDED 6 event-study explorations OPS-2695 stimulus / OPS-2696
+    EIA-env / OPS-2697 contracts+BOI / OPS-2698 layoffs / OPS-2699 protests / OPS-2700 dividend deep-dive — all reuse event_study.py
+    CAR machinery'
+  - 'Protest/coup event studies: anchor on episode ONSET dates, split by severity — resolution events (coup/crackdown) rally
+    while onsets bleed; Thai protests are ~1wk -1.6% bleed + V-recovery, day0≈0'
+  - Dividend ex-date effect lives PRE-ex (cum-div run-up ~+0.7%/5d), the ex-date drop is mechanical not alpha; post-ex drift
+    ≈ 0 — harvest timing ≠ trade signal
+  - 'Bucket/descriptive stats ≠ prescriptive filters: entry-quality findings (dist_sma dead zone, r5 sweet spot) looked +21%
+    pooled but era-split showed all gain pre-2016 — always era-split before adopting a filter'
+  - 'Event-study concentration check: when one ticker is >30% of events, run per-ticker placebo BEFORE believing aggregate
+    CAR — GULF''s +8.5% m5p60 was within its own p90=+20.5% placebo distribution'
+  - BOI promotions are government announcements (osos.boi.go.th), NOT SET company filings — company news feeds will never
+    contain them; scrape the OSOS news id-space for the systematic catalog
+  - 'set50-review-watch job LIVE on tony-dell (daily 09:00, poll gated Dec/Jun): detects new roster PDFs on the
+    Incapsula-walled constituents-list page via warmed Chrome (primary_source_feeds machinery), diffs added/dropped,
+    tracks announcement->effective runup CARs live; FIRST EVENT ALREADY RUNNING — SETREV-2027H1 published 2026-12-15
+    effective 2027-01-01, SET50 paired excess ~+3.6% thru Dec 18 vs historical +5.05% runup; state
+    ~/gold-eval/forecast/set50_review_live/'
+  - 'Overnight-readiness sweep (2026-12-19 ~21:3x): rescued stranded OPS-2688 dispatch merge to master (2851c51e666,
+    idea-register union-resolve, freshness gate re-rendered); set-52whigh-paper timer manually installed (deploy-window
+    skips unverified cards — gap); board hygiene 15 stale cards -> review; pre-diagnosed rc=128 git-leg failures on
+    portfolio-pulse (OPS-2636, 4d) + set-anomaly-scan (OPS-2758) — jobs complete work, trailing git publish leg fails;
+    tony-omen /home 100% full but dispatcher disk-gate already self-excludes it'
+- date: '2026-12-20'
+  session: devin-portfolio-pulse-advisor-bench
+  focus: BEN-2588 continuation — rc=128 git-leg fix in artifact-commit helpers (OPS-2636/OPS-2758)
+  source: user request ("go" on suggested rc=128 repair)
+  plan:
+  - Fix pathspec handling in scripts/*-commit.sh, verify on dell exec checkout, close cards
+  done:
+  - 'rc=128 root cause confirmed + fixed on master: SPEC was a single-quoted multi-pattern string
+    passed as ONE pathspec to git add (never matches -> fatal 128 under set -euo pipefail);
+    plus zero-match globs 128''d (set-anomaly-scan weekend skip). Fix: nullglob + bash array
+    SPEC=(), empty-array early-exit 0, "${SPEC[@]}" at add/diff/commit — all 8 helpers patched
+    (portfolio-pulse, set-anomaly-scan, contract-intel, vi-eval, vi-paper, vi-scoreboard,
+    vi-us-paper, vi-verdict)'
+  - 'Verified on tony-dell exec checkout post-pull: portfolio-pulse-commit.sh rc=0 (committed+pushed
+    backlog reports), set-anomaly-scan-commit.sh rc=0 (no-artifact-files early-exit — correct
+    for weekend no-new-bar skip)'
+  - OPS-2636 + OPS-2758 commented with root cause + evidence, moved to review
+  follow_up:
+  - Next scheduled portfolio-pulse + set-anomaly-scan runs confirm e2e green (both daily)
+  - contract-intel-*/vi-*-commit share the fixed code path — latent no-match 128s now guarded
+  - SETREV-2027H1 window resolves ~Jan 4; buyback-watch + set-52whigh-paper first scheduled
+    runs land Mon 08:15/08:34
+  next_action: Monday checkpoint — verify watcher first scheduled runs + SETREV-2027H1 runup state
+  decisions:
+  - id: commit-script-fix-scope
+    title: Fixed all 8 *-commit.sh helpers, not just the 2 observed failing — same latent bug,
+      one patch, prevents future 128s on contract-intel/vi-* lanes
+  kb_items:
+  - 'git add pathspec gotcha: space-separated patterns inside ONE quoted arg are a single
+    pathspec that can never match — multi-pattern specs need arrays ("${SPEC[@]}"), and under
+    set -euo pipefail a zero-match glob is fatal 128; guard with nullglob + ${#arr[@]} -eq 0'
+  - 'board-api /comment schema is {id, from, text} (from: devin|ada|chaba|tony) — not {id, body};
+    /action do=move needs {id, do:"move", column:<col>}; review moves auto-set review_kind=verify'
+- date: '2026-12-22'
+  session: devin-branch-audit
+  focus: Stranded dispatch/* branch audit — merge ~76 unmerged branches to master (dispatch-closeout-outcome-landing-gap evidence)
+  source: user request ("go" on stranded-branch audit proposal)
+  plan:
+  - Inventory dispatch branches, classify merge-worthy vs superseded, merge in phases, normalize, push, converge units
+  done:
+  - 'ALL 76 genuinely-unmerged dispatch/*+wip/dispatch/* branches merged to master (172 commits pushed via
+    git-safe-push attempt 2): 6 doc-only phase-1, 3 manual job branches (news-feed-health, llm-usage-digest,
+    devin-vacuum-idle — ssot.jobs.yml union + render-jobs + stale-unit cleanup, 62298822ce6), ~65 batch -X ours'
+  - 'Post-merge normalization caught real franken-merges: scripts/vi-paper.py (duplicate cmd_selector,
+    args.promo_test AttributeError) REVERTED — promotion/shadow already on master evolved; scripts/mcp-health-snapshot.mjs
+    (duplicate lastAlertAt/markAlerted SyntaxError) REVERTED — AUD-0130 on master via PR #373, kept additive
+    server.js critical_only + TZ-parser; tony-omen vault.yml stale ciphertext restored; 4 orphaned generated
+    units removed; 2 job-doc YAMLs syntax-fixed (folded-scalar indent, colon-space in plain scalar, alias-leading ''*'')'
+  - 'Kept legit rescued work: mcp-health TZ fix, log-shipper TTL backstop, mddb-ops 900s write timeout,
+    kk_mac_admission heartbeat_ts, prune-old-docs 1000s timeout, backlog-spec-enrich repo-domain map, 5 playbook
+    fixes, TEI containers, agy-readonly MCP, secrets-drift-audit.py, ~15 job outcome docs'
+  - 'Verified: render-jobs --check OK (563 jobs/8 hosts); jobs-render-drift 0 fail after jobs-units-converge
+    --limit tony-omen,tony-macbook,idc03 (devin-vacuum-idle x2 + llm-usage-digest timers installed, 0 problems);
+    py_compile/node --check/YAML parse clean'
+  - dispatch-closeout-outcome-landing-gap card commented with full audit evidence (via board-cli --ssh idc03)
+  follow_up:
+  - ada-voice repo has ~23 unmerged dispatch branches — same audit pattern, not yet done
+  - dispatch/omen-182818-line-group (942 commits) classified superseded/abandoned — verify before any future merge
+  - tony_dell + idc01 ssh timeouts seen in drift host-probe (tolerated warns) — check tailnet if persistent
+  next_action: ada-voice dispatch-branch audit (same procedure) when prioritized
+  decisions:
+  - id: franken-merge-policy
+    title: -X ours batch merge is NOT safe for live scripts — union kept both sides' parallel implementations
+      (vi-paper, mcp-health-snapshot). Rule going forward — after any bulk merge, run duplicate-def scan +
+      py_compile/node --check/YAML parse on all touched files before push; revert files where the feature
+      already landed on master in evolved form
+  kb_items:
+  - '-X ours resolves CONFLICTS toward master but still UNION-merges non-conflicting additions — parallel
+    implementations of the same feature on both sides produce franken-files (duplicate defs, undefined refs);
+    always post-merge syntax-scan every touched executable'
+  - 'YAML gotcha in docs/ssot/jobs/*.yml: "- key: >-" folded content must indent > key column (repo convention
+    6); plain-scalar continuation lines need indent > key col too; ": " inside a plain scalar and values
+    starting with "*" are illegal — use block scalars or quotes'
+  - 'jobs-units-converge is the post-merge activation step for newly declared jobs: ansible-run.sh
+    playbooks/jobs-units-converge.yml --limit <hosts> -e jobs_units_apply=true; jobs-render-drift host-units
+    FAILs mean declared-but-not-installed, resolved by converge not by re-render'
+- date: '2026-12-22'
+  session: devin-market-standing-review
+  focus: Market-standing assessment -> BANPU overlay + foreign-flow wiring (user request)
+  source: user request ("let's start on the banpu overlay / foreign-flow wiring directly")
+  plan:
+  - Assess live cohort P&L vs market, decompose missed opportunities, wire highest-value gaps
+  done:
+  - 'Market-standing audit: real book = BANPU 93.6% weight at -71.4% vs cost (~156k THB, set_positions_live.json);
+    paper OOS Nov30-Dec21 near52w +1.08% vs SET -1.29% (+2.37pp), caught CBG/ICHI/TU top-15 gainers, avoided all
+    top-10 losers; missed-opportunity decomposition showed misses were illiquid (<10M THB/day floor working)
+    or counter-trend rebounds (mean-reversion eval already -32~-77% dead)'
+  - 'CORRECTION to own earlier claim: SET foreign-flow monthly signal was ALREADY wired — advisory.py
+    flow_line() renders fz12/fz24 -> Education:My-Portfolio Advisory block, refreshed by thai-assets-lab;
+    verified live output "SET foreign flow 2026-11: fz12 -0.45 - fz24 -0.06 -> neutral"'
+  - 'Genuine gap found + fixed: fetch_set_investor_type.py (daily trailing-5d collector, Tony addendum on
+    lab-set-foreign-flow-signal) was committed 2026-12-18 but NEVER armed — no unit, no set_flow_daily.csv;
+    trailing-5d API window means every unarmed day is permanently lost history. Armed as job set-flow-daily
+    (daily 08:45 ICT tony-dell, persistent, xvfb+playwright) — first run green: 40 daily + 104 monthly keys'
+  - 'BANPU overlay shipped as descriptive monitoring (advisory.py contract — no orders/sizing):
+    live/set_positions_risk.py renders per-position weight/PnL/SMA200/52w-dd/trail-stop-distance/flow-label
+    risk table; DUST class for sub-1%/<1kTHB; wired into portfolio-morning-advice exec (--insert into
+    portfolio_brief.wikitext before footer, 07:00 daily after settrade-email-sync). Verified render:
+    BANPU HIGH CONCENTRATED+deep-underwater+NEAR-STOP (+4.2% above ZT12 stop 11.66), BLISS HIGH, WIN DUST'
+  follow_up:
+  - Tomorrow 07:00 scheduled portfolio-morning-advice run is e2e confirmation of the insert path
+  - set-flow-daily accrues daily history — in ~3 months enough for 5d/20d flow z-score studies (the study
+    verdict was cross-sectional sector signal only, no standalone timer)
+  - BANPU overlay is descriptive; any actual reduction decision remains Tony's call (no auto-trading added)
+  next_action: monitor first scheduled runs; consider widening near52w band (MINT-type miss) as paper variant
+  decisions:
+  - id: positions-risk-surface
+    title: Real-book risk belongs on the existing morning brief, not a new surface — set_positions_risk.py
+      reuses portfolio_brief.wikitext pipeline; descriptive-only contract matches advisory.py precedent
+  kb_items:
+  - 'Verify-before-build pays: the "unused foreign-flow data" claim was wrong — advisory.py already rendered
+    fz12/fz24 to My-Portfolio; the real gap was only the never-armed daily collector. Check existing
+    consumers (grep the signal name across live/) before declaring data unused'
+  - 'set.or.th investor-type-chart serves only trailing ~5 trading days daily — any collector gap >5 trading
+    days is a permanent hole; persistent=true on the timer is load-bearing, not cosmetic'
+- date: '2026-12-22'
+  session: devin-ada-voice-memory-audit
+  focus: Ada voice memory-path remediation + chaba-phone native-app readiness (user request)
+  source: user request ("why did my last ada voice session take so long" -> session audits -> kanban-link failure -> dispatch/close)
+  plan:
+  - Diagnose slow Ada voice sessions, fix embed/search path, assess chaba-phone app readiness
+  done:
+  - 'Root-caused 3 voice sessions (6cd899932c, d31924678c, 2284d9bf35): embed-pool-shim disabled post-reboot;
+    bank=all fan-out vs MDDB_SEARCH_MAX_CONCURRENT=4; chat_send phantom-sent during Gemini Live flaps'
+  - 'Shipped+deployed: chaba 66f259ba (embed-pool converge enable+probe carding); ada-voice a72fde94 (degraded
+    plane detail), d1688d8d (MEM-3022 per-plane semaphore), 2757cb51 (MEM-3002 aggregate result budget 8000),
+    503b3a48 (KNB-3054 kanban URL-safe clip + chat_send notify 45s/retry + tg /send logging) — 2 deploys, 2161 tests green'
+  - 'Carded ADA-3057 (Gemini Live 1008 flaps), KNB-3054 (fixed inline same session); dispatched
+    fix-models-sync-route-truth-idc02 (verified already-fixed -> done); queued honor-phone-native-app M1 scope;
+    MEM-3002 digest-tier remainder auto-dispatched (running)'
+  follow_up:
+  - ADA-3057 investigation (1008 inactivity mis-detection vs real silence, resumed=False context loss)
+  - MEM-3002 remainder: per-doc abstract meta + digest-<bank>-Wnn tier (dispatch in flight)
+  - honor-phone-native-app M1 dispatch queued — APK build on tony-omen + adb install + latency benchmark
+  - chaba-phone PWA keepalive cards (phone-watchdog-v39-*) still open; embed capacity thin (omen saturation)
+  next_action: verify honor-phone M1 dispatch outcome + MEM-3002 digest-tier dispatch result; consider ADA-3057
+    investigation session
+  decisions:
+  - id: mem-3002-scope-split
+    title: MEM-3002 processed partially inline — aggregate byte budget shipped; digest tier deferred to dispatch
+      (needs scheduled-job design, not a same-session fix)
+  kb_items:
+  - 'chat_send completion notify uses urllib timeout=10 against /api/notify whose notify_or_defer retries ~15x
+    during provider reconnect — background-job notifies need >=45s + retry or results silently drop (phantom-sent bug)'
+  - 'kanban tool ask/answer fields clipped at 100 chars cut URLs mid-string -> model hallucinates links; clip must
+    be URL-aware (_clip_keep_urls extends to finish URL, marks with ellipsis)'
+  - 'Gemini Live 1008 policy-violation closes correlate with client-inactivity on chaba-phone/Termux; reconnects
+    arrive resumed=False (context loss) — ADA-3057 tracks the server-side half'
 
 related_files:
-  - docs/ssot/ssot.focus.current.yml
-  - docs/ssot/ssot.focus.yml
-  - docs/ssot/infrastructure/ssot.focus-dispatcher.yml
-  - docs/ssot/infrastructure/ssot.mcp-focus.yml
-  - docs/kb/
+- docs/ssot/ssot.focus.current.yml
+- docs/ssot/ssot.focus.yml
+- docs/ssot/infrastructure/ssot.focus-dispatcher.yml
+- docs/ssot/infrastructure/ssot.mcp-focus.yml
+- docs/kb/
 config:
-  last_archived: "2026-08-20"
+  last_archived: '2026-08-20'
   total_archived: 35
   archive_file: /home/tony/CascadeProjects/chaba/docs/ssot/ssot.focus.sessions.archive.2026.yml
 archived_to: ssot.focus.sessions.archive.2026.yml

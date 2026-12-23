@@ -1,0 +1,33 @@
+{
+ "unit": "ansible/playbooks/home-catalog.yml",
+ "purpose": "Weekly read-only fleet survey of ~/: stages scripts/ops/home-catalog.py on each managed host, gathers per-host JSON to reports/home-catalog/, renders a digest and optionally upserts the ada-cms-pages report home-dir-catalog via board-api /report.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only audit per ssot.ansible-change-procedure: gather_facts:false, become:false, collector is stats/reads only, --check still runs it and only skips controller-side report writes (documented contract matching disk-headroom.yml)",
+  "Respects inventory groups: hosts all:!macos!disabled mirrors ssot.host-roles macos/portable exclusions; unreachable hosts recorded as {unreachable:true} not failed",
+  "Board write goes through the governed door — POST /report on board-api, no direct card/SSOT writes; board_notify defaults false",
+  "Referential integrity verified: scripts/ops/home-catalog.py and playbooks/templates/home-catalog-digest.j2 both exist",
+  "Controller self-detect (hostname -I / hostname -f vs inventory ansible_host) copied from disk-headroom.yml — handles ssh-to-self tailnet key-path gap (OPS-0019)",
+  "Single-play layout with delegate_to:localhost + run_once consolidation is deliberate and documented so --limit cannot filter out controller writes"
+ ],
+ "drift_or_risk": [
+  "Consolidation loops iterate audited_hosts = full inventory groups['all'] minus macos/disabled, NOT ansible_play_hosts — a documented --limit run writes latest.json and per-host files where every non-limited host is stamped {unreachable:true}, clobbering prior good data. Same pattern as the whole census/catalog family (disk-headroom, local-bin-census, fs-catalog, process-catalog), so it is house convention, but the artifact semantics ('unreachable' vs 'not surveyed this run') are misleading on limited runs",
+  "Not in playbook_registry of ssot.ansible-change-procedure.yml — registry is explicitly curated/non-exhaustive so this is informational only"
+ ],
+ "verdict": "conformant",
+ "followups": [
+  {
+   "kind": "lesson",
+   "ref": "conformance census-family --limit artifact semantics",
+   "note": "home-catalog/host-config-census/local-bin-census/disk-headroom consolidate over full inventory groups, so --limit runs stamp non-surveyed hosts unreachable:true into reports/. If the census family ever gets a guard, apply it fleet-wide, not per-playbook."
+  }
+ ],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs; yaml.safe_load OK; verified scripts/ops/home-catalog.py, ansible/playbooks/templates/home-catalog-digest.j2, ansible/inventory/hosts.yml exist; no ansible-playbook on this host so no --syntax-check (playbook is read-only, no live run needed)",
+ "at": "2026-12-16T21:45:00+07:00",
+ "actor": "devin"
+}

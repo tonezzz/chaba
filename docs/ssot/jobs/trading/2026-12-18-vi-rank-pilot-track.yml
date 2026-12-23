@@ -1,0 +1,66 @@
+title: 'vi-rank-pilot — 300k THB live pilot tracking infra (ledger + quarterly report + rebalance mirror)'
+subtitle: docs/reports/vi-rank-pilot-ledger.json + scripts/vi-rank-pilot.py + docs/reports/vi-rank-pilot-<date>.md
+icon: chart
+
+decision:
+  summary: >
+    Card vi-rank-pilot-300k-track (Tony directive 2026-12-15,
+    ref OPS-2611): Stage-1 of the boil-into-real-trade pathway —
+    ~300k THB real-money pilot of the pit:rank book (the
+    +47.0pp-excess PIT-proven leg of
+    docs/reports/edge-exhaust/vi-th-pit-book-costv2-2026-12-15.json,
+    selection dated 2026-09-30, top-quintile rule, 21 names EW).
+    Purpose: measure real fills/slippage vs the sim's 0.4%/side
+    (COST_RT) assumption and track the selection edge forward.
+    Pilot entry is ~2.5 months after the sim's 2026-10-01 entry —
+    tests forward selection edge, not exact replication.
+  what_changed: >
+    (1) docs/reports/vi-rank-pilot-ledger.json — holdings ledger,
+    one row per of the 21 names with entry_date/shares/price/cost/
+    sector (+target_weight, status, notes). All rows start
+    pending_fill; Tony records actual broker fills (VWAP across
+    tranches). Sector codes are SET taxonomy from
+    docs/ssot/trading/groups.yaml (BH=HELTH from the phase-0
+    scorecard). BLA carries the 2026-12-15 reject-verdict note.
+    (2) scripts/vi-rank-pilot.py — stdlib-only tracker:
+    `status` (fill state + kill-bar streak), `rebalance --sim`
+    (diff filled holdings vs newest pit:rank selection ->
+    buy/sell list, EW-of-NAV sliced to lot; the 2026-12-31
+    score-date mirror), `report --sim --marks` (quarterly
+    pilot-vs-sim: pilot NAV vs book-EW benchmark vs sim-implied
+    path, tracking error, excess; appends to
+    ledger['quarterly_results'] which is the kill-bar counter
+    source).
+    (3) docs/reports/vi-rank-pilot-marks.json — empty marks
+    template {"YYYY-MM-DD": {"SYM.BK": close}}; operator-supplied
+    snapshots keep broker-visible prices as ground truth (no
+    price fetches in the script).
+    (4) docs/reports/vi-rank-pilot-2026-12-18.md — inception
+    report: setup, benchmark definition, kill bar, sim reference
+    (per-year + last-6-quarters pit:rank path), ledger table,
+    rebalance runbook.
+  benchmark: >
+    Primary = EW of the same 21 names rebalanced at each score
+    date (isolates execution/weighting from selection). NOT the
+    SET index — the sim's bench is the PIT EW universe; SET is
+    secondary context only.
+  kill_bar: >
+    Pre-registered, no sentiment override: 2-3 consecutive
+    quarters of bench deficit -> strategy dead, report and stop.
+    Counted from ledger['quarterly_results'][].bench_deficit.
+  rebalance_mirror: >
+    Next score date 2026-12-31. The PIT caches
+    (experiments/gold-thb-usd-causality/data/set_pit_stocks,
+    data/vi-backtest) are gitignored and absent from dispatch
+    worktrees — the new selection requires re-running
+    scripts/vi-th-pit-book.py on the host that produced the
+    2026-12-15 run, then `vi-rank-pilot.py rebalance --sim
+    <new-costv2.json> --marks <marks>` for the order list.
+  caveats: >
+    Lumpy weights are expected and recorded as-is (1 lot = 100sh;
+    ADVANC/KBANK/BBL/BH/PTTEP/TISCO lots exceed the ~14.3k THB EW
+    slice). If BLA is deliberately skipped the book-EW bench still
+    holds all 21 — the deviation shows up as tracking/excess, by
+    design. Quarterly report regenerates per quarter; the
+    sim-implied path only covers whole sim quarters inside the
+    marks window (partial quarters are flagged, not interpolated).

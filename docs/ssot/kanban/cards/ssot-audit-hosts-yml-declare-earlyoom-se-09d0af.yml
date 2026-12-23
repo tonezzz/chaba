@@ -1,0 +1,33 @@
+id: ssot-audit-hosts-yml-declare-earlyoom-se-09d0af
+title: 'ssot.audit.hosts.yml: declare earlyoom.service + per-host EARLYOOM_ARGS on every host that runs it'
+column: backlog
+updated: 2026-12-19 20:02
+priority: low
+tags:
+- conformance
+- ssot
+- audit
+- earlyoom
+spec: 'Conformance sweep 2026-12-13 (earlyoom-avoid-devin-desktop.yml / earlyoom-deploy.yml verdicts). earlyoom.service
+  is declared in docs/ssot/infrastructure/ssot.audit.hosts.yml expected_services ONLY for idc03 (~line 2055, card
+  OPS-1782). But earlyoom-deploy.yml''s header states ''every host runs earlyoom -r 3600'' and host-specific exemptions
+  exist: idc02 --avoid ''(^|/)(jev)$'' (OPS-1516), tony-dell --avoid ''(^|/)(devin-desktop|devin)$'' (OPS-1603 /
+  card tony-dell-devin-earlyoom-startup-fix), mn01 threshold decision -m 5 (docs/ssot/jobs/infrastructure/2026-11-25-mn01-mn-ha-dev-earlyoom-kills.yml).
+  None of these are visible to the host audit — an earlyoom stop or exemption drift on those hosts is undetectable.
+
+
+  DONE-WHEN: ssot.audit.hosts.yml expected_services gains an earlyoom.service entry (scope: system, expected_state:
+  active) on every host confirmed running it (tony-dell, tony-omen, idc02, mn01, con01?, tony-macbook?) with a note
+  carrying the host''s EARLYOOM_ARGS exemptions; verify with the audit/dry-run that no host flags. Keep critical:false
+  (matches idc03).'
+ref: AUD-2352
+comms:
+- at: 2026-12-13 21:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

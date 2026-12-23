@@ -1,0 +1,93 @@
+title: "idc02 memory/swap pressure — 8G zram exhausted by aggregate oversubscription, not a single leak"
+subtitle: "open-jev 3.4G + ocb-hosted ansible benches + mddb-embed/ollama embed churn exceed 16G; earlyoom fired once, kernel memcg killed jevos once"
+icon: memory
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: idc02-memory-swap-pressure-investigation
+
+summary: >-
+  Read-only investigation (no restarts, no sysctl, no ansible mutation)
+  of idc02's sustained load ~12.6/4vCPU and 99% zram swap usage observed
+  2026-12-05 ~14:30 +07. Verdict: real aggregate oversubscription — the
+  8G zram pool (OPS-1519, sized 2026-11-27) is now a rounding error
+  against a working set that has grown: open-jev gemma-3-4b (3.4G),
+  OpenChamber ocb panes hosting three concurrent long ansible jobs
+  (bench-edu-manage, security-plan, archive-pack; 2.4G swap), mddb-embed
+  re-embed churn (1.8G + 60% CPU), ollama bge-m3 embedding at 228% CPU,
+  and jev-bench sitting at its 2G memcg ceiling. earlyoom is healthy and
+  fired correctly once (SIGTERM ansible-playbook 12:19); kernel memcg
+  OOM-killed jevos once (10:39). Dispatch lanes are NOT the driver —
+  devin-task units drained by ~08:00. Fix is a separate gated card.
+
+verified_state:
+  dig_at: "2026-12-05T14:50+07"
+  host: "idc02 — 4 vCPU / 16G RAM / 8G zram0 (zstd, ~2.2x ratio, 3.7G stored)"
+  uptime_load: "12.85 / 12.57 / 12.19 (1/5/15min) — sustained ~3x CPU oversubscription"
+  mem: "10.69G used / 5.30G available (mostly reclaimable cache)"
+  swap: "8,124M / 8,191M used (99.2%); free trended 2,316M @00:35 -> 61M @14:35 — monotonic drain through the day"
+  swappiness: "10"
+
+resident_set:  # cgroup memory.current / memory.swap.current, MiB
+  openchamber.service:   { mem: 1375, swap: 2396, note: "ocb panes; children = 3 ansible-playbook jobs" }
+  mddb-embed.service:    { mem: 1771, swap: 1228, note: "podman mddb:2.18.10-merge, restarted 08:15" }
+  open-jev.service:      { mem: 3161, swap: 1081, note: "gemma-3-4b-it torch CPU, up since Nov-27, 827 CPU-min" }
+  ollama.service:        { mem: 1196, swap:  927, note: "llama-server bge-m3 embed, 228% CPU since 10:17 restart" }
+  jevos.service:         { mem: 1949, swap:    0, note: "jev-bench /v1/systemone; AT its 2G memcg ceiling" }
+  weaviate-embedding:    { mem:    9, swap:  445, note: "fully swapped out, idle" }
+  opencode-serve.service: { mem:   43, swap:   61 }
+  long_tail: "~30 more user services, mostly under 50M RSS each; OpenCode proc 0.76G RSS is the largest single proc outside cgroup leaders"
+
+swap_hogs_by_process:  # VmSwap kB, top entries
+  - { proc: "ansible-playbook (security-plan.yml, child of openchamber)", swap_mb: 1549 }
+  - { proc: "mddbd (mddb-embed container)", swap_mb: 1237 }
+  - { proc: "openjev (gemma-3-4b)", swap_mb: 1105 }
+  - { proc: "llama-server (ollama embed)", swap_mb:  945 }
+  - { proc: "mddbd (mddb-ops container)", swap_mb:  845 }
+  - { proc: "embedding-service-gpu.py", swap_mb: 455 }
+
+earlyoom_verdict:
+  unit: "earlyoom.service active since 2026-11-27, `-r 3600 --avoid '(^|/)(jev)$'`, thresholds mem 10% / swap 10% (AND-gated)"
+  fired_today: "1x — 12:19:26 SIGTERM ansible-playbook pid 4047824 (VmRSS 3.2G) when mem avail 9.48% AND swap free 8.67%, both <10%. Process exited in 0.8s."
+  current_state: "mem avail ~33% — above term threshold; swap free 0.76% alone does NOT trigger (AND gate confirmed by observation). Hourly reports only since."
+  kernel_oom: "1x — 10:39:33 memcg OOM kill of `jev` (pid 2520932, anon-rss 2.08G) inside jevos.service 2G limit; NOT host-wide. jevos auto-restarted 10:39:39, now ~1.95G — at ceiling again."
+  verdict: "earlyoom is protecting correctly; not thrashing. The 2G memcg cap on jevos is the tighter constraint and bypasses earlyoom entirely."
+
+timeline_today:
+  - "07:04 embed-lane-banks.service FAILED — all bank 'have' fetches connection-refused (upstream mddb unreachable); retried 14:45 timer"
+  - "07:22 openchamber.service restarted after 2h19m CPU / 5.5G mem peak / 1.3G swap peak"
+  - "08:15 mddb-embed.service restarted (prior exit not captured in journal window; embed workers=2 buffer=4000 came up, 86s index init)"
+  - "10:17 ollama.service restarted — prior instance had consumed 4d8h CPU, 3.2G peak / 2.6G swap peak"
+  - "10:39 jevos.service memcg OOM-kill at 2G ceiling -> auto-restart"
+  - "10:39+ jev-bench jev serve started, now 1.9G RSS / 16% CPU"
+  - "11:20-12:55 three ansible-playbook jobs spawned inside openchamber cgroup still running (bench-edu-manage ~3.5h hermes3:8b clawbot+hermes lanes; security-plan.yml --limit tony-omen; archive-pack.yml --limit mn01 async gdrive)"
+  - "12:19 earlyoom SIGTERM one ansible-playbook (3.2G RSS)"
+  - "14:30 observation window: load 12.6, swap 99%"
+
+root_cause_ranked:
+  - rank: 1
+    cause: "Aggregate working set > 16G RAM on a 4vCPU box. Biggest residents: open-jev 3.4G + ocb/ansible complex ~3.8G touched + mddb-embed 1.8G + ollama 1.2G + jevos 1.9G + OpenCode/openchamber node ~1.5G + ~30-service tail ~2G. zram absorbs idle pages but active set keeps growing."
+  - rank: 2
+    cause: "OpenChamber ocb agent panes are running heavy batch ansible work (edu bench 3.5h, security-plan, archive-pack) inside the shared user slice — unbounded agent-spawned jobs with no memory cap. This is the spike on top of baseline."
+  - rank: 3
+    cause: "Embed lane churn: mddb-embed (60% CPU) driving ollama llama-server at 228% CPU since 10:17 — likely backlog after 07:04 embed-lane-banks failure and 08:15 mddb-embed restart. CPU oversubscription (load 12.6/4) slows everything, extending page residency."
+  - rank: 4
+    cause: "zram sized for the 2026-11-27 incident (8G). Since then idc02 absorbed weaviate-embedding (11-12), jev lanes, mddb-embed local-embedding bank, more ssot.jobs.yml timers — workload grew past the buffer. Symptom amplifier, not root cause."
+  - ruled_out:
+    - "Dispatch/runner pileup: 69 devin-task journal lines today but 0 units running at dig time; runner-agent.timer polls drain normally."
+    - "earlyoom malfunction: fired correctly once; AND-gate means swap-only exhaustion won't kill — by design."
+    - "Single leak: no unit shows monotonic growth except workload-correlated restarts; open-jev is stable since Nov-27."
+
+side_findings:
+  - "BROKEN USER UNITS: user netdata.service crash-loops every ~10s (restart counter 27,144; status=203/EXEC — docker unusable in user session) and node-exporter.service fails every ~10s (status=125 podman). System netdata (/usr/sbin/netdata, up since Dec-04) is the working one — these user units are duplicates/broken leftovers adding constant fork+journal+cgroup churn. Card-worthy cleanup."
+  - "playlived.service is bounced every ~1-60s by something (stop/start pairs in journal) — watchdog or healthcheck flap; small RSS but pure churn."
+  - "mddb-lab spams 'vector index checkpoint failed: mkdir /app/data/mddb.db.ann' WARN every ~10s — masked unit, cosmetic but noisy."
+  - "weaviate-embedding.service: 445M swap vs 9M RSS — completely idle-swapped; harmless but contributes to swap-full optics."
+
+recommendation:
+  - "DO NOT resize zram first — it treats the symptom. The constraint is 16G RAM vs ~14G+ touched anon."
+  - "1) Gate the ocb-hosted batch ansible work: bench-edu-manage (3.5h hermes bench), security-plan, archive-pack should run on tony-omen/idc03 or under MemoryMax; openchamber.service has no cap so agent panes can eat the box."
+  - "2) jevos.service: raise MemoryMax above 2G or accept flap — it OOM-killed at 10:39 and sits at 1.95G now; the /v1/systemone decision lane flapping is a correctness issue, not just memory."
+  - "3) Let the embed backlog drain or throttle mddb-embed workers (2) / ollama parallelism; verify embed-lane-banks 14:45 retry succeeds now that upstream is back."
+  - "4) Cheap mitigations in a follow-up card: retire broken user netdata.service + node-exporter.service on idc02 (system netdata already runs); investigate playlived restart flapper; optionally zram 8G->12G via playbooks/zram-swap-deploy.yml as headroom."
+  - "5) Monitor: if swap stays >95% after embed drain + bench completion, revisit with idc02-structural-capacity options (same class as idc03's done card)."

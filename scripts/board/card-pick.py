@@ -71,6 +71,22 @@ def is_actionable(card: dict) -> tuple[bool, str]:
 PRIORITY_RANK = {"high": 3, "medium": 2, "low": 1}
 
 
+def is_manual_action(card: dict) -> bool:
+    """Human-only card — never runner-dispatchable.
+
+    Same predicate the ada-ocb sweep/queue surfaces use: an explicit
+    action.type == manual, or a runner verdict reporting that the type
+    is unknown (how a manual card surfaces in the queue projection).
+    """
+    if str(_act(card).get("type") or "").lower() == "manual":
+        return True
+    blocked = card.get("blocked")
+    if isinstance(blocked, dict):
+        return any("unknown type 'manual'" in str(v).lower()
+                   for v in blocked.values())
+    return False
+
+
 def pick(cards: list[dict], strategy: str, days: int,
          now: datetime) -> list[tuple[dict, str]]:
     """Return [(card, why)] best-first."""
@@ -84,7 +100,13 @@ def pick(cards: list[dict], strategy: str, days: int,
         if strategy == "queue":
             action = _act(c)
             if action.get("status") == "queued":
-                scored.append((c, "queued for dispatch"))
+                if is_manual_action(c):
+                    # ADA-0189: selectable for context/planning, but
+                    # never advertise a manual card as runner work.
+                    scored.append((c, "human-only (manual action) "
+                                        "— not runner-dispatchable"))
+                else:
+                    scored.append((c, "queued for dispatch"))
             continue
         if strategy == "stale":
             if col == "doing" and age >= days:

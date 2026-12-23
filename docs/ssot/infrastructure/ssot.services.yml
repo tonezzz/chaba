@@ -83,7 +83,7 @@ tony-dell:
       - maxmemory-policy = volatile-lru
   mddb:
     container: mddb
-    image: docker.io/tradik/mddb:2.15.3  # pinned 2026-09-27 — never 'latest' (re-pull broke warmup)
+    image: localhost/mddb:2.19.14-quantpersist  # pinned 2026-12-10 (quantized-vector persist rollout) — never 'latest'
     runtime: rootless podman
     network: host
     port: 11023 (API), 11024 (gRPC), 9000 (MCP)
@@ -105,13 +105,21 @@ tony-dell:
         [Unit]
         StartLimitIntervalSec=300   # MUST be in [Unit], not [Service]
         [Service]
-        Environment=GOMEMLIMIT=3200MiB GOGC=150
-        Environment=MDDB_EMBEDDING_PROVIDER=gemini-ollama-proxy
-        Environment=GEMINI_OLLAMA_PROXY_URL=http://127.0.0.1:11435
+        MemoryMin=2048M
         MemoryHigh=3800M
         MemoryMax=4500M
+        MemorySwapMax=2048M
         OOMScoreAdjust=-500
         RestartSec=30
+      # MEM-2207 (2026-12-12): the old Environment=GOMEMLIMIT/GOGC/
+      # MDDB_EMBEDDING_* lines were DEAD CONFIG — on quadlet-generated
+      # units systemd Environment= reaches only the podman client, never
+      # the OCI env spec (podman inspect .Config.Env is ground truth).
+      # Container env canonically lives in
+      # stacks/idc03/mddb/mddb.container: GOMEMLIMIT=2800MiB (guard's
+      # intended value, below MemoryHigh=3800M), GOGC=150, embeddings
+      # OFF since 2026-12-07 pending embed-path recovery (restore block
+      # in the .container comments + POST /v1/vector-reindex).
       collection_config:
         quantization: int8        # all collections (auto-applied)
         diskOnlyVectors: true     # large collections — keeps HNSW off RAM
@@ -130,7 +138,7 @@ tony-dell:
       - mddb-embed-probe.timer  # idc03, 15min — vector-search canary + embed-queue
   mddb-cms:
     container: mddb-cms
-    image: localhost/mddb:2.15.4-lsn
+    image: localhost/mddb:2.19.14-quantpersist
     runtime: rootless podman
     network: host
     port: 11027 (API)
@@ -200,8 +208,11 @@ tony-dell:
           host: tony-dell
           node_id: tony-dell
           host_port: 100.68.142.13:11023
-          status: stopped 2026-10-05 (verify-timeout loop on HDD); quadlet kept,
-            reseed before any restart — its LSN will be stale
+          status: stopped 2026-10-05 (verify-timeout loop on HDD); quadlet kept
+            in containers/systemd/migrated-off/, reseed before any restart —
+            its LSN will be stale; stale generated mddb.service + drop-ins
+            cleaned 2026-12-22 (card postboot-verify-stale-expectations-
+            tony-dell)
         seed: full /v1/backup from leader (2026-09-25) — fresh-start snapshot path
           does not trigger because mddbd creates the DB file before the replication
           freshness check; seed via backup restore instead
@@ -276,19 +287,27 @@ tony-dell:
     note: Nginx listens on tony-omen:8083 and serves the raceman app plus yt-live media; the old dell listener is gone. PHP locations fastcgi_pass to the dell backend at 100.68.142.13:9001 (repointed from dead 127.0.0.1:9001 on 2026-11-25 — see card raceman-php-placement-decision).
   weaviate:
     container: weaviate
-    image: docker.io/semitechnologies/weaviate:latest
+    host: idc02
+    image: docker.io/semitechnologies/weaviate:1.40.1
     runtime: rootless podman
     port: 8080
-    host_port: 0.0.0.0:8084
-    tailscale_serve: --bg --tcp 8084 127.0.0.1:8084
-    caddy_upstream: 100.68.142.13:8084
+    host_port: 100.123.163.11:8084
+    caddy_upstream: 100.123.163.11:8084
     data_volume: /home/tony/.config/containers/weaviate/data
     quadlet:
       container_unit: ~/.config/containers/systemd/weaviate.container
       service_unit: ~/.config/systemd/user/weaviate.service
-    depends_on: chaba-postgres-16
-    status: implemented (2026-08-17)
-    note: Migrated from tony-omen; data (~40MB) copied to tony-dell. Port 8084 was chosen to avoid the legacy chaba-funnel service on 8082 (chaba-funnel is now decommissioned). yomi-api WEAVIATE_URL updated to http://100.68.142.13:8084.
+    converge_playbook: ansible/playbooks/weaviate-converge.yml
+    status: implemented (2026-08-17); repointed tony-dell->idc02 2026-10-19 (OPS-0725); quadlet-codified 2026-12-06 (OPS-1892)
+    note: >-
+      Vector DB for YomiMessage + SSOTDocument + GeminiTest collections
+      (vectorizer=none — clients supply vectors). Binds tailnet IP only.
+      Consumers: weaviate-index job (omen daily 02:00, GPU embeddings ->
+      SSOTDocument), weaviate-search.service on omen (:3002, hybrid search
+      API, WEAVIATE_URL already -> idc02), Caddy /api/weaviate/* ->
+      100.123.163.11:8084. Was a hand-written podman-run unit until
+      OPS-1892 — now ansible/files/idc02/containers/weaviate.container via
+      weaviate-converge.yml. Image pinned 1.40.1 (was :latest).
   mcp-debug-cors:
     service: mcp-debug-cors.service
     host: tony_dell
@@ -351,7 +370,7 @@ tony-dell:
     status: implemented (2026-08-13)
     note: "ExecStartPre applies patch-playwright.sh to remove Playwright default --disable-dev-shm-usage on tony-dell (7.5G /dev/shm available)."
   google-chrome:
-    launcher: scripts/mcp-scripts/google-chrome-launcher.sh
+    launcher: ansible/files/mcp-scripts/google-chrome-launcher.sh
     local_path: ~/.local/bin/google-chrome-launcher.sh
     desktop_file: ~/.local/share/applications/google-chrome.desktop
     host: tony_dell
@@ -445,10 +464,13 @@ tony-dell:
       container_unit: ~/.config/containers/systemd/ollama.container
       service_unit: ~/.config/systemd/user/ollama.service
       repo: stacks/idc03/ollama/ollama.container
-    models: [nomic-embed-text, phi3-gguf, llama3.2:3b]
+    models: [bge-m3, llama3.2:3b, moondream, nomic-embed-text]
     consumers:
-      - mcp-llama (LLAMA_URL → idc03.taila0626a.ts.net:11434, repointed 2026-09-28 → idc03 2026-10-06)
-      - gemini-ollama-proxy OLLAMA_FALLBACK_BASE (when uncommented)
+      - gemini-ollama-proxy OLLAMA_FALLBACK_BASE (nomic-embed-text fallback)
+      - litellm ollama legs repointed to tony-omen 2026-12-04 (ADA-1697);
+        idc03 ollama stays for direct/embed consumers
+      - mcp-llama RETIRED to LiteLLM 2026-10-31 (OPS-0890) — phi3-gguf no
+        longer pulled or needed here
     note: "Bound to tailscale IP only — reachable from tailnet hosts; never exposed on the public interface."
     status: running on idc03 — embedding fallback for mddb
       (open-notebook consumer retired 2026-10-04; idc01 ollama masked warm-standby)
@@ -530,10 +552,10 @@ tony-dell:
       server_user_id: 4f49ee3b95e54bada6d3c767236b5ab0
       server_port: 9584
       bind_host: 0.0.0.0
-      secret_path: /private_CtYuVkJEl28cp8qA8yXNCQ
+      secret_path: /<PRIVATE_TOKEN>
       webhook_id: mcp_d5528537d57627164033dc5e3e5e5aa6
-      local_url: http://127.0.0.1:9584/private_CtYuVkJEl28cp8qA8yXNCQ
-      tailnet_url: http://tony-omen:9584/private_CtYuVkJEl28cp8qA8yXNCQ
+      local_url: http://127.0.0.1:9584/<PRIVATE_TOKEN>
+      tailnet_url: http://tony-omen:9584/<PRIVATE_TOKEN>
       webhook: http://127.0.0.1:8123/api/webhook/mcp_d5528537d57627164033dc5e3e5e5aa6
     caddy:
       host_path: /apps/ha/tony-ha/
@@ -566,10 +588,10 @@ tony-dell:
       server_user_id: 9b6eb3a940c44994834b36a6d64de13a
       server_port: 9585
       bind_host: 0.0.0.0
-      secret_path: /private_B3WMIAChoseTpDS7fwgwRw
+      secret_path: /<PRIVATE_TOKEN>
       webhook_id: mcp_ed77567866f1ebbb6fb091dc816cb550
-      local_url: http://127.0.0.1:9585/private_B3WMIAChoseTpDS7fwgwRw
-      tailnet_url: http://mn01:9585/private_B3WMIAChoseTpDS7fwgwRw
+      local_url: http://127.0.0.1:9585/<PRIVATE_TOKEN>
+      tailnet_url: http://mn01:9585/<PRIVATE_TOKEN>
     caddy:
       note: Not used — HA UI uses absolute redirects that break a path-prefixed reverse proxy. Direct port 8124 is used.
     health_check: ssh mn01 curl -sf http://127.0.0.1:8124/ >/dev/null
@@ -734,13 +756,20 @@ tony-omen:
     container: ollama
     image: ollama/ollama:latest
     mode: server
-    models:
-      - nomic-embed-text:latest
-      - phi3-gguf:latest (imported from Phi-3-mini-4k-instruct-Q4_K_M.gguf)
-    port: 100.75.102.88:11434 (tailnet-only), 11434 (internal)
-    network: web_default
-    routing:
-      - /v1/chat/completions → phi3-gguf (local fallback only)
+    runtime: user-space binary ~/ollama/bin/ollama serve (user unit
+      ~/.config/systemd/user/ollama.service; OLLAMA_MODELS=/data/ollama-models)
+    models: >-
+      see docs/ssot/infrastructure/ssot.ollama-models.yml tony-omen entry —
+      8-model keep-set after 2026-12-05 dedupe (was 19/~60GB):
+      llama3.2:3b, moondream, bge-m3, nomic-embed-text, hermes3:8b,
+      llama3.2:1b, qwen3:0.6b, phi3:latest. phi3-gguf deleted (mcp-llama
+      retired to LiteLLM 2026-10-31).
+    port: 100.75.102.88:11434 (tailnet), 127.0.0.1:11434, :8008 gpu-llama-worker shim
+    consumers:
+      - litellm ollama-llama3.2 + ollama-moondream legs (idc03 gateway)
+      - embed-pool-shim primary upstream (bge-m3)
+      - voice-miniapp (hermes3:8b), gh-radar + gpu-llama-worker (llama3.2:3b)
+      - model-bench weekly cheap-tier targets
     status: slimmed 2026-09-28 — tailnet-only bind (was 0.0.0.0 LAN-exposed); no production consumers (ONB embeddings + mcp-llama moved to the VPS ollama, now idc03:11434); keep for GPU/local use when laptop is home
   openclaw-gateway:
     service: OpenClaw agent gateway (travel-mode agent)
@@ -965,7 +994,7 @@ michael:
       fqdn: michael-ha.taila0626a.ts.net
       ip: 100.80.105.88
       ha_url: http://michael-ha:8123/
-      mcp_url: http://100.80.105.88:9584/private_oBVC604-FnxgBDP00t1L9g  # direct since 2026-10-26; dell:19584 tunnel retired
+      mcp_url: http://100.80.105.88:9584/<PRIVATE_TOKEN>  # direct since 2026-10-26; dell:19584 tunnel retired
       status: active
       derp_relay: sin
       direct_connection: false
@@ -1053,17 +1082,17 @@ mn01:
     note: "Backend is /home/tony/CascadeProjects/ada-voice/pwa_server.py, ADA_INSTANCE_ID=kk. FIRST per-instance lane: own admin key + own issued-keys file (ada-ha-kk-keys.json) — the model ssot.home-assistant.instances.yml secrets: blocks now generalize to all lanes; store dir convention idc03:~/.config/secrets/kk-ha/. Gemini: own paid key kaewta-paid.env (gemini-ada-kk) under `gemini-tier paid`; REST side-calls via LITELLM_KEY_KK virtual key."
   ada-dev:
     service: ada-dev.service
-    host: idc03
+    host: tony-omen
     port: 8005
-    host_port: 127.0.0.1:8005
+    host_port: 100.75.102.88:8005
     purpose: Ada dev/lab instance — isolated lane for scenarios, benches, dispatch experiments
-    status: active (created 2026-09-28)
+    status: active (created 2026-09-28; migrated idc03 -> tony-omen 2026-11-18 SYS-0151; idc03 twin stop+disabled 2026-11-27 OPS-1511 swap reclaim — do NOT re-enable on idc03)
     env_file: "~/.config/secrets/ada-dev.env"
     domain: dev
     upstream_ha: none — all HOME_ASSISTANT_* vars removed; HA/camera/actuation tools excluded
     excluded_tools: "get_habit_status, report_habit_observation, control_entity, control_cover, press_button, control_media_player, tv_action, gev_command, cctv_snapshot, cctv_wall, ada_camera_snapshot, get_home_state, list_home_devices, search_home_devices, ada_ha_* (full set)"
     banks: "dev-scratch (ada-ha-bank-dev-scratch) per ssot.apps.ada-memory-banks.yml — the sole write target for dev/staging instances; prod banks mount read-only via instances_readonly once ada-voice supports it (card ada-memory-dev-lane-runtime). Live registry also carried hand-added dev-lab/dev-bench/dev-dispatch (ada-dev-*) — drift vs SSOT, dropped on next render; collections stay in MDDB."
-    note: "ADA_INSTANCE_ID=dev; shares the ada-ha-tony ADA_API_KEY; exclusion strips tool declarations (model can't see them) — /api/tools still lists all server-side. Live-verified 2026-09-28: asked to write tony-projects, it correctly answered 'available banks are dev bench, dev dispatch, dev lab'. First scenario run: memory_confirm_gate ws://127.0.0.1:8005/ws."
+    note: "ADA_INSTANCE_ID=dev; shares the ada-ha-tony ADA_API_KEY; exclusion strips tool declarations (model can't see them) — /api/tools still lists all server-side. Live-verified 2026-09-28: asked to write tony-projects, it correctly answered 'available banks are dev bench, dev dispatch, dev lab'. First scenario run: memory_confirm_gate ws://127.0.0.1:8005/ws. On tony-omen the unit binds the tailnet IP only (uvicorn --host 100.75.102.88) — reach it as http://100.75.102.88:8005, loopback refuses; no tailscale-serve mount exists for the lane."
   google-home-mcp:
     service: google-home-mcp.service
     host: mn01

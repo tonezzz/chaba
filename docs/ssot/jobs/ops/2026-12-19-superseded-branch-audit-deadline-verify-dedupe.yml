@@ -1,0 +1,62 @@
+title: superseded-branch-audit deadline fix verified + repos.conf-less dedupe (OPS-2653 close-out)
+
+date: 2026-12-19
+dispatch: 25691219-145218-root-cause-of-timer-alert-idc0
+card: superseded-branch-audit-deadline-partial-output
+
+context: |
+  Card OPS-2653 was queued at 14:45 for the idc02 timeout fix, but the
+  fix itself (option B — global run deadline + partial output) had
+  already landed on master at 12:56 in e048cddf418 via the tony-omen
+  timeout dispatch (see
+  docs/ssot/jobs/ops/2026-12-19-superseded-branch-audit-tony-omen-timeout.yml,
+  whose commit message states it subsumes this card). This session
+  verified the merged implementation and took the remaining optional
+  slice of the card spec.
+
+verified: |
+  - tests/ops/test_superseded_branch_audit.py: 10/10 pass (was 9/9
+    before this session's +1 dedupe test).
+  - Live truncation run on tony-dell against the real chaba exec
+    checkout (~1032 refs): `--repo chaba --no-fetch --max-runtime 20`
+    finished in 20.3s, classified 19 local refs
+    (genuinely-unmerged), marked 168 local + 842 remote refs
+    class=skipped/method=deadline, wrote latest.{json,md}, exit 0.
+    Satisfies the card's done-when OR-branch ("deadline path verified
+    by a --repo chaba run that truncates gracefully").
+  - render_digest emits a `skipped` row in the class table; emit_metrics
+    reads summary.classes so skipped counts flow to job metrics.
+
+changes: |
+  - scripts/ops/superseded-branch-audit.py:
+    * load_repos now dedupes rows by realpath — the bundled
+      dispatch-repos.conf lists `ada-pi` as a legacy alias of
+      `~/CascadeProjects/ada-voice`, so hosts WITHOUT
+      ~/.local/share/devin-dispatch/repos.conf (idc02) audited
+      ada-voice twice. First occurrence wins, so the canonical
+      `ada-voice` name is kept. Applies to all three conf sources.
+    * ctx['deadline'] (per-repo upstream patch-id map budget) is now
+      min(repo_start + 600s, run_deadline) — previously a repo starting
+      late could build its pid map up to 600s past the global deadline
+      (worst case ~550s overrun; still under TimeoutStartSec=1800 but
+      thinner margin than documented).
+  - tests/ops/test_superseded_branch_audit.py: +test_load_repos_
+    dedupes_alias_paths.
+  - Option A (timeout 30m->60m) intentionally NOT applied: the script
+    self-limits at BRANCH_AUDIT_MAX_RUNTIME=1200s, well under
+    TimeoutStartSec=1800; raising the unit timeout without raising the
+    script budget would be a no-op (per the tony-omen job doc).
+  - Option C remote-head bounding NOT applied: the run deadline already
+    bounds total work; skipping old origin/dispatch/* refs would change
+    report completeness for marginal gain. Ref-count growth remains
+    visible via the `skipped` class count — prune remains card D in the
+    idc02 doc.
+
+residual: |
+  - idc02 picks this up on the next chaba-repo-sync (hourly) and the
+    job self-verifies Sunday 2026-12-20 06:30 +07. Expect a large
+    `skipped` count in latest.json there (~2.5k chaba refs vs the
+    20m budget) — that is the designed degradation, not a failure.
+  - dispatch/* ref accumulation on idc02 (1,496 remote + 536 local)
+    still grows; weekly prune + a dedicated ref-prune card (option D)
+    remain the real fix for skipped-count growth.

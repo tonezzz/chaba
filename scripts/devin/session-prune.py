@@ -20,8 +20,9 @@ Keep guards (a candidate is retained when any holds):
   * the worktree is gone but the recorded dispatch branch still holds commits
     not reachable from the repo base.
 
-After deletes, the existing guarded vacuum is run — but only after the
-devin-vacuum-when-closed.sh two-clear-checks logic passes (no
+After deletes, a best-effort WAL checkpoint runs (online, shrinks the -wal
+file between vacuums), then the existing guarded vacuum — but only after
+the devin-vacuum-when-closed.sh two-clear-checks logic passes (no
 'devin-desktop|devin acp' process AND no fuser on sessions.db, twice
 consecutively). When Devin keeps the DB open the vacuum is skipped; the next
 run picks it up.
@@ -31,7 +32,14 @@ via scripts/lib/report.py so the cleanup is auditable.
 
 Usage:
   session-prune.py [--days N] [--dry-run] [--db PATH] [--tasks-dir DIR]
-                   [--no-vacuum] [--vacuum-wait SECONDS] [--json]
+                   [--no-vacuum] [--vacuum-wait SECONDS] [--vacuum-only]
+                   [--json]
+
+--vacuum-only skips all session classification/deletes (and the expensive
+quick_check snapshot) and only runs the guarded vacuum — the idle-window
+waiter used by the devin-vacuum-idle jobs. Pair with a large
+--vacuum-wait (e.g. 19800) so a daily timer can patiently wait out busy
+windows; the wait loop is two pgrep+fuser probes every 15s.
 """
 from __future__ import annotations
 
@@ -39,9 +47,11 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -240,27 +250,65 @@ def keep_reason(row: dict, task_id: str | None, tasks: dict, repos: dict) -> str
     return None
 
 
+SNAP_PREFIX = "session-prune-"
+SNAP_STALE_S = 3600  # sweep snapshot dirs orphaned by killed runs
+
+
+def _sweep_stale_snaps(parents: list[Path]) -> None:
+    """Remove session-prune snapshot dirs left behind by killed runs.
+
+    Covers both the legacy tmpfs location (/tmp/session-prune-*) — a leaked
+    6.2G snap.db there filled tmpfs and crash-looped the desktop renderer on
+    2026-12-06 — and the current DB-dir location.
+    """
+    now = time.time()
+    for base in parents:
+        try:
+            entries = list(base.glob(f"{SNAP_PREFIX}*"))
+        except OSError:
+            continue
+        for d in entries:
+            try:
+                if now - d.stat().st_mtime > SNAP_STALE_S:
+                    shutil.rmtree(d, ignore_errors=True)
+            except OSError:
+                pass
+
+
 def quick_check(db: Path) -> str:
     """quick_check the DB.
 
-    sessions.db is GBs on a busy HDD here — a live check takes many minutes.
-    Snapshot via the sqlite backup API into tmpfs (consistent under WAL
-    writers) and check that instead; identical corruption coverage at a
-    fraction of the wall-clock cost. Falls back to a live check when the
-    snapshot cannot be made (e.g. tmpfs too small).
+    sessions.db is GBs — a live check takes many minutes. Snapshot via the
+    sqlite backup API into a temp dir on the DB's own filesystem and check
+    that instead; identical corruption coverage at a fraction of the
+    wall-clock cost. The snapshot is disk-backed, not tmpfs: a multi-GB
+    tmpfs copy eats RAM/swap and, when /tmp fills, has crashed the desktop
+    renderer (2026-12-06). Falls back to a live check when the snapshot
+    cannot be made (e.g. disk too small).
     """
-    import tempfile
-    snap = Path(tempfile.mkdtemp(prefix="session-prune-")) / "snap.db"
+    _sweep_stale_snaps([db.parent, Path(tempfile.gettempdir())])
+
+    snap_dir = None
+    snap = db
     try:
-        src = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        dst = sqlite3.connect(str(snap))
+        db_bytes = db.stat().st_size
+        free = shutil.disk_usage(db.parent).free
+    except OSError:
+        db_bytes, free = 0, 0
+    # 10% headroom over the DB size for the backup's journal/WAL growth.
+    if free >= int(db_bytes * 1.1):
         try:
-            src.backup(dst)
-        finally:
-            src.close()
-            dst.close()
-    except Exception:
-        snap = db  # fall back to checking the live file
+            snap_dir = Path(tempfile.mkdtemp(prefix=SNAP_PREFIX, dir=db.parent))
+            snap = snap_dir / "snap.db"
+            src = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            dst = sqlite3.connect(str(snap))
+            try:
+                src.backup(dst)
+            finally:
+                src.close()
+                dst.close()
+        except Exception:
+            snap = db  # fall back to checking the live file
     try:
         conn = sqlite3.connect(f"file:{snap}?mode=ro", uri=True)
         try:
@@ -270,12 +318,10 @@ def quick_check(db: Path) -> str:
         finally:
             conn.close()
     finally:
-        if snap != db:
-            try:
-                snap.unlink()
-                snap.parent.rmdir()
-            except OSError:
-                pass
+        # snap_dir is tracked separately from snap so cleanup runs on every
+        # path — including a failed backup that fell back to the live DB.
+        if snap_dir is not None:
+            shutil.rmtree(snap_dir, ignore_errors=True)
 
 
 def delete_sessions(db: Path, ids: list[str]) -> None:
@@ -314,6 +360,26 @@ def wait_for_clear(db: Path, timeout_s: int, interval: int = 15,
             clear = 0
         time.sleep(interval)
     return False
+
+
+def wal_checkpoint(db: Path) -> dict:
+    """Best-effort WAL checkpoint — flushes the WAL into the main DB file
+    online (no Devin shutdown needed; concurrent readers are fine). Without
+    it the -wal file grows unboundedly between weekly vacuums (dell hit
+    4.6G on 2026-12-06). TRUNCATE resets the WAL to zero bytes when it can;
+    a busy reader just makes this a no-op for the next run."""
+    try:
+        conn = sqlite3.connect(str(db), timeout=10)
+        try:
+            conn.execute("PRAGMA busy_timeout=10000")
+            row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            # row = (busy, log_frames, checkpointed_frames)
+            return {"ran": True, "busy": bool(row[0]),
+                    "log": row[1], "checkpointed": row[2]}
+        finally:
+            conn.close()
+    except Exception as exc:
+        return {"ran": False, "reason": str(exc)}
 
 
 def find_vacuum() -> Path | None:
@@ -419,6 +485,8 @@ def hide_finished(db: Path, tasks_dir: Path, dry_run: bool) -> dict:
                 NODE, LAYER, "error" if errors else "ok",
                 f"hid {len(hide)} finished dispatch sessions" +
                 (f" ({len(errors)} errors)" if errors else ""))
+    if hide:
+        wal_checkpoint(db)
     return {"hidden": hide, "skipped": skip, "errors": errors}
 
 
@@ -439,6 +507,9 @@ def main() -> int:
     ap.add_argument("--vacuum-wait", type=int, default=90,
                     help="max seconds to wait for two clear checks before skipping vacuum")
     ap.add_argument("--vacuum-script", type=Path, default=None)
+    ap.add_argument("--vacuum-only", action="store_true",
+                    help="skip deletes/quick_check; only wait for an idle "
+                         "window and run the guarded vacuum")
     ap.add_argument("--skip-check", action="store_true",
                     help="bypass the pre-prune quick_check (not recommended)")
     ap.add_argument("--json", action="store_true")
@@ -448,6 +519,27 @@ def main() -> int:
     if not db.is_file():
         print(f"error: {db} not found", file=sys.stderr)
         return 2
+
+    if args.vacuum_only:
+        if args.dry_run:
+            print(f"dry-run: would wait up to {args.vacuum_wait}s for an "
+                  "idle window, then run the guarded vacuum")
+            return 0
+        v = guarded_vacuum(db, args.vacuum_wait,
+                           args.vacuum_script or find_vacuum())
+        result = {"vacuum_only": True, "vacuum": v}
+        if db == DEFAULT_DB:
+            append_timeline(
+                NODE, LAYER,
+                "error" if v.get("ran") and v.get("rc") != 0 else "ok",
+                "vacuum-only: " + ("ran" if v.get("ran") else "skipped")
+                + (f" rc={v.get('rc')}" if v.get("rc") is not None else "")
+                + (f" ({v.get('reason')})" if v.get("reason") else ""))
+        if args.json:
+            print(json.dumps(result, indent=2, default=str))
+        else:
+            print("vacuum-only: " + json.dumps(v, default=str))
+        return 1 if v.get("ran") and v.get("rc") != 0 else 0
 
     if args.hide_finished:
         res = hide_finished(db, args.tasks_dir.expanduser(), args.dry_run)
@@ -522,6 +614,8 @@ def main() -> int:
             except Exception as exc:
                 result.setdefault("errors", []).append(f"{r['id']}: {exc}")
 
+        result["checkpoint"] = wal_checkpoint(db)
+
         if not args.no_vacuum:
             result["vacuum"] = guarded_vacuum(
                 db, args.vacuum_wait, args.vacuum_script or find_vacuum())
@@ -552,6 +646,10 @@ def main() -> int:
               f"{time.strftime('%Y-%m-%d', time.localtime(r['last_activity_at']))} "
               f"{r['reason']}  {(r['title'] or 'untitled')[:50]}")
         v = result["vacuum"]
+        cp = result.get("checkpoint") or {}
+        cp_s = (f"checkpoint busy={cp.get('busy')} {cp.get('checkpointed')}/{cp.get('log')}"
+                if cp.get("ran") else f"checkpoint skipped ({cp.get('reason', '?')})")
+        print(f"{cp_s}")
         print(f"vacuum: {'ran rc=' + str(v.get('rc')) if v.get('ran') else 'skipped (' + v.get('reason', '') + ')'}")
         for line in v.get("output_tail") or []:
             print(f"  {line}")

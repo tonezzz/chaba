@@ -1,0 +1,63 @@
+title: SET100 momentum survivorship-bias bound — SET50 vs SET100 universe rerun
+subtitle: Dispatch 2026-12-13 (card set-momentum-survivorship-bound / OPS-2277, parent OPS-2222)
+icon: chart
+
+context:
+  card: set-momentum-survivorship-bound
+  ref: OPS-2277
+  files:
+    - experiments/gold-thb-usd-causality/live/fetch_set100_stocks.py
+    - experiments/gold-thb-usd-causality/live/set_factor_paper.py
+    - experiments/gold-thb-usd-causality/research/factor_test.py
+    - experiments/gold-thb-usd-causality/research/universe_liquidity.py
+    - docs/reports/2026-12-13-set100-momentum-survivorship.md
+
+report:
+  status: done
+  completed_at: "2026-12-13"
+  summary: >-
+    Fetched SET100 daily OHLCV (100 constituents + 5 index rows,
+    2016-window coverage varies by listing date) into
+    data/set100_stocks/ on the tony-dell exec checkout via new
+    live/fetch_set100_stocks.py; member list from the official SET
+    H2-2026 review PDF (media.set.or.th), not a mcap derivation.
+    Reran the lookahead-fixed momentum basket (top10 mom6, monthly,
+    0.15% cost, 2016-01-04..2026-12-11) on both universes plus two
+    ad-hoc liquidity floors (>=50M THB/day median turnover,
+    full-history and 2024+ windows — no floor exists in the code).
+
+    Headline: the delta is NOT survivorship inflation — SET100
+    returns MORE than SET50 (+371.6%/sharpe 0.74 vs +183.3%/0.58).
+    But a full-history liquidity floor collapses both (+56%/+94%) —
+    the momentum picks concentrate in historically thin names
+    (JTS top10 31.8% of months at ~5M THB/day, KCE 31.8%, DELTA 34.1%,
+    HANA 27.3%). With a 2024+ liquidity floor SET100 still returns
+    +272.7%. Residual delisting bias remains unbounded — both
+    universes are current constituents. Full writeup:
+    docs/reports/2026-12-13-set100-momentum-survivorship.md;
+    summary JSONs in docs/reports/set100-momentum-survivorship-2026-12-13/.
+
+verification: |
+  Reproduced the published SET50 number exactly: set_factor_paper.py
+  --from 2016-01-01 --score mom6 on set50_stocks -> +183.28%/sharpe
+  0.58/maxdd -39.42%, matching the card comm (+183%/0.58) and
+  bench_ret +23.18% vs SET50 index.
+  SET100 same rules -> +371.57%/sharpe 0.74/maxdd -42.95%.
+  Liquidity floors via symlinked subsets (universe_liquidity.py for
+  the stats): full-hist >=50M -> SET50 +56.38%, SET100 +93.93%;
+  recent(2024+) >=50M -> SET50 +183.28% (all 51 pass), SET100
+  +272.69% (81 of 100 pass).
+  factor_test.py cross-check (lookahead variant): SET50 +206.0%,
+  SET100 +457.9%, liq +73.4%/+116.3% — same ordering.
+  Live ledgers untouched: all runs wrote to /tmp/set100run/out and
+  data/set100_stocks only; set_factor_paper.py new args default to
+  previous behavior (verified defaults unchanged for the live job).
+
+followups:
+  - Point-in-time SET50/SET100 membership history (semi-annual review
+    PDFs go back years) + a delisted-securities price source would be
+    needed to actually bound survivorship bias — current runs only
+    bound universe-breadth and liquidity effects.
+  - If SET momentum proceeds to OOS/paper, add a liquidity gate
+    (e.g. min median daily turnover) — the raw backtest edge leans on
+    names too thin to trade at size.

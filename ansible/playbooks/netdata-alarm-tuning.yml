@@ -1,0 +1,111 @@
+---
+# netdata-alarm-tuning.yml — hysteresis/duration tuning for stock health
+# alarms that flap into Netdata-Cloud email transitions.
+#
+# OPS-2224 / card netdata-alert-email-flood-idc02-cpu-459621 (2026-12-12):
+# Gmail held 972 no-reply@netdata.cloud mails from repeated CPU alarm cycles
+# on idc02 (Escalated to Critical ~95%, Warning ~85%, Recovered). Verified
+# live: stock `template: 10min_cpu_usage` on system.cpu has warn>85 /
+# crit>95 with exit deadband only 75/85 and a down-only 15m debounce —
+# idc02's 10-min CPU average oscillates 73-96%, producing ~17
+# warn/crit/clear transitions in 7d (idc03: ~47). Every transition emails
+# through the shared Netdata Cloud claim (claim_id b56743a2 — parent
+# tony-omen claims the room; all streaming children inherit it).
+#
+# Architecture note (verified 2026-12-12): the tony-omen parent does NOT
+# re-evaluate child alarms (`health enabled = auto` in its stream.conf API
+# key section; its alarm_log contains only hostname=tony-omen entries), so
+# each child's own /etc/netdata/health.d is the only place to tune. User
+# health.d files are processed before stock health.d, so a same-name
+# template/alarm definition wins.
+#
+# Changes (all idempotent):
+#   * /etc/netdata/health.d/chaba-cpu-usage.conf (root:root 0644) —
+#     `template: 10min_cpu_usage` override with a wider hysteresis deadband
+#     (warn enter 88 / exit 65, crit enter 97 / exit 80), an `up 1h` delay so
+#     brief spikes never alarm, `down 1h` recovery debounce, and
+#     multiplier 2 max 8h backoff on repeat flapping. `to: sysadmin` is kept
+#     — alarms still notify, they just stop flapping.
+#   * `netdatacli reload-health` via handler (needs root — /run/netdata
+#     socket is root-only on native installs).
+#
+# Scope: native netdata installs only (user health.d =
+# /etc/netdata/health.d, stock under /usr/lib/netdata/conf.d/health.d).
+# tony-omen's docker parent is NOT covered — it keeps its own health.d at
+# ~/netdata/etc/health.d (host-load-guard.yml) and only evaluates its own
+# host alarms. Apply per-host with --limit; safe on cool hosts (the tuned
+# thresholds only matter when CPU is hot).
+#
+# Usage (from ansible/) — ALWAYS pass an explicit --limit or inventory group:
+#   ansible-playbook playbooks/netdata-alarm-tuning.yml --check --diff --limit idc02
+#   ansible-playbook playbooks/netdata-alarm-tuning.yml --limit idc02
+#   ansible-playbook playbooks/netdata-alarm-tuning.yml --limit 'idc02,idc03'
+#
+# Targets default to the two hosts verified flapping on 2026-12-12
+# (netdata_alarm_tuning_hosts) — override with -e to widen/narrow.
+#
+# Rollback: rm /etc/netdata/health.d/chaba-cpu-usage.conf on the host, then
+# `sudo netdatacli reload-health` — stock cpu.conf takes over again.
+
+- name: Tune stock netdata CPU alarm hysteresis
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    netdata_health_dir: "/etc/netdata/health.d"
+    netdata_alarm_file: "{{ netdata_health_dir }}/chaba-cpu-usage.conf"
+
+  tasks:
+    - name: Ensure Netdata health.d exists
+      ansible.builtin.file:
+        path: "{{ netdata_health_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+      when: inventory_hostname in netdata_alarm_tuning_hosts | default(['idc02', 'idc03'])
+      tags: [alarms]
+
+    - name: Install hysteresis-tuned 10min_cpu_usage override
+      ansible.builtin.copy:
+        dest: "{{ netdata_alarm_file }}"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (netdata-alarm-tuning.yml). Do not edit on host.
+          # OPS-2224: stock 10min_cpu_usage flapped warn/crit/clear into
+          # Netdata-Cloud email on every threshold crossing (idc02 ~17
+          # transitions/7d, idc03 ~47). Same-name template override — user
+          # health.d wins over stock. Wider deadband + up/down delays +
+          # multiplier backoff keep the alarm latched through normal
+          # oscillation; it still fires on genuine sustained saturation.
+
+                template: 10min_cpu_usage
+                   on: system.cpu
+                class: Utilization
+                 type: System
+            component: CPU
+          host labels: _os=linux
+               lookup: average -10m unaligned of user,system,softirq,irq,guest
+                units: %
+                every: 1m
+                 warn: $this > (($status >= $WARNING) ? (65) : (88))
+                 crit: $this > (($status == $CRITICAL) ? (80) : (97))
+                delay: up 1h down 1h multiplier 2 max 8h
+              summary: System CPU utilization
+                 info: Average CPU utilization over the last 10 minutes (excluding iowait, nice and steal); hysteresis/duration tuned by chaba to stop alert flapping
+                   to: sysadmin
+      become: true
+      when: inventory_hostname in netdata_alarm_tuning_hosts | default(['idc02', 'idc03'])
+      notify: Reload Netdata health configuration
+      tags: [alarms]
+
+  handlers:
+    - name: Reload Netdata health configuration
+      ansible.builtin.command: /usr/sbin/netdatacli reload-health
+      become: true
+      changed_when: false
+      tags: [alarms]

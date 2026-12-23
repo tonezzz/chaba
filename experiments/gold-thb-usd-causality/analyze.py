@@ -121,7 +121,7 @@ def main():
     g_results = {}
     for cause, effect in [("xau_ret", "thb_ret"), ("thb_ret", "xau_ret")]:
         test_data = rets[[effect, cause]].dropna()
-        gc = grangercausalitytests(test_data, maxlag=maxlag, verbose=False)
+        gc = grangercausalitytests(test_data, maxlag=maxlag)
         g_results[f"{cause}_causes_{effect}"] = {
             str(lag): {
                 "ftest_pvalue": round(float(gc[lag][0]["ssr_ftest"][1]), 4),

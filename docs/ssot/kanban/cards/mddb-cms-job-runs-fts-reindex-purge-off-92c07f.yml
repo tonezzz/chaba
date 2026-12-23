@@ -1,0 +1,230 @@
+id: mddb-cms-job-runs-fts-reindex-purge-off-92c07f
+title: 'mddb-cms: job-runs fts-reindex purge + off-cycle compact (approved 12-21)'
+column: done
+updated: 2026-12-22 01:20
+brief: 'Tony approved 2026-12-21 20:57 (board request on ops-mddb-cms-stats-walk-db-growth-20261221): purge dead
+  job-runs FTS postings via /v1/fts-reindex, then run the off-cycle cms compact — one ~1h approved downtime window,
+  before next Monday''s scheduled compact. Disk runway was ~4 days at 16GiB/day regrowth; file stable 2h post-fts-off
+  but bbolt never shrinks without compact.'
+priority: high
+tags:
+- mddb
+- mddb-cms
+- ops
+- disk
+- compaction
+spec: "APPROVED PLAN (Tony, board request answer 2026-12-21 20:57 on card ops-mddb-cms-stats-walk-db-growth-20261221):
+  'fts-reindex at next quiet window + off-cycle compact this week — purge postings first, then compact before Monday
+  — needs one approved ~1h cms downtime window.' Execute BOTH steps in ONE quiet window, in this order.\n\nCONTEXT:
+  mddb-cms :11027 (idc03, 4 cores) holds mddb.db = 65,342,537,728B (~60.9GiB, never shrinks — bbolt). fts.enabled=false
+  applied 2026-12-21 18:05 so the ~583k-586k job-runs FTS postings are dead weight; /v1/fts-reindex {\"collection\":\"job-runs\"}
+  takes the !ftsEnabledFor path (FTSIndex.RemoveDocs over all doc IDs — verified in mddb-fork fts_collection.go)
+  returning posting pages to the freelist. Compact then reclaims them via the existing ansible lane. Decision record:
+  docs/ssot/jobs/mddb/2026-12-21-mddb-cms-stats-walk-db-growth.yml.\n\nSTEP 0 — QUIET-WINDOW GATE (mandatory, check
+  FIRST):\n- idc03 load5/core < 1.0 sustained: 3 samples 60s apart (nproc=4, so load5 < ~4.0).\n- curl -fsS --max-time
+  10 http://100.102.134.91:11027/health = 200 AND /v1/stats reachable <10s.\n- journalctl --user -u mddb-cms.service
+  --since '15 min ago' shows NO growing writeAdmission refused count and no wedge-watchdog alert state.\n- systemctl
+  --user is-active mddb-backup.service mddb-ops-daily-restart.service mddb-restart.service all = inactive (avoid
+  ~02:30 backup and ~04:30 ops-restart overlaps).\n- ls /home/tony/var/chaba/mddb-compact.off on idc03 must NOT
+  exist (kill-switch).\n- PREFERRED WINDOWS (ICT): 23:00-02:00 or 03:00-04:30. If the gate fails at pickup DO NOT
+  run anything — post a card comms 'deferred: <gate failures>' and raise a board /request with options for the window
+  (e.g. 'Tonight 23:00-02:00 ICT', 'Tomorrow night', 'Wait for Sun 05:00 weekly restart') — do NOT burn retries
+  re-queueing blindly.\n\nSTEP 1 — FTS-REINDEX PURGE (service stays up):\n- curl -sS -X POST http://100.102.134.91:11027/v1/fts-reindex
+  -H 'Content-Type: application/json' -d '{\"collection\":\"job-runs\"}' — expect status \"removed\".\n- This DBScanC-reads
+  all ~586k job-runs doc values — heavy read IO, may take tens of minutes. Monitor journal + /health; do NOT proceed
+  to step 2 until the call returns AND journal shows no errors. Confirm via /v1/vector-stats or stats that job-runs
+  FTS postings are gone (collection doc count unchanged ~586,770 — only postings removed).\n\nSTEP 2 — OFF-CYCLE
+  CMS COMPACT (~1h downtime, service stopped by the lane):\n- From a chaba checkout with ansible secrets (tony-dell
+  ~/CascadeProjects/chaba or idc02 ~/CascadeProjects/chaba — both have ~/.config/secrets/ansible-vault-password):\n
+  \ scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_compact_target=cms
+  -e mddb_ops_compact_apply=true -e card_id=<this card id>\n- The lane's own gates still apply (health, df headroom
+  vs est-live, backup-inactive, kill-switch). cms hard_bytes=50GiB — file at ~61GiB trips it regardless of bloat
+  estimate. Expect mddb.db to drop from ~61GiB to ~live size (est. single-digit-to-low-20s GiB).\n- Post-boot the
+  first /v1/stats call triggers one ~6min stats walk — expected, documented residual (card mddb-fork-stats-walk-scheduling
+  covers the fork fix).\n\nSTEP 3 — VERIFY + REPORT:\n- reports/mddb-compact/mddb-compact-latest-cms.json on the
+  controller shows result; mddb.db size before/after via ls -la on idc03 ~/.config/containers/mddb-cms/data/mddb.db;
+  df -h / delta; /health 200; playbook doc-count no-loss assert passed; journal clean.\n- Post final card comms:
+  sizes before/after, durations, any skips-with-reason.\n\nDO NOT: run compact before reindex fully completes (postings
+  must reach freelist first or compact carries them); touch other banks (ops/leader have their own weekly slots);
+  bypass the quiet-window gate; delete mddb.db.precompact-* rollback files (lane keeps newest 1)."
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797862805
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-212125-approved-plan-tony-board-reque
+  result: 'exit=0 1221-212125-approved-plan-tony-board-reque/transcript.json | devin-task-25691221-212125-approved-plan-tony-board-reque.service:
+    Consumed 5min 43.806s CPU time over 3h 51min 53.743s wall clock time, 1.1G memory peak, 640.1M memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-22 01:20
+comms:
+- at: 2026-12-21 21:20
+  from: chaba
+  text: classified as codemod (kw:purge conf 1.00)
+- at: 2026-12-21 21:20
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 21:20
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, min,
+    switch)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares boot, fork,
+    low, restart, scheduling, stat)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/idle
+    shares carry, execute, gib, growing, plan, reclaim)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-vector-skip-embed-skip-collections'' (review/done shares
+    20261221, bbolt, boot, fork, skip, vector)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, false, gib, reach, reclaim)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares drop, expected, inactive, rollback)'
+- at: 2026-12-21 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    password, secret, var, vault)'
+- at: 2026-12-21 21:20
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 21:21
+  from: chaba
+  text: started devin-task-25691221-212125-approved-plan-tony-board-reque on tony-dell (dispatch)
+- at: 2026-12-21 21:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; mddb-cms :11027 can wedge with /v1/search AND /v1/add both timing out while /hea; "mddb-cms restart does NOT
+    guarantee a stable window: first writegate boot re-we; The old 1.2x-FILE headroom gate self-blocks exactly when
+    compaction matters most; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; ansible-run.sh
+    on tony-omen fails without ~/.config/secrets/a'
+- at: 2026-12-21 21:30
+  from: devin
+  text: 'pickup 21:29 ICT — STEP0 gate FAILS now: idc03 load5/core=2.18 (load5 8.7, need <4.0) + writeAdmission-saturated
+    burst 21:18-21:20 (14 hits, stopped ~7min) + mddb-backup/mddb-restart units in stale failed state (next runs
+    02:34/Tue + Sun — outside window) + before preferred window. health/stats green, kill-switch absent, mddb.db=65,342,537,728B,
+    df 62G free. Plan: hold this session for tonight''s 23:00-02:00 ICT window per approved plan — re-gate from
+    ~22:55, execute reindex+compact if green; if '
+- at: 2026-12-21 22:06
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.39970472443059724 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-21 22:59
+  from: devin
+  text: STEP0 gate PASS 23:00 ICT — load5 2.99/2.91/3.03 (<4.0 sustained), /health+/v1/stats 200 fast, journal clean
+    (0 writeAdmission/15min), no running-ish mddb units, kill-switch absent. Firing STEP1 fts-reindex job-runs now;
+    compact follows in same window.
+- at: 2026-12-21 23:10
+  from: devin
+  text: '23:12 ICT — STEP1 attempt 1 INTERRUPTED: fts-reindex DBScanC starved /v1/add (canary 10s timeouts at 23:02+23:04)
+    -> wedge-watchdog auto-restarted mddb-cms 23:06:34 (curl died 433s, HTTP000). Service back healthy 23:07:58
+    (startup 1m16s). Reindex likely rolled back (bbolt tx). PLAN: suppress mddb-cms-wedge-watchdog.timer for reindex+compact
+    duration (it would also restart the service ~6min into the compact down-window -> split-brain on doomed DB),
+    re-fire reindex now, restart watchdog after post'
+- at: 2026-12-22 00:28
+  from: devin
+  text: '00:28 ICT — attempt 2 ended HTTP500 after 4134s: write-admission-saturated inside RemoveDocs (bbolt batches
+    of 1000 docs each need an admission slot; live writes held all 16 >5s). Code-verified: committed batches persist
+    (partial progress possible, unmeasurable on live DB — bbolt flock blocks read-only open). DBScanC scan alone
+    ~60min of the 69min. Firing attempt 3 now (~75min ETA); compact cannot fit before 02:34 mddb-backup regardless
+    — will defer compact to next window with request after rein'
+- at: 2026-12-22 00:47
+  from: devin
+  text: 00:47 ICT — STEP 1 DONE. Attempt 3 returned HTTP200 {"reindexed":0,"skipped":599961,"status":"removed"}
+    in 1015s (attempt 2 partial batch commits made the delete phase cheap). job-runs documentCount=596,824 unchanged;
+    journal clean since 00:28 (only pre-existing ollama embed 504s). Postings purged to freelist — compact can now
+    reclaim. Re-checking quiet-window gate for STEP 2; mddb.db now 69.37GB (grew +4GB during ops), disk 57G free.
+- at: 2026-12-22 00:57
+  from: devin
+  text: '01:00 ICT — STEP 2 STARTED. Quiet-window gate re-passed (load5 3.79/3.36/3.05 declining, health+stats <25ms,
+    journal clean 15min, units inactive, kill-switch absent). ansible mddb-ops-maintenance --tags compact target=cms
+    apply: pre-doc-count captured, mddb-cms.service stopped, mddbd -compact-db running on idc03. :11027 down for
+    the compact window (~45-70min est). Next check ~01:15.'
+- at: 2026-12-22 01:08
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=728s
+    git=fbff5f295a6 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-22 01:10
+  from: devin
+  text: 'DONE 01:12 ICT — BOTH STEPS COMPLETE in one quiet window. STEP1: fts-reindex attempt3 HTTP200 status=removed
+    (599,961 docs scanned; attempts 1-2 documented: watchdog false-positive restart + WriteAdmissionError partial
+    purge). STEP2: compact PLAY RECAP ok=51 failed=0 — mddb.db 69,369,376,768B -> 5,933,895,680B (-59.1GiB reclaimed),
+    docs 620,819->625,318 no-loss, write-probe 0s, downtime ~6min (01:00-01:06). /health 200, journal clean, watchdog
+    timer restored. Rollback mddb.db.precompact-17978758'
+- at: 2026-12-22 01:20
+  from: tony-dell
+  text: 'finished (ok): exit=0 1221-212125-approved-plan-tony-board-reque/transcript.json | devin-task-25691221-212125-approved-plan-tony-board-'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'session-end checkpoint eb62309e: 13 leftover file(s) committed'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: pushed dispatch/25691221-212125-approved-plan-tony-board-reque to origin
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: auto-merged 015f7536 (dispatch/25691221-212125-approved-plan-tony-board-reque) → origin/master
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-212125-approved-plan-tony-board-reque,
+    branch dispatch/25691221-212125-approved-plan-tony-board-reque'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-212125-approved-plan-tony-board-reque no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'merge-sweep: dispatch/25691221-212125-approved-plan-tony-board-reque already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691221-212125-approved-plan-tony-board-reque.md) — auto-closed'
+- at: 2026-12-22 01:20
+  from: local
+  text: 'pub milestone: card verified: mddb-cms-job-runs-fts-reindex-purge-off-92c07f on idc03 — dispatch/25691221-212125-approved-plan-tony-board-reque
+    already in origin/master — verified — auto-closed — dispatch/25691221-212125-approved-plan-tony-board-reque
+    already in origin/master — verified — auto-closed [evt-ae1995529db16c16]'
+ref: MEM-2944
+claim:
+  since: 2026-12-21 21:20
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 01:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691221-212125-approved-plan-tony-board-reque.md

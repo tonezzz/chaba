@@ -238,7 +238,7 @@ def main():
             continue
         cand.append(c)
     pv = {"high": 3, "medium": 2, "low": 1, None: 0}
-    cand.sort(key=lambda c: (-pv.get(c.get("priority"), 0), c.get("updated") or ""))
+    cand.sort(key=lambda c: (-pv.get(c.get("priority"), 0), str(c.get("updated") or "")))
 
     wave = d.get("wave", 0) + 1
     sent = []

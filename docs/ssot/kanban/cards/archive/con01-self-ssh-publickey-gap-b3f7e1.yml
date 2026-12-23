@@ -1,0 +1,49 @@
+id: con01-self-ssh-publickey-gap-b3f7e1
+title: con01 cannot ssh to itself - runner-tools-converge check fails (publickey denied)
+column: done
+updated: 2026-12-23 04:24
+brief: 'runner-tools-converge on con01 exits 1: deploy-runner-tools.yml targets con01 over ssh as tony@100.72.146.39
+  and gets Permission denied (publickey). Same class as the documented idc02 self-ssh issue. No runner-tool drift
+  is actually involved.'
+priority: medium
+tags:
+- ssh
+- fleet
+- runner
+spec: 'CONTEXT: found 2026-12-14 investigating job-auto-health-con01 (runner-tools-converge, consec-fail=3). Reproduce
+  on con01: cd ~/CascadeProjects/chaba/ansible && ansible-playbook playbooks/deploy-runner-tools.yml --check --diff
+  --limit con01 -> UNREACHABLE tony@100.72.146.39: Permission denied (publickey). The check-mode failure never reaches
+  the tool comparison, so the card''s ''runner tool drift'' framing is wrong for this host.
+
+
+  FIX: make con01''s ssh mesh reach itself the SSOT way - add the host key to its own authorized_keys through the
+  ssh-mesh playbook (guard: ansible-ssh-mesh-verify; do not hand-edit keys), or target localhost with -c local if
+  self-ssh is not meant to be part of the mesh. Verify by re-running the check and then: systemctl --user start
+  runner-tools-converge.service on con01 -> exit 0.
+
+
+  DONE WHEN: runner-tools-converge on con01 exits 0 and job-auto-health-con01 recovers the finding.'
+ref: OPS-2461
+comms:
+- at: 2026-12-14 20:21
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 21:33
+  from: devin
+  text: 'Fixed 2026-12-14 by SubQ (commit 1608d9dbc20 on master, synced to con01). Root cause: the local converge
+    pass targets the host itself over ssh, but the ssh mesh has no self entry (Permission denied publickey) - no
+    runner-tool drift was involved. Fix: runner-tools-converge.sh now adds -c local when the limit is the local
+    host, so the playbooks run over a local connection (same pattern as ollama_remote). Verified live on con01:
+    deploy-runner-tools --check -c local = ok=6 failed=0 (tools already in'
+- at: 2026-12-14 21:33
+  from: devin
+  text: closed by devin
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (2cb350d) [2026-12-14T14:40]
+    — maps to OPS-2461'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

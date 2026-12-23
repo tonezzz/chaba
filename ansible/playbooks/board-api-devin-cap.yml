@@ -1,0 +1,87 @@
+---
+# board-api-devin-cap.yml — converge the chaba-board-api devin-lane
+# cap drop-in (card ansible-declare-session-ops-changes, item c).
+#
+# Live since 2026-12-18: ~/.config/systemd/user/chaba-board-api.service.d/
+# devin-cap.conf sets BOARD_API_DEVIN_CAP=3 — the cap=3 trial (focus
+# session devin-macbook-trading-lifecycle; verdict pending ~2026-12-20,
+# abort to 2 if rate_limits>5/day or hold_s accumulates). The drop-in
+# was live-edited, undeclared — this playbook + template + the
+# board_api_devin_cap host_var own it now.
+#
+# DEV-0096 note: card devin-lane-adaptive-cap plans an effective_cap
+# that decays on brake events and recovers on clean hours, layered
+# UNDER this static BOARD_API_DEVIN_CAP — this file stays the static
+# ceiling; do not fold the adaptive logic in here.
+#
+# board-api runs only on idc03 (the kanban writer). A cap change takes
+# effect on the NEXT chaba-board-api.service restart — converge never
+# restarts it; use playbooks/unit-lifecycle.yml for a governed restart.
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   ansible-playbook playbooks/board-api-devin-cap.yml \
+#     --limit idc03 -e board_api_devin_cap_apply=true -e card_id=<card>
+#
+# Rollback: set board_api_devin_cap back to the previous value (2) in
+# host_vars and re-run, or delete the drop-in + daemon-reload.
+
+- name: idc03 chaba-board-api devin-cap drop-in — converge
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    board_api_devin_cap_apply: false
+    board_api_unit: chaba-board-api.service
+    board_api_dropin_dir: /home/tony/.config/systemd/user/chaba-board-api.service.d
+    board_api_dropin_dest: "{{ board_api_dropin_dir }}/devin-cap.conf"
+
+  tasks:
+    - name: Scope guard — apply requires --limit idc03
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc03'
+          - (not (board_api_devin_cap_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit idc03; apply additionally requires
+          -e board_api_devin_cap_apply=true.
+
+    - name: Ensure board-api drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ board_api_dropin_dir }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0755"
+      tags: [dropin]
+
+    - name: Install devin-cap.conf drop-in
+      ansible.builtin.template:
+        src: templates/board-api-devin-cap.conf.j2
+        dest: "{{ board_api_dropin_dest }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      register: devin_cap_copy
+      tags: [dropin]
+
+    - name: Reload user systemd when the drop-in changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: devin_cap_copy is changed
+      tags: [dropin]
+
+    - name: Report effective devin cap (read-only)
+      ansible.builtin.shell: |
+        systemctl --user show {{ board_api_unit }} -p Environment --value 2>/dev/null \
+          | tr ' ' '\n' | grep '^BOARD_API_DEVIN_CAP=' || echo 'BOARD_API_DEVIN_CAP not set'
+      register: devin_cap_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [report]
+
+    - name: Show effective devin cap
+      ansible.builtin.debug:
+        msg: "{{ devin_cap_state.stdout_lines | default([]) | join('') }}"
+      tags: [report]

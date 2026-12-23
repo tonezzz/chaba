@@ -1,0 +1,366 @@
+id: ops-priority-door-and-dedupe
+title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
+priority: high
+column: done
+updated: 2026-12-22 07:26
+brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
+  — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
+  in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
+tags:
+- ops,kanban,board-api,efficiency
+spec: 'Tony-approved (chat 2026-12-19). Two related board-api efficiency fixes:
+
+
+  FIX 1 — PRIORITY DOOR: implement the existing backlog card board-api-priority-edit-door — admit ''priority'' in
+  do_card_set''s whitelist (scripts/board/board-api.py ~line 4327 set(s) - {...}). priority is currently a create-only
+  field; humans/bots must hand-edit served-checkout YAML to bump (done manually 2026-12-19 for 5 lab cards). Add
+  priority to admitted fields with validation (must match existing priority vocabulary — check card-schema lint),
+  include in ''changed'' comms, add selftest asserts alongside the spec_verified block (~line 10938). Workflow-field
+  ownership rule: priority is a HUMAN workflow field — the door should probably require from=human-ish or at least
+  audit who set it; check how /action handles actor trust before deciding (simplest: admit it, comms records ''by
+  <frm>'').
+
+
+  FIX 2 — COVERAGE-AWARE DEDUPE: auto-filed cards collided with in-flight work — positions 17-19 (event-study-set-contract-win-boi,
+  eia-environmental, stimulus) overlap OPS-2704 lab-corporate-political-events scope; nobody checked docs/ssot/event-taxonomy.yml
+  + coverage matrix before filing. Implement a lightweight check in the /card create path (or a sweep): when a new
+  card''s id/title/spec matches an event class already cataloged/studied/in-flight (match against taxonomy rows
+  + queued/running card titles via the coverage matrix or a simple keyword map), add a comm ''possible duplicate/overlap:
+  <refs>'' — DO NOT block creation (false positives exist); surface, don''t gate. Keep it cheap: load taxonomy+coverage
+  yaml (already generated), substring/token overlap on class names and title keywords. Alternative acceptable scope:
+  a nightly dedupe sweep that comments on likely dupes instead of inline at create — pick whichever fits board-api
+  architecture cleaner, document choice.
+
+
+  Done-when: /card-set accepts priority (validated) with selftest; new cards get overlap comms when matching taxonomy/in-flight
+  classes (selftest with a fake taxonomy row); docs/kb note if contract changes; existing tests still pass.
+
+
+  Constraints: board-api.py — USER IS ACTIVELY EDITING THIS FILE (spec_verified door landed 2026-12-19); pull latest
+  served checkout first, rebase carefully, run the inline selftest block; card writes via board-api; do not hand-edit
+  card YAML.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797727045
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212746-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261219-212746-tony-approved-chat-2026-12-19-.service: Consumed 8min 37.743s CPU time, 697.2M
+    memory peak, 0B memory swap peak.'
+  sweep:
+    conflict_sig: ffdf650a84d5|docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py, scripts/board/board-cli.py
+    stale_running: 2026-12-20 07:50
+    close_held: 2026-12-20 07:53
+  runner: mn01
+  task_id: 20261220-073842-tony-approved-chat-2026-12-19-
+  verified: true
+comms:
+- at: 2026-12-19 18:57
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 18:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.28 > 0.7)'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:14
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:30
+  from: devin
+  text: 'Scope addition while you''re in board-api/CLI surface: board-cli.py has NO ''queue'' verb — every manual
+    dispatch-queue requires ssh idc03 + raw curl POST /action {do:queue} (done 3x on 2026-12-19 for lab-set-52w-high-paper,
+    lab-fx-intervention-gold-politics). Cheap add: expose do=queue (and maybe do=retry) through board-cli action
+    verb or a ''queue'' subcommand so agents don''t need the ssh hop. Also note: /card create now admits spec_verified
+    (user edit) — agents can stamp at creation via --set spec'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 21:27
+  from: con01
+  text: claimed
+- at: 2026-12-19 21:27
+  from: chaba
+  text: started devin-task-20261219-212746-tony-approved-chat-2026-12-19- on con01 (dispatch)
+- at: 2026-12-19 21:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; Dispatch branches go stale fast (kanban-commit every ~15min + board-api churn) —; The 750-line SSOT card-bloat
+    gate blocks merge commits that pull in board-api ca; board-api has NO actor-header mechanism — `from`/claim
+    `host` are self-asserted ; [checkout-divergence-alarm-wiring] primer injected 8 lesson(s): [timer-alert-idc;
+    The chaba merge-gate pytest set (REPO_TESTS) did not include '
+- at: 2026-12-19 21:34
+  from: devin
+  text: 'dispatch started (con01 worktree). Plan: priority joins spec_verified as a card-level /card-set field (any
+    card, audited by <from>:<reason>, validated vs PRIORITIES); dedupe = advisory comms at /card create matching
+    event-taxonomy classes + live-card rare-token overlap (df-weighted, prototyped: catches the OPS-2704 collision
+    shape, ~1.6 advisory hits/card noise). Also picking up the board-cli queue-verb scope-addition.'
+- at: 2026-12-19 21:48
+  from: devin
+  text: 'both fixes landed on dispatch branch (ca0ae412168): /card-set admits priority (validated high|medium|low,
+    case-normalized, "" clears, audited by <from> in comms, works on any card incl. running); /card create appends
+    advisory possible-duplicate/overlap comms from taxonomy classes + rare-token live-card scan (OPS-2704 collision
+    shape reproduces in sanity check). board-cli gained queue/retry verbs + --priority. selftest ok, board pytest
+    subset green, KB + job doc written.'
+- at: 2026-12-19 21:54
+  from: devin
+  text: 'DONE on dispatch branch (commits ca0ae412168 + 42a63f85420, worktree dispatch-wt-20261219-212746). Deliverables:
+    scripts/board/board-api.py (/card-set priority door + /card create dedupe comms), scripts/board/board-cli.py
+    (queue/retry verbs + --priority), docs/kb/board-api-write-door.md, docs/ssot/jobs/board/2026-12-19-priority-door-and-dedupe.yml,
+    dispatch-outcome-20261219-212746-tony-approved-chat-2026-12-19-.md (spec_coverage all done). Verified: --selftest
+    ok, 332 pytest tests green across 2'
+- at: 2026-12-19 22:02
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-212746-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 22:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 22:02
+  from: chaba
+  text: 'session-end checkpoint ffdf650a: 1 leftover file(s) committed'
+- at: 2026-12-19 22:02
+  from: chaba
+  text: pushed dispatch/20261219-212746-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-19 22:02
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 22:02
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 22:05
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-212746-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/kanban/.render-state-board2
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 22:05
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-19 23:06
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-212746-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/kanban/.render-state-board2,
+    scripts/board/board-api.py — merge aborted, card stays for human resolution'
+- at: 2026-12-19 23:06
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-20 00:54
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-212746-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/kanban/.render-state-board2,
+    scripts/board/board-api.py, scripts/board/board-cli.py — merge aborted, card stays for human resolution'
+- at: 2026-12-20 00:54
+  from: chaba
+  text: 'raised request merge-conflict-3: merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-20 07:27
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-20 07:27
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 07:27
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-20 07:27
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 07:27
+  from: tony
+  text: 'answered merge-conflict-3: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-20 07:27
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 07:37
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-20 07:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.08 > 0.7)'
+- at: 2026-12-20 07:38
+  from: mn01
+  text: claimed
+- at: 2026-12-20 07:38
+  from: chaba
+  text: started devin-task-20261220-073842-tony-approved-chat-2026-12-19- on mn01 (dispatch)
+- at: 2026-12-20 07:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [ops-priority-door-and-dedupe] primer injected 8 lesson(s): idc02''s kanban-dispa; "board-api has no generic
+    field door — /card-set is whitelist-only; new card fie; Dispatch branches go stale fast (kanban-commit every
+    ~15min + board-api churn) —; The 750-line SSOT card-bloat gate blocks merge commits that pull in board-api ca;
+    board-api has NO actor-header mechanism — `from`/claim `host`'
+- at: 2026-12-20 07:39
+  from: devin
+  text: 'attempt 2 (mn01): prior run landed the work on dispatch/20261219-212746 (ca0ae412168+42a63f85420) but merge-sweep
+    hit conflicts in board-api.py/board-cli.py/.render-state-board2. Tony answered resolve+land. Merging that branch
+    into fresh master now and resolving.'
+- at: 2026-12-20 07:46
+  from: devin
+  text: 'attempt 2 DONE — conflict resolution, not reimplementation. Merged dispatch/20261219-212746 into fresh
+    master on dispatch/20261220-073842 (merge 837f5c7a25f + outcome dd88b62a8ed, pushed). Resolved: priority joined
+    meta_keys alongside master''s auto_done_when/autonomy/ref (union, both field families work); board-cli kept
+    --ref + gained --priority/queue/retry; .render-state-board2 took master hash; KB doc extended to full field
+    set. Verified: --selftest ok, merge-gate pytest set 287 green (incl. t'
+- at: 2026-12-20 07:50
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-073842-tony-approved-chat-2026-12-19- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 07:50
+  from: chaba
+  text: 'merge-sweep: dispatch/20261220-073842-tony-approved-chat-2026-12-19- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261220-073842-tony-approved-chat-2026-12-19-.md) — held
+    in review (multi-item spec but dispatch-outcome-20261220-073842-tony-approved-chat-2026-12-19-.md has no spec_coverage
+    declaration — coverage unverified: "FIX 1 — PRIORITY DOOR", "FIX 2 — COVERAGE-AWARE DEDUPE", "Done-when", "Constraints")'
+- at: 2026-12-20 07:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 07:50
+  from: chaba
+  text: pushed dispatch/20261220-073842-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-20 07:50
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 07:50
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 07:50
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 07:50
+  from: chaba
+  text: auto-merged ae9088e7 (dispatch/20261220-073842-tony-approved-chat-2026-12-19-) → origin/master
+- at: 2026-12-20 07:50
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-073842-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261220-073842-tony-approved-chat-2026-12-19-'
+- at: 2026-12-20 07:52
+  from: local
+  text: 'pub milestone: card verified: ops-priority-door-and-dedupe on idc03 — dispatch/20261220-073842-tony-approved-chat-2026-12-19-
+    already in origin/master — verified — held in review (multi-item — dispatch/20261220-073842-tony-approved-chat-2026-12-19-
+    already in origin/master — verified — held in review (multi-item spec but dispatch-outcome-20261220-0738 [evt-512c088ed72e40fc]'
+- at: 2026-12-20 07:53
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-20261220-073842-tony-approved-chat-2026-12-19-.md
+    has no spec_coverage declaration — coverage unverified: "FIX 1 — PRIORITY DOOR", "FIX 2 — COVERAGE-AWARE DEDUPE",
+    "Done-when", "Constraints")'
+- at: 2026-12-22 07:26
+  from: devin
+  text: 'verified closeout sweep: merge 837f5c7a25f is an ancestor of origin/master and the implementation is present
+    on master — priority is admitted through board-api /card-set with validation/audit, and coverage-overlap dedupe
+    helpers are active in card creation. The outcome had all substantive items done; only the final landing step
+    was marked partial at dispatch time, and that landing has now happened. Closing.'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261220-073842-tony-approved-chat-2026-12-19- — nothing to
+    verify'
+- at: 2026-12-22 07:26
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 07:26
+  from: chaba
+  text: session mewing-basem… hidden on mn01
+ref: OPS-2730
+claim:
+  since: 2026-12-20 07:38
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/kanban/.render-state-board2. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261219-212746-tony-approved-chat-2026-12-19-
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-19 22:05
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-20 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261219-212746-tony-approved-chat-2026-12-19- by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-12-19 23:06
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-20 queue
+- id: merge-conflict-3
+  ask: 'merge-sweep can''t land dispatch/20261219-212746-tony-approved-chat-2026-12-19-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/kanban/.render-state-board2, scripts/board/board-api.py,
+    scripts/board/board-cli.py. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261219-212746-tony-approved-chat-2026-12-19-
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-20 00:54
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-20 queue

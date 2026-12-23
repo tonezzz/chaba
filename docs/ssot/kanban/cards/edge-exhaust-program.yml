@@ -1,0 +1,169 @@
+id: edge-exhaust-program
+title: Edge-exhaustion program — systematic historical testing of every strategy family
+column: done
+updated: 2026-12-18 15:33
+brief: 'Tony directive 2026-12-15: compute is cheap, history is cheap — test EVERYTHING systematically and incrementally
+  until exhausted. Forward paper books keep accumulating untouched as the confirmation layer; history is the discovery/pruning
+  layer.'
+priority: high
+program: trading-strategy-evaluation
+tags:
+- trading
+- research
+- set
+- gold
+- benchmark
+spec: 'Parent card for the exhaustion backlog. Every candidate edge must pass, in order: (1) PIT-universe rescore
+  (set_constituents_pit.csv membership gating) (2) total-return/corporate-action adjustment (blocked on trading-corporate-action-total-return)
+  (3) realistic cost+liquidity model (0.15% flat is optimistic for the least-liquid names) (4) purged/embargoed
+  walk-forward + deflated-Sharpe multiple-testing check against the full registry trial count (5) only then the
+  existing paper tournament / promotion bars. Known status entering program: MAI dual-mom insample +75.1%/Sharpe
+  0.63/54 trades vs MAI buyhold -67.9% (2015-06->2026-12) — strongest surviving candidate, needs faithful-param
+  + regime verification; sector-mom12 insample +358%/0.55 but universe = all-ever-index-members (residual lookahead);
+  mom6 SET50-PIT +29.7%/0.22 marginal; all stock-level factors dead on PIT; gold OOS 42d baseline -8.8% vs buyhold
+  -6.3% (vol-filter variant +5.2pp the only ahead).'
+ref: BEN-2535
+comms:
+- at: 2026-12-15 14:09
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:10
+  from: devin
+  text: 'Program armed 2026-12-15. Child cards queued for dispatch (in sync, parallel where hosts allow): OPS-2536
+    MAI dual-mom deep eval [tony-dell], OPS-2537 sector-mom12 PIT-universe audit [tony-dell], OPS-2538 mom6-PIT
+    stress [tony-dell], AUD-2539 VI/US score lookahead audit [any], BEN-2540 multiple-testing/deflated-Sharpe [any],
+    OPS-2541 gold regime map [tony-dell]. Already-done inputs: gold MTF regime first-pass (edge concentrates at
+    lagged mtf_score<=-2, negative when >2 - counter-trend not trend)'
+- at: 2026-12-15 14:19
+  from: devin
+  text: 'VI expansion armed 2026-12-15 (Tony directive). Three layers: A) score->return IC = vi-backtest.py already
+    PIT-clean on fundamentals, needs PIT universe + trials accounting; B) book-level sim = the actual vi-paper.py
+    selector (score>=60 & px<=0.77IV, top-quintile fallback, EW, quarterly, COST_RT=0.004) never backtested as a
+    portfolio - this is where turnover/gate/banding effects live; C) universe realism tiered: TH cheap via set_pit_stocks+members_on,
+    US bounded via wider-universe rescoring (tru'
+- at: 2026-12-15 16:43
+  from: tony
+  text: 'Tony directive 2026-12-15: "we cannot predict the future, history won''t guarantee future results — so
+    maximize the use of all history data with backtesting. Compute is cheap, time is expensive. Sharpen every tool/edge
+    we have for the future." Program-level steer: every tool in the VI/quant stack should be validated against the
+    deepest honest history available before its signal is trusted forward. Implications: (1) close the survivorship
+    gap — PIT pool currently excludes delisted/MAI names, so me'
+- at: 2026-12-16 16:48
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-16 16:50
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: classified as devin (fallback conf 0.37)
+- at: 2026-12-18 14:26
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.62 > 0.7)'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.21 > 0.75)'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 14:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-18 15:19
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 15:20
+  from: chaba
+  text: started devin-task-25691218-152036-parent-card-for-the-exhaustion on tony-dell (dispatch)
+- at: 2026-12-18 15:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-program] VI expansion armed 2026-12-15 (Tony directive). Three
+    lay; vi-scoreboard.py degrades honestly on hosts missing ~/set-eval|gold-eval/paper (; [edge-exhaust-mom6-pit-verify]
+    primer injected 8 lesson(s): Dispatch worktrees o; Worktree has no ~/bank-harvest/pdf-index.db — era B of kasset-recon
+    can only be ; [edge-exhaust-vi-th-pit-book] primer injected 8 lesson(s): [edge-exhaust-program; [god-pit-native-liquidity-premium]
+    primer injected 8 lesson(s'
+- at: 2026-12-18 15:23
+  from: devin
+  text: 'dispatch 25691218-152036: recon done — all 5 gates mapped against registry (updated 2026-12-18, trials=1119).
+    Writing consolidated program ledger to docs/reports/edge-exhaust/program-ledger-2026-12-18.md; will file one
+    tooling-gap card (shared purged/embargoed WF harness) and flag OPS-2618 as likely-verifiable-close.'
+- at: 2026-12-18 15:24
+  from: devin
+  text: 'ledger pass complete. Deliverable: docs/reports/edge-exhaust/program-ledger-2026-12-18.md (commit 0f06db5907d
+    on dispatch branch) — five-gate tooling status, full registry candidate scoreboard, open-backlog map, 4 gaps.
+    Headline: gates 1-3 tooling DONE and applied; gate 4 DSR done+encoded (N=1119, nothing clears ~1.47 Sharpe bar
+    — promotion is now forward-OOS-only); gate 5 forward books running. Alive set: mai-dual-momentum + sector-mom12
+    + vi-quality-value incubate-paper; sector-mom12-ls most-d'
+- at: 2026-12-18 15:29
+  from: tony-dell
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/25691218-152036-parent-card-for-the-exhaustion/transcript.json
+    | devin-task-2569121'
+- at: 2026-12-18 15:29
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 15:29
+  from: chaba
+  text: pushed dispatch/25691218-152036-parent-card-for-the-exhaustion to origin
+- at: 2026-12-18 15:29
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 15:29
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 15:29
+  from: chaba
+  text: auto-merged a5e13ce7 (dispatch/25691218-152036-parent-card-for-the-exhaustion) → origin/master
+- at: 2026-12-18 15:29
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-152036-parent-card-for-the-exhaustion,
+    branch dispatch/25691218-152036-parent-card-for-the-exhaustion'
+- at: 2026-12-18 15:33
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  sweep:
+    stalled_claim: 2026-12-16 16:48
+  type: dispatch
+  status: done
+  queued_at: 1797578754
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-152036-parent-card-for-the-exhaustion
+  result: 'exit=0 al/share/devin-dispatch/tasks/25691218-152036-parent-card-for-the-exhaustion/transcript.json |
+    devin-task-25691218-152036-parent-card-for-the-exhaustion.service: Consumed 37.521s CPU time over 3min 56.507s
+    wall clock time, 1.1G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 15:19
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 15:33
+  note: verified — evidence checks green, closing itself

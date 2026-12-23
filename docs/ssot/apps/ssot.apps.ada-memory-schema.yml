@@ -86,7 +86,7 @@ meta_schema:
   fields:
     bank: {role: system, required: true}
     scope: {role: system, required: true, enum: [shared, tony, michael]}
-    kind: {required: true, default: note, enum: [fact, preference, person, procedure, note, check]}
+    kind: {required: true, default: note, enum: [fact, preference, person, procedure, note, check, digest]}
     status: {required: true, default: active, enum: [active, draft, superseded, retracted, expired]}
     source: {role: provenance, required: true, enum: [voice, manual, import, extract, api]}
     written_by: {role: provenance, required: true}
@@ -131,6 +131,20 @@ meta_schema:
     # filter env:staging docs out of prod digests. Absent = prod.
     # (card memory-lane-policy, 2026-10-10)
     env: {role: provenance, required: false, enum: [prod, staging]}
+    # per-doc gist (~200 chars) stamped at index time by memory_meta()
+    # (card ada-memory-read-path-payload-budget-dist, MEM-3002) — hits
+    # carry abstract+key+score so the aggregate result budget can shrink
+    # content without losing the summary. Backfilled for older docs by
+    # scripts/ada/bank-digest.py.
+    abstract: {required: false}
+    # digest-tier docs (kind: digest, key digest-<target>-<ISOweek>) —
+    # compiled rolling indexes written nightly by
+    # scripts/ada/bank-digest.py; digest_of names the bank/scope the
+    # digest covers, period the ISO week, source_keys the member docs.
+    digest_of: {required: false, type: key}
+    period: {required: false}
+    source_keys: {required: false, type: list}
+    generated_at: {role: provenance, required: false}
   # Frontmatter-only field (pins the MDDB key on the vault side; stored as
   # the MDDB doc key, not as meta).
   vault_only_fields: [key]

@@ -1,0 +1,130 @@
+id: wiki-kb-namespace-registration
+title: 'Register KB: namespace on wiki.h3 + open /wiki/page door (unblocks CMS→wiki batch 2)'
+column: done
+updated: 2026-12-19 10:14
+brief: 'Batch-2 CMS→wiki migration (MEM-1732) is blocked on a namespace for KB content. Decision recorded: single
+  KB: namespace (id 3008/3009) with subpage hierarchy (KB:Operations/*, KB:Features/*, KB:System/*, KB:Development/*).
+  Fully agent-automatable via the governed wiki-webroot converge path — precedent: Education/Reports namespaces
+  added 2026-11-06 the same way.'
+priority: high
+tags:
+- wiki
+- mediawiki
+- namespace
+- migration
+spec: 'Three parts. (1) ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2: add NS_KB=3008 + NS_KB_TALK=3009
+  — define(), $wgExtraNamespaces, $wgNamespacesWithSubpages[NS_KB]=true, $wgNonincludableNamespaces, and $wgNamespacePermissionLockdown
+  read+edit blocks mirroring the NS_INFRASTRUCTURE pattern (inhouse read, sysop/interface edit — copy the exact
+  group arrays). (2) Apply via governed path on a controller (tony-dell or idc02): scripts/ansible-run.sh playbooks/wiki-webroot.yml
+  --check --diff -e wiki_action=converge FIRST (read-only drift check), then -e wiki_action=converge -e wiki_apply=true
+  -e card_id=wiki-kb-namespace-registration. Post-push byte-verify is built in. Then verify live: api.php?action=query&meta=siteinfo&siprop=namespaces
+  must list KB=3008. (3) Repo updates in same PR: scripts/board/board-api.py WIKI_PAGE_PREFIXES add "KB:"; docs/ssot/infrastructure/ssot.docs-map.yml
+  wiki namespaces block add KB: entry; update the stale note claiming namespace changes are not agent-automatable.
+  Rollback: previous LocalSettings.php backup auto-fetched by wiki-ftp push; reverting = push backup + remove prefix.
+  DONE WHEN: siteinfo shows KB namespace, /wiki/page accepts a KB: test page (write+readback, then delete or keep
+  as KB:Index stub), docs-map updated, PR merged.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797648921
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-100320-three-parts-1-ansible-playbook
+  sweep:
+    stale_running: 2026-12-19 10:09
+  verified: true
+ref: MEM-1732
+comms:
+- at: 2026-12-19 09:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:55
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 09:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:56
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:56
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.68 > 0.7)'
+- at: 2026-12-19 09:56
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:56
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:02
+  from: mn01
+  text: claimed
+- at: 2026-12-19 10:03
+  from: chaba
+  text: started devin-task-20261219-100320-three-parts-1-ansible-playbook on mn01 (dispatch executor=devin)
+- at: 2026-12-19 10:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): The siteinfo gate means a newly-allowlisted prefix is live-verified at write
+    tim; `secrets-converge --check -e secrets_apply=true --diff` is the zero-write way to; Drift flags flap transiently:
+    chaba-repo-sync updates the checkout copy, and unt; MediaWiki wikitext needs `[[Title|text]]` links — markdown
+    `[t](url)` does not r; The wiki bot account can WRITE Reports:/Education: via board-api /wiki/page but ; `/wiki/page`
+    writes need `from` but not login creds locally —'
+- at: 2026-12-19 10:04
+  from: devin
+  text: 'progress: template+board-api+docs-map committed on dispatch branch. DEVIATION: spec said NS_KB=3008/3009
+    but those ids are already Home/Home_talk (SEC-1035, live since 2026-12-05) — using first free pair 3014/3015
+    instead. Applying via wiki-webroot converge on tony-dell next.'
+- at: 2026-12-19 10:05
+  from: chaba
+  text: ansible-run playbook playbooks/wiki-webroot.yml limit=— apply=True check=False rc=0 dur=11s git=? host=tony-dell
+    user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-19 10:06
+  from: devin
+  text: 'DONE (pending merge): KB:=3014/3015 registered live on wiki.h3 — siteinfo lists KB + KB talk; converge
+    pushed via wiki-webroot on tony-dell with byte-verify + api 200. /wiki/page door verified end-to-end via do_wiki_page
+    on the merged code: KB:Index written revid 2174, readback ok (kept as stub). Live board-api picks up the KB:
+    prefix automatically post-merge (kanban-commit restarts the unit on board-api.py change). Repo: template + WIKI_PAGE_PREFIXES
+    + docs-map + job trail docs/ssot/jobs/infras'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-100320-three-parts-1-ansible-playbook no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 10:10
+  from: chaba
+  text: 'merge-sweep: merged 80186d40 (dispatch/20261219-100320-three-parts-1-ansible-playbook from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-100320-three-parts-1-ansible-playbook.md)
+    — auto-closed'
+- at: 2026-12-19 10:10
+  from: local
+  text: 'pub milestone: card verified: wiki-kb-namespace-registration on idc03 — merged 80186d40 (dispatch/20261219-100320-three-parts-1-ansible-playbook
+    from mn01) -> origin/master — verified — auto-c — merged 80186d40 (dispatch/20261219-100320-three-parts-1-ansible-playbook
+    from mn01) -> origin/master — verified — auto-closed [evt-bc9e946bd5cae186]'
+- at: 2026-12-19 10:10
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-100320-three-parts-1-ansible-playbook,
+    branch dispatch/20261219-100320-three-parts-1-ansible-playbook on mn01'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'session-end checkpoint b57b5d2f: 1 leftover file(s) committed'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: pushed dispatch/20261219-100320-three-parts-1-ansible-playbook to origin
+- at: 2026-12-19 10:14
+  from: chaba
+  text: dispatch/20261219-100320-three-parts-1-ansible-playbook already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 10:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:10
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-100320-three-parts-1-ansible-playbook.md

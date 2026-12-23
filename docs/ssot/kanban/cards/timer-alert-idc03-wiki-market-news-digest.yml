@@ -1,0 +1,36 @@
+id: timer-alert-idc03-wiki-market-news-digest
+title: Timer wiki-market-news-digest on idc03 failing
+column: done
+updated: 2026-12-19 07:51
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-18 07:34) of `wiki-market-news-digest.service` on `idc03` result=exit-code — investigate journal:
+  `journalctl --user -u wiki-market-news-digest.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: OPS-0052
+comms:
+- at: 2026-12-18 08:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 08:50
+  from: devin
+  text: '[still suspicious] Last run (12-18 07:34) of `wiki-market-news-digest.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u wiki-market-news-digest.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-19 07:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 07:51
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-19 07:33 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 07:51
+  from: tony
+  text: closed by tony
+spec: 'Goal: Investigate the failure of `wiki-market-news-digest.service` on host `idc03` by checking its systemd
+  user journal and CMS timeline. Host: idc03. Repo: chaba. Constraints: Rely only on host logs and CMS `timer-timeline-idc03`
+  as referenced in the card notes. Done-condition: The runner successfully inspects the journal via `journalctl
+  --user -u wiki-market-news-digest.service` on `idc03`, identifies the cause of the exit-code failure, and leaves
+  a clear investigative summary in the card comms.'
+action:
+  status: done

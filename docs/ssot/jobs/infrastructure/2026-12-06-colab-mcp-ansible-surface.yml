@@ -1,0 +1,79 @@
+title: Colab MCP surface brought under ansible-assisted convergence
+subtitle: run-colab-mcp.sh wrapper deployed via deploy-mcp-scripts.yml; ssot.mcp.yml colab declarations corrected to verified live state (nesttools-ansible-converge)
+icon: plug
+version: 1
+date: 2026-12-06
+card: nesttools-ansible-converge
+host: tony-omen
+playbook: ansible/playbooks/deploy-mcp-scripts.yml
+
+summary: |
+  Tony asked to add colab to the ansible-assisted tool-surface program
+  (card nesttools-ansible-converge, created 2026-12-06). Audit of the two
+  colab MCP declarations in ssot.mcp.yml against live mcp_config.json on
+  both agent-lane hosts found three drifts:
+
+  1. mcp-colab was declared wrapper:none/single_instance:false, but live
+     on BOTH tony-omen and tony-dell runs mcp-single-instance.sh with
+     pattern mcp-colab/server.py — a regenerate would have silently
+     dropped single-instance protection.
+  2. Live tony-dell mcp-colab points at the chaba-tony-dell mirror path,
+     not the exec checkout the notes describe — now codified as a
+     per_host override instead of implicit drift.
+  3. colab-mcp (official googlecolab/colab-mcp, scope tony_omen) was a
+     bare uvx invocation with no ansible-managed artifact — added
+     run-colab-mcp.sh to the mcp-scripts pool so its delivery rides the
+     existing deploy-mcp-scripts.yml converge + converge-check audit.
+
+changes:
+  - file: ansible/files/mcp-scripts/run-colab-mcp.sh
+    what: >
+      New wrapper (mode 100755): resolves uvx from
+      ~/.local/venvs/colab-test/bin/uvx (COLAB_MCP_UVX override, PATH
+      fallback) and execs `uvx git+https://github.com/googlecolab/colab-mcp`
+      — identical args to the verified live omen invocation.
+  - file: ansible/playbooks/deploy-mcp-scripts.yml
+    what: >
+      Added run-colab-mcp.sh to the tony-omen deploy matrix (shared pool
+      source; only omen carries it — colab-mcp scope is [tony_omen]).
+  - file: docs/ssot/infrastructure/ssot.mcp.yml
+    what: >
+      mcp-colab: wrapper none->mcp-single-instance.sh, single_instance
+      false->true (matches live both hosts), added per_host.tony_dell
+      implementation override for the chaba-tony-dell mirror path.
+      colab-mcp: wrapper none->run-colab-mcp.sh, single_instance true,
+      args folded into implementation string; notes record the pending
+      live-config convergence on next generate-mcp-config.py run.
+
+apply:
+  preflight: >
+    scripts/ansible-run.sh playbooks/deploy-mcp-scripts.yml --limit
+    tony-omen --check --diff — DRIFT-AUDIT showed exactly one pending
+    file (run-colab-mcp.sh:missing), all other matrix entries in sync.
+  run: >
+    scripts/ansible-run.sh playbooks/deploy-mcp-scripts.yml --limit
+    tony-omen -> ok=18 changed=1 failed=0; only run-colab-mcp.sh landed.
+  idempotency: >
+    Re-ran --check --diff after apply: changed=0, DRIFT-AUDIT
+    drift=no detail=in sync.
+
+verify:
+  - "ssh tony-omen ls -l ~/.config/devin/mcp-scripts/run-colab-mcp.sh -> -rwxr-xr-x tony tony (deployed, executable)"
+  - "ssh tony-omen ls -l ~/.local/venvs/colab-test/bin/uvx -> present (wrapper target exists)"
+  - "generate-mcp-config.py --host tony_omen/tony_dell -> mcp-colab args now byte-identical to live on both hosts; colab-mcp emits single-instance+wrapper form (converges on next config regen)"
+  - "ansible-run.sh ledger recorded the run (mutating ansible runs go through the wrapper)"
+
+notes: |
+  Live omen mcp_config.json still invokes uvx directly for colab-mcp —
+  intentional: mcp_config.json convergence is card item 1 of
+  nesttools-ansible-converge (no playbook generates it yet). The wrapper
+  file is now ansible-owned; the config entry flips to the wrapper form
+  on the next generate-mcp-config.py run, which is safe because the
+  wrapper is already deployed.
+  Colab runtime itself remains DOWN (all managed sessions ~39d stale,
+  tunnel dead) — unrelated to this change; revive is UI-only per
+  docs/kb/colab-mcp-jobs.md.
+rollback: >
+  ssh tony-omen rm ~/.config/devin/mcp-scripts/run-colab-mcp.sh (live
+  config never referenced it); git revert this commit for the SSOT +
+  matrix changes.

@@ -1,0 +1,122 @@
+id: lesson-thai-section-dedup
+title: 'lesson corpus: 6 lessons carry duplicated === ไทย === sections (re-file compounding)'
+column: done
+updated: 2026-12-20 08:20
+brief: 'Found during lesson-polish-run 2026-12-20: corpus scan via op:list content=1 shows 6 lessons with >1 ===
+  ไทย === section — compounded appends from re-files that omitted no_th on Thai-bearing bodies.'
+priority: low
+program: chaba-ci
+tags:
+- lesson
+- education
+- data-quality
+spec: '6 lessons carry duplicated === ไทย === sections (verified via POST /lesson {op:list,content:1} on 2026-12-20):
+  lesson-1e0a833ba9a6 colab-gpu-worker (x2), lesson-549066365c71 Telegram and LINE messenger control planes (x3),
+  lesson-b51c6748dce5 trail-stop-entry-quality-filters (x2), lesson-cec1225f6869 DevNest voice readiness and Telegram
+  group policy (x2), lesson-e8406617e9e8 market-calendar-regime-signal-map (x3), lesson-f0907411b25a Fleet-Timer-Quadlet-Cataloging-2026-12-06
+  (x2).
+
+
+  Each needs a human/agent-reviewed dedup: keep EN body + the best single Thai translation, drop the appended duplicate
+  blobs. Dropping content is human-gated per lesson-polish rules — this card exists to get the decision + execution.
+  Suggested approach per lesson: diff the Thai sections, keep the one matching the current EN body (usually the
+  FIRST === ไทย === after the EN part), re-file via POST /lesson with format=wikitext + no_th=true. Verify no pointer/meta
+  loss (learned_at/next_review/status preserved by the door).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797728576
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691220-080357-6-lessons-carry-duplicated-sec
+  sweep:
+    stale_running: 2026-12-20 08:20
+  result: 'exit=0 b/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691220-080357-6-lessons-carry-duplicated-sec.service:
+    Consumed 1min 58.696s CPU time over 10min 56.223s wall clock time, 1.5G memory peak, 693.2M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-20 08:03
+  from: chaba
+  text: classified as devin (fallback conf 0.46)
+- at: 2026-12-20 08:03
+  from: devin
+  text: filed by lesson-polish-run dispatch 20261220-074310
+- at: 2026-12-20 08:03
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 08:03
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 08:04
+  from: chaba
+  text: started devin-task-25691220-080357-6-lessons-carry-duplicated-sec on tony-dell (dispatch)
+- at: 2026-12-20 08:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): Thai-bearing lessons MUST be re-filed with no_th=True or the door re-translates
+    ; Passing no_th:true on Thai-bearing lesson content skips re-translation WITHOUT s; `no_th:true` on a Thai-bearing
+    re-file does NOT mint `meta.no_th` (only set when; [lesson-polish-run] polish pass started (dispatch 20261212-074404):
+    fresh op:lis; [lesson-polish-run] polish pass started: fresh op:list content=1 -> 287 lessons,; Passing no_th:true
+    to /lesson on a Thai-free non-exempt lesso'
+- at: 2026-12-20 08:04
+  from: devin
+  text: 'dispatch started: fetching the 6 flagged lessons via op:list content=1, will diff Thai sections per lesson
+    then re-file deduped bodies via /lesson wikitext+no_th'
+- at: 2026-12-20 08:14
+  from: devin
+  text: 'DONE — all 6 lessons deduped + verified live. Each re-filed via /lesson {format:wikitext,no_th:true}: exactly
+    1 === ไทย === marker now, EN body + merged/best Thai section, learned_at/next_review/status/level preserved
+    (op:list readback byte-identical to filed bodies). Per-lesson: 1e0a833ba9a6 dropped stray-marker EN-D dup +
+    folded 2 inline Thai summaries; 549066365c71 + cec1225f6869 had NO true dup Thai (interleaved EN→Thai pairs)
+    — merged under one marker, zero drops; b51c6748dce5 kept fuller T'
+- at: 2026-12-20 08:20
+  from: chaba
+  text: 'merge-sweep: devin-task-25691220-080357-6-lessons-carry-duplicated-sec no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 08:20
+  from: tony-dell
+  text: 'finished (ok): exit=0 b/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691220-080357-6-lessons-carry-duplic'
+- at: 2026-12-20 08:20
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 08:20
+  from: chaba
+  text: pushed dispatch/25691220-080357-6-lessons-carry-duplicated-sec to origin
+- at: 2026-12-20 08:20
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 08:20
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 08:20
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 08:20
+  from: chaba
+  text: auto-merged 5d421170 (dispatch/25691220-080357-6-lessons-carry-duplicated-sec) → origin/master
+- at: 2026-12-20 08:20
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-080357-6-lessons-carry-duplicated-sec,
+    branch dispatch/25691220-080357-6-lessons-carry-duplicated-sec'
+- at: 2026-12-20 08:20
+  from: chaba
+  text: 'merge-sweep: dispatch/25691220-080357-6-lessons-carry-duplicated-sec already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-25691220-080357-6-lessons-carry-duplicated-sec.md)
+    — auto-closed'
+- at: 2026-12-20 08:20
+  from: local
+  text: 'pub milestone: card verified: lesson-thai-section-dedup on idc03 — dispatch/25691220-080357-6-lessons-carry-duplicated-sec
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/25691220-080357-6-lessons-carry-duplicated-sec
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-88f8dce4e2af258e]'
+ref: OPS-2822
+claim:
+  since: 2026-12-20 08:03
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 08:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691220-080357-6-lessons-carry-duplicated-sec.md

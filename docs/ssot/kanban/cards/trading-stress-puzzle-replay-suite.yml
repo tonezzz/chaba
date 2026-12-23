@@ -1,0 +1,24 @@
+id: trading-stress-puzzle-replay-suite
+title: Stress-puzzle replay suite — fixed crisis episodes as regression tests
+column: backlog
+updated: 2026-12-19 18:09
+brief: 'god-survivor-stress-2026-12-18 was a one-off batch. Promote it to a reusable suite: fixed historical episodes
+  every candidate and every meta-policy (OPS-2712) must replay. Pairs/correlation strategies specifically fail when
+  correlations -> 1 in crashes; regime classifiers must not whipsaw. Cheap to build, high reuse.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- stress
+- regression
+spec: 'Define a frozen episode catalog (JSON): 2020-02/03 COVID crash, 2022 bear leg, 2015 China deval, SET-specific
+  stress windows (extract from set_pit_stocks panel — e.g. 2014 coup, 2020 crash, 2024-25 political volatility).
+  For each episode: window bounds, expected regime labels, benchmark stats. Harness replays any candidate''s position
+  tape through each episode and reports: net return, maxDD, turnover, regime-label flips (whipsaw count), correlation-to-benchmark
+  inside episode. Wire as a required section in the scorecard schema for new variants; meta-policy oracle bound
+  (OPS-2712 phase 3) must include per-episode breakdown.'
+ref: OPS-2715
+comms:
+- at: 2026-12-19 18:09
+  from: tony
+  text: card captured via board-api

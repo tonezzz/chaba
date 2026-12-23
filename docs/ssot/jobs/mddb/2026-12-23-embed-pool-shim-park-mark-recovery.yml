@@ -1,0 +1,66 @@
+---
+title: "embed-pool-shim dead/slow park marks never recover — half-open prober + saturated-primary yield"
+subtitle: >-
+  2026-12-23 ~06:00-06:15 pool wedged ~10h: sole primary tony-omen
+  saturated, every /api/embed raced to the 16s timeout (504 x478/3h in
+  mddb journal) while idc02 answered direct embeds in <1s. A restart
+  cleared it (idc02 won in 5.1s). Root cause + fix in the shim.
+icon: gauge
+date: 2026-12-23
+card: embed-pool-shim-dead-upstream-marks-neve-ba5d78
+status: done
+owner: devin
+
+summary: |
+  Park marks (dead_until / slow_until) could only clear by WINNING an
+  /api/embed race. A healthy upstream that is slower than the current
+  winner gets aborted by _abort_inflight before it can record a win, so
+  consec >= DEAD_AFTER persisted indefinitely — one unlucky timeout
+  re-parked it for another cooldown. Combined with a saturated sole
+  primary and a deferred tier whose members were parked or timing out,
+  the pool 504'd until restart.
+
+root_cause:
+  mark_recovery_gap: >-
+    _record(u, ok=True) is the only path that zeroes dead_until/consec/
+    slow_until, and it runs only for the race winner. Race losers are
+    cancelled (stop.set + socket shutdown) and deliberately not recorded
+    — correct for failures, but it also means a parked upstream that
+    loses every race to a faster sibling NEVER accumulates a success.
+    Its half-open retry (post-cooldown eligibility) is indistinguishable
+    from a normal race entry, so recovery depended on it happening to be
+    fastest that request.
+  saturated_primary_yield_gap: >-
+    Phase-2 capacity tiering delays saturated primaries to +CAP_DEFER_S
+    and deferred upstreams to +DEFER_AFTER_S — but when EVERY alive
+    primary is penalized, _split_by_capacity collapses to "race all" and
+    deferred legs still waited the full 2.5s behind doomed primaries.
+
+fix:
+  - "scripts/nest/embed-pool-shim.py: _probe_loop/_probe_pass — one tiny
+    /api/embed ({model: EMBED_POOL_PROBE_MODEL=bge-m3:latest, input:ok})
+    per EMBED_POOL_PROBE_INTERVAL_S (30s) against the next parked
+    upstream round-robin; 2xx clears dead_until+slow_until+consec+slow,
+    failure re-parks via _record. _call gained a timeout= param
+    (EMBED_POOL_PROBE_TIMEOUT_S=12). /health exposes probe_* fields."
+  - "scripts/nest/embed-pool-shim.py _race: when capacity marks every
+    alive primary penalized, deferred upstreams spawn at t=0 instead of
+    after DEFER_AFTER_S — saturated primary yields to the healthy
+    overflow tier. No-op when CAP_URL unset or any primary is preferred."
+  - "tests/embed/test_pool_shim_defer.py: SaturatedPrimaryYield (2) +
+    ProbeRecovery (3) regression tests; 31/31 embed+capacity tests pass."
+  - "docs/ssot/infrastructure/ssot.embed-pool.yml: documented probe envs
+    (script defaults; renderer emits no probe env yet) + yield behavior."
+
+deploy_note: >-
+  embed-pool-shim.service on idc03 runs
+  ~/CascadeProjects/chaba/scripts/nest/embed-pool-shim.py via chaba-repo-sync
+  (15-min cadence on idc03). The running process keeps old code until
+  `systemctl --user restart embed-pool-shim` — restart after merge+sync
+  to activate. Probe defaults need no unit/env change.
+
+verify: >-
+  python3 -m unittest tests.embed.test_pool_shim_defer
+  tests.ops.test_embed_pool_capacity — 31 tests OK. Live check post-
+  restart: GET :11436/health shows probe_interval_s/probe_timeout_s and
+  stats.dead clearing without a service restart next wedge.

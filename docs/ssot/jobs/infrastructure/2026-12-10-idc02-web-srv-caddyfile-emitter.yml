@@ -1,0 +1,116 @@
+title: idc02 web-srv Caddyfile wired to ssot.routes.yml emitter (second surface)
+subtitle: render-routes.py --caddy now emits ansible/files/idc02/web-srv/Caddyfile — the GENERATED banner is finally true
+icon: server
+date: 2026-12-10
+status: repo-merged-pending-deploy
+card: conformance-idc02-web-srv-caddyfile-wear-5997c2
+ref: OPS-2144
+
+context:
+  symptom: "Conformance verdict debt
+    (docs/reports/conformance/verdicts/ansible-files-idc02-web-srv-caddyfile.json):
+    ansible/files/idc02/web-srv/Caddyfile wore a 'GENERATED FILE — do not
+    edit by hand' banner but no script emitted it — render-routes.py only
+    wrote stacks/web/Caddyfile.generated + routes.json, so ssot.routes.yml
+    edits never reached the idc02 web origin and the file was effectively
+    hand-maintained."
+  stakes: "Not a cosmetic lie — this file is the PRIMARY /apps origin
+    since OPS-0731 (2026-10-20): idc02 caddy-edge :8088 catch-all ->
+    web.service 127.0.0.1:8099 -> this Caddyfile's :80 site. Drift here
+    is user-facing route drift."
+
+changes:
+  - "scripts/render-routes.py: CADDY_SURFACES registry — emit targets
+    keyed by ssot.routes.yml edge names. 'tony-dell-web' keeps writing
+    stacks/web/Caddyfile.generated (gitignored scratch; committed copy
+    is stacks/web/Caddyfile). NEW 'idc02-web-srv' surface writes
+    ansible/files/idc02/web-srv/Caddyfile directly — the emit target IS
+    the ansible payload deployed by caddy-converge.yml
+    caddy_extra_targets. Route inclusion: a route lands on a surface
+    when it has no `edges:` or lists the surface."
+  - "scripts/render-routes.py: CADDY_IDC02_PREAMBLE derived from
+    CADDY_PREAMBLE via targeted replace — only the :8080 site head
+    differs (`http://127.0.0.1:8080` + `bind 127.0.0.1`, matching the
+    web quadlet's 127.0.0.1:8099:80 publish). :80 global/bind, pwa,
+    sw.js, :8081 dev block stay shared."
+  - "scripts/render-routes.py: `--caddy` now emits ALL surfaces;
+    `--caddy=<surface>` emits one; unknown surface -> exit 2."
+  - "scripts/render-routes.py: HLS_BLOCK re-indented to match sibling
+    directives (was emitted one tab shallow — cosmetic only, Caddy
+    ignores it)."
+  - "docs/ssot/infrastructure/ssot.routes.yml: new edge
+    `idc02-web-srv` (kind caddy-container, serves tailnet+public);
+    consumers.caddy_surfaces documents emit->deploy path per surface."
+  - "ssot.routes.yml routes: authelia-pilot gained edges:[tony-dell-web]
+    — its CUSTOM_BLOCK forward_auths to 127.0.0.1:9091 which is
+    dell-local and dead on idc02 (stays off that surface, as live)."
+  - "ssot.routes.yml routes: board + board2 gained
+    headers:{Cache-Control: no-store} — the hand-added PWA-cache fix
+    (a3790c494a1, 45GB on tony-dell) is now registry-declared and reaches
+    BOTH surfaces; idc02 previously lacked it."
+  - "ssot.routes.yml routes: registered embed-nest (proxy,
+    strip /apps/embed-nest, auth tailnet-identity-write, upstream
+    idc03:11440) — was hand-added to stacks/web/Caddyfile 2026-11-24
+    but absent from the registry; now emitted on both web surfaces, so
+    idc02 gains the nest-worker bridge it was missing."
+  - "scripts/render-routes.py: CADDY_YOLO_TOMBSTONE + per-surface
+    `extra` blocks — the /apps/yolo 410 tombstone (hand-maintained in
+    BOTH live Caddyfiles, absent from registry) is emitted as edge
+    policy, NOT a routes[] entry: a kind:static registration would make
+    check-routes.py fs-probe stacks/web/public/apps/yolo every 5min and
+    report a permanent false 'missing'. Without it, regeneration would
+    have downgraded /apps/yolo* from 410 to 404."
+  - "ansible/playbooks/caddy-converge.yml: extra-target comment updated
+    — the file is now genuinely generated, not 'hand-synced'."
+
+regeneration_deltas_on_idc02_file:
+  added: "/health respond ok (canonical parity), /apps/embed-nest* proxy,
+    Cache-Control no-store on /apps/board* + /apps/board2*"
+  widened: "/apps/camwall/data* -> /apps/camwall* full proxy per registry
+    (was a narrower hand variant; same upstreams + strip semantics)"
+  moved: "yt-cache/yt-corpus handles :80 -> :8080 block (cosmetic —
+    :80 proxies everything non-root to :8080 anyway)"
+  unchanged: "authelia-pilot + usage-feed correctly absent; all other
+    routes byte-equivalent modulo comments/blank lines"
+
+verification:
+  validate: "podman run caddy:latest `caddy validate` on BOTH emitted
+    files -> 'Valid configuration' (only pre-existing fmt warning)"
+  diff_audit: "python path-set comparison old-vs-new ansible file: only
+    removals are /apps/camwall/data{,/*} (superseded by wider registry
+    route); only additions are /apps/embed-nest*, /health; braces
+    balanced"
+  registry: "render-routes.py --check -> 55 routes, same 17 pre-existing
+    shadow warnings, zero new"
+  routes_json: "stacks/web/public/apps/routes.json regenerated — picks
+    up embed-nest + the previously-uncommitted :8443 serve mount;
+    yolo tombstone deliberately absent (not a route)"
+  not_done: "no live deploy — converge is a separate governed run
+    (caddy-converge.yml --limit idc02); the emitted file is repo-canonical
+    until then"
+
+notes:
+  - "Emitted != deployed: render-routes.py has no scheduler. Same
+    manual-regen-then-commit flow as stacks/web/Caddyfile today; the
+    banner is now TRUE (file is reproducible) even though nothing runs
+    it automatically. Wiring a regen job is follow-up scope."
+  - "stacks/web/Caddyfile (committed) remains hand-maintained ahead of
+    the generator — it still carries embed-nest/no-store/yolo by hand.
+    After this change the generated output matches it on those points;
+    remaining known gap: or-panel routes exist in registry+generated
+    but NOT in the committed file (separate drift, tony-omen surface)."
+  - "idc02 camwall widening is deliberate convergence to the registry
+    declaration, flagged here so a reviewer can veto before converge."
+
+lessons:
+  - "Caddyfile site-opener patterns must anchor on newline — ':8080 {'
+    also matches 'reverse_proxy 127.0.0.1:8080 {' mid-line."
+  - "podman run --rm -v file:ro caddy:latest caddy validate --adapter
+    caddyfile works locally for Caddyfile syntax checks — no host
+    install needed."
+  - "When making a file honestly generated, diff old-vs-new by PATH SET
+    (handle/handle_path args) not text — reordering and comment loss
+    are expected, dropped routes are not."
+  - "A registry route that check-routes.py fs-probes (kind:static)
+    must have a real dir under stacks/web/public — tombstones/policy
+    blocks belong in renderer surface extras, not routes[]."

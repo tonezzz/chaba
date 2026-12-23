@@ -1,0 +1,150 @@
+title: sector-mom12-ls forward paper ledger — v3 borrow-aware LS merged into set-sector-paper
+subtitle: card sector-mom12-ls-paper-ledger — forward-only OOS evidence for the dollar-neutral LS candidate
+icon: chart-line
+version: 2
+
+card: sector-mom12-ls-paper-ledger
+ref: OPS-0100
+date: 2026-12-18
+dispatch: 20261218-171131-wire-a-forward-only-paper-ledg
+supersedes_dispatch: 20261218-153045-wire-a-forward-only-paper-ledg
+
+question: |
+  Registry candidate sector-mom12-ls (experiments/trading-strategy-eval/
+  strategy-registry.json) had in-sample evidence (gated LS +405.8% total,
+  Sharpe 0.75, maxDD -25.8% vs LO gated +358.3%/0.55/-44.1%,
+  docs/reports/set-sector-ls-2026-12-15.md), a decided short-leg
+  expression (docs/reports/set-short-leg-feasibility-2026-12-18.md:
+  domestic SBL borrow basket + SSF/ETF fill-ins, same-sector
+  next-best-name substitution for the ~30% unborrowed residual), AND —
+  landed mid-flight by sibling card sector-ls-v2-cover-on-demotion-
+  rule-real-0fca7f (OPS-2621) — execution-realistic v2 rules
+  (cover-on-SET100-demotion, real 3.5%/yr daily borrow + 10bp roll,
+  CA exclusion) that took in-sample Sharpe to parity with LO (0.53 vs
+  0.55). Wire ONE forward-only paper ledger reflecting the decided
+  expression under the current registry rules.
+
+merge_resolution: |
+  Attempt 1 (dispatch 20261218-153045) built a standalone v1-style
+  borrow-aware ledger; OPS-2621 landed the v2 engine + a borrow-agnostic
+  ledger on master meanwhile, so the dispatch branch conflicted on
+  set_sector_ls_paper.py / strategy-registry.json / set-sector-paper.
+  Tony answered the merge-conflict request: "resolve — let devin resolve
+  the conflict and land it". Resolution = semantic merge, not
+  either/or: the v2 engine gained an optional borrow overlay
+  (cfg["borrow"] = {sym: route}) inside research/set_sector_ls_v2.py
+  baskets()/simulate() — gated so research runs (borrow=None) reproduce
+  v2 byte-identically — and live/set_sector_ls_paper.py became the v3
+  ledger wrapper (v2 rules + SBL/SSF coverage + rules_hash + holdings +
+  benchmarks + sensitivity nets). Attempt-1's separate script and its
+  ledger_sector_* output convention were retired in favor of the single
+  ledger_ls_*_lsv3 convention; its SSF snapshot file
+  (research/set_ssf_kasikorn_2026-12-18.txt, 124 TFEX underlyings
+  re-fetched from kasikornsecurities.com — the feasibility session cited
+  the list but never committed it) and its borrow-map loading via
+  set_daily_gainer_v2.load_sbl_symbols were kept.
+
+deliverable: |
+  * research/set_sector_ls_v2.py — additive borrow overlay:
+    baskets() accepts cfg["borrow"] ({symbol: 'sbl'|'ssf'}); short
+    candidates must be SET100-PIT AND borrow-covered at entry.
+    Unborrowable names are substituted same-sector (the existing
+    re-EW across surviving members IS the decided substitution);
+    zero-survivor bottom-tercile groups drop and their weight lands in
+    uncovered_notional. meta gains substitutions/uncovered_names/
+    dropped_groups/n_substituted/borrow_coverage_raw; simulate() emits
+    those columns plus long_holdings/short_holdings/short_routes when
+    cfg["emit_holdings"] — all gated, borrow=None reproduces v2 exactly
+    (research CSVs unaffected).
+  * live/set_sector_ls_paper.py — rewritten as the v3 ledger wrapper:
+    v2.prepare + v2.simulate with borrow + emit_holdings, rules_hash
+    (sha256[:16] of frozen rules + both snapshot content hashes) on
+    every row, SET buy-hold + EW-all-PIT benchmark NAVs, the
+    sector-mom12 LO gated ledger recomputed in-run via
+    set_sector_paper.run (lo_ret_mo/lo_eq/lo_invested), covers JSON,
+    and post-hoc sensitivity nets from the per-row cost components
+    (net_mo_asym 45bp short-side, net_mo_borrow5 5%/yr, net_mo_flat50
+    0.50%/leg + eq_* NAV variants).
+  * ssot.jobs.yml set-sector-paper: FOUR commands per run — LO full +
+    LO oos (unchanged) + LS full (--from 2007-01-01 --tag
+    sector-mom12-ls) + LS oos (--from 2026-12-14 --tag
+    sector-mom12-ls-oos), both --regime6m; timeout 10m->15m for the
+    extra panel loads. SAME job id/timer — no new unit, so
+    ssot.audit.hosts.yml expected_services unchanged. Regenerated
+    systemd/generated/tony_dell/set-sector-paper.{service,timer} via
+    render-jobs.py.
+  * strategy-registry.json sector-mom12-ls: exact_rules.source/pick/
+    cost_model updated to the v3 ledger (borrow-snapshot coverage in
+    pick, sensitivity tiers in cost_model); stale "MONTHLY job wiring
+    pending" execution_note replaced with the live-ledger note (paths,
+    rules_hash, first-row timing).
+
+ledger: |
+  ~/set-eval/paper/ledger_ls_sector-mom12-ls_mom12_regime6m_lsv3.csv
+  (full) and ledger_ls_sector-mom12-ls-oos_mom12_regime6m_lsv3.csv
+  (forward-only) + summary_ls_*.json + covers_ls_*.json on tony-dell
+  (gitignored runtime dir, same convention as the LO ledgers). Schema
+  documented in set_sector_ls_paper.py docstring — one row per
+  rebalance month-end: rules_hash, holdings (long/short SYM:w),
+  short_routes, substitutions/uncovered_names/dropped_groups,
+  borrow_coverage_raw + uncovered_notional, cost components
+  (long_cost/roll_cost/borrow_fee/uptick_pen), port_gross/port_net,
+  cover/uptick/CA counters, 3 sensitivity net+eq pairs, eq, and
+  bench_eq/ew_eq/lo_* benchmark columns.
+
+schedule_and_first_row: |
+  Job fires 2nd of month 07:40 ICT (persistent). Forward-only oos tag
+  from 2026-12-14: first eligible rebalance is 2026-12-31, whose row
+  needs the Jan-2027 month-end pair — so the FIRST ledger row
+  materializes on the 2027-02-02 run (same convention as the
+  sector-mom12-oos tag). The 2027-01-02 run produces no new OOS row.
+  Install path post-merge: jobs-units-converge playbook (or
+  render-jobs.py --host tony_dell --ids set-sector-paper --install)
+  after chaba-repo-sync pulls the new code into tony-dell's exec
+  checkout — until then the OLD lsv2 ExecStart (already installed by
+  OPS-2621's merge) keeps running; the exec-change lands on next
+  converge. Both variants write distinct filenames so no clobber.
+
+verify: |
+  * py_compile clean on both edited files (system python3).
+  * Synthetic end-to-end tests on a hand-built prep panel (6 sectors
+    x 2 stocks, 9 month-ends, borrow map covering a subset):
+    baskets() — borrow=None reproduces v2 (all SET100 members shorted);
+    subset borrow -> unborrowable substituted same-sector with
+    substitutions='S41>SEC4' records and re-EW weights; zero-coverage
+    group -> dropped_groups + uncovered_names + empty ws;
+    borrow_coverage_raw = pre-substitution SET100∩snapshot share.
+    simulate() — full monthly loop emits all extended columns:
+    short_notional=0.5/uncovered_notional=0.5 on a half-covered book,
+    dropped_groups=SEC5, short_routes='S40:sbl', holdings strings,
+    daily-accrued borrow_fee, cover/demote paths intact.
+    Wrapper post-processing replicated standalone: bench_eq/ew_eq,
+    lo_* join on (date,earn_month), sensitivity nets all <= base net
+    (higher cost), eq variants compound correctly.
+  * render-jobs.py --host tony_dell regenerated the unit pair;
+    ExecStart has 4 commands, TimeoutStartSec=900, same OnCalendar.
+  * Real-data run NOT possible from this worktree (set_pit_stocks/
+    set.csv/set_pit_sectors.csv are gitignored, live only on
+    tony-dell) — first real execution is the 2027-02-02 job run;
+    dry-run check post-install:
+      ssh tony-dell 'cd ~/CascadeProjects/chaba/experiments/
+      gold-thb-usd-causality && .venv/bin/python
+      live/set_sector_ls_paper.py --from 2026-12-14 --tag
+      sector-mom12-ls-oos --regime6m --out /tmp/lsv3-check'
+
+notes: |
+  * Borrow snapshots are NOT point-in-time (SBL 2026-12-04, SSF
+    2026-12-18 applied to all history) — same optimistic-bound caveat
+    as the feasibility study; rules_hash makes the snapshot identity
+    auditable per row. Refresh both files + bump rules_version when
+    lists revise (SEC SBL tightening 2027-01-01 may also move the
+    3.5%/yr assumption — memo §Q4).
+  * ETF fill-in (last resort in the memo) is NOT modeled — no
+    sector-ETF price series in lab data; zero-survivor groups are
+    recorded as uncovered_notional instead.
+  * Sensitivity nets are computed post-hoc from the ledger's rounded
+    per-row cost components — exact to ~1e-6/month, immaterial for
+    stress columns; base eq/port_net remain engine-exact.
+  * v2 in-sample finding stands: Sharpe parity with LO (0.53 vs 0.55),
+    ~16pp better maxDD — the forward ledger is the arbiter; do not
+    promote on in-sample.

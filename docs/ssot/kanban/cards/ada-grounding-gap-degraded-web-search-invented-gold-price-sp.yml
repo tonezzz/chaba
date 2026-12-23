@@ -1,0 +1,212 @@
+id: ada-grounding-gap-degraded-web-search-invented-gold-price-sp
+title: 'ada-grounding-gap-degraded-web-search-invented-gold-price: spec-gap remainder (1 item(s))'
+column: review
+updated: 2026-12-23 10:12
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-194533-verified-evidence-idc03-journa covered only part of
+  ada-grounding-gap-degraded-web-search-invented-gold-price''s spec — these items were declared not-done/partial
+  in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-grounding-gap-degraded-web-search-invented-gold-price — spec_coverage gap declared by dispatch
+  20261222-194533-verified-evidence-idc03-journa (outcome doc dispatch-outcome-20261222-194533-verified-evidence-idc03-journa.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-grounding-gap-degraded-web-search-invented-gold-price.yml — read its spec
+  and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo
+  them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consider making degraded web_search return ok:false-style unavailable
+
+
+  --- parent spec (context) ---
+
+  Verified evidence (idc03 journal + transcript 2026-12-20-b3c1d4258b.md):
+
+
+  - 22:59:16 ada_market_quote kind=gold -> ok:false error:''None'' (trade-api retired OPS-2197; fixed by drop 29
+  / ADA-2910)
+
+  - 22:59:18 web_search ''ราคาทองคำล่าสุด วันนี้'' -> ok:true provider=duckduckgo degraded=''live search degraded
+  — grounded gemini search failed (ClientError)''; the answer field is a numberless category/snippet dump (GTA headings,
+  no digits), sources = goldtraders.or.th etc.
+
+  - 22:59:35 Ada speaks ''รับซื้อที่บาทละประมาณ 43,400 บาท และขายออกที่บาทละประมาณ 43,500 บาท'' — figures absent
+  from every tool result that turn. Real GTA gold_bar fixing 2026-12-21: buy 59,100 / sell 59,300 THB (api.chnwt.dev/thai-gold-api/latest)
+  — spoken price ~26% low.
+
+
+  Root cause class: when the primary tool fails and the fallback search is degraded, nothing stops the model from
+  stating figures it remembers rather than figures a tool returned. The degraded flag is advisory text inside the
+  result; the model did tell the user search was degraded but still quoted invented numbers as ''ตามประกาศสมาคมค้าทองคำ''.
+
+
+  Fix direction (ada-voice repo): strengthen the grounding contract for degraded/failed-data turns — e.g. web_search
+  result or tool_guide instructs: when degraded=true or the answer contains no figures, do NOT state specific numbers;
+  say the live figure could not be retrieved and offer to retry. Consider a post-hoc check or a ''no figures in
+  result -> no figures in speech'' rule in DEFAULT_ADA_INSTRUCTIONS. Alternative: make degraded web_search return
+  ok:false-style ''unavailable'' so the model treats it as no-data.
+
+
+  Done-when: a degraded web_search result cannot produce spoken numeric claims — either the contract forbids it
+  (verified via scenario test simulating degraded result + gold-price ask) or a guard rejects figure-bearing replies
+  when no tool result contained figures. Add a scenario test under tests/scenarios-live or unit test for the contract.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797946059
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  attempts: 1
+  task_id: 20261222-211004-remainder-of-ada-grounding-gap
+  sweep:
+    stale_running: 2026-12-22 21:27
+    dirty: 13
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261222-211004-remainder-of-ada-grounding-gap/transcript.json
+    | devin-task-20261222-211004-remainder-of-ada-grounding-gap.service: Consumed 2min 4.266s CPU time, 349.4M memory
+    peak, 0B memory swap peak.'
+comms:
+- at: 2026-12-22 20:27
+  from: chaba
+  text: classified as devin (fallback conf 0.39)
+- at: 2026-12-22 20:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares 300, 400, 500, b3c1d4258b, bar, buy)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares inside, result, specific, treat)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, etc)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares buy, direction,
+    sell)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares cause, provider,
+    text)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''portfolio-pulse-unified-venues-suggestions'' (backlog/idle shares
+    buy, sell, style)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: auto-carded from ada-grounding-gap-degraded-web-search-invented-gold-price's spec_coverage gap — dispatch
+    20261222-194533-verified-evidence-idc03-journa declared these items uncovered; the parent card's spec + outcome
+    doc (dispatch-outcome-20261222-194533-verified-evidence-idc03-journa.md) carry the context
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.91 > 0.7)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 20:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-12-22 20:28
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:28
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:29
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-22 20:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:32
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 21:08
+  from: idc02
+  text: claimed
+- at: 2026-12-22 21:10
+  from: chaba
+  text: started devin-task-20261222-211004-remainder-of-ada-grounding-gap on idc02 (dispatch)
+- at: 2026-12-22 21:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-grounding-gap-degraded-web-search-invented-gold-price] primer injected
+    8 le; `ada_market_quote kind=gold` fails with `ok:false error:''None''` (ADA-2907); degr; "Degraded web_search
+    (duckduckgo fallback) can return ok:true with a numberless ; [ada-grounding-gap-degraded-web-search-invented-gold-price]
+    possible duplicate/o; [ada-grounding-gap-degraded-web-search-invented-gold-price] ADA-2912 done — stag; [ops-ada-transcript-audit-fd451a1e53-20261221]
+    progress: fd45'
+- at: 2026-12-22 21:26
+  from: devin
+  text: 'remainder delivered: degraded auto-fallback web_search now returns ok:false live-search-unavailable (ddg
+    payload quarantined under degraded_result, never cached); explicit provider=duckduckgo keeps ok:true unverified
+    lane. Drop 31 revised to 6 patches + 2 test drops under integrations/ada-voice/ — all apply clean vs ada-voice
+    origin/main @01c543a; 45/45 figure+web tests, 329/329 tool-runner suite, 13/13 chaba guard. Added storm-breaker
+    exemption keyed on degraded_result (memory-search degraded t'
+- at: 2026-12-22 21:27
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-211004-remainder-of-ada-grounding-gap no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 21:27
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261222-211004-remainder-of-ada-grounding-gap on idc02 still dirty —
+    13 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-22 21:27
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261222-211004-remainder-of-ada-grounding-gap/transcript.json
+    | devin-task-'
+- at: 2026-12-22 21:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 21:27
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261222-211004-remainder-of-ada-grounding-gap'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 13 l'
+- at: 2026-12-22 21:27
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-22 21:27
+  from: chaba
+  text: 'worktree kept: dirty — 13 uncommitted file(s)'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261222-211004-remainder-of-ada-grounding-gap ended 13h ago
+    still dirty — 13 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261222-211004-remainder-of-ada-grounding-gap
+    transcript if the work matters.'
+ref: OPS-3068
+claim:
+  since: 2026-12-22 21:08
+review_kind: verify

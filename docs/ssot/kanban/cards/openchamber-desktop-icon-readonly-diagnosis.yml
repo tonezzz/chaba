@@ -1,0 +1,165 @@
+id: openchamber-desktop-icon-readonly-diagnosis
+title: tony-dell OpenChamber desktop icon read-only diagnosis
+column: done
+updated: 2026-12-21 14:36
+priority: high
+spec: 'Narrow READ-ONLY diagnosis only; do not mutate anything. No file edits, no service restarts, no browser profile
+  changes, no package installs, no desktop icon changes.
+
+
+  Context: Tony confirmed phone RDP to tony-dell works and says: "please fix open chamber icon on desktop". A sibling
+  Devin session owns the governed fix. This card only collects exact evidence for it.
+
+
+  Inspect tony-dell as the desktop user:
+
+  1. Find visible desktop/application launchers related to OpenChamber/openchamber/ada-ocb/Chrome PWA. Search at
+  least `~/Desktop`, `~/.local/share/applications`, `~/snap`, Chrome/Chromium profile `applications` linkage if
+  present, and `/usr/share/applications` only as fallback. Use grep names/content, but do not scan huge unrelated
+  trees.
+
+  2. For every relevant `.desktop`: report exact path, `stat` mode/owner/group/mtime, and full contents. Explicitly
+  extract Exec, Icon, StartupWMClass, Name, Type, URL-like fields.
+
+  3. Determine whether the Exec target/command exists and is executable; if it is a Chrome/Chromium/PWA-generated
+  launcher, identify browser binary existence, app id/URL in Exec, StartupWMClass, icon file existence, and whether
+  the referenced Chrome profile exists.
+
+  4. Read-only service/URL health: `systemctl --user` and/or system unit state for openchamber/openchamber-related
+  units, unit file path/content relevant to port/command, listening sockets for likely ports (especially 127.0.0.1:3000
+  or tailnet :3000), and curl status/redirect/body-title for local URL(s) that exist. Do not expose secrets; do
+  not use startup.env values.
+
+  5. Probe canonical public edge `https://ada-ocb.surf-thailand.com/` read-only (status, redirect location, server/title/body
+  first few hundred chars; no auth bypass). Note whether it appears healthy, auth-gated, or broken.
+
+  6. Report concise evidence as comms. End with comm beginning `no-op:` because no repo commit is expected.
+
+
+  Do not implement the fix; another session will decide.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797837296
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-142105-narrow-read-only-diagnosis-onl
+  result: 'exit=0 ub''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-142105-narrow-read-only-diagnosis-onl.service:
+    Consumed 1min 353ms CPU time over 4min 25.655s wall clock time, 2.3G memory peak, 694.2M memory swap peak.'
+  verified: true
+ref: OPS-2920
+comms:
+- at: 2026-12-21 14:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares exec,
+    local, related)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares fallback, present)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    secret, sibling)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares profile,
+    socket)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, sibling)'
+- at: 2026-12-21 14:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, healthy)'
+- at: 2026-12-21 14:15
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 14:20
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 14:21
+  from: chaba
+  text: started devin-task-25691221-142105-narrow-read-only-diagnosis-onl on tony-dell (dispatch executor=devin)
+- at: 2026-12-21 14:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): tony-dell `~/.local/share/devin/ada-audit-marker` was ~15d stale; session-audit
+    ; "deployed by a playbook" needs deploy-context evidence — bare names in yaml are ; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; postgres on tony-dell is a rootless quadlet bound to 127.0.0.1+tailnet
+    IP only; ; BROKEN USER UNITS: user netdata.service crash-loops every ~10s (restart counter ; [ada-voice-icon-merge-rescue]
+    primer injected 8 lesson(s): [a'
+- at: 2026-12-21 14:24
+  from: devin
+  text: 'read-only diagnosis complete on tony-dell: TWO identical OpenChamber desktop icons found (Chrome PWAs)
+    — hbblfifohofgngfbjbiimbbcimepbdcb→http://localhost:3000/ (Nov 11) and podbmjelmhhoobihgnhbcjnjoiicfonj→https://ada-ocb.surf-thailand.com/
+    (Dec 19). Both .desktop valid, Exec/icon/profile OK; openchamber.service active on 127.0.0.1:3000 (curl 200);
+    edge is Cloudflare-Access gated. Writing outcome doc now.'
+- at: 2026-12-21 14:25
+  from: devin
+  text: 'EVIDENCE (read-only, tony-dell): Desktop has TWO identical ''OpenChamber'' icons = Chrome PWAs. (A) chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
+    (~/Desktop + ~/.local/share/applications twin, 2026-11-11) -> app-id PWA for http://localhost:3000/ (''Web interface
+    companion for OpenCode''). (B) chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop (same twin layout, 2026-12-19)
+    -> app-id PWA for https://ada-ocb.surf-thailand.com/. Both desktop-file-validate clean; Exec=/opt/google/chrome/g'
+- at: 2026-12-21 14:25
+  from: devin
+  text: 'no-op: read-only diagnosis card - no repo changes expected. Evidence posted above; deliverable is dispatch-outcome-25691221-142105-narrow-read-only-diagnosis-onl.md
+    in the dispatch worktree.'
+- at: 2026-12-21 14:34
+  from: tony-dell
+  text: 'finished (ok): exit=0 ub''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-142105-narrow-read-only-di'
+- at: 2026-12-21 14:34
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 14:34
+  from: chaba
+  text: 'session-end checkpoint 85fef175: 1 leftover file(s) committed'
+- at: 2026-12-21 14:34
+  from: chaba
+  text: pushed dispatch/25691221-142105-narrow-read-only-diagnosis-onl to origin
+- at: 2026-12-21 14:34
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-21 14:34
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-21 14:36
+  from: chaba
+  text: 'merge-sweep: merged 91610c89 (dispatch/25691221-142105-narrow-read-only-diagnosis-onl from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691221-142105-narrow-read-only-diagnosis-onl.md)
+    — auto-closed'
+- at: 2026-12-21 14:36
+  from: local
+  text: 'pub milestone: card verified: openchamber-desktop-icon-readonly-diagnosis on idc03 — merged 91610c89 (dispatch/25691221-142105-narrow-read-only-diagnosis-onl
+    from tony-dell) -> origin/master — verified — a — merged 91610c89 (dispatch/25691221-142105-narrow-read-only-diagnosis-onl
+    from tony-dell) -> origin/master — verified — auto-closed [evt-65eb22d79cb33ef2]'
+- at: 2026-12-21 14:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-142105-narrow-read-only-diagnosis-onl,
+    branch dispatch/25691221-142105-narrow-read-only-diagnosis-onl on tony-dell'
+claim:
+  since: 2026-12-21 14:20
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 14:36
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691221-142105-narrow-read-only-diagnosis-onl.md

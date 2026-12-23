@@ -1,0 +1,114 @@
+title: lesson-polish pass 2026-12-04 — 11 flags cleared; non-canonical-title dup created + repaired same-session
+subtitle: "standing lesson-polish-run dispatch; smallest flagged set since 12-02; first pass to hit the Education title-mismatch dup hazard on a live flag and repair it inline"
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-04
+dispatch: 20261204-183640-recurring-lesson-polish-pass-q
+attempt: 8 (attempt on 2026-12-03 cleared 166 flags + repaired 6 BODY_MAX truncations)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (243 lessons, wiki-primary
+  store — corpus +3 since 12-03's 240) and applied
+  scripts/lessons-audit.py audit_one — 11 R1/R3/R4-flagged lessons:
+  10x R1:overdue (all next_review=2026-12-03, yesterday) + 1x
+  R3:no-pointer (lesson-6b97f4617b12 omen-local-coding-models-verdict,
+  nr=2026-12-10 not due). No R4:orphan, no R1:level-invalid. Same
+  signature as the 07:41 scheduled audit (4b5a9e0a85219efd).
+
+  All 11 re-filed through POST /lesson with staggered next_review
+  2026-12-12..17 (today+7 + sha1(slug)%7, the adopted anti-realignment
+  rule) — every body <9K chars escaped, far under BODY_MAX=20000, so the
+  silent-truncation bug (OPS-1672) could not bite. R3 lesson got an
+  additive "SSOT/KB pointer:" line inside the EN body BEFORE the
+  ---- / === ไทย === tail (ssot.model-routing.yml + ssot.llm-gateway.yml
+  + ssot.hardware.yml), nr preserved at 2026-12-10.
+
+  ONE UNEXPECTED EVENT: lesson-401234d85872 kk-cms-only-memory-pilot sat
+  on the non-canonical title Education:Kaewta-CMS-only-memory-pilot, so
+  the door's upsert-by-lesson_wiki_title(topic) CREATED a duplicate
+  Education:Kk-Cms-Only-Memory-Pilot instead of updating (the known dup
+  hazard — door keys on title, readers key on slug). Caught on verify:
+  slug resolved to 2 rows, old page still nr=2026-12-03 (still flagged),
+  new page had degraded meta (learned_at reset 2026-11-26 -> 2026-12-04,
+  source board-session -> link). Repaired same-session via the
+  2026-11-30 canonical-migration pattern adapted for an existing
+  canonical page: /wiki/page rewrote the canonical page with restored
+  provenance, old page became #REDIRECT (drops out of op:list), then a
+  /lesson re-file let the preserve-merge pick up learned_at=2026-11-26
+  and refreshed the MDDB chaba-lessons mirror. Final: 1 row, nr=2026-12-12,
+  learned_at=2026-11-26, body byte-identical 2816ch.
+
+per_lesson_actions:
+  - |
+    10x R1:overdue -> /lesson re-file, next_review staggered
+    2026-12-12..17 via sha1(slug)%7: lesson-021a96fe34da
+    claude-code-install (nr 12-15), lesson-75daf5e2997c claude-code-update
+    (12-15), lesson-7a0c0f5dc791 claude-code-openchamber (12-13),
+    lesson-7bc595208216 agent-tool-surfaces (12-12), lesson-87d32a457e8b
+    Ansible playbooks catalog vs old methods (12-12), lesson-9a1db3e435c5
+    claude-code-standard (12-12), lesson-b00c79064ad9 claude-code-auth
+    (12-17), lesson-d9a60705d09e Ansible prep-plan-apply-verify workflow
+    (12-17), lesson-ef9b09a8f8db ada-deploy-flow (12-14),
+    lesson-401234d85872 kk-cms-only-memory-pilot (12-12 + dup repair).
+    level/source/status/learned_at preserved; bodies byte-identical
+    (spot-checked lengths match snapshot); no_th=True on Thai-bearing +
+    the meta.no_th-exempt lesson, omitted on the one Thai-free
+    non-exempt (d9a60705d09e — door free-translation lane appended
+    === ไทย ===, R5 cleared as side effect: 59 -> 58).
+  - |
+    lesson-6b97f4617b12 omen-local-coding-models-verdict (R3:no-pointer):
+    additive "SSOT/KB pointer:" line inside the EN body before the
+    ---- / === ไทย === tail — canonical fleet model routing/tier policy
+    in docs/ssot/infrastructure/ssot.model-routing.yml, gateway lanes +
+    spend ledger in ssot.llm-gateway.yml, tony-omen hardware inventory
+    in ssot.hardware.yml. /lesson re-file with next_review preserved at
+    2026-12-10, learned_at=2026-12-03 kept.
+  - |
+    lesson-401234d85872 dup repair (see summary): /wiki/page rewrote
+    Education:Kk-Cms-Only-Memory-Pilot with learned_at=2026-11-26 +
+    source=board-session restored (then door-normalized to link on the
+    converge re-file), Education:Kaewta-CMS-only-memory-pilot ->
+    #REDIRECT, /lesson re-file synced mirror. Corpus 244 rows -> 243,
+    0 dup slugs.
+
+verification: |
+  Fresh op:list content=1 after all writes + repair: 243 lessons, 243
+  unique slugs (0 dups), 0 R1/R3/R4 polish flags (sig=''), 61 flagged
+  rows = R5 consider-thai x58 + R2 thin x5 (both out of scope).
+  R3 pointer verified at char 2011, before === ไทย === at 2354.
+  Repaired lesson: single row on canonical title, nr=2026-12-12,
+  learned_at=2026-11-26, body 2816ch byte-identical to pre-pass.
+  Report: docs/reports/lesson-audit/lesson-polish-after-2026-12-04.json.
+  Staged runners: .dispatch-scratch/lesson-polish-20261204.py
+  (--plan/--run/--verify) + lesson-polish-20261204-repair.py.
+
+lessons_for_future_passes: |
+  - CHECK wiki_title BEFORE every /lesson re-file: the door upserts by
+    lesson_wiki_title(topic), NOT by slug — a lesson parked on a
+    non-canonical Education: title silently CREATES a duplicate page
+    minting the same lesson-<md5(topic)> slug (2 rows, divergent meta).
+    This pass created one (Kaewta-CMS-only-memory-pilot) and repaired
+    it; the 11-25 doc predicted exactly this. op:list rows carry
+    wiki_title — compare it to pub.lesson_wiki_title(topic) in
+    build_ops and route mismatches to the /wiki/page migration path
+    BEFORE re-filing, not after.
+  - Repair order that works: (1) /wiki/page rewrite canonical page with
+    restored meta, (2) /wiki/page old page -> #REDIRECT, (3) /lesson
+    re-file so the preserve-merge picks up corrected learned_at and the
+    MDDB mirror resyncs (mirror does NOT follow /wiki/page writes).
+  - Stagger rule held: nr = today+7 + sha1(slug)%7 -> 2026-12-12..17,
+    ~1-4 lessons/day — no mass re-alignment.
+  - Board /comment + /card writes 503 'lock saturated' under
+    kanban-commit races — retry after ~15-45s (the progress comment
+    this run needed a retry).
+
+followups: |
+  - The non-canonical-title hazard is now proven LIVE (not theoretical):
+    any future flagged lesson whose op:list wiki_title !=
+    lesson_wiki_title(topic) must go through the migration path first.
+    Worth a build_ops guard in the staged runner (compare titles,
+    auto-route) — candidate for the next polish-pass iteration or a
+    small board-api check (warn when creating a page whose slug-minting
+    topic already exists under another title).

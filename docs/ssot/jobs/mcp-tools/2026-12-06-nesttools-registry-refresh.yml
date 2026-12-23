@@ -1,0 +1,68 @@
+title: NestTools registry refresh — fleet re-inventory + antigravity/devnest lanes
+subtitle: kanban card nesttools-registry-refresh — follow-up to
+  agent-tool-registry-federation-ee0089 (layer named NestTools 2026-12-06)
+icon: wrench
+
+planning:
+  goal: |
+    Re-run scripts/mcp-inventory.py fleet-wide and diff observed vs declared;
+    inventory the antigravity (agy) lane; record devnest as router plane (no
+    tool rows); decide per-host opencode.json drift handling; refresh
+    ssot.tools.yml inventory metadata; resolve mcp.colab name-collision gap.
+
+processing:
+  status: done
+  last_updated: "2026-12-06"
+
+findings:
+  fleet_inventory_2026_12_06:
+    command: python3 scripts/mcp-inventory.py --all && --consolidate
+    result: |
+      6 hosts observed; tony_omen ok (23 configured), tony_dell ok (18),
+      idc02 ok (7, informational), mn01 + idc03 no-config, michael-ha
+      unreachable (SSH refused by design — already suppressed triage).
+      3 findings, ALL human-suppressed — zero new undeclared drift.
+      L1/L2 artifacts under reports/mcp-inventory/ + reports/mcp-fleet/
+      (gitignored live artifacts; producer re-runs daily).
+  antigravity_lane:
+    hosts: mn01 only (agy 1.4.7 at ~/.local/bin/agy; absent on omen/dell/idc02/idc03/tony-macbook)
+    state: |
+      `agy mcp list` -> "No MCP servers configured"; `agy plugin list` -> none;
+      `agy remote-control status` -> daemon inactive. MCP config store is
+      ~/.gemini/config/mcp_config.json (0 bytes). IDE also installed
+      (~/.config/Antigravity IDE). agy subcommands: mcp/plugin/remote-control
+      plus agent/models/update — a real agent lane once MCP servers are added
+      via `agy mcp add` (stdio|http). No tool rows yet — eval-stage.
+  devnest_lane: |
+    Confirmed NOT a tool surface: dispatch/router plane
+    (ssot.devnest-lanes.yml); executors reuse devin mcp_config.json and
+    ada-ocb ada_mcp.py surfaces. Recorded explicitly in agent_lanes vocab —
+    no rows invented.
+  per_host_opencode: |
+    Decision: NO rows. tony-macbook opencode.json exposes only
+    mcp-debug-readonly via mcp-allowlist.py wrapper; runner/job hosts carry
+    ada-control (OpenChamber-injected, suppressed findings); tony_omen opencode
+    is empty. Host-local client config variance, not new tools — recorded as
+    a gaps note in ssot.tools.yml.
+  devin_surface_diff: |
+    tony_omen devin mcp_config.json now has 23 servers (was 21): added
+    context7 (remote https://mcp.context7.com/mcp) and mcp-kornia
+    (chaba mcp-servers/mcp-kornia, read-only GS evaluator, OPS-1055).
+    Both were declared in ssot.mcp.yml but missing ssot.tools.yml rows —
+    added as mcp.context7 + mcp.kornia provider rows.
+  colab_collision: |
+    RESOLVED — was already disambiguated under OPS-0808: config keys are
+    `mcp-colab` (chaba fleet/queue control) vs `colab-mcp` (Google upstream,
+    omen-only). Registry rows mcp.colab / mcp.colab_upstream carry distinct
+    names; gap entry removed, colab row note updated.
+
+status:
+  done:
+    - fleet re-inventory clean (no new drift)
+    - ssot.tools.yml refreshed: inventoried date, sources/coverage counts
+      (118 rows: 94 tools + 24 providers), gaps updated
+    - mcp.context7 + mcp.kornia provider rows added
+    - antigravity + devnest lane vocab made honest (probe results / explicit
+      non-surface note)
+    - per-host opencode variance recorded as note, not rows
+    - colab name-collision gap closed

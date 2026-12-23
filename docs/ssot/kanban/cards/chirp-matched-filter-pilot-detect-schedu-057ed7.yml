@@ -1,0 +1,124 @@
+id: chirp-matched-filter-pilot-detect-schedu-057ed7
+title: 'Chirp/matched-filter pilot: detect scheduled signal in SET/XAU/USDTHB daily returns'
+column: done
+updated: 2026-12-22 07:23
+tags:
+- trading
+- research
+- signal-processing
+spec: 'Tony ask 2026-12-19: apply Voyager-style chirping (spread-spectrum matched filtering) thinking to equity/market
+  data. Pilot on experiments/gold-thb-usd-causality/data (set.csv, set50.csv, xau_usd.csv, usd_thb.csv, ~20y daily).
+  Tests: (1) synthetic chirp-in-noise recovery demo validating machinery; (2) day-of-week + turn-of-month matched
+  filters on SET returns; (3) cross-asset lead-lag matched filter (XAU/USD, USD/THB vs SET, lags -5..+5) with shuffle
+  null; (4) report detection limits. Lesson filed separately. Deliverable: experiments/chirp-market-pilot/ + docs/reports/
+  summary.'
+action:
+  type: manual
+  status: done
+ref: OPS-2735
+comms:
+- at: 2026-12-19 19:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:25
+  from: devin
+  text: 'Pilot done (in-session, tony-macbook exec checkout — files uncommitted, role=exec).
+
+
+    Artifacts:
+
+    - experiments/chirp-market-pilot/pilot.py + out/pilot_results.json + README.md
+
+    - docs/reports/chirp-matched-filter-pilot-2026-12-19.md
+
+    - Lesson filed: Education:Chirping Spread-Spectrum Signal Detection And Market Analogues
+
+
+    Findings:
+
+    - Synthetic validation: +40bps scheduled bump in 124bps noise = -8.4dB/event, invisible singly; matched filter
+    t=10.7 at true period, period scan ranks it first. Machine'
+- at: 2026-12-19 19:25
+  from: tony
+  text: moved doing -> review
+- at: 2026-12-19 20:05
+  from: devin
+  text: 'Phase-1 robustness pass DONE (in-session). calendar_robust.py -> out/calendar_robust_results.json.
+
+
+    SURVIVES honest inference on all 4 indices (NW5 + 1000x circular-shift null on max|t|):
+
+    - SET: max|t|=6.12 vs null p95 2.54, p<0.001. Monday mean -18.5bps (t=-4.5); Fri vs Mon +29.5bps (t=6.1); all
+    Tue-Fri positive vs Mon.
+
+    - SET50/SET100/SETHD same pattern, p=0.002-0.003.
+
+
+    BUT DECAYING: Fri-vs-Mon +52bps (2000-10) -> +14 -> +13bps; TOM-first +37 -> +15 -> +1.5bps (dead post-2018).
+    Classic publishe'
+- at: 2026-12-19 20:11
+  from: devin
+  text: 'Expansion scan done (expand_scan.py -> out/expand_scan_results.json).
+
+
+    A) NETWORK: 6 assets x 30 ordered pairs x lags -5..+5, 500-shift null. All real structure is contemporaneous
+    (lag0): SET-MAI 0.69, USDTHB-USDEUR 0.43, XAU-USDTHB -0.40. Only nonzero-lag hits: XAU->SET +1d (dies under
+    controls, OPS-2744) and USDEUR->SET +2d corr -0.044 p=0.014-0.016 — does NOT survive 30-pair Bonferroni (adj
+    p~0.4). Honest negative on daily lead-lag network.
+
+
+    B) MONDAY DECOMPOSITION (the useful one): Monday we'
+- at: 2026-12-19 20:23
+  from: devin
+  text: 'Overnight/intraday robustness dig done (overnight_robust.py -> out/overnight_robust_results.json). Refinement
+    of earlier decomposition:
+
+
+    OVERNIGHT component: weekday gradient is REAL and STRENGTHENING. 2019-26: Mon(Fri-close->Mon-open weekend gap)
+    -2.6bps, Tue(Mon-close->Tue-open) +18.9bps, then declining Wed +9.5/Thu +5.5/Fri +2.6. max|t|=3.57 p<0.001 for
+    2020+. Monday-overnight went NEGATIVE recently; Tue-overnight is the strongest cell.
+
+
+    INTRADAY component: full-sample weekday spread was real'
+- at: 2026-12-19 20:33
+  from: devin
+  text: 'Cost check done — see OPS-2748 comms. Headline: Tue-overnight +21bps gross (2020+, t=6.3) survives ~10-15bps
+    round-trip, dies at 20bps. Spread estimation from 5m bars inconclusive (CS degenerate). Next gate is realistic
+    fill simulation via set-paper infra or futures instrument check.'
+- at: 2026-12-19 20:54
+  from: devin
+  text: Futures verification done — anomaly DEAD on tradable instrument (S50 front-month Tue-ON +6.9bps t=1.10 vs
+    index +13.7 t=1.87 same window). See OPS-2748 comms + report addendum 6. TFEX API cracked and scripted for reuse.
+- at: 2026-12-20 08:38
+  from: devin
+  text: 'Event-calendar matched filter done (exogenous schedule test).
+
+
+    Built us_macro_dates.json: 135 US CPI + 135 NFP release dates 2014-2026, reconstructed from BLS schedules via
+    Wayback (bls.gov 403s live). US releases 08:30 ET land after SET close -> matched session = next Thai trading
+    day.
+
+
+    event_filter.py results -> out/event_filter_results.json: CLEAN NEGATIVE, all 6 cells. CPI next-day cc -4.6bps
+    t=-0.43; NFP cc -11.3bps t=-0.96; overnight/intraday components also null (all p_vs_null>0.16, n=135'
+- at: 2026-12-20 08:53
+  from: devin
+  text: 'Methodological retrospective done (both asks):
+
+
+    1. AGENTS.md now has an "Anomaly-research workflow" section — 7 rules distilled from this session''s misses:
+    register hypotheses in strategy-registry/deflated_sharpe BEFORE testing, matched-filter-then-controls order,
+    winner''s-curse discount on post-hoc slices, kill on tradable instrument not index, dispatch worktree for long
+    sessions, per-date provenance on reconstructed calendars, prior-art code_search first.
+
+
+    2. Report Addendum 8 records the five'
+- at: 2026-12-22 07:23
+  from: devin
+  text: 'verified closeout sweep: the pilot deliverables are on master under experiments/chirp-market-pilot/ plus
+    docs/reports/chirp-matched-filter-pilot-2026-12-19.md; subsequent addenda cover robustness, cost, futures/tradable-instrument,
+    event-calendar, and methodology retrospective. Closing as research complete.'
+- at: 2026-12-22 07:23
+  from: devin
+  text: closed by devin
+review_kind: verify

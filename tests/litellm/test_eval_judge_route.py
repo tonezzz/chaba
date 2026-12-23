@@ -13,7 +13,9 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG = ROOT / "stacks/idc03/litellm/config.yaml"
+# Canonical route truth post-MEM-1879: the gateway serves from idc02;
+# stacks/idc03/litellm/config.yaml is a frozen stale rollback snapshot.
+CONFIG = ROOT / "stacks/idc02/litellm/config.yaml"
 
 EXPECTED_LEGS = ["gemini-3.5-flash-lite",
                  "ollama-qwen38b-kkmac",

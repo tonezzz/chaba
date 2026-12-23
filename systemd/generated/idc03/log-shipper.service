@@ -5,5 +5,6 @@ Description=Log shipper (local journald -> MDDB host-logs) (job:log-shipper, ren
 Type=oneshot
 TimeoutStartSec=2700
 ExecStart=/usr/bin/python3 %h/.local/share/log-shipper/log-shipper.py --self --max-docs 2000
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job log-shipper --host idc03 --unit %n
 Environment="MDDB_BASE_URL=http://100.102.134.91:11023/v1"
 Environment="MDDB_OPS_URL=http://100.102.134.91:11026/v1"

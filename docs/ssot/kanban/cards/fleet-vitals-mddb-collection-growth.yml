@@ -1,0 +1,222 @@
+id: fleet-vitals-mddb-collection-growth
+title: 'Fleet vitals: track per-collection mddb sizes; flag >20%/week growth'
+column: done
+updated: 2026-12-19 10:45
+brief: Disk% is the symptom — mddb-cms grew 11G->74G in ~5 weeks silently before idc03 hit 100%. Host-vitals (SYS-0003,
+  shipped) probes disk/mem/load but not mddb collection sizes.
+priority: medium
+tags:
+- infra
+- monitoring
+- mddb
+spec: 'Extend the host-vitals probe added by fleet-status-host-vitals-heartbeat (scripts/chaba/fleet-status.py)
+  to also collect per-collection mddb store sizes on idc03 (~/.config/containers/mddb*/data or the mddbd-reported
+  collection sizes — whichever is cheaper/more accurate). Keep daily snapshots; flag any collection growing >20%/week
+  or >5G/week absolute. Render as a line under host-vitals: ''mddb: cms 74G (+12G/wk!) ops 42G mddb 17G''. Done
+  when: next digest shows mddb collection sizes with growth deltas, and a >threshold collection produces a warn
+  finding.'
+ref: SYS-0066
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 13:27
+  from: devin
+  text: 'Sequencing note (2026-12-18): hold in backlog until fleet-jobs-chronic-failure-triage (SYS-0065) merges
+    — both edit scripts/chaba/fleet-status.py; parallel dispatch would conflict. Queue this after 0065 lands.'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:01
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 09:02
+  from: chaba
+  text: started devin-task-20261219-090224-extend-the-host-vitals-probe-a on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fleet-status-host-vitals-heartbeat] done (attempt 2): commit 56f145f on dispatc;
+    [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-; /v1/vector-stats on mddb is
+    instance-level (no collection arg) and legitimately ; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] auto-merge
+    not done: push rejec; [idc03-disk-full-mddb-growth] dispatch complete (tony-omen). EXECUTED: mddb-ops ; [idc03-disk-full-mddb-growth]
+    progress: mddb-ops was FAILED s'
+- at: 2026-12-19 09:03
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-090224-extend-the-host-vitals-probe-a.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 09:03
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 09:33'
+- at: 2026-12-19 09:03
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:07
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 09:51
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 09:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-090224-extend-the-host-vitals-probe-a no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-19 09:52
+  from: chaba
+  text: started devin-task-20261219-095224-extend-the-host-vitals-probe-a on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fleet-status-host-vitals-heartbeat] done (attempt 2): commit 56f145f on dispatc;
+    [fleet-vitals-mddb-collection-growth] primer injected 8 lesson(s): [fleet-status; [fleet-status-host-vitals-heartbeat]
+    primer injected 8 lesson(s): [ansible-host-; /v1/vector-stats on mddb is instance-level (no collection arg)
+    and legitimately ; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] auto-merge not done: push rejec; [idc03-disk-full-mddb-growth]
+    dispatch complete (tony-omen). '
+- at: 2026-12-19 09:54
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 10:54'
+- at: 2026-12-19 10:04
+  from: tony
+  text: retry requested
+- at: 2026-12-19 10:07
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 10:08
+  from: chaba
+  text: started devin-task-20261219-100756-extend-the-host-vitals-probe-a on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 10:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fleet-status-host-vitals-heartbeat] done (attempt 2): commit 56f145f on dispatc;
+    [fleet-vitals-mddb-collection-growth] finished (failed): exit=1 evin-task-202612; [fleet-vitals-mddb-collection-growth]
+    primer injected 8 lesson(s): [fleet-status; [fleet-vitals-mddb-collection-growth] primer injected 8 lesson(s):
+    [fleet-status; [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-; /v1/vector-stats
+    on mddb is instance-level (no collection arg'
+- at: 2026-12-19 10:09
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-100756-extend-the-host-vitals-probe-a.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 10:39'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:29
+  from: mn01
+  text: claimed
+- at: 2026-12-19 10:29
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 10:30
+  from: chaba
+  text: started devin-task-20261219-103029-extend-the-host-vitals-probe-a on mn01 (dispatch executor=claude)
+- at: 2026-12-19 10:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fleet-status-host-vitals-heartbeat] done (attempt 2): commit 56f145f on dispatc;
+    [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-; [fleet-vitals-mddb-collection-growth]
+    finished (failed): exit=1 evin-task-202612; [fleet-vitals-mddb-collection-growth] primer injected 8 lesson(s):
+    [fleet-status; /v1/vector-stats on mddb is instance-level (no collection arg) and legitimately ; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b]
+    auto-merge n'
+- at: 2026-12-19 10:33
+  from: devin
+  text: 'attempt 2 on mn01: prior fails were executor crashes (exit=1 in ~4s, no commits) not code issues. Probing
+    live: mddbd /v1/stats exposes per-INSTANCE databaseSize (one bbolt file per container; per-collection bytes
+    not measurable) — using that, cheaper than ssh+du. Stores: mddb:11023 ops:11026 cms:11027 on 100.102.134.91.
+    Implementing now.'
+- at: 2026-12-19 10:35
+  from: devin
+  text: 'DONE on dispatch branch (commit 7d4520cf021). fleet-status.py now probes idc03''s 3 mddb instances /v1/stats
+    databaseSize (mddb:11023 ops:11026 cms:11027, tailnet HTTP ~100ms, fail-soft) — per-INSTANCE granularity is
+    the ceiling (one bbolt file per container; no per-collection bytes exist). Sizes ride fleet-vitals.jsonl as
+    the m key; least-squares weekly rate renders ''- mddb: cms 24G ops 7.9G mddb 7.5G'' under host-vitals with (+/-NG/wk)
+    deltas and a ''! mddb growth warn:'' finding over 5G/wk or 20%'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'merge-sweep: merged 3605567b (dispatch/20261219-103029-extend-the-host-vitals-probe-a from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-103029-extend-the-host-vitals-probe-a.md)
+    — auto-closed'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-103029-extend-the-host-vitals-probe-a,
+    branch dispatch/20261219-103029-extend-the-host-vitals-probe-a on mn01'
+- at: 2026-12-19 10:40
+  from: local
+  text: 'pub milestone: card verified: fleet-vitals-mddb-collection-growth on idc03 — merged 3605567b (dispatch/20261219-103029-extend-the-host-vitals-probe-a
+    from mn01) -> origin/master — verified — auto-c — merged 3605567b (dispatch/20261219-103029-extend-the-host-vitals-probe-a
+    from mn01) -> origin/master — verified — auto-closed [evt-4cbf318378ef2503]'
+- at: 2026-12-19 10:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 10:45
+  from: chaba
+  text: pushed dispatch/20261219-103029-extend-the-host-vitals-probe-a to origin
+- at: 2026-12-19 10:45
+  from: chaba
+  text: dispatch/20261219-103029-extend-the-host-vitals-probe-a already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797649794
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1  devin-task-20261219-100756-extend-the-host-vitals-probe-a.service: Failed with result ''exit-code''.
+    | devin-task-20261219-100756-extend-the-host-vitals-probe-a.service: Consumed 3.510s CPU time over 3.908s wall
+    clock time, 168M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 09:51
+    zero_commit: 2026-12-19 09:52
+  result: 'exit=1  devin-task-20261219-100756-extend-the-host-vitals-probe-a.service: Failed with result ''exit-code''.
+    | devin-task-20261219-100756-extend-the-host-vitals-probe-a.service: Consumed 3.510s CPU time over 3.908s wall
+    clock time, 168M memory peak.'
+  runner: mn01
+  task_id: 20261219-103029-extend-the-host-vitals-probe-a
+  verified: true
+claim:
+  since: 2026-12-19 10:29
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:39
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-103029-extend-the-host-vitals-probe-a.md

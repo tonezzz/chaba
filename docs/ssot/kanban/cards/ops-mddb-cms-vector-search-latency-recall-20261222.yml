@@ -1,0 +1,132 @@
+id: ops-mddb-cms-vector-search-latency-recall-20261222
+title: Investigate :11027 vector-search latency (~2.9s vs 2.5s breaker) & verify oversample=10 recall
+column: done
+updated: 2026-12-22 07:28
+priority: high
+spec_verified: '2026-12-22'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: paid_frontier
+  status: done
+  queued_at: 1797897537
+  runner: mn01
+  attempts: 1
+  task_id: 20261222-065946-investigate-11027-vector-searc
+  sweep:
+    stale_running: 2026-12-22 07:14
+    close_held: 2026-12-22 07:22
+  result: 'exit=0 l/share/devin-dispatch/tasks/20261222-065946-investigate-11027-vector-searc/transcript.json |
+    devin-task-20261222-065946-investigate-11027-vector-searc.service: Consumed 53.753s CPU time over 8min 4.065s
+    wall clock time, 999.1M memory peak.'
+  verified: true
+note: 'Context: Live probes 2026-12-22 post-MEM-2945 showed embed-pool-shim (:11436) taking ~1.22s/query, chaba-docs
+  vector-search (:11027, int8+diskOnlyVectors, oversample=10) taking ~2.87s (with occasional >8s spikes), and primary
+  :11023 general taking ~2.39s. ADA-2900 CMS circuit breaker defaults to ADA_CMS_PLANE_TIMEOUT_S=2.5s, so healthy
+  CMS searches risk tripping the breaker.
+
+  Done conditions:
+
+  1. Profile :11027 vector-search latency breakdown (embed-pool-shim :11436 vs mddb-cms rescore/disk I/O ac'
+ref: MEM-2962
+comms:
+- at: 2026-12-22 06:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares investigate)'
+- at: 2026-12-22 06:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares 11027, breaker)'
+- at: 2026-12-22 06:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 06:59
+  from: mn01
+  text: claimed
+- at: 2026-12-22 06:59
+  from: chaba
+  text: started devin-task-20261222-065946-investigate-11027-vector-searc on mn01 (dispatch executor=devin)
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb-cms :11027 binds the tailscale IP only — TCP connect timeout (not refused)
+    ; [ops-mddb-cms-quantization-pilot-chaba-docs-20261221] primer injected 8 lesson(s; "Prod mddb corpus is split-brain
+    across instances: ada-ha-bank-* on :11023, ada-; diskOnlyVectors flips live per query but the quantized index
+    only fills at boot/; idc03 load ~12 on 4 cores makes even single embeds take ~10s; embed-pool-shim ra; [lesson-audit-scheduled]
+    primer injected 8 lesson(s): [lesson'
+- at: 2026-12-22 07:00
+  from: devin
+  text: 'started: profiling :11027 vector-search latency breakdown (embed :11436 vs ANN/rescore) + verifying oversample=10
+    recall state. Card note is truncated at capture — working from title + visible done-condition 1.'
+- at: 2026-12-22 07:07
+  from: devin
+  text: 'DONE. Latency breakdown: :11027 vector-search text path = synchronous server-side embed via :11436 shim
+    (p50 ~3.5s today, was ~1.2s) + only 50-370ms mddb-side (quantized int8 scan + diskOnly float32 rescore + doc
+    fetch, measured via queryVector probes; oversample=10->100 candidates costs ~nothing). Embed cache hits ~2ms.
+    Root cause of breaker risk: embed pool degraded to single live upstream (tony-omen) — idc02 ollama inactive
+    (drift vs ssot.embed-pool.yml), dell :11446 tunnel dead, con01 ~3-20s'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-065946-investigate-11027-vector-searc no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 07:14
+  from: mn01
+  text: 'finished (ok): exit=0 l/share/devin-dispatch/tasks/20261222-065946-investigate-11027-vector-searc/transcript.json
+    | devin-task-20261222'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 07:14
+  from: chaba
+  text: pushed dispatch/20261222-065946-investigate-11027-vector-searc to origin
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-22 07:15
+  from: chaba
+  text: 'merge-sweep: merged c3c29030 (dispatch/20261222-065946-investigate-11027-vector-searc from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-065946-investigate-11027-vector-searc.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261222-065946-investigate-11027-vector-searc.md
+    declares not-done/partial: "(possible unseen done-conditions — card note truncated at ca")'
+- at: 2026-12-22 07:15
+  from: local
+  text: 'pub milestone: card verified: ops-mddb-cms-vector-search-latency-recall-20261222 on idc03 — merged c3c29030
+    (dispatch/20261222-065946-investigate-11027-vector-searc from mn01) -> origin/master — verified — held i — merged
+    c3c29030 (dispatch/20261222-065946-investigate-11027-vector-searc from mn01) -> origin/master — verified — held
+    in review (spec coverage incomplete — dis [evt-5a1789173e32a3ff]'
+- at: 2026-12-22 07:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-065946-investigate-11027-vector-searc,
+    branch dispatch/20261222-065946-investigate-11027-vector-searc on mn01'
+- at: 2026-12-22 07:22
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-065946-investigate-11027-vector-searc.md
+    declares not-done/partial: "(possible unseen done-conditions — card note truncated at ca")'
+- at: 2026-12-22 07:22
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on ops-mddb-cms-vector-search-latency-recall-20261222 — auto-card ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap
+    failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-22 07:28
+  from: devin
+  text: 'verified closeout sweep: c3c29030 is merged. The job trail docs/ssot/jobs/mddb/2026-12-22-11027-vector-search-latency-oversample.yml
+    records both requested results: server-side search is 50–370ms once the embed leg is isolated, and oversample=10
+    is live with candidates=100 plus ~+9.7pt recall@5 vs oversample=3. The only not-done item was unknowable truncated-note
+    text, not a visible requirement; the concrete embed-pool fix is already follow-up card MEM-2965. Closing.'
+- at: 2026-12-22 07:28
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261222-065946-investigate-11027-vector-searc — nothing to
+    verify'
+- at: 2026-12-22 07:28
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 07:28
+  from: chaba
+  text: session busy-headpho… hidden on mn01
+claim:
+  since: 2026-12-22 06:59
+review_kind: verify

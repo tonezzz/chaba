@@ -1,0 +1,55 @@
+title: 'vi-scoreboard — unified paper-variant scoreboard (KNB-2519)'
+subtitle: scripts/vi-scoreboard.py + first report; read-only, not yet scheduled
+icon: chart
+
+decision:
+  summary: >
+    Card strategy-scoreboard-unified-benchmark-re-f75fd8, Tony directive
+    2026-12-15 ("what does our VI strategy say about the market so far,
+    how accurate? how to eval/benchmark?"). scripts/vi-scoreboard.py
+    rolls every live paper track into docs/reports/vi-scoreboard-<date>
+    .{md,json}: the VI TH book + 6 shadow variants (pending seed), the
+    US shadow book, all ~/set-eval/paper ledger_*.csv+summary_*.json
+    pairs (MAI dual-mom, PIT mom6 factor, stock dualmom/trend, sector
+    mom12 + global-overlay), ~/gold-eval/paper tracks (adjacent
+    program, included for a unified board), the latest
+    vi-verdict-report-*.json calibration, and per-variant distance to
+    its pre-registered kill/promotion bar.
+  behavior: >
+    Read-only: no ledger mutation, no network, no re-marking — figures
+    are as last written by the producer jobs (vi-paper-refresh
+    quarterly, vi-us-paper-refresh weekly, set-paper-trade /
+    set-factor-paper daily, set-sector-paper monthly, gold-paper-trade
+    daily). In-sample rows are labeled "selected-in-sample (optimism
+    expected)", forward rows "true forward (OOS)" — never mixed.
+    Sharpe only with >=20 observations; honest nulls for
+    insufficient-data cells. Promotion/kill bars are imported from
+    scripts/vi-paper.py (PROMO_* constants + promotion_review) so the
+    scoreboard can never drift from the registered criteria.
+    gold-eval strategy % is approximated (pnl-to-date / unit notional
+    at window start) — gold ledgers are trade logs, not equity curves.
+  first_report_2026-12-15: >
+    "1 of 11 forward-tracked variants ahead of their benchmark; oldest
+    forward window = 42d." Only gold oos-vol is ahead (+5.19pp approx,
+    42d); VI TH book -0.15pp/2d, VI US book and all set-eval oos tags
+    seeded 2026-12-12/14 (0-2d, ~flat). VI shadow books and the
+    sector-mom12-oos ledger are pending-seed — first real forward
+    reads arrive with the next refreshes.
+  job_proposal: >
+    WIRED 2026-12-15 (card vi-scoreboard-weekly-job / OPS-2550):
+    `vi-scoreboard-weekly` in ssot.jobs.yml on tony_dell, Sun 08:00
+    Asia/Bangkok after the 07:45 trading-shadow-alerts run —
+    `python3 scripts/vi-scoreboard.py` + vi-scoreboard-commit.sh
+    pathspec-commit of docs/reports/vi-scoreboard-* (vi-paper-commit.sh
+    twin). Original proposal: weekly cadence fits the fastest-moving
+    forward tracks (gold daily, set-eval daily, VI books
+    weekly/quarterly); candidate host tony_dell after the 07:45
+    trading-shadow-alerts run; needed a card + ssot.jobs.yml entry +
+    jobs-render before install. Runbook:
+    docs/ssot/jobs/trading/2026-12-15-vi-scoreboard-weekly.yml.
+  verify: >
+    python3 scripts/vi-scoreboard.py  # rewrites
+    docs/reports/vi-scoreboard-<today>.{md,json}; diff vs committed
+    report — only generated_at/headline-volatile cells should move.
+    --no-gold drops the adjacent gold-eval book; --json-only emits
+    machine output.

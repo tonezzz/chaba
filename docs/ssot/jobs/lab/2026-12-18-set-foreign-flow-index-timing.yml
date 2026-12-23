@@ -1,0 +1,52 @@
+title: 'Lab: SET foreign-flow index timing + sector-mom12 veto overlay (OPS-2625)'
+subtitle: Index-level NULL (flow coincides/chases, no lead); flow-confirmation veto on real sector-mom12 ledger = paper candidate
+icon: flask
+
+decision:
+  summary: >
+    Card foreign-flow-signal-on-set-do-net-buys-s-b67e07 (OPS-2625),
+    the deferred monthly-alignment/index-timing sibling of
+    lab-set-foreign-flow-signal + lab-flow-rotation-overlay (both ran
+    2026-12-18). Data: set-foreign-trade.csv 383 monthly obs
+    1995-01..2026-11 + set/set50/set100 daily bars + the actual
+    sector-mom12 regime6m paper ledger (239 rows). Publication-honest
+    alignment (flow month t knowable end of t+1 -> earns t+2).
+  verdict: >
+    Index-level timing NULL, confirmed harder than the sibling's
+    basket-excess NULL: corr(flow, index ret) is 0.51-0.58
+    CONTEMPORANEOUS and <=0.42 chasing at k<0; forward k=+1..+3
+    correlations (<=0.12) are fully explained by return autocorrelation
+    — incremental OLS ret~ret_lags+flow leaves |t|<=1.5 on all three
+    indexes. No decile/threshold rule survives (24 cells; best pub cell
+    SET100-mom3 non-monotone). regime6m x flow interaction is
+    SET-only and does not replicate on SET50/SET100. BUT the
+    flow-confirmation veto on the REAL sector-mom12 ledger works
+    in-sample: flat when knowable month M-1 net_int<=0 -> total
+    3.58->3.98x, Sharpe 0.548->0.711, maxDD -44%->-25%, circular-shift
+    placebo p<0.003 both deltas, separation holds pre/post-2017, and
+    flow is incremental to price momentum (2x2 within trail3 states).
+    Spec'd as paper variant --flow-veto netint, NOT live — same
+    forward-OOS standard as regime6m itself. Investor-type wayback
+    coverage confirmed unusable (28 rows/5 dates, 2022-05..2023-03).
+  data_notes: >
+    Ledger copy: ~/set-eval/paper/ledger_sector_sector-mom12_
+    mom12_regime6m.csv -> data/set_sector_mom12_regime6m_ledger.csv
+    (gitignored; provenance in script docstring). Baseline equity
+    reconstruction matches ledger eq to 3e-5 (CSV rounding of
+    port_ret_mo/turnover). Veto cost model = set_sector_paper.py
+    convention, full-book transition = 1.0 x 0.15%. Knowable flow at
+    month-end M = flow month M-1 (monthly setmktstat publishes weeks
+    after month-end). MAI columns in set-foreign-trade.csv exist from
+    2001-09 but are a different venue — excluded.
+  forward_path: >
+    If Tony wants the veto tested forward: add --flow-veto {none,
+    netint,fz24,mom3} to live/set_sector_paper.py reading
+    data/set-foreign-trade.csv month M-1, emit a second ledger tag
+    (e.g. sector-mom12-v3) in the existing set-sector-paper monthly
+    job; needs a monthly refresh of the setmktstat CSV (currently a
+    manual lab file — card a fetch job or wait for the daily
+    investor-type collector fetch_set_investor_type.py to accrue
+    ~18-24mo). Index-level use: closed — flow is coincident/chase
+    information, not a timer.
+  report: docs/reports/set-foreign-flow-index-timing-2026-12-18.md
+  script: experiments/gold-thb-usd-causality/research/set_foreign_flow_index.py

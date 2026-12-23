@@ -1,0 +1,80 @@
+id: conformance-fleet-converge-broken
+title: 'converge-fleet-services.yml is broken: missing fleet-converge.sh.j2 template + dropped mcp_health vars'
+column: backlog
+updated: 2026-12-23 06:00
+tags:
+- conformance
+- ansible
+- drift
+spec: 'Found by SSOT-conformance sweep 2026-12-22 (verdict docs/reports/conformance/verdicts/ansible-playbooks-converge-fleet-services-yml.json,
+  unit ansible/playbooks/converge-fleet-services.yml).
+
+
+  Two independent breakages, either fix restores it:
+
+
+  1. ansible/playbooks/templates/fleet-converge.sh.j2 does not exist anywhere in the repo (never committed — git
+  log --all empty; commit 8b8eb15f4bd says the playbook ''builds on uncommitted fleet-converge work''). The ''Render
+  the per-host convergence script'' task fails on every run in both audit and apply mode.
+
+
+  2. mcp_config tasks use mcp_health_enabled/mcp_health_wrapper_path/mcp_health_target_host/mcp_health_opencode_config/mcp_health_legacy_wrapper/chaba_db_host/chaba_db_port
+  — defined nowhere now. They were added to ansible/inventory/group_vars/all.yml in 8b8eb15 but dropped when ef335305c99
+  moved all.yml -> all/main.yml.
+
+
+  Decision needed: restore the template + vars (making this the canonical fleet converge), OR retire converge-fleet-services.yml
+  in favor of ansible/playbooks/converge-ocb-services.yml which header-calls itself the maintained ''Port of converge-fleet-services.yml''.
+  converge-ocb-services is already registered in playbook_registry; converge-fleet-services is not.
+
+
+  Done-when: either the playbook completes --check --diff on one host, or it is deleted and any references (jobs,
+  docs) updated.'
+ref: OPS-3078
+comms:
+- at: 2026-12-22 21:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    uncommitted)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vault-yml-multi-writer-conflict-secrets-c36908'' (backlog/idle
+    shares dropped, git, inventory, var)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    git, header, var)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    complete, git)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-warning-storm-idc03'' (review/done shares
+    git, reference)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares restore)'
+- at: 2026-12-22 21:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-22 21:45
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: spec verified against worktree during conformance sweep'
+- at: 2026-12-23 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: CI Gate - master (0500551) [2026-12-22T15:02]
+    — maps to OPS-3078'
+- at: 2026-12-23 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: CI Gate - master (b65ddb9) [2026-12-22T14:54]
+    — maps to OPS-3078'
+spec_verified: '2026-12-22'

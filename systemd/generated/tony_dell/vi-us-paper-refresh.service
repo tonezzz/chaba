@@ -1,0 +1,11 @@
+[Unit]
+Description=VI-US shadow book weekly refresh — score->select->mark->report+commit (job:vi-us-paper-refresh, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/vi-us-paper.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=3600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/vi-us-paper.py refresh
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/vi-us-paper-commit.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job vi-us-paper-refresh --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

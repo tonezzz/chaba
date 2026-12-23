@@ -1,0 +1,555 @@
+id: lab-news-event-stock-study
+title: News-event -> stock-movement assessment lane (event study on general news)
+column: done
+updated: 2026-12-23 06:06
+brief: Generalize the FDI event-study machinery to everyday news events (macro, motor shows, earnings) so each news
+  item Tony/Ada surfaces gets mapped to affected tickers/sectors and measured for abnormal returns.
+priority: medium
+tags:
+- lab,trading,news
+spec: 'Seed events (2026-12-15): RBA sold 36t gold (~half reserves, avg US$4140/oz, A$7.2B to FX) -> XAU/AUD; Motor
+  Expo 2026 closed 94,871 car bookings +26% YoY, EV/hybrid ~89% of mix, Chinese brands 8/10 top -> SET autos/EV
+  basket.
+
+
+  Reuse: experiments/fdi-sector-impact/event_study.py (market-model CARs vs SET benchmark, catalog-driven, TH sector
+  baskets + US ETFs), sector_map.yml, catalog/ schema; data/set50_stocks/<T>.csv daily harvest via live/set_stock_screen.py
+  on tony-dell; news_sentiment.py Google-News RSS fetch/dedupe machinery; idea-register.yml + screens/run_screen.py
+  for falsifiable-hypothesis eval; research/gdelt_* for theme->ticker at scale; corporate_group_linkage.py for supply-chain
+  mapping.
+
+
+  Steps: (1) event-corpus schema (date, headline, tickers/sectors, direction) + seed the two events; (2) extend
+  event_study.py to consume the general-news catalog and add single-stock CAR mode over set50_stocks; (3) optional
+  per-stock/per-sector Google News feeds (SET50 + WATCH list) feeding the corpus; (4) register hypotheses in idea-register.yml,
+  eval via screens harness, survivors feed set_stock_screen/overlay gates.
+
+
+  Related patch pending landing: news_sentiment.py xau lexicon sell-side fix (uncommitted in exec checkout on tony-macbook
+  — needs governed merge path).'
+ref: OPS-2596
+comms:
+- at: 2026-12-15 19:09
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 19:22
+  from: devin
+  text: 'v0 started+landed on branch feat/news-event-study (commit 2531c48e2ff, pushed to origin). Delivered: (1)
+    news_event_study.py in fdi-sector-impact — general-news CAR lane reusing event_study.py panels/sector_map, catalog/news_events_{th,us}.jsonl
+    schema (direction + dir_map per basket), single-ticker baskets (GLD, AUDUSD=X added to fetch_us_prices.py),
+    no right-edge guard for fresh events; (2) seeds: Motor Expo 2026 + RBA gold sale; (3) xau lexicon sell-side
+    patch riding same commit. First runs: '
+- at: 2026-12-15 19:43
+  from: devin
+  text: 'Producer wired + merged to master (news_event_feeds.py). 13 Google-News-RSS feeds (8 TH, 5 US) -> data/news_candidates.jsonl
+    with sector tag hints; dedupe via seen-file; promotion to catalog stays manual/agent. First run backfilled 1163
+    candidates (692 TH — incl. today''s SET -8.94pt close on foreign/proprietary >5bn selling). Branch feat/news-event-study
+    + feat/news-event-feeds both merged+pushed. Remaining gaps: candidates need a review surface (board-api card
+    or CMS page?), per-stock feeds for'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c8c5c98) [2026-12-15T12:55]
+    — maps to OPS-2596'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c0ee1f5) [2026-12-15T12:47]
+    — maps to OPS-2596'
+- at: 2026-12-16 08:56
+  from: tony
+  text: news-event promote e63f2852eb77 -> th-news-20261214-e63f2852eb77 (2026-12-14, bullish, baskets=estates,construction,fitout)
+    by tony
+- at: 2026-12-16 08:56
+  from: tony
+  text: news-event promote 76af3e0ab861 -> th-news-20261211-76af3e0ab861 (2026-12-11, bullish, baskets=construction,suppliers,operations)
+    by tony
+- at: 2026-12-16 08:56
+  from: tony
+  text: news-event promote fd887f1319c9 -> th-news-20261215-fd887f1319c9 (2026-12-15, bullish, baskets=-) by tony
+- at: 2026-12-16 08:56
+  from: chaba
+  text: 'news-event feeds: 7391 new candidates (th 5582, us 1809)
+
+    • [th/set-index] หุ้นไทยวันนี้ร่วง 8.94 จุด ขาย KBANK-SCB-DELTA - Thunhoon  cid=aa38a1d6d102
+
+    • [th/set-index] CBG ม้ามืดเข้า SET50 ครึ่งแรกปี 70 พ่วง CENTEL-IRPC-KCE-SPRC ตามโผ - ข่าวหุ้นธุรกิจออนไลน์  cid=4eb0073333de
+
+    • [th/set-index] หุ้นไทยเช้าวันนี้ ร่วง 6.66 จุด กลุ่มหุ้นเทคฯผันผวน- ฟันด์โฟลว์ไหลออก - bangkokbiznews  cid=5bac50e95c64
+
+    • [th/set-index] CBG CENTEL KCE SPRC IRPC ผงาด SET 50 ครึ่งปีแรก 70 | การเงินธนาคาร - LINE TODAY  cid='
+- at: 2026-12-19 06:08
+  from: chaba
+  text: 'news-event feeds: 2707 new candidates (th 1626, us 1081)
+
+    • [th/set-index] กรุงเทพธุรกิจ. . ตลท. ต่อเวลา Uptick อีก 6 เดือน ช่วยพยุงหุ้นไทย? | SET Afternoon | 18–12-  cid=d30f7ca0b5d2
+
+    • [th/set-index] หุ้นไทยปิดบวกเล็กน้อย 1.41 จุด โบรกชี้นักลงทุนชะลอ คาดตลาดซึมต่อรับวันหยุดยาว - bangkokbiz  cid=257be0e18669
+
+    • [th/set-index] หุ้นไทยวันนี้ดีดขึ้น 1.41 จุด ซื้อ IVL-HANA-MINT - Thunhoon  cid=5f1008c4af29
+
+    • [th/set-index] เฉลยวิธีเทรด หุ้นเข้า SET50 จับจังหวะเก็บตามกอง Passive Fund รอขายทำกำไรต้นเดือ'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.96 > 0.7)'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:33
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:34
+  from: chaba
+  text: started devin-task-20261219-173428-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks
+    (chaba-data gold-thb-usd-causality) is NOT split-adjusted — alway; tony-omen dispatch failures on trading-eval
+    cards are environ'
+- at: 2026-12-19 17:35
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-173428-seed-events-2026-12-15-rba-sol.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 18:05'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:08
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:09
+  from: chaba
+  text: started devin-task-20261219-180938-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-19 18:10
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-180938-seed-events-2026-12-15-rba-sol.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 18:10
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 19:10'
+- at: 2026-12-19 18:28
+  from: tony
+  text: retry requested
+- at: 2026-12-19 18:29
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:29
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:29
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:29
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:29
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:30
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:32
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:34
+  from: chaba
+  text: started devin-task-20261219-183426-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-19 18:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-180938-seed-events-2026-12-15-rba-sol no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 18:34
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no (column -> backlog)'
+- at: 2026-12-19 18:35
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 19:05'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~222s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~47s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:03
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 19:06
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:07
+  from: chaba
+  text: started devin-task-20261219-190725-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-19 19:08
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-190725-seed-events-2026-12-15-rba-sol.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:08
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 20:08'
+- at: 2026-12-19 19:09
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:04
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:11
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:11
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:12
+  from: chaba
+  text: started devin-task-20261219-201213-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-19 20:12
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:42'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:21
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 23:23
+  from: chaba
+  text: started devin-task-20261219-232300-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 23:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-19 23:24
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-232300-seed-events-2026-12-15-rba-sol.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 23:24
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-20 00:24'
+- at: 2026-12-19 23:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-19 23:31
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 00:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 00:26
+  from: chaba
+  text: started devin-task-20261220-002613-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 00:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-20 00:26
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-002613-seed-events-2026-12-15-rba-sol.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-20 00:26
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-20 03:26
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-20 03:26
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.08 > 1.5)'
+- at: 2026-12-20 03:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 03:27
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-20 03:27
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 03:27
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 03:27
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 03:27
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 03:29
+  from: chaba
+  text: started devin-task-20261220-032903-seed-events-2026-12-15-rba-sol on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 03:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-20 03:29
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-032903-seed-events-2026-12-15-rba-sol.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 03:29
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-20 03:59'
+- at: 2026-12-20 03:30
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-20 04:30'
+- at: 2026-12-20 03:32
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 03:32
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-20 03:32
+  from: chaba
+  text: started devin-task-25691220-033240-seed-events-2026-12-15-rba-sol on tony-dell (dispatch executor=claude)
+- at: 2026-12-20 03:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack BOTH `experiments/fdi-sector-impact/data/set_stocks/` (i; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [lab-news-event-stock-study] primer injected 8 lesson(s): Dispatch worktrees on ; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; set_pit_stocks (chaba-data gold-thb-usd-causality)
+    is NOT spl'
+- at: 2026-12-20 03:37
+  from: devin
+  text: 'dispatch 25691220-033240 (tony-dell): spec work verified already on master — seeds (Motor Expo + RBA) in
+    catalog/news_events_{th,us}.jsonl, news_event_study.py single-ticker CAR mode, feeds+3 jobs live on idc03 (feeds
+    06:05 / study 06:35 / rescore monthly), xau lexicon fix landed via 20c441e5f47. Closed the one real gap: registered
+    hypotheses in idea-register.yml — news-event-chatter-car=verdict-dead (NULL at n=46 GDELT re-run), news-event-promoted-car=screening
+    (thin-n=5, rescore accumulates). '
+- at: 2026-12-20 03:42
+  from: tony-dell
+  text: 'finished (ok): exit=0 e=https://github.com/github/github-mcp-server, org.opencontainers.image.version=1.11.0)
+    | devin-task-25691220-033'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 03:42
+  from: chaba
+  text: pushed dispatch/25691220-033240-seed-events-2026-12-15-rba-sol to origin
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: auto-merged 216e690d (dispatch/25691220-033240-seed-events-2026-12-15-rba-sol) → origin/master
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-033240-seed-events-2026-12-15-rba-sol,
+    branch dispatch/25691220-033240-seed-events-2026-12-15-rba-sol'
+- at: 2026-12-20 03:50
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691220-033240-seed-events-2026-12-15-rba-sol.md
+    declares not-done/partial: "register hypotheses in idea-register.yml, eval via screens h")'
+- at: 2026-12-20 03:50
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as lab-news-event-stock-study-spec-gap
+    (1 item(s): register hypotheses in idea-register.yml, eval via screens harness, survivors feed set_stock_screen/overlay
+    gates)'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (216e690) [2026-12-19T20:44]
+    — maps to OPS-2596'
+- at: 2026-12-20 06:11
+  from: chaba
+  text: 'news-event feeds: 1029 new candidates (th 612, us 417)
+
+    • [th/set-index] กรุงเทพธุรกิจ. . หุ้นไทยหมดรอบ? วอลล์สตรีทเตือน ''สหรัฐ'' คุมชิป ฉุด DELTA วูบ 2 ล้านล้าน |   cid=0c04341418ed
+
+    • [th/set-index] กสิกรไทย คาดหุ้นไทยสัปดาห์หน้า จับตาประชุมกนง.-เงินทุนต่างชาติ - Thunhoon  cid=affa6e8d3243
+
+    • [th/set-index] คาดหุ้นไทยสัปดาห์หน้าแกว่งกรอบ 1,415-1,475 จุด จับตา! กนง.-ตะวันออกกลาง - The Bangkok Insi  cid=c425b990b748
+
+    • [th/set-index] ภาพรวมกลยุทธ์การลงทุนหุ้นไทยปี 2570 - มติชนออนไลน์  cid=6dd186e77c2'
+- at: 2026-12-21 06:07
+  from: chaba
+  text: 'news-event feeds: 785 new candidates (th 456, us 329)
+
+    • [th/set-index] คัด 5 หุ้นใหญ่ SET50 ราคาต่ำ P/E ไม่ถึง 10 เท่า แถมปันผลสูงเกิน 5% ต่อเนื่อง 3 ปี - Thaira  cid=d862fe068283
+
+    • [th/set-index] ต่างชาติเทหุ้นไทย 3.75 พันล้าน สถาบัน–โบรกร่วมขาย รายย่อยสวนซื้อ 4.03 พันล้าน - Thunhoon  cid=25bb4cf493ad
+
+    • [th/set-index] บลูมเบิร์กชี้ “หุ้นไทย” เสี่ยงต่างชาติขายสุทธิปีที่ 4 ติดต่อกัน หลังแรงฟื้นตัวเริ่มแผ่ว -   cid=f5292d1d3086
+
+    • [th/set-index] บล.กสิกรฯ คาดดัชนีหุ้นไทยสัปดาห์หน้า 1,415-1,500 จับต'
+- at: 2026-12-21 21:44
+  from: devin
+  text: 'verified closeout sweep: terminal remainder lab-news-event-stock-study-spec-gap is done/verified; hypotheses
+    registered, screens harness evals executed, zero survivor cells verified in dispatch-outcome-25691220-035409.
+    Closing this card because the spec-gap chain has no remaining actionable item.'
+- at: 2026-12-21 21:44
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-033240-seed-events-2026-12-15-rba-sol — nothing to
+    verify'
+- at: 2026-12-21 21:44
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 21:44
+  from: chaba
+  text: session planet-lotus… hidden on tony-dell
+- at: 2026-12-22 06:08
+  from: chaba
+  text: 'news-event feeds: 1162 new candidates (th 626, us 536)
+
+    • [th/set-index] เงินบาทอ่อนค่าสุดในรอบ 20 เดือน ขณะที่ดัชนีหุ้นไทยปรับตัวขึ้นจากสัปดาห์ก่อน - kasikornbank  cid=50fa2b7bd9eb
+
+    • [th/set-index] เปิดลายแทง 18 หุ้น SET50 ราคาต่ำบุ๊ก - Share2Trade  cid=d0c0d4e87dfb
+
+    • [th/set-index] หุ้นไทยปิดบวก 10.53 จุด DELTA พุ่ง 4.03% นำตลาด รายย่อยขายเฉียด 2 พันล้าน - thansettakij  cid=81a9620add61
+
+    • [th/set-index] "กองทุน-พร็อพ-ต่างชาติ" เคาะซื้อหุ้นไทยเฉียด 2 พันล้าน ดัน SET ปิดบวก 10 จุด - ข่าวหุ้นธุร  '
+- at: 2026-12-23 06:06
+  from: chaba
+  text: 'news-event feeds: 1167 new candidates (th 617, us 550)
+
+    • [th/auto] LEAPMOTOR ยืดโปร Motor Expo ถึงสิ้นปี อัดส่วนลด B03X–B10 พร้อมแพ็กเกจสิทธิประโยชน์ 1 แสนบา  cid=c545f40c1c3d
+
+    • [th/auto] ไพรม์มัส กรุ๊ป โชว์ผลงาน Motor Expo 2026 ครองแชมป์ยอดจอง 4 แบรนด์ชั้นนำ - ประชาชาติธุรกิจ  cid=9c2b2097aecc
+
+    • [th/auto] iCAUR ปลื้ม V27 REEV กวาดยอด 2,359 คัน งาน Motor Expo 2026 - motorexpo.co.th  cid=49176d40157f
+
+    • [th/auto] Chery เสริมบริการ ขยายคลังอะไหล่เพิ่ม 2 เท่า - motorexpo.co.th  cid=831f05764d22
+
+    • [t'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797712170
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1 evin-task-20261220-032903-seed-events-2026-12-15-rba-sol.service: Failed with result ''exit-code''.
+    | devin-task-20261220-032903-seed-events-2026-12-15-rba-sol.service: Consumed 4.044s CPU time over 4.660s wall
+    clock time, 214.1M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 18:34
+    zero_commit: 2026-12-19 19:09
+    zero_commit_streak: 2
+    close_held: 2026-12-20 03:50
+    spec_cov_carded: lab-news-event-stock-study-spec-gap
+  result: 'exit=0 e=https://github.com/github/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691220-033240-seed-events-2026-12-15-rba-sol.service:
+    Consumed 2min 14.978s CPU time over 5min 11.238s wall clock time, 1.4G memory peak.'
+  runner: tony-dell
+  task_id: 25691220-033240-seed-events-2026-12-15-rba-sol
+  verified: true
+claim:
+  since: 2026-12-20 03:32
+spec_verified: '2026-12-19'
+review_kind: verify

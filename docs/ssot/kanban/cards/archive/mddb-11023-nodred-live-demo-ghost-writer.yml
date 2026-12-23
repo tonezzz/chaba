@@ -1,0 +1,38 @@
+id: mddb-11023-nodred-live-demo-ghost-writer
+title: 'Unidentified writer: nodred-live-demo docs land on :11023/ada-cms-pages'
+column: done
+updated: 2026-12-21 04:21
+brief: 'After the :11023 residue purge + all known plane-routing fixes (ada-voice a7ac89a, chaba a6e135fc083), a
+  doc keyed nodred-live-demo reappeared in :11023/ada-cms-pages within ~10min of re-delete (deletedCount=1, search
+  now []). Not written by any script in chaba or ada-voice (grep clean). Suspects: a service on another host (omen/mn01/idc02),
+  a manual/demo writer, or mddb-internal path. Find the producer: check write timestamps vs unit/timer runs on all
+  hosts, journal for nodred, and any CMS publish path that bypasses plane_base_for. If it is a live demo page it
+  belongs on :11027; if one-off, i'
+priority: low
+ref: MEM-2263
+comms:
+- at: 2026-12-13 13:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 14:00
+  from: devin
+  text: 'Additional sighting same window: :11023/ada-cms-pages also received cms-audit-report (meta generated_by=cms-audit.py
+    --publish) — script default is :11027 but a unit/env pin MDDB_BASE_URL=:11023 would override it; no cms-audit
+    unit found on idc03/dell user systemd or cron — likely CI/manual/other host. Probe doc guard-probe-delete-me
+    written+deleted during readOnly test (collection-config readOnly did NOT enforce — write succeeded; API shape
+    may differ, verify before relying on it).'
+- at: 2026-12-13 14:23
+  from: devin
+  text: 'RESOLVED 2026-12-13 — no ghost writer exists. Both sightings were MDDB search-index lag after delete-collection:
+    docs deleted but still briefly searchable (nodred-live-demo seen seconds post-delete; cms-audit-report same
+    window). Evidence: (1) Node-RED on tony-dell is MASKED/dead (systemctl --user: masked, podman ps empty, :1880
+    unreachable) and flows.json untouched since 2026-11-19 already posts :11027; (2) :11027 has no nodred-live-demo
+    at all — flow not running; (3) definitive sweep of 34 for'
+- at: 2026-12-13 14:23
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

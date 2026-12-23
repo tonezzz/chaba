@@ -1,0 +1,36 @@
+id: timer-alert-idc03-mail-ci-cardify
+title: Timer mail-ci-cardify on idc03 failing
+column: done
+updated: 2026-12-19 06:21
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-18 06:02) of `mail-ci-cardify.service` on `idc03` result=exit-code — investigate journal: `journalctl
+  --user -u mail-ci-cardify.service` on the host. See CMS `timer-timeline-idc03`.'
+ref: KNB-0029
+comms:
+- at: 2026-12-18 08:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 08:50
+  from: devin
+  text: '[still suspicious] Last run (12-18 06:02) of `mail-ci-cardify.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mail-ci-cardify.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-18 19:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 06:21
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-19 06:05 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 06:21
+  from: tony
+  text: closed by tony
+spec: 'Investigate the failure of the user systemd service `mail-ci-cardify.service` on host `idc03` by checking
+  the journal logs via `journalctl --user -u mail-ci-cardify.service` and cross-referencing the CMS entry `timer-timeline-idc03`.
+  Host: idc03. Repo: chaba. Constraints: Only use the specified host and journalctl command; do not modify system
+  state unless root cause is identified and a fix is required. Done-condition: A comment is posted to the card detailing
+  the exit code, stderr/stdout error messages from the journal, and the root cause of the failure.'
+action:
+  status: done

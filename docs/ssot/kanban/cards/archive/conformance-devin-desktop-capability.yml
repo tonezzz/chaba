@@ -1,0 +1,125 @@
+id: conformance-devin-desktop-capability
+title: Declare devin_desktop capability in ssot.host-software.yml (or document exclusion)
+column: done
+updated: 2026-12-21 04:21
+spec: 'Found by conformance sweep 2026-12-12 (unit ansible/playbooks/devin-desktop-update.yml, verdict docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-update-yml.json).
+  ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software,
+  but there is no `devin_desktop` capability — the devin-desktop .deb on the four devin_desktop_hosts (tony-dell,
+  tony-omen, tony-macbook, mn01) is only verified by the update playbooks own asserts, never by the declared-capability
+  audit lane. Options: (a) add a devin_desktop capability with probe `dpkg-query -W -f=%{Version} devin-desktop`
+  + hosts entries for the 4 desktop hosts (all already have devin_cli declared); (b) document in ssot.host-software.yml
+  why GUI desktop packages are out of scope for the capability registry. Small SSOT-only change; declare+verify
+  symmetry per ssot.ansible-change-procedure.yml.'
+ref: DEV-2239
+comms:
+- at: 2026-12-12 21:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 10:34
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 10:34
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 10:35
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 10:35
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.14 > 0.75)'
+- at: 2026-12-13 10:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.59 > 0.7)'
+- at: 2026-12-13 10:36
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-13 10:36
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 10:45
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 10:49
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 10:51
+  from: con01
+  text: claimed
+- at: 2026-12-13 10:51
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 10:51
+  from: chaba
+  text: started devin-task-20261213-105145-found-by-conformance-sweep-202 on con01 (dispatch executor=claude)
+- at: 2026-12-13 10:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02 controller):
+    re-; [con01-mddb-follower-compaction] DONE + verified live (devin ~21:00): new playbo; [runner-auto-con01] ANSIBLE
+    SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; VPS hosts idc02/idc03/con01 boot graphical.target with
+    zero desktop packages — c; audit playbooks'' --check --diff on a fresh worktree fails on missing reports/ans;
+    audit playbooks'' --check --diff on a FRESH worktree fails on '
+- at: 2026-12-13 10:55
+  from: devin
+  text: 'DONE (option a): devin_desktop capability declared in ssot.host-software.yml — dpkg-query probe, reported-not-gated,
+    on tony-dell/tony-omen/tony-macbook/mn01 (= devin_desktop_hosts). Verified live: all 4 report devin-desktop
+    3.17.16-1796795303. Bonus fix: hosts key kk-macbook renamed to tony-macbook (dead tailnet identity — host-ready-check
+    could never ssh it; sw_key_map now self-maps) and parity gate now checks devin_desktop_hosts<->capability. Commits
+    f1ca998 + 11343b3 on dispatch branch; job '
+- at: 2026-12-13 11:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-105145-found-by-conformance-sweep-202 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 11:03
+  from: chaba
+  text: 'merge-sweep: merged d8826760 (dispatch/20261213-105145-found-by-conformance-sweep-202 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-105145-found-by-conformance-sweep-202.md)
+    — auto-closed'
+- at: 2026-12-13 11:03
+  from: local
+  text: 'pub milestone: card verified: conformance-devin-desktop-capability on idc03 — merged d8826760 (dispatch/20261213-105145-found-by-conformance-sweep-202
+    from con01) -> origin/master — verified — auto- — merged d8826760 (dispatch/20261213-105145-found-by-conformance-sweep-202
+    from con01) -> origin/master — verified — auto-closed [evt-b45a66ca38df59c6]'
+- at: 2026-12-13 11:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-105145-found-by-conformance-sweep-202,
+    branch dispatch/20261213-105145-found-by-conformance-sweep-202 on con01'
+- at: 2026-12-13 11:03
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 11:03
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 11:03
+  from: chaba
+  text: pushed dispatch/20261213-105145-found-by-conformance-sweep-202 to origin
+- at: 2026-12-13 11:03
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-105145-found-by-conformance-sweep-202 - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 11:02
+  verified: true
+claim:
+  since: 2026-12-13 10:51
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 11:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-105145-found-by-conformance-sweep-202.md

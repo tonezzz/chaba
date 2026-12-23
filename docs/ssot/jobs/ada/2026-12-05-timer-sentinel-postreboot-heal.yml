@@ -1,0 +1,44 @@
+title: Timer sentinel post-reboot false-heal fix
+id: 2026-12-05-timer-sentinel-postreboot-heal
+kind: incident-fix
+ref: OPS-1761
+card: timer-sentinel-postreboot-false-heal
+host: fleet (collector on tony-dell; sentinel timers per-host)
+summary: >-
+  timer-sentinel auto-closed timer-alert cards minutes after host
+  reboots because _heal_reason trusted SVC_Result=success, which is
+  per-boot runtime state: a oneshot that has not run since the last
+  reboot reports the default "success" (observed "result=success at -"
+  on timer-alert-tony-macbook-kk-external-backup 2026-12-04 17:48, and
+  again 2026-12-05 13:37 on opencode-models-verify cards while the
+  service was still failing fleet-wide).
+root_cause:
+  - 'systemd Result is reset each boot; never-run units read success.'
+  - 'state.json carried no proof the service exited in the current
+    boot — only Result, LastTriggerUSec, and a wall-clock "last".'
+fix:
+  - file: scripts/ada/timer-timeline-update.py
+    changes:
+      - 'COLLECT_SH now also reads ExecMainExitTimestampMonotonic per
+        service; parsed into timers[name].exit_mono (usec since boot)
+        and persisted to state.json.'
+  - file: scripts/ada/timer-sentinel.py
+    changes:
+      - '_heal_reason requires exit_mono > 0 before treating
+        result=success as healed — nonzero monotonic exit timestamp
+        proves a real service exit happened this boot. Missing field
+        (state.json from a pre-fix collector) is treated as
+        unverifiable: card stays open.'
+verification:
+  - 'tests/ops/test_timer_sentinel_heal.py — 6 cases: post-reboot
+    default success stays open, real this-boot success closes,
+    missing exit_mono stays open, still-failing/disabled/unreachable
+    stay open. python3 -m unittest tests.ops.test_timer_sentinel_heal'
+notes:
+  - 'Residual race (unchanged): a failure landing between the 15-min
+    sweep collect and the sentinel tick can still see a stale success
+    (OPS-1150 14:15 case). Fixing that needs a live systemctl check in
+    reconcile — out of scope here.'
+  - 'Deploy: both scripts ship via the normal repo sync; until the
+    collector writes exit_mono, heals conservatively stall (cards stay
+    open) rather than false-close.'

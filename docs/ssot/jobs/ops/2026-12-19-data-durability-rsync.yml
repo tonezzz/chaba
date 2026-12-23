@@ -1,0 +1,91 @@
+title: Data durability rsync — nightly pull replica of gitignored datasets to mn01
+date: 2026-12-19
+dispatch: 20261219-095239-evidence-chat-2026-12-19-ops-1
+card: ops-data-durability-rsync
+ref: OPS-1731 (lab-data-asset-catalog)
+
+problem: |
+  OPS-1731's data-asset catalog showed every interesting dataset is
+  gitignored, single-host, single-copy. fleet-restic-backup covers only
+  the rebuild set (~/.config, ~/.local, ~/.ssh, etc-snapshot) — NOT
+  ~/gold-eval, ~/bank-harvest, ~/set-eval, or experiments/*/data.
+  fetch_set_archive.py (~2min), fetch_us_prices.py and the GDELT
+  news_candidates backfill (hours under ~1req/few-min/IP throttle) are
+  expensive to regenerate; one disk loss = the harvest is gone.
+
+change: |
+  - scripts/data-durability-sync.sh — pull-model rsync runner. Executes
+    ON the replica host, pulls each declared leg over ssh+tailnet.
+    ADDITIVE only (no --delete anywhere: a durability copy must
+    survive upstream deletions; no leg is a pure cache). Global deny
+    list excludes *.env/.env.*/ *.env / *secret* / *credential* /
+    *.pem / *.key / id_rsa* / id_ed25519* / .git / __pycache__.
+    flock-serialized, MIN_FREE_GB=20 dest guard, per-leg continue-on-
+    error, --dry-run itemizes, optional leg substring filter, writes
+    ~/data-durability/status.json + board-api /inbox alert on failure.
+  - docs/ssot/infrastructure/ssot.jobs.yml — job data-durability-sync,
+    host mn01, on_calendar '*-*-* 04:10:00' +07 (between ada-standby-
+    sync 03:16 / mn01-canary 03:30 and fleet-restic-backup 05:30),
+    Persistent, TimeoutStartSec=2h, Nice=10, emit_run, condition_path
+    guard until chaba-repo-sync lands the script post-merge.
+  - systemd/generated/mn01/data-durability-sync.{service,timer}
+    rendered via scripts/render-jobs.py --host mn01.
+
+coverage: |
+  Replica root on mn01: ~/data-durability/<src_host>/<path>/. Legs:
+    tony-dell  gold-eval/            YLG book + watch/paper/forecast/
+                                     imports state (~17M, confidential)
+    tony-dell  bank-harvest/         kasset+cash ledgers, txns.db,
+                                     pdf-index.db (~84M, confidential)
+    tony-dell  set-eval/             SET strategy eval state + shadow
+                                     alerts (~18M)
+    tony-dell  CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/
+                                     price panels + SET50 factsheets
+                                     (~1.48G, 9215 files)
+    idc03      CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/data/
+                                     SET archive (set_stocks 87 csv),
+                                     us_prices (14), news_candidates.jsonl
+                                     GDELT pool, seen-state (~35M)
+    idc03      .../fdi-sector-impact/catalog/   event/FDI/news catalog (~86K)
+    idc03      .../chaba-tony-dell/data/        vi-*, etoro, digests (~24M)
+  Deliberately excluded: macbook bank-harvest/gold-eval (already stale/
+  frozen legacy copies per catalog), ~/.config/secrets everywhere
+  (restic rebuild set owns it), MDDB collections (own backup tier),
+  gdrive assets (already off-host), event_news_links.jsonl (study
+  output lived only in a GC'd dispatch worktree — nothing to copy;
+  the whole fdi data dir is covered so any future run's output lands
+  in the replica automatically).
+
+deployment: |
+  mn01 chosen over idc02: load 0.6 vs 6.0 (4 cores), 115G vs 30G free.
+  ssh mn01 -> {tony-dell,idc03} BatchMode verified 2026-12-19 (same
+  path web-srv-sync uses idc02->sources). First full sync ~1.66G run
+  manually from staged copy ~/data-durability-sync.staged.sh (pre-merge
+  bootstrap — the committed unit points at the repo path which lands
+  via chaba-repo-sync after merge; condition_path keeps the unit inert
+  until then). Units installed to mn01 ~/.config/systemd/user +
+  daemon-reload + enable --now data-durability-sync.timer.
+
+verify: |
+  - dry-run: 7/7 legs itemized, zero secret-pattern hits in file list
+  - full run: see card comms / status.json on mn01
+  - restore spot-check: reverse rsync of one file, sha256 compared
+
+restore: |
+  The replica is additive/pull-based — restore is a reverse pull from
+  mn01 back to the source host. Example (run on the SOURCE host or any
+  host with ssh to both):
+    rsync -az mn01:~/data-durability/tony-dell/gold-eval/ ~/gold-eval/
+  Per-leg mapping is 1:1 — replica path
+  ~/data-durability/<host>/<src-rel>/ mirrors <host>:~/<src-rel>/.
+  Add --delete ONLY if you want the source to exactly match the
+  replica (normally you don't — the source is authoritative and
+  newer). For a whole-host loss, rsync each leg back then re-run the
+  producing jobs to catch up.
+
+notes: |
+  bank-harvest txns.db/pdf-index.db are live sqlite DBs — a nightly
+  additive copy can catch a mid-write state; acceptable for a
+  durability tier (restic of the dir would have the same property).
+  kasset-search cache subdir is included (small); no pure-cache legs
+  exist so --delete is never used anywhere.

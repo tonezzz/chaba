@@ -1,0 +1,60 @@
+title: Trading strategy — expanded SET intraday coverage and market metadata
+subtitle: Card trading-strategy-evaluation-program — SET100 universe, MAI/SET100 indexes, quote snapshots, breadth summary
+icon: database
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-strategy-evaluation-program
+  summary: |
+    Tony asked to improve the SET intraday collector and expand coverage.
+    The collector default universe is upgraded from a stale hardcoded SET50
+    list to five reference series (^SET.BK, ^SET50.BK, ^SET100.BK, ^MAI.BK,
+    TDEX.BK) plus the latest known 100 SET100 constituents from the tracked
+    point-in-time constituent file, unioned with additional stock tickers
+    present in the local daily research panel (currently JTS, so 101 stock
+    symbols / 106 total symbols; stale panel name THCOM is excluded because
+    its daily file stopped updating in September). If the PIT file becomes stale,
+    the collector uses its latest validity horizon rather than silently
+    dropping coverage; if it is missing, it falls back to the legacy SET50
+    list.
+
+    Existing bar CSV consumers are preserved exactly: each series still
+    append/dedupes ts,open,high,low,close,volume with epoch-UTC timestamps.
+    The expansion uses metadata already present in the same Yahoo chart
+    responses — no quote endpoint, scraping, credentials, or extra HTTP
+    requests. New runtime artifacts are _quote_snapshots.csv (one row per
+    symbol per run with instrument names/types, official previous close,
+    day open/high/low/volume, 52-week bounds, and regular-market metadata),
+    _market_summary.json (latest breadth/index/gainer/loser snapshot), and
+    _market_summary.csv (forward breadth history). Partial custom-symbol
+    probes are explicitly marked partial_universe so they are not mistaken
+    for full-market breadth.
+
+  deployment: |
+    Merged to master through branch head/merge commit 794a5c0f09c
+    (implementation commits 0d01a84471a and 30dfcf0ee0d). The systemd
+    command does not change; deployment is repo sync on tony_dell. The
+    tony-dell job checkout advanced to 4460871da728 and git merge-base
+    confirms it contains 794a5c0f09c before the first scheduled run.
+
+  verification: >-
+    - Jev code-decision consulted twice. Both rounds chose the narrow
+      chart-metadata upgrade strongly (second confidence 0.926) but noul
+      semantics/minimality gates failed, verdict re-propose; convention
+      passed. Proceeded with the narrowed no-extra-endpoint design and
+      recorded the disagreement in evals/results/jev/code-decision-live.jsonl.
+    - python3 -m py_compile collect_set_intraday.py — OK.
+    - Small live probe (^SET.BK, ^MAI.BK, KCE.BK, 5m): 3/3 series OK,
+      3 quote rows, zero errors; day_open validation passed.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+lessons:
+  - The hardcoded SET50 collector universe had already drifted from the
+    point-in-time constituent file; dynamic constituent loading is safer
+    than maintaining a second list by hand.
+  - Yahoo chart metadata is valuable even when the quote endpoint is
+    unauthorized — official previous close, day range/volume, 52-week bounds
+    and instrument names are already returned with bar fetches.
+  - Manual partial probes must not masquerade as full-market breadth;
+    collection artifacts need an explicit partial_universe flag.

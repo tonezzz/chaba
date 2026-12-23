@@ -1,0 +1,31 @@
+{
+  "unit": "ansible/playbooks/authelia-deploy.yml",
+  "slug": "ansible-playbooks-authelia-deploy-yml",
+  "audited_at": "2026-12-07T21:55:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Gated converge of the Authelia forward-auth SSO pilot on tony-dell: installs the podman quadlet from stacks/tony-dell/authelia/, bootstraps ~/.config/secrets/authelia*.env with on-target openssl-generated secrets, renders users_database.yml on-host (argon2id hash never enters the repo), starts authelia.service and waits on /api/health. Card authelia-totp-sso-pilot.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Approval gate is real: authelia_apply defaults false, every mutating task is `when: authelia_apply | bool`, and the header documents the exact ansible-run.sh --check/--diff preview and apply invocations — matches the read-only-by-default / gated-mutation contract.",
+    "Scope is pinned: hosts: tony-dell plus an explicit inventory_hostname assert that fails on any other host — satisfies target_policy and the playbook's own SAFETY block.",
+    "Secrets hygiene is exemplary: env files generated ON the target with openssl rand, umask 077 + chmod 600, only existence checks (stat) cross the wire, no slurp/template of secret values; users_database.yml rendered on-host via template with the hash produced by `podman run authelia crypto hash generate` — the committed users_database.yml.j2 contains no hash.",
+    "Declared-state symmetry: the deployed authelia.service user unit is already declared in ssot.audit.hosts.yml (tony-dell expected_services, podman quadlet note) and the portal/route surface is declared in ssot.routes.yml (:8446 serve mount + authelia route + authelia-pilot static route) — the playbook correctly does NOT manage Caddy routes or tailscale serve state, deferring to the declared mirrors (render-routes.py / check-serve-config.py).",
+    "Idempotent converge shape: stat-gated secret bootstrap, copy/template tasks are naturally idempotent, daemon-reload only fires when the quadlet changed, restart only on config/users-db/env-jwt change, health endpoint polled with retries as consumer proof.",
+    "Rollback is stated in the header (disable unit, remove forward_auth block, tailscale serve off) per the rollback contract."
+  ],
+  "drift_or_risk": [
+    "Not registered in ssot.ansible-change-procedure.yml playbook_registry and carries no ssot.jobs.yml entry — it is a one-shot pilot converge, so this is arguably correct (no recurring job), but a registry line would aid discovery; minor.",
+    "Gated-apply traceability vars (card_id/card_ref per the OPS-1424 var_contract) are not enforced — the contract formally applies to the prep/plan/apply/verify pilot family, and this playbook predates/parallels it; the card ref is only in comments. Worth noting, not blocking.",
+    "Minor robustness nits: 'Enable and start' uses changed_when on 'Created symlink' so enable --now always reports changed-ish semantics via stdout parsing; the JWT-ensure shell task has failed_when:false + a fragile changed_when ('AUTHELIA_IDENTITY' in stdout — the echo of the appended line); users_database render depends on parsing `awk '{print $2}'` of the hash CLI output.",
+    "users_database.yml.j2 template renders the WHOLE users db each apply — fine for the single-user pilot, would need care if a second user is ever added out-of-band."
+  ],
+  "followups": [
+    {"kind": "lesson", "ref": "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml", "note": "If more one-shot gated deploy playbooks appear, consider whether playbook_registry should list them or explicitly exempt single-card pilots."}
+  ],
+  "evidence": "yaml.safe_load parse OK (1 play, 18 tasks); stacks/tony-dell/authelia/{authelia.container,configuration.yml,users_database.yml.j2} all exist; configuration.yml confirmed secret-free (secrets via EnvironmentFile=~/.config/secrets/authelia.env); authelia.service declared in ssot.audit.hosts.yml:231 and routes in ssot.routes.yml:40,148,235; no ssot.jobs.yml entry found (grep authelia) — consistent with one-shot pilot status."
+}

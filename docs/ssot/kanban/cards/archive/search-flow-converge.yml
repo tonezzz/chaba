@@ -1,0 +1,110 @@
+id: search-flow-converge
+title: Stable cross-source search flow — index convergence, freshness audit, findings cache
+column: done
+updated: 2026-12-15 04:22
+brief: 'Make the multi-source find flow stable: converge producer tooling via Ansible, audit index freshness read-only,
+  durable findings cache. Ansible converges plumbing; it does not run searches.'
+priority: medium
+tags:
+- ansible
+- search
+- indexes
+- info-find
+spec: 'CONTEXT (verified 2026-12-05, Noble Park Zone A find): ad-hoc finds today span MDDB collections, SSOT grep,
+  gdrive rclone, ~/hotmail-meta.jsonl (tony-dell, 77k msgs), gdrive:bank-statements/index/*.jsonl, ~/bank-harvest/pdf-index.db
+  (SQLite FTS over statement PDFs), kanban board-api. Each source has (or is getting, per gmail-statement-service/OPS-1797)
+  a durable index — but nothing verifies freshness/coverage before a search trusts them, tooling versions drift
+  per host, and query findings die in ~/.cache/devin/info-find session dirs.
+
+
+  DESIGN — three layers, Ansible only on the first two:
+
+
+  1. CONVERGE (ansible/playbooks/search-index-converge.yml, mutating, gated): declare per-host search substrate
+  — scripts/ops/{hotmail-scan,bank-harvest,bank-pdf-index,bank-alert-index,gmail-index}.py at repo-current rev,
+  ~/.config/secrets slots via secrets-converge.yml (names only), rclone gdrive: remote present, ~/bank-harvest venv.
+  --check --diff first; ansible-run.sh ledger; card_id on apply.
+
+
+  2. AUDIT (ansible/playbooks/search-index-audit.yml, READ-ONLY, schedulable): per-host probes — hotmail-meta.jsonl
+  age+rows, pdf-index.db doc count + newest path, bank-alerts JSONL growth, gdrive index/*.jsonl freshness (rclone
+  lsjson), MDDB /health + collection counts. Emits durable artifact reports/ansible-benchmark/search-index-audit/<ts>/
+  like ada-ocb-audit; nonzero exit on stale beyond SLO (proposed: meta sweep <35d, pdf-index <8d, gdrive index <8d).
+  This is the ''stable'' guarantee — detect stale index BEFORE trusting a find.
+
+
+  3. FINDINGS CACHE (NOT ansible-owned data): (a) ship info-find audit.ndjson + query log to gdrive:search-index/findings/
+  (rclone copyto in the same timer that refreshes indexes, or a tiny systemd unit rendered via ssot.jobs.yml); (b)
+  optionally an MDDB collection search-findings for semantic recall of past finds; (c) ansible''s only role = converge
+  the dirs/timer/retention GC job (e.g. 90d TTL on raw session caches, findings kept).
+
+
+  DEPENDENCIES: gmail-statement-service card (backlog) covers the Gmail lane producers — this card consumes its
+  outputs, do not duplicate. bank-pdf-index.db currently tony-dell-local; decide whether idc03 replica is wanted
+  (phase 2, needs card request to Tony if so — it holds bank PII).
+
+
+  DONE WHEN: search-index-audit.yml runs --check clean on declared hosts, one gated converge run lands tooling at
+  repo rev, and a findings-sync step puts info-find audit logs on gdrive where any host/agent can read them.'
+ref: OPS-1843
+comms:
+- at: 2026-12-05 19:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-05 19:36
+  from: devin
+  text: 'PLAN UPDATE 2026-12-05 (Tony ask: "use ansible to search in parallel too?") — verdict: yes, but the parallelism
+    belongs in a search orchestrator script, not in Ansible task fan-out. Revised layer 3:
+
+
+    3a. SEARCH FAN-OUT (new): scripts/search/fanout.py (or extend info-find.mjs) — one query -> concurrent probes
+    across sources: MDDB FTS/semantic (idc03 HTTP), gdrive:bank-statements/index/*.jsonl + _manifest.jsonl (rclone),
+    ~/hotmail-meta.jsonl + ~/bank-harvest/pdf-index.db (tony-dell, via ssh or pos'
+- at: 2026-12-05 19:58
+  from: devin
+  text: 'Phase A landed on master (b213b6513cd): docs/ssot/infrastructure/ssot.search-indexes.yml declares 10 indexes
+    (location/producer/query/SLO); ansible/playbooks/search-index-audit.yml + tasks/search-index-probe.yml + templates/search-index-audit.j2
+    = read-only audit, artifact reports/ansible-benchmark/search-index-audit/<ts>/summary.yml, nonzero on stale/missing/error/drift
+    or dead index host. Verified end-to-end from tony-macbook: 9 ok / 1 declared-unprobed (info-find-cache). Next:
+    run --check fro'
+- at: 2026-12-05 19:59
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-06 11:02
+  from: devin
+  text: 'Phase A scheduled + Phase B landed. (1) ssot.jobs.yml search-index-audit job: Monday 06:15 systemd timer
+    on tony_dell running the audit playbook; rendered units committed, installed+enabled on tony-dell (next run
+    2026-12-07 06:15 +07); nonzero exit feeds declared-job health sweep -> board card. (2) Phase B: ansible/playbooks/search-index-converge.yml
+    converges the tony-dell producer substrate (work dirs, bank-harvest venv pypdf+cryptography, producer script
+    presence, rclone gdrive:, pdftotext, s'
+- at: 2026-12-06 11:27
+  from: devin
+  text: 'OPS-1843 phase C shipped — commit 3c423383d8f on master.
+
+
+    fanout.py (scripts/search/): one query -> concurrent probes across all 7 live sources (mddb live-api, repo checkout,
+    board, gdrive index, hotmail-meta, pdf-index FTS5, bank-alerts). Every source line carries a freshness annotation
+    ((live-api), (checkout), (gdrive-index), (file-jsonl age=Xh), (sqlite-fts age=Xh), (dir-jsonl age=Xh)) so stale
+    indexes are visible at read time. Per-source errors degrade to an errored line — never abort; MDDB '
+- at: 2026-12-06 19:17
+  from: devin
+  text: 'Follow-ups landed (commit 3c68e6747db): (1) embed-pool-shim :11436 registered in ssot.search-indexes.yml
+    as audited http_health index — semantic-search lane now visible to Monday''s audit run; deep monitoring already
+    existed (embed-upstream-watch 15min + embed-probe). (2) findings-sync gained --gc-days 90 — local session dirs
+    >90d pruned after each successful sync, gdrive store stays durable; units re-installed live on all 5 hosts.
+    (3) board-cli --priority now validates client-side (choices high/'
+- at: 2026-12-07 18:26
+  from: devin
+  text: 'MONDAY VERIFY PASSED (2026-12-07, re-post — original lost in board-api commit-path failure): findings-sync.timer
+    fired 05:40 exit 0 — gdrive:search-index/findings/tony-dell/ holds 50 synced session files. search-index-audit.timer
+    fired 06:15 — artifact reports/ansible-benchmark/search-index-audit/25691206-231513/summary.yml: 9 ok / 1 drift
+    / 1 declared-unprobed, embed-pool-shim probed ok. The drift was ssot-repo behind_upstream=852 — REAL finding:
+    tony-dell suspended ~18:12→07:31 (repo-sync gap)'
+- at: 2026-12-07 18:37
+  from: devin
+  text: closed by devin
+- at: 2026-12-15 04:22
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

@@ -1,0 +1,358 @@
+id: board2-needs-you-parity
+title: 'Board2: Needs-Tony panel — classic-parity details/actions + stop poll flash'
+column: done
+updated: 2026-12-22 18:53
+brief: 'Tony 2026-12-22: board2 needs-you rows show less detail and fewer buttons than the classic board page, and
+  the panel flashes on every 10s poll. Port classic.html needsYou() item kinds + actBtns into render-board2.py''s
+  dock panel, and make renderNeedsYou() skip unchanged re-renders.'
+priority: high
+program: chaba-ci
+tags:
+- webui
+- board2
+spec: 'Source: Tony chat 2026-12-22 — "board2 in needs me column, show more details and button so I can click it
+  as on the current board page. stop it flashing right now." Priority: flashing is an active annoyance — treat as
+  urgent.
+
+
+  SOURCE OF TRUTH: scripts/render-board2.py (generates stacks/web/public/apps/board2/index.html). Reference implementation:
+  stacks/web/public/apps/board/classic.html needsYou()/nyItemHtml()/actBtns() (~lines 121-141, 325-397).
+
+
+  PART A — richer needs-you rows (classic parity):
+
+  Current board2 nyItems() only emits: open requests, open asks, and awaiting_action wait rows. classic.html also
+  emits:
+
+  - stale-review: column=review, no verification, >24h since review entry → row with "✔ verify" button (isVerified/reviewSince
+  helpers exist in classic — port them)
+
+  - stale-claim: column=doing, claim.since >72h → informational row
+
+  - failed/error: action.status failed|error → red row with status + result snippet (160 chars) + "↺ Retry" button
+  (data-do=retry)
+
+  - answered-awaiting-triage: awaiting_action cards → show wait reason + "▶ queue it" button when dispatchable (classic
+  waitReason/queueBtn logic), else "not runner-dispatchable" note
+
+  - action buttons per row: port actBtns() semantics — queued→"⏳ cancel" (do=hold), running→status chip, done→Close+retry,
+  failed→Retry, action.type→Start/queue button. Wire through the existing delegated click handler + /action endpoint
+  (board2 already posts /action for drag-move; reuse api()).
+
+  Keep board2''s existing strengths: one standing ask per card (covered set), wait rows with owner/reason/next,
+  nyFlash "✓ answered" flash, pendingAns heal.
+
+
+  PART B — stop the flashing:
+
+  renderNeedsYou() currently rebuilds #needs-you innerHTML on EVERY renderBoard() (every 10s poll + every interaction).
+  Fix:
+
+  - Compute a cheap signature of the rendered items (ids + statuses + answers + open-request count); skip innerHTML
+  rewrite when unchanged (same trick as renderTicker''s dataset.sig).
+
+  - When a rewrite IS needed, preserve #ny-body scrollTop in addition to the existing input-value/focus preservation.
+
+  - Do not re-render needs-you from unrelated renderBoard() calls if the signature is unchanged.
+
+  - Verify no regression: answering a request still flashes the row then drops it; ny-pill count stays accurate.
+
+
+  Constraints:
+
+  - Vanilla JS inside render-board2.py; keep the single delegated document click listener (add .abtn/.ny-verify
+  handlers there, before the .card catch-all).
+
+  - board-api endpoints only: /respond, /action (do=queue|close|retry|hold|move), /comment.
+
+  - Mobile fallback intact; density modes untouched.
+
+  - Verify on mn-ha-dev before promoting.
+
+
+  Done when: needs-you rows show classic-parity detail + working inline buttons (verify/retry/queue-it/hold), the
+  panel no longer flashes or loses scroll on poll ticks, verified on mn-ha-dev.'
+ref: KNB-3005
+comms:
+- at: 2026-12-22 12:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s, board2,
+    chip, poll, webui)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares fallback, kind, result, web)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    respond, wait)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares flash,
+    longer, show)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, generate)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    port, web)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, treat)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 12:54
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.98 > 0.7)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-22 13:02
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-22 13:24
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 13:26
+  from: chaba
+  text: started devin-task-20261222-132557-source-tony-chat-2026-12-22-bo on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 13:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [devin-lane-rate-limit-governance] queue repair: card is still actionable
+    work (; "A spec-gap remainder whose only item is ''unseen truncated text'' is a phantom — ; The card''s `awaiting_action:
+    true` does not stop the dispatcher from re-firing t; `answers.jsonl`/`kind:"answer"` lines can carry junk UI
+    echoes ("answer — Answer; [disk-auto-idc03-root] primer injected 8 lesson(s): Board request answers do NOT;
+    runbook docs/kb/auto-kb-20261124-card-pick-manual-human-only.'
+- at: 2026-12-22 13:27
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-132557-source-tony-chat-2026-12-22-bo no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 13:27
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 13:27
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
+    con01, tony-dell'
+- at: 2026-12-22 13:30
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 14:00'
+- at: 2026-12-22 14:15
+  from: tony
+  text: retry requested
+- at: 2026-12-22 14:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-22 14:24
+  from: idc03
+  text: claimed
+- at: 2026-12-22 14:24
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 14:24
+  from: chaba
+  text: run ended with no exit record (not surveyed) — the verified gate decides from the deliverable
+- at: 2026-12-22 14:24
+  from: chaba
+  text: run finished (unknown) → review
+- at: 2026-12-22 14:24
+  from: local
+  text: 'pub milestone: card finish: board2-needs-you-parity on idc03 — finished (unknown) → review — finished (unknown)
+    → review [evt-f968403c89df647a]'
+- at: 2026-12-22 14:25
+  from: chaba
+  text: started devin-task-20261222-142455-source-tony-chat-2026-12-22-bo on idc03 (dispatch executor=claude)
+- at: 2026-12-22 14:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [devin-lane-rate-limit-governance] queue repair: card is still actionable
+    work (; [disk-auto-idc03-root] primer injected 8 lesson(s): Board request answers do NOT; "A spec-gap remainder
+    whose only item is ''unseen truncated text'' is a phantom — ; The card''s `awaiting_action: true` does not stop
+    the dispatcher from re-firing t; `answers.jsonl`/`kind:"answer"` lines can carry junk UI echoes ("answer — Answer;
+    runbook docs/kb/auto-kb-20261124-card-pick-manual-human-only.'
+- at: 2026-12-22 14:28
+  from: chaba
+  text: 'merge-sweep: zero-commit x3 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: ; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
+    con01, tony-dell (column -> backlog)'
+- at: 2026-12-22 14:28
+  from: chaba
+  text: 'merge-sweep: zero-commit x4 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: ; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
+    con01, tony-dell'
+- at: 2026-12-22 14:35
+  from: devin
+  text: 'DONE (dispatch 20261222-142455, commits 45e9a47c3bb + 8e92eb8cf7e on dispatch/20261222-142455-source-tony-chat-2026-12-22-bo).
+    PART A: needs-you band now emits classic-parity rows — stale-review (>24h unverified, ✔ verify button posts
+    /comment verified), stale-claim (>72h), failed/error (red row, status + 160-char result, ↺ Retry), awaiting-action
+    waits keep owner/reason/next + gain ▶ queue it when dispatchable else not-runner-dispatchable note; every row
+    carries actBtns (⏳ hold / Close+retry / '
+- at: 2026-12-22 14:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 14:39
+  from: chaba
+  text: pushed dispatch/20261222-142455-source-tony-chat-2026-12-22-bo to origin
+- at: 2026-12-22 14:39
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 14:39
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 14:39
+  from: chaba
+  text: auto-merged cf4693ce (dispatch/20261222-142455-source-tony-chat-2026-12-22-bo) → origin/master
+- at: 2026-12-22 14:39
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-142455-source-tony-chat-2026-12-22-bo,
+    branch dispatch/20261222-142455-source-tony-chat-2026-12-22-bo'
+- at: 2026-12-22 14:44
+  from: tony
+  text: retry requested
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-22 14:45
+  from: mn01
+  text: claimed
+- at: 2026-12-22 14:45
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 14:46
+  from: chaba
+  text: started devin-task-20261222-144556-source-tony-chat-2026-12-22-bo on mn01 (dispatch executor=claude)
+- at: 2026-12-22 14:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [devin-lane-rate-limit-governance] queue repair: card is still actionable
+    work (; "A spec-gap remainder whose only item is ''unseen truncated text'' is a phantom — ; The card''s `awaiting_action:
+    true` does not stop the dispatcher from re-firing t; `answers.jsonl`/`kind:"answer"` lines can carry junk UI
+    echoes ("answer — Answer; [disk-auto-idc03-root] primer injected 8 lesson(s): Board request answers do NOT;
+    runbook docs/kb/auto-kb-20261124-card-pick-manual-human-only.'
+- at: 2026-12-22 14:53
+  from: devin
+  text: 'VERIFIED LIVE (dispatch 20261222-144556, commit e7383b41a72 docs-only). Prior run''s code (45e9a47c3bb)
+    already merged 14:39 — this run proved it end-to-end on the live edges via headless Chromium: (1) flash FIXED
+    — 0 DOM mutations inside #needs-you across a full 10s poll, scrollTop preserved; (2) rows carry classic parity
+    — 16 wait rows w/ owner+reason+next, ▶ queue it / not-dispatchable notes, 3 failed rows w/ Retry+result snippet,
+    8 action buttons; (3) wiring proven — queue-it click -> POST /a'
+- at: 2026-12-22 14:57
+  from: chaba
+  text: 'merge-sweep: merged b3ec8650 (dispatch/20261222-144556-source-tony-chat-2026-12-22-bo from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-144556-source-tony-chat-2026-12-22-bo.md)
+    — auto-closed'
+- at: 2026-12-22 14:57
+  from: local
+  text: 'pub milestone: card verified: board2-needs-you-parity on idc03 — merged b3ec8650 (dispatch/20261222-144556-source-tony-chat-2026-12-22-bo
+    from mn01) -> origin/master — verified — auto-c — merged b3ec8650 (dispatch/20261222-144556-source-tony-chat-2026-12-22-bo
+    from mn01) -> origin/master — verified — auto-closed [evt-f0c91a09e4c77670]'
+- at: 2026-12-22 14:58
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-144556-source-tony-chat-2026-12-22-bo,
+    branch dispatch/20261222-144556-source-tony-chat-2026-12-22-bo on mn01'
+- at: 2026-12-22 14:58
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-144556-source-tony-chat-2026-12-22-bo already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-144556-source-tony-chat-2026-12-22-bo.md)
+    — auto-closed'
+- at: 2026-12-22 14:58
+  from: local
+  text: 'pub milestone: card verified: board2-needs-you-parity on idc03 — dispatch/20261222-144556-source-tony-chat-2026-12-22-bo
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261222-144556-source-tony-chat-2026-12-22-bo
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-d384d8f27c9eb8c0]'
+- at: 2026-12-22 14:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 14:58
+  from: chaba
+  text: pushed dispatch/20261222-144556-source-tony-chat-2026-12-22-bo to origin
+- at: 2026-12-22 14:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 14:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 14:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 14:58
+  from: chaba
+  text: auto-merged b3ec8650 (dispatch/20261222-144556-source-tony-chat-2026-12-22-bo) → origin/master
+- at: 2026-12-22 15:45
+  from: devin
+  text: 'Hot-patch 2026-12-22 (Tony: flashing still bad after merge): the merged fix guarded #needs-you only — #board,
+    #control and #panel-detail still rebuilt innerHTML every 10s poll. Patched served render-board2.py directly
+    with the same signature-skip trick (dataset.bsig/csig/psig): board columns, cycle pane and card-detail panel
+    now skip DOM rewrites when markup is unchanged. Re-rendered board2 (v88306fb1c5db); JS syntax-checked. kanban-commit
+    will pick up the renderer change. Side benefit: column s'
+- at: 2026-12-22 18:53
+  from: devin
+  text: 'Follow-up 2026-12-22 ~19:00 ICT: Tony still saw flicker — root cause was surface mismatch: ada-ha /chaba-admin/kanban
+    iframes classic.html (never received the sig-gates). Actions: (1) removed the Card cycle control dock entirely
+    from render-board2.py (pane div + ~260 lines JS + handlers; getApi kept for detail-panel lazy loads), regenerated
+    board2 index.html (75268B) — synced live to idc02 web-srv, verified 200 + 0 cycle-control matches; (2) repointed
+    ada-ha chaba-admin kanban view iframe classi'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797925474
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-22 13:27
+    zero_commit: 2026-12-22 14:28
+  last_failure: ' finished (unknown) — see `devin-dispatch logs `'
+  runner: mn01
+  task_id: 20261222-144556-source-tony-chat-2026-12-22-bo
+  verified: true
+claim:
+  since: 2026-12-22 14:45
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 14:57
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-144556-source-tony-chat-2026-12-22-bo.md

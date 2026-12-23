@@ -1,0 +1,35 @@
+title: 'Lab: SET margin/credit probe — monthly margin-loan Table 1 found, short history (OPS margin probe)'
+subtitle: Public monthly margin-accounts files carry margin loan MB + collateral since 2025-05; collector armed, full study deferred for accrual
+icon: flask
+
+decision:
+  summary: >
+    Card lab-set-margin-credit-probe (sibling of lab-set-foreign-flow-signal,
+    OPS-0128/OPS-0133). Probed set.or.th APIs/static/media, SEC/gdcc margin
+    reports, and paid SET SMART Marketplace endpoints. Found the primary
+    public dataset: set.or.th margin-accounts monthly files, 2008-11..2026-10,
+    with Table 1 "Total Client Margin Collateral Value to Margin Loan" added
+    2025-05 (margin loan MB, collateral MB, coverage times).
+  verdict: >
+    Data exists but credit balance is short (18 monthly obs). Quick check vs
+    next-20d SET returns: margin-loan MoM is weakly negative (pub-lag Spearman
+    -0.789, sign agreement 0.176, n=17) — right direction for "leverage up +
+    prices down = distribution risk" but one regime only. Pledged-share
+    collateral ratio over 216 months is NULL (|r|<=~0.2). No hidden margin
+    chart API; shortsales endpoint only ~6mo and per-security.
+  data_notes: >
+    Backfilled 216 EN monthly files; aggregates in gitignored
+    experiments/fdi-sector-impact/data/set_margin_*_monthly.csv. pct_paidup
+    scale changed percent->fraction around 2025-10; collector normalizes.
+    SEC/gdcc reachable via playwright but BL9_MARGIN_EN.xls is chart-only;
+    quarterly history would need a deeper extract job.
+  forward_path: >
+    Run experiments/fdi-sector-impact/research/fetch_set_margin_accounts.py
+    monthly (--latest 1) to accrue Table-1; revisit signal after ~12-24mo or
+    if SEC quarterly margin-loan history is extracted. Optional card: SEC/gdcc
+    quarterly margin-loan extract; optional job card if Tony wants the monthly
+    collector scheduled.
+  report: docs/reports/set-margin-credit-probe-2026-12-18.md
+  scripts:
+    - experiments/fdi-sector-impact/research/fetch_set_margin_accounts.py
+    - experiments/fdi-sector-impact/research/set_margin_credit_probe.py

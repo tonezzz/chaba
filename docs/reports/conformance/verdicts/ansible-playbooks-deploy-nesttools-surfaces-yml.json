@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/deploy-nesttools-surfaces.yml",
+  "purpose": "Converge the remaining NestTools lane surfaces (opencode.json mcp sections, agy config, macbook allowlist, ada-voice generated surface) declared in playbooks/vars/nesttools-surfaces.yml, with apply-gated section merges and one aggregate DRIFT-AUDIT line per host.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Single catalog (vars/nesttools-surfaces.yml) is the declared desired state; playbook code is generic over kind: section|file|generated — matches the declare-verify symmetry rule.",
+    "Section merges are apply-gated on nesttools_apply and never render merged content (which may carry preserved secrets) into diffs/journals under --check; placeholders '<PRIVATE_...>' filled from live so secrets never enter git — secrets boundary honored.",
+    "file copies use validate= per entry type (bash/ast/json/yaml map) run on-target before land; generated kind correctly reports PENDING rather than failing until OPS-1891 lands.",
+    "Aggregate DRIFT-AUDIT emits exactly one canonical line LAST per host (verdicts[-1] contract for converge-check.py/config-drift-audit.py); per-surface SURFACE-VERDICT lines give detail.",
+    "Registered in playbook_registry with an accurate description AND wired into converge-check.py CONVERGES for all six declared hosts (idc02, tony-dell, tony-macbook, mn01, idc03, tony-omen) — verified the vars file's declared host set matches the CONVERGES rows exactly; con01 correctly absent.",
+    "Hosts with no declared surface are reported, not failed — absent lanes are informational, matching the 'respect portable/disabled groups' policy.",
+    "ansible-playbook --syntax-check clean; yaml.safe_load clean; all three tasks/nesttools-*.yml includes and the vars file exist."
+  ],
+  "drift_or_risk": [
+    "hosts: all:!macos:!disabled is a broad pattern, mitigated by per-host surface bucketing + converge-check --limit; acceptable.",
+    "Generated surfaces depend on OPS-1891 landing; until then they are report-only — already tracked on the card, not new debt."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook + vars/nesttools-surfaces.yml + converge-check CONVERGES rows + registry entry; parsed declared hosts and diffed against CONVERGES list (exact match); verified tasks/ includes exist; yaml.safe_load + ansible-playbook --syntax-check clean"
+}

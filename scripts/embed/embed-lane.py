@@ -92,7 +92,11 @@ BANK_COLLS = {
     "cms": "ada-cms-pages",
     "developer": "ada-ha-bank-developer-tony",
     "devin": "ada-ha-bank-devin-tony",
-    "devin-handoff": "ada-ha-bank-devin-handoff",
+    # devin-handoff removed 2026-12-09 (card ada-memory-search-mddb-timeout):
+    # the collection hit ~252k docs (~99% kind=lesson/job ledger residue
+    # from the bank_outcome_lessons flood) — paging it hourly via
+    # /v1/search starved mddb's search slots and timed out
+    # ada_memory_search. Re-add after the ledger purge shrinks it.
     "devin-kb": "devin-kb",
     "documents": "documents",
     "general": "ada-ha-bank-general",
@@ -165,20 +169,48 @@ def litellm_creds():
                      "litellm-chaba.env / mddb-gemini.env")
 
 
-def embed(texts, url, key, tries=5):
+def embed(texts, url, key, tries=3, timeout=60, deadline=None):
     """nomic vectors via the litellm lane — pinned model, never a
-    fallback. Retries ride the LB; a dead lane fails the run."""
+    fallback. Retries ride the LB; a dead lane fails the run.
+
+    Budget-aware: if deadline (monotonic) is set, stops before a try
+    that cannot finish inside budget and sleeps only while budget
+    remains. Per-call timeout is capped so a stalled backend (e.g. an
+    unresponsive ollama leg behind the LB) fails fast instead of
+    consuming the whole systemd TimeoutStartSec."""
     err = None
     for attempt in range(tries):
+        if deadline is not None:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise RuntimeError(
+                    f"embed lane budget exhausted before attempt "
+                    f"{attempt + 1}/{tries} (last error: {err})")
+            req_timeout = min(timeout, max(1, left))
+        else:
+            req_timeout = timeout
+        t0 = time.monotonic()
         try:
             d = _post(url.rstrip("/") + "/embeddings",
                       {"model": MODEL, "input": texts},
-                      timeout=180,
+                      timeout=req_timeout,
                       headers={"Authorization": f"Bearer {key}"})
             return [x["embedding"] for x in d["data"]]
         except Exception as e:
             err = e
-            time.sleep(3 * (attempt + 1))
+            elapsed = time.monotonic() - t0
+            print(f"  embed attempt {attempt + 1}/{tries} failed after "
+                  f"{elapsed:.1f}s: {e}", file=sys.stderr, flush=True)
+            if attempt + 1 >= tries:
+                break
+            backoff = 3 * (attempt + 1)
+            if deadline is not None:
+                left = deadline - time.monotonic()
+                if left <= backoff:
+                    break
+                time.sleep(backoff)
+            else:
+                time.sleep(backoff)
     raise RuntimeError(f"embed lane failed after {tries} tries: {err}")
 
 
@@ -254,19 +286,45 @@ def chunk_text(title, text, size=CHUNK):
     return [c for c in chunks if len(c) > 20]
 
 
-def embed_into_store(items, path, url, key, batch=32, dry=False):
+def embed_into_store(items, path, url, key, batch=32, dry=False,
+                     budget_s=0, embed_timeout=60, embed_tries=3,
+                     deadline=None):
     """items: [{key, text(raw, unprefixed), meta}] — embeds text with the
-    caller's prefix baked into meta['prefix'] / item['prefix']."""
+    caller's prefix baked into meta['prefix'] / item['prefix'].
+
+    When budget_s > 0 (or an explicit deadline is given), stops cleanly
+    before starting a batch that would exceed the wall-clock budget
+    (returns the number embedded so far). This keeps the run inside
+    systemd TimeoutStartSec instead of being SIGTERM'd mid-request."""
     have = load_hashes(path)
     todo = [it for it in items if have.get(it["key"]) != sha(it["text"])]
+    budget_label = f"{budget_s}s" if budget_s else ("deadline" if deadline else "none")
     print(f"  store {os.path.basename(path)}: {len(have)} present, "
-          f"{len(todo)} to embed", flush=True)
+          f"{len(todo)} to embed (budget={budget_label}, "
+          f"timeout={embed_timeout}s, tries={embed_tries})", flush=True)
     if dry:
         return len(todo)
+    if deadline is None and budget_s > 0:
+        deadline = time.monotonic() + budget_s
     done = 0
     for i in range(0, len(todo), batch):
+        if deadline is not None and time.monotonic() >= deadline:
+            print(f"  budget exhausted after {done}/{len(todo)} embedded "
+                  f"— stopping cleanly (resume next run)", flush=True)
+            return done
         chunk = todo[i:i + batch]
-        vs = embed([c["prefix"] + c["text"] for c in chunk], url, key)
+        left = (deadline - time.monotonic()) if deadline is not None else None
+        if left is not None and left <= 0:
+            print(f"  budget exhausted after {done}/{len(todo)} embedded "
+                  f"— stopping cleanly (resume next run)", flush=True)
+            return done
+        print(f"  embedding batch {i // batch + 1} "
+              f"({len(chunk)} items, {done}/{len(todo)} done"
+              + (f", {left:.0f}s left" if left is not None else "")
+              + ")", flush=True)
+        vs = embed([c["prefix"] + c["text"] for c in chunk], url, key,
+                   tries=embed_tries, timeout=embed_timeout,
+                   deadline=deadline)
         append_rows(path, [{"key": c["key"], "space": SPACE,
                             "model": MODEL, "prefix": c["prefix"],
                             "hash": sha(c["text"]),
@@ -278,7 +336,7 @@ def embed_into_store(items, path, url, key, batch=32, dry=False):
         if done % 256 == 0 or done == len(todo):
             print(f"  {done}/{len(todo)} embedded", flush=True)
         time.sleep(0.05)
-    return len(todo)
+    return done
 
 
 # --------------------------------------------------------------- lessons
@@ -287,11 +345,17 @@ def board_lesson(body):
 
 
 def cmd_lessons(args, url, key):
+    budget_s = getattr(args, "budget", 0) or 0
+    deadline = (time.monotonic() + budget_s) if budget_s > 0 else None
     lst = board_lesson({"op": "list", "from": "devin"})
     lessons = lst.get("lessons") or []
     print(f"lessons: {len(lessons)} posts")
     items = []
     for lsn in lessons:
+        if deadline and time.monotonic() >= deadline:
+            print("lessons: budget exhausted during fetch — stopping "
+                  "cleanly (partial item set)", flush=True)
+            break
         slug = lsn.get("slug")
         try:
             full = board_lesson({"op": "get", "slug": slug,
@@ -309,7 +373,10 @@ def cmd_lessons(args, url, key):
                           "text": c, "meta": {**meta, "chunk": i}})
         time.sleep(0.05)
     path = os.path.join(args.dir, "lessons-nomic.jsonl")
-    n = embed_into_store(items, path, url, key, dry=args.dry_run)
+    n = embed_into_store(items, path, url, key, dry=args.dry_run,
+                         budget_s=budget_s,
+                         embed_timeout=args.embed_timeout,
+                         embed_tries=args.embed_tries, deadline=deadline)
     print(f"lessons: {len(items)} chunks, {n} embedded -> {path}")
 
 
@@ -351,6 +418,8 @@ def wp_news_pages(after=None, before=None):
 
 
 def cmd_news(args, url, key):
+    budget_s = getattr(args, "budget", 0) or 0
+    deadline = (time.monotonic() + budget_s) if budget_s > 0 else None
     since = None
     if args.hours:
         from datetime import timedelta
@@ -359,6 +428,10 @@ def cmd_news(args, url, key):
     posts = wp_news_pages(after=since)
     print(f"news: {len(posts)} published items"
           + (f" since {since}" if since else ""))
+    if deadline and time.monotonic() >= deadline:
+        print("news: budget exhausted after fetch — stopping cleanly",
+              flush=True)
+        return
     items = []
     for p in posts:
         title = norm((p.get("title") or {}).get("rendered"))
@@ -370,7 +443,10 @@ def cmd_news(args, url, key):
                                "parent": p.get("parent") or 0,
                                "digest": p["slug"].startswith("d-")}})
     path = os.path.join(args.dir, "news-nomic.jsonl")
-    n = embed_into_store(items, path, url, key, dry=args.dry_run)
+    n = embed_into_store(items, path, url, key, dry=args.dry_run,
+                         budget_s=budget_s,
+                         embed_timeout=args.embed_timeout,
+                         embed_tries=args.embed_tries, deadline=deadline)
     print(f"news: {len(items)} titles, {n} embedded -> {path}")
 
 
@@ -500,6 +576,7 @@ def _write_have(path, keys):
         with open(tmp, "w") as f:
             for k in sorted(keys):
                 f.write(k + "\n")
+        os.chmod(tmp, 0o600)   # target keys are credential metadata: private
         os.replace(tmp, path)
     except OSError as e:
         print(f"  warn: banks have write failed: {e}", file=sys.stderr)
@@ -510,7 +587,8 @@ def _append_have(path, keys):
         return
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a") as f:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        with os.fdopen(fd, "a") as f:
             for k in keys:
                 f.write(k + "\n")
     except OSError as e:
@@ -876,10 +954,32 @@ def main():
 
     p = sub.add_parser("lessons", help="lesson CPT -> nomic store")
     base(p)
+    p.add_argument("--budget", "--budget-seconds", type=int, default=480,
+                   help="wall-clock seconds for the whole run — stop "
+                        "cleanly once exceeded so the service finishes "
+                        "inside TimeoutStartSec; resume-safe (default "
+                        "%(default)s)")
+    p.add_argument("--embed-timeout", type=int, default=60,
+                   help="per-embedding HTTP timeout seconds (default "
+                        "%(default)s)")
+    p.add_argument("--embed-tries", type=int, default=3,
+                   help="max embedding attempts per batch (default "
+                        "%(default)s)")
     p = sub.add_parser("news", help="news titles -> nomic store")
     base(p)
     p.add_argument("--hours", type=float, default=0,
                    help="only items newer than N hours (default: all)")
+    p.add_argument("--budget", "--budget-seconds", type=int, default=240,
+                   help="wall-clock seconds for the whole run — stop "
+                        "cleanly once exceeded so the service finishes "
+                        "inside TimeoutStartSec; resume-safe (default "
+                        "%(default)s, < 300s service timeout)")
+    p.add_argument("--embed-timeout", type=int, default=60,
+                   help="per-embedding HTTP timeout seconds (default "
+                        "%(default)s)")
+    p.add_argument("--embed-tries", type=int, default=3,
+                   help="max embedding attempts per batch (default "
+                        "%(default)s)")
     p = sub.add_parser("banks", help="collections -> mddb-embed :11028")
     base(p)
     p.add_argument("--collection", action="append",

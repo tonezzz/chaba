@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/deploy-mcp-scripts.yml",
+  "purpose": "Converge ~/.config/devin/mcp-scripts/ on five hosts from the canonical ansible/files/mcp-scripts pool + per-host override dirs, checksum-gated with per-type validate= and a DRIFT-AUDIT verdict line.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Explicit host list (tony-dell,tony-macbook,tony-omen,idc03,idc02) plus an assert refusing hosts outside mcp_scripts_matrix — deliberate-subset targeting, better than a blanket run.",
+    "Deploy matrix verified programmatically in this audit: every one of the ~140 matrix entries resolves to a real file under ansible/files/mcp-scripts/ or ansible/files/<host>/mcp-scripts/; all matrix hosts exist in ansible/inventory/hosts.yml.",
+    "validate= mirrors visudo pattern: bash -n for .sh, ast.parse for .py, json.load for .json — the runbook's pre-mutation validation expectation.",
+    "Secrets boundary honored: allowlist.alphavantage.json deliberately unmanaged/exempt with the reason documented; no secret values in repo or playbook.",
+    "Pre-converge sha256 drift evidence + canonical DRIFT-AUDIT playbook=/host=/drift=/detail= line consumed by converge-check.py; unmanaged live files bucketed (unmanaged/exempt/junk) and reported, never silently deleted.",
+    "Registered in playbook_registry AND in converge-check.py CONVERGES for all five matrix hosts — the digest consumer wiring is complete.",
+    "ansible-playbook --syntax-check clean; yaml.safe_load clean."
+  ],
+  "drift_or_risk": [
+    "Matrix is a hand-maintained inventory of live files — a host gaining a new mcp-scripts file shows up only as 'unmanaged' in debug output, which converge-check may not alert on. Acceptable by design (report-only unmanaged bucket)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read full playbook + registry entry + converge-check CONVERGES rows; parsed matrix with python and verified every entry resolves on disk; yaml.safe_load + ansible-playbook --syntax-check clean"
+}

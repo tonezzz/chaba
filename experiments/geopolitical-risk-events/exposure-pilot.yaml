@@ -1,0 +1,171 @@
+# Exposure matrix — schema v1 (Phase 1 pilot)
+# SUPERSEDED 2026-12-19 by exposure-matrix.yaml (schema v2, 38 names,
+# pre-registered sectors field). Kept for history; do not extend.
+#
+# One record per company. Scores are 0-3 ordinal (0 = no channel,
+# 3 = direct/revenue-material). Every scored field carries `src` —
+# the evidence pointer (annual-report page, dataset, registry tag) —
+# and `conf` — pilot-estimate until verified against source.
+#
+# Fields (per card spec Part 2):
+#   revenue_geography   % of revenue by region -> transmission weight
+#   trade_exposure      import-dependent | export-dependent | both | none
+#   sanction_sensitivity entity-list exposure, dual-use, banking corridors
+#   asset_location      factories/mines/HQ geography vs event geography
+#   ownership_political OPS-2525 group-registry tags (state/military/
+#                       foreign_controller)
+#   fx_commodity        USD/THB, oil, gold beta notes
+#   geopolitical_beta   composite 0-3: expected |CAR| on a severity-2
+#                       event in a relevant geography (hand-set at pilot;
+#                       validated against H1 in Phase 3)
+
+schema_version: 1
+companies:
+
+  - ticker: PTT
+    name: PTT PCL
+    exchange: SET
+    revenue_geography:
+      TH: 88        # domestic E&P, gas, downstream fuels
+      SG: 4         # international trading arm
+      KH_LA_MM: 5   # regional E&P/retail
+      OTHER: 3
+      src: "PTT annual report segment note (pilot estimate — verify FY2025)"
+      conf: pilot-estimate
+    trade_exposure: both            # crude/product imports AND regional exports
+    sanction_sensitivity:
+      score: 1                      # no entity-list exposure; LNG/trading corridors
+      note: "state-influenced (Ministry of Finance golden share); secondary-sanction optics on Russian crude trading history"
+      src: "OFAC SDN diff (none) + news archive"
+      conf: pilot-estimate
+    asset_location: ["TH", "SG", "KH", "LA", "MM", "MY", "VN"]
+    ownership_political:
+      tags: ["state_influenced"]    # OPS-2525 registry class
+      note: "PTT is the canonical Thai SOE — fiscal/political cycles transmit directly"
+    fx_commodity:
+      usd_thb: high                  # crude priced USD; THB cost base
+      oil: direct                    # upstream leverage to crude
+      gold: none
+    geopolitical_beta: 2             # sovereign_stress + trade_wall channel via state linkage
+    exposure_channels:
+      - sovereign_stress:TH
+      - trade_tax_wall:energy
+      - sanctions_export_controls:energy_trading
+
+  - ticker: AOT
+    name: Airports of Thailand
+    exchange: SET
+    revenue_geography:
+      TH: 96        # aeronautical + non-aeronautical at Thai airports
+      OTHER: 4
+      src: "AOT annual report (pilot estimate — verify FY2025)"
+      conf: pilot-estimate
+    trade_exposure: none             # services; imports only capex inputs
+    sanction_sensitivity:
+      score: 1                      # overflight/routing sanctions affect pax volumes indirectly
+      note: "Russian/Belarusian airspace closures hit BKK-EU-Asia routings 2022"
+      src: "ICAO NOTAM archive"
+      conf: pilot-estimate
+    asset_location: ["TH"]           # 6 Thai airports; no foreign assets
+    ownership_political:
+      tags: ["state_influenced"]    # Ministry of Transport golden share
+    fx_commodity:
+      usd_thb: medium               # intl pax mix is USD/EUR/JPY sensitive
+      oil: indirect                 # jet-fuel pass-through limited
+      gold: none
+    geopolitical_beta: 2             # tourism_leisure channel per H4
+    exposure_channels:
+      - hot_conflict:tourism
+      - political_tension:tourism
+      - sovereign_stress:tourism_source_markets
+
+  - ticker: CPALL
+    name: CP All PCL
+    exchange: SET
+    revenue_geography:
+      TH: 84
+      LA_KH_MM_CN: 16               # 7-Eleven overseas: Indochina + China pilots
+      OTHER: 0
+      src: "CPALL annual report (pilot estimate — verify FY2025)"
+      conf: pilot-estimate
+    trade_exposure: both            # imports packaged goods; exports franchise ops
+    sanction_sensitivity:
+      score: 0                      # consumer staples; no dual-use/entity exposure
+      note: "China-store exposure is commercial, not sanctioned-goods"
+      src: "OFAC SDN diff (none)"
+      conf: pilot-estimate
+    asset_location: ["TH", "LA", "KH", "MM", "CN"]
+    ownership_political:
+      tags: []                      # CP Group — private, family-controlled
+    fx_commodity:
+      usd_thb: low                  # THB-revenue, THB-cost dominated
+      oil: none
+      gold: none
+    geopolitical_beta: 1             # only via broad risk-off / tourism-adjacent footfall
+    exposure_channels:
+      - sovereign_stress:consumer_confidence
+      - political_tension:regulatory
+
+  - ticker: DELTA
+    name: Delta Electronics (Thailand)
+    exchange: SET
+    revenue_geography:
+      CN: 35        # historically largest single export market (verify FY2025 — shifted toward VN/TH)
+      VN: 12
+      TH: 15
+      US_EU_JP: 25
+      OTHER: 13
+      src: "SET filing / investor deck (pilot estimate — verify)"
+      conf: pilot-estimate
+    trade_exposure: export-dependent   # ~85%+ revenue from exports
+    sanction_sensitivity:
+      score: 2                      # power electronics incl. EV charging, server PSUs — export-control adjacency
+      note: "US tariffs on Thai/VN electronics + China entity-list spillovers are the live channel"
+      src: "BIS rules Oct-2022 + USTR tariff lists"
+      conf: pilot-estimate
+    asset_location: ["TH", "VN", "CN", "MX", "US"]
+    ownership_political:
+      tags: ["foreign_controller"]  # Delta Electronics Inc (Taiwan) parent
+    fx_commodity:
+      usd_thb: high                  # export USD revenue vs THB/VND costs
+      oil: none
+      gold: none
+    geopolitical_beta: 3             # H3 poster child: tariff/trade-wall direct hit
+    exposure_channels:
+      - trade_tax_wall:electronics
+      - sanctions_export_controls:power_electronics
+      - hot_conflict:semiconductor_supply_chain
+
+  - ticker: TSLA
+    name: Tesla Inc
+    exchange: NASDAQ
+    revenue_geography:
+      US: 45
+      CN: 22        # Shanghai Gigafactory — verify latest 10-Q
+      EU: 18
+      OTHER: 15
+      src: "Tesla 10-K geographic revenue (pilot estimate — verify)"
+      conf: pilot-estimate
+    trade_exposure: both            # imports cells; exports vehicles
+    sanction_sensitivity:
+      score: 3                      # Xinjiang/forced-labor scrutiny, entity-list adjacency, tariff-targeted
+      note: "Most geopolitically sensitive US large-cap; tariffs moved it directly 2018-19"
+      src: "USTR Section 301 lists + BIS entity list"
+      conf: pilot-estimate
+    asset_location: ["US", "CN", "DE", "NL"]
+    ownership_political:
+      tags: ["foreign_controller"]  # ~13% China-market revenue; no state ownership
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 3             # tariff + sanctions + China-policy triple channel
+    exposure_channels:
+      - trade_tax_wall:autos:CN-US
+      - sanctions_export_controls:tech
+      - political_tension:CN-policy
+
+# Coverage honesty note: pilot percentages are order-of-magnitude
+# estimates from memory of latest reports — Phase 1b MUST verify each
+# against the cited annual-report/10-K page before any score is used
+# in a hypothesis test. A wrong exposure map invalidates H1 silently.

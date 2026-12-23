@@ -1,0 +1,5 @@
+#!/bin/bash
+set -euo pipefail
+# NotebookLM CLI — container lives on mn01 (migrated off tony-dell 2026-10-26, card dead-mcp-servers-triage)
+printf -v _cmd '%q ' podman exec -i notebooklm-mcp nlm "$@"
+exec /usr/bin/ssh -o BatchMode=yes mn01 "$_cmd"

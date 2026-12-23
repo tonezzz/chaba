@@ -1,0 +1,148 @@
+# ssot.software-versions.yml — fleet non-apt software versions & update policy
+#
+# The versioned twin of ssot.host-software.yml: that file declares WHETHER a
+# host has a capability; this file declares which VERSIONED TOOLS exist, how
+# to read their installed version, where "latest" comes from, which ansible
+# playbook actuates updates, and whether updates are automatic.
+#
+# Consumers (card automated-update-loop-20261222 / OPS-3049, phase-1
+# inventory OPS-3046):
+#   - ansible/playbooks/tool-versions-probe.yml — read-only probe, runs daily
+#     inside the ansible-audit-board lane (idc02); assembles the fleet
+#     snapshot, resolves latest, writes reports/tool-versions/ and the MDDB
+#     doc `software-versions-latest` (infrastructure-ssot, :11027).
+#   - scripts/chaba/fleet-status.py — @@SW@@ vitals section probes the same
+#     tools live; outdated non-report tools surface as warn reasons.
+#   - ansible/playbooks/software-update.yml — umbrella actuator; imports the
+#     playbooks of policy:auto tools with controller-resolved versions.
+#   - scripts/chaba/sw_versions.py — shared manifest loader / latest
+#     resolver (npm view, 6h cache) / semver compare used by all of the above.
+#
+# Policy values:
+#   auto    — software-update.yml actuates it (safe, self-verifying,
+#             rollback-able). Low-risk CLIs only.
+#   manual  — an actuator playbook exists but is approval/gated; run on demand.
+#   report  — no fleet actuator; probe + fleet-status visibility only.
+#             Host-divergent or contract-pinned installs live here.
+#
+# remote_probe: bash snippet run over ssh; MUST emit `key=x.y.z` lines on
+# stdout (nothing when the tool is absent — probes self-guard). Keys must
+# match the tool names below.
+
+id: ssot.software-versions
+title: Fleet Software Versions & Update Policy
+subtitle: Per-tool installed-version probes, latest sources, actuators and auto/manual/report policy
+icon: chip
+version: 1
+maintainer: tony
+status: active
+category: infrastructure
+
+tools:
+  opencode_standalone:
+    label: opencode CLI — standalone install (~/.opencode/bin/opencode)
+    remote_probe: |
+      b="$HOME/.opencode/bin/opencode"
+      [ -x "$b" ] || exit 0
+      v="$("$b" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+      [ -n "$v" ] && echo "opencode_standalone=$v"
+    latest:
+      type: npm
+      package: "@opencode/cli"   # standalone + npm cli share the release train
+    actuator: ansible/playbooks/opencode-upgrade.yml
+    var: opencode_target_version
+    policy: auto
+    soak_days: 3
+    note: >-
+      Fleet-wide via opencode_hosts (7 Linux hosts). `opencode upgrade
+      <ver> --method curl` keeps a .bak binary next to the install.
+      Runner lanes resolve this binary before ~/.local/bin (see
+      runner-agent opencode_bin()). con01/tony-macbook may be unreachable
+      — rerun --limit for stragglers.
+
+  opencode_cli_npm:
+    label: '@opencode/cli — npm global (serve/UI backend)'
+    remote_probe: |
+      npm_bin="$(command -v npm 2>/dev/null || true)"
+      if [ -z "$npm_bin" ]; then
+        for c in "$HOME/.local/node/bin/npm" "$HOME/.npm-global/bin/npm" \
+                 "$HOME/.local/bin/npm" /usr/bin/npm /usr/local/bin/npm; do
+          [ -x "$c" ] && npm_bin="$c" && break
+        done
+      fi
+      [ -n "$npm_bin" ] || exit 0
+      root="$("$npm_bin" prefix -g 2>/dev/null)/lib/node_modules"
+      pj="$root/@opencode/cli/package.json"
+      [ -f "$pj" ] || exit 0
+      v="$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$pj" \
+           | head -1 | sed -E 's/.*"([^"]+)"$/\1/')"
+      [ -n "$v" ] && echo "opencode_cli_npm=$v"
+    latest:
+      type: npm
+      package: "@opencode/cli"
+    actuator: null
+    policy: report
+    note: >-
+      Host-divergent: tony-dell is kept current by its monthly
+      openchamber-update.timer (unpinned npm i -g — floats to latest);
+      idc02 is contract-pinned via openchamber-update.yml (ocb_pane
+      contract); tony-omen carries a stale 2.4.1 leftover. No single
+      fleet actuator — report-only until per-host ownership is settled
+      (OPS-3046).
+
+  openchamber_web:
+    label: '@openchamber/web — npm global (OpenChamber UI)'
+    remote_probe: |
+      npm_bin="$(command -v npm 2>/dev/null || true)"
+      if [ -z "$npm_bin" ]; then
+        for c in "$HOME/.local/node/bin/npm" "$HOME/.npm-global/bin/npm" \
+                 "$HOME/.local/bin/npm" /usr/bin/npm /usr/local/bin/npm; do
+          [ -x "$c" ] && npm_bin="$c" && break
+        done
+      fi
+      [ -n "$npm_bin" ] || exit 0
+      root="$("$npm_bin" prefix -g 2>/dev/null)/lib/node_modules"
+      pj="$root/@openchamber/web/package.json"
+      [ -f "$pj" ] || exit 0
+      v="$(grep -oE '"version"[[:space:]]*:[[:space:]]*"[^"]+"' "$pj" \
+           | head -1 | sed -E 's/.*"([^"]+)"$/\1/')"
+      [ -n "$v" ] && echo "openchamber_web=$v"
+    latest:
+      type: npm
+      package: "@openchamber/web"
+    actuator: ansible/playbooks/openchamber-update.yml
+    var: openchamber_web_version
+    policy: report
+    note: >-
+      openchamber_hosts = idc02 only, contract-pinned (ocb_pane). tony-dell
+      runs a deliberately unmanaged soak copy with its own monthly timer
+      (inventory comment: 'pre-migration soak fallback'). Report-only.
+
+  devin_cli:
+    label: Devin CLI (~/.local/bin/devin, vendor self-update)
+    remote_probe: |
+      d="$HOME/.local/bin/devin"
+      [ -x "$d" ] || exit 0
+      v="$("$d" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+      [ -n "$v" ] && echo "devin_cli=$v"
+    latest:
+      type: self    # `devin update` decides; no upstream version probe
+    actuator: ansible/playbooks/devin-cli-update.yml
+    policy: auto
+    note: >-
+      Vendor self-updater under util-linux `script` PTY; keeps old
+      _versions dirs + uploads transition dirs to the gdrive snapshot
+      pool for rollback. devin_cli_hosts (7). No soak — vendor channel.
+
+  devin_desktop:
+    label: Devin Desktop .deb (windsurf-stable apt repo)
+    remote_probe: |
+      v="$(dpkg-query -W -f='${Version}' devin-desktop 2>/dev/null || true)"
+      [ -n "$v" ] && echo "devin_desktop=${v%%:*}"
+    latest:
+      type: self    # apt repo candidate — approval-gated actuator
+    actuator: ansible/playbooks/devin-desktop-update.yml
+    policy: manual
+    note: >-
+      Approval-gated GUI update on devin_desktop_hosts (dell, omen,
+      macbook, mn01). Reported for visibility; run the playbook on demand.

@@ -1,0 +1,45 @@
+title: Trading daily loop v2 — shadow book + plan bridge + distance-to-trigger
+subtitle: Card daily-trading-loop-v2-shadow-book-for-ga-2518e8 — daily_loop.py v2, same timers, kind=shadow-position journal records
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-18"
+  card: daily-trading-loop-v2-shadow-book-for-ga-2518e8
+  summary: >-
+    Phase-1 review of real journal output found three gaps; this slice
+    closes them inside the existing trading-daily-brief (08:45 ICT) and
+    trading-daily-reconcile (17:30 ICT) jobs — no new units, same
+    ExecStart, advisory/paper only.
+
+    Field ownership kept: loop_state.json stays daily_loop-owned
+    (gains shadow_book{} + bridge_pending{}); state.json stays
+    shadow-alerts-owned and is only READ for strategy pos.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+  verification: |
+    Verified on con01 with a synthetic fixture (no live data on this
+    host): /tmp fixture with set/mai/usd_thb CSVs, PIT constituents +
+    sectors, set_pit_stocks members and set_intraday 1h bars.
+    brief -> 5 plan records with trigger/shadow_book/bridge detail +
+    bridge_pending registered; reconcile -> bridge filled at the
+    first 1h-bar open (516.02), two shadow snapshots appended
+    (kind=shadow-position), shadow scoreboard in the reconcile
+    record; same-day re-run appended only the reconcile record
+    (snapshot journal_ids dedupe); next-day reconcile with MAI below
+    SMA200 exited the bridge at close (-17.50% net of 0.15%/side) and
+    both books marked; flat-plan pending cancelled; missing-ledger
+    and empty-groups paths degrade to stale/flat notes. Wiki renderer
+    smoke-tested — shadow section renders book NAVs and the bridge
+    episode table.
+
+    NOT yet verified on tony-dell live data — the units run the same
+    command; first live reconcile after merge+sync writes the first
+    real shadow snapshots (inception = that day; forward-only NAV,
+    no backfill by design).
+
+  deployment: |
+    No new units — trading-daily-brief.timer (08:45) and
+    trading-daily-reconcile.timer (17:30) on tony_dell pick up the new
+    code on the next chaba-repo-sync after merge. ssot.jobs.yml notes
+    updated for both jobs.

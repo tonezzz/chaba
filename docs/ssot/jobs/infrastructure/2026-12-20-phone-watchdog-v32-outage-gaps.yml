@@ -1,0 +1,71 @@
+id: 2026-12-20-phone-watchdog-v32-outage-gaps
+title: chaba-phone reachability — watchdog v3.2 (pokes survive EP="" dead windows; immunity tests gated on ssh=ok)
+date: 2026-12-20
+card: phone-node-chaba
+dispatch: 20261220-103930-honor-naa-lx2-android-15-tailn
+parent_card: phone-node-chaba (OPS-2605)
+status: deployed on idc03 10:53 +07; repo copy committed on dispatch branch
+
+context: |
+  Card re-queued 10:30. On arrival the phone was dark: tailnet
+  "offline, last seen ~10:20", all TCP dead from idc02 AND idc03,
+  watchdog `ep=none` since 10:39:58. Last ssh ok->fail transition was
+  10:24:39 — right after the 10:20 immunity test paused pokes for 120s.
+  Spec item under work: "node stays reachable as Chaba node".
+
+findings: |
+  - Phone unreachable ~10:24→10:55+ (30+ min and counting at dispatch
+    end). adb flapped :5555 up/down every ~50s 10:24→10:39 then went
+    fully dark — consistent with deepening CachedFreezer/doze, or
+    possibly Tony's App-launch change force-stopping com.termux
+    (sshd dead != frozen; only opening Termux or reboot revives it).
+    Cannot distinguish remotely while adbd is unreachable.
+  - Watchdog gap 1: poke_daemon only fired while the main loop's live
+    EP was set. Every `adb endpoint dead` -> EP="" removed POKE_FLAG,
+    so pokes stopped for whole discover gaps (~15-65s) — exactly the
+    window where the phone slides into Asleep and re-freezes.
+  - Watchdog gap 2: the 30-min immunity test paused pokes for 120s
+    unconditionally — it fired at 10:51:57 DURING the active outage
+    (ssh=fail), guaranteeing another freeze. Postmortem: tests are only
+    meaningful when ssh=ok.
+  - locked=no heartbeats at 10:30/10:42 — either keyguard dismissed by
+    wake_seq or Tony handling the phone (he answered 08:37 that he
+    would set App-launch manual).
+
+changes: |
+  - scripts/host/idc03/phone-watchdog.sh -> v3.2:
+    (a) poke_daemon now runs `adb connect $EPFILE-ep` itself before each
+        poke (cheap no-op when transport is up) and the POKE_FLAG gate
+        uses `[ -s "$EPFILE" ]` instead of `[ -n "$EP" ]` — pokes keep
+        firing through main-loop dead windows.
+    (b) immunity test only starts when LAST_SSH=ok; while ssh=fail,
+        NEXT_TEST defers by TEST_EVERY instead of pausing pokes.
+    (c) daemon start log line bumped to v3.2; header documents both
+        changes + the accepted stale-LOCKED trade-off.
+  - docs/kb/android-honor-freezer-recovery.md — new v3.2 section
+    (postmortem, changes, deploy note, force-stop-vs-frozen caveat).
+  - docs/ssot/apps/ssot.apps.android-node.yml — watchdog bullet updated
+    v3.1 -> v3.2.
+  - Deployed: scp to idc03:~/.local/bin/, `systemctl --user restart
+    phone-watchdog.service` — `v3.2 daemon start` logged 10:53:45 +07,
+    service active.
+
+verification: |
+  - `systemctl --user is-active phone-watchdog.service` on idc03 = active;
+    log shows v3.2 daemon start.
+  - bash -n clean; deployed md5 matches repo copy.
+  - Phone-side verification NOT possible this run — device dark at
+    deploy. v3.2's benefit shows on the next flap cycle: watch for
+    sustained `ssh=ok` and absence of ok->fail flapping in
+    ~/.local/state/phone-watchdog.log.
+
+remaining: |
+  - Phone still unreachable at dispatch end — if it stays dark for
+    hours the likely causes are physical (off / out of coverage) or
+    Tony's App-launch change force-stopped com.termux (needs one manual
+    Termux open or reboot; watchdog cannot restart Termux services over
+    adb — no run-as/shell-uid path to termux commands).
+  - Tony's App-launch-manual setting: done per his 08:37 answer, but
+    unverified whether it prevents CachedFreezer (different subsystem —
+    HwStartupManager vs PowerGenius). The 30-min immunity test remains
+    the detector.

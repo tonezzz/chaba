@@ -1,0 +1,8 @@
+[Unit]
+Description=Backtest QC battery — weekly trade-ledger audit (ex-best/cost/regime/era/concentration) (job:backtest-qc, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && mkdir -p %h/gold-eval/forecast/backtests/qc && D=%h/gold-eval/forecast/backtests/qc/$(date -I).md && touch "$D" && find %h/gold-eval %h/set-eval -name "*trades*.jsonl" 2>/dev/null | while read f; do .venv/bin/python live/backtest_qc.py --trades "$f" --index data/set50.csv --live-since 2026-12-15 >> "$D" 2>>%h/gold-eval/forecast/cron.log || true; done'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job backtest-qc --host tony_dell --unit %n

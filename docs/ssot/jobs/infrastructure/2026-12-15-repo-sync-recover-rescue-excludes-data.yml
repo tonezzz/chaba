@@ -1,0 +1,79 @@
+title: 'repo-sync-recover: wip-rescue no longer reverts producer-owned experiment data — rescue excludes + data-path guard'
+subtitle: Option A from OPS-2329 — experiments/**/data/** stays dirty through rescue+pull instead of being committed then reverted to the last committed snapshot
+icon: shield
+
+card: repo-sync-recover-wip-rescue-reverts-tra-d05a83
+date: 2026-12-15
+host: ansible/playbooks/repo-sync-recover.yml (runs fleet-wide via ansible-repo-sync-recover.timer)
+
+decision:
+  summary: >
+    The wip-behind rescue path committed ALL tracked WIP to
+    rescue/<host>-wip-<epoch>, then `git checkout master` reverted every
+    rescued file to its last committed snapshot. For append-only job
+    outputs (experiments/*/data/*.csv rewritten daily by collect.py /
+    analyze.py on exec checkouts) that silently wiped days of rows every
+    full recover run — lab usd_thb/usd_eur lost a week (OPS-2329,
+    2026-12-13). Chose option A from the card: exclude producer-owned
+    output paths from the rescue commit via configurable pathspecs, so
+    the files stay dirty in the worktree and ride through the pull via
+    git-safe-pull's autostash.
+  change: >
+    - New play var repo_sync_rescue_excludes (default
+      ["experiments/**/data/**"]) — passed to `git add -u -- .
+      ":(exclude)<path>"...` in the wip-behind rescue branch.
+    - Pre-staged files under the exclude paths are unstaged first
+      (`git reset -q -- <paths>`) so the index cannot smuggle them into
+      the rescue commit.
+    - Guard: after the rescue commit, paths matching
+      ^experiments/(.*/)?data/ in the commit are collected into
+      rescue_data_paths in the per-host report JSON and surfaced in the
+      board-api notify comment + its `when` clause — a narrowed/missed
+      exclude list is now visible instead of silent.
+    - Empty exclude list falls back to plain `git add -u` (old
+      behavior).
+  rejected: >
+    B (git rm --cached + gitignore per experiment) — cleanest hygiene but
+    every experiment needs individual treatment and dispatch worktrees
+    lose the CSVs entirely. C (daily writer commit+push) — append-only
+    CSVs guarantee merge conflicts on every pull; card-union driver only
+    covers card YAMLs.
+
+verification: >
+  - ansible-playbook --syntax-check playbooks/repo-sync-recover.yml —
+    clean.
+  - Scratch-repo simulation of the exact rescue block: pre-staged data
+    file + unstaged code file -> rescue commit contains only the code
+    file; `git checkout master` leaves the data append dirty in place
+    (row preserved). With excludes emptied the data file IS committed
+    and rescue_data_paths=["experiments/.../usd_thb.csv"] appears in the
+    result JSON — guard verified both directions.
+  - Live verification happens on the next Sunday 07:00 full recover
+    (or `-e recover=true` on a wip-behind host): expect rescue branches
+    without experiments/**/data/** paths and live CSVs still dirty
+    post-pull.
+
+gotchas:
+  - >-
+    Inside ansible `shell: |` blocks, bash array-length expansion
+    (${#arr[@]}) contains a brace+hash sequence that ansible's jinja
+    scanner reads as an unclosed comment — syntax-check fails with
+    "unbalanced jinja2 block or quotes". Use "[*]:-" emptiness tests.
+  - >-
+    Apostrophes in shell comments (can't, ansible's) also break the same
+    arg splitter — keep comments apostrophe-free inside shell: | blocks.
+  - >-
+    `:(exclude)` pathspecs work in `git add`/`git ls-files` without glob
+    magic; `experiments/**/data/**` matched all tracked experiment data
+    paths in this repo (verified via git ls-files).
+
+followups:
+  - >-
+    Sibling card lab-job-output-csvs-vs-recover covers the same durable
+    fix with a different recommended option and was dispatched in
+    parallel (tony-omen, 2026-12-15) — review should dedupe; this change
+    is additive and coexists with untracking if that lands too.
+  - >-
+    Other volatile producer outputs outside experiments/**/data/** can
+    be added to repo_sync_rescue_excludes per-host via -e without code
+    changes.

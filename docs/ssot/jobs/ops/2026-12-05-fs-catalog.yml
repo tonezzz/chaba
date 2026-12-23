@@ -1,0 +1,108 @@
+job: fs-catalog-20261205
+title: Fleet filesystem catalog phase 2 — system dirs + whale depth-3 + tier tagging + stats.jsonl
+date: 2026-12-05
+domain: ops
+card: fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0
+ref: AUD-1800 (extends AUD-1787 home-catalog)
+summary: >-
+  Tony request 2026-12-05 — extend the home-catalog survey beyond
+  /home/tony depth-2. Verified gaps driving scope: idc03 ~/.config is
+  90G but shows as one blob (actual: .config/containers = 86G podman
+  quadlet storage — DECLARED DATA TIERS, never-touch for tidy);
+  tony-omen /var = 17G (snapd 4.3G, waydroid 3.2G, /var/log 4.2G,
+  /var/tmp 3.4G persistent tmp, kdump 449M); idc03 /var/log = 3.8G of
+  4.4G /var; omen /opt = 533M, /etc tiny, /root near-empty.
+  Built scripts/ops/fs-catalog.py (per-host collector: depth-1
+  children of /etc /var /opt /srv /usr/local /root + every
+  /home/<user>; depth-2 of /var/{lib,log,cache,tmp} + /opt
+  grandchildren; depth-3 of ~/.config/{containers,systemd,secrets,
+  dell-lane-configs,mn-ha-dev} + ~/.cache top-10 — all harvested from
+  ONE du -d3 pass per home, no extra traversals; /var/tmp age
+  histogram; df -B1 -PT; tier guess per entry
+  declared-data|cache|app-data|residue-candidate|unknown),
+  scripts/ops/fs-catalog-report.py (controller-side: upgrades tiers
+  against data paths DECLARED in repo SSOT — ssot.storage.yml,
+  ssot.cleanup.yml protected_paths, ssot.gdrive-roots.yml — repo
+  declarations beat name heuristics; per-host stats + week-over-week
+  per-path deltas + disk-% drift; stats.jsonl; digest; board /report
+  upsert), ansible/playbooks/fs-catalog.yml (all:!macos:!disabled,
+  same controller self-detect as process-catalog; collector task
+  escalates via become for /root + restricted /var/lib, play stays
+  become:false), and ssot.jobs.yml weekly job `fs-catalog` (idc02,
+  Sun 07:15 Asia/Bangkok — after home-catalog 06:00, clear of daily
+  process-catalog 06:30, board_notify=true).
+
+artifacts:
+  collector: scripts/ops/fs-catalog.py
+  reporter: scripts/ops/fs-catalog-report.py
+  playbook: ansible/playbooks/fs-catalog.yml
+  job: docs/ssot/infrastructure/ssot.jobs.yml id=fs-catalog
+    (host idc02, weekly Sun 07:15 Asia/Bangkok, board_notify=true,
+    timeout 30m)
+  units: systemd/generated/idc02/fs-catalog.{service,timer}
+  reports: reports/fs-catalog/{latest.json,stats.jsonl,
+    digest-<date>.md,<host>-<date>.json,raw/<host>.json}
+    (controller-side, reports/* is gitignored)
+  board_report: ada-cms-pages/fs-catalog
+
+design_notes:
+  - >-
+    Single-traversal homes: `du -x -B1 -d3 <home>` reports depth-1
+    entries AND the whale children (.config/containers/mddb-* is
+    depth 3) in one pass — depth flag limits reporting, not traversal,
+    so this costs the same as home-catalog's per-entry du -s but
+    yields the depth-3 view free.
+  - >-
+    /var gets one `du -d2` pass feeding both depth-1 children and the
+    /var/{lib,log,cache,tmp} depth-2 breakdown (grandchildren outside
+    those four parents are discarded).
+  - >-
+    Tier authority split mirrors process-catalog's declared-port
+    split: collector emits name-heuristic `tier`; the controller
+    upgrades to declared-data when the path matches an SSOT-declared
+    data path (~ expands to any /home/<user> or /root). This is what
+    keeps idc03's 86G containers storage out of the tidy residue list.
+  - >-
+    stats.jsonl carries per-host disk_root_pct, cataloged_bytes,
+    by_tier_bytes, residue totals, disks>=80%, and per-path deltas vs
+    previous latest.json — the week-over-week growth surface the card
+    asked for (omen 83% catch-early).
+  - >-
+    Age profiles use find -printf '%T@ %s' bucketed <1d/1-7d/7-30d/
+    30-90d/>90d; permission-denied (unprivileged run) reports zeros +
+    a note rather than dropping the path.
+
+verified_state:
+  collector_live: >-
+    python3 scripts/ops/fs-catalog.py --budget 60 on con01 (unprivileged):
+    18.4s, 7 roots, /home/tony 31 depth-1 entries, depth2 populated for
+    /var/{lib,log,cache,tmp}, whales for .config/{containers,systemd} +
+    .cache top-10, df parsed. /root correctly empty without become.
+  report_live: >-
+    fs-catalog-report.py against the con01 raw doc: latest.json +
+    con01-2026-12-05.json + digest + stats.jsonl line all written;
+    19 declared paths extracted from SSOT; tier refine + stats +
+    digest render verified end-to-end.
+  render_check: python3 scripts/render-jobs.py --host idc02 --check -> OK (235 jobs).
+  syntax_check: ansible-playbook playbooks/fs-catalog.yml --syntax-check -> OK.
+  playbook_run: >-
+    NOT run fleet-wide from this dispatch — con01 lacks
+    ~/.config/secrets/ansible-vault-password (vaulted host_vars), so
+    the playbook can only run from the real controller (idc02) which
+    holds the vault secret. The play is a structural clone of the
+    proven process-catalog.yml; first live run happens on the weekly
+    timer after merge + render-jobs --install, or manually on idc02.
+  install_pending: >-
+    render-jobs.py --host idc02 --ids fs-catalog --install after
+    merge + repo-sync (declare+render only in this dispatch).
+
+follow_ups:
+  - >-
+    Phase-2 tidy consumes `tier` — residue-candidate entries are the
+    review list; declared-data is never-touch. SSOT declared-path list
+    is thin today (19 paths) — growing ssot.storage.yml coverage makes
+    the never-touch net wider.
+  - >-
+    /var/tmp age-profile on omen (3.4G persistent tmp) is the first
+    real test of the histogram — check digest-<date>.md after first
+    fleet run.

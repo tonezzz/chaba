@@ -1,0 +1,194 @@
+= Trendline God T3 — Pivot-Trendline Break — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: candidate — phase-2 verdict INCUBATE-FORWARD (weak) 2026-12-19''' — horizon H2 weeks–H3 months · asset class thai-equity-index. Registry id <code>trend-pivot-trendline</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Classic chartist pivot-trendline (canonical definition frozen 2026-12-19, scored phase-2): 5-bar fractal pivots confirmed at i+2; anchor = line through two most recent confirmed pivot lows, valid only when slope>0; break entry = flat → long at close t when close_t > trendline_value_t; exit = close_t < most recent confirmed pivot low. Index legs only (idx-set50/idx-set100/idx-mai); 1 canonical cell × 3 expressions = 3 scored variants (ordinals 1160-1162). Retest entry is a declared variant, not scored.
+
+== 2. Edge hypothesis — why it should work ==
+
+Rising pivot-low structure marks durable uptrends; breaks above the anchored trendline are continuation entries, exits on structure break.
+
+== 3. When it fails ==
+
+Easiest family member to overfit — anchor choice, confirmation lag and retest tolerance are all researcher degrees of freedom; that is why it was gated. In chop the 2-pivot anchor whipsaws: set50/set100 legs flip split-half sign (h1 +16-20% → h2 −4-6%).
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2016-01-04 → 2026-12-18
+|-
+| Total return || +12.7%
+|-
+| CAGR || +1.1%
+|-
+| Sharpe || 0.16
+|-
+| Max drawdown || -34.2%
+|-
+| Exposure || 45.9%
+|-
+| Benchmark total return || +18.6%
+|-
+| Benchmark Sharpe || 0.18
+|-
+| Rebalances || n/a
+|-
+| Final holdings || LONG
+|-
+| Definition hash || see strategy-registry.json entry
+|-
+| Holdout || 2026-12-19 → 2027-06-30
+|}
+
+== 5. Equity curve (idx-set100 canonical (tradeable-proxy leg)) ==
+
+<graph-mermaid>
+xychart-beta
+    title "Trendline God T3 — Pivot-Trendline Break equity vs benchmark"
+    x-axis [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 1.6
+    line [1.06, 1.14, 1.04, 1.09, 1.20, 1.17, 1.06, 0.96, 1.03, 1.04, 1.13]
+    line [1.22, 1.43, 1.29, 1.32, 1.14, 1.27, 1.27, 1.09, 1.10, 1.00, 1.19]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2016 || +5.8% || +22.3% || 1.06x
+|-
+| 2017 || +7.5% || +14.9% || 1.14x
+|-
+| 2018 || -10.1% || -11.4% || 1.04x
+|-
+| 2019 || +4.7% || +2.0% || 1.09x
+|-
+| 2020 || +8.6% || -14.0% || 1.20x
+|-
+| 2021 || -2.3% || +9.5% || 1.17x
+|-
+| 2022 || -10.6% || -1.1% || 1.06x
+|-
+| 2023 || -8.9% || -14.8% || 0.96x
+|-
+| 2024 || +6.7% || -0.1% || 1.03x
+|-
+| 2025 || +1.5% || -7.3% || 1.04x
+|-
+| 2026 || +6.7% || +16.4% || 1.13x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-34.2%</b> (2016-01-04 → 2026-12-18, 2662 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/trendline-phase2/ledger_trend-pivot-trendline_idx-set100_canonical.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 45.9% of trading days (2662-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2016 || +5.8% || +22.3%
+|-
+| 2017 || +7.5% || +14.9%
+|-
+| 2018 || -10.1% || -11.4%
+|-
+| 2019 || +4.7% || +2.0%
+|-
+| 2020 || +8.6% || -14.0%
+|-
+| 2021 || -2.3% || +9.5%
+|-
+| 2022 || -10.6% || -1.1%
+|-
+| 2023 || -8.9% || -14.8%
+|-
+| 2024 || +6.7% || -0.1%
+|-
+| 2025 || +1.5% || -7.3%
+|-
+| 2026 || +6.7% || +16.4%
+|}
+
+== 10. Signal timeline ==
+
+Daily-close pivot detection on index OHLC; pivot lows confirmed 2 bars after the pivot bar (no lookahead); anchor = last-2 confirmed pivot lows, valid only with positive slope; break entry / pivot-low structure exit.
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+No sensitivities declared for T3 — canonical cell only. Family sensitivities (decile cohort, pre-2016 window) ran on T1/T2 and are documented on their pages. Per-cell table: docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.md
+
+== 13. Oracle comparison ==
+
+N/A — index-only legs are single-instrument mark-only expressions; the basket-position Oracle machinery does not apply (phase-0 freeze). Phase-2 scored 2026-12-19: canonical cell x3 index expressions, verdict incubate-forward (weak).
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Semantics frozen before scoring — no fit-to-results possible
+* idx-mai leg is the family's strongest MAI signal (Sharpe 0.73, NWt +3.25) — mechanism engages
+* Positive net on all 3 legs with systematic DD reduction vs bench (-7..-11pp on tradeable legs)
+
+'''Cons'''
+* No demonstrated excess on tradeable expressions: idx-set50/100 NWt −0.47/−0.34, Sharpe 0.15-0.16, DSR ≤0.003
+* Weaker than T1 on tradeable legs (T1 best Sharpe 0.31) — simplest robust trend definition beat the pivot-structure variant
+* Highest overfit-risk member of the family by design
+
+== 15. Known failure modes ==
+
+* Anchor whipsaw in chop — slope validity flips as new pivots confirm
+* Break-entry chase — enters after the line is already extended
+* Overfit risk — highest in family
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE-FORWARD (weak) — phase-2 gate met (T1 incubate-forward + OPS-2708 overlay cells), canonical scored 2026-12-19: not falsified but no demonstrated excess on tradeable expressions. Keep candidate; holdout 2026-12-19 → 2027-06-30 accrues by retrospective re-score. Retest entry remains a declared variant (+3 variants, new registration required before scoring).'''
+
+Re-score canonical cells at holdout end 2027-06-30. Retest variant only via a new card with a stated reason the canonical break entry is insufficient.
+
+== Phase-2 canonical cell summary (all 3 cells in docs/reports/trading-strategy-eval/trendline-phase2/) ==
+
+{| class="wikitable"
+! Expression !! Ret !! CAGR !! Sharpe !! maxDD !! NWt !! DSR !! entries !!
+|-
+| idx-set50 || +11.5% || +1.0% || 0.15 || −37.0% || −0.47 || 0.0025 || 75 |
+|-
+| idx-set100 || +12.7% || +1.1% || 0.16 || −34.2% || −0.34 || 0.0028 || 72 |
+|-
+| idx-mai (untradable) || +101.8% || +6.6% || 0.73 || −18.5% || +3.25 || 0.183 || 63 |
+|}
+<small>''Window 2016-01-04 → 2026-12-18 (cap); bench +23.4%/+18.7%/−60.1%. MAI leg is signal-quality only — no tradable proxy. Full table + trials ordinals: docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.md''</small>
+
+== Sources ==
+
+* <code>experiments/trading-strategy-eval/trendline_eval.py</code>
+* <code>experiments/trading-strategy-eval/trendline_eval_phase2.py</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.md</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.json</code>
+* <code>docs/reports/trading-strategy-eval/trendline-phase2/trendline-scorecards.json</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

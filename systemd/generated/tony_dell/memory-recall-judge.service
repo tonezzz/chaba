@@ -1,0 +1,11 @@
+[Unit]
+Description=Memory recall LLM-judge ablation (3 seeds over the golden set) (job:memory-recall-judge, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/chaba/recall-judge.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/recall-judge.py --context %h/.local/share/chaba/context.md --report %h/.local/share/chaba/report.yml --seeds 3 --workers 8 --json %h/.local/share/chaba/recall/judge-latest.json --md %h/.local/share/chaba/recall/judge-latest.md --raw %h/.local/share/chaba/recall/judge-latest.seeds.jsonl
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job memory-recall-judge --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba
+EnvironmentFile=%h/.config/secrets/litellm-chaba.env

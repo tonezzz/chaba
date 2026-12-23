@@ -1,0 +1,10 @@
+[Unit]
+Description=Fleet hardware + drive-health census — weekly SMART/NVMe probe -> per-drive trend JSONL (job:hardware-census-weekly, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/hardware-census.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/ansible-playbook playbooks/hardware-census.yml
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job hardware-census-weekly --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

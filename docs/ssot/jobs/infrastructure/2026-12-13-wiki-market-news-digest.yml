@@ -1,0 +1,84 @@
+id: 2026-12-13-wiki-market-news-digest
+title: wiki-market-news-digest — daily curated market-news digest -> MediaWiki News/Desks/Markets
+date: 2026-12-13
+card: wiki-market-news-digest
+ref: OPS-2332
+runner: idc02 devin-dispatch worktree (dispatch/20261213-171217-goal-finance-news-gets-a-durab)
+
+context: >
+  Tony 2026-12-13: "are we not using wiki?" — the MediaWiki News tree
+  (wiki.h3.gizmo-thailand.com) was scaffolding-only (17 pages, tests +
+  1 real story) while the operational news layer (WP news CPT, CMS
+  market:news) was live. This card gives finance news a durable public
+  archive per docs/ssot/apps/ssot.mediawiki-news.yml — a curated
+  digest, NOT an RSS mirror (the standard forbids unverified firehose).
+
+changes:
+  - "docs/ssot/apps/ssot.mediawiki-news.yml — added markets_desk
+    (root News/Desks/Markets, branches Gold/FX-THB/SET/Oil/Macro)"
+  - "scripts/board/publication.py — MediaWikiSink._wikitext desk-aware:
+    |desk= and Category:News/Desks/<Desk> now follow meta.desk
+    (default DevNest, backward compatible); _desk_category() sanitizes"
+  - "scripts/board/board-api.py — do_wiki_page admits News/Desks and
+    News/Desks/<Desk> (one segment) index/rollup titles via
+    WIKI_DESK_INDEX_RE; leaves (News/Desks/<Desk>/<leaf>) stay gated
+    behind the /publish NewsReport door"
+  - "scripts/ada/wiki-market-news-digest.py — NEW daily digest job:
+    pools market RSS feeds (market-news-feeds.json names ->
+    news-feeds.json URLs, mnu fetch/dedup helpers) + WP news CPT
+    finance/gold/markets items (wp-boards.env, d-* digest parents
+    excluded), dedups by source link, sections Gold/FX-THB/SET/Oil/
+    Macro, top --max-items (10) -> one PublicationEvent POST /publish
+    (kind=news, visibility=public, confidence=verified,
+    idempotency_key=news-digest-YYYY-MM-DD, sinks=[wiki,json]) ->
+    MediaWikiSink leaf News/Desks/Markets/<date> -> desk rollup
+    News/Desks/Markets via /wiki/page (leaf list from public api.php
+    allpages — no creds needed for reads)"
+  - "docs/ssot/infrastructure/ssot.jobs.yml — job
+    wiki-market-news-digest, host idc03, on_calendar *-*-* 07:30:00
+    (after :00 wp-news-fetch, clear of 06:45 market-report-update and
+    14:45 market-research-ingest)"
+  - "systemd/generated/idc03/wiki-market-news-digest.{service,timer}
+    rendered via scripts/render-jobs.py --host idc03 --ids
+    wiki-market-news-digest"
+  - "tests/board/test_publication.py — desk-category test"
+
+verification:
+  - "desk index News/Desks/Markets created live (pageid 508, revid
+    1506) — one-off bootstrap write on idc03 with the same
+    login+edit flow do_wiki_page uses, because deployed board-api
+    predates the WIKI_DESK_INDEX_RE change; publicly readable via
+    api.php parse"
+  - "first leaf News/Desks/Markets/2026-12-13 published via live
+    POST /publish: receipts wiki=delivered pageid=509 revid=1507
+    action=success + json=delivered; event_id
+    evt-854416f8b4d60c4e, idempotency_key news-digest-2026-12-13;
+    page publicly parseable, NewsReport template renders desk=Markets,
+    visibility=public, confidence=verified"
+  - "dry-run pool check: 40 rss + 67 wp items/24h -> 10 items across
+    Gold/SET/Oil/Macro"
+  - "94/94 tests/board/test_publication.py pass; render-jobs --check
+    OK 477 jobs"
+
+residual:
+  - "installed-unit + board-api deploy are post-merge steps (see
+    ssot.jobs.yml note): merge -> idc03 chaba-repo-sync ->
+    render-jobs.py --host idc03 --ids wiki-market-news-digest --install
+    -> systemctl --user restart chaba-board-api (picks up
+    publication.py desk categories + do_wiki_page desk-index door)"
+  - "today's leaf carries interim Category:News/Desks/DevNest (deployed
+    sink hardcodes it); after board-api restart, republish same
+    wiki_title with idempotency_key news-digest-2026-12-13-r2 to fix"
+  - "policy gate: card request policy-ssot-mediawiki-news-yml-names-
+    ton-c60dee open — auto-publish daily digest (suggested) vs
+    Tony-approval queue vs notable-only threshold; job publishes
+    directly per option (a) until Tony answers"
+
+lessons:
+  - "board-api write doors require a 'from' actor/daemon field in the
+    POST body — /publish and /wiki/page both 400 'from must be an
+    actor or a host/daemon name' without it"
+  - "WIKI_HOST ends /v0 — strip the suffix before appending /api.php"
+  - "idc02's ~/.config/secrets/wiki-h3-gizmo.env holds only FTP creds;
+    WIKI_USER/WIKI_PASSWORD live on the service host (idc03) —
+    do_wiki_page can't run off-host"

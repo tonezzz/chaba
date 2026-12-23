@@ -1,0 +1,30 @@
+{
+ "unit": "ansible/playbooks/ada-ocb-plan.yml",
+ "purpose": "Read-only plan artifact for the ADA-OCB upgrade flow (OPS-1424 1A): imports ada-ocb-preflight.yml to produce the benchmark baseline, then prints the exact --check --diff upgrade command. No host mutation.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Pure composition — import_playbook of the preflight baseline plus a debug message; zero mutation surface, matches prep_plan_apply_verify plan step",
+  "Prints the gated next step correctly: --check --diff first, explicit ocb_change_approved=true only after same-session approval — mirrors the approval gate in ssot.ansible-change-procedure workflow step 5",
+  "Header documents usage and the card_ref passthrough"
+ ],
+ "drift_or_risk": [
+  "Not listed in playbook_registry of ssot.ansible-change-procedure.yml (same family gap as the other ada-ocb companions)",
+  "Thin wrapper — its whole contract is inherited from ada-ocb-preflight.yml; conformance verdict is only as strong as that unit's"
+ ],
+ "verdict": "debt",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-ocb-playbook-registry-gap",
+   "note": "Same registry gap as ada-ocb-audit verdict — one card covers the family"
+  }
+ ],
+ "children": [],
+ "evidence": "static read (25 lines, full file); import target ada-ocb-preflight.yml exists; approval-var name ocb_change_approved matches ada-ocb-upgrade.yml contract",
+ "at": "2026-12-05T08:16:00+07:00",
+ "actor": "devin"
+}

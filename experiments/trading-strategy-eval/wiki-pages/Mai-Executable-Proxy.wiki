@@ -1,0 +1,107 @@
+= MAI Executable Proxy — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: evaluated — verdict: NO ADEQUATE PROXY''' — horizon inherits H2–H3 · asset class thai-equity-index proxy instruments. Registry id <code>mai-proxy (evaluated 2026-12-15 — no adequate executable proxy)</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Find the best tradeable instrument that tracks MAI exposure so [[Reports:Trading-Gods/MAI-Dual-Momentum]] can leave signal-only status. Candidates tested: TDEX.BK ETF, equal-weight / turnover-weighted baskets of current mai constituents, SET mid-small-cap ETF (BMSCG), SET100 ETF (BSET100), SET-high-dividend ETF (1DIV), MAI futures.
+
+== 2. Edge hypothesis — why it should work ==
+
+A low-tracking-error, liquid proxy preserves enough of the dual-momentum signal to make the strategy actually tradeable.
+
+== 3. When it fails ==
+
+If no instrument tracks MAI with acceptable tracking error + liquidity, the sole surviving Wave-1 God stays signal-only forever.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+_Full candidate scorecard in §17._
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Unblocked the only surviving Wave-1 God question — answer is no
+* MAI-constituent universe assembled (199 current members, name-matched to tickers)
+
+'''Cons'''
+* No MAI futures exist (TFEX lists SET50 futures only)
+* Every SET ETF tracks large/dividend names, not mai (best corr 0.69 = BMSCG, which trades ~0.02M THB/day — dead)
+* Equal-weight mai basket tracks best (corr 0.81) but median member turnover is 0.52M THB/day and liquid subsets lose the signal
+* Current-membership basket carries survivorship lookahead (basket B&H +14~22% vs MAI −68%)
+
+== 15. Known failure modes ==
+
+* Tracking error swamps the timing edge
+* Proxy liquidity worse than signal decay
+* Survivorship-inflated basket returns mimic a tradeable edge that isn't there
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: NO ADEQUATE PROXY — MAI dual-momentum remains signal-quality evidence only; do not promote.'''
+
+Keep mai-dual-momentum in incubate-paper. The only remaining path is a point-in-time mai universe + capacity-constrained basket — likely uneconomic at 0.5M THB/day median member turnover. Report: docs/reports/2026-12-15-mai-executable-proxy.md
+
+== 17. Proxy candidate scorecard (2026-12-15) ==
+
+Daily-return correlation / tracking error vs MAI index (2015→2026-12-14) and dual-momentum re-run on each proxy series (same exact_rules, 0.15%/side; 'MAI-sig' = signals computed on the published MAI index, P&L on the proxy).
+
+{| class="wikitable sortable"
+! Candidate !! Corr vs MAI !! TE (ann.) !! Dual-mom native !! Dual-mom MAI-sig !!
+|-
+| MAI index (untradeable) || — || — || +75.1% / 0.63 || —
+|-
+| ew_all_members || 0.81 || +10.6% || +69.2% / 0.53 || +128.0% / 0.87
+|-
+| ew_members_turnover_gt1.0m || 0.64 || +20.3% || +33.0% / 0.26 || +152.1% / 0.73
+|-
+| ew_members_turnover_gt2.0m || 0.59 || +24.9% || +69.6% / 0.29 || +92.2% / 0.59
+|-
+| ew_members_turnover_gt5.0m || 0.73 || +16.7% || -29.7% / -0.19 || +39.1% / 0.32
+|-
+| tw_all_members || 0.76 || +11.0% || +6.9% / 0.13 || +37.0% / 0.55
+|-
+| tw_members_turnover_gt2m || 0.70 || +12.3% || -11.8% / -0.14 || +24.1% / 0.37
+|-
+| tdex || 0.60 || +14.4% || +13.2% / 0.17 || -7.1% / -0.07
+|-
+| bset100 || 0.59 || +15.3% || -12.1% / -0.12 || -1.8% / 0.01
+|-
+| bmscg || 0.69 || +14.0% || +45.3% / 0.56 || +37.4% / 0.61
+|-
+| 1div || 0.48 || +17.1% || +34.5% / 0.33 || +11.0% / 0.17
+|}
+
+== Sources ==
+
+* <code>docs/ssot/kanban/cards/god-mai-executable-proxy.yml</code>
+* <code>docs/reports/2026-12-15-mai-executable-proxy.md</code>
+* <code>docs/reports/trading-strategy-eval/mai-proxy-2026-12-15/proxy-scorecard.json</code>
+* <code>experiments/trading-strategy-eval/mai_proxy_eval.py</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

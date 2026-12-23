@@ -1,0 +1,185 @@
+id: ops-mddb-write-storm
+title: MDDB cms write storm — ssot-mddb-sync retry flood wedging /v1/add
+column: done
+updated: 2026-12-18 22:04
+priority: high
+tags:
+- mddb
+- infra
+- incident
+- ssot
+spec: 'Diagnosis 2026-12-15 ~14:00 ICT: mddb-cms (:11027, idc03) /v1/add handlers take 18-32min; embed queue saturated
+  4000/4000 (dropped=236, provider_mode=gemini-primary); adds/hr exploded 8→27→1863→2915→2717 starting ~09:00. Root
+  cause: ssot-mddb-sync.service on tony-omen stuck 38h (pid 1033201); its /add POSTs time out client-side but handlers
+  finish server-side anyway, and urllib3 Retry(total=5, POST allowed) re-fires each doc -> self-amplifying flood
+  from tony-omen (4 conns to :11027). wedge-watchdog only probes /health=200 so it never sees the write wedge; retry-storm-watch
+  alerts already muted (cpu-hot/log-storm:mddb-cms). Actions: (1) stop ssot-mddb-sync on tony-omen via unit-lifecycle
+  playbook; (2) let server backlog drain; (3) retry tg-channels-control-surface wiki page write; (4) follow-ups
+  to card: sync script circuit-breaker on consecutive add timeouts, wedge-watchdog write-latency probe, embed provider
+  failover tuning.'
+ref: MEM-2534
+comms:
+- at: 2026-12-15 14:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 14:02
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=2 dur=28s git=b0801cee7b5
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-15 14:04
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=24s git=d30edf9392d
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-15 14:05
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=7s git=d30edf9392d
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-15 14:08
+  from: devin
+  text: 'ACTIONS TAKEN 2026-12-15 ~14:05 ICT (ansible unit-lifecycle playbook, card-gated):
+
+    - ssot-mddb-sync.service on tony-omen STOPPED (was activating 38h, pid 1033201 killed)
+
+    - ssot-mddb-sync.timer STOPPED (Persistent=true had refired the service once after first stop; timer now inactive
+    so no refire)
+
+    - Unit-file state still ENABLED — timer will refire at next boot/login. MUST re-scope sync-ssot-to-mddb.py BEFORE
+    re-enabling (see follow-ups) or the flood recurs.
+
+    - Verified: sync process dead, timer i'
+- at: 2026-12-15 14:43
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=9s git=d30edf9392d
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (54c7310) [2026-12-15T07:48]
+    — maps to MEM-2534'
+- at: 2026-12-18 08:34
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-18 08:36
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: con01
+  text: claimed
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:47
+  from: chaba
+  text: started devin-task-20261218-214635-diagnosis-2026-12-15-14-00-ict on con01 (dispatch executor=devin)
+- at: 2026-12-18 21:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-cms-wedge-alert] [2026-12-18 08:36] WEDGE SUSPECTED — mddb-cms.service
+    /he; [mddb-cms-wedge-alert] [2026-12-18 08:38] AUTO-RESTART — 3 consecutive /health f; [mddb-cms-wedge-alert]
+    [2026-12-18 10:33] WEDGE SUSPECTED — mddb-cms.service /he; [mddb-cms-wedge-alert] [2026-12-18 10:35] AUTO-RESTART
+    — 3 consecutive /health f; [mddb-embed-storm-resilience-jobruns-breaker] primer injected 8 lesson(s): mddb ;
+    The banks: registry in ssot.apps.ada-memory-banks.yml already'
+- at: 2026-12-18 21:48
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=2 dur=39s git=6e49c0a03ad
+    host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 21:49
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=47s git=6e49c0a03ad
+    host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 21:50
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=0 dur=44s git=6e49c0a03ad
+    host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 21:53
+  from: devin
+  text: 'RECURRENCE FOUND + MITIGATED 2026-12-18 ~21:55 ICT: ssot-mddb-sync.timer on tony-omen had refired (still
+    enabled after 12-15) — service re-wedged 44h since 12-17 01:55. Stopped service + STOPPED+DISABLED timer via
+    unit-lifecycle playbook (card-gated); verified no sync process remains. Server side healthy: cms /health 200/0.4s,
+    embed queue 137/4000 dropped=0 (was 4000/4000). Wiki retry DONE: Infrastructure:TG-Channels-Control-Surface
+    created (pageid 578) from the MDDB ada-cms-pages copy. Follow-u'
+- at: 2026-12-18 21:54
+  from: devin
+  text: 'DONE — all 4 spec actions closed: (1) ssot-mddb-sync on tony-omen stopped AGAIN after recurrence — this
+    time timer stopped+disabled so it cannot refire; (2) server backlog verified drained (queue 137/4000 dropped=0,
+    health 0.4s); (3) tg-channels-control-surface wiki write retried — Infrastructure:TG-Channels-Control-Surface
+    live (pageid 578); (4) follow-ups confirmed already carded: ops-ssot-sync-scope-fix running (owns script fix
+    + timer re-enable), ops-mddb-watchdog-write-probe backlog, embed-'
+- at: 2026-12-18 22:00
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-214635-diagnosis-2026-12-15-14-00-ict/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 22:00
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 22:00
+  from: chaba
+  text: pushed dispatch/20261218-214635-diagnosis-2026-12-15-14-00-ict to origin
+- at: 2026-12-18 22:00
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 22:00
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 22:00
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 22:00
+  from: chaba
+  text: auto-merged 4d759e63 (dispatch/20261218-214635-diagnosis-2026-12-15-14-00-ict) → origin/master
+- at: 2026-12-18 22:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-214635-diagnosis-2026-12-15-14-00-ict,
+    branch dispatch/20261218-214635-diagnosis-2026-12-15-14-00-ict'
+- at: 2026-12-18 22:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  sweep:
+    stalled_claim: 2026-12-18 08:34
+  type: dispatch
+  status: done
+  queued_at: 1797605043
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-214635-diagnosis-2026-12-15-14-00-ict
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-214635-diagnosis-2026-12-15-14-00-ict/transcript.json
+    | devin-task-20261218-214635-diagnosis-2026-12-15-14-00-ict.service: Consumed 1min 10.196s CPU time, 247.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-18 21:45
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:04
+  note: verified — evidence checks green, closing itself

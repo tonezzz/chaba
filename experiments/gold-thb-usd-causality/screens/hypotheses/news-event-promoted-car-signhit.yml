@@ -1,0 +1,33 @@
+# Promoted news-event CAR sign_hit screen — register idea
+# `news-event-promoted-car` (card lab-news-event-stock-study step 4).
+#
+# Wraps experiments/fdi-sector-impact/news_event_study.py — the
+# market-model CAR engine over catalog/news_events_{th,us}.jsonl
+# (promoted general-news events -> sector baskets / single tickers).
+# The script recomputes CARs vs the SET/SPY benchmark and rewrites
+# data/news_event_study_{th,us}.csv + news_es_summary_{th,us}.json;
+# parser news_event_es_cells turns the CSV's sign_hit column into one
+# cell per market x basket x window.
+#
+# Pre-registered read (register entry): sign_hit rate across basket x
+# window cells exceeds 50% once the promoted catalog reaches ~30
+# events; at n~5 events the lane is underpowered — monthly
+# news-event-rescore accumulates n. survive = n>=10 AND one-sided
+# binomial z>=1.5 (cheap-screen grade; obs-level cells, not
+# independent tests — apply family FDR before claiming).
+#
+# Needs: pandas/numpy + experiments/fdi-sector-impact/data panels
+# (set_stocks/, us_prices/) — exec hosts only; elsewhere the attempt
+# is recorded as unavailable.
+
+id: news-event-promoted-car-signhit
+family: news-event-study
+idea: news-event-promoted-car
+title: Promoted news events -> basket CAR sign vs declared direction
+plugin: subprocess
+params:
+  command: [python3, "{repo}/experiments/fdi-sector-impact/news_event_study.py", all]
+  parser: news_event_es_cells
+  output: experiments/fdi-sector-impact/data
+  cwd: "{repo}/experiments/fdi-sector-impact"
+  timeout: 600

@@ -1,0 +1,137 @@
+id: card-schema-program-registry-validation
+title: Card schema integrity — program registry + column/ref validation at write time (root cause of misleading
+  CMS surfaces)
+column: done
+updated: 2026-12-19 11:04
+brief: 'Root-cause fix behind the dev-kanban audit (docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md, PR
+  #379): card fields program:/column:/ref: are write-anything strings with no referential integrity — program-slugs
+  become section titles, epics are convention-only, refs collide (MEM-1732 x2 on 2026-12-19), column vocab is uncontrolled
+  (lab column exists). Renderer bugs are symptoms; bad data enters freely.'
+priority: medium
+tags:
+- kanban
+- board
+- schema
+- ci
+spec: 'Three parts. (1) PROGRAM REGISTRY: new docs/ssot/ssot.programs.yml (or extend existing registry file if one
+  fits) — canonical program names, epic card id, optional owner/status; seed from live card program: values (~15
+  programs incl edge-exhaust, chaba-ci, devnest, nesttools, trading-strategy-evaluation, vi-value-investor, set-trading-strategy,
+  logs-digest, ai-workforce, OPS-2547, vcast, trading-skill-gym, TRL, chaba-phone per KNB-1749). (2) CI LINT: extend
+  the existing SSOT/card validation gate — column must be in enum (review,doing,backlog,done,lab,queued? verify
+  live vocab first and codify it), program must be absent-or-in-registry (warning vs error: warn on unknown for
+  migration period, error after seed stabilizes ~2 weeks), {program}-program epic exists-or-explicitly-exempt, ref
+  CAT-NNNN unique across all cards incl archive. (3) WRITE-DOOR VALIDATION: board-api /card create + do_card_set
+  + merge-card-yaml path emit warnings (non-blocking first, blocking after burn-in) so dispatch worktrees cannot
+  introduce unregistered programs silently. ALSO: spec-freshness — card spec/brief fields referencing live infra
+  (namespace ids, host states) rot; add optional spec_verified date convention documented in the card schema docs,
+  lint warns on specs >90d referencing infra identifiers. DONE WHEN: registry file merged with live program seed;
+  lint runs in CI and reports current violations as baseline (not failures); board-api warns on unknown program
+  at create; KNB-1749 renderer can rely on program values being registry-clean.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797650931
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-104609-three-parts-1-program-registry
+  result: 'exit=0 ainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-104609-three-parts-1-program-registry.service:
+    Consumed 4min 41.138s CPU time over 9min 17.296s wall clock time, 1.3G memory peak, 19.7M memory swap peak.'
+  verified: true
+ref: KNB-1749
+comms:
+- at: 2026-12-19 10:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 10:28
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 10:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.61 > 1.5)'
+- at: 2026-12-19 10:29
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.58 > 0.7)'
+- at: 2026-12-19 10:30
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:31
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:36
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.53 > 1.2)'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 10:45
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 10:46
+  from: chaba
+  text: started devin-task-25691219-104609-three-parts-1-program-registry on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 10:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-cms-attention-rollup-render-fixes] SPEC AMENDMENT (Tony, 2026-12-19)
+    — i; Write-door audits must trace the tool''s HTTP client, not just the registry backe; reports/* is gitignored
+    — dry-run data only exists on producer hosts; dispatch w; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c] AUDIT
+    DONE — report merged: doc; Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    board-api `/card` POST creates backlog cards fine from a disp'
+- at: 2026-12-19 10:53
+  from: devin
+  text: 'progress: ssot.programs.yml registry seeded (16 live slugs + trl/chaba-phone), card_schema.py shared door
+    helper, ssot-validate-all kanban lint live (0 errors, 530 baseline warnings: 489 spec-freshness + 41 ref-dup),
+    board-api /card+/card-set + merge-card-yaml warn wired, docs+template+registry updated, tests green'
+- at: 2026-12-19 10:55
+  from: devin
+  text: 'done: registry + CI lint + write-door warnings all landed on dispatch/25691219-104609-three-parts-1-program-registry
+    (commit ecd14845354). Baseline: 0 errors, 530 warnings (489 spec-freshness, 41 ref-dup) — all live program values
+    registry-clean. Flip config.lint.* to error after ~2wk burn-in. Outcome: dispatch-outcome-25691219-104609-three-parts-1-program-registry.md'
+- at: 2026-12-19 11:01
+  from: tony-dell
+  text: 'finished (ok): exit=0 ainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-104609-three-parts-1-progra'
+- at: 2026-12-19 11:01
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 11:01
+  from: chaba
+  text: pushed dispatch/25691219-104609-three-parts-1-program-registry to origin
+- at: 2026-12-19 11:01
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 11:01
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 11:01
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 11:01
+  from: chaba
+  text: auto-merged 07a13c69 (dispatch/25691219-104609-three-parts-1-program-registry) → origin/master
+- at: 2026-12-19 11:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-104609-three-parts-1-program-registry,
+    branch dispatch/25691219-104609-three-parts-1-program-registry'
+- at: 2026-12-19 11:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-19 10:45
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 11:04
+  note: verified — evidence checks green, closing itself

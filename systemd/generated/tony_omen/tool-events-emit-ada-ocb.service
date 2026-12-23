@@ -1,0 +1,9 @@
+[Unit]
+Description=NestTools telemetry — emit ada-ocb calls.jsonl events to sink (job:tool-events-emit-ada-ocb, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/.local/share/ada-control/calls.jsonl
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada-ocb
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tool-events-emit-ada-ocb --host tony_omen --unit %n

@@ -1,0 +1,104 @@
+title: disk-remediate OPS-2013 part-C restore — Chrome SW sweep + sessions.db VACUUM + root-owned escalation
+subtitle: Conformance sweep 2026-12-13 verdict drift — PR #342 rewrite had silently dropped the part-C handlers; rebased onto the #342 structure
+icon: gauge
+
+card: disk-remediate-yml-lost-ops-2013-part-c-ffe98f
+date: 2026-12-18
+dispatch: 20261218-222516-conformance-sweep-2026-12-13-u (mn01)
+status: shipped in worktree — syntax + live dry-run verified on mn01; apply-path gates unchanged from the verified #328/7cc8b6c design
+
+# ------------------------------------------------------------- context
+context: |
+  Conformance sweep verdict docs/reports/conformance/verdicts/
+  ansible-playbooks-disk-remediate-yml.json flagged drift: PR #342
+  (d65337b47ec, 2026-12-10) rewrote ansible/playbooks/disk-remediate.yml
+  and silently dropped the OPS-2013 part-C handlers added by PR #328
+  (f904ae9a395) + 7cc8b6ce09c. Consumers still believed they existed:
+  scripts/ops/chrome-sw-cache-gc.py header ("disk-remediate.yml already
+  has a Chrome SW sweep", CHROME_SW_CAP_GIB/AGE_DAYS "matches
+  disk-remediate"), docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-
+  cache-gc.yml ("disk-remediate.yml remains the reactive backstop"),
+  2026-12-06-disk-response-playbooks.yml (part-C shipped list), and
+  docs/runbooks/disk-pressure-ansible-remediate.md (handler table +
+  disk_escalate_card). The 2026-12-06 dell disk emergency showed the SW
+  cache is the regrowing class — the pressure-time backstop matters.
+
+  Third card bullet ("tony-dell devin prune parity") was verified NOT
+  dropped: it was never in the playbook — f904ae9a395 added
+  devin-session-prune (Sun 02:30) + devin-cleanup (Sun 03:30) for
+  tony_dell in ssot.jobs.yml, and both entries are still present
+  (ssot.jobs.yml ~L1516-1559). Only the two playbook handler classes
+  plus the same-commit root-owned board escalation needed restoring.
+
+# ------------------------------------------------------------- shipped
+shipped: |
+  ansible/playbooks/disk-remediate.yml — rebased the #328/7cc8b6c hunks
+  onto the #342 structure (pressure-based T1 + --limit + tier guards
+  unchanged):
+
+  - vars: disk_chrome_sw_cap_gib=5, disk_chrome_cache_age_days=7,
+    disk_devin_db_rel, disk_devin_vacuum_headroom_gib=2,
+    disk_escalate_* (escalation opt-in via -e, empty default = inert).
+  - probes (report-only): Chrome SW CacheStorage du, sessions.db
+    db+wal+shm bytes, fuser idle probe, root-owned file count.
+  - fuser added to tool-detect loop (index 7; existing indexes kept).
+  - T1 "Sweep stale Chrome SW cache": find -mtime +7d -delete under both
+    browser config roots, only when needs_fix + apply + total > 5 GiB
+    cap (shared bound with chrome-sw-cache-gc.py); changed_when keys on
+    -print output so clean runs stay unchanged.
+  - sessions.db VACUUM double-gate AFTER the post-cleanup df re-probe:
+    wal_checkpoint(TRUNCATE)+VACUUM via timeout 900 sqlite3, gated on
+    needs_fix + apply + db_bytes>0 + idle + avail_after > db_gib + 2 GiB;
+    second df re-probe feeds disk_df_final -> post-remediation level.
+  - idle gate hardened: disk_devin_db_idle requires fuser binary AND
+    clean rc==1 (0=holders, 1=idle, >1=error — verified live); absent
+    fuser or probe error fails CLOSED (original treated missing-fuser
+    as idle).
+  - root-owned escalation verbatim: -e disk_escalate_card=<id> posts a
+    board-api /comment naming host + count; runs in dry-run too;
+    never auto-deletes.
+  - NEW (found in verification): "Ensure disk benchmark report dir
+    exists" file task before status-JSON writes — copy: does not mkdir
+    -p and fresh checkouts lack reports/ansible-benchmark.
+  - header/assessment/post-remediation msgs updated: restored classes
+    listed as T1; stale "human-escalated" line corrected.
+# ------------------------------------------------------------- safety
+safety: |
+  All restored fix tasks keep the #342 gates: disk_needs_fix +
+  disk_remediate_apply + not ansible_check_mode + tags:[fix], inside
+  the T1-only tier assert and the --limit guard. The VACUUM adds its
+  two original gates (fuser-idle proven, post-cleanup headroom >
+  db + 2 GiB). Root-owned files are still never auto-deleted — the
+  escalation is a board comment behind an empty-default opt-in var.
+  Chrome sweep deletes only >7d-old files under CacheStorage roots —
+  rebuildable by definition; chrome-sw-cache-gc.py remains the
+  proactive bound on tony_dell/tony_omen.
+
+# ------------------------------------------------------------- verified
+verification: |
+  - ansible-playbook --syntax-check (ansible-core 2.22.1 venv): clean.
+  - Live dry-run on mn01 (-c local, minimal inventory, --check then
+    real apply=false run): 28 ok / 0 failed; assessment line shows
+    chrome-sw=447944KiB devin-db=0.0MiB sessions.db idle=False
+    in_use=True (mn01's own devin CLI holds the db — gate correctly
+    blocks VACUUM) root-owned-in-home=6; all fix/vacuum/escalation
+    tasks skip correctly under dry-run+check.
+  - Status JSON written to reports/ansible-benchmark/disk/mn01.
+    status.json (gitignored) with correct SSOT ceiling 85%.
+  - Smoke copy used become:false only on the two report-only /var+snap
+    probes (mn01 has no passwordless sudo); deleted after the run —
+    the shipped file is untouched apart from the listed changes.
+  - PENDING on-controller: first real --check --diff --limit run from
+    tony-dell against a browsing host (chrome-sw >5GiB exercises the
+    sweep path; idle sessions.db exercises VACUUM gate arithmetic).
+
+# ------------------------------------------------------------- followups
+followups: |
+  - chrome-sw-cache-gc.py header + the two jobs docs + runbook needed
+    NO edits — the restore makes their claims true again; that was the
+    point of choosing option (a) over retirement.
+  - disk-trend-watch.py card help text ("uv/pip/journal/Chrome-SW/
+    devin sessions.db") is accurate again without changes.
+  - If a future rewrite drops handlers again, the conformance verdict
+    file + this doc are the trail; consider a grep-gate in
+    conformance-frontier for var names referenced by consumer docs.

@@ -1,0 +1,142 @@
+---
+# vi-eval-run.yml — actuator for the multi-strategy evaluation harness
+# (DEV-2430 slice 3; card trading-skill-gym-tools-for-clawbot-herm-2eef71).
+#
+# On-demand/dispatch trigger for scripts/vi-evaluate.py on a job host's
+# exec checkout. The scheduled cadence lives in ssot.jobs.yml
+# (vi-eval-refresh, monthly); this playbook is the manual/dispatch path
+# and the fleet-verify surface.
+#
+# Modes:
+#   PREP (default, read-only): assert the target checkout is fresh
+#     (behind-count vs origin/master), caches present, python deps ok;
+#     report what a run WOULD do. No mutation.
+#   APPLY (-e vi_eval_apply=true): run vi-evaluate.py (+ optional
+#     --refresh with -e vi_eval_refresh=true), then vi-eval-commit.sh
+#     (pathspec commit+push of docs/reports/vi-eval-*) and
+#     vi-eval-feedback.py (delta comment). Verify: newest report exists
+#     and parses, printed verdict lines captured.
+#
+# Usage (controller = tony-dell):
+#   scripts/ansible-run.sh playbooks/vi-eval-run.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/vi-eval-run.yml --limit tony-dell \
+#       -e vi_eval_apply=true -e card_id=trading-skill-gym-tools-for-clawbot-herm-2eef71
+#
+# Not disruptive: no services touched; the only mutation is a governed
+# pathspec-scoped git commit+push of report artifacts. card_id is
+# required for apply so the run lands in the ledger against the program.
+
+- name: vi-eval actuator — prep or apply on target exec checkout
+  hosts: all:!disabled:!macos
+  gather_facts: false
+  become: false
+  vars:
+    vi_eval_apply: false
+    vi_eval_refresh: false
+    vi_eval_limit: 0
+    # fleet checkouts are uniformly /home/tony (gather_facts off)
+    repo: /home/tony/CascadeProjects/chaba
+    refresh_flag: "{{ '--refresh' if (vi_eval_refresh | bool) else '' }}"
+    limit_flag: "{{ ('--limit ' + (vi_eval_limit | string)) if (vi_eval_limit | int) > 0 else '' }}"
+
+  tasks:
+    - name: Assert checkout exists
+      ansible.builtin.stat:
+        path: "{{ repo }}/scripts/vi-evaluate.py"
+      register: st_script
+
+    - name: Fail early when checkout or harness missing
+      ansible.builtin.fail:
+        msg: "{{ repo }}/scripts/vi-evaluate.py missing — repo-sync needed"
+      when: not st_script.stat.exists
+
+    - name: Gather freshness + cache state
+      ansible.builtin.shell: |
+        set -u
+        cd "{{ repo }}"
+        echo "HEAD=$(git rev-parse --short HEAD 2>/dev/null || echo none)"
+        git fetch -q origin master 2>/dev/null || true
+        echo "BEHIND=$(git rev-list --count HEAD..origin/master 2>/dev/null || echo unknown)"
+        echo "TS_CACHE=$(ls data/vi-backtest/timeseries 2>/dev/null | wc -l)"
+        echo "BAR_CACHE=$(ls data/vi-backtest/bars 2>/dev/null | wc -l)"
+        echo "PANEL_CACHE=$(ls data/vi-eval/panel-th.json 2>/dev/null | wc -l)"
+        echo "PY=$(python3 --version 2>&1)"
+        echo "LATEST_REPORT=$(ls -t docs/reports/vi-eval-*.json 2>/dev/null | head -1 || echo none)"
+      args:
+        executable: /bin/bash
+      register: prep
+      changed_when: false
+
+    - name: Prep report
+      ansible.builtin.debug:
+        msg: "{{ prep.stdout_lines }}"
+
+    - name: Guard — apply requires explicit flag + card_id
+      ansible.builtin.fail:
+        msg: "apply needs -e vi_eval_apply=true -e card_id=<program card>"
+      when:
+        - (vi_eval_apply | bool)
+        - card_id is undefined
+
+    - name: Run vi-evaluate.py (apply mode)
+      ansible.builtin.command: >-
+        python3 {{ repo }}/scripts/vi-evaluate.py
+        {{ refresh_flag }} {{ limit_flag }}
+      args:
+        chdir: "{{ repo }}"
+      register: evalrun
+      when: vi_eval_apply | bool
+      async: 3300
+      poll: 30
+
+    - name: Commit artifacts (pathspec-scoped)
+      ansible.builtin.command: bash {{ repo }}/scripts/vi-eval-commit.sh
+      args:
+        chdir: "{{ repo }}"
+      register: commitrun
+      when:
+        - vi_eval_apply | bool
+        - evalrun.rc == 0
+      async: 300
+      poll: 10
+
+    - name: Feedback delta pass
+      ansible.builtin.command: python3 {{ repo }}/scripts/vi-eval-feedback.py
+      args:
+        chdir: "{{ repo }}"
+      register: fbrun
+      when:
+        - vi_eval_apply | bool
+        - evalrun.rc == 0
+      failed_when: false
+
+    - name: Verify — newest report parses and carries stats layer
+      ansible.builtin.shell: |
+        set -u
+        cd "{{ repo }}"
+        latest=$(ls -t docs/reports/vi-eval-*.json 2>/dev/null | head -1)
+        [ -n "$latest" ] || { echo "VERIFY-FAIL no report"; exit 1; }
+        python3 - "$latest" <<'PYEOF'
+        import json, sys
+        d = json.load(open(sys.argv[1]))
+        n = len(d.get("results") or [])
+        has_stats = any((r.get("stats") or {}).get("boot_excess_ci")
+                        for r in d.get("results") or [])
+        print(f"VERIFY-OK report={sys.argv[1]} strategies={n} "
+              f"stats_layer={'yes' if has_stats else 'NO'} "
+              f"generated={d.get('generated_at','?')[:16]}")
+        sys.exit(0 if (n and has_stats) else 1)
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: verify
+      when: vi_eval_apply | bool
+
+    - name: Outcome lines
+      ansible.builtin.debug:
+        msg: >-
+          eval_rc={{ evalrun.rc | default('skipped') }}
+          commit={{ (commitrun.stdout_lines | default(['skipped'])) | last }}
+          feedback={{ (fbrun.stdout_lines | default(['skipped'])) | last }}
+          verify={{ verify.stdout | default('prep-only') }}
+      when: vi_eval_apply | bool

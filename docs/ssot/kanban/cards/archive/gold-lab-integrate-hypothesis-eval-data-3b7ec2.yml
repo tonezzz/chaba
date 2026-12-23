@@ -1,0 +1,32 @@
+id: gold-lab-integrate-hypothesis-eval-data-3b7ec2
+title: 'Gold lab: integrate hypothesis-eval data + scripts into gold-thb-usd-causality'
+column: done
+updated: 2026-12-16 04:28
+brief: 'OPS-2049 eval ran ad hoc on tony-dell ~/gold-eval (ephemeral). Durable integration needed: (1) extend collect_intraday.py
+  with THB=X 1h/15m and DX-Y.NYB 1h (Yahoo, same pattern as GC=F — verified 2026-12-07: THB=X 1h back to 2026-05-21,
+  DX-Y.NYB 1h same, DX-Y.NYB 1d back to 2015-12); (2) add DX-Y.NYB daily to collect.py SERIES or a dxy.csv; (3)
+  move ~/gold-eval/eval.py into experiments/gold-thb-usd-causality/ as hypothesis_eval.py reading lab data/; (4)
+  extend load_bars.py DAILY/INTRADAY maps for new files -> postgres market_bars; (5) optionally backfill THB=X intraday
+  deeper via Alpha Vantage'
+spec: 'See brief. Worktree/dispatch per repo rules (exec checkouts cannot commit). Verify: daily job gold-thb-usd-lab
+  picks up new series; eval.py reproduces results.json on card OPS-2049.'
+ref: OPS-2050
+comms:
+- at: 2026-12-07 15:23
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 20:22
+  from: devin
+  text: 'Shipped afa2dc570fd: all spec items done except optional AV backfill. (1) collect_intraday.py SERIES now
+    per-file symbol — thb_x_1h 730d (12189 bars), thb_x_15m 59d (3826), dxy_1h 730d (11950) bootstrapped, auto-refresh
+    in daily 06:30 job. (2) DX-Y.NYB daily already in market_bars. (3) eval.py -> hypothesis_eval.py in lab dir,
+    reads lab data/ only, writes results/results.json — verified reproduces OPS-2049 A/B/C end-to-end. (4) load_bars
+    INTRADAY map extended — market_bars now 169k+ bars incl TH'
+- at: 2026-12-08 20:22
+  from: devin
+  text: closed by devin
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

@@ -1,0 +1,92 @@
+title: Android Phone Node (HONOR NAA-LX2)
+subtitle: Honor 200 Pro as Chaba telemetry/kanban/immich-ingest node
+icon: 📱
+status: active
+onboarded: 2026-12-15
+card: OPS-2605 (phone-node-chaba)
+
+device:
+  model: HONOR NAA-LX2 (HNNLA-M)
+  serial: AUMKBB6405107043
+  soc: "MediaTek MT6769V/CB (Helio G85-class: 2xA75@2.0 + 6xA55@1.7)"
+  gpu: Mali-G52
+  ram_gb: 4
+  storage_gb: 45
+  display: 720x1600 LCD 60/90Hz
+  os: Android 15 / MagicOS 9, user build, no root
+  tailnet_name: chaba-phone  # renamed from honor-x5d 2026-12-19 (verified via tailscale status)
+  tailscale_ip: 100.92.65.6
+  lan_ip: 192.168.2.78  # DHCP — floats across SSIDs
+  bluetooth_name: HONOR X5d
+
+software:
+  - name: Termux 0.118.3 (F-Droid)
+    role: shell environment for all node services
+  - name: termux-api
+    role: sensors, notifications, location
+  - name: termux-boot
+    role: runs ~/.termux/boot/00-start.sh -> ~/start-all.sh on boot
+  - name: KDE Connect 1.37.3
+    role: clipboard/files/notifications bridge to desktop
+  - name: OpenSSH (sshd :8022)
+    role: primary remote shell, key auth id_ed25519_phone (idc03) — tony-dell key NOT authorized
+  - name: Tailscale
+    role: stable tailnet identity; always_on_vpn_app set via adb (auto-connects on boot)
+  - name: Immich app
+    role: photo backup client -> https://con01.taila0626a.ts.net
+  - name: AI apps
+    role: Devin, Claude, ChatGPT, Gemini (Play Store); Antigravity via web PWA only
+  - name: Chaba Kanban PWA
+    role: installed WebAPK -> http://localhost:8000/kanban
+  - name: MacroDroid + Connectivity Helper
+    role: LTE-failover automation — INSTALLED but untested until SIM provisions
+
+services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/start-all.sh on the phone (Termux home)
+  - name: sshd
+    endpoint: "ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 (from idc03)"
+    note: tailnet IP 100.92.65.6 is stable; LAN IP floats (192.168.2.x DHCP)
+  - name: telemetry.py
+    endpoint: "http://<phone>:8000/status.json"
+    cadence: 60s
+    fields: [battery_pct, battery_temp_c, wifi_ssid, wifi_ip, wifi_rssi, net_type, net_ip, data_state, tel_operator, sim_operator, mem_avail_mb, storage_free, accel, light, orientation, gps (every 10th cycle), uptime]
+    log: ~/telemetry.jsonl
+  - name: phoneapp.py
+    endpoint: "http://<phone>:8000/kanban (PWA) / :8000/api/* proxy -> board-api"
+    source: "canonical copy committed at scripts/host/chaba-phone/phoneapp.py (added 2026-12-23 — was on-device only); deploy = scp via idc03 jump + pkill '^python3 .*phoneapp\\.py' (svc.sh respawns; do NOT pkill -f phoneapp.py — matches the svc wrapper too)"
+    features: [kanban columns doing/queued/backlog/review, card detail, request option buttons -> /respond, move/close/hold -> /action, comment -> /comment, focus inbox -> /inbox, attach -> /attach, voice -> /voice (qwen3-asr), vision -> /vision (gemini), newcard -> /api/newcard, viz -> /viznow /vizsend /vizplay, compose -> /compose page + /api/compose_status|_list|_audio|_play endpoints (KK music gen via ACE-Step API on kk-mac:8001, card OPS-2651, app doc ssot.apps.kk-compose.yml), manifest+icons for WebAPK install]
+    note: deployed phoneapp.py is now 865 lines (compose slice added 2026-12-23, backup phoneapp.py.bak-compose-* on device) — canonical copy in repo; still NO /api/services or /api/svc_restart routes — svc.sh supervision exists but in-app restart chips were never actually deployed (card comms 2026-12-19 19:09 overstated)
+  - name: dcim-sync-loop.sh
+    endpoint: "rsync /sdcard/DCIM -> con01:~/immich-import/android-honor/ every 30min"
+    path: "phone --ssh/rsync--> con01 ~/immich-import (rclone mount gdrive:iphone-dcim-import) --> Immich external library /import scan ~15min"
+    key: ~/.ssh/id_ed25519 on phone, authorized on con01
+  - name: board-watch.py
+    endpoint: "polls board-api /board/attention every 120s"
+    role: termux-notification on new open card requests (POST_NOTIFICATIONS granted)
+  - name: nest-agent.py
+    role: present on phone (started by start-all.sh; details TBD)
+  - name: svc.sh (x5)
+    role: restart-loop supervisor — one per service (phoneapp/board-watch/telemetry/dcim-sync/nest-agent); sshd self-daemonizes
+
+known_issues:
+  - "BOOT_COMPLETED is withheld until first unlock under Android 15 FBE/direct-boot (verified 2026-12-22, OPS-2995): a reboot while the phone stays locked = zero Termux services indefinitely (no sshd/phoneapp/telemetry) even though tailscaled comes up — tailnet-alive + all-TCP-dead is the signature. Unlock once post-boot and the full chain (termux-boot -> 00-start.sh -> start-all.sh) self-restores in ~3min; no manual Termux open needed. Unfixable in Termux — platform constraint; mitigation is detection (watchdog prolonged-outage alert) + keeping battery off 0%."
+  - "HONOR CachedFreezerManager freeze (2026-12-19, ROOT CAUSE of recurring blackouts): when screen off + keyguard locked, powergenie (com.hihonor.powergenie, module CachedFreezerManager) freezes the ENTIRE com.termux UID cgroup (/sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze=1) — TCP ports still accept (kernel) but userspace never responds: ssh banner timeout, :8000 blackhole. FGS (TermuxService), deviceidle whitelist, appops RUN_ANY_IN_BACKGROUND, cached_apps_freezer=disabled, device_config activity_manager/use_freezer=false ALL FAILED to prevent it. adb tcpip/wireless-debugging keeps working (adbd is a system process). RECOVERY: adb connect -> FileReceiver SEND poke (`am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT \\\"http://127.0.0.1/\\\" -n com.termux/.filepicker.TermuxFileReceiverActivity`) thaws cgroup.freeze in ~1-6s, but it is NOT focus-safe: the receiver makes TermuxService open TermuxActivity. watchdog v3.5 therefore uses it only behind sleep/keyguard or after ssh failure, never during ordinary Awake+unlocked use. ssh in via idc03 jump (only id_ed25519_phone is authorized) -> services self-recover via svc.sh. 2026-12-21 correction: Honor Settings > Battery > App launch > Termux > Manage manually DOES land in powergenie mNeverOptimizeApps, but Termux can still freeze through HnFreezerController paths; CachedFreezerManager.mExemptPkgList is Honor-curated, user-unwritable, and feeds the disabled Google freezer. No durable UI-only cure is currently known; guard/in-use gating remains the production mitigation. Fallback: physical unlock once also restores until next lock."
+  - "phone-watchdog.service on idc03 is a DAEMON (Type=simple Restart=always + 3min timer backstop; canonical source scripts/host/idc03/phone-watchdog.sh; live was v3.6 2160ab284e0 sha256 prefix 64232309e055d08e before the v3.7 guard-only correction). v3.5 exists because v3.4's FileReceiver poke was user-visible: each poke made com.termux itself start TermuxActivity every ~5s while unlocked. Current policy: GUARD keeps the receiver poke cadence ~5s while asleep/locked (where it is effectively invisible), but INUSE_GATE skips the whole poke sequence when the phone reports mWakefulness=Awake AND mDreamingLockscreen=false; ssh failure bypasses that gate because reachability is already degraded. TermuxActivity foregrounding remains a fallback after sustained ssh failure (PHONE_WATCHDOG_FG_AFTER default 120). Verified live 21:05-21:09: zero TermuxFileReceiverActivity/TermuxActivity STARTs while Tony used the phone, versus ~13 receiver/activity starts per 95s under v3.4. Residual: after asleep/locked pokes run, unlocking may land on Termux once per sleep cycle; the Honor manual app-launch exemption is not a complete cure. v3.3 sticky-unfreeze was verified negative on MagicOS and must not be reintroduced. v3.7 makes guard-only the production policy; test/probe remains only when PHONE_WATCHDOG_IMMUNITY_TEST=on because live 2026-12-21 evidence showed 120s immunity false positives and one ~3h outage. ssh probes are async; wake-lock/FGS are already held and do not prevent freezing."
+  - "sshd authorized_keys perms broke once -> fixed by re-copy /sdcard/chaba_macbook.pub -> ~/.ssh/authorized_keys chmod 600; recovery copies of all deploy scripts live on /sdcard."
+  - "adb tcpip 5555 does NOT survive reboot; wireless debugging (TLS, Settings>Developer options) DOES survive and needs NO pairing code on MagicOS — existing adb RSA keys authorized. Port is ephemeral (seen 35189, 38321); watchdog discovers via mDNS + 30000-50000 scan."
+  - "LAN IP floats across SSIDs (DHCP) -> always prefer tailnet IP or phone helper on tony-macbook."
+  - "SIM (TRUE-H 520/04): detected + APNs provisioned but network DENIES registration (CS rejectCause 17/15, PS cause 7), no LTE fallback confirmed 2026-12-19 — carrier-side, likely new-SIM provisioning; Tony should call TRUE 1331."
+
+wifi_networks_saved:
+  - TONY-WIFI_2.4G / _5G / _2.4G-ext / _2.4G-ext2 / TONY-IP (shared PSK in ~/.config/secrets/wifi-repeater.txt on macbook) — phone currently associates TONY-WIFI_2.4G-ext (RSSI -48)
+  - TP-Link_C4DC / TP-Link_C4DC_5G — SAVED on phone 2026-12-20 via `adb shell cmd wifi add-network` (works even while Termux UID frozen); PSK lives in ~/.config/secrets/tp-link-wifi.env on tony-omen (TP_LINK_SSID='TP-Link_C4DC_5G', TP_LINK_WIFI_PASSWORD, len 8) — same PSK presumed for the 2.4G SSID (TP-Link shares PSK across bands; unverified). TP-Link_C4DC visible at RSSI -60 → failover, not primary.
+
+macbook_helper: "~/bin or PATH `phone` script: phone ssh|status|kanban|scrcpy|adb (prefers tailnet IP, falls back to LAN scan)"
+
+config:
+  version: 2
+  maintainer: tony
+  related_files:
+    - docs/kb/host-migration-tony-dell.md
+    - docs/kb/android-honor-freezer-recovery.md
+    - ansible/files/con01/user-units/immich-import.service
+    - ansible/files/con01/user-units/immich-server.container

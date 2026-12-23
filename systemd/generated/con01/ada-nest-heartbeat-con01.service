@@ -1,0 +1,9 @@
+[Unit]
+Description=Ada Nest heartbeat — con01 (job:ada-nest-heartbeat-con01, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=30
+ExecStart=/bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-nest-heartbeat-con01 --host con01 --unit %n
+Environment="NEST_ROLE=exec-runner"

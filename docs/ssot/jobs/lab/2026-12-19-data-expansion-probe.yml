@@ -1,0 +1,51 @@
+title: 'Lab: data expansion probe — 7 Thai-market targets, 4 existed, 3 built, 1 auth-gated (OPS-2670)'
+subtitle: >-
+  Recon matrix + collectors for MAI/breadth/turnover/BOT-macro/DXY/WGC/bonus;
+  set-market-expansion job declared; WGC CB gold blocked on gold.org login
+icon: flask
+
+decision:
+  summary: >
+    Card lab-data-expansion-probe (Tony-approved chat 2026-12-19, same
+    shape as lab-set-margin-credit-probe). Phase-1 recon matrix for 7
+    targets, Phase-2 collectors only for confirmed-available data.
+    Result: MAI index + DXY/DFII10 already existed; breadth has no
+    historical public source (built derived + official-snapshot
+    layers); turnover value monthly/yearly built + daily forward
+    accrual; BOT rates (BTWS rid223) + TPSO CPI built, GDP gated;
+    WGC CB gold login-gated (negative); bonus shortsales/NVDR built
+    as forward-accrual within API windows.
+  verdict: >
+    15 datasets verified. New job set-market-expansion (tony_dell
+    07:20 daily) runs all four collectors idempotently. Breadth is
+    the honest caveat: set_pit_stocks-derived breadth covers the 291-
+    name lab universe (thin pre-2012), official gainer/loser counts
+    accrue forward only. BOT rid223 lags ~4 months; TPSO CPI rebased
+    to 2566. WGC needs a free-account decision; Thai GDP still open
+    (FRED THA series is the cheap next try).
+  data_notes: >
+    set.or.th /api/set/* is fully Incapsula-walled — all harvest via
+    playwright page.evaluate(fetch) after origin warm on tony-dell.
+    Snapshot/trailing-only semantics verified per-endpoint: five-day
+    ignores params and appends a non-midnight as-of quote record
+    (filter T00:00:00); market info + index performance are
+    current-session only; nvdr stock-trading/outstanding-share accept
+    ?date=DD/MM/YYYY within ~1 month; shortsales accepts
+    fromDate/toDate DD/MM/YYYY within ~6 months ending today.
+    investor-type-chart already collected by
+    fetch_set_investor_type.py — deliberately not duplicated.
+    BTWS range-post silently falls back to ~6-period default view if
+    To exceeds the table's real last period — harvest_rates probes
+    the default view first for the published frontier.
+  forward_path: >
+    Post-merge: jobs-units-converge installs set-market-expansion;
+    optionally run fetch_set_market_live.py --backfill-short ~120
+    --backfill-nvdr once to fill API windows. Open decisions for
+    Tony: WGC gold.org creds vs skip; Thai GDP via FRED THA series.
+  report: docs/reports/data-expansion-probe-2026-12-19.md
+  scripts:
+    - experiments/gold-thb-usd-causality/live/fetch_set_market_stats.py
+    - experiments/gold-thb-usd-causality/live/fetch_bot_macro.py
+    - experiments/gold-thb-usd-causality/live/derive_set_breadth.py
+    - experiments/gold-thb-usd-causality/live/fetch_set_market_live.py
+  job: set-market-expansion

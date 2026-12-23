@@ -1,0 +1,158 @@
+id: mddb-ops-write-path-degradation-reads-fa-27ac71
+title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
+column: done
+updated: 2026-12-14 04:23
+priority: high
+tags:
+- mddb
+- investigation
+- idc03
+spec: 'MDDB-OPS WRITE-PATH DEGRADATION — diagnosed 2026-12-05 from timer-alert failures on idc03.
+
+
+  SYMPTOM: reads are fast and healthy (all banks /health 200, 1-340ms) but WRITE-class ops hang: device-telemetry-prune
+  POST /delete-batch to http://100.102.134.91:11026/v1 got ''Remote end closed connection without response'' then
+  4x timeouts; prune-old-docs completed host-logs leg then hung on a later deleteWhere leg (timeout-killed). mddb-ops
+  = telemetry store, DB regrown to ~13G post-compaction (~6G/day growth noted earlier).
+
+
+  INVESTIGATE (read-only first):
+
+  1. mddb-ops/mddbd logs around the failure windows (journalctl --user -u mddb-ops.service, podman logs mddb-ops)
+  — look for bbolt lock waits, freelist exhaustion, tx timeouts, ''timeout'' errors on delete-batch/deleteWhere
+  handlers.
+
+  2. Whether delete ops take a different lock/path than reads (batch delete = many txs? single huge tx?).
+
+  3. Correlate with load (~11) + the 04:30 daily restart + compaction schedule — does degradation cluster post-restart
+  or during heavy ingest?
+
+  4. disk IO: iostat during a manual delete-batch probe; DB file fragmentation post-compaction.
+
+  5. Compare mddb bank :11023/:11025/:11027 write latency — is it mddb-ops-specific or all banks?
+
+
+  SAFE PROBE: a single small delete-batch against a THROWAWAY collection on :11026 times the write path without
+  touching real data.
+
+
+  LIKELY FIXES (decide after evidence): batch-size cap on delete-batch, write-timeout bump on mddbd (the 300s fix
+  covered HTTP layer — check if handler-internal timeouts remain), retention job chunking (deleteWhere in batches
+  with sleeps), or IOWeight/CPUWeight check (mddb-ops has governance weight 2000 — verify it''s actually winning
+  CPU under load).
+
+
+  CONTEXT: same congestion class as Dec-3/4 shipper incident and OPS-1726 weights — but on the DELETE path specifically.
+  Evidence comments already on timer-alert-idc03-device-telemetry-prune + timer-alert-idc03-prune-old-docs cards.
+  MEM-1741 retention delivered but regrowth continues — this may be why deletes matter more now.'
+ref: MEM-1840
+comms:
+- at: 2026-12-05 18:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 18:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 18:58
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 18:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.47 > 0.7)'
+- at: 2026-12-05 18:59
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.91 > 1.5)'
+- at: 2026-12-05 18:59
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 18:59
+  from: con01
+  text: claimed
+- at: 2026-12-05 18:59
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-05 19:01
+  from: chaba
+  text: started devin-task-20261205-190113-mddb-ops-write-path-degradatio on con01 (dispatch executor=claude)
+- at: 2026-12-05 19:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [log-shipper-mddb-heartbeat-timeout-fix] update: first verify round showed
+    45s h; [log-shipper-timeout-fix] mddb-ops client budgets must exceed the server''s own M; [timer-sentinel-postreboot-false-heal]
+    New instance 2026-12-05 14:15: OPS-1150 (; delete-batch chunks that exceed the 120s server write timeout still
+    commit serve; [timer-alert-idc03-device-telemetry-prune] UPDATE 2026-12-03 09:35: recurred — 0; /v1/delete-batch
+    chunk=5000 is slower per-doc than 1000 (sing'
+- at: 2026-12-05 19:01
+  from: devin
+  text: 'Dispatch started: locating MDDB-ops runbooks/scripts and checking idc03 read-only diagnostics before any
+    safe probe.'
+- at: 2026-12-05 19:09
+  from: devin
+  text: 'Diagnosis complete (read-only + throwaway probe). DELETE path is structurally slow on :11026, not wedged:
+    /v1/delete-batch loops one bbolt tx+freelist-sync+index cleanup PER DOC on an 18.7G DB (FREELIST_SYNC=true,
+    host-logs 330k docs/1.66M meta idx). Probe: delete-batch 31 docs = 57s on :11026 vs 9.8s :11023, 0.8s :11027,
+    0.16s :11025 — reads unaffected (~5ms). Proximal load = the 475k host-logs drain still running on idc03 (320k
+    done, ~4/s, ETA ~11h); it owns the single bbolt writer so retentio'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-190113-mddb-ops-write-path-degradatio no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: merged 9df3f572 (dispatch/20261205-190113-mddb-ops-write-path-degradatio from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-190113-mddb-ops-write-path-degradatio.md)
+    — auto-closed'
+- at: 2026-12-05 19:16
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-write-path-degradation-reads-fa-27ac71 on idc03 — merged 9df3f572
+    (dispatch/20261205-190113-mddb-ops-write-path-degradatio from con01) -> origin/master — verified — auto- — merged
+    9df3f572 (dispatch/20261205-190113-mddb-ops-write-path-degradatio from con01) -> origin/master — verified —
+    auto-closed [evt-b6893351cff2ea9e]'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-190113-mddb-ops-write-path-degradatio,
+    branch dispatch/20261205-190113-mddb-ops-write-path-degradatio on con01'
+- at: 2026-12-05 19:21
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 19:21
+  from: chaba
+  text: 'session-end checkpoint fc3e3ea4: 2 leftover file(s) committed'
+- at: 2026-12-05 19:21
+  from: chaba
+  text: banked 397 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 19:21
+  from: chaba
+  text: pushed dispatch/20261205-190113-mddb-ops-write-path-degradatio to origin
+- at: 2026-12-05 19:21
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261205-190113-mddb-ops-write-path-degradatio - not something
+    we can merge — close will block until merged'
+- at: 2026-12-06 11:24
+  from: devin
+  text: 'ROOT CAUSE FOUND (dig 2026-12-06 ~11:20): not a hang bug — bbolt write-path congestion. ~147 write tx/s
+    sustained (3.35M tx / 6.3h uptime), mddb-ops ~87% CPU. Driver: host-logs ingest ~58k docs/day fleet-wide x ~5
+    meta-index writes/doc = 1.6M index KV pairs; single-writer bbolt serializes deletes/searches behind the tx stream.
+    File growth 13G->31G = high-water mark under churn + read-tx page pinning (host-logs meta search >20s). Retention
+    starved: expired=0, window will hold ~800k docs. Full evi'
+- at: 2026-12-14 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 19:16
+  verified: true
+claim:
+  since: 2026-12-05 18:59
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 19:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-190113-mddb-ops-write-path-degradatio.md

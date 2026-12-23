@@ -171,6 +171,37 @@ until this layer exists. Order matters:
 - [ ] Commit via worktree → master; exec checkouts can't commit
       (pre-commit blocks them).
 
+### Scheduled jobs + host secrets (the zero-manual path)
+
+A fresh host needs NO hand scp/curl once the layers above exist — the
+converge playbooks close the last gaps (card
+ansible-coverage-gaps-restic-secrets-jobs, 2026-12-12):
+
+1. `ansible-playbook playbooks/secrets-converge.yml --check --diff
+   --limit <host>` — audits every declared `secrets_slots` entry,
+   including tool-dir files via `dest:` (e.g. `~/.config/rclone/
+   rclone.conf`) and `src_host`/`src_path` bootstrap fetches from a
+   canonical host copy when the slot has no vault backing. Apply with
+   `-e secrets_apply=true`. Anything still MISSING after this needs a
+   vault seed (`secrets_vault[<slot>]` in `host_vars/<host>/vault.yml`
+   on a vault-capable host) — secrets are never templated into the repo.
+2. `ansible-playbook playbooks/jobs-units-converge.yml --check --diff
+   --limit <host> -e jobs_units_apply=true` — installs the host's
+   committed `systemd/generated/<jobs_host>/` manifests into
+   `~/.config/systemd/user` + enables rendered timers. THIS is the job
+   install path; `scripts/render-jobs.py --install` is deprecated for
+   routine installs (single-host bootstrap/debug only).
+3. `ansible-playbook playbooks/fleet-restic.yml --check --diff
+   --limit <host>` — only for hosts in the `restic_backup` group. The
+   role installs a missing restic binary itself (pinned static release
+   → `~/.local/bin`), the distro rclone package for `rclone:` repos, and
+   fails loudly while `restic-fleet.env` lacks `RESTIC_PASSWORD` — run
+   step 1 first.
+
+converge-check.py runs jobs-units-converge + fleet-restic daily per
+host; secrets-converge stays manual because `--diff` would render
+secret values into digest cards.
+
 Reference implementations: `idc02-base.yml` (cleanest), `con01-base.yml`
 (locked-password gate), `wifi-profiles.yml` (secret converge),
 `fleet-health.yml` (read-only checks, no apply var).

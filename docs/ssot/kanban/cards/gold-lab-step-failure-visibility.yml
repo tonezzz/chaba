@@ -1,0 +1,60 @@
+id: gold-lab-step-failure-visibility
+title: 'gold-thb-usd-lab: silent step failures — || true masking hid benchmark.py ModuleNotFoundError ~24h'
+column: done
+updated: 2026-12-16 06:04
+spec: 'Found 2026-12-14: the gold-thb-usd-lab ExecStart chains ~14 steps with `|| true` on the back half (collect_gld,
+  load_bars, benchmark, 6x jump_hazard, lesson-add). When ffb971cd moved eval_intraday/eval_structure into research/
+  without updating benchmark.py imports, the benchmark step died with ModuleNotFoundError in the Dec-14 06:30 run
+  — masked by || true, unit reported success, ~24h before manual detection. Same masking now covers all 6 hazard
+  steps: if jump_hazard.py breaks, CSVs silently stop accumulating and the ~30-60d evidence clock develops a hole
+  nobody sees until the alert decision.
+
+
+  Fix options (pick simplest that fits conventions):
+
+  (a) Per-step status manifest: wrap each || true step to append {step, rc, ts} to data/lab_run_status.json (or
+  ~/gold-eval/lab_run_status.json); one small runner script or bash trap.
+
+  (b) Freshness watchdog: extend gold-report-watchdog (or new check in job-health-sweep) asserting mtimes of data/benchmark.json
+  + jump_hazard_{,thb_}{up,dn,abs2}.csv < ~26h on tony-dell — catches ANY silent step death regardless of mechanism,
+  no chain changes needed.
+
+  (c) Both: (b) is the durable detector; (a) pinpoints WHICH step died.
+
+  Recommend (b) minimum, (a) if cheap.
+
+
+  Also consider a render-drift-adjacent guard for the OTHER failure mode found same day: ssot.jobs.yml exec-line
+  edits can be silently lost in manifest merges (the --leg thb steps were eaten by a dedup merge and only caught
+  because generated/ drifted; fixed in f022ba8897e). A CI/pre-commit check comparing jobs.yml exec checksums across
+  merges, or a ''recently-added-step'' assertion, would catch the class. Optional scope.
+
+
+  Verify: induce a failing step (or check last-run status), confirm watchdog/report surfaces it; confirm happy path
+  unchanged.'
+ref: OPS-2421
+comms:
+- at: 2026-12-14 16:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 13:49
+  from: devin
+  text: 'DONE (option b, verified 2026-12-15): gold_report_watchdog.py now asserts mtime<26h on benchmark.json +
+    all 6 jump_hazard_{,thb_}{up,dn,abs2}.csv inside the market window — catches ANY silent step death regardless
+    of mechanism, no chain changes needed. Verified: manual run prints ''ok report_age=18min'' with all 7 artifacts
+    fresh (no false positives; chain runs daily incl. weekends so flat 26h has no weekend gap). Worst-case detection
+    ~48h (Sat fail -> Mon 06:00 first in-window tick) vs previous i'
+- at: 2026-12-15 13:49
+  from: tony
+  text: moved backlog -> done
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3ef2037) [2026-12-15T06:55]
+    — maps to OPS-2421'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (7ffe8f5) [2026-12-15T06:47]
+    — maps to OPS-2421'
+action:
+  status: done
+claim: {}

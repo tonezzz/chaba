@@ -111,6 +111,20 @@ COLLECTION = os.environ.get("LOG_COLLECTION", "host-logs")
 STATE_COLLECTION = os.environ.get("LOG_STATE_COLLECTION",
                                   "host-logs-state")
 
+# Per-doc TTL written on every host-logs doc (mddb ExpiresAt, seconds from
+# ingest). The declared retention for host-logs on mddb-ops is 3d
+# (docs/ssot/infrastructure/ssot.mddb-retention.yml); TTL sits at 3d+1h so
+# the daily prune-old-docs sweep (meta.ts < now-3d) stays the primary
+# deleter and TTL is the backstop that still expires docs when the sweep
+# cannot run (export timeouts, host down). Without it the collection only
+# shrank via the sweep — and when the sweep's /v1/export began exceeding
+# mddb-ops' write timeout the backlog fed itself (card
+# timer-alert-idc03-prune-old-docs, 2026-12-13). TTL counts from ingest,
+# not meta.ts, so a doc shipped late lives marginally longer — acceptable
+# for a backstop. 0 disables.
+HOST_LOGS_TTL = int(os.environ.get(
+    "LOG_TTL_SECONDS", str(3 * 86400 + 3600)))
+
 # server-side pre-filter (cheap, keeps ssh payload small)
 GREP = ("error|fail|oom|kill|panic|warn|refus|restart|Started |Stopped |"
         "timeout|denied|critical|emerg|alert")
@@ -126,11 +140,21 @@ GREP_DROP = ("Started session-[0-9]+\\.scope|Stopped session-[0-9]+\\.scope|"
              "Finished server process|"
              "Scheduled restart job, restart counter is at|"
              "scdaemon|"
-             "Main process exited, code=exited")
+             "Main process exited, code=exited|"
+             "UNCHANGED timer-alert|"
+             # card log-shipper-unit-description-keyword-selfmatch: pure
+             # bookkeeping shapes that only cross GREP when the unit
+             # name/description carries a keyword — drop them remote-side
+             # too so they never cross the wire. Matches both the JSON
+             # MESSAGE payload and ha-cli plain text.
+             "Consumed [0-9.]+s CPU time|"
+             "(Starting|Finished|Reached|Deactivated) "
+             "\\S+\\.(service|timer|scope|socket|mount|path|slice|target|"
+             "device|automount) - ")
 # client-side classifier — ordered, first match wins
 KINDS = [
-    ("oom",    re.compile(r"oom[-_ ]?kill|Out of memory|Killed process",
-                          re.I)),
+    ("oom",    re.compile(r"oom[-_ ]?kill|Out of memory|Killed process|"
+                          r"code=killed", re.I)),
     ("panic",  re.compile(r"panic", re.I)),
     ("failed", re.compile(r"Failed|failure|failed with result", re.I)),
     ("restart", re.compile(r"\b(Started|Stopped|Scheduled restart job)\b")),
@@ -171,6 +195,53 @@ DROP += [
     "scdaemon",                          # gpg-agent smartcard spam
     "Main process exited, code=exited",  # redundant exit-status line
 ]
+# card timer-sentinel-unchanged-log-spam-host-logs (2026-12-22):
+# timer-sentinel prints "UNCHANGED timer-alert-<id>: <body>" every tick
+# for each still-open alert card, and the body carries failure keywords
+# (result=exit-code, failed, ...) so GREP matched ~7k docs/day on
+# tony-omen — ~12% of that host's ship volume. UNCHANGED is the sentinel
+# saying "nothing new"; the [still suspicious] COMMENT and CARD/REOPEN
+# fire lines still ship. Covers every timer-alert-* id the sentinel
+# prints (all start with timer-alert-).
+DROP += [
+    "UNCHANGED timer-alert",
+]
+# card log-shipper-unit-description-keyword-selfmatch (2026-12-22
+# attribution, docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml):
+# remaining top noise signatures — correctable PCIe errors are hardware
+# telemetry, not actionable signal (uncorrectable AER still ships: the
+# patterns anchor on "Correctable" which "Uncorrectable" does not
+# substring-match); tailscaled open-conn-track timeouts to offline
+# tailnet nodes are routine churn (~2-3k/day fleet).
+DROP += [
+    "AER: Correctable",
+    "PCIe Bus Error: severity=Correctable",
+    "open-conn-track: timeout opening",
+]
+# systemd bookkeeping embeds the unit name AND its Description= text in
+# MESSAGE: "Finished rika-wx-alert.service - RK600 weather alert poll
+# (60s) ..." or "rika-wx-alert.service: Consumed 1.0s CPU time". Unit
+# names/descriptions carry keywords ("alert", "watchdog", "restart",
+# "fail") that made EVERY lifecycle line of keyword-named units
+# shippable (~1.5-4k docs/day for rika-wx-alert alone on idc03). Score
+# keywords against a stripped body: remove the "<unit>.<suffix>: "
+# prefix and the " - <description>" trailer. Failure bodies ("Failed to
+# start X.service", "Failed with result", "Main process exited")
+# survive the strip and still classify.
+RX_UNIT_PREFIX = re.compile(
+    r"^\S+\.(?:service|timer|scope|socket|mount|automount|swap|path|"
+    r"slice|target|device)\s*:\s*")
+# The captured body is the verb phrase ONLY — the unit token is dropped
+# too, because unit names themselves carry keywords (rika-wx-alert,
+# timer-alert-*) that would re-self-match. "Started"/"Stopped" still
+# yield the restart kind; "Failed to start" still yields failed.
+RX_LIFECYCLE_TRAILER = re.compile(
+    r"^(?P<body>(?:Starting|Started|Stopping|Stopped|Reloading|"
+    r"Reloaded|Finished|Consumed|Reached|Removed|Deactivated|"
+    r"Failed to (?:start|stop|reload|restart)))"
+    r"\s+"
+    r"\S+\.(?:service|timer|scope|socket|mount|automount|swap|path|"
+    r"slice|target|device)(?:\s+-\s.*|\.)?$")
 # repeat-cap: normalize a line the same way logs-report's RX_VOLATILE
 # does so a crash loop shipping the same error N times only sends the
 # first REPEAT_CAP copies; the last kept copy carries meta.suppressed =
@@ -227,15 +298,24 @@ _JSON_LEVEL_RX = re.compile(
 _JSON_DEMOTE = frozenset({"trace", "debug", "info", "notice"})
 
 
+def _signal_body(line: str) -> str:
+    """Keyword-match surface: unit prefix and lifecycle description
+    trailer removed (see RX_UNIT_PREFIX / RX_LIFECYCLE_TRAILER)."""
+    return RX_UNIT_PREFIX.sub("", RX_LIFECYCLE_TRAILER.sub(r"\1", line))
+
+
 def classify(line: str) -> str | None:
     if any(d in line for d in DROP):
         return None
-    if line.startswith("{"):
-        m = _JSON_LEVEL_RX.search(line)
+    body = _signal_body(line)
+    if not body.strip():
+        return None
+    if body.startswith("{"):
+        m = _JSON_LEVEL_RX.search(body)
         if m and m.group(1).lower() in _JSON_DEMOTE:
             return None
     for kind, rx in KINDS:
-        if rx.search(line):
+        if rx.search(body):
             return kind
     return None
 
@@ -510,26 +590,31 @@ def _doc(r: dict) -> dict:
         for k in ("suppressed_first_ts", "suppressed_last_ts"):
             if r.get(k):
                 meta[k] = [r[k]]
-    return {"key": r["key"], "lang": "en",
-            "contentMd": f"`{r['ts']}` [{r['unit']}] {r['line']}",
-            "meta": meta}
+    doc = {"key": r["key"], "lang": "en",
+           "contentMd": f"`{r['ts']}` [{r['unit']}] {r['line']}",
+           "meta": meta}
+    if HOST_LOGS_TTL > 0:
+        doc["ttl"] = HOST_LOGS_TTL
+    return doc
 
 
-def _ingest(docs: list[dict], timeout: int = 130) -> bool | None:
+def _ingest(docs: list[dict], timeout: int = 320) -> bool | None:
     """Bulk-post one batch. True = all added; False = transport/server
     error or partial failure (caller stops — keys are deterministic, so
     replaying the batch upserts identical content); None = endpoint
     missing on this mddb (caller falls back to per-doc /add).
 
-    timeout=130 (OPS-1497, 2026-11-27): the old 60s budget sat BELOW
-    mddb-ops' own MDDB_HTTP_WRITE_TIMEOUT=120s, so the client always
-    gave up before the server could answer — every congestion-wave
-    batch false-failed as 'mddb add failed — stopping' even though
-    the handler went on to finish the write. 130s lets the client
-    see the server's verdict; handlers that blow the server's own
-    120s deadline still fail here, which is honest distress signal.
-    No retry: re-posting a timed-out batch would double-write load
-    on an already congested server."""
+    timeout=320 (2026-12-04): mddb-ops' MDDB_HTTP_WRITE_TIMEOUT was
+    raised 120s->300s after congestion waves showed handlers finishing
+    the WRITE at 181-195s — past both the old server deadline (response
+    never delivered) and this client's 130s budget. The write landed
+    server-side but the client saw failure -> cursor held -> next run
+    replayed the same docs = guaranteed duplicate-write churn exactly
+    when the box could least afford it. Client must outlive the
+    server's own deadline or the pair false-fails every wave. No
+    retry: re-posting a timed-out batch would double-write load on an
+    already congested server; a genuinely dead server fails here
+    honestly."""
     try:
         req = urllib.request.Request(
             f"{MDDB_URL}/ingest",

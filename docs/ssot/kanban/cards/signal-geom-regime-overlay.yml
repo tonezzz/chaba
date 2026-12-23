@@ -1,0 +1,144 @@
+id: signal-geom-regime-overlay
+title: 'Regime-overlay integration: surviving signal-geometry features as conditioning gates on existing books'
+column: done
+updated: 2026-12-19 05:50
+brief: 'The honest-prior payoff of the program: the screens produced features, not standalone signals. This card
+  tests each surviving feature/regime candidate as a conditioning overlay on the existing books (sector-mom12, MAI
+  dual-mom, gold MTF, vi-paper) — the same role mtf_score proved for gold.'
+priority: medium
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- regime
+- overlay
+- signal-geometry
+spec: 'On tony-dell. Program parent edge-exhaust-signal-geometry honest prior: most children yield features/regime
+  overlays, not standalone signals — that is still useful (the MTF overlay proved regime conditioning matters for
+  gold). This card is the integration pass over ALL surviving feature candidates from the program''s done children.
+  Read the source reports under docs/reports/edge-exhaust/ before building.
+
+
+  CANDIDATE FEATURES (recompute exactly per source script):
+
+  1. spectral band energy -> |ret| at h<=5d on the equity complex (spectral_screen.py; bands 2-4d..32-64d; vol leg
+  only — direction leg died, 64d+ dead)
+
+  2. det -> realized-vol legs: +rv on SET/XAU, -rv on MAI (determinism_screen.py)
+
+  3. vg_h / vg_deg negative-rv ICs on all three assets (same)
+
+  4. ordinal-grammar rv20 quiet/whipsaw vocabulary states (ordinal_grammar.py; SET/MAI/DXY)
+
+  5. transfer-entropy global->Thai next-day channel: dxy->thb 0.034, xau->thb 0.025, dxy->mai 0.015 bits (causality_screen.py
+  grid — too small standalone, candidate feature input)
+
+  6. mtf_score is the benchmark to beat — it is a vol forecaster, not a return signal (determinism screen + gold
+  regime map)
+
+
+  BOOKS: sector-mom12 (+regime6m gate slot — replace or augment the gate), MAI dual-mom (insample sim machinery
+  + ~/set-eval/paper ledgers), gold overlay (experiments/gold-thb-usd-causality/live/paper_trade.py + live/mtf.py
+  — the reference implementation), vi-paper quarterly book only if its harness admits conditioning without surgery.
+
+
+  EVAL per feature x book: (a) binary/tercile regime gate on exposure; (b) vol-targeting scalar where the feature
+  is a vol predictor. vs the unconditioned book: total return, CAGR, Sharpe, maxDD, turnover, cost sensitivity;
+  IS/OOS split mandatory; clustered_edge discipline for any new inference; count trials in multiple_testing_census.py.
+
+
+  VERDICTS per cell: improves / neutral / hurts + recommended slot (regime gate vs sizing overlay vs reject). Report
+  docs/reports/edge-exhaust/regime-overlay-<date>.md + .json.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797630585
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691219-052701-on-tony-dell-program-parent-ed
+  sweep:
+    stale_running: 2026-12-19 05:49
+  verified: true
+ref: OPS-1716
+comms:
+- at: 2026-12-19 04:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 05:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 05:26
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 05:27
+  from: chaba
+  text: started devin-task-25691219-052701-on-tony-dell-program-parent-ed on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 05:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    [trading-verdicts-weaviate] primer injected 8 lesson(s): `docs/reports/` IS trac; `docs/reports/` IS tracked
+    in chaba (unlike root `reports/`); prior-run JSON art; `~/set-eval/paper/ledger_sector_*.csv` on tony-dell is
+    readable from dispatch wo; [signal-geom-determinism-screen] primer injected 8 lesson(s): `mtf_score` has be;
+    "Merge under markers" wasn''t needed: per-key merge (generated'
+- at: 2026-12-19 05:27
+  from: devin
+  text: dispatch started — reading edge-exhaust source reports, then recompute feature candidates and eval vs books
+- at: 2026-12-19 05:44
+  from: devin
+  text: 'DONE: regime-overlay integration eval complete — 80 cells across sector-mom12 (BoP+EoP), mai-dual-mom,
+    gold-overlay, vi-paper. Result: 0 improves. sector+MAI all neutral (19+19+14 cells), gold 10 hurts/6 neutral
+    (book already mtf-conditioned; worst ord_rv volsize OOS dt=-2.86), vi descriptive n=18 (specE gate on pit:rank
+    positive but not verdict-grade). Early ord_rv MAI "improves" was a 1-day lookahead — fixed via decision-aligned
+    features; corrected numbers committed. Deliverables: docs/reports'
+- at: 2026-12-19 05:49
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-052701-on-tony-dell-program-parent-ed no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 05:50
+  from: chaba
+  text: 'merge-sweep: merged c48f4c36 (dispatch/25691219-052701-on-tony-dell-program-parent-ed from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-052701-on-tony-dell-program-parent-ed.md)
+    — auto-closed'
+- at: 2026-12-19 05:50
+  from: local
+  text: 'pub milestone: card verified: signal-geom-regime-overlay on idc03 — merged c48f4c36 (dispatch/25691219-052701-on-tony-dell-program-parent-ed
+    from tony-dell) -> origin/master — verified — a — merged c48f4c36 (dispatch/25691219-052701-on-tony-dell-program-parent-ed
+    from tony-dell) -> origin/master — verified — auto-closed [evt-ffc8a4e4c586f247]'
+- at: 2026-12-19 05:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-052701-on-tony-dell-program-parent-ed,
+    branch dispatch/25691219-052701-on-tony-dell-program-parent-ed on tony-dell'
+- at: 2026-12-19 05:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 05:50
+  from: chaba
+  text: 'session-end checkpoint 5cae2e19: 1 leftover file(s) committed'
+- at: 2026-12-19 05:50
+  from: chaba
+  text: pushed dispatch/25691219-052701-on-tony-dell-program-parent-ed to origin
+- at: 2026-12-19 05:50
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 05:50
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 05:50
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 05:50
+  from: chaba
+  text: auto-merged c48f4c36 (dispatch/25691219-052701-on-tony-dell-program-parent-ed) → origin/master
+claim:
+  since: 2026-12-19 05:26
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-052701-on-tony-dell-program-parent-ed.md

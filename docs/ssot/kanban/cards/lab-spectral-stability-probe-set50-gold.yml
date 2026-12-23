@@ -1,0 +1,163 @@
+id: lab-spectral-stability-probe-set50-gold
+title: Spectral stability probe — FFT dominant periods on SET50 + gold-THB (FFT-for-trading feasibility)
+column: done
+updated: 2026-12-19 11:05
+brief: 'Cheap feasibility probe before any FFT-for-trading card: do dominant spectral periods exist AND are they
+  stable across sub-periods? If cycles are not stable, the whole idea dies cheaply.'
+priority: medium
+tags:
+- trading
+- lab
+- fft
+- research
+spec: 'Compute periodograms (FFT power spectra) on (a) SET50 daily returns and (b) gold-THB daily returns over full
+  history. Report: top-5 dominant periods per series, power concentration, and STABILITY CHECK — recompute on sub-periods
+  (e.g. 2007-2015 vs 2016-2026, or rolling 5y windows) and measure whether the same periods reappear with similar
+  power. Use returns (stationarity), note Rayleigh resolution limits, check for look-ahead-safe causal filtering
+  if denoising is explored. Optional second stage (only if stable): spectral-band power as regime-feature candidate
+  for sector-mom12 gate — as a FEATURE not a signal. Constraints: measurement only, no strategy changes, no retuning;
+  experiments/trading-strategy-eval or lab- path; report to docs/reports/. DONE WHEN: docs/reports/ spectral-stability
+  memo with verdict (stable cycles / unstable / inconclusive) + period table + recommended next step or kill.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797650726
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-104933-compute-periodograms-fft-power/transcript.json
+    | devin-task-20261219-104933-compute-periodograms-fft-power.service: Consumed 1min 16.162s CPU time, 221.8M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
+  runner: con01
+  task_id: 20261219-104933-compute-periodograms-fft-power
+  sweep:
+    stale_running: 2026-12-19 11:04
+  verified: true
+ref: OPS-1739
+comms:
+- at: 2026-12-19 09:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 09:48
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.90 > 0.7)'
+- at: 2026-12-19 09:48
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:53
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 09:55
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:20
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 10:25
+  from: tony-omen
+  text: 'finished (failed): zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached —
+    another host''s session holds the sl — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:25
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 11:25'
+- at: 2026-12-19 10:25
+  from: chaba
+  text: zombie claim released — task restart failed
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.53 > 1.2)'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 10:48
+  from: con01
+  text: claimed
+- at: 2026-12-19 10:49
+  from: chaba
+  text: started devin-task-20261219-104933-compute-periodograms-fft-power on con01 (dispatch executor=devin)
+- at: 2026-12-19 10:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; Regenerating a dated vi-paper
+    report''s .md from its stored .json + ledger is saf; VI survivorship/PIT audit was already done by same-day
+    sibling cards (edge-exhau; When auditing card staleness, check whether today''s dated reports already satisf;
+    `git check-ignore` before choosing a state path: `data/` and '
+- at: 2026-12-19 10:56
+  from: devin
+  text: 'done: FFT periodograms on SET50 (2001-26), gold-THB long (1991-26) + clean (2014-26). Verdict UNSTABLE
+    -> kill: no peak clears white-noise floor (min wn_p 0.37), band shares flat within ~1pp, only recurring feature
+    is a noise-level ~2-3wk hump decaying in recent windows; monthly+ cycles 0 reappearances. Stage-2 regime feature
+    not triggered. Deliverables: docs/reports/spectral-stability-2026-12-19.{md,json} + experiments/trading-strategy-eval/spectral_periodogram.py
+    (commit c948255774a on dispatc'
+- at: 2026-12-19 11:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-104933-compute-periodograms-fft-power no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 11:04
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-104933-compute-periodograms-fft-power/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 11:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 11:04
+  from: chaba
+  text: pushed dispatch/20261219-104933-compute-periodograms-fft-power to origin
+- at: 2026-12-19 11:04
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 11:04
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 11:05
+  from: chaba
+  text: 'merge-sweep: merged 3f695caf (dispatch/20261219-104933-compute-periodograms-fft-power from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-104933-compute-periodograms-fft-power.md)
+    — auto-closed'
+- at: 2026-12-19 11:05
+  from: local
+  text: 'pub milestone: card verified: lab-spectral-stability-probe-set50-gold on idc03 — merged 3f695caf (dispatch/20261219-104933-compute-periodograms-fft-power
+    from con01) -> origin/master — verified — auto- — merged 3f695caf (dispatch/20261219-104933-compute-periodograms-fft-power
+    from con01) -> origin/master — verified — auto-closed [evt-f16d7503c061ccaa]'
+- at: 2026-12-19 11:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-104933-compute-periodograms-fft-power,
+    branch dispatch/20261219-104933-compute-periodograms-fft-power on con01'
+claim:
+  since: 2026-12-19 10:48
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 11:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-104933-compute-periodograms-fft-power.md

@@ -1,0 +1,294 @@
+id: strategy-scoreboard-unified-benchmark-re-f75fd8
+title: 'Strategy scoreboard: unified benchmark report across all live paper variants'
+column: done
+updated: 2026-12-23 04:24
+priority: medium
+tags:
+- vi-quant
+- research
+- reporting
+spec: 'Tony directive 2026-12-15: ''what does our VI strategy say about the market so far, how accurate? how to
+  eval/benchmark?'' Build the unified scoreboard answering that question at a glance.
+
+
+  SOURCES (all exist): docs/reports/vi-paper-ledger.json (VI book v1 + shadow variants when seeded), tony-dell ~/set-eval/paper/
+  ledger_*.csv + summary_*.json (sector mom12 insample+oos tags, global-overlay, MAI dual-mom variants, us-paper
+  ledger when it accumulates), docs/reports/vi-verdict-report-*.json (verdict calibration).
+
+
+  DELIVERABLE: script scripts/vi-scoreboard.py -> docs/reports/vi-scoreboard-<date>.{md,json} + optional weekly
+  job later. Report sections:
+
+  1. LIVE VARIANTS TABLE: each variant x {current holdings/count, NAV or ret since start, benchmark ret same window,
+  excess, Sharpe if >=20 obs, days-live, status (accumulating|promoted|killed)}. VI book vs its 79-name universe
+  basket; sector variants vs SET benchmark; US book vs SPY when data exists.
+
+  2. IN-SAMPLE vs OUT-OF-SAMPLE SPLIT — never mix: insample figures labeled ''selected-in-sample (optimism expected)'',
+  oos figures labeled ''true forward''. This is the honesty backbone — the scoreboard exists to make the difference
+  visible.
+
+  3. VERDICT CALIBRATION section: verdicts logged vs subsequent returns (from vi-verdict-report machinery) — ''watch''
+  verdicts tracked forward.
+
+  4. KILL/PROMOTION STATUS: each variant''s distance to its pre-registered bar (e.g. VI promotion needs >=4 refreshes
+  + ahead on return + Sharpe not worse + >=3/4 quarters).
+
+  5. ONE-LINE HEADLINE: ''X of N variants ahead of benchmark forward; oldest forward window = Y days''.
+
+
+  CONSTRAINTS: mark-only, read-only over ledgers — never mutates them; honest nulls (''insufficient forward data''
+  is a valid cell, not an error); committed report + script. DONE WHEN: script committed, first report generated
+  showing all current variants, wired nowhere yet (job proposal optional in report). Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  attempts: 2
+  last_failure: 'exit=1  devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Failed with result ''exit-code''.
+    | devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Consumed 4.384s CPU time over 5.687s wall
+    clock time, 269M memory peak.'
+  result: 'exit=0 b/github-mcp-server, org.opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691215-124810-tony-directive-2026-12-15-what.service:
+    Consumed 2min 24.964s CPU time over 9min 20.321s wall clock time, 1.1G memory peak.'
+  runner: tony-dell
+  task_id: 25691215-124810-tony-directive-2026-12-15-what
+  sweep:
+    stale_running: 2026-12-15 12:50
+    session_gone: 2026-12-15 12:50
+  verified: true
+ref: KNB-2519
+comms:
+- at: 2026-12-15 08:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 08:52
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-15 08:52
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.35 > 0.7)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.07 > 0.7)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-15 09:00
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 09:02
+  from: chaba
+  text: started devin-task-20261215-090228-tony-directive-2026-12-15-what on tony-omen (dispatch executor=claude)
+- at: 2026-12-15 09:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-memory-fleet-status-section] primer injected 8 lesson(s): [memory-recall-;
+    [market-theory-reality-ledger-8f4d2a] primer injected 8 lesson(s): [chaba-memory; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer injected 8 lesson(s): i; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; [lab-gold-thb-causality-v2-features]
+    attempt 2 on tony-dell: '
+- at: 2026-12-15 09:02
+  from: tony-omen
+  text: 'finished (failed): exit=1 28-tony-directive-2026-12-15-what.service: Failed with result ''exit-code''.
+    | devin-task-20261215-090228-tony-dire — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 09:02
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-15 09:32'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.31 > 0.75)'
+- at: 2026-12-15 09:19
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 09:20
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-15 09:20
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 09:20
+  from: chaba
+  text: started devin-task-20261215-092044-tony-directive-2026-12-15-what on tony-macbook (dispatch executor=claude)
+- at: 2026-12-15 09:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-memory-fleet-status-section] primer injected 8 lesson(s): [memory-recall-;
+    [market-theory-reality-ledger-8f4d2a] primer injected 8 lesson(s): [chaba-memory; [vi-paper-promotion-review-delta-auto-pro-819572]
+    primer injected 8 lesson(s): i; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime, n; [devin-session-audit-coverage]
+    primer injected 8 lesson(s): ['
+- at: 2026-12-15 09:20
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 09:23
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261215-092044-tony-directive-2026-12-15-what.service: Failed with result
+    ''exit-code''. | devin-task-20261215- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-15 09:23
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-092044-tony-directive-2026-12-15-what (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 09:23
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-15 09:53'
+- at: 2026-12-15 09:31
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:31
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 12:31
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.63 > 1.5)'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T05:47:26Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 12:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 12:39
+  from: chaba
+  text: started devin-task-20261215-123938-tony-directive-2026-12-15-what on tony-omen (dispatch executor=claude)
+- at: 2026-12-15 12:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [strategy-scoreboard-unified-benchmark-re-f75fd8] primer injected 8 lesson(s):
+    [; [chaba-memory-fleet-status-section] primer injected 8 lesson(s): [memory-recall-; [market-theory-reality-ledger-8f4d2a]
+    primer injected 8 lesson(s): [chaba-memory; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected
+    8 lesson(s): i; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art; gold-paper-trade
+    writes ledgers under ~/gold-eval/paper on to'
+- at: 2026-12-15 12:40
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261215-123938-tony-directive-2026-12-15-what.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 12:40
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-15 13:40'
+- at: 2026-12-15 12:47
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 12:47
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-15 12:48
+  from: chaba
+  text: started devin-task-25691215-124810-tony-directive-2026-12-15-what on tony-dell (dispatch executor=claude)
+- at: 2026-12-15 12:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [strategy-scoreboard-unified-benchmark-re-f75fd8] primer injected 8 lesson(s):
+    [; [chaba-memory-fleet-status-section] primer injected 8 lesson(s): [memory-recall-; [market-theory-reality-ledger-8f4d2a]
+    primer injected 8 lesson(s): [chaba-memory; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected
+    8 lesson(s): i; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art; gold-paper-trade
+    writes ledgers under ~/gold-eval/paper on to'
+- at: 2026-12-15 12:50
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-123938-tony-directive-2026-12-15-what no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 12:50
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261215-123938-tony-directive-2026-12-15-what on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-15 12:57
+  from: devin
+  text: 'done: scripts/vi-scoreboard.py + docs/reports/vi-scoreboard-2026-12-15.{md,json} committed on dispatch
+    branch (2 commits + runbook docs/ssot/jobs/trading/2026-12-15-vi-scoreboard.yml). Headline: 1 of 11 forward-tracked
+    variants ahead of benchmark; oldest forward window 42d (gold oos-vol only). VI TH book -0.15pp/2d, US book +
+    set-eval oos tags ~flat at 0-2d; VI shadow books + sector-mom12-oos pending-seed. Read-only, in-sample vs forward
+    never mixed, honest nulls, Sharpe>=20obs gate, PROMO_* bar'
+- at: 2026-12-15 13:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 b/github-mcp-server, org.opencontainers.image.description=GitHub''s official MCP
+    Server) | devin-task-25691215-124'
+- at: 2026-12-15 13:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 13:00
+  from: chaba
+  text: pushed dispatch/25691215-124810-tony-directive-2026-12-15-what to origin
+- at: 2026-12-15 13:00
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 73.8s)
+- at: 2026-12-15 13:00
+  from: chaba
+  text: auto-merged 8fa21e0e (dispatch/25691215-124810-tony-directive-2026-12-15-what) → origin/master
+- at: 2026-12-15 13:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-124810-tony-directive-2026-12-15-what,
+    branch dispatch/25691215-124810-tony-directive-2026-12-15-what'
+- at: 2026-12-15 13:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 12:47
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 13:03
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,639 @@
+id: phone-node-chaba
+title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
+column: done
+updated: 2026-12-23 09:41
+priority: medium
+spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
+  :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
+  LIVE: ~/dcim-sync-loop.sh rsyncs /sdcard/DCIM -> con01:~/immich-import/android-honor/ (gdrive staging -> Immich
+  /import scan ~15min). Open: rename tailscale device, ssot.apps.android-node.yml catalog, Google-OAuth login for
+  Immich, TP-Link PSK for phone.'
+ref: OPS-2605
+comms:
+- at: 2026-12-15 19:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:05
+  from: devin
+  text: "Gmail/Google OAuth for Immich — spec + gates (2026-12-15):\n\nGATES (need Tony):\n1. con01: 'sudo tailscale
+    set --operator=tony' once, then 'tailscale serve --bg 2283' exposes https://con01.taila0626a.ts.net -> Immich
+    (Google OAuth requires https redirect; tailnet serve gives valid cert, no public exposure).\n2. GCP console
+    (console.cloud.google.com): OAuth consent screen = External, scopes email/profile/openid, add tony test email.
+    Create OAuth client type=WEB with redirect URIs:\n   - https://con01"
+- at: 2026-12-15 20:56
+  from: devin
+  text: 'Google OAuth configured on Immich (2026-12-15): tailscale serve https://con01.taila0626a.ts.net->2283 verified
+    200; OAuth enabled via system-config API (issuer accounts.google.com, autoRegister=false, mobile redirect override
+    set). Client id/secret stored con01:~/.config/secrets/immich-oauth.env. PENDING: Tony to click ''Login with
+    OAuth'' at https://con01.taila0626a.ts.net/auth/login to verify end-to-end + publish GCP consent app (else 7d
+    token expiry).'
+- at: 2026-12-16 21:03
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-16 21:06
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-18 15:22
+  from: devin
+  text: 'Google OAuth VERIFIED working 2026-12-18 ~15:20 +07: Tony logged in via ''Login with OAuth'' (tonezzzz@gmail.com),
+    authenticated websocket connected, user.updatedAt bumped, no register errors since oauthId link. Remaining:
+    publish GCP consent app (testing mode = 7d refresh expiry) + Android app OAuth test.'
+- at: 2026-12-18 16:59
+  from: devin
+  text: 'GCP app PUBLISHED + verified 2026-12-18: branding complete (app name Chaba Immich, home https://surf-thailand.com,
+    privacy https://surf-thailand.com/privacy.html — both live on idc02 caddy webroot), consent screen in production.
+    Google authorize endpoint accepts client_id+redirect_uri (302 to signin, no error). Full OAuth chain verified
+    end-to-end earlier same day.'
+- at: 2026-12-18 20:00
+  from: devin
+  text: 'cleanup sweep 2026-12-15: (1) notifier verified - POST_NOTIFICATIONS granted, board-watch.py live polling
+    /board/attention 120s, test termux-notifications Success. (2) debloat wave2: removed 12 more never-opened pkgs
+    (games ball.sort/hotplay/candycrush/lemon/mahjong/oakever/sudoku/ygx4 + iqiyi); 37->25 third-party, all reversible;
+    kept telegram/line/typeless/whatsapp/sociaAI. (3) ssot.apps.android-node.yml shipped to served checkout (kanban-commit
+    will commit). Tony-only remaining: tailscale ren'
+- at: 2026-12-18 20:10
+  from: tony
+  text: 'attachment: docs/ssot/kanban/attachments/phone-node-chaba/attach-test.txt — attach-test.txt (30 B)'
+- at: 2026-12-18 20:15
+  from: devin
+  text: 'upgrades shipped 2026-12-18: (1) photo attach LIVE - card detail has camera input (capture=environment)
+    -> /api/attach -> board-api /attach; verified end-to-end w/ attach-test.txt on this card. (2) quick-capture
+    button top of kanban -> /inbox. BUGFIX: all UI from:phone rejected by board-api ACTORS whitelist - switched
+    to from:tony (was silently breaking comment/respond/action/attach). (3) telemetry v2: net_type/net_ip/data_state/tel_operator/sim_operator
+    fields; granted READ_PHONE_STATE to Termu'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (fe5fdb3) [2026-12-18T13:21]
+    — maps to OPS-2605'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (195f9b8) [2026-12-18T13:19]
+    — maps to OPS-2605'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (39af23f) [2026-12-18T13:19]
+    — maps to OPS-2605'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (fe5fdb3) [2026-12-18T13:19]
+    — maps to OPS-2605'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (6bade6d) [2026-12-18T13:05]
+    — maps to OPS-2605'
+- at: 2026-12-19 09:22
+  from: devin
+  text: 'doze blackout recurred 2026-12-19 ~morning: phone pings on LAN+tailnet but all TCP (sshd:8022, phoneapp:8000)
+    blackholed - userspace frozen again despite wake-lock/freezer fix. Needs physical wake to recover; re-checking
+    device_config + battery whitelist on next contact. Ada voice PWA home-screen icon pending same wake (URL ready:
+    https://idc03.taila0626a.ts.net/apps/ha/ada-tony/).'
+- at: 2026-12-19 09:25
+  from: devin
+  text: 'hands-off hardening 2026-12-19: (1) phone-watchdog.timer live on idc03 - probes ssh every 3min, on failure
+    adb-wakes (keyevent+wake+dismiss-keyguard+Termux foreground) then runs start-all.sh; adb installed at idc03:~/platform-tools,
+    idc03 ssh key authorized on phone (id_ed25519_phone). (2) appops RUN_IN_BACKGROUND+RUN_ANY_IN_BACKGROUND set
+    allow for com.termux - likely the real Honor kill vector. (3) adb tcpip 5555 confirmed alive on tailnet+LAN
+    but dies on reboot - mDNS path in watchdog covers '
+- at: 2026-12-19 10:37
+  from: devin
+  text: 'reboot test 2026-12-19: phone rebooted - Termux:Boot did NOT auto-start services (first real test; phone
+    had 2d22h uptime so boot path was never exercised). Root cause likely: com.termux.boot was NOT in deviceidle
+    whitelist - Honor killed the boot receiver. FIXED: whitelisted com.termux.boot + appops RUN_IN/ANY_IN_BACKGROUND
+    allow. Services recovered via adb-typed start-all.sh. Wireless debugging verified working over tailnet from
+    idc03 (port 35189, authorized) - watchdog upgraded with last-endp'
+- at: 2026-12-19 13:50
+  from: devin
+  text: 'REBOOT TEST PASSED 2026-12-19: unlock -> Termux:Boot auto-started all 6 services in ~40s, zero manual intervention
+    (com.termux.boot whitelist was the fix). Tailscale needed manual app-launch post-boot -> FIXED systemically:
+    settings put secure always_on_vpn_app=com.tailscale.ipn via adb (auto-connects VPN on boot, no UI needed; block-without-vpn
+    NOT enabled so LAN fallback preserved). Remaining manual step per reboot: ONE unlock (Android security, unavoidable).
+    Wireless debugging + watchdog now '
+- at: 2026-12-19 14:34
+  from: devin
+  text: 'LTE probe TESTED 2026-12-19 via adb svc wifi disable (equivalent path to MacroDroid macro): phone went
+    fully dark 90s+ on WiFi-off - NO LTE fallback. dumpsys telephony: mVoiceRegState/mDataRegState=OUT_OF_SERVICE,
+    NOT_REG_OR_SEARCHING, emergency-only, camped on dtac. SIM (TRUE-H 520/04) still unprovisioned ~2 days after
+    insertion - carrier-side, Tony should call TRUE 1331. MacroDroid + Connectivity Helper installed, whitelisted,
+    location granted - automation READY, just no LTE to use yet. WiFi r'
+- at: 2026-12-19 15:09
+  from: devin
+  text: 'capture upgrades LIVE 2026-12-19: (1) VOICE - kanban ''Voice'' button -> MediaRecorder webm -> /api/voice
+    -> qwen3-asr on idc03:8914 -> transcript auto-posts to focus inbox (or card comment if cid filled). VERIFIED
+    end-to-end w/ espeak wav: ''Testing charba voice capture...'' -> inbox filed. (2) VISION - ''Vision'' button
+    -> camera capture -> /api/vision -> Gemini 3.1-flash-lite -> description to inbox/card comment. VERIFIED w/
+    screencap: accurate home-screen description. Gemini key = GEMINI_API_KEY_T'
+- at: 2026-12-19 16:35
+  from: ada
+  text: ada kanban-tool smoke test 2026-12-19 (list+read+comment path)
+- at: 2026-12-19 16:37
+  from: devin
+  text: 'UI upgrade 2026-12-19: (1) News button - creates ''field: <title>'' card in doing w/ tags news+field via
+    /api/newcard -> opens it so Voice/Vision/Attach all target it - field-work flow ready. (2) Ada button - opens
+    ada-tony PWA externally. (3) ADA KB TEST: her kanban tool verified on idc03 - list=full board stats OK, comment
+    posts as ''ada'' OK; GAP: action=read does not resolve ref aliases (OPS-2605) though writes do - filed as minor.
+    ada-pwa URL reachable from phone.'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 host=idc02 executor=opencode)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:37
+  from: idc02
+  text: claimed
+- at: 2026-12-19 17:37
+  from: chaba
+  text: started devin-task-phone-node-chaba-1797676666 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-19 17:38
+  from: idc02
+  text: 'finished (failed): exit=1 node-chaba-1797676666.service: Main process exited, code=exited, status=1/FAILURE
+    | devin-task-phone-node-chaba-1 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 17:38
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 18:08'
+- at: 2026-12-19 17:48
+  from: devin
+  text: 'doze-blackout recovery improved 2026-12-19: root cause was wireless debugging OFF (adb_wifi_enabled=0)
+    + no adb tcpip — watchdog had zero adb candidates for ~1.5h. Fix applied via USB adb: adb tcpip 5555 now active
+    (survives doze, verified connect from idc03 via tailnet 100.92.65.6:5555 AND LAN). Watchdog PHONE_LAN updated
+    .75->.78 (DHCP drift). REMAINING GAP: adb tcpip 5555 does NOT survive reboot — wireless debugging toggle (Developer
+    options, is-wifi-supported=true) survives reboot w/ ephemer'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'lane stall: envelope phone-node-chaba unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.32 > 0.7)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:10
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:22
+  from: devin
+  text: 'ref-resolution gap fixed both layers: board-api GET /card/<ref> now matches ref (chaba f1ea37a, deployed+restarted,
+    verified /card/OPS-2605 -> 200); ada-voice _resolve_in matches ref exact+prefix (ada-voice f23ebd6, deployed
+    via deploy-ada.sh, 2106 tests pass, verified _read OPS-2605 -> phone-node-chaba). Ada can now read cards by
+    OPS-/ADA-/KNB- refs by voice.'
+- at: 2026-12-19 18:39
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 18:39
+  from: local
+  text: 'pub alert: card stalled: phone-node-chaba on idc03 — lane stall: fallback route unserved — parked — lane
+    stall: fallback route unserved — parked [evt-c0e24d3fb1618d8c]'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~188s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~145s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~222s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'con01 defers: staggered release window (~45s left)'
+- at: 2026-12-19 18:43
+  from: devin
+  text: 'wireless debugging ENABLED 2026-12-19 ~17:5x — and better than expected: MagicOS accepts existing adb RSA
+    keys on the TLS port, NO pairing code needed. Verified: adb connect 100.92.65.6:38321 from idc03 -> shell OK
+    over tailnet; LAN 192.168.2.78:38321 from macbook OK. Port is ephemeral (38321 now) — watchdog already covers
+    it via mDNS + 30000-50000 port scan + :5555 tcpip fallback. Recovery matrix now complete: doze->:5555 tcpip,
+    reboot->TLS port auto-discovered, awake->ssh:8022. Note: :5555 sho'
+- at: 2026-12-19 18:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:48
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:09
+  from: devin
+  text: 'hands-off layer 2 shipped: svc.sh restart-loop supervisor for all phone services (telemetry/phoneapp/board-watch/dcim-sync/nest-agent;
+    sshb self-daemonizes so it stays direct). start-all.sh idempotent. phoneapp gains /api/services + /api/svc_restart
+    + status chip row in kanban UI (tap chip = restart). Verified: telemetry kill->respawn pid 21728->22719. termux-wake-lock
+    was already in start-all. Remaining manual step is still only the post-reboot unlock.'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:37
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 23:38
+  from: chaba
+  text: started devin-task-25691219-233831-honor-naa-lx2-android-15-tailn on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 23:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-node-chaba] cleanup sweep 2026-12-15: (1) notifier verified - POST_NOTIFI;
+    [phone-node-chaba] reboot test 2026-12-19: phone rebooted - Termux:Boot did NOT ; [iphone-slip-ingest-immich]
+    Slip/doc albums live in Immich. Two albums created: ; [phone-node-chaba] [mail-ci-cardify] CI failure mail (hotmail):
+    [tonezzz/chaba] ; [phone-node-chaba] [mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] ; [phone-node-chaba]
+    [mail-ci-cardify] CI failure mail (hotmail'
+- at: 2026-12-20 00:09
+  from: devin
+  text: 'dispatch 2026-12-19 ~24:00: (1) tailscale rename VERIFIED done - device now chaba-phone. (2) ssot.apps.android-node.yml
+    committed to dispatch branch (was untracked on idc03 served checkout since 12-18, never landed) + docs/kb/android-honor-freezer-recovery.md
+    runbook. (3) ROOT CAUSE of tonight''s blackout found: Honor CachedFreezerManager freezes whole com.termux UID
+    cgroup when screen off+locked - FGS/whitelists/use_freezer=false all ignored. adb wake -> ~1-3min unfrozen window
+    -> ssh via idc03 '
+- at: 2026-12-20 00:09
+  from: devin
+  text: 'raised request honor-cachedfreezermanager-freezes-all-t-6b1273: Honor CachedFreezerManager freezes all
+    Termux services whenever screen off + locked (root cause of recurring blackouts; '
+- at: 2026-12-20 00:09
+  from: devin
+  text: 'outcome doc: dispatch-outcome-25691219-233831-honor-naa-lx2-android-15-tailn.md on dispatch branch (commits
+    0f244e1 + d3a7feb). spec_coverage: tailscale rename done, android-node catalog done, Google-OAuth done (prior),
+    TP-Link PSK not-done (Tony-only), node-reachability partial pending App-launch fix. No push per dispatch rules.'
+- at: 2026-12-20 00:17
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691219-233831-honor-naa-lx2-android-15-tailn/transcript.json | devin-task-25691219-233831-honor-naa-lx2-androi'
+- at: 2026-12-20 00:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 00:17
+  from: chaba
+  text: pushed dispatch/25691219-233831-honor-naa-lx2-android-15-tailn to origin
+- at: 2026-12-20 00:17
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-20 00:17
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-20 00:21
+  from: chaba
+  text: 'merge-sweep: merged eebe796f (dispatch/25691219-233831-honor-naa-lx2-android-15-tailn from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-233831-honor-naa-lx2-android-15-tailn.md)
+    — held in review (open request(s) [''honor-cachedfreezermanager-fre''] block close)'
+- at: 2026-12-20 00:21
+  from: local
+  text: 'pub milestone: card verified: phone-node-chaba on idc03 — merged eebe796f (dispatch/25691219-233831-honor-naa-lx2-android-15-tailn
+    from tony-dell) -> origin/master — verified — h — merged eebe796f (dispatch/25691219-233831-honor-naa-lx2-android-15-tailn
+    from tony-dell) -> origin/master — verified — held in review (open request(s) [''honor-c [evt-2483874f7200edf6]'
+- at: 2026-12-20 00:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-233831-honor-naa-lx2-android-15-tailn,
+    branch dispatch/25691219-233831-honor-naa-lx2-android-15-tailn on tony-dell'
+- at: 2026-12-20 00:24
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''honor-cachedfreezermanager-fre''] block close)'
+- at: 2026-12-20 00:24
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as phone-node-chaba-spec-gap
+    (2 item(s): TP-Link PSK for phone; node stays reachable as Chaba node (implicit ongoing goal))'
+- at: 2026-12-20 02:01
+  from: devin
+  text: 'spec-gap remainder (OPS-2782) closed out 2026-12-20: (1) TP-Link PSK no longer Tony-only — it was already
+    in ~/.config/secrets/tp-link-wifi.env on tony-omen; both TP-Link_C4DC SSIDs now SAVED on the phone via adb cmd
+    wifi add-network (verified list-networks). (2) reachability: idc03 phone-watchdog.sh upgraded to poke-hold —
+    sustained KEYCODE_WAKEUP holds phone in Doze (freeze only fires at Asleep); single-wake was failing because
+    secure keyguard caps screen timeout at ~10s via WM override. Verif'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (9c467d2) [2026-12-19T19:08]
+    — maps to OPS-2605'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (6ea229a) [2026-12-19T17:33]
+    — maps to OPS-2605'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (eebe796) [2026-12-19T17:23]
+    — maps to OPS-2605'
+- at: 2026-12-20 08:37
+  from: tony
+  text: 'answered honor-cachedfreezermanager-freezes-all-t-6b1273: I will set App-launch manual for Termux on the
+    phone'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 09:25
+  from: tony
+  text: queued for processing
+- at: 2026-12-20 09:25
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:25
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.09 > 0.7)'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:26
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:30
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 09:45
+  from: idc02
+  text: claimed
+- at: 2026-12-20 09:46
+  from: chaba
+  text: started devin-task-20261220-094608-honor-naa-lx2-android-15-tailn on idc02 (dispatch executor=devin)
+- at: 2026-12-20 09:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-node-chaba-spec-gap] primer injected 8 lesson(s): [phone-node-chaba]
+    disp; [phone-node-chaba] dispatch 2026-12-19 ~24:00: (1) tailscale rename VERIFIED don; runbook docs/kb/android-honor-freezer-recovery.md:
+    Honor NAA-LX2 — CachedFreezer; [phone-node-chaba] primer injected 8 lesson(s): [phone-node-chaba] cleanup sweep;
+    [phone-node-chaba] cleanup sweep 2026-12-15: (1) notifier verified - POST_NOTIFI; [phone-node-chaba-spec-gap-spec-gap]
+    primer injected 8 lesson'
+- at: 2026-12-20 09:48
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-20 09:57
+  from: devin
+  text: 'dispatch 2026-12-20 ~09:56: found phone frozen again on arrival — v3 KEYCODE_WAKEUP-only pokes did NOT
+    prevent CachedFreezer (ssh=fail all night 07:21-09:44, refroze ~68s after each recovery). ROOT-CAUSE refinement:
+    freezer keys on CACHED APP STATE, not just display sleep. Fix shipped as watchdog v3.1: every poke now also
+    runs am start com.termux/.app.TermuxActivity (same adb call) — verified thaw 1->0 in ~3s, held 5min+, deployed
+    live on idc03 09:50. Phone reachable NOW: ssh+status.json+/kanban'
+- at: 2026-12-20 10:04
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261220-094608-honor-naa-lx2-android-15-tailn/transcript.json
+    | devin-task'
+- at: 2026-12-20 10:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 10:04
+  from: chaba
+  text: pushed dispatch/20261220-094608-honor-naa-lx2-android-15-tailn to origin
+- at: 2026-12-20 10:04
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 10:04
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 10:04
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 10:04
+  from: chaba
+  text: auto-merged 1e43cf3f (dispatch/20261220-094608-honor-naa-lx2-android-15-tailn) → origin/master
+- at: 2026-12-20 10:04
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-094608-honor-naa-lx2-android-15-tailn,
+    branch dispatch/20261220-094608-honor-naa-lx2-android-15-tailn'
+- at: 2026-12-20 10:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-094608-honor-naa-lx2-android-15-tailn no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 10:06
+  from: chaba
+  text: 'merge-sweep: dispatch/20261220-094608-honor-naa-lx2-android-15-tailn already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261220-094608-honor-naa-lx2-android-15-tailn.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261220-094608-honor-naa-lx2-android-15-tailn.md declares
+    not-done/partial: "node stays reachable as Chaba node (implicit ongoing goal)")'
+- at: 2026-12-20 10:06
+  from: local
+  text: 'pub milestone: card verified: phone-node-chaba on idc03 — dispatch/20261220-094608-honor-naa-lx2-android-15-tailn
+    already in origin/master — verified — held in review (spec cover — dispatch/20261220-094608-honor-naa-lx2-android-15-tailn
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-365199ddc88fda17]'
+- at: 2026-12-20 10:30
+  from: tony
+  text: queued for processing
+- at: 2026-12-20 10:38
+  from: idc02
+  text: claimed
+- at: 2026-12-20 10:39
+  from: chaba
+  text: started devin-task-20261220-103930-honor-naa-lx2-android-15-tailn on idc02 (dispatch executor=devin)
+- at: 2026-12-20 10:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-node-chaba-spec-gap] primer injected 8 lesson(s): [phone-node-chaba]
+    disp; [phone-node-chaba] dispatch 2026-12-19 ~24:00: (1) tailscale rename VERIFIED don; runbook docs/kb/android-honor-freezer-recovery.md:
+    Honor NAA-LX2 — CachedFreezer; [phone-node-chaba] primer injected 8 lesson(s): [phone-node-chaba] cleanup sweep;
+    [phone-node-chaba] cleanup sweep 2026-12-15: (1) notifier verified - POST_NOTIFI; [phone-node-chaba] primer
+    injected 8 lesson(s): [phone-node-c'
+- at: 2026-12-20 10:53
+  from: devin
+  text: 'dispatch 2026-12-20 ~10:55: phone dark since ~10:24 — tailnet offline 30m+, adb unreachable since 10:39:58
+    (watchdog ep=none, probe never saw device in 10min). Found watchdog flaw: immunity test pauses pokes even while
+    ssh=fail (10:51 test fired mid-outage, deepening freeze) + poke_daemon cannot reconnect transport during adb
+    flaps. Shipping watchdog v3.2: tests gated on ssh=ok, pokes self-connect on cached endpoint.'
+- at: 2026-12-20 11:03
+  from: devin
+  text: 'dispatch 2026-12-20 ~11:05 DONE: phone was dark ~35min (10:24-10:56) — watchdog v3.2 shipped+deployed on
+    idc03 10:53: poke_daemon now self-`adb connect`s through EP="" dead windows (flag gates on EPFILE) and immunity
+    tests only run while ssh=ok (the 10:51 test had paused pokes mid-outage). RESULT: phone recovered 10:56:29,
+    ssh ok, :8000/status.json + /kanban both 200 verified from tailnet. CachedFreezer still active (immunity test
+    dropped ssh in 25s as designed) — reachability remains poke-mitig'
+- at: 2026-12-20 11:06
+  from: chaba
+  text: 'merge-sweep: merged 5ed48bdc (dispatch/20261220-103930-honor-naa-lx2-android-15-tailn from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-103930-honor-naa-lx2-android-15-tailn.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261220-103930-honor-naa-lx2-android-15-tailn.md
+    declares not-done/partial: "node stays reachable as Chaba node (implicit ongoing goal)")'
+- at: 2026-12-20 11:06
+  from: local
+  text: 'pub milestone: card verified: phone-node-chaba on idc03 — merged 5ed48bdc (dispatch/20261220-103930-honor-naa-lx2-android-15-tailn
+    from idc02) -> origin/master — verified — held — merged 5ed48bdc (dispatch/20261220-103930-honor-naa-lx2-android-15-tailn
+    from idc02) -> origin/master — verified — held in review (spec coverage incomplete — di [evt-ffe1b60d5e2eb924]'
+- at: 2026-12-20 11:06
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-103930-honor-naa-lx2-android-15-tailn,
+    branch dispatch/20261220-103930-honor-naa-lx2-android-15-tailn on idc02'
+- at: 2026-12-20 11:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 11:10
+  from: chaba
+  text: pushed dispatch/20261220-103930-honor-naa-lx2-android-15-tailn to origin
+- at: 2026-12-20 11:10
+  from: chaba
+  text: dispatch/20261220-103930-honor-naa-lx2-android-15-tailn already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 19:28
+  from: devin
+  text: '2026-12-20 19:22 +07: focus-stealing cause isolated to phone-watchdog v3.1/v3.2 foreground poke. PR #392
+    (v3.3 non-UI sticky unfreeze + foreground only after sustained ssh failure) is open and locally harness-verified
+    but not yet live-verified/deployed. Direct cloud-session access to idc03 is blocked (no authorized ssh key);
+    queued OPS-2866 card phone-watchdog-v33-live-verify-deploy on tony-dell runner to perform live adb/ssh validation
+    and conditional idc03 deploy/rollback.'
+- at: 2026-12-20 20:34
+  from: devin
+  text: 'Deployment state update (card phone-watchdog-v34-deploy-verify / OPS-2871): phone-watchdog v3.4 is now
+    LIVE on idc03 ~/.local/bin/phone-watchdog.sh (sha256 c88db624…, PR#392 head 8440077aa8d, not merged). Routine
+    poke = nonfocus TermuxFileReceiverActivity SEND intent (~5s cadence, runs even unlocked/in-use); TermuxActivity
+    foregrounding only after 120s sustained ssh failure; v3.3 sticky unfreeze NOT present. Verified 20:22-20:32
+    +07: ssh :8022 ok throughout, uid_10218 cgroup.freeze recovers ~5s,'
+- at: 2026-12-20 20:42
+  from: devin
+  text: 'DEPLOY STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #392 head 8440077aa8d, unmerged) is LIVE on
+    idc03 ~/.local/bin/phone-watchdog.sh sha256 c88db624f392…. Routine thaw = nonfocus TermuxFileReceiverActivity
+    SEND poke ~5s (no TermuxActivity foregrounding); KEYCODE_WAKEUP only when locked/ssh-fail; TermuxActivity escalation
+    only after 120s continuous ssh fail (never armed). Backup v3.2 at phone-watchdog.sh.bak-v32-20261220-202226.
+    Verified: service+timer active, ssh ok, freeze managed, no fo'
+- at: 2026-12-21 15:26
+  from: devin
+  text: 'DEPLOY STATE 2026-12-21 15:01 +07: phone-watchdog v3.8 live on idc03 ~/.local/bin/phone-watchdog.sh sha256
+    ec1681f27dd7d7d65a150d21e19f2a184b3d031142448685c71657ff5643d2e1; backup .bak-v38pre-20261221-150123. launcher_reset=on,
+    probe/test off, guard mode. OPS-2926 verified ssh OK, phoneapp 200, keyguard preserved, and steady post-poke
+    focus on Honor launcher rather than Termux. PR #392 remains unmerged pending Tony/review decision.'
+- at: 2026-12-21 21:50
+  from: devin
+  text: 'verified closeout sweep: original onboarding spec items are now all evidenced done — tailscale device renamed
+    chaba-phone, ssot.apps.android-node catalog landed, Google-OAuth/Immich login verified, TP-Link_C4DC/5G saved
+    on the phone, and the node is currently reachable live (status.json 200, /kanban 200, tcp/8022 and tcp/5555
+    open at ~21:47 +07). The answered Honor App-launch ask is also resolved: OPS-2897 proved the setting reaches
+    mNeverOptimizeApps; the originally hunted mExemptPkgList is use'
+- at: 2026-12-21 21:50
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261220-103930-honor-naa-lx2-android-15-tailn — nothing to
+    verify'
+- at: 2026-12-21 21:50
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 21:50
+  from: chaba
+  text: session atom-spatula… hidden on idc02
+- at: 2026-12-23 05:50
+  from: chaba
+  text: 'chaba-phone outage alert: tailnet path is up but ssh :8022 has failed continuously for 25088s (>1800s).
+    This matches the locked-reboot/FBE or Termux-down blind spot. Watchdog is still attempting recovery; check phone
+    battery/unlock.'
+- at: 2026-12-23 09:41
+  from: chaba
+  text: 'chaba-phone outage alert: tailnet path is up but ssh :8022 has failed continuously for 1803s (>1800s).
+    This matches the locked-reboot/FBE or Termux-down blind spot. Watchdog is still attempting recovery; check phone
+    battery/unlock.'
+action:
+  sweep:
+    stalled_claim: 2026-12-16 21:03
+    close_held: 2026-12-20 00:24
+    spec_cov_carded: phone-node-chaba-spec-gap
+    stale_running: 2026-12-20 10:06
+  type: dispatch
+  status: done
+  queued_at: 1797737450
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261220-094608-honor-naa-lx2-android-15-tailn/transcript.json
+    | devin-task-20261220-094608-honor-naa-lx2-android-15-tailn.service: Consumed 3min 15.829s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  last_failure: 'exit=1 node-chaba-1797676666.service: Main process exited, code=exited, status=1/FAILURE | devin-task-phone-node-chaba-1797676666.service:
+    Failed with result ''exit-code''. | devin-task-phone-node-chaba-1797676666.service: Consumed 16.298s CPU time.'
+  lane_stall:
+    qts: 1797676736
+    fb_at: 1797678560
+    parked: true
+  runner: idc02
+  task_id: 20261220-103930-honor-naa-lx2-android-15-tailn
+  verified: true
+claim:
+  since: 2026-12-20 10:38
+spec_verified: '2026-12-19'
+requests:
+- id: honor-cachedfreezermanager-freezes-all-t-6b1273
+  ask: 'Honor CachedFreezerManager freezes all Termux services whenever screen off + locked (root cause of recurring
+    blackouts; adb-only fixes exhausted - FGS, whitelists, cached_apps_freezer=disabled, use_freezer=false all ignored
+    by powergenie). Durable fix needs the phone UI: Settings > Battery > App launch > com.termux > Manage manually
+    (auto-launch + secondary launch + run-in-background ON). Can you do it next time you unlock the phone, or prefer
+    I keep the watchdog-covered freeze cycles?'
+  status: answered
+  at: 2026-12-20 00:09
+  from: devin
+  options:
+  - I will set App-launch manual for Termux on the phone
+  - Keep watchdog-covered freeze cycles for now
+  - Other
+  suggested: I will set App-launch manual for Termux on the phone
+  answer: I will set App-launch manual for Termux on the phone
+review_kind: verify

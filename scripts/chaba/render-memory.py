@@ -15,6 +15,7 @@ Usage:
 """
 import argparse
 import glob
+import importlib.util
 import json
 import os
 import re
@@ -185,7 +186,7 @@ def run_query(q, repo_root, errors, warnings):
     return lines
 
 
-def run_source(src, render_dir, repo_root, errors):
+def run_source(src, render_dir, repo_root, errors, warnings):
     kind = src.get("kind")
     if kind == "inline":
         return [l for l in src.get("text", "").splitlines() if l.strip()]
@@ -193,6 +194,9 @@ def run_source(src, render_dir, repo_root, errors):
         path = os.path.expanduser(src.get("file", ""))
         try:
             text = open(path, "r", encoding="utf-8", errors="replace").read()
+        except FileNotFoundError:
+            warnings.append(f"rolling-log {src.get('file')}: missing — section renders empty")
+            return []
         except OSError as e:
             errors.append(f"rolling-log {src.get('file')}: {e}")
             return []
@@ -250,6 +254,9 @@ def run_source(src, render_dir, repo_root, errors):
         path = os.path.expanduser(src.get("file", ""))
         try:
             doc = load_yaml(path) or {}
+        except FileNotFoundError:
+            warnings.append(f"immediate {src.get('file')}: missing — section renders empty")
+            return []
         except Exception as e:
             errors.append(f"immediate {src.get('file')}: {e}")
             return []
@@ -293,6 +300,9 @@ def run_source(src, render_dir, repo_root, errors):
         path = os.path.expanduser(src.get("file", ""))
         try:
             doc = load_yaml(path) or {}
+        except FileNotFoundError:
+            warnings.append(f"recent-events {src.get('file')}: missing — section renders empty")
+            return []
         except Exception as e:
             errors.append(f"recent-events {src.get('file')}: {e}")
             return []
@@ -348,7 +358,7 @@ def render_profile(cfg, profile_name, profile, repo_root, render_dir, report):
         if isinstance(sources, dict):
             sources = [sources]
         for src in sources or []:
-            lines.extend(run_source(src, render_dir, repo_root, report["errors"]))
+            lines.extend(run_source(src, render_dir, repo_root, report["errors"], report["warnings"]))
         lines = [resolve_ssot_refs(l, repo_root, _cache, report["errors"]) for l in lines]
         lim = s.get("limits", {})
         kept, truncated = apply_budget(lines, lim.get("soft"), lim.get("hard"))
@@ -413,6 +423,39 @@ def enforce_global(blocks, sizes, sections_cfg, profile, report):
 
 
 _cache = {}
+
+
+def _load_recall_event():
+    """Best-effort import of the sibling telemetry module (telemetry must
+    never break a render)."""
+    try:
+        here = os.path.dirname(os.path.abspath(__file__))
+        spec = importlib.util.spec_from_file_location(
+            "recall_event", os.path.join(here, "recall_event.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except Exception:  # noqa: BLE001 - telemetry is advisory
+        return None
+
+
+def _emit_recall_events(profiles, report):
+    """Record what L0 actually carried: per-section chars per profile."""
+    mod = _load_recall_event()
+    if mod is None:
+        return
+    for pname in profiles:
+        secs = {k.split(".", 1)[1]: v["chars"]
+                for k, v in report["sections"].items()
+                if k.startswith(pname + ".")}
+        mod.emit("inject", profile=pname,
+                 chars=report["profiles"].get(pname, {}).get("chars", 0),
+                 sections=secs, dropped=report["dropped"],
+                 truncated={k.split(".", 1)[1]: v["truncated"]
+                            for k, v in report["sections"].items()
+                            if k.startswith(pname + ".") and v["truncated"]},
+                 over_hard=pname in report["over_hard"],
+                 source="render-memory")
 
 
 def main():
@@ -487,6 +530,8 @@ def main():
     if not args.check:
         with open(report_path, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
+        if os.environ.get("CHABA_RECALL_LEDGER", "1") != "0":
+            _emit_recall_events(profiles, report)
 
     for w in report["warnings"]:
         print(f"warn: {w}", file=sys.stderr)

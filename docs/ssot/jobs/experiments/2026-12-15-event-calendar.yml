@@ -1,0 +1,23 @@
+title: Event-calendar analysis — timing regularity + anticipation CAR vs all-days placebo
+subtitle: Card lab-event-calendar-analysis (follow-on OPS-2596/OPS-2607/OPS-2616) — "events always on time or drift a little — plan advance monitoring, prove it with history"
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  card: lab-event-calendar-analysis
+  summary: >-
+    Built experiments/fdi-sector-impact/research/event_calendar.py +
+    event_classes.yml (8 classes: BOT MPC, SET index review, Motor Expo,
+    FOMC curated archives + BOI/FDI catalog-derived classes). Per class:
+    timing regularity (month/ISO-week histograms, chi2 vs uniform,
+    interval mean/std/CV, interval-trend, month-shift, doy-trend) and
+    anticipation drift (market-model CAR m5_0/m20_1/m20_0/m60_1/m60_0
+    vs PLACEBO).
+
+    Gotchas:
+    - es.WINDOWS is a module global — event_calendar.py mutates it
+      (adds m20_0/m60_0/m20_1/m60_1) then restricts to FOCUS_WINDOWS;
+      safe because event_study.run() is never invoked in-process.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/event-calendar-2026-12-15.{md.)

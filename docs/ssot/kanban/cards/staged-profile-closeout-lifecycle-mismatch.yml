@@ -1,0 +1,49 @@
+id: staged-profile-closeout-lifecycle-mismatch
+title: 'Staged profile lane: every verified pass holds at closeout (stage-floor bug) then dies on zero-commit merge-sweep
+  — success path unreachable'
+column: backlog
+updated: 2026-12-23 10:54
+tags:
+- ops
+- opencode
+- lane-gate
+- bug
+- dispatch
+spec: 'Found by OPS-2747 lane pilot (2026-12-20, report docs/reports/opencode-lane-pilot-2026-12-20.md incidents
+  I2+I3). TWO coupled defects in the staged lane success path, both verified live on idc02: (1) finish_profile_dispatch
+  closeout compares metric.stage to env.stage, but OPS-2626 made envelope stage a FLOOR — metric.stage records the
+  admitted lane stage (S3) while env.stage is the declared floor (S1/S3). Result: 3/3 verifier-passed legs held
+  with staged profile closeout held: metric differs from the frozen executor identity. Fix: compare against the
+  admitted stage recorded at launch (lane-envelope.json / run.admit) or stamp env.stage with the admitted value.
+  (2) Even past closeout, profile artifacts land under gitignored paths (evals/*/out/, reports/*) so the branch
+  is always zero-commit; merge-sweep verified gate retries until attempt cap then parks the card in backlog (observed:
+  probe2 attempts=2 dead, ssot on last attempt). Fix options: stamp verified at profile-closeout without requiring
+  branch diff (lane artifacts are worktree evidence by design), or give staged runs a mergeable evidence artifact
+  convention. Evidence: card comms on opencode-pilot-20261220-{probe2,ssot} (closeout hold + merge-sweep zero-commit
+  x2), runner-agent.py finish_profile_dispatch ~L4185+, merge-sweep TASK_ID_RE handling of <card>-<epoch> tids.'
+ref: OPS-2799
+comms:
+- at: 2026-12-20 01:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 01:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card staged-profile-closeout-lifecycle-mismatch (backlog, OPS-2799) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card staged-profile-closeout-lifecycle-mismatch (backlog, OPS-2799) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-23 10:54
+  from: devin
+  text: 'Sequenced per batch-queue collision rule (2026-12-22): same dispatch/merge-sweep code area as merge-sweep-spec-gap-chain-budget
+    (now queued). Queue this card AFTER that one merges to avoid parallel-dispatch conflicts. Both are backlog,
+    no action block — plain do:queue when its turn comes.'

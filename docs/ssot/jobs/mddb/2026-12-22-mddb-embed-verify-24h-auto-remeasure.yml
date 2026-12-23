@@ -1,0 +1,108 @@
+---
+title: "mddb-embed verify bar — 24h window armed with auto-remeasure (transient timer fires 2026-12-23 13:00 +07)"
+subtitle: >
+  2026-12-22 ~14:30-14:40 +07: dispatch
+  25691222-142951-remainder-of-mddb-embed-throug. The meaningful verify
+  window opened ~12:20 ICT today (last wedge-watchdog restart 12:18,
+  post all remediation: writegate->vectorskip image, quantization
+  fleet-wide, mddb.db 69.4GB->5.9GB, embed pool 3 legs). The bar needs a
+  full trailing-24h, which cannot elapse before ~12:20 on 2026-12-23 —
+  so instead of another manual re-dispatch cycle, a one-shot transient
+  systemd timer on idc03 now re-measures at 13:00 +07 and posts the
+  verdict to the spec-gap card. Partial window so far is fully green.
+icon: timer
+date: 2026-12-22
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+status: window-in-progress-auto-remeasure-armed
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window_start: "2026-12-22 ~12:20 +07 (last wedge-watchdog restart 12:18; green since)"
+window_end_earliest: "2026-12-23 ~12:20 +07"
+
+partial_window_measured:
+  at: "2026-12-22 14:35 +07"
+  span: "2026-12-22 12:20 -> 14:35 +07 (~2h15m, 67 canary probes)"
+  result: "PASS on all 3 axes — 66 ok / 1 fail, all-probe p95=0.1s, queue max=13, watchdog_restarts=0, cms_starts=0"
+  last_2h_spotcheck: "60/60 canary ok, p95=0.0s, queue max=13 (verify-add-bar.py --host localhost --since '2 hours ago')"
+
+item_3_backpressure_reconfirmed:
+  health: "GET http://100.102.134.91:11027/v1/health -> 200, writeAdmission{inflight:0, limit:16, refused:0}"
+  note: >
+    NB: mddb-cms binds the tailscale addr 100.102.134.91:11027, NOT
+    127.0.0.1 — curl to localhost returns 000. verify-add-bar.py reads
+    journals so it is unaffected; the poster script runs on idc03 with
+    --host localhost for journal access only.
+  journal_24h: "5973x 'write admission saturated' fast-fail (503) lines in mddb-cms.service journal — backpressure actively refusing instead of 39-min handler pileups"
+  image: "localhost/mddb:2.19.14-vectorskip (writegate line base)"
+
+auto_remeasure:
+  mechanism: |
+    One-shot transient user timer on idc03 (NOT a declared ssot.jobs
+    job — it fires once and self-destructs; --collect removes the unit
+    after the run):
+      systemd-run --user --on-calendar="2026-12-23 13:00:00" \
+        --unit=mddb-embed-verify-24h --collect \
+        python3 /home/tony/.local/bin/mddb-embed-verify-24h-post.py
+    Fires Wed 2026-12-23 13:00:00 +07 -> trailing-24h window
+    2026-12-22 13:00 -> 2026-12-23 13:00, fully post-remediation.
+    Payload script: scripts/mddb/verify-add-bar-post.py (this commit) —
+    runs verify-add-bar.py --host localhost --since "24 hours ago"
+    --json and POSTs a compact verdict + per-axis evidence to board-api
+    /comment on card mddb-embed-throughput-idc03-spec-gap, then POSTs
+    /action do=queue to re-arm the card so the verdict wakes a dispatch
+    without waiting for a human re-queue. Posts go out from=chaba —
+    board-api ACTORS={devin,ada,chaba,tony} rejects the original
+    from=mddb-verify-timer (fixed 2026-12-22 ~15:00 after the first armed
+    revision was found uncommitted on the failed 145427 dispatch; the
+    deployed ~/.local/bin copy already carried the fix and is what the
+    timer actually runs). do=queue no-ops on queued/running cards and is
+    skipped when the card is already done. Journalctl + two board-api
+    POSTs; no service, unit, or data changes.
+  deployed_copy: |
+    Timer calls ~/.local/bin/mddb-embed-verify-24h-post.py on idc03 —
+    placed directly so the fire does not depend on merge->chaba-repo-sync
+    timing (repo-sync is 15-min on idc03; the canonical copy lands at
+    ~/CascadeProjects/chaba/scripts/mddb/verify-add-bar-post.py after
+    this dispatch merges). The script resolves verify-add-bar.py via
+    VERIFY_ADD_BAR env -> sibling -> canonical exec-checkout path, so
+    the ~/.local/bin copy still finds the (already-synced)
+    verify-add-bar.py. Copy was refreshed 2026-12-22 15:01 by dispatch
+    145427 with the from=chaba actor fix + do=queue wake (recovered
+    into the repo script by dispatch 165108 — the 145427 worktree was
+    GC'd dirty before its checkpoint commit landed).
+  verify: |
+    ssh idc03 'systemctl --user list-timers mddb-embed-verify-24h.timer'
+    -> NEXT Wed 2026-12-23 13:00:00 +07 (confirmed armed 14:37 +07).
+    Dry-run validated on idc03: --dry-run --since "2 hours ago" produced
+    a well-formed PASS comment.
+  limits: |
+    - Transient timer does NOT survive an idc03 reboot before 13:00 —
+      if the host reboots, no auto-post; the spec-gap chain re-cards and
+      a dispatch re-arms (recipe: this doc + verify-add-bar-post.py).
+    - The post is a board COMMENT + queue verb, not a close:
+      lane=devin is outside verify_closeout.auto_close_lanes
+      [free_lane], so even a structured verify: block could not
+      auto-close this card. The comment carries the evidence and the
+      do=queue wake gets a dispatch claimed promptly; that dispatch
+      declares spec_coverage (or a human closes on the PASS evidence).
+    - mddb-ops-daily-restart (04:31) restarts mddb-ops (:11026), not
+      mddb-cms — it lands inside the window but does not touch the
+      canary target. mddb-restart.timer (all banks) is Sundays 05:00 —
+      outside the window.
+
+next_steps: |
+  After 2026-12-23 13:00 +07 the card carries the auto verdict.
+  PASS -> next dispatch declares verify item done (evidence = the
+  [verify-bar] comment; re-run verify-add-bar.py --host idc03 --since
+  "24 hours ago" for the trail doc). FAIL -> the comment names the
+  failing axis; investigate that surface, do not re-declare.
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml (prior 24h FAIL measurement + method)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 decision)
+  - scripts/mddb/verify-add-bar.py (the measurement)
+  - scripts/mddb/verify-add-bar-post.py (the timer payload, new)

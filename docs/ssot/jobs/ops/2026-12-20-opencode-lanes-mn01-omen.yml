@@ -1,0 +1,88 @@
+title: "ops-opencode-lanes-mn01-omen — OPENCODE_LANES=1 groundwork on mn01 + tony-omen"
+date: 2026-12-20
+dispatch: devin-dispatch-wt-20261220-032646
+card: ops-opencode-lanes-mn01-omen
+ref: OPS-2741
+
+problem: |
+  ssot.devnest-lanes.yml free-opencode lane listed "runners with
+  opencode installed + OPENCODE_LANES=1 (idc02 proven; mn01/omen
+  pending)". Tony approved enabling the flag on mn01 and tony-omen
+  (chat 2026-12-19): each enabled host is groundwork for a ~$0
+  drain slot for chore-class cards.
+
+change: |
+  ansible-first: the managed path is playbooks/runner-lane.yml —
+  host_vars `runner_lane_dropins` -> ~/.config/systemd/user/
+  runner-agent.service.d/<name>.conf + daemon-reload + restart. No
+  ansible on mn01 and the vault password lives on the dell controller,
+  so the playbook's exact output was replicated per-host (the
+  documented fallback) while the host_vars declarations were committed
+  so the next ansible run converges identically (idempotent —
+  checksum-gated copy).
+
+  Both hosts got drop-in opencode-lane.conf:
+    Environment=OPENCODE_LANES=1
+    Environment=OPENCODE_BIN=%h/.opencode/bin/opencode
+  (OPENCODE_BIN pin per idc02 opencode-v2.conf / con01 precedent —
+  ~/.opencode/bin is not on the systemd user PATH.)
+
+  host_vars:
+  - mn01/vars.yml: + runner_lane_dropins (above) + secrets_slots entry
+    for litellm-chaba.env (hand-placed 2026-12-20 so the lane's
+    LITELLM_KEY source exists; vault seed still pending).
+  - tony-omen/vars.yml: + runner_lane_dropins (above). Supersedes the
+    2026-11-09 commented OPENCODE_LANES line in jev-lane.conf.
+
+  mn01 gaps closed (it had binary but no lane plumbing):
+  - ~/.config/secrets/litellm-chaba.env provisioned (copied
+    host-to-host from tony-omen, mode 600 — the chaba virtual key the
+    lane shell sources; omen/dell/con01 carry the same file).
+  - ~/.config/opencode/opencode.json created by
+    scripts/devnest/sync-opencode-models.py --write --config-seed
+    (56 litellm routes), then curated to the idc02 enabled-7 set
+    (gemini-3.5-flash-free/-lite/-lite-free, or-deepseek-v4-flash,
+    or-free-nemotron-{35,nano,ultra}); sync --write never re-enables
+    {"disabled": true} entries so the curation is stable.
+  - ssot.jobs.yml: new opencode-models-sync job for mn01
+    (*:53, no --serve-config — mn01 runs no opencode-serve);
+    rendered to systemd/generated/mn01/ and installed
+    (~/.config/systemd/user/, timer enabled, first run rc=0).
+
+verification: |
+  - systemctl --user show runner-agent.service -p Environment on both
+    hosts: OPENCODE_LANES=1 OPENCODE_BIN=/home/tony/.opencode/bin/opencode
+    present (mn01 local, omen via ssh).
+  - runner-agent binary: tony-dell runner-agent-converge.timer
+    REDEPLOYED the pinned build fleet-wide at 03:34-03:35 — both hosts
+    now run sha256 2de08f6d (= master pin in
+    scripts/devin/runner-tooling.manifest.json).
+  - LiteLLM reachability: http://100.102.134.91:4000/v1/models -> 401
+    from both hosts (auth required = route alive).
+  - Smoke (real call, free model): `opencode run --standalone --model
+    litellm/gemini-3.5-flash-free` returned "ok" on BOTH mn01 and
+    tony-omen with litellm-chaba.env sourced — binary + provider map +
+    key + gateway verified end-to-end.
+  - models-sync: omen timer green (hourly :49, last rc=0 02:52);
+    mn01 job installed, timer next :53, manual service run rc=0.
+
+not_done: |
+  Deliberate scope boundary — claim capacity needs more than the flag:
+  - STAGED_LANE_HOSTS pool is compiled {idc02, con01} in
+    dispatch_repos.py + runner-agent._staged_lane_hosts — mn01/omen
+    are NOT members, so lane_envelope claims defer with "this host is
+    not a member". Pool expansion is a code change + per-host lane
+    stage.json promotion (S0->S3 ladder, cf. con01's S0->S1 program
+    docs/ssot/jobs/ops/2026-12-20-opencode-lane-con01-s0-s1.yml).
+  - Side effect to note: with OPENCODE_LANES=1 both hosts now HOLD
+    unstaged free_lane-classified cards for staging (previously they
+    devin-ran them at swe-2-flash-medium) — intended lane semantics,
+    matches idc02/con01; executor=devin pins still claim normally.
+  - mn01 litellm-chaba.env vault seed pending (file is live +
+    slot-declared; secrets-converge will own it once seeded).
+
+rollback: |
+  rm ~/.config/systemd/user/runner-agent.service.d/opencode-lane.conf
+  && systemctl --user daemon-reload && systemctl --user restart
+  runner-agent.service on each host; remove runner_lane_dropins from
+  host_vars; disable --now opencode-models-sync.timer on mn01.

@@ -1,16 +1,18 @@
 id: disk-auto-idc02-root
-title: Disk idc02 / critical
-brief: Disk space on idc02 (/) is running critically low — check the note for the rate and top growers, then free
-  space or close the card.
+title: Disk idc02 / fills in <7d
+brief: Disk space on idc02 (/) is running low — check the note for the rate and top growers, then free space or
+  close the card.
 column: done
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
-priority: high
-note: 100% used (0.6 GiB free)
-help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
-  (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
-updated: 2026-12-01 20:18
+priority: medium
+note: 'Auto-recovered 2026-12-19: idc02 / back in bounds (79%, slope 6.69 GiB/d)'
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+  --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
+  3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
+updated: '2026-12-19'
 comms:
 - at: 2026-11-27 08:34
   from: tony
@@ -62,6 +64,65 @@ comms:
 - at: 2026-12-01 20:18
   from: tony
   text: closed by tony
+- at: 2026-12-06 16:38
+  from: devin
+  text: 'sweep 2026-12-06 ~16:00: / 90% used, 30G free — still critical. Condition persists — needs cleanup/retention
+    work, not closeable.'
+- at: 2026-12-06 17:30
+  from: devin
+  text: 'DIG+RECLAIM 2026-12-06 ~17:25 — / now 96-97%/15G free, WORST on fleet and dropping (active nest job writing).
+    +4G reclaimed: pip cache purge (1699 files), go clean -cache, podman image prune -f.
+
+    WHALES: .cache/nest-worker 72G — scratch-cls-Photos_from_2025 59G ACTIVE (claimed now, pending 2) + scratch-cls-Archive
+    13G stale-since-Dec-5 + takeout-* ~17M×N. .local/share/containers 14G (mddb followers). mddb-backups-* total
+    ~39.5G: tier2/ 25G = 12 files ALL Nov-25/26 (10d stale — retention decision '
+- at: 2026-12-06 17:43
+  from: devin
+  text: 'EMERGENCY RELIEF 17:35 — / was 98%/6.2G free (filling ~1G/min from 4 parallel cls-Photos_from_2025 workers),
+    now 94%/19G free.
+
+    ACTIONS: (1) deleted orphaned scratch-cls-Archive 13G — verified stale: no process, mtime Dec-5 10:52, cls-Archive/
+    has only pack.yml+tools (no results written). (2) mddb-backups-tier2 25G offload RUNNING -> gdrive:Chaba-Archive/mddb-backups-tier2-idc02
+    (rclone installed v1.76.0, conf copied from omen, pid 2589066, log /tmp/tier2-rclone.log) — after `rclone check`
+    passes'
+- at: 2026-12-06 18:42
+  from: devin
+  text: 'RESOLVED 2026-12-06 — nest-worker-gc first run + earlier cache cleans: con01 / 69%/93G free (was 90%),
+    idc02 / 82%/54G free (was 98%/6.2G at peak). GC now runs 6-hourly fleet-wide (PR #325) so nest-worker accumulation
+    is bounded. Closing.'
+- at: 2026-12-06 18:42
+  from: devin
+  text: closed by devin
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-10 12:04
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-10 12:04
+  from: chaba
+  text: 'review-sweep: condition cleared — / 83% used, 51.6GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
+- at: 2026-12-11 12:02
+  from: chaba
+  text: 'review-sweep: still pressured — / 86% used, 41.5GiB free. Card stays in review.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 22:33
+  from: devin
+  text: see below
+- at: 2026-12-19 22:33
+  from: devin
+  text: '2026-12-19 ~23:00 ICT: / improved 86%/42G -> 79%/62G free after safe-only worktree GC (~19G). Still above
+    the 80% comfort line and growing ~6.9G/day — reclaim plan carded as OPS-2772 (includes evals/shadow retention
+    gap: 24G written TODAY with no keep-N). Suggest keeping this card open as the symptom tracker until OPS-2772
+    lands, or close and let OPS-2772 own it.'
 action:
   status: done
 claim: {}
+spec_verified: '2026-12-19'
+tags:
+- ops-disk

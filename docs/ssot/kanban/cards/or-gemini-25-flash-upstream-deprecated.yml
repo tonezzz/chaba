@@ -1,0 +1,27 @@
+id: or-gemini-25-flash-upstream-deprecated
+title: or-gemini-2.5-flash route dead — upstream model deprecated on OpenRouter (404)
+column: backlog
+updated: 2026-12-19 20:02
+brief: Found 2026-12-15 during bench-key re-mint verification. litellm or-gemini-2.5-flash returns HTTP 404 OpenrouterException
+  google/gemini-2.5-flash is no longer available — OR deprecated the upstream. ocb-model-verify shows fails=442
+  on idc02 (long-dead, key-independent).
+priority: low
+tags:
+- litellm
+- openrouter
+- cleanup
+spec: 'The paid or-* entry or-gemini-2.5-flash in stacks/idc02/litellm/config.yaml points at an upstream OpenRouter
+  removed google/gemini-2.5-flash. Options: (a) repoint the entry to a live gemini-2.5 successor slug on OR, (b)
+  remove the entry + drop it from virtual-key allowlists that carry it, (c) leave as documented-dead. Check whether
+  any fallback chain or picker entry still references it before removing. Verify via verify-opencode-models run.'
+ref: ADA-2530
+comms:
+- at: 2026-12-15 12:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

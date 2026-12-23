@@ -8,8 +8,21 @@ dispatch: dispatcher  -> no per-job units; emits chaba-jobs.{timer,service}
 Usage:
   render-jobs.py [--host tony_dell]            # write generated/<host>/
   render-jobs.py --check                       # validate manifest only (CI)
-  render-jobs.py --host idc02 --install        # install units + daemon-reload
-  render-jobs.py --host idc02 --ids a,b --install   # install only those jobs' units
+  render-jobs.py --host idc02 --install        # DEPRECATED — install units
+                                               # + daemon-reload on ONE host;
+                                               # routine installs go through
+                                               # ansible/playbooks/
+                                               # jobs-units-converge.yml
+                                               # (jobs_units group,
+                                               # jobs_units_apply=true)
+  render-jobs.py --host idc02 --ids a,b --install   # same, scoped to jobs
+
+--install ends with a read-back identity assertion: every installed unit
+file must be byte-identical to the bytes just rendered (the install-time
+analogue of deploy-ada.sh's MainPID/HEAD assertion). A mismatch is a FAIL.
+--fail-on-noop additionally exits non-zero when every unit was already
+current — useful for a rollout that is supposed to land new code (a plain
+convergence run stays idempotent).
 """
 import argparse
 import json
@@ -22,6 +35,26 @@ import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 MANIFEST = REPO / "docs/ssot/infrastructure/ssot.jobs.yml"
+
+# Job ids legitimately declared once per host (fleet-shared jobs — each
+# host runs its own instance: repo sync, log shipping, restic, telemetry
+# emitters...). Adjudicated set as of OPS-2274/OPS-2367. Any OTHER id
+# appearing on multiple hosts is a singleton that must be deduped to its
+# canonical host — merge resurrections of stale copies have now happened
+# twice (OPS-2274, OPS-2367).
+FLEET_SHARED_IDS = frozenset("""
+cam-wall-pull-vps chaba-data-sync chaba-fleet-status chaba-kb-audit chaba-render-memory
+chaba-repo-sync chaba-system-report chrome-sw-cache-gc data-quality-audit devin-cleanup
+devin-dispatch-watch devin-session-hide devin-session-prune
+devin-taskdir-prune devin-vacuum-idle devin-watchdog dispatch-wt-clean findings-sync
+fleet-restic-backup gmail-token-watch google-calendar-token-watch job-health-sweep kk-mac-model-status log-shipper
+log-shipper-severe mddb-backup mddb-pre-upgrade-prune
+memory-recall-ablation nest-orphan-reaper nest-worker-gc
+opencode-models-sync opencode-models-verify retry-storm-watch
+runner-tools-converge staleness-sentinel superseded-branch-audit
+takeout-nest-pack-worker tmp-reaper tool-events-emit-ada
+tool-events-emit-ada-ocb tool-events-emit-devin tool-events-emit-opencode
+""".split())
 
 DUR_RE = re.compile(r"^(\d+)(min|s|m|h|d)?$")
 UNIT_S = {"s": 1, "m": 60, "min": 60, "h": 3600, "d": 86400}
@@ -82,6 +115,52 @@ def validate(man):
                 )
         if j.get("dispatch") == "systemd" and "on_calendar" not in j and "every" not in j:
             errs.append(f"{jid}: systemd jobs need on_calendar: or every:")
+        if j.get("dispatch") == "systemd":
+            # job-run-metadata-unified-sink contract: every systemd job
+            # must declare emit intent — true wires the ExecStopPost
+            # job-emit hook, false is the explicit opt-out. An absent
+            # key silently bypassed the job-runs/MDDB emit path once
+            # already (2026-12-05 superseded-branch-audit entries).
+            # dispatch:dispatcher jobs are exempt — they run under
+            # job-dispatcher.py, which has no ExecStopPost hook.
+            if "emit_run" not in j:
+                errs.append(
+                    f"{jid}: systemd jobs must declare emit_run "
+                    "(true, or false to opt out of the job-runs emit contract)")
+            elif not isinstance(j["emit_run"], bool):
+                errs.append(f"{jid}: emit_run must be a bool")
+            elif j["emit_run"] is False and j.get("emit_metrics"):
+                # render_service wires ExecStopPost on emit_metrics too —
+                # the job would still emit, so the opt-out is a lie.
+                errs.append(
+                    f"{jid}: emit_run: false contradicts emit_metrics — "
+                    "metrics lift requires the run envelope")
+        sli, slb = j.get("start_limit_interval"), j.get("start_limit_burst")
+        if (sli is None) != (slb is None):
+            errs.append(f"{jid}: start_limit_interval and start_limit_burst must be set together")
+        if sli is not None:
+            try:
+                dur_s(sli)
+                int(slb)
+            except (ValueError, TypeError):
+                errs.append(f"{jid}: bad start_limit values {sli!r}/{slb!r}")
+    # uniqueness: an id may repeat only for fleet-shared jobs, and never
+    # twice on the same host. Catches merge-resurrected stale copies of
+    # singleton jobs (OPS-2274, OPS-2367) before they double-schedule.
+    from collections import Counter
+    pairs = Counter((j.get("id"), j.get("host")) for j in man.get("jobs", []))
+    for (jid, host), n in pairs.items():
+        if n > 1:
+            errs.append(f"{jid}@{host}: declared {n}x — duplicate entries")
+    idc = Counter(j.get("id") for j in man.get("jobs", []))
+    for jid, n in idc.items():
+        if n > 1 and jid not in FLEET_SHARED_IDS:
+            hosts = sorted({j.get("host") for j in man.get("jobs", [])
+                            if j.get("id") == jid})
+            errs.append(
+                f"{jid}: declared on multiple hosts {hosts} — dedup to the "
+                "canonical host, or add to FLEET_SHARED_IDS if per-host "
+                "declarations are intended")
     return errs
 
 
@@ -98,17 +177,40 @@ def render_service(j, man):
     ]
     if j.get("on_failure"):
         lines.append(f"OnFailure={esc(j['on_failure'])}")
+    # start_limit_interval/start_limit_burst -> StartLimitIntervalSec/
+    # StartLimitBurst in [Unit]: rate-limits ALL start attempts (timer AND
+    # manual `systemctl start`), so a flapping trigger can't crash-loop or
+    # self-extend a oneshot sweep (2026-12-06 embed-probe reindex DoS).
+    if j.get("start_limit_interval") is not None:
+        lines.append(f"StartLimitIntervalSec={systemd_dur(j['start_limit_interval'])}")
+        lines.append(f"StartLimitBurst={int(j['start_limit_burst'])}")
     # condition_path: string or list — unit is skipped (not failed) when
     # absent; for jobs whose ExecStart lands via a not-yet-merged branch.
     cp = j.get("condition_path")
     for p in ([cp] if isinstance(cp, str) else (cp or [])):
         lines.append(f"ConditionPathExists={esc(p)}")
+    for f in ("after", "wants"):
+        v = j.get(f)
+        if v:
+            vals = v if isinstance(v, list) else str(v).split()
+            lines.append(f"{f.capitalize()}={' '.join(esc(x) for x in vals)}")
     lines += [
         "",
         "[Service]",
         "Type=oneshot",
-        f"TimeoutStartSec={dur_s(j.get('timeout', '5m'))}",
+        # timeout: infinity preserves hand units that set no
+        # TimeoutStartSec (user-manager default = infinity) — earlier
+        # batches capped these at catalog standards; verbatim wins.
+        "TimeoutStartSec=" + (
+            "infinity"
+            if str(j.get("timeout", "5m")).strip() == "infinity"
+            else str(dur_s(j.get("timeout", "5m")))
+        ),
     ]
+    if j.get("nice") is not None:
+        lines.append(f"Nice={j['nice']}")
+    if j.get("exec_condition"):
+        lines.append(f"ExecCondition={esc(j['exec_condition'])}")
     # podman stale-name preclean — parity with job-dispatcher.run_job: a
     # timeout-killed `podman run` can orphan the named container and every
     # later run then exits 125 on the name conflict (OPS-0531). The '-'
@@ -121,11 +223,22 @@ def render_service(j, man):
     # Later ExecStart lines run only if the previous ones succeeded —
     # chain steps in dependency order.
     lines += [f"ExecStart={esc(e)}" for e in job_execs(j)]
+    # job-run emit (job-run-metadata-unified-sink): opt-in per job —
+    # emit_run: true wires the ExecStopPost envelope (rc, duration, unit
+    # result -> job-runs.jsonl + MDDB job-runs); emit_metrics: [...] also
+    # lifts named keys from the job's emit_metrics_from/latest.json.
+    # '-' prefix: emit is best-effort and can never fail the job.
+    if j.get("emit_run") or j.get("emit_metrics"):
+        repo = man["config"]["repo"].get(j.get("host"), "%h/CascadeProjects/chaba")
+        emit = (f"{repo}/scripts/ops/job-emit.py --job {j['id']} "
+                f"--host {j.get('host')} --unit %n")
+        lines.append(f"ExecStopPost=-/usr/bin/python3 {esc(emit)}")
     cwd = j.get("cwd")
     if cwd:
         lines.append(f"WorkingDirectory={cwd}")
-    if j.get("env_file"):
-        lines.append(f"EnvironmentFile={esc(j['env_file'])}")
+    ef = j.get("env_file")
+    for f in (ef if isinstance(ef, list) else [ef] if ef else []):
+        lines.append(f"EnvironmentFile={esc(f)}")
     for k, v in (j.get("env") or {}).items():
         lines.append(f'Environment="{k}={v}"')
     return "\n".join(lines) + "\n"
@@ -140,6 +253,20 @@ def render_timer(j):
     ]
     if "on_calendar" in j:
         lines.append(f"OnCalendar={j['on_calendar']}")
+        # Herd control (2026-12-08): every calendar job elapses on the same
+        # wall-clock boundary fleet-wide — :00/:15/:30/:45 stacks and the
+        # 06:45 daily-report pileup all land simultaneously, so host load
+        # swings in synchronized bursts. RandomizedDelaySec spreads each
+        # elapse by 0..N. Default 5min for on_calendar jobs (batch
+        # workloads — a few minutes of slip is harmless); jitter: 0 or
+        # false disables, jitter: <dur> overrides. every:-cadence jobs
+        # (OnUnitActiveSec) are untouched — sub-hourly timers don't herd.
+        try:
+            jit_s = dur_s(j.get("jitter", "5min"))
+        except (ValueError, TypeError):
+            jit_s = 0
+        if jit_s > 0:
+            lines.append(f"RandomizedDelaySec={systemd_dur(j.get('jitter', '5min'))}")
     else:
         lines += ["OnBootSec=1min", f"OnUnitActiveSec={systemd_dur(j['every'])}"]
     if j.get("persistent"):
@@ -281,6 +408,9 @@ def main():
     ap.add_argument("--host")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--install", action="store_true")
+    ap.add_argument("--fail-on-noop", action="store_true",
+                    help="with --install: exit non-zero when no unit file "
+                         "changed (a rollout that was meant to land code)")
     ap.add_argument("--ids",
                     help="comma-separated job ids — render/install only these "
                          "jobs' unit pairs (dispatcher meta-units excluded)")
@@ -338,6 +468,11 @@ def main():
             print(f"ERR unknown job ids: {', '.join(bad)}")
             return 2
 
+    if args.install and not args.host:
+        ap.error("--install requires --host <key> — a bare install renders "
+                 "every host's units into the local systemd dir and foreign "
+                 "timers fire (OPS-1938). Use --host <key> --install.")
+
     hosts = [args.host] if args.host else list(man["config"]["repo"])
     rc = 0
     for host in hosts:
@@ -352,13 +487,35 @@ def main():
             else REPO / man["config"]["generated_dir"] / host
         )
         dest.mkdir(parents=True, exist_ok=True)
+        wrote = []
         for name, body in units.items():
             p = dest / name
             if p.exists() and p.read_text() == body:
                 continue
             p.write_text(body)
+            wrote.append(name)
             print(f"wrote {p}")
         if args.install:
+            # Prove the code landed: read back every installed unit and
+            # compare its bytes to what the renderer produced. A silent
+            # no-op (wrong dest, read-only mount, stale file) must not be
+            # reported as a successful install.
+            identity_ok = True
+            for name, body in units.items():
+                p = dest / name
+                try:
+                    have = p.read_text()
+                except OSError as e:
+                    print(f"FAIL: installed {name} unreadable: {e}")
+                    identity_ok = False
+                    continue
+                if have != body:
+                    print(f"FAIL: installed {name} does not match render "
+                          f"({len(have)} bytes on host vs {len(body)} "
+                          "rendered) — install did not land")
+                    identity_ok = False
+            if not identity_ok:
+                rc = 1
             subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
             # keep the .timer suffix — a bare name resolves to .service and
             # `enable --now` would run/enable the service, never the timer.
@@ -368,7 +525,15 @@ def main():
                     ["systemctl", "--user", "enable", "--now", *timers]
                 )
                 rc = rc or r.returncode
-            print(json.dumps({"host": host, "units": sorted(units), "timers": timers}))
+            if args.fail_on_noop and not wrote:
+                print(f"no-op install on {host}: all {len(units)} units "
+                      "already current — exiting non-zero")
+                rc = 1
+            print(json.dumps({
+                "host": host, "units": sorted(units), "timers": timers,
+                "wrote": sorted(wrote),
+                "identity": "verified" if identity_ok else "MISMATCH",
+            }))
     return rc
 
 

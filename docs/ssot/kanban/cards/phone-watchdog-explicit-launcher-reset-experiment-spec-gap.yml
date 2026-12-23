@@ -1,0 +1,265 @@
+id: phone-watchdog-explicit-launcher-reset-experiment-spec-gap
+title: 'phone-watchdog-explicit-launcher-reset-experiment: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-21 14:42
+brief: 'Auto-carded by merge-sweep: dispatch 20261221-131301-controlled-experiment-only-do- covered only part of
+  phone-watchdog-explicit-launcher-reset-experiment''s spec — these items were declared not-done/partial in its
+  outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of phone-watchdog-explicit-launcher-reset-experiment — spec_coverage gap declared by dispatch 20261221-131301-controlled-experiment-only-do-
+  (outcome doc dispatch-outcome-20261221-131301-controlled-experiment-only-do-.md).
+
+  Parent card: docs/ssot/kanban/cards/phone-watchdog-explicit-launcher-reset-experiment.yml — read its spec and
+  comms for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Single-shot isolation: poke → ~2s → one launcher start → sample 1-2s ≥15s; ssh/phoneapp ~10-15s; no pokes during
+  window
+
+
+  --- parent spec (context) ---
+
+  Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss the keyguard, or edit
+  phone files.
+
+
+  Goal: test the remaining zero-install reset candidate that the KEYCODE_HOME experiment did NOT isolate: explicitly
+  starting the Android launcher/home activity behind the secure lockscreen after a FileReceiver thaw poke. `input
+  keyevent KEYCODE_HOME` failed, but shell-originated explicit activity starts may still reorder tasks behind keyguard.
+
+
+  Context: chaba-phone HONOR NAA-LX2 tailnet 100.92.65.6. Production watchdog v3.7 is live on idc03. Home experiment
+  evidence: docs/ssot/jobs/infrastructure/2026-12-21-phone-watchdog-home-reset-experiment.yml. Foreground broadcast
+  evidence: docs/ssot/jobs/infrastructure/2026-12-21-phone-watchdog-fg-broadcast-experiment.yml. Tony has approved
+  testing Termux:Widget if signature matches, but a zero-install launcher reset is preferable if it works.
+
+
+  Safety gates:
+
+  - Do NOT use `wm dismiss-keyguard`, do not bypass/unlock the secure lockscreen, and do not force sleep while Tony
+  is actively using the phone.
+
+  - If Awake+unlocked/in use, wait up to 20 minutes for natural locked/asleep. If no natural lock, report inconclusive/no-op.
+
+  - Stop phone-watchdog.timer and service only for a short controlled window and restart both via trap/finally.
+  Do not edit ~/.local/bin/phone-watchdog.sh.
+
+  - If ssh already fails before control, restore production and report.
+
+  - Abort if keyguard appears to be dismissed/bypassed, if freeze=1 persists across 3 consecutive samples, or ssh
+  fails twice; restore production immediately.
+
+
+  Method:
+
+  1. Baseline: wakefulness, mDreamingLockscreen, focused/top activity/task, uid_10218 cgroup.freeze values, ssh
+  :8022, phoneapp :8000.
+
+  2. When naturally locked/asleep, stop timer+service. If TermuxActivity is not currently frontmost, recreate the
+  production residual once with the exact deployed v3.7 NONFOCUS_THAW poke. Confirm TermuxActivity becomes top/focused.
+
+  3. Resolve the launcher target read-only. Prefer generic HOME intent first: `am start -f 0x10000000 -a android.intent.action.MAIN
+  -c android.intent.category.HOME`. Also record the resolved launcher component with `cmd shortcut`/`pm resolve-activity`
+  or dumpsys; if generic fails, try explicit resolved component with flags `0x10200000` (NEW_TASK|RESET_TASK_IF_NEEDED).
+  Do not use KEYCODE_HOME.
+
+  4. Single-shot isolation: after a FileReceiver poke, wait ~2s, issue launcher start once, then sample every 1-2s
+  for at least 15s: topResumedActivity/mFocusedApp, keyguard state, all uid_10218 freeze values; probe ssh/phoneapp
+  about every 10-15s. Do not send more pokes during the 15s isolation window.
+
+  5. If safe and inconclusive due timing, repeat up to 3 isolated cycles. At end restart service+timer, confirm
+  active/v3.7 log, observe 60s production operation.
+
+
+  Success criteria for later v3.8: explicit launcher start makes post-poke top/focused activity launcher/non-Termux
+  while secure keyguard remains engaged, without sustained freeze/ssh failure. Failure: top remains Termux, launcher
+  start dismisses/bypasses keyguard, or sustained freeze/ssh failure occurs.
+
+
+  End with a comm beginning `no-op:` if no repo commit is produced. Include exact commands, timestamps, and enough
+  transcripts to decide whether explicit launcher reset can replace KEYCODE_HOME or whether Termux:Widget is still
+  needed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797835883
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  attempts: 1
+  task_id: 20261221-135404-remainder-of-phone-watchdog-ex
+  sweep:
+    stale_running: 2026-12-21 14:26
+    merge_err: 2026-12-21 14:29
+    verify_hold: 2026-12-21 14:36
+  result: 'exit=0 share/devin-dispatch/tasks/20261221-135404-remainder-of-phone-watchdog-ex/transcript.json | devin-task-20261221-135404-remainder-of-phone-watchdog-ex.service:
+    Consumed 37.293s CPU time over 26min 18.147s wall clock time, 428.3M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-21 13:51
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-21 13:51
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-21 13:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment'' (review/done
+    shares behind, experiment, explicit, keyguard, launcher, reset)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cycle,
+    match, minute, resolve)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-cyclic-launcher-reset-experiment'' (backlog/queued
+    shares behind, experiment, keyguard, launcher, reset)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, confirm,
+    input)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares 20261221,
+    include, main)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (doing/running shares behind,
+    experiment, keyguard, reset, task)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: auto-carded from phone-watchdog-explicit-launcher-reset-experiment's spec_coverage gap — dispatch 20261221-131301-controlled-experiment-only-do-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261221-131301-controlled-experiment-only-do-.md)
+    carry the context
+- at: 2026-12-21 13:52
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.46 > 0.7)'
+- at: 2026-12-21 13:52
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-21 13:52
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 13:52
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 13:52
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-21 13:52
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 13:53
+  from: mn01
+  text: claimed
+- at: 2026-12-21 13:54
+  from: chaba
+  text: started devin-task-20261221-135404-remainder-of-phone-watchdog-ex on mn01 (dispatch executor=devin)
+- at: 2026-12-21 13:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-foreground-broadcast-experiment] Additional read-only data
+    if co; [phone-watchdog-home-reset-experiment] Additional read-only check while live: re; Concurrent dispatches
+    can share the phone''s adb transport (tony-omen probes card; The phone''s `mDreamingLockscreen` flips false
+    on unlock while `mFocusedApp` can ; pid_5347 escapes CachedFreezer whenever TermuxActivity is frontmost (even
+    behind; [phone-watchdog-foreground-broadcast-experiment] DONE — verif'
+- at: 2026-12-21 13:54
+  from: devin
+  text: dispatch started — covering the single uncovered spec item (full >=15s single-shot isolation window; prior
+    run aborted at ~8s on freeze streak). Reusing phone-launcher-exp.sh driver on idc03.
+- at: 2026-12-21 14:16
+  from: devin
+  text: 'DONE live — full single-shot isolation window completed 14:16:21-14:16:40 +07: poke -> +2s -> ONE generic
+    HOME launcher start -> 11 samples ~1.5-2s over ~19s. UniHomeLauncher stayed mFocusedApp+topResumedActivity every
+    sample, mDreamingLockscreen=true throughout (no keyguard bypass), pid_5347 freeze=0, only non-critical pid_10271
+    CachedFreezer-froze (expected), ssh ok + phoneapp 200. Watchdog v3.7 restored 14:16:41, service+timer active.
+    Writing evidence doc + outcome now.'
+- at: 2026-12-21 14:20
+  from: devin
+  text: 'DONE — spec item covered, commit ac897e37686 on dispatch/20261221-135404-remainder-of-phone-watchdog-ex.
+    Full >=15s single-shot isolation verified live 14:16:21-14:16:40 +07 (11 samples ~1.9s cadence, ~19s window):
+    poke -> +2s -> ONE generic HOME launcher start -> UniHomeLauncher held mFocusedApp+topResumedActivity every
+    sample, mDreamingLockscreen=true throughout (no keyguard bypass), uid_10218 parent + pid_5347 freeze=0, only
+    non-critical pid_10271 CachedFreezer-froze, ssh ok + phoneapp 200 th'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-135404-remainder-of-phone-watchdog-ex no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 14:28
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261221-135404-remainder-of-phone-watchdog-ex/transcript.json
+    | devin-task-20261221-1'
+- at: 2026-12-21 14:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 14:28
+  from: chaba
+  text: pushed dispatch/20261221-135404-remainder-of-phone-watchdog-ex to origin
+- at: 2026-12-21 14:28
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-21 14:28
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-21 14:29
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261221-135404-remainder-of-phone-watchdog-ex failed: Command ''[''git'',
+    ''-C'', ''/tmp/merge-sweep-jb5jer25'', ''merge'', ''--no-ff'', ''--no-edit'', ''ac897e3768631148c77b00216a23eecdd77f7dd3'']''
+    timed out after 90 seconds — 1 commit(s) not in origin/master: work stranded, not merged'
+- at: 2026-12-21 14:36
+  from: chaba
+  text: 'merge-sweep: merged 93cc791a (dispatch/20261221-135404-remainder-of-phone-watchdog-ex from mn01) -> origin/master
+    but verified withheld — work present (outcome doc dispatch-outcome-20261221-135404-remainder-of-phone-watchdog-ex.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-21 14:36
+  from: local
+  text: 'pub alert: card unverified: phone-watchdog-explicit-launcher-reset-experiment-spec-gap on idc03 — verified
+    withheld — work present (outcome doc dispatch-outcome-20261221-135404-remainder-of-phone-watchdog-ex.md) but
+    th — verified withheld — work present (outcome doc dispatch-outcome-20261221-135404-remainder-of-phone-watchdog-ex.md)
+    but the unit exit is unverifiable (no exit rec [evt-75e107196a902646]'
+- at: 2026-12-21 14:42
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-135404-remainder-of-phone-watchdog-ex,
+    branch dispatch/20261221-135404-remainder-of-phone-watchdog-ex on mn01'
+- at: 2026-12-21 14:42
+  from: chaba
+  text: 'merge-sweep: dispatch/20261221-135404-remainder-of-phone-watchdog-ex already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261221-135404-remainder-of-phone-watchdog-ex.md) — auto-closed'
+- at: 2026-12-21 14:42
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-explicit-launcher-reset-experiment-spec-gap on idc03 — dispatch/20261221-135404-remainder-of-phone-watchdog-ex
+    already in origin/master — verified — auto-closed — dispatch/20261221-135404-remainder-of-phone-watchdog-ex
+    already in origin/master — verified — auto-closed [evt-ea10a9a36f43576f]'
+ref: OPS-2918
+claim:
+  since: 2026-12-21 13:53
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 14:42
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261221-135404-remainder-of-phone-watchdog-ex.md

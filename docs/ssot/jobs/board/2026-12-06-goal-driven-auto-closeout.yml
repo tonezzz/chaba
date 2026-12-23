@@ -1,0 +1,139 @@
+job: goal-driven-auto-closeout-pipeline
+title: 'Structured verify contract — machine-checkable done-condition, auto-closeout, deploy-window batching'
+date: 2026-12-06
+domain: board
+card: goal-driven-auto-closeout-pipeline
+ops_ref: OPS-1893
+summary: >-
+  Cards can now carry a structured verify: block — machine-checkable
+  done-conditions in the existing goals check grammar (plus a new
+  ssot-check kind) — and the pipeline closes itself: merge-sweep holds
+  verify-cards in review, verify-closeout runs the checks from the exec
+  checkout post-repo-sync and closes all-green via a new board-api
+  /verify-close door (lane/recoverability/request gates re-checked under
+  the card flock), failures land in review naming the check — never
+  silent done. deploy-window batches ONE repo-sync + render-jobs
+  --install per affected host per 30min window for cards declaring
+  verify.deploy_hosts. Phases a/b/c ship together but each is
+  independently revertible.
+design_decisions:
+  - >-
+    verify: COLLISION RESOLVED BY SHAPE, NOT RENAME. verify: already
+    existed as a prose scalar owned by the release-lifecycle gate
+    (lifecycle-check.py verify_gate + board-invariants V1 — done cards
+    need [verify]/stage-tagged comms). The structured contract is a
+    dict {checks:[{id,check}], deploy_hosts:[...]} (bare checks list
+    accepted as shorthand); scalars remain legacy prose. verify-
+    closeout's closing comms carry the [verify] tag so BOTH gates stay
+    satisfied. scripts/board/verify_contract.py is the single
+    normalize/validate/gate module shared by board-api, merge-sweep,
+    kanban-act and the runners.
+  - >-
+    CHECK GRAMMAR REUSED, NOT PARALLEL. verify.checks entries are
+    {id, check} in scripts/lib/goals.py grammar — the same executor
+    card-pipeline.py and report-watch.py already use — extended with
+    one kind: ssot-check <path> [has <dotted.key>] (YAML parses to a
+    mapping; optional key resolves non-null; yaml imported lazily).
+    This answers the spec's 'ssot_check' bullet without inventing a
+    second check language.
+  - >-
+    CLOSE OWNERSHIP IS SINGLE-WRITER. merge-sweep.close_hold_reason now
+    returns 'verify: pending' for ANY structured-verify card, so the
+    verified drain parks it in review instead of auto-closing;
+    kanban-act skips structured-verify cards so auto_done_when can't
+    race the contract; only board-api /verify-close closes, and only
+    after vc.close_gate() passes UNDER the flock (column doing/review,
+    action.type=dispatch, action.verified=true, lane in
+    verify_closeout.auto_close_lanes — ssot.kanban.yml, default
+    [free_lane], recoverability not in [R3,R4], review_kind verify,
+    no open requests/ask). Results must cover EVERY declared check id —
+    a partial green can't close.
+  - >-
+    DEPLOY-WINDOW 'converge' SCOPE = job surface only. Per affected
+    host: ensure exec checkout contains origin/<default> (git-safe-pull
+    when behind, bounded) then ONE render-jobs --host <id> --install
+    (local on idc03, ssh BatchMode elsewhere). Ansible-managed host
+    config deliberately stays with ansible-converge-check's whitelisted
+    apply loop — deploy-window never runs raw ansible apply (would
+    bypass DIGEST_ONLY/MANUAL_PATTERNS safety). Debounced per
+    (host, sorted card set) in ~/.local/state/deploy-window.json.
+  - >-
+    VERIFY COMMANDS RUN READ-ONLY per spec — the grammar's command
+    kind runs arbitrary shell, so the contract relies on card authors
+    declaring read-only/--check-first commands (documented in
+    ssot.kanban.yml card_schema); there is no sandbox, same trust
+    level as expected_goals today.
+changes:
+  - >-
+    scripts/lib/goals.py — ssot-check kind (parse + run + selftest).
+  - >-
+    scripts/board/verify_contract.py — NEW: normalize_verify,
+    validate_verify, verify_block, is_structured, close_gate,
+    fail_signature, auto_close_lanes, never_auto_close (policy from
+    ssot.kanban.yml verify_closeout, mtime-cached, safe defaults).
+  - >-
+    scripts/board/board-api.py — do_create validates + stores the
+    verify field (prose passthrough, structured normalized); new
+    POST /verify-close -> do_verify_close (results shape check,
+    declared-id coverage, gate-under-flock, close/fail/hold paths,
+    action.verify_closeout stamp, [verify]-tagged comms,
+    fail-signature debounced).
+  - >-
+    scripts/board/merge-sweep.py — close_hold_reason holds
+    structured-verify cards ('verify pending — verify-closeout owns
+    the close').
+  - >-
+    scripts/ada/kanban-act.py — skips structured-verify cards.
+  - >-
+    scripts/board/verify-closeout.py — NEW runner (idc03, 15min):
+    candidates = doing/review + structured verify + dispatch +
+    verified; waits for origin/<default> in the exec checkout
+    (pending_since + 2h grace -> one 'sync-stuck' comms); runs
+    goals.run_goals read-only; POSTs /verify-close; malformed blocks
+    surfaced once per card.
+  - >-
+    scripts/board/deploy-window.py — NEW runner (idc03, 30min):
+    batches verify.deploy_hosts per host, repo-sync + render-jobs
+    --install once per window, per-card comms debounced.
+  - >-
+    docs/ssot/kanban/ssot.kanban.yml — card_schema verify contract
+    doc + top-level verify_closeout policy block.
+  - >-
+    docs/ssot/infrastructure/ssot.jobs.yml — verify-closeout (15min)
+    + deploy-window (30min) job entries, host idc03, exec checkout.
+  - >-
+    systemd/generated/idc03 verify-closeout + deploy-window
+    service/timer units — rendered (committed per convention;
+    --install is LOCAL-ONLY post-merge on idc03).
+  - >-
+    tests/board/test_verify_contract.py — 17 unittest cases.
+verified:
+  - >-
+    python3 -m unittest tests.board.test_verify_contract -> 17 passed.
+  - >-
+    python3 scripts/lib/goals.py --selftest and
+    scripts/board/verify_contract.py --selftest -> ok.
+  - >-
+    python3 -m py_compile on all touched scripts -> clean.
+  - >-
+    python3 scripts/render-jobs.py --host idc03 --ids
+    verify-closeout,deploy-window -> units rendered (OnUnitActiveSec
+    15min/30min, TimeoutStartSec 900/1200).
+  - >-
+    yaml.safe_load on both edited SSOT files -> parse OK.
+operational_notes:
+  - >-
+    ACTIVATION: after merge, idc03's exec checkout needs
+    chaba-repo-sync, then
+    scripts/render-jobs.py --host idc03 --ids verify-closeout,deploy-window
+    --install (LOCAL-ONLY — run on idc03). Until installed, structured-
+    verify cards simply hold in review with 'verify: pending' — the
+    safe degraded state.
+  - >-
+    First live exercise: file a free_lane dispatch card with a
+    structured verify: (e.g. file-exists on a merged path) and watch
+    merge-sweep hold -> verify-closeout close with [verify] comms.
+  - >-
+    Widening auto_close_lanes is a deliberate SSOT edit — start with
+    free_lane; paid_frontier/codemod stay human-gated until the close
+    path proves itself.

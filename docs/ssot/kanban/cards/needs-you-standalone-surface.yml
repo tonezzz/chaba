@@ -1,0 +1,245 @@
+id: needs-you-standalone-surface
+title: Needs-Tony standalone surface — web page + chaba-phone native + PWA iframe eval
+column: done
+updated: 2026-12-23 06:13
+brief: 'Tony 2026-12-22: needs-you should be a first-class surface beyond the board2 rail — native module in the
+  chaba-phone Android app, and the phone PWA evaluates the iframe-embed method with the same UX/UI/functionality.'
+priority: high
+program: chaba-ci
+tags:
+- webui
+- board2
+- phone
+- pwa
+spec: 'Source: Tony chat 2026-12-22 — "expand needs tony to fill the vertical space. how will we integrate this
+  into the chaba app?" -> confirmed Android app + PWA iframe eval, same UX/UI & functionality.
+
+
+  DONE ALREADY: board2 #needs-you rail now fills vertical space when detail panel closed (render-board2.py CSS,
+  live 2026-12-22 ~19:20).
+
+
+  WORK ITEMS:
+
+
+  1. CANONICAL WEB SURFACE — stacks/web/public/apps/needs-you/index.html (static, live client; no render script
+  needed). Reuse the board2 needs-you logic verbatim: nyItems() kinds (open requests, open asks, awaiting_action
+  waits, stale-review >24h, stale-claim >72h, failed/error), nyItemHtml rows, actBtnsHtml action buttons, ask/req
+  answer inputs posting /respond, verify button posting /comment, ny-card linking to board2#id. Data: GET /apps/board-api/cards?fields=<SLIM_FIELDS>
+  on the same 10s poll cadence; writes via /respond /action /comment same-origin relative API (works on tony-dell
+  :8080 tailnet + tony-ha.surf-thailand.com edges — both proxy /apps/board-api to idc03:10000). Mobile-first single
+  column; dark theme matching board2.
+
+
+  2. PWA IFRAME EVAL — embed apps/needs-you/ in the phoneapp kanban PWA (phone :8000, Termux ~/phoneapp.py) as a
+  tab/view; eval whether iframe UX is good enough vs native. Absolute iframe src https://tony-dell.taila0626a.ts.net:8080/apps/needs-you/
+  (tailnet; https iframe inside http page is fine).
+
+
+  3. ANDROID NATIVE MODULE — chaba-phone repo (~/CascadeProjects/chaba-phone): extend data/BoardApi.kt + ui/InboxScreen.kt
+  (or new NeedsYouScreen) to cover ALL needs-you kinds, not just pending_requests: wait rows (awaiting_action w/
+  owner+reason+next), stale-review, stale-claim, failed/error rows, ask items; action buttons queue/hold/retry/close
+  via /action, verify via /comment. Data problem to solve first: /board/attention?oldest=N only returns pending_requests
+  — either extend board-api attention payload to emit the full needs-you item set (preferred: single source of truth,
+  web page could consume it later) or fetch /cards slim and compute in Kotlin (duplicates nyItems logic — avoid).
+
+
+  Done when: (a) apps/needs-you/ live on both edges, all 6 item kinds render with working respond/action/verify;
+  (b) phone PWA shows it in an iframe tab; (c) Android app has a Needs You screen answering all kinds natively;
+  verified on the actual phone.'
+ref: OPS-3063
+comms:
+- at: 2026-12-22 19:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s, board2,
+    poll, slim, webui)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares boardapi,
+    respond, wait)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares com, http, proxy,
+    public, surf)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, http, public,
+    surf)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/queued shares android, app, native)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares fine, module)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    8080, http, proxy, tailnet, web)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares app, chat, pwa,
+    tab)'
+- at: 2026-12-22 20:02
+  from: devin
+  text: 'PROGRESS 2026-12-22 ~20:10 ICT (inline, not dispatched):
+
+
+    DONE:
+
+    1. apps/needs-you/index.html — canonical standalone surface, live on BOTH edges: https://tony-ha.surf-thailand.com/apps/needs-you/
+    (idc02 web origin, verified 200/20498B) and https://tony-dell.taila0626a.ts.net/apps/needs-you/ (tailnet :443,
+    verified 200 + /apps/board-api proxy 200). Verbatim port of board2 needs-you: all 6 item kinds (requests, asks,
+    waits, stale-review, stale-claim, failed), respond/action/verify writes, nysig ski'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: classified as free_lane (kw:evaluat* conf 1.00)
+- at: 2026-12-22 20:06
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-22 20:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 20:06
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: infra refs verified live: apps/needs-you 200 on both edges,
+    /board/needs-you returns 20 items, phoneapp /needs-you 200'
+- at: 2026-12-22 20:06
+  from: devin
+  text: 'DISPATCH SCOPE UPDATE 2026-12-22 ~20:25: items 1+2 are DONE (see comms above). Remaining work = item 3
+    ONLY: chaba-phone Android native Needs-Tony module. DATA SOURCE RESOLVED: GET /board/needs-you is now LIVE on
+    board-api (port of board2 nyItems, verified 20 items: 16 wait + 4 request) — use it, do NOT port nyItems to
+    Kotlin and do NOT use /board/attention (backlog-only, narrower). Payload per item: {kind: request|ask|wait|stale-review|stale-claim|failed,
+    card:{id,ref,title,column,priority,upda'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.40 > 0.7)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.54 > 0.7)'
+- at: 2026-12-22 20:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:07
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 20:08
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:10
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 20:19
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 20:21
+  from: chaba
+  text: started devin-task-20261222-202131-source-tony-chat-2026-12-22-ex on tony-omen (dispatch executor=devin)
+- at: 2026-12-22 20:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): Worktree data dir already had usd_thb.csv but lacked mai.csv — copying just
+    the ; board attention surface = `column:backlog` + open `requests:` only; watchers tha; [board2-needs-you-parity]
+    DONE (dispatch 20261222-142455, commits 45e9a47c3bb + ; [kanban-cms-attention-rollup-render-fixes] SPEC AMENDMENT
+    (Tony, 2026-12-19) — i; [phone-watchdog-v33-live-verify-deploy] DONE — verdict NEGATIVE, v3.3 NOT deploy; "board-api
+    ACTORS={devin,ada,chaba,tony} rejects custom ''from'
+- at: 2026-12-22 20:39
+  from: devin
+  text: PROGRESS 2026-12-22 ~20:45 ICT — item 3 (Android native) DONE + verified on device. chaba-phone v0.2.1 (versionCode
+    3) built on omen, installed via idc03 adb to chaba-phone (pm confirms versionCode=3); app process runs clean,
+    no FATAL in logcat. Inbox module retitled Needs You — now renders ALL /board/needs-you kinds natively (request/ask
+    answers via /respond option+free-text, wait rows w/ owner+reason+next+queue-it, stale-review+verify via /comment,
+    stale-claim, failed/error w/ queue/hold/retry
+- at: 2026-12-22 20:39
+  from: devin
+  text: 'DONE 2026-12-22 ~20:50 ICT — all 3 work items complete. (a) apps/needs-you live on both edges + /board/needs-you
+    API durable in dispatch branch 49c9c320e5c (rescued from uncommitted idc03 served-checkout state). (b) phoneapp
+    /needs-you iframe tab verified live, linked from /kanban. (c) chaba-phone v0.2.1 Needs You module: all 6 kinds
+    native via /board/needs-you, respond/action/verify writes; pushed to github (157aa1d, 9b19569); installed on
+    chaba-phone (versionCode=3 confirmed via dumpsys). Cave'
+- at: 2026-12-22 20:44
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-202131-source-tony-chat-2026-12-22-ex no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 20:44
+  from: chaba
+  text: 'merge-sweep: merged f59a3112 (dispatch/20261222-202131-source-tony-chat-2026-12-22-ex from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-202131-source-tony-chat-2026-12-22-ex.md)
+    — auto-closed'
+- at: 2026-12-22 20:44
+  from: local
+  text: 'pub milestone: card verified: needs-you-standalone-surface on idc03 — merged f59a3112 (dispatch/20261222-202131-source-tony-chat-2026-12-22-ex
+    from tony-omen) -> origin/master — verified — a — merged f59a3112 (dispatch/20261222-202131-source-tony-chat-2026-12-22-ex
+    from tony-omen) -> origin/master — verified — auto-closed [evt-ea182b912b5c4024]'
+- at: 2026-12-22 20:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-202131-source-tony-chat-2026-12-22-ex,
+    branch dispatch/20261222-202131-source-tony-chat-2026-12-22-ex on tony-omen'
+- at: 2026-12-22 20:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 20:46
+  from: chaba
+  text: pushed dispatch/20261222-202131-source-tony-chat-2026-12-22-ex to origin
+- at: 2026-12-22 20:46
+  from: chaba
+  text: dispatch/20261222-202131-source-tony-chat-2026-12-22-ex already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 20:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-202131-source-tony-chat-2026-12-22-ex no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 20:47
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-202131-source-tony-chat-2026-12-22-ex already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-202131-source-tony-chat-2026-12-22-ex.md) — auto-closed'
+- at: 2026-12-22 20:47
+  from: local
+  text: 'pub milestone: card verified: needs-you-standalone-surface on idc03 — dispatch/20261222-202131-source-tony-chat-2026-12-22-ex
+    already in origin/master — verified — auto-closed — dispatch/20261222-202131-source-tony-chat-2026-12-22-ex
+    already in origin/master — verified — auto-closed [evt-1d4f1be54cd9cdcb]'
+- at: 2026-12-23 06:13
+  from: devin
+  text: 'follow-up 2026-12-23: commit 3a859522 (popup-modal refactor) had resurrected the card-cycle-control dock
+    in render-board2.py. Re-removed on top of the modal version, committed be73dfe16ea; regenerated + synced — live
+    board2 verified 0 control refs on tony-dell edge. needs-you remains the rail only dock and fills rail height.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797944784
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-202131-source-tony-chat-2026-12-22-ex
+  sweep:
+    stale_running: 2026-12-22 20:44
+  verified: true
+claim:
+  since: 2026-12-22 20:19
+spec_verified: '2026-12-22'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 20:44
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-202131-source-tony-chat-2026-12-22-ex.md

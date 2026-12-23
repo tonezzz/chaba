@@ -1,0 +1,172 @@
+---
+title: "OPS-1782 — earlyoom installed + armed on idc03 via new earlyoom-deploy.yml (fleet parity)"
+subtitle: >-
+  SYS-1749 memory dig found earlyoom absent on idc03 while idc02/tony-dell/
+  mn01/tony-omen all run it; idc03 took 19-20 kernel OOM kills on 2026-12-04.
+  New gated playbook installs the package, writes fleet-standard
+  EARLYOOM_ARGS='-r 3600', enables+starts the unit, and verifies argv +
+  journal. Victim ordering verified live: earlyoom prefers the same
+  sacrificial +500 tier the idc03-memory-guard cgroup design marks.
+icon: shield
+date: 2026-12-05
+card: idc03-earlyoom-parity
+ref: OPS-1782
+status: applied-verified
+
+context:
+  trigger: >-
+    Card idc03-earlyoom-parity (structural batch, Tony-approved dispatch):
+    install + configure earlyoom on idc03 matching fleet parity; ansible-first,
+    reuse/extend existing playbooks; verify victim selection does not fight
+    the MEM-1763 cgroup design (mddb OOMScoreAdjust=-500 protected,
+    jev/litellm sacrificial).
+  prior_state:
+    - "idc03: earlyoom package absent, no /etc/default/earlyoom, no unit.
+      Swap = 4G /swapfile + 8G zram0 (zram-swap-deploy.yml, 2026-11-28),
+      ~11G/12G used — swap arm real but near the -s 10 boundary."
+    - "Fleet args survey 2026-12-05: mn01 `-r 3600`, tony-omen `-r 3600`,
+      idc02 `-r 3600 --avoid '(^|/)(jev)$'` (OPS-1516), tony-dell
+      `-r 3600 --avoid '(^|/)(devin-desktop|devin)$'` (OPS-1603)."
+    - "No install playbook existed — earlyoom was hand-installed fleet-wide;
+      only the two --avoid arg playbooks manage config. Created
+      ansible/playbooks/earlyoom-deploy.yml modeled on
+      zram-swap-deploy.yml (opt-in hosts var, approval gate, --check clean)."
+
+changes:
+  - id: earlyoom_deploy_playbook
+    verdict: applied-verified
+    action: >-
+      New ansible/playbooks/earlyoom-deploy.yml — hosts:
+      {{ earlyoom_deploy_hosts | default('idc03') }}, become, serial 1,
+      gated on earlyoom_deploy_approved + card_id/card_ref. Tasks: apt
+      install earlyoom (update_cache, cache_valid_time 3600); whole-file
+      copy of /etc/default/earlyoom (backup: true — lineinfile cannot create
+      a missing conffile and the package may not ship one on every release);
+      unit probe so --check on a not-yet-installed host skips systemd cleanly;
+      enable+start earlyoom.service (daemon_reload only when pkg/args
+      changed); handler restart guarded identically; verify = sh -n,
+      is-active, pgrep argv, journal tail. Guard task refuses to strip
+      existing --avoid/--prefer flags unless earlyoom_args carries them or
+      earlyoom_args_override=true — prevents clobbering idc02/tony-dell
+      exemptions on a stray fleet run.
+    run: >-
+      From tony-dell (canonical controller; mn01 dispatch host has no
+      ansible): cd ~/CascadeProjects/chaba/ansible &&
+      ansible-playbook -i inventory/hosts.yml /tmp/earlyoom-deploy.yml
+      --limit idc03 --check --diff  (ok=6 changed=2 failed=0 — package +
+      defaults file only)
+      then real run -e earlyoom_deploy_approved=true
+      -e card_id=idc03-earlyoom-parity -> ok=15 changed=3 failed=0.
+      Playbook file was scp'd to /tmp for the run; the committed copy under
+      ansible/playbooks/ is the durable artifact (tony-dell exec checkout
+      syncs hourly — too slow for a same-session converge).
+  - id: idc03_earlyoom_live
+    verdict: applied-verified
+    action: >-
+      earlyoom 1.7-2 (Ubuntu 24.04 noble/universe) installed; service
+      enabled+active; running argv `/usr/bin/earlyoom -r 3600`;
+      /etc/default/earlyoom carries EARLYOOM_ARGS="-r 3600" with
+      "Managed by ansible" header; journal shows armed mem report
+      "mem avail: 3427 of 15993 MiB (21.43%), swap free: 1259 of 12287
+      MiB (10.25%)".
+  - id: audit_declaration
+    verdict: applied
+    action: >-
+      docs/ssot/infrastructure/ssot.audit.hosts.yml — idc03
+      expected_services gained earlyoom.service (scope: system,
+      expected_state: active, critical: false) so the fleet audit now
+      watches it stay armed. Note: no other host declares earlyoom.service
+      today; FLEET_SYS_RE does not match the name so undeclared runs were
+      never flagged — fleet-wide declaration is optional follow-up.
+
+victim_selection_analysis:
+  question: >-
+    Does earlyoom's default victim ordering fight the cgroup/OOMScoreAdjust
+    design (mddb protected, jev/litellm sacrificial)?
+  answer: >-
+    No — and no --prefer/--avoid was needed. earlyoom sorts by
+    /proc/*/oom_score badness, which already includes oom_score_adj.
+    Live /proc survey on idc03 at converge time:
+    top badness = litellm (score 1111, adj=500, incl. its conmon/
+    fuse-overlayfs/query-engine-de container tree also at adj=500),
+    jev (1039, adj=500), then the adj=200 user-service baseline
+    (llama-server 860, uvicorns ~808), then mddbd (829, adj=100).
+    The sacrificial +500 tier is exactly earlyoom's first pick; the
+    protected mddb family sits BELOW the +200 baseline — interim state
+    until the 60-idc03-memory.conf OOMScoreAdjust (-500/-400) reaches the
+    running processes at their next natural restarts (exec-time setting,
+    deliberately not forced — same caveat as the guard playbook).
+  thresholds: >-
+    Upstream defaults kept: -m 10 -s 10 — SIGTERM once BOTH MemAvailable
+    and SwapFree are at/below 10% of total, SIGKILL escalation at half
+    (5%/5%). AND-gate confirmed via earlyoom -h. idc03's swap arm is real
+    (12G total: 4G swapfile + 8G zram) though swap-free hovers near 10%
+    (10.25% at converge) — under the next dip both arms go true and
+    earlyoom fires before the kernel OOM killer, which is the intended
+    early-warning. SIGTERM-before-SIGKILL is built-in default behavior.
+
+verification:
+  checks:
+    - "systemctl is-active earlyoom -> active; is-enabled -> enabled"
+    - "pgrep -a earlyoom -> `/usr/bin/earlyoom -r 3600`"
+    - "journalctl -u earlyoom -> 'mem avail: 3427 of 15993 MiB (21.43%),
+      swap free: 1259 of 12287 MiB (10.25%)' — daemon armed and reporting"
+    - "/proc/*/oom_score top-12 survey — litellm/jev +500 tier leads,
+      mddbd +100 below the +200 baseline (see victim_selection_analysis)"
+    - "idempotency: second --check --diff -> changed=0 everywhere"
+    - "playbook --check --diff on fresh host -> changed=2 (apt + file),
+      0 failed, systemd/handler skip cleanly via unit probe"
+  caveat: >-
+    The +500/+200/+100 adj tiers are live-verified, but the designed
+    -500/-400 on mddb* only lands at each unit's next natural restart —
+    until then mddb is merely below-baseline protected, not strongly
+    protected. Not a blocker: ordering already favors the sacrificial set.
+
+rollback: >-
+  apt remove earlyoom (purges unit+conffile), or softer:
+  systemctl disable --now earlyoom.service and restore
+  /etc/default/earlyoom.<timestamp> (copy backup: true) then restart.
+  Playbook re-run is idempotent; removing the audit SSOT entry is a
+  one-block revert.
+
+followups:
+  - >-
+    mddb/mddb-cms/mddb-ops still run at interim oom_score_adj=+100 (below
+    the +200 user-service baseline but far from designed -400/-500).
+    They pick up the drop-in values at next natural restart — consider
+    whether a maintenance-window restart is worth it before the next
+    memory event, or accept interim protection.
+  - >-
+    Fleet-wide earlyoom declaration gap: idc02/tony-dell/mn01/tony-omen
+    run earlyoom undeclared in ssot.audit.hosts.yml (audit never flags
+    it — FLEET_SYS_RE misses the name). Optional follow-up: declare
+    earlyoom.service on those hosts too, or add 'earlyoom' to
+    common_packages in group_vars/all.yml + site.yml for true fleet
+    codification (con01 status unknown — ssh key denied from mn01).
+  - >-
+    con01 reachability: ssh tony@con01 publickey denied from mn01 —
+    earlyoom presence there is unverified; check from tony-dell before
+    any fleet-parity claim covering con01.
+
+lessons:
+  - >-
+    lineinfile cannot create a missing destination and --check never runs
+    the apt install that would create /etc/default/earlyoom — for
+    install+config playbooks own the whole small conffile with
+    copy: content (backup: true) instead.
+  - >-
+    systemd_service tasks and notified handlers both fail in --check on a
+    host where the package isn't installed yet — gate them on a
+    `systemctl list-unit-files` probe (check_mode: false) OR-ed with
+    `not ansible_check_mode`, same pattern as zram-swap-deploy.yml.
+  - >-
+    Dispatch host mn01 has no ansible-playbook; tony-dell is the working
+    controller — scp a self-contained playbook to /tmp and run it with
+    `-i inventory/hosts.yml` from ~/CascadeProjects/chaba/ansible so
+    ansible.cfg + vault_password_file resolve (playbook must not depend
+    on playbook_dir-relative files when run from /tmp).
+  - >-
+    earlyoom victim order = /proc/*/oom_score (adj + RSS badness), NOT
+    cgroup caps — verify parity by reading oom_score_adj + oom_score of
+    the guard units live; on idc03 the +500 sacrificial tier already
+    outranks everything, mddb interim +100 sits below the +200 baseline.

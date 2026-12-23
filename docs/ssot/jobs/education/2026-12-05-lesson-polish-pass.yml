@@ -1,0 +1,131 @@
+title: lesson-polish pass 2026-12-05 — 10 flags cleared; two dated-title lessons migrated to canonical BEFORE re-file (dup hazard avoided proactively)
+subtitle: "standing lesson-polish-run dispatch; 10x R1:overdue only; first pass to apply yesterday's lesson — wiki_title check moved from verify-time repair to pre-flight migration"
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-05
+dispatch: 25691205-080011-recurring-lesson-polish-pass-q
+attempt: 2 (attempt 1 on 2026-12-04 cleared 11 flags + repaired 1 dup)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (243 lessons,
+  wiki-primary store) and applied scripts/lessons-audit.py audit_one —
+  10 R1/R3/R4-flagged lessons: 10x R1:overdue (all
+  next_review=2026-12-04, the 2026-11-27 polish cohort coming due).
+  No R3:no-pointer, no R4:orphan, no level-invalid. Signature
+  6058ab9b1d5b48bd — identical to the 07:41 scheduled audit.
+
+  PRE-FLIGHT TITLE CHECK (the 12-04 lesson applied): compared every
+  flagged lesson's op:list wiki_title against
+  pub.lesson_wiki_title(topic) BEFORE writing. 8 matched; 2 did NOT —
+  lesson-338a1d77a33d devin-metering lives on
+  Education:Devin-Metering-2026-11-27 (canonical:
+  Education:Devin-Metering) and lesson-cd19a9bd0ebc devin-spend-control
+  on Education:Devin-Spend-Control-2026-11-27 (canonical:
+  Education:Devin-Spend-Control). Both are wiki-migrate lessons
+  (learned 2026-11-27, status=active) whose dated titles would have
+  made the door CREATE duplicate canonical pages — the same hazard
+  that bit lesson-401234d85872 yesterday.
+
+  MIGRATED FIRST (.dispatch-scratch/lesson-migrate-20261205.py):
+  /wiki/page created each canonical title with the lesson's wikitext
+  reconstructed in sink format (template meta verbatim — learned_at,
+  status=active, source=wiki-migrate, nr preserved), then rewrote each
+  dated title to #REDIRECT -> canonical. Dated pages drop out of
+  op:list (no Education template); links still resolve.
+
+  Then all 10 flagged lessons re-filed through POST /lesson with
+  staggered next_review 2026-12-12..18 (today+7 + sha1(slug)%7).
+  Largest body 13,413 chars escaped — far under BODY_MAX=20000, the
+  silent-truncation bug cannot bite. The two migrated lessons landed as
+  UPDATES on their new canonical pages: learned_at=2026-11-27 and
+  status=active preserved by the door's preserve-merge, source
+  normalized wiki-migrate -> link (write enum), MDDB mirror resynced.
+
+per_lesson_actions:
+  - |
+    8x straightforward R1:overdue re-files (canonical titles already
+    correct): lesson-0eb6ad2333e2 Object Storage (nr 12-14, level=intro,
+    no_th — Thai-bearing), lesson-39a1e7f3c2bb ada-ocb staged-dispatch
+    envelope tools (12-16, no_th), lesson-493d004e1062 Info-Find Skill
+    and DevNest Integration (12-17), lesson-722f5d1724d3
+    kanban-processing-lanes (12-13), lesson-8a5dcd4313bd Efficient
+    Upstream Agent Skill Adoption (12-17), lesson-a3516a2ad892
+    vector-space-migration-mddb (12-17), lesson-d0a458bfcf0b OpenSWE
+    Robin eval stack booted smoke results (12-17, no_th), lesson-
+    d130c4fe95c8 hf-image-models (12-17, no_th). level/source/status/
+    learned_at preserved; bodies unchanged.
+  - |
+    2x R1:overdue re-files AFTER canonical migration:
+    lesson-338a1d77a33d devin-metering -> Education:Devin-Metering
+    (nr 12-18), lesson-cd19a9bd0ebc devin-spend-control ->
+    Education:Devin-Spend-Control (nr 12-12). Both Thai-free and
+    non-exempt — no_th omitted so the door's free-translation lane
+    could append === ไทย === (see verification note: lane did not
+    fire this run).
+  - |
+    Thai-free non-exempt re-files (6 total incl. the 2 migrated):
+    door ran _gemini_thai but no Thai section landed — bodies remain
+    Thai-free, R5 count unchanged at 58 (out of scope either way).
+    no_th was correctly NOT minted on any of them.
+  - |
+    PREVENTIVE migrations (unflagged latent hazards, corpus scan found
+    exactly 2 remaining non-canonical titles): lesson-34d534c1f525
+    gemini-developer-capabilities Education:Gemini-Developer-
+    Capabilities-2026-11-26 -> Education:Gemini-Developer-
+    Capabilities (nr=2026-12-10 — would have dup'd on the 12-11
+    overdue pass; the BODY_MAX repair victim from this morning) and
+    lesson-347838c04ec0 computer-vision-yolo-retirement
+    Education:Computer-Vision-YOLO-Retirement -> Education:Computer-
+    Vision-Yolo-Retirement (case-only drift, nr=2026-12-18). Both
+    migrated title-only via /wiki/page (canonical create with meta
+    verbatim + dated -> #REDIRECT) — NO /lesson re-file, so nr,
+    learned_at, status, prose source, and no_th all preserved
+    byte-for-byte. Reversible; closes the dup window before the
+    lessons come due.
+
+verification: |
+  Fresh op:list content=1 after all writes + both migration rounds:
+  243 lessons, 243 unique slugs (0 dups), **0 non-canonical titles
+  corpus-wide** (wiki_title == lesson_wiki_title(topic) for every
+  row), 0 R1/R3/R4 polish flags (sig=''), 61 flagged rows = R5
+  consider-thai x58 + R2 thin x5 (both out of scope).
+  Migrated flagged lessons verified single-row on canonical titles
+  with learned_at=2026-11-27 + status=active preserved; latent pair
+  verified single-row with nr/source/no_th verbatim (gemini body
+  26852ch intact). Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-05.json.
+  Staged runners: .dispatch-scratch/lesson-migrate-20261205.py +
+  lesson-polish-20261205.py (--plan/--run/--verify).
+
+lessons_for_future_passes: |
+  - The wiki_title pre-flight check WORKED: catching the 2 dated-title
+    lessons before the batch meant zero dup repairs needed — vs
+    yesterday's create-then-repair. build_ops should keep comparing
+    op:list wiki_title to pub.lesson_wiki_title(topic); mismatches go
+    through /wiki/page migration FIRST (create canonical with meta
+    verbatim, #REDIRECT dated), then the normal re-file.
+  - Migration wikitext reconstruction is straightforward: op:list
+    content=1 rows carry meta (template params) + content (body minus
+    template/categories); rebuild {{แม่แบบ:Education ...}} + categories
+    per WikiLessonSink._wikitext and the page parses back identically.
+  - _gemini_thai (door's free Thai lane) did NOT append === ไทย === to
+    any of the 6 Thai-free non-exempt re-files this run — silent
+    degrade by design (th_ok=False, write still succeeds). R5 stays
+    out of scope; if Thai coverage matters, check the LiteLLM lane
+    health separately.
+  - Stagger rule held again: nr = today+7 + sha1(slug)%7 ->
+    2026-12-12..18 spread (12-17 took 5 — hash clustering, acceptable).
+
+followups: |
+  - Corpus is now CLEAN: 0/243 non-canonical titles after this pass.
+    The 2026-11-27 wiki-migrate batch's dated-title drift is fully
+    drained (4 pages migrated today). Worth a periodic corpus scan in
+    the audit itself (wiki_title vs lesson_wiki_title mismatch count
+    in the report) so drift can't silently regrow — candidate small
+    addition to lessons-audit.py.
+  - The gemini lesson's next overdue flag lands 2026-12-11; its
+    canonical page now exists so that pass's re-file will be a clean
+    update (source will normalize to 'link' through the door enum —
+    the prose source remains in this trail doc + git history).

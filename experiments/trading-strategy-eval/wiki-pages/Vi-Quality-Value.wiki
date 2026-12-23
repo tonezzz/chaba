@@ -1,0 +1,122 @@
+= VI Quality-Value God — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: incubate-paper — PIT-honest: flat absolute, +10.4pp vs bench; forward OOS accumulating''' — horizon H3–H4 months-years · asset class thai-equities (VI framework). Registry id <code>vi-quality-value</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Quality/value/dividend composite selects Thai stocks — a months-years holding-period selection input, not a timing trigger. Live rule (vi-paper.py): vi-score v1 absolute score≥60 & price≤0.77·IV gated book, top-quintile fallback, equal-weight, quarterly, 0.4% RT cost, TH top-80 turnover universe.
+
+== 2. Edge hypothesis — why it should work ==
+
+Quality-at-a-reasonable-price Thai stocks compound over years; dividends and value provide the return engine where daily-trading signals have all failed.
+
+== 3. When it fails ==
+
+Value traps; sector decay (vi-sector-decay report); the current VI layer-2 entry trigger is on the program's do-not-prioritize list; US-degenerate flags exist. On the honest PIT universe the live rule is ~flat absolute (CAGR -0.04%, Sharpe 0.09, maxDD -47%) — the +10.4pp excess is vs a benchmark that itself lost -10.6%.
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2022-06-30 → 2026-12-14
+|-
+| Total return || -0.2%
+|-
+| CAGR || -0.0%
+|-
+| Sharpe || 0.09
+|-
+| Max drawdown || -47.2%
+|-
+| Exposure || 100.0%
+|-
+| Benchmark total return || -10.6%
+|-
+| Benchmark Sharpe || n/a
+|-
+| Rebalances || 18
+|-
+| Final holdings || quarterly EW basket; see ledger JSON for per-quarter picks
+|-
+| Definition hash || e498146a82bdc71c
+|-
+| Holdout || 2026-12-13 → —
+|}
+
+'''Sensitivity runs (same window):'''
+{| class="wikitable"
+! Variant !! Return !! Sharpe !! MaxDD !!
+|-
+| PIT universe, rank-percentile scorer (research variant) || +36.4% || 0.48 || -26.9%
+|-
+| current80 universe (survivorship-biased), v1abs — live-analog || +61.8% || 0.70 || -25.9%
+|-
+| current80 universe, rank scorer || +56.6% || 0.68 || -27.5%
+|}
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+PIT book sim sensitivities (same window, docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.md): rank-percentile scorer on PIT +36.4% total / Sharpe 0.48; current80 (survivorship-biased) v1abs +61.8% / Sharpe 0.70 — survivorship bound ~21.8pp on excess. Full VI research base: docs/reports/vi-*.md.
+
+== 13. Oracle comparison ==
+
+Not run — quarterly equal-weight selection book over ~7-20 names is outside the episode-level basket-Oracle machinery built for daily-trading strategies. Cross-sectional evidence instead: vi-eval-2026-12-14.md rank-IC and the PIT book sim's +10.4pp excess vs the honest EW candidate bench.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Different horizon class (H3–H4) — diversifies away from the dead daily signals
+* Live paper ledger since 2026-12-13 (vi-paper-ledger.json) = declared frozen holdout with kill/promotion machinery
+* PIT rescore done: survivorship bias bounded (~1-3pp residual on excess), honest bench beat +10.4pp, 72% quarterly hit
+* Large existing evidence base (vi-eval 13-strategy scoreboard, cohort decay, sector decay)
+
+'''Cons'''
+* PIT absolute return ~flat — edge is relative-to-bench, and the bench is a weak EW candidate portfolio
+* Scorer-semantics sensitivity is large (rank +36.4% vs v1abs -0.2% on identical PIT picks universe)
+* Only 18 quarterly observations; IC stats suffer overlapping-window optimism; DSR does not clear
+* Layer-2 trigger specifically deprioritized; US sleeve degenerate
+
+== 15. Known failure modes ==
+
+* Value traps in cyclical sectors
+* Universe survivorship (bounded but material: ~22pp excess inflation on current80)
+* Dividend/corporate-action data quality (Yahoo restatements; dark-cohort delisted names unscorable)
+* 2025-style edge decay cohorts (vi-sector-decay)
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE — keep the live paper track as arbiter; do not adopt on backtest evidence, do not reject while the PIT book beats its honest bench and kill criteria stay un-tripped.'''
+
+Forward OOS decides: vi-paper-ledger accumulates quarterly; re-score at >=4 refreshes against the PROMO bar. Open question worth a card: rank vs v1abs scorer semantics (+36.4% vs -0.2% on PIT) — register as a shadow variant before touching the live selector.
+
+== Sources ==
+
+* <code>docs/reports/trading-strategy-eval/vi-quality-value/scorecard.json</code>
+* <code>docs/reports/trading-strategy-eval/vi-quality-value/scorecard.md</code>
+* <code>docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.md</code>
+* <code>docs/reports/edge-exhaust/pit-universe-delisted-2026-12-15.md</code>
+* <code>docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md</code>
+* <code>docs/reports/vi-paper-ledger.json</code>
+* <code>docs/reports/vi-eval-2026-12-14.md</code>
+* <code>docs/reports/vi-verdict-report-2026-12-14.md</code>
+* <code>docs/ssot/kanban/cards/god-vi-quality-value.yml</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

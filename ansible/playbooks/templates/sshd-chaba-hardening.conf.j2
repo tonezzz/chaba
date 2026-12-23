@@ -1,0 +1,22 @@
+# sshd-chaba-hardening.conf.j2 — rendered by playbooks/sshd-hardening.yml.
+# Declared in docs/ssot/infrastructure/ssot.sshd-hardening.yml — do not edit
+# by hand; change the SSOT + play vars and re-converge.
+#
+# This file is included near the TOP of sshd_config so, under sshd's
+# first-obtained-value-wins rule, these directives are authoritative over the
+# static settings later in sshd_config. On tony-macbook the stock
+# `Include /etc/ssh/sshd_config.d/*.conf` (already active near the top) picks
+# this file up; on the Linux fleet the playbook inserts a literal
+# `Include /etc/ssh/sshd_config.d/60-chaba-hardening.conf` at BOF because the
+# stock `*.conf` glob is commented out (deliberately — stale cloud-init
+# drop-ins must stay inert).
+
+PubkeyAuthentication {{ sshd_pubkey_auth }}
+PasswordAuthentication {{ sshd_password_auth }}
+KbdInteractiveAuthentication {{ sshd_kbd_interactive_auth }}
+PermitRootLogin {{ sshd_permit_root_login }}
+MaxAuthTries {{ sshd_max_auth_tries }}
+LoginGraceTime {{ sshd_login_grace_time }}
+X11Forwarding {{ sshd_x11_forwarding }}
+AllowTcpForwarding {{ sshd_allow_tcp_forwarding }}
+AllowAgentForwarding {{ sshd_allow_agent_forwarding }}

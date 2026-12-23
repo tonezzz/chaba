@@ -1,0 +1,67 @@
+---
+# idc03-gemini-wiki-verify.yml — read-only verification for the Gemini
+# capabilities Education page publish path (board-api / lesson + outbox drain).
+#
+# What it checks:
+#   - chaba-pub-outbox-drain.timer is active (publish retries run on schedule)
+#   - local board-api answers /health or /lesson
+#   - Education:Gemini-Developer-Capabilities-2026-11-26 is present via the
+#     board-api lesson read door and includes the rev 7 FN-check marker
+#
+# This playbook does NOT call MediaWiki directly and makes no service/config
+# changes. It is safe with --check --diff.
+#
+# Usage (controller = tony-dell; ALWAYS --limit idc03):
+#   ansible-playbook playbooks/idc03-gemini-wiki-verify.yml --limit idc03
+#   ansible-playbook playbooks/idc03-gemini-wiki-verify.yml --check --diff --limit idc03
+- name: Verify Gemini capabilities wiki-education publish path on idc03
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    board_api_url: http://127.0.0.1:8787
+    gemini_topic: gemini-developer-capabilities
+    expected_wiki_title: "Education:Gemini-Developer-Capabilities-2026-11-26"
+    expected_marker: "Out-of-sample false-negative check (2026-11-30)"
+
+  tasks:
+    - name: Check publication outbox drain timer is active  # noqa: command-instead-of-module
+      ansible.builtin.command:
+        cmd: /usr/bin/systemctl --user is-active chaba-pub-outbox-drain.timer
+      register: drain_timer
+      changed_when: false
+      check_mode: false
+      failed_when: drain_timer.stdout | trim != 'active'
+
+    - name: Read Gemini capabilities lesson through board-api lesson door
+      ansible.builtin.uri:
+        url: "{{ board_api_url }}/lesson"
+        method: POST
+        body_format: json
+        body:
+          op: get
+          source: wiki
+          topic: "{{ gemini_topic }}"
+        return_content: true
+        status_code: 200
+      register: lesson_get
+      changed_when: false
+      check_mode: false
+
+    - name: Assert lesson payload is present and current
+      ansible.builtin.assert:
+        that:
+          - lesson_get.json.ok
+          - lesson_get.json.wiki_title == expected_wiki_title
+          - expected_marker in lesson_get.json.content
+        fail_msg: >-
+          Gemini capabilities lesson missing or stale via board-api
+          (wiki_title={{ lesson_get.json.wiki_title | default('') }},
+          ok={{ lesson_get.json.ok | default(false) }})
+
+    - name: Report verification summary
+      ansible.builtin.debug:
+        msg: >-
+          OK: drain timer active; {{ lesson_get.json.wiki_title }}
+          present via board-api; marker "{{ expected_marker }}" found.

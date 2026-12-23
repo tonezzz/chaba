@@ -1,0 +1,160 @@
+id: mddb-cms-cpu-saturation-embed-retry-stor-a6c528
+title: mddb-cms CPU saturation — embed retry storm + 5-min stats duty cycle
+column: done
+updated: 2026-12-18 20:42
+tags:
+- mddb
+- idc03
+- performance
+- embed-pool
+spec: 'Observed 2026-12-18 ~17:00-18:30 ICT: mddb-cms container on idc03 pinned at 122% CPU for 7h+, driving idc03
+  load5/cpu to ~1.8 and starving kanban-dispatch claims. Root causes found:
+
+
+  1. EMBED RETRY STORM — MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436 (embed-pool-shim) returned 504 ''no
+  upstream answered in time'' for hours. Upstream tony-omen ollama (100.75.102.88:11434) /api/embed was hanging
+  >20s while /api/version answered 200 — saturated llama-server runner, not dead. Every failed embed requeues the
+  doc with maxAttempts=50 — job-runs collection (cam-frame-refresh, takeout-nest-pack-worker, devin-dispatch-watch,
+  podman-lock-watchdog etc.) cycles endlessly. Circuit breaker pauses per-provider but the queue keeps refilling.
+
+
+  2. STATS DUTY CYCLE — journal shows ''database statistics computed'' took=4m38s-5m8s EVERY ~5min = ~100% CPU continuously
+  on mddb-cms. Interval is too aggressive for DB size; find the stats-interval config (env or mddb source) and raise
+  it, or make stats incremental/exclude largest collections.
+
+
+  3. FAILED ONESHOTS — mddb-ops-daily-restart.service failed today 04:34 (exit 1; bbolt freelist/RSS hygiene skipped
+  — last success Dec 16) and mddb-backup.service failed 02:32 (exit 125). Check journalctl for both.
+
+
+  FIXES TO EVALUATE (pick minimal effective set): (a) exclude or embed-on-read for job-runs/telemetry collections
+  — vectors add little value there; (b) collection-scoped circuit breaker or global embed pause when provider down;
+  (c) raise stats interval / incremental stats; (d) embed-pool-shim per-upstream health eviction so a saturated
+  primary doesn''t eat the whole timeout; (e) fix the two failed oneshots.
+
+
+  Constraints: mddb-cms is the CMS/kanban-idx store on :11027 — do not restart casually during dispatch hours without
+  checking active consumers; quadlet at ~/.config/containers/systemd/mddb-cms.container; env in podman inspect.
+  Deliverable: report + applied config changes verified by CPU/load before-after, card comms with evidence.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797593250
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-183748-observed-2026-12-18-17-00-18-3
+  result: 'exit=0 are/devin-dispatch/tasks/20261218-183748-observed-2026-12-18-17-00-18-3/transcript.json | devin-task-20261218-183748-observed-2026-12-18-17-00-18-3.service:
+    Consumed 56.686s CPU time over 1h 1min 51.655s wall clock time, 912.7M memory peak.'
+  verified: true
+ref: MEM-0131
+comms:
+- at: 2026-12-18 18:25
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 18:27
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 18:28
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 18:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.35 > 0.7)'
+- at: 2026-12-18 18:28
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:28
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:29
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 18:37
+  from: mn01
+  text: claimed
+- at: 2026-12-18 18:37
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:37
+  from: chaba
+  text: started devin-task-20261218-183748-observed-2026-12-18-17-00-18-3 on mn01 (dispatch executor=devin)
+- at: 2026-12-18 18:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb /health provider circuits describe gemini-ollama-proxy :11435 — since
+    the 2; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: chaba-report-wa; [job-auto-health-mn01] 2026-12-18 verify: mass failures
+    this morning traced to m; [timer-alert-idc03-chaba-host-ready-check] merge-sweep: verified gate failed — n;
+    Repo container files are not always the live env — idc03 mddb'
+- at: 2026-12-18 18:38
+  from: devin
+  text: dispatch started on mn01 — investigating mddb-cms CPU saturation on idc03
+- at: 2026-12-18 18:55
+  from: devin
+  text: 'progress: MDDB_STATS_TTL=3600 applied to mddb-cms quadlet (live+canonical stacks/idc03/mddb-cms/), restarted
+    18:43 — first stats walk logged nextAfter=1h0m0s (was 5m0s). Embed upstream recovered (shim /health consec=0,
+    manual embed 200/3.4s). mddb-ops-daily-restart re-run green; mddb-backup catch-up running (leader done 2.1G,
+    ops/cms in flight). Follow-up carded MEM-0132 for collection embed policy + scalable stats walk.'
+- at: 2026-12-18 19:25
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.005502370186150074 choice=replan backends={''noul'': ''jev-student'',
+    ''choice'': ''jevos''}) — job still running, watching'
+- at: 2026-12-18 19:39
+  from: devin
+  text: 'DONE. Applied: MDDB_STATS_TTL=3600 on mddb-cms quadlet (live idc03 + canonical stacks/idc03/mddb-cms/,
+    committed) — root cause was stats walks (5min walk vs 300s TTL = ~100% CPU duty cycle; prev container burned
+    9h CPU in 7h uptime). Verified: journal nextAfter=1h0m0s, ZERO stats walks in 47min post-restart. Embed storm
+    was transient tony-omen saturation — recovered ~19:25, 1106 embeds completed, 0 errors since; shim dead-cooldown+capacity-weighting
+    already working. Both oneshots fixed: mddb-ops'
+- at: 2026-12-18 19:45
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261218-183748-observed-2026-12-18-17-00-18-3/transcript.json
+    | devin-task-20261218-183'
+- at: 2026-12-18 19:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 19:45
+  from: chaba
+  text: pushed dispatch/20261218-183748-observed-2026-12-18-17-00-18-3 to origin
+- at: 2026-12-18 19:45
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 19:45
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-18 19:45
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 19:45
+  from: chaba
+  text: auto-merged 2573a5b0 (dispatch/20261218-183748-observed-2026-12-18-17-00-18-3) → origin/master
+- at: 2026-12-18 19:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-183748-observed-2026-12-18-17-00-18-3,
+    branch dispatch/20261218-183748-observed-2026-12-18-17-00-18-3'
+- at: 2026-12-18 19:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-18 20:42
+  from: devin
+  text: 'RECURRENCE 2026-12-18 20:40 ICT: embed storm is back — journal shows fresh 504 no-upstream-answered-in-time
+    on job-runs/ada-cms-pages embeddings, mddb-cms at 96% CPU, idc03 load5 ~6. Root cause confirmed live: tony-omen
+    ollama /api/version instant but /api/embed took 14.1s under load7.3 — saturated not dead. Stats fix (MDDB_STATS_TTL=3600)
+    held (no stats walks in journal), so remaining CPU is the embed retry path: maxAttempts=50 requeue + queueSizePerTenant=4000
+    keeps the loop fed while upstream'
+claim:
+  since: 2026-12-18 18:37
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 19:49
+  note: verified — evidence checks green, closing itself

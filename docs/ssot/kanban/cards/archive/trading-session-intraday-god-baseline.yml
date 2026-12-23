@@ -1,0 +1,143 @@
+id: trading-session-intraday-god-baseline
+title: Session/Intraday God baseline — SET H0/H1 research from expanded intraday archive
+column: done
+updated: 2026-12-22 04:21
+brief: 'First honest intraday research lane for the approved Trading Strategy Evaluation Program: use the expanded
+  SET intraday archive to test morning/afternoon, jump continuation/fade, close-to-next-open, liquidity, breadth,
+  and global-overlay hypotheses before any alert or trading use.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- intraday
+- research
+- oracle
+spec: 'Build the first Session/Intraday God baseline for the trading-strategy-evaluation-program. Context: collector
+  expansion is live on tony-dell; runtime data is in experiments/gold-thb-usd-causality/data/set_intraday with 5m/15m/1h
+  bars for 106 symbols. Approximate current depth: 1h about 2 years, 15m about 2 months, 5m about 1 month, forward
+  accumulation daily. Use 1h as the primary research frame and 15m/5m as sensitivity where sample size allows. Research
+  questions: (1) does first-hour/first-session strength or weakness predict afternoon/close movement; (2) on strong-breadth
+  days, does buying morning weakness beat buying strength; (3) after large morning jumps such as KCE-style moves,
+  does continuation or fade dominate; (4) does close strength predict next open/next day; (5) how do results differ
+  for liquid SET100 names vs neglect-liquidity basket names; (6) does global overnight direction (SPX/Bovespa/MSCI
+  EM/FTSE) add useful context; (7) what is same-day Oracle best case vs simple executable rules. Requirements: no
+  lookahead, explicit SET session calendar/timestamps, realistic cost/slippage assumptions, liquidity/executable-size
+  caveats, multiple-testing honesty, separated in-sample/test or walk-forward evidence, no alert implementation
+  in this card. Reuse existing scorecard/Oracle conventions where applicable; do not change wave-1 registry rules.
+  Deliverables: reproducible research script(s) under experiments/trading-strategy-eval/ or experiments/gold-thb-usd-causality/research/
+  as appropriate; docs/reports/trading-strategy-eval/session-intraday-baseline.md + .json; job evidence YAML under
+  docs/ssot/jobs/experiments/; README pointer. Done-when: merged report gives clear reject/incubate verdicts per
+  hypothesis, names at most 1-2 candidate rules for forward paper testing, and documents what additional forward
+  intraday history is still needed.'
+ref: OPS-2443
+comms:
+- at: 2026-12-14 19:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:17
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-14 19:17
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:17
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 19:18
+  from: idc02
+  text: claimed
+- at: 2026-12-14 19:18
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 19:18
+  from: chaba
+  text: started devin-task-20261214-191844-build-the-first-session-intrad on idc02 (dispatch executor=claude)
+- at: 2026-12-14 19:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gold-step-advisor-morning-brief] Session-close gate note (2026-12-12): all
+    deli; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Job-trail YAML under
+    docs/ssot/jobs/ still needs `title:` + valid structure — `-; `resample("ME").last().index` yields *calendar*
+    month-end labels, not last tradi; [mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f] Dispatch closeout:;
+    [trading-strategy-evaluation-program] Efficient-proceeding re'
+- at: 2026-12-14 19:22
+  from: devin
+  text: 'dispatch started on idc02. Pulled set_intraday archive (322 files/40MB) + set100_stocks daily panel + index
+    dailies from tony-dell; fetched ftse/bovespa/msci_em/msci_world daily via wave2 fetcher. SET session calendar
+    confirmed from set.or.th: AOM 10:00-12:30 + ~14:30-16:30, lunch 12:30-14:30, open/close auctions. Building session_intraday_baseline.py
+    next.'
+- at: 2026-12-14 19:46
+  from: devin
+  text: 'DONE (dispatch 20261214-191844, commit 730c2b5ad02 on dispatch branch). Built session_intraday_baseline.py
+    — 49,890 symbol-day panel from the 2y 1h archive under verified SET session calendar; all 7 hypotheses tested
+    w/ split-half IS/OOS + day-level stats + 30bp RT cost. Verdicts: Q1 reject, Q2 inverted (strength>weakness on
+    strong-breadth days), Q3 continuation real (+26bp gross) but sub-cost, Q4 reject, Q5 no flip, Q6 gap-only/no
+    intraday edge, Q7 oracle +140bp/day vs best rule -2.7bp — no sim'
+- at: 2026-12-14 19:48
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261214-191844-build-the-first-session-intrad/transcript.json
+    | devin-task-20'
+- at: 2026-12-14 19:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'session-end checkpoint b1e59f15: 1 leftover file(s) committed'
+- at: 2026-12-14 19:48
+  from: chaba
+  text: pushed dispatch/20261214-191844-build-the-first-session-intrad to origin
+- at: 2026-12-14 19:48
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 19:48
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 103.8s)
+- at: 2026-12-14 19:48
+  from: chaba
+  text: auto-merged 9a4c2d49 (dispatch/20261214-191844-build-the-first-session-intrad) → origin/master
+- at: 2026-12-14 19:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-191844-build-the-first-session-intrad,
+    branch dispatch/20261214-191844-build-the-first-session-intrad'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-191844-build-the-first-session-intrad no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261214-191844-build-the-first-session-intrad already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261214-191844-build-the-first-session-intrad.md) — auto-closed'
+- at: 2026-12-14 19:49
+  from: local
+  text: 'pub milestone: card verified: trading-session-intraday-god-baseline on idc03 — dispatch/20261214-191844-build-the-first-session-intrad
+    already in origin/master — verified — auto-closed — dispatch/20261214-191844-build-the-first-session-intrad
+    already in origin/master — verified — auto-closed [evt-bf8add8f8f5e5030]'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261214-191844-build-the-first-session-intrad
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261214-191844-build-the-first-session-intrad/transcript.json
+    | devin-task-20261214-191844-build-the-first-session-intrad.service: Consumed 15min 22.344s CPU time, 792.9M
+    memory peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-14 19:49
+claim:
+  since: 2026-12-14 19:18
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 19:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-191844-build-the-first-session-intrad.md

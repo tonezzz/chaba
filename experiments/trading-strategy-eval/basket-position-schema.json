@@ -1,0 +1,43 @@
+{
+  "schema_version": "basket-position-ledger/v3",
+  "updated": "2026-12-14",
+  "purpose": "Canonical per-position evidence layer for Wave-1 basket Oracle replay. These artifacts expose the stock-level windows behind the monthly portfolio scorecards without changing the existing portfolio scoring engine.",
+  "artifacts": {
+    "basket-position-lots.csv": {
+      "grain": "one row per selected ticker per rebalance-to-next-rebalance allocation lot",
+      "lot_id": "stable deterministic identifier referenced by basket-position-paths.csv and episode lot_ids",
+      "entry_semantics": "entry_date is the rebalance/selection close; the position starts earning close-to-close returns after that close",
+      "exit_semantics": "exit_date is the next rebalance close for closed lots, or the final data date for open lots",
+      "cost_semantics": "actual_net_return_pct applies a simple 0.15% timing cost at entry and exit to the position-level gross return. This is a like-for-like Oracle comparison convention, not exact portfolio-level cost attribution across partial rebalances.",
+      "continues_next": "true when the same ticker is selected again at the next rebalance; therefore closed/reopened lot boundaries are analytical allocation windows, not necessarily economic exits"
+    },
+    "basket-position-episodes.csv": {
+      "grain": "one row per continuous economic position episode per strategy/universe/ticker",
+      "construction": "allocation lots are chained while the same ticker remains selected at consecutive rebalances; entry means joining the basket and exit means leaving it or reaching the data end",
+      "lot_ids": "semicolon-separated lot_id references used to reconstruct the episode path from basket-position-paths.csv without duplicating path rows",
+      "status": "closed when the episode ended because the ticker was not reselected; open when still held at the data end",
+      "cost_semantics": "same simple 0.15%-per-side timing-cost convention as lots. Intervening rebalance weight-reset costs are portfolio-level and are not exactly attributed to the individual economic episode."
+    },
+    "basket-position-paths.csv": {
+      "grain": "one row per allocation lot per trading day inside its entry/exit window",
+      "close_raw": "close printed in the constituent source CSV for that date; blank when no row exists on the benchmark calendar",
+      "close_used": "scorer close used by the daily scoring engine: last observed close carried forward across ticker-absent benchmark days for at most 60 rows (MISSING_CLOSE_CARRY_LIMIT, ~3 months); blank beyond the limit (series break: delisting/relisting, feed death, corporate-action basis change) and before a ticker's first print",
+      "close_oracle": "analysis close used for position/Oracle returns: close_used with remaining internal missing values forward-filled inside the lot so suspended/missing prints do not corrupt timing measurement. Unbounded within the lot so episode endpoints always have a mark; staleness is exposed via is_ffilled and n_missing_close_days, and carried marks are never Oracle fill candidates",
+      "is_ffilled": "1 when close_raw is absent (no source row on the benchmark calendar) — the day is a carried mark or an unmarkable break day, never an observed print",
+      "ret_since_entry_pct": "close_oracle / entry close_oracle - 1, in percent"
+    }
+  },
+  "important_caveats": [
+    "The portfolio engine's month-end convention is preserved; these artifacts are an evidence overlay, not a scoring-rule change. v3 (2026-12-14, card trading-data-quality-execution-realism) made the missing-close policy explicit: bounded carry-forward for the scorer (<=60 benchmark rows), unbounded carry only inside close_oracle for endpoint marking, carried marks excluded from Oracle entry/exit candidacy, and lots with no markable entry excluded and counted (position_lots_skipped_unmarkable_entry).",
+    "Episodes are the canonical economic entry/exit layer for Oracle replay. Lots are lower-level allocation windows and are retained for auditability.",
+    "v2 legacy note: the scorer previously used reindex(..., method=ffill) on the union-indexed price frame, which exact-matched nearly every benchmark date and therefore left NaN on ticker-absent days; NaN returns were zero-filled, silently erasing halt-gap resumption moves. v3 carries the last close for <=60 rows and treats longer silences as unmarkable series breaks.",
+    "Universes remain current constituents only, so survivorship bias still applies.",
+    "Raw source CSVs are local gitignored market data; these path artifacts are the durable committed evidence subset used by Oracle replay."
+  ],
+  "missing_close_policy": {
+    "carried_forward": "last observed close marks the position across ticker-absent benchmark days for at most 60 rows (~3 months) — covers trading halts/suspensions that resolve quickly",
+    "treated_as_untradable": "carried marks (is_ffilled=1) are never Oracle entry/exit candidates; they exist for path continuity, MFE/MAE, and stale-mark flagging only",
+    "excluded": "lots whose entry date has no markable close (absence longer than the carry limit, or before first print) are skipped and counted in position_lots_skipped_unmarkable_entry; series breaks longer than the limit leave close_used blank",
+    "rationale": "short halts keep mark continuity and book the real resumption move; long silences are delisting/relisting or feed-death breaks where pre/post prices are not return-comparable (e.g. THAI 2021-05 -> 2025-08 relisting), so no mark is carried and no fabricated gap move is booked"
+  }
+}

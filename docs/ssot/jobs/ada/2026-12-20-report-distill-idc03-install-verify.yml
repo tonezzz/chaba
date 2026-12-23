@@ -1,0 +1,33 @@
+title: report-distill idc03 unit install + first post-move run (remainder pass)
+subtitle: >
+  2026-12-20 ~10:40+07: remainder dispatch for card
+  ops-report-distill-flaky-mdbl-timeouts — installed the rendered unit on
+  idc03, retired the con01 unit, and fired a manual verification run.
+  Result gated by the live mddb-cms :11027 wedge (see
+  mddb-fork-cms-write-path-backpressure).
+icon: repeat
+job: report-distill
+card: ops-report-distill-flaky-mdbl-timeouts-spec-gap
+date: 2026-12-20
+host: con01 dispatch worktree; actions via ssh on idc03 + local con01 systemctl --user
+type: ops
+result: >-
+  unit installed+armed on idc03 (next elapse 2026-12-21 04:03 +07), con01
+  unit disabled+files removed; manual run in progress at write time —
+  early journal shows MDDB search timeouts + retry-backoff against the
+  still-wedged :11027 plane.
+
+steps:
+  - "idc03 exec checkout ~/CascadeProjects/chaba synced to 1e98a230ec6 (contains 79780e41489) via chaba-repo-sync.timer ~10:33"
+  - "render-jobs.py --host idc03 --ids report-distill --install on idc03 — wrote marked unit pair to ~/.config/systemd/user/, enabled timer (next 2026-12-21 04:03:13 +07); overwrote the stale hand-installed ada-voice prototype units (ExecStart used to point at ~/CascadeProjects/ada-voice/.venv)"
+  - "con01: systemctl --user disable --now report-distill.timer (was still armed for 2026-12-21 04:00), rm report-distill.{service,timer}, daemon-reload. Left report-distill.service.d/99-cpu-deprioritize.conf — owned by ansible systemd-governance, inert without a unit"
+  - "systemctl --user start report-distill.service on idc03 (manual verification run; ExecStopPost job-emit records to job-runs.jsonl)"
+
+verification:
+  producer: "report-distill.timer active/enabled on idc03, next elapse 2026-12-21 04:03 +07; absent+disabled on con01"
+  consumer: "pending — manual run result; cms-auto-*-digest pages refresh only on a green run"
+
+open:
+  - "mddb-cms :11027 wedge persists (health 000/8s+ at ~10:45+07, container ~79% CPU) — the known embed/write saturation tracked by card mddb-fork-cms-write-path-backpressure; host co-location does NOT fix server-side saturation"
+  - "DONE-WHEN green streak (3 consecutive post-move) accumulates from 2026-12-21 04:03 onward — cannot be produced in-session"
+  - "33 cms-auto-*-digest review cards (2026-12-20 batch) closeable as duplicates only after a green run lands fresh pages"

@@ -1,0 +1,65 @@
+title: 'Lab: SET PEAD study — earnings-announcement surprise vs 5-60d drift'
+subtitle: Verdict NULL for tradeable PEAD — real announcement-window signal, no harvestable post-entry drift net of costs
+icon: flask
+
+decision:
+  summary: >
+    Card lab-set-pead-study (Tony-approved direction 2026-12-18:
+    after 4 NULLs on events/news/flow, test anomalies with structural
+    causes; PEAD prior strongest in literature, SET untested). Built
+    the missing pieces: earnings calendar from SET newswire F45
+    operating-result items joined to the xlsx fundamentals panel
+    (as-reported EPS, no restatements) + Yahoo .BK quoteSummary
+    earnings_dates for estimate surprise. 1,003 events, 50 tickers,
+    19 cohorts 2022Q1-2026Q2 — clears the >=40x8 done-when bar.
+  verdict: >
+    NULL for tradeable PEAD. Event study (market-model CARs vs SET,
+    cohort-level inference + label permutation): Yahoo
+    estimate-surprise terciles give T3-T1 spreads of +2.51% d0,
+    +3.58% p5, +2.75% p20 (perm p<=0.0075) — a real, placebo-clean
+    announcement-window signal. But it is front-loaded: post-entry
+    (close-of-t0) windows are +1.07% d1-5 n.s., +0.25% d1-20 n.s.,
+    -2.67% d1-60 and -2.92% d21-60 significant REVERSAL (after-close
+    events d1-60 -4.11%). Pre-announcement m5_0 drift +2.93%
+    p<0.001 = anticipation/momentum, not harvestable ex-ante.
+    Backtest (LONG T3 basket, FRACTION=0.04, 0.70% RT): H20 +0.3%
+    excess vs SET50; H60 +8.6% excess BUT shifted-date placebo earns
+    same-or-more (per-trade gross +2.10% vs +1.54%, 73% of shifts
+    beat real, portfolio p_beat=0.44) and label-perm n.s. (0.16) —
+    stock-selection momentum, not announcement-date PEAD.
+    Report: docs/reports/2026-12-18-set-pead-study.md (+ .json);
+    register id=set-pead stage=verdict-dead.
+  data_notes: >
+    Surprise coverage 746/1003 events (74%), 49 tickers — Yahoo
+    estimate surprise is primary per the >=30% pre-registered
+    threshold; eps_yoy (n=587) and sue (n=290) are weaker robustness
+    variants with the same short-window shape. t0 rule
+    pre-registered: after-close/non-trading announce -> first trading
+    day strictly after; intraday -> announce day. Close-of-t0 entry
+    forfeits day t0 — conservative, so the NULL is not a
+    lookahead artifact. Caveat: Yahoo eps_est vintage for 2022-23 is
+    not guaranteed pre-announcement; eps_yoy variant mitigates.
+    SET newswire F45 items carry as-reported EPS — no restated
+    figures used for events.
+  forward_path: >
+    Revisit only if execution can enter BEFORE the close-of-t0
+    forfeiture — i.e. a same-day pre-close path for intraday
+    announcements (only ~29% of events, weaker d0 spread +1.49%) or
+    an intraday news feed enabling reaction-day entry. The d0-d5
+    window holds the entire anomaly (+3.6% p5 spread) and is
+    untradeable at close-of-t0. Secondary observation worth a card
+    only if combined with a sign predictor: significant pre-
+    announcement drift (m5_0 +2.93%) suggests informed flow — but
+    surprise sign is unknowable ex-ante, so no standalone rule.
+  artifacts:
+    scripts:
+      - experiments/fdi-sector-impact/research/pead_build_events.py
+      - experiments/fdi-sector-impact/research/pead_event_study.py
+      - experiments/fdi-sector-impact/research/pead_backtest.py
+    data:
+      - experiments/fdi-sector-impact/data/pead_events_scored.csv
+      - experiments/fdi-sector-impact/data/pead_summary.json
+      - experiments/fdi-sector-impact/data/pead_backtest.json
+      - experiments/fdi-sector-impact/data/pead_bt_{T3,ALL}_H{20,60}.csv
+      - experiments/fdi-sector-impact/data/pead_yahoo/earnings_dates.json
+    report: docs/reports/2026-12-18-set-pead-study.md

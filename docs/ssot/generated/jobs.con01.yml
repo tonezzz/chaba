@@ -6,6 +6,9 @@ jobs:
     schedule: "every 15m"
     dispatch: "systemd"
     persistent: true
+  - id: ada-nest-heartbeat-con01
+    schedule: "every 5m"
+    dispatch: "systemd"
   - id: audit-edge-upstreams
     schedule: "*-*-* *:41:00"
     dispatch: "systemd"
@@ -18,12 +21,24 @@ jobs:
     schedule: "Sun *-*-1..7 03:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-data-sync
+    schedule: "*-*-* 04:40:00"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-kb-audit
     schedule: "Sun *-*-* 04:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-repo-sync
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-system-report
     schedule: "*-*-* 06:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: deploy-map-audit
+    schedule: "*-*-* 07:10:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: devin-bank-distill
@@ -34,33 +49,80 @@ jobs:
     schedule: "every 1h"
     dispatch: "systemd"
     persistent: true
+  - id: embed-pool-capacity-con01
+    schedule: "every 2min"
+    dispatch: "systemd"
+    persistent: true
+  - id: fleet-restic-backup
+    schedule: "*-*-* 04:50:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: immich-slip-watch
+    schedule: "*-*-* *:0/10:00"
+    dispatch: "systemd"
+    persistent: true
   - id: jev-bench
-    schedule: "hourly"
+    schedule: "*-*-* 05:10:00"
     dispatch: "systemd"
     persistent: true
   - id: job-health-sweep
-    schedule: "hourly"
+    schedule: "*-*-* *:23:00"
     dispatch: "systemd"
     persistent: true
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:55:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:02:00"
     dispatch: "systemd"
+    persistent: true
+  - id: mddb-cms-vector-reindex
+    schedule: "*-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: mddb-vector-reindex
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
     persistent: true
-  - id: report-distill
-    schedule: "*-*-* 04:00:00"
+  - id: nest-orphan-reaper
+    schedule: "*-*-* *:00,30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-sync
+    schedule: "*-*-* *:47:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-verify
+    schedule: "*-*-* *:32:00"
     dispatch: "systemd"
     persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
     dispatch: "systemd"
     persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
+    dispatch: "systemd"
+    persistent: true
   - id: ssot-optimization-snapshot
     schedule: "*-*-* 03:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: superseded-branch-audit
+    schedule: "Sun *-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: takeout-nest-pack-worker
+    schedule: "every 1m"
+    dispatch: "systemd"
+  - id: tool-events-emit-devin
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-events-emit-opencode
+    schedule: "every 1h"
+    dispatch: "systemd"

@@ -1,0 +1,197 @@
+id: ada-voice-map-embed-pr22-merge-deploy
+title: 'ada-voice: merge PR #22 (map_embed drop 17), deploy, drop GOOGLE_MAPS_API_KEY'
+column: done
+updated: 2026-12-08 04:22
+brief: 'PR https://github.com/tonezzz/ada-voice/pull/22 is open and green (tool-lint clean, 1942 tests pass). Needs:
+  merge -> deploy-ada.sh idc03 -> render-tool-profiles --apply -> key drop (or accept keyless).'
+priority: medium
+tags:
+- ada
+- ada-voice
+- maps
+- human-owned
+spec: 'HUMAN-GATED tail of chaba card map-embed-tool (drop 17 finally landed 2026-11-24 after a month staged-only).
+
+
+  STATE: ada-voice PR #22 (feat/map-embed-drop-17 -> main, commit 99ba22a off 1c94657) adds backend/tools.d/map_embed.py
+  + manifest/tool_guide/scenario + count_cap 115->116. Verified: tool-lint clean, pytest 1942 passed/7 skipped,
+  tools_loader registers it (read, secondary_allowed, 60s), keyless smoke correct.
+
+
+  STEPS AFTER MERGE:
+
+  1. deploy-ada.sh on idc03 (runs tool-lint + pytest gates, drains /ws, restarts persona backends) — production
+  restart, needs approval.
+
+  2. scripts/ada/render-tool-profiles.py --host idc03 --apply on the chaba served checkout — chaba ssot.apps.ada-persons.yml
+  already lists map_embed under persons.tony.tools.include + kk-cms-only (merged 2026-10-27), so ADA_INCLUDED_TOOLS
+  picks it up.
+
+  3. GOOGLE_MAPS_API_KEY: Tony''s 2026-10-27 answer claimed a minted key was dropped into ~/.config/secrets/tony-ha/backend.env
+  on idc03 — VERIFIED ABSENT 2026-11-24 (all persona envs grepped; only the dead gev key persists). Re-drop it (or
+  mint fresh: Maps Embed + Static + Routes APIs, restricted key) for interactive embeds / Google static / Routes
+  polylines. WITHOUT it the tool still works: kind=static falls back to keyless OSM multi-pin, open_url always works,
+  kind=interactive returns honest needs_key.
+
+  4. Live smoke: kind=static with two coords (expect OSM image URL today, Google static once key lands); kind=interactive
+  expects needs_key until the env drop + restart.
+
+
+  Until merge the tool does not exist for Ada — chaba-side drop was staged 2026-10-27 but the ada-voice landing
+  was never carded (gap this card closes). Job note: docs/ssot/jobs/ada/2026-11-24-map-embed-drop17-landing.yml.'
+ref: ADA-0028
+comms:
+- at: 2026-11-24 12:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-24 17:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:14
+  from: chaba
+  text: classified as manual (jevos conf 0.56)
+- at: 2026-11-24 21:14
+  from: chaba
+  text: classified as manual (jevos conf 0.56)
+- at: 2026-11-25 07:49
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:56
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:02
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:04
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:27
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:39
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:00
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:32
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:52
+  from: chaba
+  text: 'TRIAGE 2026-11-26 batch 2: DECISION NEEDED: human-gated tail - production deploy-ada.sh restart on idc03
+    plus re-dropping GOOGLE_MAPS_API_KEY. Requires approval and a real key.'
+- at: 2026-11-26 21:00
+  from: chaba
+  text: 'HUMAN CALL 2026-11-26: production restart approved; awaiting GOOGLE_MAPS_API_KEY via the private secret
+    path before dispatch.'
+- at: 2026-11-26 21:39
+  from: tony
+  text: 'MAP KEY RETEST 2026-11-26 (after Maps JavaScript API enablement): no working key on file. Probed all candidates
+    without printing values: (1) GEV key in ~/.config/secrets/gev-google-maps.env on tony-dell (= idc03 from-dell-20261021
+    copy), (2) newly supplied private-card key. Headless Chrome on tony-dell loading maps/api/js with each key returned
+    window.gm_authFailure / console ''Google Maps JavaScript API error: InvalidKeyMapError'' for both. Server-side
+    Maps Embed and Static Maps returned 403 ''The'
+- at: 2026-11-26 22:05
+  from: tony
+  text: 'MAP KEY 2026-11-26 (private-card key, 39-char AIza, never printed): VALID key — headless Chrome on tony-dell
+    loaded Maps JavaScript API and rendered a real map (MAP_OK, no authFailure). Remaining APIs are NOT activated
+    on the key''s GCP project: Maps Embed API -> 403 ''This API is not activated on your API project''; Static Maps
+    API -> same 403; Geocode -> REQUEST_DENIED same reason; Routes -> 403 PERMISSION_DENIED. So the persona env
+    was NOT changed: map_embed interactive/static and GEV geocoding '
+- at: 2026-11-26 22:12
+  from: tony
+  text: 'RE-PROBE 2026-11-26 after Tony enabled 4 APIs: still failing. Maps Embed 403 ''This API is not activated
+    on your API project''; Static Maps same 403; Geocode REQUEST_DENIED same reason; Routes 403 PERMISSION_DENIED
+    (service routes.googleapis.com). Maps JavaScript API remains the only working API. Retried after 75s — no change,
+    and Google''s ''enabled recently, wait a few minutes'' wording is absent, so not propagation. Likely causes:
+    APIs enabled in a different GCP project than the one owning this ke'
+- at: 2026-11-26 22:19
+  from: tony
+  text: 'KEY VERIFIED + DROPPED 2026-11-26: after Tony enabled the APIs, re-probe passed — Maps Embed HTTP 200 (2427
+    B), Static Maps HTTP 200 (11975 B), Geocode OK (1 result), Routes 200 (1 route, 10191s / 198751 m, encoded polyline
+    present); Maps JS still renders a real map. Dropped the private-card key into idc03 ~/.config/secrets/tony-ha/backend.env
+    (backup .bak-maps-20261126-221914) and replaced the dead key in tony-dell gev-google-maps.env + gods-eye-view/.env
+    (backups .bak-maps-20261126-221943); ha'
+- at: 2026-11-26 22:38
+  from: tony
+  text: 'LANDED 2026-11-26: PR #22 squash-merged (0892c82) after resolving main drift locally (9d31c38) — merge
+    commits are disallowed on this repo. idc03''s served checkout tracks the tony-dell mirror, not GitHub, and tony-dell
+    is 101 commits behind with dirty work, so I merged GitHub main into idc03 directly (clean, head 5d1d383, map_embed.py
+    present) — this preserves both the YOLO work on the mirror and the report-verb/map_embed work on GitHub. Ran
+    deploy-ada.sh from the canonical repo script: gates to'
+- at: 2026-11-26 22:38
+  from: tony
+  text: moved backlog -> review
+- at: 2026-11-26 23:00
+  from: tony
+  text: '[verify 2026-11-26] VERIFIED — all four steps green. (1) PR #22 squash-merged as 0892c82 on ada-voice main;
+    idc03 served checkout head 5d1d383 has backend/tools.d/map_embed.py, manifest and tool_guide entries. (2) deploy-ada.sh
+    ran: ada-ha-tony.service restarted 22:35:42, journal shows tools.loader loaded 35 tools including map_embed.
+    (3) render-tool-profiles.py --host idc03 --check => UNCHANGED for both tony and kk; tony managed block includes
+    map_embed in ADA_INCLUDED_TOOLS. (4) GOOGLE_MAPS_AP'
+- at: 2026-11-26 23:00
+  from: tony
+  text: closed by tony
+- at: 2026-11-26 23:37
+  from: tony
+  text: '[follow-up 2026-11-26] CAVEAT RESOLVED: quoted the two unquoted values in /home/tony/.config/secrets/tony-ha/backend.env
+    — line 56 ADA_IDENTITY_INSTRUCTIONS (parentheses broke bash -n) and line 57 ADA_PWA_NAME=Chaba AI (space made
+    sourcing run `AI` as a command). Backup kept at backend.env.bak-quote-*. bash -n now passes; full shell source
+    returns rc=0 with no stderr, key length 39 and ADA_PWA_NAME=Chaba AI. Parsed-variable comparison old vs new:
+    61 vars, 0 value diffs, so no service restart was'
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (11d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: manual
+  lane_source: jevos
+claim: {}
+review_kind: verify

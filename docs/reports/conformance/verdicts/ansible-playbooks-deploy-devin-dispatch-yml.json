@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/deploy-devin-dispatch.yml",
+  "purpose": "Force-pinned convergence of the devin-dispatch CLI wrapper to the sha256 pinned in scripts/devin/runner-tooling.manifest.json; exists because sync-runner-tools.sh's mtime guard stranded con01 on a stale copy (2026-11-26 PIPESTATUS bug).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Content-hash convergence per known_ground_truth.runner_agent_pin: controller source sha256 must equal the manifest pin before deploy; installed copy re-stat'd and asserted — mtime cannot strand a host again (the exact failure mode documented in the header is what this playbook was built to fix).",
+    "Manifest pin verified live in this audit: tools.devin_dispatch sha256 7a288223... == sha256(scripts/devin/devin-dispatch.sh).",
+    "Backup:true on copy + per-host REDEPLOYED/in-sync reporting; verify asserts skipped correctly under --check; idempotent.",
+    "No-handler rationale is accurate: devin-dispatch is invoked per-task by runner-agent, not a daemon — next claim picks up the new wrapper.",
+    "devin_cli capability declared for every reachable host in ssot.host-software.yml; hosts are runner-capable Linux only (!macos:!disabled)."
+  ],
+  "drift_or_risk": [
+    "hosts: all:!macos:!disabled remains broad — correct only because usage mandates --limit and every reachable host legitimately runs devin-dispatch; a bare run would converge the wrapper fleet-wide, which is presumably intended anyway.",
+    "Not in playbook_registry — curated registry, noted only."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook; verified manifest pin vs file sha256 (match); confirmed scripts/devin/devin-dispatch.sh exists; checked ssot.host-software.yml devin_cli declarations; YAML parse OK"
+}

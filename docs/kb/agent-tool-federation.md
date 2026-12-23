@@ -1,7 +1,21 @@
 # Agent tool federation — canonical registry → per-surface generators
 
-**Status:** design (phase 1 landed: `docs/ssot/infrastructure/ssot.tools.yml`,
-card `agent-tool-registry-federation-ee0089`, 2026-11-18).
+**Name:** **NestTools** — the canonical agent tool layer (named by Tony
+2026-12-06). Covers the tool surfaces of ada-voice/ada-dev (+guest),
+ada-ocb, devin, antigravity (eval-stage), and the devnest executors that
+reuse those surfaces.
+
+**Status:** phase 2 implemented (card `nesttools-phase2-thin-adapter`,
+OPS-1890, 2026-12-06 — pending ada-voice merge + board-api deploy).
+Phase 1 landed earlier: `docs/ssot/infrastructure/ssot.tools.yml`
+(card `agent-tool-registry-federation-ee0089`, 2026-11-18). Phase 2
+shape: board views moved server-side into `scripts/board/board_views.py`
+behind board-api `GET /board/*` doors; `ada_mcp.py` (30 tools, not 26 —
+the registry undercounted `ada_envelope_draft`/`ada_envelope_stage`)
+is now a thin adapter staged at
+`integrations/ada-voice/opencode/ada_mcp.py`. Remaining follow-ons:
+`nesttools-registry-refresh` (OPS-1889, fleet re-inventory + lane vocab),
+`nesttools-phase3-generators` (OPS-1891, gen-tool-surfaces.py).
 
 ## Problem
 
@@ -39,7 +53,10 @@ One row per canonical capability:
   at the decl sources until generators exist; the registry is the
   discovery layer, not a schema mirror.
 - `policy` — `read | confirmed | owner_only | mixed` (tools.d
-  vocabulary), plus `secondary` mirroring `secondary_allowed`.
+  vocabulary; `mixed` also covers tool rows with a conditional gate —
+  per-action or per-entity scope, e.g. `ha.control_entity`
+  danger-scoped confirm, relabeled 2026-12-06), plus `secondary`
+  mirroring `secondary_allowed`.
 - `backend` — the service the call reaches (board-api, mddb, ha,
   wp-boards, vcast, …). Backends are named, not URL-inlined; endpoints
   live in `ssot.mcp.yml` / `home.ports`.
@@ -60,6 +77,9 @@ ssot.tools.yml (catalog of record)
       ├── gen → opencode.json "mcp" block
       │         (ada-ocb rows → ada-control bridge tool list; policy →
       │          per-tool confirm/token gates in the bridge)
+      ├── gen → opencode-serve "mcp" block per host
+      │         (opencode_serve: specs → ~/.config/opencode-serve/
+      │          opencode.json on hosts running `opencode serve`)
       ├── gen → devin mcp_config.json + mcp-scripts wrappers
       │         (kind=provider rows → mcpServers entries; endpoints from
       │          ssot.mcp.yml profile, secrets stay in ~/.config/secrets)
@@ -82,6 +102,14 @@ already lives where it must:
   `confirmed` args on mutation tools.
 - **manifest tiers** — `owner_only` + `secondary_allowed` for tools.d.
 
+Generators (OPS-1891) must also carry the **lane identity contract** —
+how each lane asserts who it is so doors can enforce policy uniformly:
+`docs/kb/lane-identity-contract.md` (proposal; evidence:
+`docs/reports/nesttools-write-door-audit-2026-12-06.md` §Identity
+contract). Today doors see only transport identity + self-asserted
+`from`; the contract defines the actor envelope (`lane`, `principal`,
+`tier`, `auth: transport|asserted|signed`) generators emit per lane.
+
 Generator output wires `policy`/`secondary` into each lane's own gate
 mechanism; the service layer remains the last word. A generator bug can
 mis-declare a tool to a model but cannot grant a write the door refuses.
@@ -96,15 +124,93 @@ mis-declare a tool to a model but cannot grant a write the door refuses.
    proxies. Registry rows for `board.*`, `wiki.extensions`,
    `media.adobe_stock_qc` then describe one implementation, not two.
    Includes the MCP race fix on ephemeral session dirs.
-3. **Phase 3 — generators:** `scripts/gen-tool-surfaces.py` emits (a)
-   ada-voice manifest rows + builtin decl stubs from registry rows, (b)
-   `opencode.json` mcp block, (c) devin `mcpServers` entries +
-   `ssot.mcp-wrappers.yml` sync. Generated blocks carry
-   `# generated from ssot.tools.yml — do not edit` markers; hand-edits
-   outside markers stay legal during transition.
-4. **Phase 4 — adopt:** ada-voice loads manifest from generated output;
-   drift CI diffs live surfaces vs registry (tools-lint extension).
-   T2 read-only MCP additions to `opencode.json` land here.
+3. **Phase 3 — generators (landed 2026-12-06, OPS-1891):**
+   `scripts/gen-tool-surfaces.py` emits (a) ada-voice manifest rows +
+   builtin decl stubs from registry rows, (b) `opencode.json` mcp block,
+   (c) devin `mcpServers` entries + `ssot.mcp-wrappers.yml` sync.
+   Generated blocks carry `# generated from ssot.tools.yml — do not
+   edit` markers; hand-edits outside markers stay legal during
+   transition. Artifacts live in `docs/ssot/generated/tool-surfaces/`
+   (per-host `mcpServers.<host>.json` + `mcp-wrappers.expected.<host>.yml`
+   for tony_omen/tony_dell, and per-host
+   `ada-ocb/opencode-serve.mcp.<host>.json` for hosts whose
+   `~/.config/opencode-serve/opencode.json` — the OPENCODE_CONFIG
+   override `opencode serve` units load on top of the global
+   `~/.config/opencode/opencode.json` — carries registry-declared MCP
+   entries via provider rows' `opencode_serve:` specs; today only
+   idc02/playlive). `--check` is the drift gate: it diffs
+   generated output against live surfaces (ada-voice manifest/decls,
+   opencode.json, ada_mcp.py bridge, each declared host's
+   opencode-serve config mcp block over ssh —
+   `--opencode-serve-config host=path` overrides for local drift
+   tests — devin mcp_config.json,
+   ssot.mcp-wrappers.yml bindings + ansible pool coverage) and fails on
+   mismatches; secret-ish keys, header/env values and `<PRIVATE_*>`
+   URL tails are normalized before comparison so secret rotation never
+   reads as drift.
+4. **Phase 4 — adopt (partial):** drift CI exists as the `--check`
+   mode above; remaining work is having ada-voice actually load
+   manifest rows from generated output (today the artifacts are
+   review references, not consumed). T2 read-only MCP additions to
+   `opencode.json` land here.
+   - *2026-12-15 (card nesttools-phase-4-wire-gen-tool-surfaces):*
+     `--check --repo-only` (new flag — artifact freshness +
+     ssot.mcp-wrappers/ansible-pool bindings, no fleet checkouts) is
+     wired into `.github/workflows/ssot.yml`, `scripts/ci-standard.sh`
+     and the `.husky/pre-commit` staged gate (both devin-lane hosts).
+     Live-surface drift stays with the scheduled
+     `tool-surfaces-drift-check` job on idc03 (ssot.jobs.yml, weekly).
+     **Devin lane adopted:** `generate-mcp-config.py` now overlays
+     `mcpServers.<host>.json` from the generated artifact for
+     registry-covered servers (default profile + devin target only;
+     `--no-tool-surfaces` opts out). Verified: generated output ==
+     ssot.mcp.yml-only derivation on tony_dell; tony_omen differs only
+     by the `google-home` blocked-server `disabled: true` entry the
+     artifact correctly preserves. Remaining lanes (ada-voice manifest
+     consumption, ada-ocb opencode.json/ada_mcp.py) are follow-on
+     cards.
+   - *2026-12-19 (card nesttools-phase-4b-ada-voice-lane-consum,
+     ADA-2593):* **ada-voice lane adopted** — `backend/tools_loader.py`
+     now merges the generated `tools.d.manifest.yml` fragment over
+     `manifest.yml` at load time (generated keys win per-row,
+     manifest-only keys like `enabled: false`/`daily_cap_usd` survive,
+     hand-declared names absent from the registry stay legal).
+     Generated-only rows whose module hasn't shipped — the
+     declared_not_live staged drops `asset_save`, `kk_places`,
+     `wp_read`, `wp_update` — skip at info level and activate
+     automatically when their module lands (merge order decided:
+     overlay-first, module-presence-gated; no manifest sync step).
+     `ADA_TOOL_SURFACES_MANIFEST` overrides the fragment path (`off`
+     disables); hosts without a chaba checkout get no overlay;
+     `registry()` reload keys on manifest + fragment mtimes.
+     `realtime_provider.decls.yml` stays a drift/coverage baseline —
+     full decl schemas remain inline in realtime_provider.py. Chaba
+     `--check` drift gate is unchanged (it diffs the live manifest
+     FILE; the overlay is a runtime merge, not a file sync).
+   - *2026-12-19 (card nesttools-phase-4c-ada-ocb-lane-consumes,
+     ADA-2594):* **ada-ocb lane adopted** — two consumption paths in
+     the ada-voice repo (dispatch branch, pending merge):
+     (a) `opencode/ada_mcp.py` loads
+     `ada-control.tools.json` at startup and exposes only the names it
+     carries (plus the generated `aliases` keys and the three absorbed
+     compat aliases `ada_self_test`/`ada_self_verify`/`ada_bridge_info`,
+     which the registry can no longer represent after the agent.info
+     collapse). Registry rows gate visibility; the `@mcp.tool`
+     implementations stay in the bridge and policy gates
+     (native-menu/two-call, `confirmed`) are unchanged — the artifact
+     is the tool-list baseline only. `ADA_TOOL_SURFACES_OCB` overrides
+     the artifact path (`off` disables); `ADA_CHABA_CHECKOUT` overrides
+     the chaba root; missing/unreadable artifact = unfiltered passthrough.
+     Generated names with no implementation log `declared_not_live`
+     (today: `ada_drive_*`, `ada_gmail_*` — same WARN class as --check).
+     (b) `scripts/sync-ocb-opencode-mcp.py` merges the generated
+     `opencode.mcp.json` `mcp` block into `opencode/opencode.json` —
+     opencode.json is static JSON the binary reads, so consumption is
+     a sync step (`--check` mode reports drift without writing);
+     `ADA_TOOL_SURFACES_OCB`/`ADA_CHABA_CHECKOUT` env same as the
+     bridge. Chaba `--check` drift gate unchanged (it diffs the live
+     FILE; the bridge filter is runtime, the opencode.json sync keeps
+     the file equal to the artifact).
 
 ## Non-goals / boundaries
 

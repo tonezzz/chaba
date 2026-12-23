@@ -1,0 +1,204 @@
+id: portfolio-pulse-unified-venues-suggestions
+title: 'Portfolio pulse: unified positions+signals across gold/SET/VI + SET/VI suggestion ladders'
+column: backlog
+updated: 2026-12-19 20:02
+brief: 'Tony directive 2026-12-15: cover usd buy/sell, SET, VI, eToro — unified position+signal surface (a) and
+  gold-style buy/sell suggestions for SET/VI (b).'
+priority: medium
+tags:
+- trading
+- gold
+- vi-quant
+- set
+- portfolio
+spec: "Tony directive 2026-12-15 (\"how can we also cover usd buy/sell, SET, VI, eToro?\" -> \"a & b\"): (a) unified
+  position+signal visibility across all venues, (b) extend gold-style buy/sell ladder suggestions to SET and VI
+  picks.\n\nVERIFIED CURRENT STATE (2026-12-15):\n- Gold/YLG: complete. gold_position.json (51 BG, audited buy_lots,
+  avg $2,116.51/BG; usd_lots empty — proceeds convert THB via Krungthai, slip-watch captures). gold_tg_report.py
+  bias ladder (ACCUMULATE/DISTRIBUTE/HOLD; BUY_OFFSETS 0/-0.4/-0.8% w 0.4/0.3/0.3, SELL_OFFSETS +0.4/+0.8/+1.2%
+  thirds). watch.py sell-window/zone/floor alerts. jump-hazard gauge: 6 daily CSVs (35y, LR+evt+emp+mid-tier+streaks+ensembles).\n-
+  VI (vi-quant): vi-th book live (6 positions: AEONTS.BK BBL.BK RCL.BK SIRI.BK SPALI.BK T), vi-us book (14 positions),
+  shadow variants pending-seed, vi-paper-monitor-state.json kill-switch (trail/spearman streaks). scripts/vi-scoreboard.py
+  already emits docs/reports/vi-scoreboard-<date>.{md,json} rolling ALL books (vi-th, vi-us, set-eval, gold-eval)
+  fwd-vs-bench — CONSUME this JSON, do not rebuild.\n- SET: set_stock_screen.py BUY ZONE = close>SMA200 AND r5<=0,
+  posts DevNestHA TG topic 393 via devnest-tg-relay on idc03, signature-gated edit-in-place. ~/set-eval/ paper ledgers
+  (oos + insample variants). REAL holdings: gold-eval/imports/settrade-email/trades.jsonl — 127 TNS fills 2011->2025-10
+  (acct 2039791) + thai-assets.json fund units (K-FIXED-A 18,234.81u, K-WPBALANCED 39,042.24u @2026-10-31). GAP:
+  one-time import, no live settlement-alert sync (ylg_email_sync pattern is the template).\n- eToro: catalog done
+  (data/etoro/instruments.csv 15,315 rows, weekly scan jobs declared) — NO account access yet, positions coverage
+  = none until then.\n\nPHASE A — unified portfolio pulse (daily, read-only aggregation):\n- New script (live/portfolio_pulse.py
+  or scripts/) emitting docs/reports/portfolio-pulse-<date>.{md,json} (vi-scoreboard pattern, committed via kanban-commit
+  path):\n  - REAL MONEY: BG lots + avg cost + unrealized vs usd_bg; usd_lots + 21d convert deadline; SET real holdings
+  reconstructed from trades.jsonl (open qty per ticker, est. cost, mark-to-market vs latest bars) + fund units NAV;
+  cash estimate where derivable — disclose coverage honestly.\n  - PAPER BOOKS: consume vi-scoreboard-<date>.json
+  (vi-th/vi-us/set-eval/gold-eval forward returns, positions, status) — link not duplicate.\n  - SIGNAL STATE per
+  venue: gold bias+gate pass/fail+hazard top scores (score_ens3_h5, score_emp_t015_h5, streaks) + sell_window/zone/floor;
+  SET screen buy-zone list + index regime; VI book adds/trims vs target.\n- Surface: docs/reports md+json committed;
+  TG card OPTIONAL (decision below).\n\nPHASE B — SET/VI suggestion ladders (advisory only):\n- Generalize gold
+  ladder: per-instrument tranche entries/exits.\n- SET: extend set_stock_screen BUY ZONE into tranche suggestions
+  (clip split across offsets, gold BUY_OFFSETS pattern) — Tony executes manually in TNS app.\n- VI: surface book
+  target-vs-current as suggested adds/trims (paper books — suggestions are for manual mirroring if desired).\n-
+  Same TG card style / report section format as gold SUGGEST lines.\n\nCONSTRAINTS: advisory only — no broker APIs,
+  no auto-execution, nothing trades. Honest coverage disclosure (eToro excluded until account access; SET marks
+  depend on bar freshness). Reuse vi-scoreboard JSON; reuse gold position/watch state files — do not fork their
+  logic.\n\nOPEN DECISIONS (requests on card): (1) pulse surface — docs/reports page only vs +daily TG card vs +dashboard
+  widget; (2) SET suggestion universe — screen buy-zone list vs VI-th book overlap vs both; (3) SET live sync —
+  build continuous TNS settlement-alert sync now (ylg_email_sync pattern) or defer.\n\nDONE WHEN: portfolio-pulse-<date>
+  report generating daily with all venue sections populated; SET+VI suggestion output defined and producing; refresh
+  job declared in ssot.jobs.yml."
+ref: OPS-2547
+comms:
+- at: 2026-12-15 14:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 14:42
+  from: devin
+  text: 'raised request pulse-output-surface-where-should-the-da-36a13f: Pulse output surface — where should the
+    daily unified report land?'
+- at: 2026-12-15 14:42
+  from: devin
+  text: 'raised request set-suggestion-universe-which-picks-get-90d474: SET suggestion universe — which picks get
+    ladder suggestions?'
+- at: 2026-12-15 14:42
+  from: devin
+  text: 'raised request set-live-position-sync-build-continuous-4e914b: SET live position sync — build continuous
+    TNS settlement-alert sync now (ylg_email_sync pattern), or defer?'
+- at: 2026-12-15 14:43
+  from: devin
+  text: 'RECON refined the gap map (2026-12-15) — three portfolio surfaces ALREADY exist, so this is a delta not
+    a build-from-zero:
+
+
+    EXISTING: (1) Education:My-Portfolio wiki page, 30min cadence (my_portfolio.py) — gold BG + KAsset funds + cash;
+    (2) Education:Portfolio-Morning-Review daily -> ada 07:35 TG brief (portfolio_snapshot.py) — per-asset trend
+    advice funds/index/gold/FX, stock picks deliberately excluded per PIT verdict OPS-2388; (3) vi-scoreboard daily
+    — all paper books fwd-vs-bench; (4) set_st'
+- at: 2026-12-15 14:55
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-15 14:55
+  from: devin
+  text: 'PHASE A SHIPPED + VERIFIED (2026-12-15 ~15:00):
+
+
+    - scripts/portfolio_pulse.py + scripts/portfolio-pulse-commit.sh committed to master (9fcabb1b58f); first report
+    docs/reports/portfolio-pulse-2026-12-15.{md,json} generated, committed (9a66d4cb9c3) and pushed by the job itself.
+
+    - ssot.jobs.yml entry portfolio-pulse: daily 07:15 tony_dell, rendered + timer armed; manual service run SUCCESS
+    (12.6s CPU).
+
+    - Report covers: real money (51 BG @avg $2,117 mark $1,762 ≈฿3.05M; KAsset funds ฿661,739@NAV; ca'
+- at: 2026-12-15 15:02
+  from: devin
+  text: 'SET EQUITY UNLOCKED (2026-12-15 ~15:05): scripts/tns-estatement-positions.py parses the latest TTB Wealth
+    monthly e-statement Securities Statement table (gdrive:bank-statements/thanachart-sec/, already decrypted) ->
+    ~/bank-harvest/tns_positions.json. --if-new early-exits ~2s when remote unchanged; wired as first step of the
+    daily portfolio-pulse job (d556b324a91).
+
+
+    MATERIAL FINDING: the trades.jsonl fallback was badly wrong — reconstructed book showed ~฿1.16M at ''cost''
+    across 4 names (incl. phan'
+- at: 2026-12-15 15:26
+  from: devin
+  text: 'TG surface shipped (request pulse-output-surface answered +TG). Coexistence design: portfolio-pulse is
+    a THIRD DevNestHA project topic — ''PRJ portfolio-pulse — daily report'' (thread 474), manifest-bound to OPS-2547
+    via devnest projects/portfolio-pulse/project.json. Separation: ''Gold trade'' (287) keeps tactical ladder/bias
+    detail + edits in place; pulse card is a 5-line daily glance (real-money totals incl. SET@statement, paper NAVs,
+    signal one-liners) that posts fresh each day — dated history in'
+- at: 2026-12-15 15:46
+  from: tony
+  text: 'answered pulse-output-surface-where-should-the-da-36a13f: docs/reports + daily TG card — answered in chat
+    2026-12-15 (''yes, +TG''). Shipped: PRJ portfolio-pulse topic thread 474, glance card format (Thai gold 96.5%
+    + totals + conditional alerts), commit d12eb'
+- at: 2026-12-15 15:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 15:59
+  from: tony
+  text: 'answered set-suggestion-universe-which-picks-get-90d474: both — SET screen buy-zone list AND VI-TH book
+    holdings+targets get ladder suggestions (answered in chat 2026-12-15)'
+- at: 2026-12-15 15:59
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 15:59
+  from: tony
+  text: 'answered set-live-position-sync-build-continuous-4e914b: build now — continuous TNS settlement-alert sync,
+    ylg_email_sync pattern (answered in chat 2026-12-15; overrode defer recommendation)'
+- at: 2026-12-15 15:59
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 16:14
+  from: devin
+  text: 'Phase B shipped (commit 88c59922c06). SET live sync: scripts/settrade_email_sync.py — daily 06:45 Hotmail
+    scan for TNS Trade Settlement Alerts, reuses ingest parser, doc_number dedup, fills->~/set-eval/settrade-sync/fills.jsonl,
+    rebuilds set_positions_live.json = statement baseline + post-period fills @ set50-screen EOD px. Timer installed+verified
+    on tony-dell. DAY-ONE CATCH: BANPU statement mark ฿14.50 (Aug) vs live ฿12.40 -> SET equity ฿186,855->฿161,237;
+    portfolio ~฿4.26M->~฿4.08M. SET ladde'
+- at: 2026-12-15 16:35
+  from: devin
+  text: 'Coverage extension (fa445e24c6c + cc7c62d75f2 + d6be41dbbf8): HELD=[AEONTS,RCL,SIRI,SPALI,WIN] added to
+    siamchart WATCH — full history backfilled (RCL 8684 rows from 1990), screen now evaluates 56 names. All 6 VI-TH
+    holdings + WIN now have live px+zone+ladders; only BLISS remains statement-stale (absent from feed ~Oct-2026,
+    likely delisted — ฿10k, disclosed). Watchdog-gap check: VERIFIED NO GAP — the Dec-12..14 report stall was the
+    weekend (GC=F closes Fri ~21:55Z, reopens Sun 18:00 ET; reports '
+- at: 2026-12-15 16:45
+  from: devin
+  text: 'Phase-B follow-ups shipped 2026-12-15 (commit 5acff66438c → master, unit re-converged on tony-dell, 144
+    timers verified): (1) scripts/portfolio_equity_curve.py rebuilds docs/reports/portfolio-equity.{csv,md} from
+    dated pulse JSONs — wired into the 07:15 job chain + commit pathspec; living doc shows latest total + 1d/7d/30d
+    deltas + per-venue table. (2) research/jh_live_eval.py — live-window scorer eval (last 60d vs prior vs full
+    history, abs2/h5 label recomputed from leg returns) = the mechanica'
+- at: 2026-12-16 16:48
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-16 16:50
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+requests:
+- id: pulse-output-surface-where-should-the-da-36a13f
+  ask: Pulse output surface — where should the daily unified report land?
+  status: answered
+  at: 2026-12-15 14:42
+  from: devin
+  options:
+  - docs/reports page only
+  - docs/reports + daily TG card
+  - + dashboard widget too
+  suggested: docs/reports + daily TG card
+  answer: 'docs/reports + daily TG card — answered in chat 2026-12-15 (''yes, +TG''). Shipped: PRJ portfolio-pulse
+    topic thread 474, glance card format (Thai gold 96.5% + totals + conditional alerts), commit d12eb52c181.'
+- id: set-suggestion-universe-which-picks-get-90d474
+  ask: SET suggestion universe — which picks get ladder suggestions?
+  status: answered
+  at: 2026-12-15 14:42
+  from: devin
+  options:
+  - SET screen buy-zone list
+  - VI-th book holdings+targets
+  - both
+  suggested: both
+  answer: both — SET screen buy-zone list AND VI-TH book holdings+targets get ladder suggestions (answered in chat
+    2026-12-15)
+- id: set-live-position-sync-build-continuous-4e914b
+  ask: SET live position sync — build continuous TNS settlement-alert sync now (ylg_email_sync pattern), or defer?
+  status: answered
+  at: 2026-12-15 14:42
+  from: devin
+  options:
+  - build now
+  - defer — one-time import is enough for v1
+  suggested: defer — one-time import is enough for v1
+  answer: build now — continuous TNS settlement-alert sync, ylg_email_sync pattern (answered in chat 2026-12-15;
+    overrode defer recommendation)
+awaiting_action: true
+action:
+  sweep:
+    stalled_claim: 2026-12-16 16:48
+spec_verified: '2026-12-19'

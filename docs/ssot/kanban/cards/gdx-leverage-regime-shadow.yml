@@ -1,0 +1,28 @@
+id: gdx-leverage-regime-shadow
+title: GDX/gold leverage regime shadow — miner-vs-spot ratio as risk gauge
+column: done
+updated: 2026-12-18 17:51
+brief: 'BEN-2588 score-layer candidate. Data ready: gdx.csv + xau_usd.csv daily. Hypothesis: GDX/XAU ratio extremes
+  flag miner-leverage regimes (ratio collapses before/during gold stress, rips in melt-ups). Use as regime label
+  on gold predictions first (snapshot field), score its discrimination on existing resolutions before proposing
+  any trade rule. Same discipline as bear_comp: measure, don''t assume.'
+priority: low
+spec: compute GDX/XAU rolling z + percentile; add to gold prediction snapshots; after ~20 resolutions check whether
+  it splits hit-rates; only then consider a gated variant.
+ref: OPS-0121
+comms:
+- at: 2026-12-18 16:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 17:51
+  from: devin
+  text: 'DONE — exceeded spec. Discrimination measured on full history BEFORE gating (cheaper correct order): on
+    extgate accumulate days GDX/XAU 200d-pos splits fwd21 ~220bp (cheap +60-80bp n~1000 / rich -110bp n~250). Flow/momentum
+    versions ~0 — level carries signal. Shipped: macro_ctx.gdx_ratio_pos(), apply_gdx_gate shared emit/backtest,
+    variant gold-jump-hazard-regime-extgate-gdxgate live (spec 2026-12-18.3), gdx_pos now in every prediction snapshot
+    for retrospective slicing. Backtest: THB +68.5bp @21'
+- at: 2026-12-18 17:51
+  from: devin
+  text: closed by devin
+action:
+  status: done

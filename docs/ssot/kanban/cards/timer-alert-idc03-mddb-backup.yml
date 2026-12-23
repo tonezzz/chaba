@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mddb-backup
 title: Timer mddb-backup on idc03 failing
-column: backlog
-updated: 2026-12-04 04:27
+column: done
+updated: 2026-12-23 03:31
 priority: high
 tags:
 - timer-alert
@@ -359,6 +359,250 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-04 04:10) of `mddb-backup.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 02:47
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 02:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-06 03:08
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-06 03:08
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-06 02:45) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 03:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 02:45) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:12: SKIP mddb — low headroom: 6G free < required 24G (2x expected 12G,
+    floor 15G)'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:13: SKIP mddb-ops — low headroom: 6G free < required 49G (2x expected
+    24G, floor 15G)'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:15: SKIP mddb-cms — low headroom: 6G free < required 15G (2x expected
+    1G, floor 15G)'
+- at: 2026-12-06 08:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-06 08:01:16: run finished with failures: mddb:headroom mddb-ops:headroom mddb-cms:headroom
+    (timer 20261206-0801)'
+- at: 2026-12-06 08:14
+  from: devin
+  text: 'Fixed 2026-12-06: (1) timeout 15m -> 45m in ssot.jobs.yml (the 15m run was killed mid-leader at 1.5G of
+    ~2G gz); (2) real blocker was disk headroom: the 62G mddb.db.precompact-20261204 rollback (declared cleanup
+    in the Dec-4 retention job, stable since) was removed from the mddb-ops volume -> 68G free, headroom guard passes.
+    Manual rerun started with the new timeout; will verify completion.'
+- at: 2026-12-06 08:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 08:01) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 09:16
+  from: devin
+  text: 'Update 2026-12-06: after freeing 61G (removed the 62G precompact rollback), the leader backup completed
+    fresh (mddb-20261206-0827.db.gz, 2.9G) but the full sweep still hit the timeout at 45m while on mddb-ops (26G).
+    Timeout raised to 90m (ends before the 04:20 prune). Tonight 02:30 run should finish all three once the host-logs
+    drain releases the bbolt write lock.'
+- at: 2026-12-06 09:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 09:12) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 19:12
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 19:00 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 19:12
+  from: tony
+  text: closed by tony
+- at: 2026-12-07 13:13
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 13:13
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 04:00) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-07 13:23
+  from: devin
+  text: '[still suspicious] Last run (12-07 04:00) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-08 10:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-08 09:05 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-08 10:33
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 06:44
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-09 06:44
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-09 06:33) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-09 06:54
+  from: devin
+  text: '[still suspicious] Last run (12-09 06:33) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-09 10:34
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-09 10:18 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-09 10:34
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 22:44
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-09 22:44
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-09 22:38) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-09 22:54
+  from: devin
+  text: '[still suspicious] Last run (12-09 22:38) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-10 11:10
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-10 11:10:09: SKIP mddb — low headroom: 57G free < required 74G (2x expected 37G,
+    floor 15G)'
+- at: 2026-12-11 02:33
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 02:33:23: SKIP mddb — low headroom: 49G free < required 76G (2x expected 38G,
+    floor 15G)'
+- at: 2026-12-11 02:33
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 02:33:23: SKIP mddb-ops — low headroom: 49G free < required 58G (2x expected
+    29G, floor 15G)'
+- at: 2026-12-11 03:01
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 03:01:14: run finished with failures: mddb:headroom mddb-ops:headroom (timer
+    20261211-0233)'
+- at: 2026-12-11 03:15
+  from: devin
+  text: '[still suspicious] Last run (12-11 03:01) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-11 07:32
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 07:32:56: SKIP mddb — low headroom: 41G free < required 81G (2x expected 40G,
+    floor 15G)'
+- at: 2026-12-11 07:32
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 07:32:56: SKIP mddb-ops — low headroom: 41G free < required 68G (2x expected
+    34G, floor 15G)'
+- at: 2026-12-11 08:03
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-11 08:03:47: run finished with failures: mddb:headroom mddb-ops:headroom (timer
+    20261211-0732)'
+- at: 2026-12-12 04:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-12 04:54:40: SKIP mddb — low headroom: 34G free < required 86G (2x expected 43G,
+    floor 15G)'
+- at: 2026-12-12 06:46
+  from: devin
+  text: '[still suspicious] Last run (12-12 06:34) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-13 03:16
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-13 03:00 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-13 03:16
+  from: tony
+  text: closed by tony
+- at: 2026-12-14 06:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-14 06:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-14 06:30) of `mddb-backup.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 06:57
+  from: devin
+  text: '[still suspicious] Last run (12-14 06:30) of `mddb-backup.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-14 20:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-14 11:34 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-14 20:38
+  from: tony
+  text: closed by tony
+- at: 2026-12-16 02:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-16 02:54:15: SKIP mddb-ops — low headroom: 23G free < required 63G (2x expected
+    31G, floor 15G)'
+- at: 2026-12-16 02:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-16 02:54:18: SKIP mddb-cms — low headroom: 23G free < required 111G (2x expected
+    55G, floor 15G)'
+- at: 2026-12-16 02:54
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-16 02:54:20: run finished with failures: mddb-ops:headroom mddb-cms:headroom
+    (timer 20261216-0234)'
+- at: 2026-12-16 02:58
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-16 02:58
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-16 02:54) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-16 03:08
+  from: devin
+  text: '[still suspicious] Last run (12-16 02:54) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-18 19:31
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-18 19:28 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-18 19:31
+  from: tony
+  text: closed by tony
+- at: 2026-12-20 03:55
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-20 03:55:43: SKIP mddb-cms — low headroom: 62G free < required 106G (2x expected
+    53G, floor 15G)'
+- at: 2026-12-20 03:55
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-20 03:55:43: run finished with failures: mddb-cms:headroom (timer 20261220-0230)'
+- at: 2026-12-20 04:02
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-20 04:02
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-20 03:55) of `mddb-backup.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-20 04:12
+  from: devin
+  text: '[still suspicious] Last run (12-20 03:55) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-21 03:26
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-21 03:26:39: SKIP mddb-cms — low headroom: 83G free < required 106G (2x expected
+    53G, floor 15G)'
+- at: 2026-12-21 03:26
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-21 03:26:41: run finished with failures: mddb-cms:headroom (timer 20261221-0233)'
+- at: 2026-12-22 02:44
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-22 02:44:20: SKIP mddb-ops — low headroom: 38G free < required 56G (2x expected
+    28G, floor 15G)'
+- at: 2026-12-22 02:51
+  from: chaba
+  text: 'mddb-backup idc03 2026-12-22 02:51:52: run finished with failures: mddb-ops:headroom (timer 20261222-0234)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-idc03-mddb-backup (backlog, MEM-0014) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-idc03-mddb-backup (backlog, MEM-0014) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-23 03:31
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-23 03:14 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-23 03:31
+  from: tony
+  text: closed by tony
 action:
   status: done
 spec: Investigate why `mddb-backup.service` on `idc03` resulted in an exit-code failure by inspecting the journal

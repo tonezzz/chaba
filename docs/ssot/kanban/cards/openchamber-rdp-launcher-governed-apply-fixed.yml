@@ -1,0 +1,161 @@
+id: openchamber-rdp-launcher-governed-apply-fixed
+title: apply fixed governed OpenChamber RDP launcher on tony-dell
+column: done
+updated: 2026-12-21 15:31
+priority: high
+spec: "Narrow governed OpenChamber RDP launcher apply on tony-dell, requested by sibling session devin-4e957ff1fd004dd292dbc692adf1f9cf
+  after OPS-2923 root-caused the icon failure. This supersedes unclaimed OPS-2927. Use the branch worktree for `devin/1797830183-tailscale-phone-remote-access`
+  at current corrected branch head `1895d394b08` or later — NOT master and NOT the buggy original `0011cd631d1`.
+  Playbook: `ansible/playbooks/openchamber-rdp-launcher.yml`.\n\nCorrection from owning session: `0011cd631d1` had
+  a pre-mutation probe-report template bug (`stat` has no `.path` in that expression). The fixed playbook at `1895d394b08`
+  passed a full simulated apply+rollback, yaml parse, ansible syntax check, and ansible-lint. If a stale runner
+  ever starts from `0011cd631d1` and fails at `Report current launcher posture`, stop and rerun from fixed head;
+  no mutation would have occurred before that task.\n\nScope and constraints:\n- User-level reversible launcher
+  repair only.\n- Do not use sudo; do not restart services; do not touch firewall/edge/packages; do not mutate Chrome
+  web-app registrations.\n- Do not launch Chrome windows automatically. Tony will provide click-level consumer proof.\n-
+  If anything fails, stop and report evidence rather than improvising.\n\nRequired sequence exactly:\n1. Prepare
+  a clean branch worktree/checkout of commit `1895d394b08` or a later descendant on branch `devin/1797830183-tailscale-phone-remote-access`
+  and verify `ansible/playbooks/openchamber-rdp-launcher.yml` exists there. Do not use master as a substitute. Worktree
+  use is required because this is branch work.\n2. Probe/read-only from that branch worktree:\n   `scripts/ansible-run.sh
+  playbooks/openchamber-rdp-launcher.yml --limit tony-dell`\n3. Plan:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml
+  --check --diff --limit tony-dell -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp`\n4.
+  If and only if probe+plan both have 0 unreachable and 0 failed, apply:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml
+  --limit tony-dell -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp`\n5. Producer verification
+  after apply: exact file paths/modes/owners for `/home/tony/.local/bin/openchamber-rdp`, `/home/tony/Desktop/OpenChamber.desktop`,
+  icon and archive files; `bash -n` wrapper; `desktop-file-validate` launcher; archive contents; original `~/.local/share/applications`
+  Chrome-PWA twins unchanged; backend `curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/` is 200.\n6.
+  Record this rollback command in the outcome exactly: same apply command plus `-e openchamber_rdp_enabled=false`.\n\nContext
+  evidence already established: OPS-2923 restored the generated PWA launchers byte-for-byte and proved xrdp is a
+  separate DISPLAY :10 while the existing Chrome singleton belongs to physical DISPLAY :0; clicking generated launchers
+  on :10 hands off invisibly to :0. This playbook installs a per-display isolated-profile wrapper and archives the
+  generated desktop copies outside ~/Desktop. Do not re-diagnose unless the playbook fails.\n\nEnd with concise
+  outcome evidence and `no-op:` if no repo commit is produced."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797840959
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-151658-narrow-governed-openchamber-rd
+ref: OPS-2928
+comms:
+- at: 2026-12-21 15:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares display, mutation,
+    reversible)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, enabled,
+    false, sequence, user)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jev-promotion-gate-dryrun'' (backlog/queued shares ever, owner,
+    separate, validate)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, restart,
+    restored, stat)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, sibling, sudo)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares false, later,
+    unreachable)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, false, physical)'
+- at: 2026-12-21 15:16
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 15:17
+  from: chaba
+  text: started devin-task-25691221-151658-narrow-governed-openchamber-rd on tony-dell (dispatch executor=devin)
+- at: 2026-12-21 15:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [openchamber-desktop-icon-readonly-diagnosis] primer injected 8 lesson(s):
+    tony-; [openchamber-desktop-icon-safe-repair] starting host-local repair on tony-dell: ; [runner-auto-con01]
+    ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; `desktop-file-validate` + `stat` + icon md5 are
+    sufficient read-only proof a PWA; [lab-report-delivery-digest] primer injected 8 lesson(s): conformance-frontier.p;
+    [openchamber-real-cause-readonly-diagnosis] RESTORATION-FIRST'
+- at: 2026-12-21 15:17
+  from: devin
+  text: 'BRANCH-HEAD UPDATE from owning session: current head is now 54846ddd373. This is still compliant because
+    the spec requires 1895d394b08 OR LATER. Resolve the branch head dynamically at runner start and use the newest
+    commit on devin/1797830183-tailscale-phone-remote-access; do not pin exactly 1895d394b08. The newer head only
+    adds force:false to archive copy/idempotence protection.'
+- at: 2026-12-21 15:17
+  from: devin
+  text: 'dispatch started: branch worktree openchamber-rdp-wt @ 54846ddd373 (descendant of fixed 1895d394b08) prepared
+    inside dispatch worktree; playbook present; starting probe'
+- at: 2026-12-21 15:23
+  from: devin
+  text: 'RESULT: blocked at plan gate — apply NOT run, zero host mutation. Probe clean (rc=0, backend 200). Plan
+    --check --diff failed=1 rc=2 at "Archive generated/legacy desktop copies": check-mode bug — file state=directory
+    does not create ~/.local/share/openchamber-physical-pwas under --check, so copy remote_src fails dest-dir check.
+    Present at head 54846ddd373 (only added force:false). Host verified unmutated (PWA twins intact, no installed
+    artifacts, backend 200). Filed OPS-2929 openchamber-rdp-laun'
+- at: 2026-12-21 15:26
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691221-151658-narrow-governed-openchamber-rd — nothing to
+    verify'
+- at: 2026-12-21 15:26
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 15:26
+  from: chaba
+  text: session ahead-rainst… hidden on tony-dell
+- at: 2026-12-21 15:28
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-151658-narrow-governed-openchamber-rd no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 15:29
+  from: chaba
+  text: 'merge-sweep: merged 0d8e5f38 (dispatch/25691221-151658-narrow-governed-openchamber-rd from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691221-151658-narrow-governed-openchamber-rd.md)
+    — auto-closed'
+- at: 2026-12-21 15:29
+  from: local
+  text: 'pub milestone: card verified: openchamber-rdp-launcher-governed-apply-fixed on idc03 — merged 0d8e5f38
+    (dispatch/25691221-151658-narrow-governed-openchamber-rd from tony-dell) -> origin/master — verified — a — merged
+    0d8e5f38 (dispatch/25691221-151658-narrow-governed-openchamber-rd from tony-dell) -> origin/master — verified
+    — auto-closed [evt-b764636342bccddb]'
+- at: 2026-12-21 15:29
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-151658-narrow-governed-openchamber-rd,
+    branch dispatch/25691221-151658-narrow-governed-openchamber-rd on tony-dell'
+- at: 2026-12-21 15:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 15:31
+  from: chaba
+  text: 'session-end checkpoint 4dc39449: 1 leftover file(s) committed'
+- at: 2026-12-21 15:31
+  from: chaba
+  text: pushed dispatch/25691221-151658-narrow-governed-openchamber-rd to origin
+- at: 2026-12-21 15:31
+  from: chaba
+  text: dispatch/25691221-151658-narrow-governed-openchamber-rd already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-21 15:16
+  session: 25691221-151658-narrow-governed-openchamber-rd

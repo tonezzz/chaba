@@ -1,0 +1,70 @@
+id: ada-memory-search-bank-all-embed-query-o-bf4b39
+title: 'ada_memory_search bank=all: embed query once, fan vector out to per-bank search'
+column: backlog
+updated: 2026-12-23 10:23
+priority: low
+tags:
+- ada-memory
+- mddb
+- embed-pool
+- perf
+spec: 'Optional perf item carried over from card embed-path-boot-persistence-ada-memory-s-e962c1 (MEM-2986) done-when
+  item 4.
+
+
+  Today memory_search bank="all" fans out via asyncio.gather over every bank and each bank"s vector-search embeds
+  the query server-side — N embed calls through embed-pool-shim for one query (scripts/ada/bank-router-probe.py
+  measures this split).
+
+
+  Desired: embed the query ONCE (one /api/embed to embed-pool-shim :11436, model bge-m3) and pass the resulting
+  vector to each bank"s vector-search, instead of N server-side embeds.
+
+
+  Open questions to resolve in the card:
+
+  - Does mddb /v1/vector-search accept a precomputed embedding/vector input, or does it only take query text? (mddb
+  server source is not in chaba — check the fork repo.) If not, this needs an mddb API addition first.
+
+  - Where does the change land: ada-voice backend/memory_ops.py (the gather fan-out) — separate repo from chaba.
+
+  - Keep per-bank result merge/rerank semantics identical; bank="all" must still return the same merged ranking.
+
+
+  Done-when: bank=all issues exactly 1 embed call regardless of bank count (verifiable via embed-pool-shim /health
+  stats or probe counter), recall quality unchanged on the recall canary (scripts/ada/recall-canary.py).'
+ref: MEM-3128
+comms:
+- at: 2026-12-23 10:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-path-boot-persistence-ada-memory-s-e962c1'' (doing/running
+    shares 11436, boot, e962c1, persistence, pool)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares embedding,
+    mem, perf, recall)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares canary, recall, rerank,
+    split, text)'
+- at: 2026-12-23 10:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, canary,
+    stat, text)'

@@ -13,13 +13,26 @@ purpose: >-
 edges:
   # an edge = a reverse-proxy surface that serves `routes` entries
   tony-dell-web:
-    kind: caddy-container          # stacks/web/Caddyfile, `web` container
-    listen: "http://:80 (lan), tailnet via host"
+    kind: caddy-container          # stacks/web/Caddyfile, `web` container (host net)
+    listen: "http://:80 (lan+tailnet-IP), app site http://127.0.0.1:8080 loopback-only (bind 127.0.0.1)"
     serves: [lan, tailnet]
+    note: "app site MUST stay loopback-bound — tailscale-serve-8080.service owns tailnet-IP:8080 (https); wildcard :8080 raced it at boot (card tony-dell-caddy-8080-vs-tailscale-serve-race, fixed 2026-12-22)"
+  tony-omen-web:
+    kind: caddy-container          # `web` container in ~/chaba-bench (bridge net)
+    listen: "container :80/:8080 wildcard; host publishes 127.0.0.1:8080-8081 only"
+    serves: [local]
+    note: "same route surface, wildcard :8080 head REQUIRED — bridge-networked publish forwards to container-IP, so the dell loopback bind would be unreachable (render-routes.py surface tony-omen-web -> ansible/files/tony-omen/web/Caddyfile)"
   mn01-web:
     kind: caddy                    # mn01 :8080 behind tailscale-serve /
     listen: "http://127.0.0.1:8080 via tailscale-serve /"
     serves: [tailnet, funnel]
+  idc02-web-srv:
+    kind: caddy-container          # `web` quadlet (stacks/idc02/web/web.container),
+                                   # Caddyfile = ansible/files/idc02/web-srv/Caddyfile
+                                   # -> ~/web-srv/caddy/Caddyfile via caddy-converge
+    listen: "http://:80 in-container; host 127.0.0.1:8099 (caddy-edge :8088 catch-all + tailscale serve)"
+    serves: [tailnet, public]
+    note: "primary /apps origin since OPS-0731 (2026-10-20); emitted by render-routes.py --caddy surface idc02-web-srv"
   vps-public:
     kind: caddy-edge               # quadlet on idc02/idc03 public IP
     listen: "https://*-ha.surf-thailand.com behind Cloudflare Access"
@@ -36,12 +49,20 @@ edges:
     kind: tailscale-serve          # tailnet TLS edge in front of the web caddy
     mounts:
       /: http://127.0.0.1:80                      # web container (all /apps/* routes)
+      ":8443": http://127.0.0.1:3000              # openchamber web (ada-ocb iframe lane; was live-but-undeclared until OPS-1929 wipe-restore 2026-12-06)
+      ":8446": http://127.0.0.1:9091              # authelia portal (forward-auth SSO pilot, card authelia-totp-sso-pilot)
       # Retired (OPS-0754, 2026-10-20 — serve config was wiped; census found
       # nothing local left to proxy):
       #   :8123 tony-ha     -> tony-omen tailscale serve :8123
       #   :8124 mn-ha-dev -> mn01 tailscale serve :8124 (moved 2026-10-26 -> mn01 2026-11-25)
       #   :8444 ha-live     -> tony-omen :8444 (-> :9005)
       #   :8448 go2rtc      -> tony-omen :1984 direct (no serve port)
+      # :8080 is owned by tailscale-serve-8080.service — a FOREGROUND
+      #   `tailscale serve --https=8080` unit, not a persistent serve-config
+      #   mount, so it never appears in `tailscale serve status` and is
+      #   deliberately NOT a mounts: entry (check-serve-config would
+      #   false-positive). Declared in ssot.security.tony-dell.yml;
+      #   requires the web caddy :8080 site to stay loopback-bound.
       # Watchdog: check-serve-config.timer alerts when this edge has no config
       #   while a mount is declared here (this file is the expectation).
   idc03-serve:
@@ -50,7 +71,9 @@ edges:
       /: http://127.0.0.1:8002                    # ada-ha-tony (root repointed off ada-pi-pwa :8001, retired 2026-10-23)
       /apps/ha/ada-tony: http://127.0.0.1:8002    # ada-ha-tony backend
       /apps/ha/ada-michael: http://127.0.0.1:8003 # ada-ai-kraut backend (renamed from ada-ha-michael 2026-10-16)
-      /apps/ha/ada-dev: http://127.0.0.1:8005     # ada-dev backend (added 2026-10-08 for Chaba AI tab)
+      # /apps/ha/ada-dev RETIRED 2026-12-12 — backend moved idc03->tony-omen
+      #   (SYS-0151/OPS-1511); mount proxied dead :8005, removed from live
+      #   serve. See jobs/mcp-tools/2026-12-06-ada-dev-lane-repoint.
       /apps/ha/ada-ha: http://127.0.0.1:8006      # ada-ha-ada backend (Ada lab lane, added 2026-10-23)
       /apps/ha/ada-kk: http://127.0.0.1:8007      # ada-kk backend (Kaewta — KK member node, 2026-10-09)
       /apps/roster-shim: http://127.0.0.1:8796    # roster lane shim — /<lane>/ws per agent (devin, nest); card roster-devin-nest-shims, 2026-11-24
@@ -80,6 +103,10 @@ edges:
   #   /ada-ws/michael/* -> rewrite /apps/ha/ada-michael{uri} -> https://idc03.taila0626a.ts.net
   #   /ada-ws/dev/*     -> rewrite /apps/ha/ada-dev{uri}     -> https://idc03.taila0626a.ts.net
   # (rides the CF Access session; ws + /api/* both proxy) 2026-10-09
+  #   NOTE 2026-12-06: ada-dev backend moved to tony-omen — this public
+  #   dev-lane chain now ends at a dead idc03 mount (502). Dev lane is
+  #   tailnet-only at http://100.75.102.88:8005; repoint-vs-retire of the
+  #   public edge is an open decision (card ada-dev-lane-down-since-1127).
   # kk-ha.surf-thailand.com edge (idc02 caddy): same-origin lane
   #   /ada-ws/kk/* -> rewrite /apps/ha/ada-kk{uri} -> https://idc03.taila0626a.ts.net
   # then proxy -> https://idc03.taila0626a.ts.net:8126 (member node kk-ha)
@@ -106,13 +133,23 @@ edges:
   #   /chaba-admin*   -> tony-ha :8123 with X-Frame-Options stripped
   #   (header_down) so ada-ha chaba-nest can iframe /chaba-admin/hosts;
   #   CF Access + HA auth still gate it. added 2026-11-13
+  # musics.surf-thailand.com edge (idc02 caddy, added 2026-12-22 — card
+  #   kk-music-public-edge): Google OAuth via oauth2-proxy quadlets
+  #   (stacks/idc02/oauth2-proxy/), allowlist tonezzzz+kk gtadays.
+  #   /viz* -> oauth2-proxy :4181 (proxy-prefix=/viz) -> kk-viz tony-dell:8322
+  #   /*    -> oauth2-proxy :4180 -> navidrome tony-dell:4533
+  #   (/rest/* skip-auth — Subsonic/Tempo clients use navidrome creds)
+  # photos.surf-thailand.com edge (idc02 caddy, added 2026-12-22 — card
+  #   immich-public-edge-photos): /* -> oauth2-proxy :4182 -> immich
+  #   con01 tailnet :2283; /api/* skip-auth so the Immich app's own
+  #   /api/auth login works. Same Google OAuth client + allowlist.
 
 services:
   # fabric exports — where an app actually listens (bind 127.0.0.1 unless
   # noted); `tailnet` = canonical address other edges proxy to.
   ada-ha-tony:    {host: idc03, listen: "127.0.0.1:8002", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-tony"}
   ada-ha-michael: {host: idc03, listen: "127.0.0.1:8003", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-michael"}
-  ada-dev:        {host: idc03, listen: "127.0.0.1:8005", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-dev"}
+  ada-dev:        {host: tony-omen, listen: "100.75.102.88:8005", tailnet: "http://100.75.102.88:8005", note: "migrated idc03->omen 2026-11-18 SYS-0151; idc03 twin retired 2026-11-27 OPS-1511; tailnet-IP bind, no serve mount"}
   ada-kk:         {host: idc03, listen: "127.0.0.1:8007", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-kk"}
   ada-ha-ada:     {host: idc03, listen: "127.0.0.1:8006", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-ha"}
   roster-shim:    {host: idc03, listen: "127.0.0.1:8796", tailnet: "https://idc03.taila0626a.ts.net/apps/roster-shim", note: "ada-lane ws shim for roster devin+nest contacts — stacks/services/roster-shim, card roster-devin-nest-shims"}
@@ -131,14 +168,21 @@ services:
   nlm-cookies:    {host: tony-dell, listen: "127.0.0.1:9876"}
   snapshot:       {host: tony-omen, listen: "127.0.0.1:9005", note: "ha-live bridge inside tony-ha — evacuated dell 2026-10-19/20"}
   chaba-docs:     {host: idc02, listen: "100.123.163.11:8092", note: "bserver — migrated from tony-dell 2026-10-18 (OPS-0725 ph3); tailnet-only bind"}
+  navidrome:      {host: tony-dell, listen: "0.0.0.0:4533", tailnet: "http://tony-dell.taila0626a.ts.net:4533", note: "KK music server — public edge musics.surf-thailand.com via oauth2-proxy :4180 (2026-12-22)"}
+  kk-viz:         {host: tony-dell, listen: "0.0.0.0:8322", tailnet: "http://tony-dell.taila0626a.ts.net:8322", note: "viz player — public edge musics.*/viz via oauth2-proxy :4181; embeds navidrome token, MUST stay gated"}
+  acestep-api:    {host: kk-mac, listen: "0.0.0.0:8001", tailnet: "http://100.108.217.17:8001", note: "ACE-Step 1.5 music-gen REST API (MLX backend) — KK composer backend, card kk-music-composer-ai-icon; LaunchAgent ai.chaba.acestep-api, ACESTEP_API_KEY required (ai_token/Bearer), reached by chaba-phone /compose via tailnet; NEVER expose on public edge"}
+  immich:         {host: con01, listen: "127.0.0.1:2283 + tailnet 100.72.146.39:2283", tailnet: "https://con01.taila0626a.ts.net", note: "photo server — public edge photos.surf-thailand.com via oauth2-proxy :4182, /api bypass (2026-12-22)"}
+  oauth2-proxy-edge: {host: idc02, listen: "127.0.0.1:4180-4182", note: "Google OAuth gates for musics/photos — stacks/idc02/oauth2-proxy/, cards kk-music-public-edge + immich-public-edge-photos"}
+  guacamole:      {host: tony-dell, listen: "127.0.0.1:8090 (web) + podman guac-net :4822 (guacd, not host-published)", tailnet: "http://127.0.0.1:8090/guacamole", note: "Apache Guacamole 1.6.0 browser RDP/SSH/VNC pilot — podman quadlets guacd.service+guacamole.service under ~/.config/containers/systemd/, JDBC auth in chaba-postgres-16 db `guacamole`; secrets ~/.config/secrets/guacamole-{postgres,admin}.env; edge /apps/guac custom block rewrites to /guacamole context; pilot targets tony-macbook RDP+SSH"}
   node-red:       {host: tony-omen, listen: "0.0.0.0:1880", note: "evacuated dell 2026-10-19/20 (ph5)"}
   camwall-idc02:  {host: idc02, listen: "0.0.0.0:8380", tailnet: "http://100.123.163.11:8380"}
   camwall-idc03:  {host: idc03, listen: "0.0.0.0:8380", tailnet: "http://100.102.134.91:8380"}
   yomi:           {host: idc03, listen: "100.102.134.91:3000", tailnet: "http://100.102.134.91:3000", note: "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+trade); tailnet-only bind"}
   weaviate:       {host: idc02, listen: "100.123.163.11:8084", tailnet: "http://100.123.163.11:8084", note: "migrated 2026-10-19"}
   gpu-queue:      {host: idc02, listen: "100.123.163.11:3001", tailnet: "http://100.123.163.11:3001", note: "migrated 2026-10-19"}
-  trade-api:      {host: idc03, listen: "100.102.134.91:9002", tailnet: "http://100.102.134.91:9002", note: "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+yomi); tailnet-only bind"}
+  # trade-api retired 2026-12-12 (OPS-2197) — service parked on idc03, feeds were stale since migration; Dollar Price DB superseded by gold lab
   input-bridge:   {host: idc03, listen: "0.0.0.0:3010", tailnet: "http://100.102.134.91:3010"}
+  authelia:       {host: tony-dell, listen: "127.0.0.1:9091", tailnet: "https://tony-dell.taila0626a.ts.net:8446", note: "Authelia forward-auth SSO pilot (password+TOTP) — podman quadlet stacks/tony-dell/authelia/, portal via tailscale serve :8446; card authelia-totp-sso-pilot, runbook docs/kb/authelia-forward-auth.md"}
   cms-render:     {host: idc03, listen: "100.102.134.91:8010", tailnet: "http://100.102.134.91:8010", note: "chaba-cms-render FastAPI (apps/cms-render) — live MDDB->HTML; public as cms.surf-thailand.com via idc02 caddy-edge behind CF Access"}
   netdata:        {host: tony-omen, listen: "0.0.0.0:19999", tailnet: "http://100.75.102.88:19999", public: "https://netdata.surf-thailand.com", auth: "Cloudflare Access", note: "fleet parent — 8 hosts streaming (children -> :19999 over tailnet); docker netdata/netdata:stable in stacks/web, state persisted at ~/netdata/{etc,lib,cache}; edge block added idc02 caddy 2026-11-18"}
   frigate:        {host: tony-dell, listen: "docker-net:5000", tailnet: "frigate:5000"}
@@ -153,7 +197,7 @@ routes:
   - {id: board-api,        kind: proxy,  path: /apps/board-api/*,      strip: /apps/board-api, upstream: "https://idc03.taila0626a.ts.net:10000", auth: tailnet-identity-write, owner: chaba, note: "canonical writer on idc03 — forward via tailscale serve so tailnet identity headers stay valid. 2026-10-22: CF-Access-gated public vhosts (tony-ha.surf-thailand.com) inject X-Board-Edge-Key (BOARD_EDGE_KEY env on the edge, BOARD_API_EDGE_KEY on the api) so public-edge writes verify as edge:<cf-email>; tailnet front :8088 keeps tailnet-only guard"}
   - {id: report-api,       kind: proxy,  path: /apps/system-report/api/*, strip: /apps/system-report/api, upstream: "idc02.taila0626a.ts.net:8792", auth: tailnet-identity-write, owner: chaba}
   - {id: system-report,    kind: static, path: /apps/system-report/*,  owner: chaba, public_host: monitor.surf-thailand.com}
-  - {id: or-panel-api,     kind: proxy,  path: /apps/or-panel/api/*, strip: /apps/or-panel/api, upstream: "https://idc03.taila0626a.ts.net:18443", owner: chaba, note: "spend-hook :18001 on idc03 via tailscale serve :18443 (card or-spend-observability); lives inside each web origin's Caddyfile, NOT the edge"}
+  - {id: or-panel-api,     kind: proxy,  path: /apps/or-panel/api/*, strip: /apps/or-panel/api, upstream: "https://idc02.taila0626a.ts.net:18443", owner: chaba, note: "spend-hook :18001 — service moved idc03->idc02 2026-12-06 (MEM-1879); repointed 2026-12-12 to idc02 tailscale serve :18443 -> 127.0.0.1:18001 (was dead idc03 mount -> retired loopback). Lives inside each web origin's Caddyfile, NOT the edge"}
   - {id: or-panel,         kind: static, path: /apps/or-panel/*,      owner: chaba, note: "OR spend panel static (stacks/web/public/apps/or-panel); edge handle -> :8099 web origin added 2026-11-13"}
   # usage-feed — card wp-usage-pull-render-plesk-worker (OPS-0661):
   # idc03 usage-feed.py pushes aggregate JSON into the idc02 caddy-edge
@@ -162,6 +206,7 @@ routes:
   - {id: usage-feed,       kind: static, path: /feeds/usage.json,      edges: [vps-public], owner: chaba, public_host: surf-thailand.com, auth: bearer-token, note: "Caddyfile idc02: @ok header Authorization 'Bearer <CHABA_USAGE_FEED_TOKEN>' else 403; file_server root /data/www. LIVE 2026-10-15 — apex chosen because monitor.* rides CF Access (302 login on every path); verified 403 anon / 200 bearer"}
   - {id: jev-bench,        kind: static, path: /apps/jev-bench/*,      owner: chaba, headers: {Cross-Origin-Opener-Policy: same-origin, Cross-Origin-Embedder-Policy: require-corp, Cross-Origin-Resource-Policy: cross-origin, Cache-Control: "public, max-age=86400"}}
   - {id: webgpu-bench,     kind: static, path: /apps/webgpu-bench/*,   owner: chaba, note: "OPS-0779 — iPhone WebGPU worker probe; CDN-loaded transformers.js so NO cross-origin isolation headers"}
+  - {id: embed-nest,       kind: proxy,  path: /apps/embed-nest/*,     strip: /apps/embed-nest, upstream: "http://idc03.taila0626a.ts.net:11440", auth: tailnet-identity-write, owner: nest, note: "MEM-0805 lane B — nest-worker bridge (browser/WebGPU workers join the embed pool); hand-added to stacks/web/Caddyfile 2026-11-24, registered here 2026-12-10"}
   - {id: gev-cmd,          kind: proxy,  path: /apps/gev-cmd/*,        strip: /apps/gev-cmd, upstream: "100.123.163.11:8790", owner: gev}
   - {id: gev-api,          kind: proxy,  path: /apps/gev/api/*,        upstream: "100.123.163.11:4173", owner: gev}
   - {id: gev,              kind: static, path: /apps/gev/*,            owner: gev}
@@ -171,6 +216,7 @@ routes:
   - {id: gesture,          kind: static, path: /apps/gesture/*,        owner: gesture, custom: true, verify: {get: "/", expect: 200}, note: "controller + screen pages; /screen rewrites to screen.html"}
   - {id: ada-tony,         kind: proxy,  path: /apps/ha/ada-tony/*,    upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice, verify: {get: "/", expect: 200}}
   - {id: ada-michael,      kind: proxy,  path: /apps/ha/ada-michael/*, upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice}
+  - {id: ada-kk,           kind: proxy,  path: /apps/ha/ada-kk/*,      upstream: "https://idc03.taila0626a.ts.net", upstream_host: idc03.taila0626a.ts.net, ws: /ws, owner: ada-voice, verify: {get: "/", expect: 200}, note: "Kaewta persona lane — added 2026-12-22 for ada-hub native voice (was idc03-only; edges were 404)"}
   - {id: ada-ha-tony-legacy,  kind: alias, path: /apps/ada_ha_tony*,   target: "/apps/ha/ada-tony{uri}", owner: ada-voice}
   - {id: ada-ha-michael-legacy, kind: alias, path: /apps/ada_ha_michael*, target: "/apps/ha/ada-michael{uri}", owner: ada-voice}
   - {id: ada-ha-legacy,    kind: alias,  path: /apps/ada_ha*,          target: "/apps/ha/ada{uri}", owner: ada-voice}
@@ -185,7 +231,16 @@ routes:
   # notebooklm-rest :3011 owns auth (only consumer was ai-hub-extension preset)
   - {id: yt-live,          kind: static, path: /apps/yt-live/*,        hls: true, owner: chaba, note: "voice-dub media — cast fetches LAN:80 directly"}
   - {id: walldance-live,   kind: static, path: /apps/walldance-live/*, hls: true, owner: chaba}
+  # yolo 410 tombstone is NOT a routes[] entry — retired-app edge policy,
+  # emitted per-surface by render-routes.py (CADDY_YOLO_TOMBSTONE) so
+  # check-routes.py doesn't fs-probe a deliberately-absent /apps/yolo.
   - {id: dance2energy,     kind: static, path: /apps/dance2energy/*,   owner: chaba}
+  - {id: viz,              kind: static, path: /apps/viz/*,            owner: chaba, note: "music visualization + voice control (OPS-2690) — live WebAudio viz, pre-rendered MP4 mix mode, ?dir= director poll; renders served from /apps/yt-cache/viz/ media cache"}
+  - {id: navidrome,        kind: proxy,  path: /apps/navidrome/*,     strip: /apps/navidrome, upstream: "127.0.0.1:4533", edges: [tony-dell-web], owner: chaba, note: "KK music library — navidrome on tony-dell :4533 streaming gdrive:KK-Music via rclone mount (OPS-2690, zero-copy). API+stream same-origin for viz/wiki/phoneapp; web UI has no basepath support so it stays on :4533 direct"}
+  - {id: ada-hub,          kind: static, path: /apps/ada/*,            owner: chaba, note: "unified persona+media shell (ada-hub-persona-media-pwa) — tabs Voice/Chat/Music/Photos/Personas; music via /apps/navidrome subsonic, photos via Immich con01 tailnet"}
+  - {id: phoneapp,         kind: proxy,  path: /apps/phoneapp/*,       strip: /apps/phoneapp, upstream: "http://100.92.65.6:8000", edges: [tony-dell-web], owner: chaba, note: "chaba-phone kanban PWA same-origin proxy for ada-hub Board tab (mixed-content blocks direct http iframe). strip -> phoneapp sees native /kanban /api/* paths; kanban JS uses API=/apps/phoneapp/api when served under the prefix. NOT /apps/board* — that path is the static cards.json board and /apps/board-api is the idc03 board-api writer"}
+  - {id: immich,           kind: proxy,  path: /apps/immich/*,         strip: /apps/immich, upstream: "100.72.146.39:2283", edges: [tony-dell-web, idc02-web-srv], owner: chaba, note: "Immich API same-origin proxy for ada-hub Photos tab (ada-hub-persona-media-pwa) — Immich sends no CORS headers so the https hub can't call con01 directly; API key stays client-side (device-entered). Tailnet-only; public edge pending immich-public-edge-photos"}
+  - {id: guac,             kind: proxy,  path: /apps/guac/*,           upstream: "127.0.0.1:8090", edges: [tony-dell-web], owner: chaba, custom: true, auth: guacamole-native, verify: {get: "/", expect: 200}, note: "Apache Guacamole pilot (browser RDP/SSH) — quadlets on tony-dell, JDBC in chaba-postgres-16. custom block: handle_path strips /apps/guac then rewrites to upstream /guacamole context; reverse_proxy upgrades websocket-tunnel automatically. Auth = guacamole's own login (no edge gate) — tailnet/LAN edge only for pilot"}
   - {id: vms-snap,         kind: proxy,  path: /apps/vms-snap/*,       strip: /apps/vms-snap, upstream: "100.106.196.22:8377", owner: vms, note: "xmeye channel snapshots (vms-snap shim on mn01) — /apps/eye ?src=vms:<ch>"}
   - {id: eye-mddb,         kind: proxy,  path: /apps/eye-mddb/v1/add,  upstream: "100.102.134.91:11023", owner: chaba, custom: true, note: "MDDB write lane for /apps/eye bench+detections — only /v1/add proxied, tailnet-identity-write"}
   - {id: snapshot,         kind: proxy,  path: /snapshot,              upstream: "100.75.102.88:9005", owner: chaba, note: "ha-live bridge on tony-omen since ph5"}
@@ -202,11 +257,10 @@ routes:
   # imagen routes archived 2026-10-07 — omen-layout cargo cult, dead on
   # dell. Worker topology lives in gpu-queue; knowledge preserved in
   # docs/kb/imagen-archive-2026-10-07.md
-  - {id: trade-api,        kind: proxy,  path: "{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}", strip: /apps/trade, upstream: "100.102.134.91:9002", upstream_host: localhost, ws: true, owner: trade, custom: true, note: "three handle variants + /api/ws alias — hand block in renderer"}
-  - {id: trade,            kind: static, path: /apps/trade/*,          owner: trade, headers: {Cache-Control: "public, max-age=3600"}}
+  # trade-api + /apps/trade routes retired 2026-12-12 (OPS-2197)
   - {id: node-red,         kind: proxy,  path: /apps/node-red/*,       upstream: "100.75.102.88:1880", owner: nodered, note: "omen since 2026-10-19/20 (ph5)"}
-  - {id: board,            kind: static, path: /apps/board/*,          owner: chaba}
-  - {id: board2,           kind: static, path: /apps/board2/*,         owner: chaba, note: "tabbed comparison view (render-board2.py)"}
+  - {id: board,            kind: static, path: /apps/board/*,          owner: chaba, headers: {Cache-Control: "no-store"}, note: "render-busted cards.json — no-store stops PWA cache growth (45GB on tony-dell, a3790c494a1); was hand-added to stacks/web/Caddyfile, registered 2026-12-10"}
+  - {id: board2,           kind: static, path: /apps/board2/*,         owner: chaba, headers: {Cache-Control: "no-store"}, note: "tabbed comparison view (render-board2.py); same no-store rationale as board"}
   - {id: board-gantt,      kind: static, path: /apps/board-gantt/*,    owner: chaba, note: "kanban gantt timeline view — frappe/gantt, project:slug hierarchy"}
   - {id: board-diagram,    kind: static, path: /apps/board-diagram/*,  owner: chaba, note: "kanban lane diagrams (diagram-design style, live cards.json)"}
 
@@ -225,6 +279,7 @@ routes:
   #     web-srv-sync.timer rsyncs the served checkout (tightened to :00/15/30/45).
 
   - {id: sw,               kind: static, path: /apps/sw.js,            owner: chaba, note: "shared service worker"}
+  - {id: authelia-pilot,   kind: static, path: /apps/authelia-pilot/*, owner: chaba, custom: true, auth: authelia-totp, edges: [tony-dell-web], note: "Authelia forward_auth gate (password+TOTP) in front of a trivial static page — pilot only, card authelia-totp-sso-pilot; hand block in render-routes.py CUSTOM_BLOCKS + live Caddyfile. edges: tony-dell-web only — forward_auth upstream 127.0.0.1:9091 is dell-local, dead on idc02"}
 
 consumers:
   # app code that resolves endpoints from routes.json instead of
@@ -237,3 +292,13 @@ consumers:
   cards_using:
     - {file: "stacks/tony-dell/tony-ha/www/ada-voice-card.js", resolves: ada-tony, field: ws}
     - {file: "stacks/tony-dell/tony-ha/www/ada-chat-card.js",  resolves: ada-tony, field: ws}
+  # Caddyfile surfaces emitted by `render-routes.py --caddy` — the edge
+  # keys above double as surface names; a route lands on a surface when
+  # it has no `edges:` or lists the surface.
+  caddy_surfaces:
+    tony-dell-web:
+      emit: stacks/web/Caddyfile.generated          # gitignored scratch
+      committed: stacks/web/Caddyfile               # deployed: tony-dell web mount + tony-omen via caddy-converge
+    idc02-web-srv:
+      emit: ansible/files/idc02/web-srv/Caddyfile   # IS the ansible payload
+      deploy: "caddy-converge.yml caddy_extra_targets -> ~/web-srv/caddy/Caddyfile (`web` container :8099)"

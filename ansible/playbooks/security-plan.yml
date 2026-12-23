@@ -1,0 +1,729 @@
+---
+# security-plan.yml — UNIFIED ENTRY POINT for the fleet secrets/security plan
+#
+# Single command to plan all security work across the secrets surface:
+#   Phase 1 — secrets live catalog + undeclared-secret reconciliation
+#             (playbooks/secrets-catalog.yml)
+#   Phase 2 — declared slot compliance (missing / bad-mode / key-missing /
+#             consumer enablement) (playbooks/secrets-compliance.yml)
+#
+# Both phases are read-only by default; each phase owns its own approval gate:
+#   - catalog:      -e secrets_catalog_fail_on_drift=true
+#   - compliance:   -e compliance_fail_on_drift=true
+# Remediation write paths remain separate and approval-gated:
+#   - remediate-secret-modes-batch.yml (-e secret_mode_batch_approved=true)
+#   - deploy-rotate-or-key.yml (pin gate)
+#
+# Usage (from the chaba controller root — pass -i explicitly; ansible.cfg lives
+# in ansible/, so running from the repo root without -i yields an empty inventory):
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml \
+#     -e '{"compliance_host_limit":["idc03"],"secrets_catalog_host_limit":["idc03"]}'
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/security-plan.yml \
+#     -e compliance_fail_on_drift=true -e secrets_catalog_fail_on_drift=true
+
+- name: Security control plan — phase 1 (secrets live catalog)
+  hosts: localhost
+  gather_facts: false
+  become: false
+
+  vars:
+    secrets_manifest_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.yml"
+    # Machine-owned generated half of the catalog (merged by the loader below).
+    secrets_catalog_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.catalog.yml"
+    secrets_catalog_host_limit: []
+    secrets_catalog_fail_on_drift: false
+    compliance_include_status: false
+    secrets_catalog_allowed_file_modes: ["0600", "0400"]
+    secrets_catalog_max_entries: 5000
+    secrets_catalog_show_limit: 200
+    secrets_catalog_name_regex: "(secret|token|credential|passwd|passphrase|auth|key|env)"
+    # Trees that match the name regex but hold no secret material (browser
+    # profiles, caches, VCS/vendor trees, systemd unit files).
+    secrets_catalog_exclude_regex: "/(\\.?venv|site-packages|__pycache__|node_modules|dist|Partitions|logs?|Cache|cache|CacheStorage|GPUCache|Code Cache|Service Worker|Local Storage|Session Storage|IndexedDB|blob_storage|Crashpad|DawnGraphiteCache|DawnWebGPUCache|Shared Dictionary|google-chrome[^/]*|chromium[^/]*|BraveSoftware|mozilla|firefox[^/]*|snap|\\.git|\\.cache|gev-cast-profile|playlive-chrome)/|Trust Tokens|Local State|\\.(service|timer|socket|target|path|log|pyc|js|mjs|css|html|map|ts|tsx|woff2?|ttf|png|jpe?g|svg|ico|node|so|dylib|py|gz|tgz|zip|tar|whl)$"
+    secrets_catalog_roots:
+      - ".config"
+      - ".local/share"
+    secrets_catalog_strict_roots:
+      - ".config/secrets/"
+      - ".config/ada-ha/"
+
+  tasks:
+    - name: Load credential manifest + generated catalog (metadata only, no values)
+      ansible.builtin.set_fact:
+        _manifest_base: "{{ lookup('ansible.builtin.file', secrets_manifest_path) | from_yaml }}"
+        _catalog_doc: "{{ lookup('ansible.builtin.file', secrets_catalog_path) | from_yaml }}"
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Merge generated catalog into manifest
+      ansible.builtin.set_fact:
+        _manifest: "{{ _manifest_base | combine({'credentials': (_manifest_base.credentials + (_catalog_doc.credentials | default([])))}) }}"
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Derive slot checks from manifest
+      ansible.builtin.set_fact:
+        _slot_checks: "{{ (_slot_doc | from_yaml) or [] }}"
+      vars:
+        _slot_doc: |
+          {% for c in _manifest.credentials %}
+          {% if c.kind | default('') != 'procedure' %}
+          {% for s in c.slots | default([]) %}
+          {% if s.file is defined and s.file and (compliance_include_status | bool or s.status is not defined) %}
+          - id: {{ c.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.file | to_json }}
+            stype: {{ s.type | default('var') | to_json }}
+            var: {{ s.var | default('') | to_json }}
+            status: {{ s.status | default('') | to_json }}
+            expires: {{ (s.expires | default(c.expires | default(''))) | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% endif %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Derive consumer unit checks from manifest
+      ansible.builtin.set_fact:
+        _unit_checks: "{{ (_unit_doc | from_yaml) or [] }}"
+      vars:
+        _unit_doc: |
+          {% for c in _manifest.credentials %}
+          {% for u in c.consumers | default([]) %}
+          {% if u is mapping and u.unit is defined and u.unit is string and u.unit is match('^[A-Za-z0-9_.@-]+\\.(service|timer|socket)$') %}
+          - id: {{ c.id | to_json }}
+            host: {{ u.host | to_json }}
+            unit: {{ u.unit | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Resolve which hosts can be checked
+      ansible.builtin.set_fact:
+        _ref_hosts: "{{ (_slot_checks + _unit_checks) | map(attribute='host') | unique | list }}"
+        _unknown_hosts: "{{ (_slot_checks + _unit_checks) | map(attribute='host') | unique | difference(groups['all']) | list }}"
+        _eligible_hosts: "{{ (_slot_checks + _unit_checks) | map(attribute='host') | unique | intersect(groups['all']) | difference(groups['disabled'] | default([])) | list }}"
+      tags: [secrets, catalog]
+
+    - name: Compute target host list
+      ansible.builtin.set_fact:
+        _target_hosts: >-
+          {{ (secrets_catalog_host_limit | length > 0) | ternary(
+               _eligible_hosts | intersect(secrets_catalog_host_limit) | list,
+               _eligible_hosts) }}
+      tags: [secrets, catalog]
+
+    - name: Resolve HOME on each target host (read-only)
+      ansible.builtin.command: printenv HOME
+      loop: "{{ _target_hosts }}"
+      delegate_to: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _home_probe
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Map host to HOME
+      ansible.builtin.set_fact:
+        _homes: "{{ (_home_doc | from_yaml) or {} }}"
+      vars:
+        _home_doc: |
+          {% for r in _home_probe.results %}
+          {{ r.item | to_json }}: {{ (r.stdout | default('') | trim) | to_json }}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Expand tilde in slot paths
+      ansible.builtin.set_fact:
+        _slot_expanded: "{{ (_expanded_doc | from_yaml) or [] }}"
+      vars:
+        _expanded_doc: |
+          {% for s in _slot_checks if s.host in _target_hosts and _homes[s.host] | default('') %}
+          {% if s.stype == 'unit' or s.path.endswith('.conf') or s.path.endswith('.container') %}
+          {% set cls = 'unit' %}
+          {% elif s.path.endswith('.sh') %}
+          {% set cls = 'script' %}
+          {% elif s.var is match('^[A-Z][A-Z0-9_]*$') %}
+          {% set cls = 'env' %}
+          {% else %}
+          {% set cls = 'file' %}
+          {% endif %}
+          - id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ ((_homes[s.host] ~ '/' ~ s.path[2:]) if s.path.startswith('~/') else s.path) | to_json }}
+            declared_path: {{ s.path | to_json }}
+            stype: {{ s.stype | to_json }}
+            expires: {{ (s.expires | default("")) | to_json }}
+            slot_class: {{ cls | to_json }}
+            var: {{ s.var | to_json }}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Batched catalog sweep per host (ONE probe, metadata only)
+      ansible.builtin.shell: |
+        {% for root in secrets_catalog_roots %}
+        if [ -d "$HOME/{{ root }}" ]; then
+          find "$HOME/{{ root }}" -type f 2>/dev/null \
+            | grep -Ei '{{ secrets_catalog_name_regex }}' \
+            | grep -Ev '{{ secrets_catalog_exclude_regex }}' \
+            | head -n {{ secrets_catalog_max_entries }} \
+            | while IFS= read -r f; do
+                m=$(stat -c '%04a' "$f" 2>/dev/null) || continue
+                k=$(grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' "$f" 2>/dev/null \
+                    | cut -d= -f1 | sort -u | paste -sd, -)
+                printf '%s\t%s\t%s\n' "$m" "$f" "$k"
+              done
+        fi
+        {% endfor %}
+      loop: "{{ _target_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: "{{ item }}"
+      become: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _catalog_sweep
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Collect unit references per host (read-only, paths only)
+      ansible.builtin.shell: |
+        grep -rhoE '%h/[A-Za-z0-9_./@-]+|/home/[A-Za-z0-9_./@-]+' \
+          "$HOME/.config/systemd/user" "$HOME/.config/containers/systemd" \
+          2>/dev/null | sort -u
+      loop: "{{ _target_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: "{{ item }}"
+      become: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _unit_refs
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Assemble catalog entries (paths, modes, key names only)
+      ansible.builtin.set_fact:
+        _catalog_entries: "{{ (_entries_doc | from_yaml) or [] }}"
+      vars:
+        _entries_doc: |
+          {% for r in (_catalog_sweep.results | default([])) %}
+          {% for line in ((r.stdout | default('')).splitlines()) %}
+          {% set parts = line.split('\t') %}
+          {% if parts | length >= 2 %}
+          - host: {{ r.item | to_json }}
+            mode: {{ parts[0] | to_json }}
+            path: {{ parts[1] | to_json }}
+            keys: {{ (parts[2] | default('')) | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Map unit references per host
+      ansible.builtin.set_fact:
+        _refs_by_host: "{{ _refs_doc | from_yaml }}"
+      vars:
+        _refs_doc: |
+          {% for r in (_unit_refs.results | default([])) %}
+          {% set home = _homes[r.item] | default('') %}
+          {{ r.item | to_json }}: {{ ((r.stdout | default('')).splitlines() | map('regex_replace', '^%h', home) | unique | list) | to_json }}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Assemble catalog findings (undeclared secret files, strict-root modes)
+      ansible.builtin.set_fact:
+        _catalog_findings: "{{ (_findings_doc | from_yaml) or [] }}"
+      vars:
+        _findings_doc: |
+          {% for e in (_catalog_entries | default([])) %}
+          {% set declared = e.path in (_slot_expanded | map(attribute='path') | list) %}
+          {% set home = _homes[e.host] | default('') %}
+          {% set strict = (secrets_catalog_strict_roots | select('in', e.path[home | length:] ~ '/') | list | length > 0) %}
+          {% if not declared %}
+          {% if strict and e.mode not in secrets_catalog_allowed_file_modes %}
+          - severity: error
+            kind: undeclared-secret-bad-mode
+            id: catalog
+            host: {{ e.host | to_json }}
+            path: {{ e.path | to_json }}
+            detail: {{ ('undeclared secret-shaped file with mode ' ~ e.mode ~ ' outside ' ~ (secrets_catalog_allowed_file_modes | join('/'))) | to_json }}
+          {% else %}
+          - severity: warn
+            kind: undeclared-secret
+            id: catalog
+            host: {{ e.host | to_json }}
+            path: {{ e.path | to_json }}
+            detail: {{ ('secret-shaped file (mode ' ~ e.mode ~ ') present on host but not declared in ssot.secrets.yml') | to_json }}
+          {% endif %}
+          {% endif %}
+          {% set refs = ((_refs_by_host | default({}))[e.host] | default([])) %}
+          {% if ('/.config/secrets/' in e.path) and (e['keys'] | length > 0) and not (refs | select('in', e.path) | list) %}
+          - severity: info
+            kind: slot-unreferenced
+            id: catalog
+            host: {{ e.host | to_json }}
+            path: {{ e.path | to_json }}
+            detail: "env file with keys but no systemd unit references it (orphan candidate)"
+          {% endif %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, catalog]
+
+    - name: Secrets catalog summary (no values)
+      ansible.builtin.debug:
+        msg:
+          - "hosts scanned: {{ _target_hosts | length }}"
+          - "files cataloged: {{ (_catalog_entries | default([])) | length }}"
+          - "undeclared findings: {{ (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'warn') | list | length }}"
+          - "errors: {{ (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'error') | list | length }}"
+          - "warnings: {{ (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'warn') | list | length }}"
+          - "info: {{ (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'info') | list | length }}"
+          - "unreferenced secrets-root env files: {{ (_catalog_findings | default([])) | selectattr('kind', 'equalto', 'slot-unreferenced') | list | length }}"
+      tags: [secrets, catalog]
+
+    - name: Drift detail (catalog, capped)
+      ansible.builtin.debug:
+        msg:
+          - "showing {{ [(_catalog_findings | default([])) | length, secrets_catalog_show_limit] | min }} of {{ (_catalog_findings | default([])) | length }} findings"
+          - "{{ (((_catalog_findings | default([])) | sort(attribute='severity')) | batch(secrets_catalog_show_limit | int) | first | default([])) }}"
+      when: (_catalog_findings | default([])) | length > 0
+      tags: [secrets, catalog]
+
+    - name: Record catalog error count (gate evaluated after phase 2)
+      ansible.builtin.set_fact:
+        _catalog_error_count: "{{ (_catalog_findings | default([])) | selectattr('severity', 'equalto', 'error') | list | length }}"
+      tags: [secrets, catalog]
+
+- name: Security control plan — phase 2 (declared slot compliance)
+  hosts: localhost
+  gather_facts: false
+  become: false
+
+  vars:
+    secrets_manifest_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.yml"
+    # Machine-owned generated half of the catalog (merged by the loader below).
+    secrets_catalog_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.catalog.yml"
+    compliance_include_status: false
+    compliance_fail_on_drift: false
+    compliance_host_limit: []
+    compliance_allowed_file_modes: ["0600", "0400"]
+    # Credential slots may declare `expires: YYYY-MM-DD`; expired = ERROR,
+    # expiring within this window = WARN.
+    compliance_expiry_warn_days: 30
+    compliance_allowed_dir_modes: ["0700"]
+    compliance_allowed_unit_modes: ["0600", "0644"]
+    compliance_allowed_script_modes: ["0700", "0755"]
+    compliance_protected_roots:
+      - "~/.config/secrets/"
+      - "~/.config/ada-ha/"
+      - "~/.local/share/"
+
+  tasks:
+    - name: Load credential manifest + generated catalog (metadata only, no values)
+      ansible.builtin.set_fact:
+        _manifest_base: "{{ lookup('ansible.builtin.file', secrets_manifest_path) | from_yaml }}"
+        _catalog_doc: "{{ lookup('ansible.builtin.file', secrets_catalog_path) | from_yaml }}"
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Merge generated catalog into manifest
+      ansible.builtin.set_fact:
+        _manifest: "{{ _manifest_base | combine({'credentials': (_manifest_base.credentials + (_catalog_doc.credentials | default([])))}) }}"
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Derive slot checks from manifest
+      ansible.builtin.set_fact:
+        _slot_checks: "{{ (_slot_doc | from_yaml) or [] }}"
+      vars:
+        _slot_doc: |
+          {% for c in _manifest.credentials %}
+          {% if c.kind | default('') != 'procedure' %}
+          {% for s in c.slots | default([]) %}
+          {% if s.file is defined and s.file and (compliance_include_status | bool or s.status is not defined) %}
+          - id: {{ c.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.file | to_json }}
+            stype: {{ s.type | default('var') | to_json }}
+            var: {{ s.var | default('') | to_json }}
+            status: {{ s.status | default('') | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% endif %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Derive consumer unit checks from manifest
+      ansible.builtin.set_fact:
+        _unit_checks: "{{ (_unit_doc | from_yaml) or [] }}"
+      vars:
+        _unit_doc: |
+          {% for c in _manifest.credentials %}
+          {% for u in c.consumers | default([]) %}
+          {% if u is mapping and u.unit is defined and u.unit is string and u.unit is match('^[A-Za-z0-9_.@-]+\\.(service|timer|socket)$') %}
+          - id: {{ c.id | to_json }}
+            host: {{ u.host | to_json }}
+            unit: {{ u.unit | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Resolve which hosts can be checked
+      ansible.builtin.set_fact:
+        _ref_hosts: "{{ (_slot_checks + _unit_checks) | map(attribute='host') | unique | list }}"
+        _unknown_hosts: "{{ (_slot_checks + _unit_checks) | map(attribute='host') | unique | difference(groups['all']) | list }}"
+        _eligible_hosts: "{{ (_slot_checks + _unit_checks) | map(attribute='host') | unique | intersect(groups['all']) | difference(groups['disabled'] | default([])) | list }}"
+      tags: [secrets, compliance]
+
+    - name: Compute target host list
+      ansible.builtin.set_fact:
+        _target_hosts: >-
+          {{ (compliance_host_limit | length > 0) | ternary(
+               _eligible_hosts | intersect(compliance_host_limit) | list,
+               _eligible_hosts) }}
+      tags: [secrets, compliance]
+
+    - name: Resolve HOME on each target host (read-only)
+      ansible.builtin.command: printenv HOME
+      loop: "{{ _target_hosts }}"
+      delegate_to: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _home_probe
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Map host to HOME
+      ansible.builtin.set_fact:
+        _homes: "{{ (_home_doc | from_yaml) or {} }}"
+      vars:
+        _home_doc: |
+          {% for r in _home_probe.results %}
+          {{ r.item | to_json }}: {{ (r.stdout | default('') | trim) | to_json }}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Expand tilde in slot paths
+      ansible.builtin.set_fact:
+        _slot_expanded: "{{ (_expanded_doc | from_yaml) or [] }}"
+      vars:
+        _expanded_doc: |
+          {% for s in _slot_checks if s.host in _target_hosts and _homes[s.host] | default('') %}
+          {% if s.stype == 'unit' or s.path.endswith('.conf') or s.path.endswith('.container') %}
+          {% set cls = 'unit' %}
+          {% elif s.path.endswith('.sh') %}
+          {% set cls = 'script' %}
+          {% elif s.var is match('^[A-Z][A-Z0-9_]*$') %}
+          {% set cls = 'env' %}
+          {% else %}
+          {% set cls = 'file' %}
+          {% endif %}
+          - id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ ((_homes[s.host] ~ '/' ~ s.path[2:]) if s.path.startswith('~/') else s.path) | to_json }}
+            declared_path: {{ s.path | to_json }}
+            stype: {{ s.stype | to_json }}
+            slot_class: {{ cls | to_json }}
+            var: {{ s.var | to_json }}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Derive declared secret directory checks
+      ansible.builtin.set_fact:
+        _dir_checks: "{{ ((_dir_doc | from_yaml) or []) | unique(attribute='path') | list }}"
+      vars:
+        _dir_doc: |
+          {% for s in _slot_expanded %}
+          {% set parent = s.path.rsplit('/', 1)[0] %}
+          {% set declared_parent = s.declared_path.rsplit('/', 1)[0] %}
+          - host: {{ s.host | to_json }}
+            path: {{ parent | to_json }}
+            declared_path: {{ declared_parent | to_json }}
+            protected: {{ (compliance_protected_roots | select('in', declared_parent ~ '/') | list | length > 0) | string | lower }}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Stat declared secret directories (metadata only)
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        follow: true
+        get_checksum: false
+        get_attributes: false
+      loop: "{{ _dir_checks }}"
+      loop_control:
+        label: "{{ item.host }}:{{ item.path }}"
+      delegate_to: "{{ item.host }}"
+      become: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _dir_stat
+      no_log: true
+      when: item.host in _target_hosts
+      tags: [secrets, compliance]
+
+    - name: Stat each slot path (existence + mode only)
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        follow: true
+        get_checksum: false
+        get_attributes: false
+      loop: "{{ _slot_expanded }}"
+      loop_control:
+        label: "{{ item.host }}:{{ item.path }}"
+      delegate_to: "{{ item.host }}"
+      become: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _slot_stat
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Check env var KEY presence (grep -q emits no value)
+      ansible.builtin.command:
+        argv: "{{ (['grep', '-qE', ('^' ~ item.var ~ '='), item.path]
+                  if item.slot_class == 'env'
+                  else ['grep', '-qE', ('Environment[= ]+\"?' ~ item.var ~ '='), item.path]) }}"
+      loop: "{{ _slot_expanded }}"
+      loop_control:
+        label: "{{ item.host }}:{{ item.var }}"
+      delegate_to: "{{ item.host }}"
+      become: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _var_probe
+      no_log: true
+      when: item.slot_class in ['env', 'unit'] and item.var is match('^[A-Z][A-Z0-9_]*$')
+      tags: [secrets, compliance]
+
+    - name: Check consumer unit enablement (read-only)
+      ansible.builtin.shell: |
+        systemctl is-enabled "{{ item.unit }}" 2>/dev/null || \
+          systemctl --user is-enabled "{{ item.unit }}" 2>/dev/null || true
+      loop: "{{ _unit_checks }}"
+      loop_control:
+        label: "{{ item.host }}:{{ item.unit }}"
+      delegate_to: "{{ item.host }}"
+      become: false
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _unit_probe
+      no_log: true
+      when: item.host in _target_hosts
+      tags: [secrets, compliance]
+
+    - name: Assemble findings (paths and modes only)
+      ansible.builtin.set_fact:
+        _findings: "{{ _findings_doc | from_yaml }}"
+      vars:
+        _findings_doc: |
+          {% for h in _unknown_hosts %}
+          - severity: info
+            kind: host-not-in-inventory
+            id: manifest
+            host: {{ h | to_json }}
+            path: "-"
+            detail: "referenced by manifest but absent from inventory; skipped"
+          {% endfor %}
+          {% for r in _slot_stat.results %}
+          {% set s = r.item %}
+          {% if r.unreachable | default(false) %}
+          - severity: warn
+            kind: unreachable
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: "host unreachable; slot not checked"
+          {% elif not (r.stat is defined and r.stat.exists) %}
+          - severity: error
+            kind: missing
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: "slot path does not exist"
+          {% elif r.stat.isdir | default(false) %}
+          - severity: info
+            kind: directory-slot
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: "directory slot (archived/quarantine); mode check skipped"
+          {% elif s.slot_class == 'unit' and r.stat.mode not in compliance_allowed_unit_modes %}
+          - severity: info
+            kind: unit-mode-outlier
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: {{ ('unit file mode ' ~ r.stat.mode ~ ' outside ' ~ (compliance_allowed_unit_modes | join('/')) ~ '; not a raw secret file') | to_json }}
+          {% elif s.slot_class == 'script' and r.stat.mode not in compliance_allowed_script_modes %}
+          - severity: info
+            kind: script-mode-outlier
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: {{ ('credential helper script mode ' ~ r.stat.mode ~ ' outside ' ~ (compliance_allowed_script_modes | join('/'))) | to_json }}
+          {% elif s.slot_class not in ['unit', 'script'] and r.stat.mode not in compliance_allowed_file_modes %}
+          - severity: error
+            kind: bad-mode
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: {{ ('mode ' ~ r.stat.mode ~ ' outside allowed ' ~ (compliance_allowed_file_modes | join('/'))) | to_json }}
+          {% elif r.stat.islnk | default(false) %}
+          - severity: info
+            kind: symlink-slot
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: {{ ('symlink -> ' ~ (r.stat.lnk_source | default('?'))) | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% for r in _dir_stat.results if not r.skipped | default(false) %}
+          {% set d = r.item %}
+          {% if r.unreachable | default(false) %}
+          - severity: warn
+            kind: dir-unreachable
+            id: manifest
+            host: {{ d.host | to_json }}
+            path: {{ d.path | to_json }}
+            detail: "host unreachable; directory not checked"
+          {% elif not (r.stat is defined and r.stat.exists) %}
+          - severity: error
+            kind: dir-missing
+            id: manifest
+            host: {{ d.host | to_json }}
+            path: {{ d.declared_path | to_json }}
+            detail: "declared secret directory does not exist"
+          {% elif r.stat.mode not in compliance_allowed_dir_modes %}
+          {% if d.protected | bool %}
+          - severity: error
+            kind: dir-bad-mode
+            id: manifest
+            host: {{ d.host | to_json }}
+            path: {{ d.declared_path | to_json }}
+            detail: {{ ('directory mode ' ~ r.stat.mode ~ ' outside allowed ' ~ (compliance_allowed_dir_modes | join('/'))) | to_json }}
+          {% else %}
+          - severity: info
+            kind: dir-outside-root-mode
+            id: manifest
+            host: {{ d.host | to_json }}
+            path: {{ d.declared_path | to_json }}
+            detail: {{ ('directory mode ' ~ r.stat.mode ~ ' — outside designated roots; not enforced') | to_json }}
+          {% endif %}
+          {% endif %}
+          {% endfor %}
+          {% for r in _var_probe.results if not r.skipped | default(false) %}
+          {% set s = r.item %}
+          {% if (r.rc | default(1)) != 0 %}
+          - severity: error
+            kind: var-key-missing
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.path | to_json }}
+            detail: {{ ('env key ' ~ s.var ~ ' not present') | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% set _today = lookup('pipe', 'date +%Y-%m-%d') %}
+          {% set _warn_until = lookup('pipe', 'date -d "+' ~ (compliance_expiry_warn_days | int) ~ ' days" +%Y-%m-%d') %}
+          {% for s in _slot_expanded if s.expires %}
+          {% if s.expires < _today %}
+          - severity: error
+            kind: expired
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.declared_path | to_json }}
+            detail: {{ ('credential expired on ' ~ s.expires) | to_json }}
+          {% elif s.expires < _warn_until %}
+          - severity: warn
+            kind: expiring-soon
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.declared_path | to_json }}
+            detail: {{ ('credential expires ' ~ s.expires) | to_json }}
+          {% endif %}
+          {% endfor %}
+          {% for s in _slot_expanded %}
+          {% if not (compliance_protected_roots | select('in', s.declared_path) | list) %}
+          - severity: info
+            kind: outside-protected-root
+            id: {{ s.id | to_json }}
+            host: {{ s.host | to_json }}
+            path: {{ s.declared_path | to_json }}
+            detail: "slot path is outside the policy's designated secret roots"
+          {% endif %}
+          {% endfor %}
+          {% for r in _unit_probe.results if not r.skipped | default(false) %}
+          {% set u = r.item %}
+          {% if r.unreachable | default(false) %}
+          - severity: warn
+            kind: unit-unreachable
+            id: {{ u.id | to_json }}
+            host: {{ u.host | to_json }}
+            path: {{ u.unit | to_json }}
+            detail: "host unreachable; unit not checked"
+          {% elif (r.stdout | default('')) is not search('enabled|static|indirect|generated') %}
+          - severity: warn
+            kind: unit-not-enabled
+            id: {{ u.id | to_json }}
+            host: {{ u.host | to_json }}
+            path: {{ u.unit | to_json }}
+            detail: "consumer unit not enabled / not found (static oneshot units are accepted)"
+          {% endif %}
+          {% endfor %}
+      no_log: true
+      tags: [secrets, compliance]
+
+    - name: Compliance summary (no values)
+      ansible.builtin.debug:
+        msg:
+          - "manifest credentials: {{ _manifest.credentials | length }}"
+          - "slots declared/checked: {{ _slot_checks | length }}/{{ _slot_expanded | length }}"
+          - "consumer units checked: {{ _unit_checks | selectattr('host', 'in', _target_hosts) | list | length }}"
+          - "errors: {{ _findings | selectattr('severity', 'equalto', 'error') | list | length }}"
+          - "warnings: {{ _findings | selectattr('severity', 'equalto', 'warn') | list | length }}"
+          - "info: {{ _findings | selectattr('severity', 'equalto', 'info') | list | length }}"
+      tags: [secrets, compliance]
+
+    - name: Drift detail
+      ansible.builtin.debug:
+        msg: "{{ _findings }}"
+      when: _findings | length > 0
+      tags: [secrets, compliance]
+
+    - name: Record compliance error count
+      ansible.builtin.set_fact:
+        _compliance_error_count: "{{ _findings | selectattr('severity', 'equalto', 'error') | list | length }}"
+      tags: [secrets, compliance]
+
+    - name: Fail on ERROR drift when configured (after both phases reported)
+      ansible.builtin.fail:
+        msg: >-
+          Secrets plan drift: catalog errors={{ _catalog_error_count | default(0) }}
+          (gate {{ secrets_catalog_fail_on_drift | default(false) }}),
+          compliance errors={{ _compliance_error_count }} (gate {{ compliance_fail_on_drift }})
+      when: >-
+        ((secrets_catalog_fail_on_drift | default(false)) | bool and (_catalog_error_count | default(0) | int) > 0)
+        or ((compliance_fail_on_drift | bool) and (_compliance_error_count | int) > 0)
+      tags: [secrets, compliance]

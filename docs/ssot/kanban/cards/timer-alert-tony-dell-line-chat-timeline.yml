@@ -1,0 +1,34 @@
+id: timer-alert-tony-dell-line-chat-timeline
+title: Timer line-chat-timeline on tony-dell disabled
+column: backlog
+updated: 2026-12-19 20:02
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`line-chat-timeline.timer` on `tony-dell` is disabled but expected active (audit census / critical list).
+  Deliberate? If not: `systemctl --user enable --now line-chat-timeline.timer`. See CMS `timer-timeline`.'
+ref: OPS-2469
+comms:
+- at: 2026-12-14 20:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:48
+  from: devin
+  text: '[still suspicious] `line-chat-timeline.timer` on `tony-dell` is disabled but expected active (audit census
+    / critical list). Deliberate? If not: `systemctl --user enable --now line-chat-timeline.timer`. See CMS `timer-timeline`.'
+- at: 2026-12-16 01:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec: 'Goal: Enable and start the `line-chat-timeline.timer` systemd user service on host `tony-dell`. Host: tony-dell.
+  Repo: chaba. Constraints: Execute the command `systemctl --user enable --now line-chat-timeline.timer` on target
+  host `tony-dell` unless determined to be a deliberate disable per CMS `timer-timeline`. Done-condition: `systemctl
+  --user is-active --quiet line-chat-timeline.timer` and `systemctl --user is-enabled --quiet line-chat-timeline.timer`
+  both return exit code 0 on `tony-dell`.'
+spec_verified: '2026-12-19'

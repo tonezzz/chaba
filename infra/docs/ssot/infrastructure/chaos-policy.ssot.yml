@@ -1,0 +1,13 @@
+---
+chaos_policy_version: "1.0"
+enabled: true
+target_environment: "development"
+experiments:
+  - name: "simulate-service-outage"
+    target_service: "board-api"
+    action: "drop_health_endpoint"
+  - name: "simulate-terraform-drift"
+    target_resource: "google_compute_instance.gemini_gpu"
+    action: "inject_attribute_diff"
+auto_remediate_verification: true
+max_recovery_timeout_seconds: 60

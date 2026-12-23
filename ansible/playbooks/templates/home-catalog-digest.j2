@@ -1,0 +1,50 @@
+# Home-dir catalog digest — {{ run_date }}
+
+Weekly read-only survey of `~` on every managed host, run by
+`ansible/playbooks/home-catalog.yml` via `scripts/ops/home-catalog.py`.
+Machine artifacts on the controller: `reports/home-catalog/latest.json`,
+`reports/home-catalog/<host>-{{ run_date }}.json`, `digest-{{ run_date }}.md`.
+
+Sizes are `du -x -B1` allocated bytes. `file_count` is sampled under a
+~50 s/host budget — `—` means the budget ran out, not zero files.
+`class_guess` is a name heuristic for the phase-2 tidy review, not a
+verdict. depth-2 covers `.cache` / `.config` / `.local` only.
+
+{% for h in host_order %}
+{% set cat = catalog_doc.hosts[h] %}
+## {{ h }}
+{% if (cat.unreachable | default(false)) or (cat.error is defined) %}
+- **unreachable / error:** {{ cat.error | default('host unreachable') }}
+{% else %}
+- home `{{ cat.home }}` — {{ cat.entries | length }} top-level entries, catalog took {{ cat.elapsed_s }}s ({{ cat.generated_at }})
+
+### Top 20 by size
+| # | name | size | class | files | mtime |
+|---|------|------|-------|-------|-------|
+{% for e in cat.entries[:20] %}
+| {{ loop.index }} | `{{ e.name }}` | {{ (e.size_bytes / 1073741824) | round(2) if e.size_bytes is not none else '—' }} GiB | {{ e.class_guess }} | {{ e.file_count if e.file_count is not none else '—' }} | {{ (e.mtime or '')[:10] }} |
+{% endfor %}
+
+### residue-class entries
+{% set res = cat.entries | selectattr('class_guess', 'equalto', 'residue') | list %}
+{% if res %}
+| name | size | mtime |
+|------|------|-------|
+{% for e in res %}
+| `{{ e.name }}` | {{ (e.size_bytes / 1073741824) | round(2) if e.size_bytes is not none else '—' }} GiB | {{ (e.mtime or '')[:10] }} |
+{% endfor %}
+{% else %}
+_none_
+{% endif %}
+
+{% for d2name, kids in cat.depth2.items() | sort %}
+### depth-2: `{{ d2name }}` (top 8)
+| name | size | class |
+|------|------|-------|
+{% for e in kids[:8] %}
+| `{{ e.name }}` | {{ (e.size_bytes / 1073741824) | round(2) if e.size_bytes is not none else '—' }} GiB | {{ e.class_guess }} |
+{% endfor %}
+
+{% endfor %}
+{% endif %}
+{% endfor %}

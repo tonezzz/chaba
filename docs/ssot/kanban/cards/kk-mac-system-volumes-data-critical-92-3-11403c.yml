@@ -1,0 +1,78 @@
+id: kk-mac-system-volumes-data-critical-92-3-11403c
+title: kk-mac /System/Volumes/Data critical (92%, 36.2G free) — needs Tony physical cleanup
+column: backlog
+updated: 2026-12-21 20:57
+brief: 'disk-auto-kk-mac-System-Volumes-Data sits in review unowned: kk-mac /System/Volumes/Data at 92% (36.2 GiB
+  free). kk-mac is a member device — ssh_enabled:false, agents cannot reach the disk. Only Tony at the machine (or
+  KK) can reclaim space.'
+priority: high
+tags:
+- disk
+- kk-mac
+- hardware
+- ops
+spec: 'Alert verified 2026-12-19 via disk-trend feed: kk-mac /System/Volumes/Data 92% used, 36.2 GiB free, card
+  disk-auto-kk-mac-System-Volumes-Data in review since the auto-triage sweep. kk-mac has no ssh (member device,
+  ssh_enabled:false pending KK sign-off) so no agent-side du/remediation is possible — this is a physical-access
+  task.
+
+
+  REQUESTED OF TONY/KK at the machine:
+
+  1. Check biggest consumers: du -x -d1 -h /System/Volumes/Data/Users/*/ 2>/dev/null | sort -rh | head; common whales
+  on macOS: ~/Library/Caches, ~/Library/Developer/Xcode (DerivedData, iOS DeviceSupport, Archives), ~/Library/Containers,
+  ~/Downloads, Time Machine local snapshots (tmutil listlocalsnapshots / — thin locals can hold tens of GB), Docker.raw
+  if Docker Desktop installed.
+
+  2. Safe wins without judgement: tmutil deletelocalsnapshots (or thinlocalsnapshots), empty Trash, clear ~/Library/Caches
+  selectively, Xcode DerivedData.
+
+  3. Report back the top-3 dirs so a follow-up card can decide on bigger moves (external drive offload?).
+
+
+  DONE-WHEN: /System/Volumes/Data below ~80% OR a comment records the top consumers + a decision on offload. Not
+  time-critical at 36G free but unowned-critical alerts are the failure pattern this card exists to fix.'
+ref: OPS-2773
+comms:
+- at: 2026-12-19 22:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 22:25
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 22:25
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: refs verified 2026-12-19: disk-auto card exists in review,
+    kk-mac ssh_enabled:false in ansible inventory, df figure from disk-trend feed'
+- at: 2026-12-19 22:25
+  from: devin
+  text: 'raised request kk-mac-system-volumes-data-is-at-92-36-2-5333cc: kk-mac /System/Volumes/Data is at 92% (36.2G
+    free) and agents cannot reach the disk (member device, ssh disabled). Can y'
+- at: 2026-12-20 10:37
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-21 20:57
+  from: tony
+  text: 'answered kk-mac-system-volumes-data-is-at-92-36-2-5333cc: I will clean it up at the machine and comment
+    the top-3 dirs'
+- at: 2026-12-21 20:57
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+spec_verified: '2026-12-19'
+requests:
+- id: kk-mac-system-volumes-data-is-at-92-36-2-5333cc
+  ask: kk-mac /System/Volumes/Data is at 92% (36.2G free) and agents cannot reach the disk (member device, ssh disabled).
+    Can you do a cleanup pass at the machine?
+  status: answered
+  at: 2026-12-19 22:25
+  from: devin
+  options:
+  - I will clean it up at the machine and comment the top-3 dirs
+  - Have KK do it
+  - Defer — 36G free is acceptable for now
+  - Other
+  suggested: I will clean it up at the machine and comment the top-3 dirs
+  escalated_at: 2026-12-20 10:37
+  answer: I will clean it up at the machine and comment the top-3 dirs
+awaiting_action: true

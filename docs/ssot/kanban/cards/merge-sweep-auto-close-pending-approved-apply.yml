@@ -1,0 +1,198 @@
+id: merge-sweep-auto-close-pending-approved-apply
+title: merge-sweep auto-closes cards with approved-but-unexecuted prod applies
+column: done
+updated: 2026-12-19 20:02
+brief: 'Observed 2026-12-19 on idc02-aide-scope-exclude-volatile-data-d-7b63e1 (SEC-2279): Tony approved the aide
+  rescope apply 2026-12-13 14:25 (''Apply idc02+mn01, stop stale scan''). Dispatch codified the fix + verified report-mode,
+  merge-sweep auto-closed the card ''verified'' — but the gated ansible apply (audit_aide_apply=true) never ran.
+  Result: card done for 6 days while idc02 aide kept hashing ~194G daily at >100% CPU, contributing to load/core>1.5
+  gating all local runner claims. Apply only executed 2026-12-19 when a human noticed.'
+priority: medium
+tags:
+- kanban
+- pipeline
+spec: 'Goal: merge-sweep''s ''verified -> done'' check must account for approved actions that require a gated/manual
+  apply step, not just code landing. Host/Repo: chaba, scripts/board/ merge-sweep + answer-sweep. Evidence: card
+  idc02-aide-scope-exclude-volatile-data-d-7b63e1 comms — request status:answered at 12-13 14:21/14:25, chaba noted
+  ''answer recorded but no active action — card needs triage'' at 17:02, merge-sweep auto-closed at 17:07 anyway.
+  Fix options: (a) auto-close refuses when card has requests answered <N days ago whose options imply an apply/execute
+  step and no post-answer apply evidence exists; (b) answered apply-type requests spawn an execution task/card instead
+  of relying on triage; (c) minimum: merge-sweep comment flags ''answered request with no observed execution'' instead
+  of silently closing. Related: answer-sweep-consume-gap (done 12-12) covered re-arm; this is the auto-close side
+  of the same hole.'
+ref: KNB-2689
+comms:
+- at: 2026-12-19 15:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 15:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 17:30
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.06 > 0.7)'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:34
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~190s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~145s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~222s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~46s left)'
+- at: 2026-12-19 18:43
+  from: con01
+  text: claimed
+- at: 2026-12-19 18:44
+  from: chaba
+  text: started devin-task-20261219-184432-goal-merge-sweep-s-verified-do on con01 (dispatch executor=devin)
+- at: 2026-12-19 18:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): Board request answers do NOT execute themselves — an auto-close between answer
+    a; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; runner-agent `_request_answer()` returns ANY answered `job-input-<cid>`
+    request ; [vi-score-reweight-evidence-based] primer injected 8 lesson(s): idc02''s kanban-d; [checkout-divergence-alarm-wiring]
+    primer injected 8 lesson(s'
+- at: 2026-12-19 18:50
+  from: devin
+  text: 'done: merge-sweep verified->done now holds on fresh (<14d, MERGE_SWEEP_APPLY_ANSWER_DAYS) answered apply-type
+    asks with no post-answer execution evidence — close_hold_reason + drain_verified flag apply_hold; stale answers
+    close with a WARNING comms/auto_close note. kanban-act t2 drain gates on the same pending_apply_answer() so
+    it cannot bypass. Replayed the idc02-aide card: at 12-13 17:07 both approvals would have held in review; today
+    the real ansible-run apply=True rc=0 comms correctly reads '
+- at: 2026-12-19 18:52
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-184432-goal-merge-sweep-s-verified-do no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 18:53
+  from: chaba
+  text: 'merge-sweep: merged eb55bd53 (dispatch/20261219-184432-goal-merge-sweep-s-verified-do from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-184432-goal-merge-sweep-s-verified-do.md)
+    — auto-closed'
+- at: 2026-12-19 18:53
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-auto-close-pending-approved-apply on idc03 — merged eb55bd53
+    (dispatch/20261219-184432-goal-merge-sweep-s-verified-do from con01) -> origin/master — verified — auto- — merged
+    eb55bd53 (dispatch/20261219-184432-goal-merge-sweep-s-verified-do from con01) -> origin/master — verified —
+    auto-closed [evt-3191128572f976be]'
+- at: 2026-12-19 18:53
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-184432-goal-merge-sweep-s-verified-do,
+    branch dispatch/20261219-184432-goal-merge-sweep-s-verified-do on con01'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 18:59
+  from: chaba
+  text: pushed dispatch/20261219-184432-goal-merge-sweep-s-verified-do to origin
+- at: 2026-12-19 18:59
+  from: chaba
+  text: dispatch/20261219-184432-goal-merge-sweep-s-verified-do already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797676233
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-184432-goal-merge-sweep-s-verified-do
+  sweep:
+    stale_running: 2026-12-19 18:52
+  verified: true
+claim:
+  since: 2026-12-19 18:43
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 18:53
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-184432-goal-merge-sweep-s-verified-do.md
+spec_verified: '2026-12-19'

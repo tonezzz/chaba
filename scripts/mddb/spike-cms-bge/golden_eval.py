@@ -41,6 +41,8 @@ GEMINI = os.environ.get("GEMINI_PROXY", "http://127.0.0.1:11435")
 BGE = os.environ.get("BGE_SHIM", "http://100.102.134.91:11436")
 POOL_VEC_K = 12
 DOC_CHARS = 1500
+# Per-request oversample override (SRCH-005): 0/None = collection profile.
+OVERSAMPLE = float(os.environ.get("GOLDEN_OVERSAMPLE", "0") or 0)
 
 
 def post(url, payload, timeout=120):
@@ -52,9 +54,11 @@ def post(url, payload, timeout=120):
 
 
 def vsearch(coll, query, k=10):
-    d = post(f"{MDDB}/v1/vector-search",
-             {"collection": coll, "query": query, "topK": k,
-              "limit": k, "includeContent": False})
+    payload = {"collection": coll, "query": query, "topK": k,
+               "limit": k, "includeContent": False}
+    if OVERSAMPLE:
+        payload["oversample"] = OVERSAMPLE
+    d = post(f"{MDDB}/v1/vector-search", payload)
     return [((x.get("document") or {}).get("key") or x.get("key"))
             for x in (d.get("results") or [])]
 
@@ -301,7 +305,10 @@ def finish(rows, out):
     for arm in ("prod", "gemini", "bge"):
         vals = {m: [r[arm][m] for r in rows if arm in r]
                 for m in ("recall@5", "recall@10", "mrr")}
-        allrows[arm] = {m: round(sum(v) / len(v), 4) for m, v in vals.items()}
+        if not any(vals.values()):
+            continue
+        allrows[arm] = {m: round(sum(v) / len(v), 4)
+                        for m, v in vals.items() if v}
     summary["overall"] = allrows
 
     print("\n=== OVERALL ===")

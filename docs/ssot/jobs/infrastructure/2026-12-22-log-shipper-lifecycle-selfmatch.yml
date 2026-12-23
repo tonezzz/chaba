@@ -1,0 +1,117 @@
+---
+title: "log-shipper lifecycle keyword self-match — fix deployed fleet-wide"
+subtitle: >
+  2026-12-22, card log-shipper-unit-description-keyword-selfmatch
+  (mn01 dispatch). scripts/ada/log-shipper.py GREP+classify matched
+  keywords inside systemd lifecycle MESSAGE text (unit name AND
+  Description=), so every Started/Finished/Consumed line of
+  keyword-named units shipped to host-logs.
+icon: filter-x
+date: 2026-12-22
+card: log-shipper-unit-description-keyword-selfmatch
+status: deployed
+owner: devin
+
+summary: |
+  Root cause: journald MESSAGE for systemd bookkeeping embeds both the
+  unit name and its Description= text —
+  "Finished rika-wx-alert.service - RK600 weather alert poll (60s) ...",
+  "rika-wx-alert.service: Consumed 1.003s CPU time, ...",
+  "timer-sentinel.service - Timer sentinel — fires timer-alert-* cards".
+  Any keyword in name/description (alert, fail, watchdog, restart,
+  timeout) made EVERY lifecycle line of that unit shippable.
+
+  Fix (scripts/ada/log-shipper.py):
+  - classify() now scores keywords against a stripped "signal body":
+    RX_LIFECYCLE_TRAILER reduces "VERB unit.suffix - description" to the
+    verb phrase only (unit token dropped too — rika-wx-alert's name
+    alone contains "alert"), and RX_UNIT_PREFIX removes the
+    "<unit>.<suffix>: " colon-prefix used by "Consumed"/"Failed with
+    result" lines. Trailer is optional so description-less units are
+    covered. "Started"/"Stopped" still classify restart (intended
+    signal); "Failed to start/stop" still classify failed.
+  - KINDS oom gained "code=killed" — "unit: Main process exited,
+    code=killed" previously only shipped via the self-match bug; the
+    code comment already declared it the unit-level OOM/signal record.
+  - DROP += AER: Correctable, PCIe Bus Error: severity=Correctable,
+    open-conn-track: timeout opening (attribution-doc top signatures;
+    "Uncorrectable" does not substring-match "Correctable" — fatal AER
+    still ships).
+  - GREP_DROP (remote-side, saves wire) += "Consumed [0-9.]+s CPU time"
+    and "(Starting|Finished|Reached|Deactivated) \\S+\\.<suffix> - ".
+
+verification:
+  - "unit tests: tests/ada/test_log_shipper_filters.py (16 cases) +
+    test_log_distillation.py — 23 tests OK"
+  - "real-data delta, idc03 user journal 6h (161k entries, 20.5k
+    GREP-matched): old classify ships 6232 -> new 4891 (-1341, ~22%).
+    Per-kind: error 4325->2996, failed 1364->1352 (all 12 dropped
+    'failed' lines were Starting/Finished lifecycle whose DESCRIPTION
+    contained 'failures' — the bug itself), deny/restart/oom unchanged."
+  - "tony-omen kernel journal 24h: AER correctable lines now dropped;
+    uncorrectable/fatal unaffected"
+  - "deployed: install-log-shipper.sh run for mn01 idc02 tony-dell
+    tony-omen + idc03 --via tony-omen; md5 cec290a9872be6e02c7c2d506fed2652
+    verified identical on all 5 hosts' ~/.local/share/log-shipper/.
+    Pre-change copies kept as log-shipper.py.bak-20261222 (rollback:
+    copy back + no daemon-reload needed — file is read per run)."
+  - "shipper journal: post-install run-once all hosts '0 failed';
+    scheduled timer runs continue normally"
+  - "spot-check export NOT possible: mddb-ops :11026 /v1/search still
+    wedged (hangs >25s, per attribution doc) — ingest lane accepts
+    writes so shipping continues; re-check export when mddb recovers"
+
+verification_2:
+  # 2026-12-22 ~19:30-20:10 +07, spec-gap remainder dispatch on con01 —
+  # real shipper journal delta + spot-check export (the item attempt-2
+  # declared partial because mddb-ops /v1/export was wedged).
+  shipper_journal_delta: |
+    Real before/after runs (installed copies, clean consecutive ~1h
+    windows, 0 failed): idc03 1830->1079 matched (-41%), idc02
+    1767->1229 (-30%), tony-omen 2005->1052 (-48%). Deploy boundary
+    pinned by installed-file mtimes: 17:11:23-31 +07 on
+    idc03/mn01/tony-dell/idc02 (38142B, attempt-1 md5 cec290a9),
+    tony-omen selfmatch ~17:11 + UNCHANGED surgical patch 17:44
+    (38969B). con01 patched in this run (was 34345B pre-fix); idc01
+    still offline 62d.
+  spot_check_export: |
+    Producer-side export — ran the INSTALLED idc03 copy's own
+    _journal()+_doc() (production GREP/GREP_DROP/classify/_cap_repeats
+    path, cursors untouched) over the held post-17:53 backlog:
+    1623 docs emitted. Result: ZERO Starting/Finished/Consumed docs;
+    the only lifecycle-shaped survivors are 72 Started + 40 Stopped
+    (verbs the fix deliberately keeps as restart-kind signal — all
+    long-running units, none keyword-named); 109 failure-shaped docs
+    ship incl. real ones (Failed to start embed-lane-news/kanban-commit,
+    chaba-kanban-brief code=killed+timeout, mddb-ops.service failures).
+    Live-journal classify() scan same window: 176 lifecycle-shaped
+    keyword-unit lines -> None.
+  mddb_side_export: |
+    NOT possible — mddb-ops :11026 wedged ~17:32 (accept backlog ~1250,
+    all endpoints dead), restarted via declared ops-daily-restart.sh
+    19:34, re-wedged ~19:53. /v1/search|export|get timeout on every
+    collection in wedge windows; ~7min healthy window post-restart
+    (host-logs-state search 5.6ms). Root cause already carded:
+    ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (626k
+    expired docs / 33G bloat) + restart-cadence-evidence-2026-12
+    (mddb-ops above MemoryHigh -> throttle -> health death). Evidence
+    comment posted on the backlog card.
+  residual_finding: |
+    App-level keyword self-match survives (different mechanism —
+    keyword in MESSAGE body, not unit metadata): emit_run JSON
+    receipts ({job: rika-wx-alert} -> error kind, ~1.4k/day idc03)
+    and board-janitor open-card id listings (~5k/day idc03). Filed as
+    log-shipper-app-output-keyword-selfmatch (SEC-3062).
+
+not_deployed:
+  - "idc01 — offline 62d, unreachable; keeps old classifier until it
+    returns and the next fleet install-log-shipper.sh run"
+
+followups:
+  - "iwlwifi 'Data Link Layer' lines from the attribution doc had no
+    keyword-matching signature in a 7d omen sample — not dropped;
+    revisit if they reappear in host-logs"
+  - "timer-sentinel UNCHANGED spam and board-api outbox JSONDecodeError
+    quarantine are separate filed cards (same attribution doc)"
+  - "app-level keyword self-match (emit_run receipts, card-id listings)
+    -> log-shipper-app-output-keyword-selfmatch (SEC-3062)"

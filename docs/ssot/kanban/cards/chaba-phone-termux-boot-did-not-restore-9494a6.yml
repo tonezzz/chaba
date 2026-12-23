@@ -1,0 +1,196 @@
+id: chaba-phone-termux-boot-did-not-restore-9494a6
+title: 'chaba-phone: Termux:Boot did not restore services after 2026-12-22 ~06:50 reboot'
+column: done
+updated: 2026-12-22 17:42
+brief: 'After the Honor NAA-LX2 rebooted ~06:50 +07 on 2026-12-22, tailnet came up but zero Termux services ran
+  (no sshd:8022, no phoneapp:8000, no svc.sh) even though com.termux.boot is installed/enabled-default. Phone sat
+  dark ~5h until manual USB-adb recovery via tony-macbook. Investigate: does ~/.termux/boot/ contain a start-all
+  hook? Did Termux:Boot receive BOOT_COMPLETED (check dumpsys activity broadcasts / termux logs)? Does MagicOS kill
+  Termux:Boot on boot (battery/App-launch settings)? Add a post-boot verification step to phone-watchdog (it currently
+  assumes adb :5555 which is dead after rebo'
+priority: medium
+program: chaba-phone
+tags:
+- phone
+- termux
+- boot
+- reliability
+ref: OPS-2995
+comms:
+- at: 2026-12-22 11:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    dark, reboot, tailnet)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    boot, came, reboot, tailnet)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares activity)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares restore)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-usb-camera-integration'' (backlog/idle shares usb)'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares default)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card chaba-phone-termux-boot-did-not-restore-9494a6 (backlog, OPS-2995) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card chaba-phone-termux-boot-did-not-restore-9494a6 (backlog, OPS-2995) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 14:19
+  from: devin
+  text: 'CORRECTION + FORENSICS 2026-12-22 ~14:20 +07 (supersedes the Termux:Boot-failure hypothesis in the brief):
+    phone rebooted ~11:52 (my adb reboot — Tony chose option 3; the ~06:50 boot was the overnight one). Logcat events
+    prove: BOOT_COMPLETED was NOT delivered at boot — Android withholds it until first unlock under FBE (deviceLocked=1).
+    It was sent at 11:54:36, ~1min after Tony unlocked. com.termux.boot/.BootReceiver DID spawn at 11:55:23 (am_proc_start/bound)
+    and exited normally at 11:56:42 (am'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-22 17:17
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 17:17
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.01 > 0.8)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 17:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.03 > 1.6)'
+- at: 2026-12-22 17:18
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.00 > 0.7)'
+- at: 2026-12-22 17:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.23 > 0.7)'
+- at: 2026-12-22 17:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 17:18
+  from: idc02
+  text: claimed
+- at: 2026-12-22 17:20
+  from: chaba
+  text: started devin-task-20261222-171954-the-goal-of-this-task-is-to-di on idc02 (dispatch executor=devin)
+- at: 2026-12-22 17:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): "a clean phone reboot should restore sshd via termux-boot BOOT_COMPLETED ->
+    if :; [honor-phone-devnest-edge-eval] SINGLE-PLANE CONTROL for all chaba-phone session; [phone-node-chaba] reboot
+    test 2026-12-19: phone rebooted - Termux:Boot did NOT ; runbook docs/kb/android-honor-freezer-recovery.md: Honor
+    NAA-LX2 — CachedFreezer; [phone-node-chaba] primer injected 8 lesson(s): [phone-node-chaba] cleanup sweep; [phone-watchdog-v33-live-verify-deploy]
+    DONE — verdict NEGATI'
+- at: 2026-12-22 17:20
+  from: devin
+  text: 'dispatch picked up: verifying the 14:19 forensics (BOOT_COMPLETED withheld until first unlock under FBE)
+    against live phone state + ~/.termux/boot chain, then writing root-cause trail doc'
+- at: 2026-12-22 17:24
+  from: devin
+  text: 'ROOT CAUSE VERIFIED on-device (trail: docs/ssot/jobs/infrastructure/2026-12-22-chaba-phone-termux-boot-fbe-unlock-gate.yml).
+    NOT a Termux:Boot defect: ~/.termux/boot/00-start.sh -> start-all.sh chain is intact and com.termux.boot is
+    installed. Overnight: battery hit 2% at 03:58 +07 (last telemetry.jsonl entry), phone died ~04:00-04:15 (watchdog
+    adb flaps, last contact 04:15:32), rebooted ~06:50 while LOCKED. Android 15 FBE/direct-boot withholds BOOT_COMPLETED
+    until first unlock -> Termux:Boot ne'
+- at: 2026-12-22 17:24
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: spec refs re-verified live during OPS-2995 diagnosis dispatch'
+- at: 2026-12-22 17:40
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-171954-the-goal-of-this-task-is-to-di/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 17:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 17:40
+  from: chaba
+  text: pushed dispatch/20261222-171954-the-goal-of-this-task-is-to-di to origin
+- at: 2026-12-22 17:40
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 17:40
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 17:40
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 17:40
+  from: chaba
+  text: auto-merged 98da81a6 (dispatch/20261222-171954-the-goal-of-this-task-is-to-di) → origin/master
+- at: 2026-12-22 17:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-171954-the-goal-of-this-task-is-to-di,
+    branch dispatch/20261222-171954-the-goal-of-this-task-is-to-di'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+spec: The goal of this task is to diagnose why Termux:Boot on the chaba-phone failed to restore services after the
+  2026-12-22 ~06:50 reboot. The relevant repository is chaba (fleet ops, host services, scripts, systemd, journal).
+  Constraints require investigating the Termux:Boot configuration and system logs on the affected device without
+  inventing unverified hostnames or paths. The testable done-condition is a root-cause diagnosis of the boot failure
+  recorded in the card notes or a verified configuration fix ensuring automated service startup on reboot.
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797934639
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-171954-the-goal-of-this-task-is-to-di
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-171954-the-goal-of-this-task-is-to-di/transcript.json
+    | devin-task-20261222-171954-the-goal-of-this-task-is-to-di.service: Consumed 4min 14.240s CPU time, 604.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-22 17:18
+spec_verified: '2026-12-22'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 17:42
+  note: verified — evidence checks green, closing itself

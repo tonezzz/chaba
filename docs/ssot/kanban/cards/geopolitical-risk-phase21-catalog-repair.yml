@@ -1,0 +1,224 @@
+id: geopolitical-risk-phase21-catalog-repair
+title: Geopolitical risk Phase 2.1 — catalog/price-data repair from Phase-3 findings
+column: done
+updated: 2026-12-19 23:37
+brief: Follow-up to geopolitical-risk-phase3-event-study (report docs/reports/geopolitical-risk-event-study-2026-12-19.md
+  §catalog gaps). Repair the inputs that limited H2/H3/H5, then Phase 4 (benchmark + wiki lesson) can rerun affected
+  cells.
+priority: medium
+tags:
+- research
+- geopolitics
+- risk
+- vi-quant
+spec: 'Gaps found during the Phase-3 run (report: docs/reports/geopolitical-risk-event-study-2026-12-19.md):
+
+  1. set_pit_stocks prices are SPLIT-UNADJUSTED — 10:1-style splits print as ~-2.3 log returns (PTT 2018-04-24,
+  AOT 2017-02-09, WHA 2015-05-06, DELTA 2023-04-28, BANPU 2013-09-26, BH 2003-10-29). Back-adjust the PIT store
+  OR bake the |daily log ret|>0.6 artifact screen into fetch_prices.py/battery_cars.py permanently (45 of 4,914
+  event x ticker pairs were contaminated; raw sanctions cells were 100% artifact).
+
+  2. CPAXT missing from set_pit_stocks — Yahoo .BK fallback has only 533 rows from 2024-10, unmeasurable before
+  that. Add PIT coverage or drop from exposure-matrix.yaml.
+
+  3. accident_disaster events lack firm attribution — catalog schema needs an affected_firm/announcer field (or
+  ticker column); H5 was inconclusive-by-construction with 0 paired obs.
+
+  4. exposure_channels vocabulary does not cover accident/disaster types — zero pairings even where sector channels
+  exist.
+
+  5. Clustered events (301/232 tariff rounds, JCPOA exit/reimposition) counted as independent — add a cluster-id
+  field so effective n is computable.
+
+  DONE WHEN: PIT prices split-adjusted or screen merged; CPAXT resolved; accident attribution field in RUBRIC-GEO.md
+  + backfilled for the 15 accident events; cluster-id on clustered events.'
+ref: OPS-2672
+comms:
+- at: 2026-12-19 14:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:30
+  from: chaba
+  text: classified as devin (jevos conf 0.55)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.06 > 0.7)'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:33
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:38
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~189s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~223s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~54s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:11
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 23:11
+  from: chaba
+  text: started devin-task-25691219-231152-gaps-found-during-the-phase-3- on tony-dell (dispatch)
+- at: 2026-12-19 23:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): exposure pairing yields ZERO accident_disaster obs — catalog schema lacks
+    firm a; [geopolitical-risk-phase3-event-study] primer injected 8 lesson(s): [technology-; [ops-event-research-framework]
+    primer injected 8 lesson(s): runbook docs/kb/data; [ops-geopolitical-risk-study] PHASE 4 DONE — program complete.
+    Wiki lesson filed; [geopolitical-risk-phase2-catalog-build] primer injected 8 lesson(s): [technolog; Scorecard
+    reports embed full fundamentals (equity/shares/hist'
+- at: 2026-12-19 23:12
+  from: devin
+  text: picked up — exploring geopolitical-risk experiment dir + phase-3 report
+- at: 2026-12-19 23:33
+  from: devin
+  text: 'DONE — all 5 gaps repaired + pipeline re-run end-to-end. (1) TR-adjusted adjclose for SET (0 gaps) + permanent
+    per-window |logret|>0.6 screen (9 residual flags: BANPU halt repricing, PCG real crash). (2) CPAXT resolved
+    via MAKRO predecessor splice + Yahoo tail; 15mo hole honestly empty. (3) affected_firm/affected_ticker in RUBRIC
+    + backfilled on 15 accident events. (4) accident_disaster channels on 25 cos + PCG/HE announcer entries (40
+    total); paired obs ~0->165. (5) cluster_id on 70 events/24 c'
+- at: 2026-12-19 23:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-231152-gaps-found-during-the-phase-3- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 23:35
+  from: chaba
+  text: 'merge-sweep: merged 648be4c0 (dispatch/25691219-231152-gaps-found-during-the-phase-3- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-231152-gaps-found-during-the-phase-3-.md)
+    — auto-closed'
+- at: 2026-12-19 23:35
+  from: local
+  text: 'pub milestone: card verified: geopolitical-risk-phase21-catalog-repair on idc03 — merged 648be4c0 (dispatch/25691219-231152-gaps-found-during-the-phase-3-
+    from tony-dell) -> origin/master — verified — a — merged 648be4c0 (dispatch/25691219-231152-gaps-found-during-the-phase-3-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-febdc69d74ba1493]'
+- at: 2026-12-19 23:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-231152-gaps-found-during-the-phase-3-,
+    branch dispatch/25691219-231152-gaps-found-during-the-phase-3- on tony-dell'
+- at: 2026-12-19 23:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 23:37
+  from: chaba
+  text: pushed dispatch/25691219-231152-gaps-found-during-the-phase-3- to origin
+- at: 2026-12-19 23:37
+  from: chaba
+  text: dispatch/25691219-231152-gaps-found-during-the-phase-3- already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797676218
+  lane: devin
+  lane_source: jevos
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-231152-gaps-found-during-the-phase-3-
+  sweep:
+    stale_running: 2026-12-19 23:34
+  verified: true
+claim:
+  since: 2026-12-19 23:11
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 23:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-231152-gaps-found-during-the-phase-3-.md

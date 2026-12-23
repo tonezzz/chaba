@@ -214,7 +214,8 @@ class PrimerCommsTest(unittest.TestCase):
         m = self.mod
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "0"
-        self._saved = {k: getattr(m, k) for k in ("DISPATCH",)}
+        self._saved = {k: getattr(m, k) for k in
+                       ("DISPATCH", "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -222,6 +223,8 @@ class PrimerCommsTest(unittest.TestCase):
                            "RETRY_FILE")}
         m.DISPATCH = str(SCRIPT)
         m.task_runtime = lambda: "systemd"
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         self._tmpdir = tempfile.TemporaryDirectory()
         m.RETRY_FILE = Path(self._tmpdir.name) / "retry-ledger.json"
         m.dr_module = lambda: None

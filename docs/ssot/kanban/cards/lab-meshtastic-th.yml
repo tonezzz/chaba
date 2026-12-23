@@ -7,11 +7,11 @@ lab:
   hypothesis: A passive collector on the Thai Meshtastic mesh sees enough node traffic to map community coverage
     — worth a permanent node
   metric: '>= 20 unique nodes heard over 14 days, mapped on CMS'
-  review_by: '2026-12-13'
+  review_by: '2026-12-27'
 note: 'Experiment dir: experiments/meshtastic-th-collector. Retire = collector becomes a cron''d map publisher;
   promote = dedicated always-on node card.'
-updated: 2026-11-30 10:45
-ref: OPS-0011
+updated: 2026-12-20 00:43
+ref: OPS-2785
 comms:
 - at: 2026-10-11 08:35
   from: chaba
@@ -270,6 +270,19 @@ comms:
 - ts: '2026-11-30T10:45:34'
   from: chaba
   text: 'lab decision executed: extend — extend 2w — set a new lab.review_by (+14d)'
+- at: 2026-12-14 00:20
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-18 10:31
+  from: tony
+  text: 'answered lab-review-5: extend — extend 2w — set a new lab.review_by (+14d)'
+- ts: '2026-12-18T10:31:16'
+  from: chaba
+  text: 'lab decision executed: extend — extend 2w — set a new lab.review_by (+14d)'
+- at: 2026-12-20 00:43
+  from: devin
+  text: 'ref renumbered OPS-0011 -> OPS-2785: duplicate-ref burndown (card kanban-ref-duplicate-burndown) — old
+    ref stays on the terminal card as history'
 requests:
 - id: lab-review
   ask: Lab review_by 2026-10-18 has passed with no outcome — promote, retire, or extend?
@@ -322,3 +335,17 @@ requests:
   escalated_at: 2026-11-30 00:42
   answer: extend — extend 2w — set a new lab.review_by (+14d)
   executed: '2026-11-30'
+- id: lab-review-5
+  ask: Lab review_by 2026-12-13 has passed with no outcome — promote, retire, or extend?
+  status: answered
+  options:
+  - id: promote
+    label: promote → backlog — it earned a real card
+  - id: retire
+    label: retire → done — write the learning in comms first
+  - id: extend
+    label: extend 2w — set a new lab.review_by (+14d)
+  suggested: extend
+  escalated_at: 2026-12-14 00:20
+  answer: extend — extend 2w — set a new lab.review_by (+14d)
+  executed: '2026-12-18'

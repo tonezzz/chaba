@@ -1,0 +1,108 @@
+id: 2026-12-18-tony-dell-timer-unit-repairs
+title: tony-dell log-shipper timer-no-next-elapse + tmp-reaper rc=1 — detector fix + reaper hardening
+card: tony-dell-timer-unit-repairs
+ref: SYS-0069
+date: 2026-12-18
+runner: tony-macbook dispatch worktree (ssh tony-dell for host probes; repo changes in worktree)
+status: fixes committed on dispatch branch — propagate via merge + chaba-repo-sync; tmp-reaper next scheduled run 18:20 ICT
+
+finding_1_log_shipper_timers:
+  verdict: >-
+    FALSE POSITIVE — units were never broken. log-shipper.timer,
+    log-shipper-severe.timer (+ -mha twins) and tmp-reaper.timer all
+    enabled+active(waiting) with real NextElapseUSecRealtime values,
+    installed units byte-identical to systemd/generated/tony_dell/
+    manifests (jobs-render-drift: no FAIL for these units).
+  evidence: >-
+    job-auto-health-tony-dell comms show a ROTATING subset of healthy
+    jobs flagged timer-no-next-elapse each sweep (ops-percussion,
+    queue-mgr, cms-h3-publish, nest-queue-health, tony-dell-monitor,
+    devin-watchdog, log-shipper, log-shipper-severe, ...), every one
+    RECOVERED next sweep with journal N/N success consec-fail=0.
+    coincided with tony-dell overload + mddb-ops crash-loop during the
+    idc03 disk-full incident (~08:52 recovery).
+  root_cause: >-
+    scripts/ops/job-health-sweep.py timer_problems() ignored the rc of
+    `systemctl --user show <timer> -p NextElapse*` — under load the
+    call hits CTL_TIMEOUT=15s (sh() -> rc=127), props parses empty,
+    and empty elapses were read as a wedged timer. Same hole existed
+    for is-enabled/is-active (timeout/error text or empty stdout was
+    judged as a state verdict).
+  fix: >-
+    timer_problems() now returns (probs, info, probe_err): rc==127 or
+    empty-stdout+rc!=0 on any of the three probes, or a failed/empty
+    `show`, yields probe_err -> routed to the existing sweep:probes
+    pseudo-verdict ("sweep blind for them") instead of a per-job
+    reason. Genuine active-but-elapsed timers (rc=0, empty elapses)
+    still flag timer-no-next-elapse — 2026-12-06 idc02 wedge contract
+    preserved. Live-verified on tony-dell: all 5 units return real
+    elapses, probs=[].
+
+finding_2_tmp_reaper:
+  verdict: real bug — two rc=1 vectors, both fixed in
+    scripts/ops/tmp-reaper.py.
+  evidence: >-
+    journalctl --user -u tmp-reaper.service: every 6h run since ~Dec
+    16 ends 'failed 0.0GiB /tmp/snap-private-tmp (age >200h)' ->
+    status=1/FAILURE -> job-emit rc=1 -> sweep consec=6.
+    /tmp/snap-private-tmp is snapd's root-owned drwx------ private
+    tmp — PROTECTED_PREFIXES had 'snap.' but not the dashed name, so
+    the generic tier tried to delete it and got EACCES forever.
+    Manual verification run then surfaced a SECOND vector:
+    /tmp/tmpoab32rfm vanished between iterdir() and unlink() (epoch
+    mtime, concurrent-job scratch churn) -> FileNotFoundError ->
+    'rm-failed' -> rc=1. Transient races would flap the unit forever.
+  fix: >-
+    1. 'snap-private-tmp' added to PROTECTED_PREFIXES (+ docstring).
+    2. safe_delete() catches FileNotFoundError -> (True, 'already-gone')
+       — desired end state already holds, not a failure.
+  verification: >-
+    Fixed script copied to tony-dell:/tmp/jhs-verify-20261218 and run
+    for real against live /tmp with TMP_REAPER_REPORT_DIR override:
+    'deleted=0 live=7 fresh=5567 failed=0' RC=0 (snap-private-tmp no
+    longer a candidate). Scheduled-run proof lands post-merge: exec
+    checkout ~/CascadeProjects/chaba pulls origin/master via
+    chaba-repo-sync.timer (hourly), next timer fire 18:20 ICT ->
+    job-runs.jsonl rc=0 -> sweep clears consec at next hourly tick.
+
+ansible_layer:
+  verdict: >-
+    No unit change was needed — the ansible-owned layer is already
+    correct. jobs-units-converge.yml (jobs_units group incl. tony-dell)
+    owns install/enable/next-elapse-verify of rendered units;
+    jobs-render-drift.py gates manifest<->render<->installed drift
+    daily. All five units verified converged (no drift lines). The two
+    defects lived in repo scripts delivered by chaba-repo-sync
+    (git-tracked), not in units — so the durable fix is the committed
+    script change, not a playbook edit.
+
+out_of_scope_observed:
+  - >-
+    jobs-render-drift tony_dell host-units lane FAILs on 28 orphan
+    rendered units (chaba-nag, gmail/hotmail-mail-*, news-flood,
+    wp-*, kraut-rain-watch, line-chat-timeline, mail-finance-digest,
+    chaba-report-watch, chaba-repeat-asks-sync — jobs moved off
+    tony-dell, installed units never pruned; opt-in via
+    jobs_units_prune=true) + set-factor-paper content drift. Separate
+    hygiene item, not this card.
+
+lessons:
+  - >-
+    timer-no-next-elapse on a ROTATING subset of jobs with consec-fail=0
+    and full success counts = probe flake, not unit death — check
+    job-auto-health-<host> comms for the recover-next-sweep pattern
+    before touching units.
+  - >-
+    job-health-sweep's systemctl probes: rc==127 (sh timeout) or
+    rc!=0+empty stdout means 'no answer', never a state verdict.
+  - >-
+    /tmp/snap-private-tmp is snapd infra (root 0700) — belongs in
+    PROTECTED_PREFIXES next to snap.*; any permanently-undeletable
+    top-level entry fails tmp-reaper rc=1 forever by design.
+  - >-
+    tmp-reaper candidates can vanish mid-scan (concurrent job
+    scratch); FileNotFoundError on delete is 'already-gone', not
+    'failed'.
+  - >-
+    These jobs are USER units (~/.config/systemd/user) — probe with
+    `systemctl --user` + XDG_RUNTIME_DIR, plain systemctl sees nothing.

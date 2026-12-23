@@ -1,0 +1,149 @@
+id: lab-report-request-ledger
+title: 'Report-request ledger: capture rule + index job over existing sinks (no parallel registry)'
+column: done
+updated: 2026-12-23 07:49
+brief: 'Tony asked: catalog all report requests so nothing is missed. Design: capture-at-request-time rule + nightly
+  index aggregating cards/focus-inbox/ada-cms-pages/docs-reports into one ledger view.'
+priority: medium
+tags:
+- lab,process
+spec: 'Tony: ''do we have a catalog for all my report requests? is it a good idea to catalog everything so we don''t
+  miss anything?'' Assessment done in chat: no dedicated catalog exists; requests live scattered across card comms,
+  focus-inbox (4,965 files), ada-cms-pages reports CPT, docs/reports/. Guardrail: NO hand-maintained parallel registry
+  — index existing sinks instead.
+
+
+  BUILD:
+
+  1. Capture rule (docs/kb or AGENTS-adjacent): any ''make me a report / analyze X / assess Y'' request -> immediately
+  card or focus-inbox entry tagged report-request, recording requester, ask text, date. Agents apply at request
+  time, not session end.
+
+  2. scripts/report-ledger.py: aggregate -> docs/ssot/generated/report-ledger.yml (or MDDB collection): {request_id,
+  source_sink, ask, artifact_link, status(open/produced/delivered), age_days}. Sources: kanban cards (tag report-request
+  or brief matching), focus-inbox report-* entries, ada-cms-pages via board-api /report search, docs/reports/*.md.
+
+  3. Surface: ledger readable via board-api or a small endpoint; ''did we miss anything'' = query for open requests
+  >N days or produced-but-undelivered.
+
+  4. Optional nightly timer under host-hygiene rules; start manual/on-demand.
+
+
+  Done-when: ledger generated once covering >=30 days back; spot-check finds known requests from this week (news
+  assessments, event-study asks) with correct artifact links; misses: zero silently-dropped asks in sample.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797567672
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-112221-tony-do-we-have-a-catalog-for-
+  result: 'exit=0 e/devin-dispatch/tasks/20261218-112221-tony-do-we-have-a-catalog-for-/transcript.json | devin-task-20261218-112221-tony-do-we-have-a-catalog-for-.service:
+    Consumed 2min 33.164s CPU time over 8min 32.756s wall clock time, 474.1M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-18 11:21
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-18 11:21
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 11:21
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 11:21
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-18 11:21
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 11:21
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.53 > 0.75)'
+- at: 2026-12-18 11:22
+  from: chaba
+  text: started devin-task-20261218-112221-tony-do-we-have-a-catalog-for- on tony-macbook (dispatch executor=claude)
+- at: 2026-12-18 11:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): `~/var/chaba/reports/timeline.jsonl` is the report-event timeline (node/layer/st;
+    [bank-tx-index-structured-transaction-tab-60b800] primer injected 8 lesson(s): [; [lab-news-event-feeds-review]
+    primer injected 8 lesson(s): Cherry-pick `origin/f; Done+verified cards leave /cards dump — archived cards live
+    in docs/ssot/kanban/; ada-voice''s real per-tool surface lives in docs/kb/ada-tools-commands.md (genera; [chaba-memory-fleet-status-section]
+    primer injected 8 lesson('
+- at: 2026-12-18 11:22
+  from: devin
+  text: 'started: exploring repo + sink formats before building report-ledger.py'
+- at: 2026-12-18 11:30
+  from: devin
+  text: 'DONE (dispatch branch, 2 commits). Shipped: capture rule docs/kb/report-request-ledger.md + AGENTS.md pointer
+    (tag report-request at request time); scripts/report-ledger.py -> docs/ssot/generated/report-ledger.yml (259
+    requests: open=25 produced=42 delivered=192, oldest 2026-10-11); board-api GET /report-ledger?status=&source=&min_age=
+    (live after served pull). Spot-checks verified: impulse-response-study, lab-event-calendar-analysis, gold-jump-hazard-bakeoff,
+    news-sentiment asks all resolve cor'
+- at: 2026-12-18 11:31
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261218-112221-tony-do-we-have-a-catalog-for-/transcript.json
+    | devin-task-20261218-11222'
+- at: 2026-12-18 11:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 11:31
+  from: chaba
+  text: pushed dispatch/20261218-112221-tony-do-we-have-a-catalog-for- to origin
+- at: 2026-12-18 11:31
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-18 11:31
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 11:34
+  from: chaba
+  text: 'merge-sweep: merged e5ba8700 (dispatch/20261218-112221-tony-do-we-have-a-catalog-for- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-112221-tony-do-we-have-a-catalog-for-.md)
+    — auto-closed'
+- at: 2026-12-18 11:34
+  from: local
+  text: 'pub milestone: card verified: lab-report-request-ledger on idc03 — merged e5ba8700 (dispatch/20261218-112221-tony-do-we-have-a-catalog-for-
+    from tony-macbook) -> origin/master — verified — merged e5ba8700 (dispatch/20261218-112221-tony-do-we-have-a-catalog-for-
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-944fcf4a18c710e4]'
+- at: 2026-12-18 11:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-112221-tony-do-we-have-a-catalog-for-,
+    branch dispatch/20261218-112221-tony-do-we-have-a-catalog-for- on tony-macbook'
+- at: 2026-12-18 16:46
+  from: devin
+  text: probe
+- at: 2026-12-18 16:47
+  from: chaba
+  text: "report-ledger digest — 2026-12-18 16:47 ICT\nledger: 192 delivered / 42 produced / 25 open\nnew produced,
+    awaiting delivery (1):\n  + VI scorecard coverage gap: post-2025 listings invisible to scorer (2d)\nstill awaiting
+    delivery: 42 (oldest: Tony 2026-11-24: use NCM to generate code from our prepared nest modu… (23d))\nfull ledger:
+    https://idc03.taila0626a.ts.net:10000/report-ledger"
+- at: 2026-12-18 16:47
+  from: report-delivery-digest
+  text: "pub milestone: report-ledger digest 2026-12-18: 1 new delivery, 42 awaiting — report-ledger digest — 2026-12-18
+    16:47 ICT\nledger: 192 delivered / 42 produced / 25 open\nnew produced, awaiting delivery (1):\n  + VI scorecard
+    coverage gap: po [evt-723a1c21540f3511]"
+- at: 2026-12-22 07:49
+  from: report-delivery-digest
+  text: "pub milestone: report-ledger digest 2026-12-22: 70 new deliverys, 42 awaiting — report-ledger digest —
+    2026-12-22 07:48 ICT\nledger: 261 delivered / 42 produced / 38 open\nnew delivered (48):\n  + Collect the exact
+    Xsession facts needed to val [evt-0ccdf4d8687cf6e2]"
+- at: 2026-12-23 07:49
+  from: report-delivery-digest
+  text: "pub milestone: report-ledger digest 2026-12-23: 42 new deliverys, 47 awaiting — report-ledger digest —
+    2026-12-23 07:49 ICT\nledger: 243 delivered / 47 produced / 50 open\nnew delivered (28):\n  + Auto-carded by
+    merge-sweep: dispatch 20261222- [evt-da2a5b0a15595722]"
+ref: KNB-0070
+claim:
+  since: 2026-12-18 11:21
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 11:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-112221-tony-do-we-have-a-catalog-for-.md

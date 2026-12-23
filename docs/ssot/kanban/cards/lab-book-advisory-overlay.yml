@@ -1,0 +1,188 @@
+id: lab-book-advisory-overlay
+title: 'Book advisory overlay: connect watch_state + flow z + margin coverage to My-Portfolio page as advisory (not
+  auto-trade)'
+column: done
+updated: 2026-12-19 10:07
+brief: Book is 51BG -18% below floor, sell_window off — system watches but only outputs a wiki page. Wire regime/flow/margin
+  signals into advisory text on My-Portfolio so signals reach the decision surface.
+priority: high
+tags:
+- lab,trading,advisory
+spec: 'Tony-approved (chat 2026-12-19): ''the book is measured but not advised — research and book are two disconnected
+  systems.'' Build the advisory layer, NOT auto-trading.
+
+
+  EXISTING (reuse):
+
+  - tony-dell ~/gold-eval/: watch_state.json (watch.py 30min), gold_position.json (ylg sync), my_gold_state.json
+
+  - experiments/portfolio-snapshot/live/my_portfolio.py — already renders Education:My-Portfolio via board-api /lesson,
+  posts on content-change only
+
+  - experiments/gold-thb-usd-causality/live/my_gold.py — Education:My-Gold-Portfolio renderer, same pattern
+
+  - Flow signal: monthly fz z-scores from research/flow_study.py definitions + set-foreign-trade.csv (data on tony-dell
+  fdi-sector-impact/data/)
+
+  - Margin coverage: set_margin_credit_monthly.csv Table-1 (18 obs, accruing)
+
+
+  BUILD:
+
+  1. advisory.py (portfolio-snapshot/live/): compute advisory block = {gold regime state verbatim from watch_state,
+  flow regime label (fz12>+1.5 ''risk-on cyclicals'' / fz24<-1.5 ''caution petrochem'' / neutral), margin coverage
+  trend if data present, position-vs-floor distance}. Pure descriptive text — NO trade instructions beyond what
+  watch_state already emits (sell_window/floor are existing mechanics, quote them not invent new ones).
+
+  2. Render into My-Portfolio page as an ''Advisory'' section, inside the existing change-detection hash (only reposts
+  on meaningful change — reuse my_portfolio.py''s sha1 pattern).
+
+  3. Guardrails: advisory is context, not advice — label it; no position sizing suggestions; TH+EN ok; if a signal
+  source is stale (>45d for monthly flow), show ''stale'' not silent.
+
+  4. Declare/extend the existing my_portfolio job chain (check ssot.jobs.yml portfolio-snapshot entry) — no new
+  timer if one exists; host-hygiene rules apply.
+
+
+  Done-when: My-Portfolio page shows advisory block; verify by triggering a state change or waiting one cycle; stale-signal
+  path tested (fake old timestamp); no auto-trade code paths added (grep-verify).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797648510
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  runner: con01
+  task_id: 20261219-095148-tony-approved-chat-2026-12-19-
+  sweep:
+    stale_running: 2026-12-19 09:52
+    session_gone: 2026-12-19 09:52
+  verified: true
+comms:
+- at: 2026-12-19 09:16
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-19 09:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 09:16
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:18
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:31
+  from: con01
+  text: claimed
+- at: 2026-12-19 09:32
+  from: chaba
+  text: started devin-task-20261219-093215-tony-approved-chat-2026-12-19- on con01 (dispatch)
+- at: 2026-12-19 09:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    [lab-flow-rotation-overlay] primer injected 8 lesson(s): [lab-set-foreign-flow-s; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s): i; A dispatch
+    "fix merge" can be outcome-doc-only — always check `git show --stat` ; Dispatch worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 09:39
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-093215-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-t'
+- at: 2026-12-19 09:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 09:39
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-19 09:39
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-093215-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261219-093215-tony-approved-chat-2026-12-19-'
+- at: 2026-12-19 09:48
+  from: devin
+  text: retry requested
+- at: 2026-12-19 09:51
+  from: con01
+  text: claimed
+- at: 2026-12-19 09:51
+  from: chaba
+  text: started devin-task-20261219-095148-tony-approved-chat-2026-12-19- on con01 (dispatch)
+- at: 2026-12-19 09:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    [lab-flow-rotation-overlay] primer injected 8 lesson(s): [lab-set-foreign-flow-s; Dispatch worktrees lack `experiments/fdi-sector-impact/data/`
+    — set_stocks lives; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s): i; A dispatch
+    "fix merge" can be outcome-doc-only — always check `git show --stat` ; Dispatch worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-093215-tony-approved-chat-2026-12-19- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261219-093215-tony-approved-chat-2026-12-19- on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-19 09:54
+  from: devin
+  text: 'dispatch 095148 picked up (retry of 093215 which produced no commits). Data audit done: watch_state/gold_position
+    live on tony-dell ~/gold-eval; set-foreign-trade.csv fresh thru 2026-11 via thai-assets-lab 06:50; set_margin_credit_monthly.csv
+    was lost with its dispatch worktree — will reseed on tony-dell via fetch_set_margin_accounts.py --latest 20
+    and wire monthly accrual into thai-assets-lab. Building advisory.py now.'
+- at: 2026-12-19 09:58
+  from: devin
+  text: 'DONE (dispatch 095148, 3 commits on dispatch branch). Built experiments/portfolio-snapshot/live/advisory.py
+    — stdlib-only advisory block: gold watch_state verbatim + XAU-THB/BG-vs-floor distance, SET foreign-flow fz12/fz24
+    labels (flow_study defs, verified == pandas on live data), margin Table-1 coverage trend. Rendered as == Advisory
+    == section in my_portfolio.py inside existing sha1 hash; per-source stale flags (>3h watch / >45d flow / >75d
+    margin), unavailable-bullet degradation, no orders/si'
+- at: 2026-12-19 10:04
+  from: chaba
+  text: 'merge-sweep: merged 0b39577a (dispatch/20261219-095148-tony-approved-chat-2026-12-19- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-095148-tony-approved-chat-2026-12-19-.md)
+    — auto-closed'
+- at: 2026-12-19 10:04
+  from: local
+  text: 'pub milestone: card verified: lab-book-advisory-overlay on idc03 — merged 0b39577a (dispatch/20261219-095148-tony-approved-chat-2026-12-19-
+    from con01) -> origin/master — verified — auto- — merged 0b39577a (dispatch/20261219-095148-tony-approved-chat-2026-12-19-
+    from con01) -> origin/master — verified — auto-closed [evt-86c627466d01a0de]'
+- at: 2026-12-19 10:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-095148-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261219-095148-tony-approved-chat-2026-12-19- on con01'
+- at: 2026-12-19 10:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 10:07
+  from: chaba
+  text: pushed dispatch/20261219-095148-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-19 10:07
+  from: chaba
+  text: dispatch/20261219-095148-tony-approved-chat-2026-12-19- already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-1735
+claim:
+  since: 2026-12-19 09:51
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-095148-tony-approved-chat-2026-12-19-.md

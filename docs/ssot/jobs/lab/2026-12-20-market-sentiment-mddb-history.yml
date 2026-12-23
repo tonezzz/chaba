@@ -1,0 +1,47 @@
+title: 'Lab: market-sentiment MDDB history — per-date docs market-sentiment-YYYY-MM-DD'
+subtitle: news_sentiment.py publish path now appends one immutable doc per day alongside the rolling market-sentiment doc
+icon: flask
+
+decision:
+  summary: >
+    Card mddb-market-sentiment-doc-is-rolling-1-d-c5888d (ref MEM-2679),
+    dispatch 2026-12-20. Weakpoint W4
+    (docs/reports/usd-thb-sentiment-wiring-weakpoints-2026-12-19.md):
+    publish_sentiment() upserts ONE rolling doc
+    ada-cms-automation/market-sentiment holding only the latest day per
+    asset — local CSV loss meant unrecoverable history. Fix: after the
+    unchanged rolling-doc add, publish_sentiment() now also upserts
+    'market-sentiment-YYYY-MM-DD' in the same collection — one doc per
+    date, never mutated after its day (same-day re-run refreshes that
+    day's doc only).
+  doc_shape: >
+    contentMd = {date, published_at, partial?, <asset>:{score,n,scorer}}
+    for the assets scored THIS run only — carried-over assets from the
+    rolling doc are NOT merged in (that would fabricate the day's
+    values); subset runs set partial:true. meta: kind=sentiment-history,
+    series=market-sentiment, history_date=[YYYY-MM-DD], slug=key,
+    attribute=sentiment, subject=market-report, last_verified=date.
+  retrieval: >
+    /v1/search on ada-cms-automation with
+    filter {"history_date": {"gte": "...", "lte": "..."}} (mddb >=2.18
+    server-side MetaFilter; ops: in/prefix/contains/gt/gte/lt/lte/not/
+    exists). Consumers: sentiment_overlay_eval re-test and the
+    market-report page history sparkline rebuild the series from these
+    docs — no local files needed.
+  notes: >
+    The rolling market-sentiment doc and its CMS-page contract are
+    byte-identical (same first /v1/add). History add is a second /v1/add
+    inside the same best-effort try — a history failure warns on stderr
+    and never fails the lab chain, same as today. History docs DO get
+    embedded like every ada-cms-automation doc (no skipEmbeddings — the
+    cms embed-policy card tracks that decision fleet-wide).
+  verification: >
+    tests/ada/test_market_news_sentiment.py — 12 pass; new assertions
+    cover the second add's key/content/meta and the subset-run partial
+    flag. Live MDDB roundtrip attempted 2026-12-20 ~03:0x +07: mddb-cms
+    :11027 was in the known wedge class (search AND add timing out,
+    embed queue depth ~156) — cms-wedge-watchdog owns detection/restart.
+    Done-when (two consecutive daily runs retrievable) can only complete
+    after merge -> chaba-repo-sync on tony-dell -> next two scheduled
+    runs; mechanism is unit-verified and the write path is identical to
+    the proven rolling-doc publish.

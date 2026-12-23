@@ -1,0 +1,484 @@
+id: job-runs-growth-policy-retention-30d-21d-6a2e6e
+title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
+column: done
+updated: 2026-12-20 03:25
+priority: medium
+spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
+  / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
+  fleet-wide, on the EMBED bank (:11027) where every doc carries 768-dim vectors. Readers (scripts/lib/jobruns.py,
+  job-run-distill, fleet-jobs-report) all use /v1/search with meta filters + query="" — text/meta path, NOT vector
+  search. Options: (a) tighten ssot.mddb-retention.yml job-runs max_age_days 30->21 — distill needs 14d window,
+  21d keeps margin, cuts steady-state ~30%; (b) pass options.skipEmbeddings=true on job-run /v1/add writes (job-emit
+  path — flag already exists, used by github-repo-assess.py) — ledger docs never need vectors; verify no consumer
+  vector-searches job-runs first; (c) both. Also consider same treatment for other high-volume ledger collections
+  if any emerge. Do NOT touch ada-*-bank memory collections (raw docs ARE the memory).'
+ref: OPS-0107
+comms:
+- at: 2026-12-18 15:12
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 14:45
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:54
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 14:55
+  from: chaba
+  text: started devin-task-20261219-145510-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 14:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): Card brief "live matches stacks" was half-true — verify EVERY diverged file
+    agai; [migrate-agent-lane-mddb-writes-to-board-2c3e91] chaba-side lane migration imple; "worktree already exists"
+    was a hard fail with no liveness/evidence check — lane; Card spec said "run against gemini :11027" but :11027
+    was already migrated to bg; Daily-book return[t] is earned t-1→t under pos[t-1]: close-t features need shift;
+    Manifest-pinned tool playbooks (deploy-devin-dispatch*.yml) a'
+- at: 2026-12-19 14:55
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-145510-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 14:55
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 15:25'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: restarted zombie claim as devin-task-20261219-150459-context-2026-12-18-idc03-disk- on tony-omen — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:06
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 16:06'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 16:06
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:07
+  from: chaba
+  text: started devin-task-20261219-160722-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; Card brief "live matches stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (failed): exit=1 evin; [migrate-agent-lane-mddb-writes-to-board-2c3e91] chaba-side lane migration imple;
+    "worktree already exists" was a hard fail with no liveness/evidence check — lane; Card spec said "run against
+    gemini :11027" but :11027 was alr'
+- at: 2026-12-19 16:07
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-160722-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 16:08
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-19 16:10
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-150459-context-2026-12-18-idc03-disk- no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 16:10
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed: con01,
+    tony-macbook, tony-omen'
+- at: 2026-12-19 16:19
+  from: tony
+  text: retry requested
+- at: 2026-12-19 16:20
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:21
+  from: chaba
+  text: started devin-task-20261219-162122-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; Card brief "live matches stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (failed): exit=1 evin; [migrate-agent-lane-mddb-writes-to-board-2c3e91] chaba-side lane migration imple;
+    "worktree already exists" was a hard fail with no liveness/evidence check — lane; Card spec said "run against
+    gemini :11027" but :11027 was alr'
+- at: 2026-12-19 16:21
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-162122-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 16:21
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:51'
+- at: 2026-12-19 16:37
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 16:52
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:53
+  from: chaba
+  text: started devin-task-20261219-165327-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; Card brief "live matches stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (failed): exit=1 evin; [migrate-agent-lane-mddb-writes-to-board-2c3e91] chaba-side lane migration imple;
+    "worktree already exists" was a hard fail with no liveness/evidence check — lane; Card spec said "run against
+    gemini :11027" but :11027 was alr'
+- at: 2026-12-19 16:53
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-165327-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 16:54
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 17:54'
+- at: 2026-12-19 17:22
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:24
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:24
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:25
+  from: chaba
+  text: started devin-task-20261219-172500-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished
+    (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (f'
+- at: 2026-12-19 17:25
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 17:55'
+- at: 2026-12-19 17:56
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:57
+  from: chaba
+  text: started devin-task-20261219-175741-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished
+    (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (f'
+- at: 2026-12-19 17:58
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-175741-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 17:58
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 18:58'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~224s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~66s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:01
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:02
+  from: chaba
+  text: started devin-task-20261219-190231-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished
+    (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (f'
+- at: 2026-12-19 19:04
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-190231-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:04
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-19 19:04
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen'
+- at: 2026-12-19 19:23
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-19 19:24
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:04
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:09
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:11
+  from: chaba
+  text: started devin-task-20261219-201049-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished
+    (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (failed): exit=1 evin; [job-runs-growth-policy-retention-30d-21d-6a2e6e]
+    finished (f'
+- at: 2026-12-19 20:12
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-201049-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 20:12
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:42'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:46
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 20:46
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 20:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.59 > 0.7)'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:19
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 23:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 23:26
+  from: chaba
+  text: started devin-task-20261219-232635-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 23:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; mddb vector checkpoints only persist for quantized
+    collections — a collection ne; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (failed): exit=1 evin;
+    [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (f'
+- at: 2026-12-19 23:29
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-232635-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 23:29
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-20 00:29'
+- at: 2026-12-20 02:30
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-20 02:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.69 > 1.5)'
+- at: 2026-12-20 02:30
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 02:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 02:31
+  from: tony-omen
+  text: claimed
+- at: 2026-12-20 02:32
+  from: chaba
+  text: started devin-task-20261220-023239-context-2026-12-18-idc03-disk- on tony-omen (dispatch executor=claude)
+- at: 2026-12-20 02:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; mddb vector checkpoints only persist for quantized
+    collections — a collection ne; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (failed): exit=1 evin;
+    [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (f'
+- at: 2026-12-20 02:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.40 > 1.6)'
+- at: 2026-12-20 02:46
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 02:47
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-20 02:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.03 > 0.7)'
+- at: 2026-12-20 03:05
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 03:15
+  from: mn01
+  text: claimed
+- at: 2026-12-20 03:15
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-20 03:16
+  from: chaba
+  text: started devin-task-20261220-031634-context-2026-12-18-idc03-disk- on mn01 (dispatch executor=claude)
+- at: 2026-12-20 03:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s):
+    C; [job-runs-growth-policy-retention-30d-21d-6a2e6e] primer injected 8 lesson(s): [; Card brief "live matches
+    stacks" was half-true — verify EVERY diverged file agai; mddb vector checkpoints only persist for quantized
+    collections — a collection ne; [job-auto-health-mn01] 2026-12-18 verify: mass failures this morning traced to
+    m; [job-runs-growth-policy-retention-30d-21d-6a2e6e] finished (f'
+- at: 2026-12-20 03:16
+  from: devin
+  text: attempt 3 running on mn01 — prior attempts died at ~5s (launcher/infra, no work produced). Verifying vector-search
+    consumers before skipEmbeddings, then retention 30->21d.
+- at: 2026-12-20 03:21
+  from: devin
+  text: DONE (option c — both levers). Commits 7a79d0d + e97a29f on dispatch branch. (a) ssot.mddb-retention.yml
+    job-runs max_age_days 30->21 — applies next daily 09:30 prune after served-checkout sync; first sweep is a ~135k-doc
+    catch-up (chunked, lossless). (b) job-emit.py /v1/add now sends options.skipEmbeddings=true — verified NO consumer
+    vector-searches job-runs (all readers query=""+meta filters); note the cms quadlet already had MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs
+    server-side, so this is pro
+- at: 2026-12-20 03:22
+  from: chaba
+  text: 'merge-sweep: merged b2f3302b (dispatch/20261220-031634-context-2026-12-18-idc03-disk- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-031634-context-2026-12-18-idc03-disk-.md)
+    — auto-closed'
+- at: 2026-12-20 03:22
+  from: local
+  text: 'pub milestone: card verified: job-runs-growth-policy-retention-30d-21d-6a2e6e on idc03 — merged b2f3302b
+    (dispatch/20261220-031634-context-2026-12-18-idc03-disk- from mn01) -> origin/master — verified — auto-c — merged
+    b2f3302b (dispatch/20261220-031634-context-2026-12-18-idc03-disk- from mn01) -> origin/master — verified — auto-closed
+    [evt-d00feb3f8a416a1e]'
+- at: 2026-12-20 03:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-031634-context-2026-12-18-idc03-disk-,
+    branch dispatch/20261220-031634-context-2026-12-18-idc03-disk- on mn01'
+- at: 2026-12-20 03:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 03:25
+  from: chaba
+  text: pushed dispatch/20261220-031634-context-2026-12-18-idc03-disk- to origin
+- at: 2026-12-20 03:25
+  from: chaba
+  text: dispatch/20261220-031634-context-2026-12-18-idc03-disk- already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797708947
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1 evin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
+    | devin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Consumed 3.914s CPU time over 4.759s wall
+    clock time, 198.1M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 16:10
+    zero_commit: 2026-12-19 19:04
+  result: 'exit=1 evin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Failed with result ''exit-code''.
+    | devin-task-20261220-023239-context-2026-12-18-idc03-disk-.service: Consumed 3.914s CPU time over 4.759s wall
+    clock time, 198.1M memory peak.'
+  runner: mn01
+  task_id: 20261220-031634-context-2026-12-18-idc03-disk-
+  verified: true
+claim:
+  since: 2026-12-20 03:15
+spec_verified: '2026-12-19'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 03:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-031634-context-2026-12-18-idc03-disk-.md

@@ -1,0 +1,148 @@
+id: lab-set-microstructure-study
+title: 'SET microstructure anomalies: Amihud illiquidity, range/volume factors, short-interest accrual — the untested
+  edge class'
+column: done
+updated: 2026-12-19 10:05
+brief: '8 public-info studies all NULL. Remaining edge territory is microstructure: illiquidity premium, liquidity
+  provision, positioning proxies (short-sale/NVDR accruing). Test what daily OHLCV+flow data supports TODAY.'
+priority: high
+tags:
+- lab,trading,microstructure
+spec: 'Tony-approved pivot (chat 2026-12-19): after events/news/flow/PEAD all NULL, test structural/microstructure
+  anomalies — the class with actual economic mechanism (liquidity provision premium) rather than information signals.
+
+
+  DATA (all exists or accruing):
+
+  - Daily OHLCV: experiments/fdi-sector-impact/data/set_stocks/<T>.csv (67 tickers, 1970+) + set.csv/set50/set100
+  indexes
+
+  - Foreign flow monthly: set-foreign-trade.csv; daily investor-type collector accruing (fetch_set_investor_type.py)
+
+  - Short-sale: set.or.th/api/set/shortsales/* — only ~6mo depth (2026-06+) but per-security daily; NVDR latest-day
+  only. Both browser-gated (playwright pattern exists on tony-dell)
+
+  - Margin pledged-share: set_margin_pledged_monthly.csv 2008+ (216 months, per-security!) — collateral-intensity
+  proxy usable NOW at monthly freq
+
+
+  PRE-REGISTERED HYPOTHESES:
+
+  1. AMIHUD ILLIQUIDY: illiq = |ret|/turnover (value proxy: use volume x price if baht turnover unavailable — check
+  set_stocks schema for value field; else share-volume proxy documented). Long high-illiq decile basket vs SET50,
+  monthly rebalance, 1995+ or data start. Hypothesis: +premium net of 0.70% RT? (literature says yes in EM, size-decay
+  expected — report era split honestly like OPS-0133 did).
+
+  2. RANGE/VOL FACTOR: Parkinson vol or (high-low)/close as risk factor — long low-vol anomaly check (betting-against-beta
+  style, long-only low-vol basket vs SET50).
+
+  3. SHORT-INTEREST (stretch, n~6mo only): short-sale/volume z-score vs forward returns — UNDERPOWERED, run only
+  as descriptive + arm collector if signal visible. Do NOT spend study budget here.
+
+  4. MARGIN-PLEDGED INTENSITY: monthly per-security pledged-share ratio (set_margin_pledged_by_security.csv, 84k
+  rows!) — high pledged-share names = leveraged retail crowding -> underperform? Monthly rebalance, longest feasible
+  history.
+
+
+  METHOD: reuse backtest.py (rule spec -> daily/monthly returns vs SET50 BH, 0.70% RT); era-matched + structure-preserving
+  placebos (OPS-0077/OPS-0128 designs); report ALL variants, Bonferroni; era-split mandatory (2001-10/11-18/19-26)
+  given OPS-0133 decay finding.
+
+
+  Done-when: >=3 factor variants scored vs placebo with era splits; report states whether ANY microstructure premium
+  survives costs in ANY era; NULL acceptable — closes the anomaly search space honestly.
+
+
+  Constraints: pandas .venv; no new paid data; document every proxy assumption; survivorship caveat for set_stocks
+  universe (current constituents only) — state it.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797646570
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-091820-tony-approved-pivot-chat-2026-
+  result: 'exit=0 e/devin-dispatch/tasks/20261219-091820-tony-approved-pivot-chat-2026-/transcript.json | devin-task-20261219-091820-tony-approved-pivot-chat-2026-.service:
+    Consumed 24min 17.844s CPU time over 37min 22.004s wall clock time, 2.1G memory peak.'
+  verified: true
+comms:
+- at: 2026-12-19 09:16
+  from: chaba
+  text: classified as devin (kw:provision conf 1.00)
+- at: 2026-12-19 09:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 09:16
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.21 > 0.7)'
+- at: 2026-12-19 09:17
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 09:18
+  from: chaba
+  text: started devin-task-20261219-091820-tony-approved-pivot-chat-2026- on tony-omen (dispatch)
+- at: 2026-12-19 09:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): set.or.th public API serves investor-type flow only as trailing ~5d daily
+    + mont; Dispatch worktrees lack `experiments/fdi-sector-impact/data/` — set_stocks lives; flow_eval-style "one
+    real signal" claims need the effective-n check first: ffill; [lab-set-margin-credit-probe] primer injected 8
+    lesson(s): set.or.th public API ; [fund-index-trend-rule-eval] primer injected 8 lesson(s): Dispatch worktrees
+    lac; [lab-event-window-fade-study] primer injected 8 lesson(s): Pl'
+- at: 2026-12-19 09:18
+  from: devin
+  text: devin-dispatch started on tony-omen. Locating data (set_stocks/margin-pledged) + prior study harness (OPS-0133/0077/0128)
+    before building factor tests.
+- at: 2026-12-19 09:55
+  from: devin
+  text: 'DONE — verdict: LOW-VOL SURVIVES. lowvol_quintile (Parkinson 63d, bottom-quintile, monthly): +702.7pp vs
+    SET50 2001-10→2026-12, positive all 3 eras (+253/+25/+19pp), p_beat=0/500 random-basket placebo every era, and
+    survives liquidity floors (+532pp @50M THB/day, +293pp @100M) — not the god-pit stale-price trap. Amihud NULL/era-decayed
+    (E1-only), margin-pledged NULL both dirs, short-interest deferred per spec. fdi survivorship universe shows
+    +2474-3879pp mirages — all verdicts on PIT (290 names,'
+- at: 2026-12-19 10:01
+  from: tony-omen
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261219-091820-tony-approved-pivot-chat-2026-/transcript.json
+    | devin-task-20261219-09182'
+- at: 2026-12-19 10:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 10:01
+  from: chaba
+  text: 'session-end checkpoint e3f2aaaf: 6 leftover file(s) committed'
+- at: 2026-12-19 10:01
+  from: chaba
+  text: pushed dispatch/20261219-091820-tony-approved-pivot-chat-2026- to origin
+- at: 2026-12-19 10:01
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 10:01
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 10:01
+  from: chaba
+  text: auto-merged d19e4e07 (dispatch/20261219-091820-tony-approved-pivot-chat-2026-) → origin/master
+- at: 2026-12-19 10:01
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-091820-tony-approved-pivot-chat-2026-,
+    branch dispatch/20261219-091820-tony-approved-pivot-chat-2026-'
+- at: 2026-12-19 10:05
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-1734
+claim:
+  since: 2026-12-19 09:17
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:05
+  note: verified — evidence checks green, closing itself

@@ -5,3 +5,4 @@ Description=Hourly WP news fetch (job:wp-news-fetch, rendered from ssot.jobs.yml
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-fetch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job wp-news-fetch --host idc03 --unit %n

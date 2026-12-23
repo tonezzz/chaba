@@ -9,3 +9,4 @@ ExecStart=/usr/bin/bash -c "rsync -az --timeout=300 tony-dell:~/GoogleDrive/chab
 ExecStart=/usr/bin/bash -c "rsync -a --timeout=30 %h/CascadeProjects/chaba/stacks/web/public/apps/system-report/data/ %h/web-srv/public/apps/system-report/data/ || true"
 ExecStart=/usr/bin/rsync -az --delete --timeout=120 idc03:~/CascadeProjects/chaba-tony-dell/docs/ssot/kanban/cards/ %h/web-srv/docs/ssot/kanban/cards/
 ExecStart=-/home/tony/CascadeProjects/chaba/scripts/board/deploy-check.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job web-srv-sync --host idc02 --unit %n

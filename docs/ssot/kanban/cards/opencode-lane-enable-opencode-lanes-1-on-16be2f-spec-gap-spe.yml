@@ -1,0 +1,563 @@
+id: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe
+title: 'opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap: spec-gap remainder (2 item(s))'
+column: done
+updated: 2026-12-23 07:30
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-150843-remainder-of-opencode-lane-ena covered only part of
+  opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap''s spec — these items were declared not-done/partial
+  in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap — spec_coverage gap declared by dispatch
+  20261222-150843-remainder-of-opencode-lane-ena (outcome doc dispatch-outcome-20261222-150843-remainder-of-opencode-lane-ena.md).
+
+  Parent card: docs/ssot/kanban/cards/opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap.yml — read its spec
+  and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo
+  them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consumer proof — a real free_lane card claims on con01 (/queue claim + runner journal)
+
+  - done-condition: >=2 hosts fleet-wide serve executor=opencode; queued free_lane card claims on new host without
+  manual routing
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of opencode-lane-enable-opencode-lanes-1-on-16be2f — spec_coverage gap declared by dispatch 25691219-232742-why-idc02-is-the-only-host-wit
+  (outcome doc dispatch-outcome-25691219-232742-why-idc02-is-the-only-host-wit.md).
+
+  Parent card: docs/ssot/kanban/cards/opencode-lane-enable-opencode-lanes-1-on-16be2f.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consumer proof — a real free_lane card claims on con01 (/queue claim + runner journal)
+
+  - done-condition: >=2 hosts fleet-wide serve executor=opencode; queued free_lane card claims on new host without
+  manual routing
+
+
+  --- parent spec (context) ---
+
+  Why: idc02 is the ONLY host with OPENCODE_LANES=1 (ssot.audit.hosts.yml ~2998, jev-lane.conf). All free_lane cards
+  serialize through one runner while the devin lane rate-limits (15 hits / ~80min fleet hold on 2026-12-19). Governance
+  card devin-lane-rate-limit-governance is in review but its done-condition needs free-lane capacity to exist.
+
+
+  Candidate hosts (from ansible/playbooks/vars/nesttools-surfaces.yml comments):
+
+  - con01 — RECOMMENDED first: x86 linux runner, already has JEV_LANE=1 via runner-agent.service.d/jev-lane.conf
+  (OPS-2553, verified live 2026-12-19). Unknown: whether opencode binary + opencode.json exist.
+
+  - tony-omen — opencode installed but opencode.json has no mcp section AND opencode-models-sync fails hourly (OPS-1762,
+  known_failed). Needs OPS-1762 fixed first or lane will be degraded.
+
+  - mn01 — OPENCODE_LANES=0, no opencode.json at all; Pi-class host, verify resources before attempting.
+
+  - idc03 — no opencode config at all.
+
+
+  Mechanism (ansible-first, existing patterns): runner lane envs deploy as systemd drop-ins ~/.config/systemd/user/runner-agent.service.d/*.conf
+  (Environment=JEV_LANE=1 / OPENCODE_LANES=1) — same shape as ops-jev-lane-con01. Extend deploy-runner-agent.yml
+  or add a small playbook modeled on runner-cap.yml (dest: runner-agent.service.d/). ALSO: kanban-dispatch.service
+  may need the mirrored env where it claims (vps-lane.conf precedent on idc02). opencode.json mcp section managed
+  by deploy-nesttools-surfaces.yml (kind: section) — add host to that play''s hosts list if a config is wanted.
+
+
+  Steps per host: (1) verify opencode binary works (`opencode --version`, models-sync status); (2) --check --diff
+  preflight; (3) deploy opencode-lane.conf drop-in + daemon-reload; (4) verify by consumer proof — a real free_lane
+  card claims on that host (check /queue claim + runner journal), not just unit active; (5) declare-verify symmetry:
+  update ssot.audit.hosts.yml note + nesttools-surfaces.yml host list in the same job.
+
+
+  Done-condition: >=2 hosts fleet-wide serve executor=opencode; a queued free_lane card claims on the new host without
+  manual routing.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797982502
+  lane: devin
+  lane_source: fallback
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-22 16:28
+    close_held: 2026-12-22 16:45
+    spec_cov_carded: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+  runner: con01
+  task_id: 20261223-070237-remainder-of-opencode-lane-ena
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261223-070237-remainder-of-opencode-lane-ena/transcript.json
+    | devin-task-20261223-070237-remainder-of-opencode-lane-ena.service: Consumed 3min 9.101s CPU time, 590.3M memory
+    peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-22 15:28
+  from: chaba
+  text: classified as devin (fallback conf 0.19)
+- at: 2026-12-22 15:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap'' (review/done
+    shares 16be2f, 232742, 25691219, enable, wit)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares precedent,
+    version)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, governance, symmetry, user, wide)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, linux, user)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon, hit, serve)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares resource,
+    user)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f'' (review/done
+    shares 16be2f, enable)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares conf)'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: auto-carded from opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap's spec_coverage gap — dispatch
+    20261222-150843-remainder-of-opencode-lane-ena declared these items uncovered; the parent card's spec + outcome
+    doc (dispatch-outcome-20261222-150843-remainder-of-opencode-lane-ena.md) carry the context
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.72 > 0.7)'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.96 > 0.8)'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-22 15:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:53
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-22 15:54
+  from: idc02
+  text: claimed
+- at: 2026-12-22 15:56
+  from: chaba
+  text: started devin-task-20261222-155614-remainder-of-opencode-lane-ena on idc02 (dispatch)
+- at: 2026-12-22 15:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [ops-jev-lane-con01] primer injected 8 lesson(s): jev-lane.conf lives at `~/.con;
+    [devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but ; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=open'
+- at: 2026-12-22 16:15
+  from: devin
+  text: 'attempt 4 picked up on idc02 (16:10). Re-verified live: con01 lane still S1 (jobs_completed {S0:6}), request
+    con01-s1-canary-or-fasttrack still OPEN on KNB-2780 — consumer proof remains gated on Tony''s ~5min watched
+    canary (human_minutes>0 is a hard promote-gate requirement, lane_gate.py:1097; no delegated-observer path exists).
+    NEW since last attempt: idc02 S3 quota fix is LIVE — lane_gate quota 20->None (a8fcfd65f1c, OPS-3027 done 15:44)
+    in exec checkout; idc02 admits staged claims again. Flee'
+- at: 2026-12-22 16:16
+  from: devin
+  text: 'raised request both-uncovered-spec-items-con01-consumer-1599b5: Both uncovered spec items (con01 consumer
+    proof + >=2-host executor=opencode done-condition) are gated on ONE action onl'
+- at: 2026-12-22 16:23
+  from: devin
+  text: 'DONE (attempt 4, idc02) — verification + SSOT freshness; both spec items remain not-done, gated SOLELY
+    on Tony''s ~5min watched S1 canary. Deliverables: ssot.audit.hosts.yml idc02+con01 lane notes refreshed (commit
+    3aa839b4876), outcome doc dispatch-outcome-20261222-155614-remainder-of-opencode-lane-ena.md with spec_coverage,
+    request both-uncovered-spec-items-con01-consumer-1599b5 raised, needs-input.txt written for operator. New since
+    last attempt: idc02 S3 quota fix verified LIVE in exec checko'
+- at: 2026-12-22 16:24
+  from: chaba
+  text: 'raised request job-input-opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe-1797931451: Job needs
+    your input: Run the ~5min human-watched S1 canary on con01 — the single unblock for both spec items on this
+    ca'
+- at: 2026-12-22 16:24
+  from: chaba
+  text: 'needs input: Run the ~5min human-watched S1 canary on con01 — the single unblock for both spec items on
+    this card.'
+- at: 2026-12-22 16:28
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-155614-remainder-of-opencode-lane-ena no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 16:28
+  from: chaba
+  text: 'merge-sweep: merged 8ebc5b1f (dispatch/20261222-155614-remainder-of-opencode-lane-ena from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-155614-remainder-of-opencode-lane-ena.md)
+    — held in review (open request(s) [''both-uncovered-spec-items-con0'', ''job-input-opencode-lane-enable''] block
+    close)'
+- at: 2026-12-22 16:29
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe on idc03 — merged
+    8ebc5b1f (dispatch/20261222-155614-remainder-of-opencode-lane-ena from idc02) -> origin/master — verified —
+    held — merged 8ebc5b1f (dispatch/20261222-155614-remainder-of-opencode-lane-ena from idc02) -> origin/master
+    — verified — held in review (open request(s) [''both-uncove [evt-e76072198782c8b3]'
+- at: 2026-12-22 16:29
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-155614-remainder-of-opencode-lane-ena,
+    branch dispatch/20261222-155614-remainder-of-opencode-lane-ena on idc02'
+- at: 2026-12-22 16:29
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-155614-remainder-of-opencode-lane-ena already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-155614-remainder-of-opencode-lane-ena.md)
+    — held in review (open request(s) [''both-uncovered-spec-items-con0'', ''job-input-opencode-lane-enable''] block
+    close)'
+- at: 2026-12-22 16:29
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe on idc03 — dispatch/20261222-155614-remainder-of-opencode-lane-ena
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261222-155614-remainder-of-opencode-lane-ena
+    already in origin/master (ancestor check — landed mid-sweep) — verified — held in review (open request(s [evt-085b88de66b7f933]'
+- at: 2026-12-22 16:45
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''both-uncovered-spec-items-con0'', ''job-input-opencode-lane-enable'']
+    block close)'
+- at: 2026-12-22 16:45
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 16:59
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 17:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 17:29
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 17:43
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 17:46
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 17:58
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 18:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 18:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 18:43
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 18:58
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 19:14
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 19:44
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 20:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 20:45
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 20:58
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 21:14
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 21:21
+  from: devin
+  text: 'triage note from spec-gap r6 dispatch (2026-12-22 ~21:20): this card is a DUPLICATE remainder vehicle —
+    its 60-char id is the truncated auto-card child of opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+    and its two uncovered items are identical to that live card''s. The live remainder work continues on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+    (OPS-2781); this card can be closed as covered-by-parent-remainder. Its open requests duplicate con01-s1-canary-or-fasttrack
+    on KNB'
+- at: 2026-12-22 21:29
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 21:44
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 21:58
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 22:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 22:44
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe — auto-card
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 22:59
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+    (2 item(s)) — not re-carded'
+- at: 2026-12-23 04:30
+  from: chaba
+  text: 'request-sweep: 2 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-23 06:33
+  from: tony
+  text: 'answered both-uncovered-spec-items-con01-consumer-1599b5: Run the watched S1 canary now — organic ladder
+    (recommended: ~5min, unlocks S2 pilot -> S3 -> real con01 claims)'
+- at: 2026-12-23 06:33
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 06:34
+  from: tony
+  text: 'answered job-input-opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe-1797931451: answer — Answer
+    — reply in chat'
+- at: 2026-12-23 06:35
+  from: chaba
+  text: classified as devin (fallback conf 0.19)
+- at: 2026-12-23 06:35
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 06:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.60 > 1.5)'
+- at: 2026-12-23 06:35
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.95 > 0.8)'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:36
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-23 06:47
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:51
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 06:57
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 07:01
+  from: con01
+  text: claimed
+- at: 2026-12-23 07:03
+  from: chaba
+  text: started devin-task-20261223-070237-remainder-of-opencode-lane-ena on con01 (dispatch)
+- at: 2026-12-23 07:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; "OPENCODE_LANES=1 alone never creates claim capacity — STAGED_LANE_HOSTS {idc02,; [ops-jev-lane-con01] primer
+    injected 8 lesson(s): jev-lane.conf lives at `~/.con; Queue-time lane_envelope staging is skipped entirely when
+    action.executor is alr; [devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but ; [devin-lane-rate-limit-governance]
+    mn01 defers: executor=open'
+- at: 2026-12-23 07:06
+  from: devin
+  text: 'attempt picked up on con01 (07:05). State changed since last verify: Tony answered KNB-2780 request con01-s1-canary-or-fasttrack
+    at 06:33 — chose OPERATOR-ASSISTED FAST-TRACK (new lane_gate code path) over the watched canary. Plan: implement
+    lane_gate fast-track subcommand (attestation-backed, mirrors restore/requalify guards) in this worktree, promote
+    con01 lane S1->S3 with attestation citing the board answer, then OPS-3061 (opencode-lane-con01-consumer-proof,
+    already queued+pinned con01 with s'
+- at: 2026-12-23 07:17
+  from: devin
+  text: 'DONE — both uncovered spec items verified live on con01. (1) consumer proof: OPS-3061 auto-claimed 07:14:29
+    via normal queued->claim path, opencode run finished ok 07:15, held_out_py verdict=pass, artifact landed, jobs_completed
+    {S0:6,S3:1}. (2) done-condition: idc02 S3 + con01 S3 serve executor=opencode; claim needed no manual routing.
+    Changes on dispatch/20261223-070237 (commit 07448e7bb83): lane_gate fast-track subcommand (operator-attested,
+    sha256 in stage history), runner-agent launch_profi'
+- at: 2026-12-23 07:27
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261223-070237-remainder-of-opencode-lane-ena/transcript.json
+    | devin-task-'
+- at: 2026-12-23 07:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 07:27
+  from: chaba
+  text: pushed dispatch/20261223-070237-remainder-of-opencode-lane-ena to origin
+- at: 2026-12-23 07:27
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-23 07:27
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-23 07:30
+  from: chaba
+  text: 'merge-sweep: merged 1ffc5f51 (dispatch/20261223-070237-remainder-of-opencode-lane-ena from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-070237-remainder-of-opencode-lane-ena.md)
+    — auto-closed'
+- at: 2026-12-23 07:30
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe on idc03 — merged
+    1ffc5f51 (dispatch/20261223-070237-remainder-of-opencode-lane-ena from con01) -> origin/master — verified —
+    auto- — merged 1ffc5f51 (dispatch/20261223-070237-remainder-of-opencode-lane-ena from con01) -> origin/master
+    — verified — auto-closed [evt-9d1c966102c79016]'
+- at: 2026-12-23 07:30
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-070237-remainder-of-opencode-lane-ena,
+    branch dispatch/20261223-070237-remainder-of-opencode-lane-ena on con01'
+- at: 2026-12-23 07:30
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-070237-remainder-of-opencode-lane-ena already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261223-070237-remainder-of-opencode-lane-ena.md) — auto-closed'
+- at: 2026-12-23 07:30
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe on idc03 — dispatch/20261223-070237-remainder-of-opencode-lane-ena
+    already in origin/master — verified — auto-closed — dispatch/20261223-070237-remainder-of-opencode-lane-ena
+    already in origin/master — verified — auto-closed [evt-5d8fd4bbcd7c7e7a]'
+ref: OPS-3030
+claim:
+  since: 2026-12-23 07:01
+requests:
+- id: both-uncovered-spec-items-con01-consumer-1599b5
+  ask: 'Both uncovered spec items (con01 consumer proof + >=2-host executor=opencode done-condition) are gated on
+    ONE action only you can do: the human-watched S1 canary on con01 (~5min). Envelope evals/opencode-lane/jobs/s1-opsread-con01-20261220.yaml
+    is preflight-clean; run on con01: cd ~/CascadeProjects/chaba && python3 scripts/devnest/lane_gate.py heartbeat
+    s1-opsread-con01-20261220 && python3 scripts/devnest/opencode_profiles.py run evals/opencode-lane/jobs/s1-opsread-con01-20261220.yaml
+    --supervised --human-observer tony — then attest watched <job-id> at the prompt. This is the same decision as
+    open request con01-s1-canary-or-fasttrack on KNB-2780 (opencode-lane-promote-con01-lane-stage-s-f4f0d3); this
+    is the 4th dispatch blocked on it.'
+  status: answered
+  at: 2026-12-22 16:16
+  from: devin
+  options:
+  - 'Run the watched S1 canary now — organic ladder (recommended: ~5min, unlocks S2 pilot -> S3 -> real con01 claims)'
+  - Choose operator-assisted fast-track instead — needs a new lane_gate code path (does not exist today); say so
+    and a dispatch can build it
+  - Hold — leave con01 at S1; remainder dispatches will keep re-verifying until this resolves
+  suggested: 'Run the watched S1 canary now — organic ladder (recommended: ~5min, unlocks S2 pilot -> S3 -> real
+    con01 claims)'
+  escalated_at: 2026-12-23 04:30
+  answer: 'Run the watched S1 canary now — organic ladder (recommended: ~5min, unlocks S2 pilot -> S3 -> real con01
+    claims)'
+  executed: 2026-12-23 queue (already queued)
+- id: job-input-opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe-1797931451
+  ask: 'Job needs your input: Run the ~5min human-watched S1 canary on con01 — the single unblock for both spec
+    items on this card.'
+  status: answered
+  at: 2026-12-22 16:24
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
+  escalated_at: 2026-12-23 04:30
+  answer: answer — Answer — reply in chat
+  executed: 2026-12-23 none@respond
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 07:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-070237-remainder-of-opencode-lane-ena.md

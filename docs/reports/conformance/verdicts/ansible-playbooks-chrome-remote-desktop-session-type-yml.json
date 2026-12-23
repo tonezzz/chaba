@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/chrome-remote-desktop-session-type.yml",
+  "purpose": "One-shot remediation playbook: installs a systemd drop-in (Environment=XDG_SESSION_TYPE=unspecified) for chrome-remote-desktop@tony.service on the four GDM+CRD fleet hosts so GDM's on_stop_conflicting_session no longer kills the CRD session on local login. Header records it was applied and verified 2026-12-22 (card chrome-remote-desktop-dell-host-exits-clean).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Excellent root-cause documentation in the header (gdm-manager.c filter, pam_systemd session type, why Restart=always was deliberately rejected) — exactly the kind of trail the change procedure's file_evidence step wants.",
+    "Explicit host list (tony-dell:mn01:tony-omen:tony-macbook) satisfies target_policy without a blanket all: run; all four are real inventory hosts.",
+    "Idempotent by construction: file/copy modules + daemon_reload only; no service restart, so re-running is harmless. Includes a systemd-analyze verify task as built-in verification.",
+    "Card and date referenced in comments (chrome-remote-desktop-dell-host-exits-clean, 2026-12-22); YAML parses clean."
+  ],
+  "drift_or_risk": [
+    "MINOR: no apply gate / card_id var — the play mutates /etc/systemd drop-ins on any run. Acceptable for a completed one-shot remediation (same class as backup-heartbeat-converge's ungated writes, judged conformant with the same note), but if the playbook is kept as the permanent record it could grow an apply flag for safety.",
+    "MINOR: not in playbook_registry — acceptable (registry is curated, not exhaustive) but it is a named single-purpose converge an agent might look for.",
+    "MINOR: literal host list can drift from inventory/host-roles.yml if a 5th GDM+CRD host appears; the header already documents the selection rationale."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook in full; YAML safe_load OK; cross-checked hosts against ansible/inventory/hosts.yml and docs/ssot/infrastructure/ssot.host-roles.yml; ansible-playbook --syntax-check not runnable here (vault password file absent on this host — controller is tony-dell per ssot.ansible-change-procedure.yml); precedent calibration vs verdicts ansible-playbooks-backup-heartbeat-converge-yml / become-smoke-yml"
+}

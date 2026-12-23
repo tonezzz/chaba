@@ -1,7 +1,7 @@
 # ada-voice drop-ins
 
 Staged files for the **ada-voice repo** (`tonezzz/ada-voice`), produced by
-chaba dispatches. Twenty-two drops live here:
+chaba dispatches. Thirty-three drops live here:
 
 **Patch currency (audited 2026-11-13 vs ada-voice `main` @ `8223b56`,
 card `chaba-merge-gate-ada-drops-rot-audit`):** a staged `.patch` has
@@ -83,6 +83,14 @@ re-staging the diff, never by hand-merging hunks.
 22. persona photo store — `asset_save` keeps an inbound LINE photo as
     a persona asset and `ada_memory_search` re-shows it — card
     `persona-photo-store` (2026-11-24)
+23. `kk_places` — Google Places lookup + place dossier — card
+    `kk-places-tool` (see Drop 23 below)
+24. ada-ocb thin adapter — `opencode/ada_mcp.py` rewritten so board
+    views proxy board-api `/board/*` doors instead of reimplementing
+    them — card `nesttools-phase2-thin-adapter` (OPS-1890, 2026-12-06),
+    promoted + live-verified under `nesttools-ada-voice-drop-promotion`
+    (ada-voice `c6bb041`, bridge @ idc02 `git-c6bb041`);
+    full-file drop at `opencode/ada_mcp.py` (see Drop 24 below)
 
 ---
 
@@ -1860,3 +1868,743 @@ scp per the 2026-11-26 split decision).
 - Verified in-worktree by `tests/ada/test_kk_places_drop.py` (chaba
   side, 19 tests) — NOT verified live: no real Google key exercised;
   first call after deploy + env is the smoke.
+
+## Drop 24 — ada-ocb thin adapter (`opencode/ada_mcp.py` phase-2 rewrite)
+
+**Status (2026-12-06): DEPLOYED** — card `nesttools-ada-voice-drop-promotion`,
+promoted the staged file (card `nesttools-phase2-thin-adapter`, OPS-1890,
+design `docs/kb/agent-tool-federation.md` phase 2, trail
+`docs/ssot/jobs/board/2026-12-06-nesttools-phase2-thin-adapter.yml`).
+
+The ada-control FastMCP bridge used to reimplement board/mddb/wiki
+logic locally (card resolution, ranking, sweep, context packs,
+plan/preflight/dispatch gates, staged lane envelopes — 3786 lines).
+Phase 2 moves every computed board view server-side into
+`scripts/board/board_views.py` (chaba) behind read-only
+`GET /board/*` doors on board-api; the bridge is now a thin HTTP
+client for those views (2621 lines) plus the lane-local gates that
+must stay client-side (native-menu selection tokens, confirmed
+two-call writes, allowlists).
+
+### Install order (both halves required) — both done 2026-12-06
+
+1. **board-api first** — the `/board/*` GET doors are additive; the
+   served idc03 checkout needs `scripts/board/board_views.py` +
+   `board-api.py` (and `card-pick.py`'s `is_manual_action`) deployed
+   before the new bridge can resolve anything. *(done under OPS-1890 —
+   all 12 doors live-verified on idc03 before this drop merged)*
+2. **ada-voice** — landed as ada-voice PR #31, squash-merged `c6bb041`
+   on `main` (the file was copied verbatim into `opencode/ada_mcp.py`
+   from a dispatch worktree — NOT the dirty tony-dell checkout, which
+   sits on `ada-consult-pr12-edit` with unrelated uncommitted work).
+   `ada-ocb-bridge-sync` on idc02 fast-forwarded
+   `~/CascadeProjects/ada-bridge` `71056803 -> c6bb041d` minutes after
+   merge. `opencode.json` itself is unchanged — all 30 tool names +
+   arg shapes are stable. Unit tests were rewritten to stub `_board_get`
+   and assert door call contracts (5 bridge test files + `verify_board_reads.py`);
+   a pre-existing date-bombed `devin_read daily` test was fixed en route.
+
+### What stayed local (by design)
+
+- Memory recall (`ada_memory_search`) — composes mddb `search`/
+  `vector-search`/`fts`/`get` routes + board-api `/lesson` fallback +
+  local devin-session files.
+- SSOT (`ada_ssot_get`/`ada_ssot_search`) — mddb routes + selector/
+  excerpt presentation.
+- Adobe stock (`ada_adobe_stock_reuse`, `ada_adobe_stock_qc(+_decide)`)
+  — local JSON indexes + the adobe-picker service; no board/mddb door
+  exists for the index files.
+- Diagnostics (`ada_self_verify`, `ada_self_test`,
+  `ada_debug_opencode`, `ada_bridge_info`, `ada_spend_summary`) —
+  bridge-local or single mddb `get`.
+- Wiki tools — were already thin (`POST /wiki/extension` + allowlist +
+  confirmed gate).
+
+### Verified
+
+board-api `--selftest` ok; all 12 `/board/*` views answered against a
+local instance; bridge `mcp_list_tools` lists all 30 surfaces; read
+tools + `ada_card_action(confirmed=true)` write verified end-to-end
+against a local board-api (OPS-1623 hold, card file restored).
+
+**Live on idc02 (2026-12-06, bridge @ `git-c6bb041`):**
+`scripts/ocb-eval.py --mode tools` against
+`~/CascadeProjects/ada-bridge/opencode/ada_mcp.py` — **10/10 PASS**
+(wrote `ada-ha-scenario-reports/benchmark/ocb-eval-20261206-182605`),
+covering `/board/resolve` (ada_status), `/board/context`
+(ada_card_context), `/board/attention`, `/board/next`+tokens,
+`/board/pick`, `/board/preflight`. Real `opencode run --standalone`
+session on idc02: `ada_status(ADA-1837)` answered correctly from live
+board-api, then `ada_card_action(BEN-1897, do=hold)` exercised the
+two-call confirmed gate end-to-end (`ok:true, verified:true`,
+mutation visible via `/board/resolve` `updated: 2026-12-06 18:28`).
+Full ada-voice suite green at merge: 2076 passed / 5 skipped;
+`scripts/tool-lint.py` clean.
+
+## Drop 25 — board-api `/wp` door + `backend/wp_door.py` client (SEC-1901)
+
+**Status (2026-12-10): FULL rewire landed on ada-voice branch
+`dispatch/20261210-102518-wp-door-rewire` (unmerged — merge +
+deploy-ada.sh promotion is the follow-through; the earlier
+`dispatch/25691207-161845-wp-door` branch was lost unmerged and this
+dispatch redid it). `backend/wp_client.py` is DELETED; every WP path
+imports `wp_door`: wp_post/wp_chat_page/cpt_post/place_report seats,
+ada_render_video's render_job log, and the wp_read/wp_update drops
+(themselves landed door-ified + manifest/tool_guide/surface-debt
+rows). cms_publish_page/cms_edit needed nothing — verified they write
+MDDB ada-cms-pages only (the audit's wp_client claim was stale; the
+registry rows are corrected). Remaining after merge+deploy: strip
+WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from ada backend env
+(`~/.config/secrets/wp-boards.env` on service hosts — governed deploy
+step).**
+
+### Why
+
+The write-door audit
+(`docs/reports/nesttools-write-door-audit-2026-12-06.md`) found every
+agent-facing WP write bypassing board-api: `tools.d/cpt_post.py`,
+`wp_update.py`, `wp_read.py` all `from backend import wp_client` and
+read `wp-boards.env` on the backend host; the `cms_publish_page` /
+`cms_edit` builtins write the same way. board-api owned `/lesson`,
+`/job`, `/report`, `/inbox`, `/publish`, `/wiki/*` — but had NO door
+for arbitrary WP posts/pages/CPTs, so the voice CMS surface was
+gated only by lane UX.
+
+### What landed (chaba side)
+
+- **`board-api POST /wp`** (`scripts/board/board-api.py`): one door
+  for the wp-boards content surface — ops `get`, `list`, `tags`,
+  `create`, `upsert`, `update`, `upload_media`. Post types:
+  `posts|pages|place|trip|expense|contact|reminder|asset`.
+  - `upsert` is slug-keyed and idempotent; `create` always inserts.
+  - `status` defaults private on create; updates keep current status
+    unless one is passed (never silently demotes published posts).
+  - `content` -> `<p>/<br>` paragraphs server-side; `content_html`
+    passes through verbatim.
+  - `meta` string map; the chaba-boards plugin's registered-meta table
+    remains the semantic gate.
+  - `tags`/`person` resolve name -> tag id server-side (ensure-create
+    on writes, read-only lookup on list).
+  - `upload_media` takes base64 inside JSON (cap
+    `BOARD_API_WP_MEDIA_MAX_BYTES`, default 15 MiB).
+  - Remote writes serialize under `WP_LOCK` + `pub.run_bounded` like
+    the other remote-backed endpoints. Runbook:
+    `docs/kb/board-api-write-door.md` §/wp.
+
+- **`backend/wp_door.py`** (this drop, NEW file — no upstream base):
+  async httpx client for the door. `configured()`/`env()` shims keep
+  `wp_client` call shapes during migration; `get`/`list_posts`/
+  `tags`/`create`/`upsert`/`update`/`upload_media`/`upload_media_path`
+  return the tool-run `{ok, ...}` convention — never raise on
+  upstream errors. Env: `BOARD_API` (default the tailnet door),
+  `WP_DOOR_FROM` (actor, default `ada`).
+
+- **`scripts/ada/trip-calendar.py`** (chaba): `wp_publish_rollup`
+  door-ified — `_wp_env`/`_wp_post` replaced by a `_wp_door` helper
+  posting `op=upsert` to `/wp`. No `wp-boards.env` read remains.
+
+### Rewire spec (ada-voice repo — follow-up card)
+
+The staged drop is the client; the actual migration happens in
+`tonezzz/ada-voice`:
+
+1. **Option A (preferred):** rewrite `backend/wp_client.py`'s network
+   guts to delegate to `wp_door` — keep its public signatures
+   (`api/create_post/upload_media/env/configured/ensure_tag/
+   paragraphs/https/media_local_path`) so every consumer migrates at
+   once. `ensure_tag` callers switch to `tags=[name]` +
+   `person=<name>` and let the door resolve server-side.
+2. **Option B:** point the four writers at `wp_door` directly:
+   `tools.d/cpt_post.py` (expense/contact/reminder/asset upserts +
+   media), `tools.d/wp_update.py` (posts/pages update — also add it
+   to `ssot.tools.yml`, registry-drift card), `tools.d/wp_read.py`
+   (reads can stay on the door's `get`/`list`/`tags`),
+   `realtime_provider` `cms_publish_page`/`cms_edit` builtins.
+3. **After both land:** strip `WP_APP_PASSWORD`/`WP_SITE_URL`/
+   `WP_APP_USER` from ada backend env (`~/.config/secrets/wp-boards.env`
+   on the backend hosts — governed deploy step, NOT this drop);
+   `wp_agent_users.env` stays server-side in board-api.
+4. `place_report`/`kk_places`/`trip_calendar`/`map_embed` route
+   through `runner.cms_publish_page`/trip-calendar — they inherit
+   the door once those two paths are rewired; `trip_calendar.py`'s
+   chaba-side half is already door-ified.
+
+### Rewire landed (cms-wp-client-door-bypass, 2026-12-07)
+
+Chose Option B for the consolidated surface: `backend/wp_door.py` is
+in ada-voice and every tools.d write path imports it — `wp_post`,
+`wp_chat_page`, `cpt_post`, `place_report`, and
+`ada_render_video`'s render_job log. No `wp_client` import remains in
+`backend/tools.d/`; the four writer modules stay as `wp` action=
+implementation seats. `person=` replaces `ensure_tag` (server-side
+ensure-create); slug `upsert` preserves cpt contact/asset idempotency
+and the chat-page parent ensure; cpt_post keeps its meta degrade
+ladder (saved_by → all meta on `rest_invalid_meta`). Live-verified on
+idc03's door: posts id 9703, contact 9704, `chat/web-tony` page 9706
+(create+update), place 9709; render_job rides a local board-api with
+the new allowlist entry. board-api side added `render_job` to
+`WP_POST_TYPES` plus a fix for `_fields`/`tags` comma double-encoding
+found live (route params now carry comma-values raw).
+
+### Verified
+
+board-api `--selftest` ok (route-aware `/wp` fake: validation,
+get/list/tags/create/upsert/update/upload_media); trip-calendar.py
+`--help` clean, no `wp-boards.env`/`WP_APP_PASSWORD` reads remain.
+ada-voice: 2076 tests passed, `scripts/tool-lint.py` clean; per-tool
+live verify above.
+
+## Drop 26 — media.* family confirm gate (nesttools-bypass-media-family-gate)
+
+**Status (2026-12-12): staged, UNMERGED — `backend/media-family-gate.patch`
+applies clean on ada-voice `main` @ `95a861c`. Merge to `main` +
+`deploy-ada.sh` promotion (idc02 staging → idc03 prod) is the
+follow-through; after deploy run the parity scorecard for the per-tool
+before/after probe evidence.**
+
+### Why
+
+Five bypass-audit cards (media.adobe_stock_qc, media.camera_snapshot,
+media.cctv_wall, media.gev_command, media.tv_action — superseded cards
+listed in the parent card's comms) found the media.* display/capture
+family actuating on BOTH voice lanes (ada-voice :8002, ada-dev :8005)
+with no confirm door on the owner/API path: `_check_capture_confirmed`
+only fired for secondary speakers, and entity-less CONTROL_TOOLS
+(tv_action, gev_command) never reached the danger-scoped confirm inside
+`_check_control_allowed`.
+
+### What the patch does (one change, whole family)
+
+- `tool_runner/__init__.py`: `_check_control_allowed` gains a
+  media-family confirm gate — `tv_action` (every cmd) and `gev_command`
+  `name=` dispatches (bare list / `tour=` lookups stay free reads) now
+  run `_require_confirmation`. `_check_capture_confirmed` rewritten
+  per-tool: `cctv_wall` gated except `action='status'`;
+  `ada_camera_snapshot` gated for every non-traffic call (property-cam
+  describe AND display-push are confirm-tier — new
+  `_camera_snapshot_traffic` helper mirrors screens.py routing);
+  `yt` gated on `cast`/`stop`; `vcast_gesture` gated on every call
+  (`hand` mode uplinks camera frames). `cast_to_screen` explicitly
+  unchanged — SEC-1986 verdict: owner/API path actuates ungated by
+  design, secondary-turn uplink denial preserved.
+- `tool_runner/common.py`: `yt` + `vcast_gesture` join
+  `CAPTURE_CONFIRMED_TOOLS` (⇒ also `CONFIRM_GATED_TOOLS`, so the
+  infra-failure confirm-token re-arm covers them).
+- `realtime_provider.py`: `confirmed`/`confirm_token` params declared
+  for `ada_camera_snapshot`, `tv_action`, `cctv_wall`, `gev_command`,
+  `yt`, `vcast_gesture` (all `additionalProperties: false` schemas —
+  without this the confirm retry would be schema-rejected). The
+  provider-dispatched `ada_camera_snapshot` path now gates EVERY call
+  (was display-push only) and passes `confirm_token` through.
+- `tools.d/ada_adobe_stock.py`: `action='decide'` with
+  decision keep|reject|revise runs `runner._require_confirmation`
+  (kanban/gesture_controls pattern — action-mixed tools can't use the
+  whole-tool `policy: confirmed` manifest seat); returns
+  `{ok: false, needs_confirm: true}` on denial. status/repair_info and
+  malformed decide calls stay free.
+- `tool_guide.yml`: gate semantics documented per tool (the model's
+  recovery surface — cctv_wall's stale "settings not gated" line
+  corrected).
+- `tests/test_tool_runner.py`: `MediaFamilyGateTests` (11 tests) —
+  every gated seat denies without confirmed, read seats stay free,
+  confirmed=true reaches the method; existing fixtures that actuate
+  through the gate now pass `confirmed: true`.
+
+### Audited, deliberately NOT gated
+
+`media.vcast_snapshot` (verify-after-cast read — gating it would break
+the cast→verify loop), `media.look`/`gs_capture_eval`/`map_embed`
+(read-only), `media.render_image`/`render_video` (creation tools,
+owner-tier `secondary: false`, no display/camera actuation —
+cast_to_screen is the actuation seat), `media.percussion`
+(owner_only already), `media.adobe_stock_reuse` (ada-ocb only, not the
+voice lane).
+
+### Verified
+
+Scratch clone on `main` @ `95a861c` (= github main at staging time):
+`scripts/tool-lint.py` clean; `tests/test_tool_runner.py` 318/318 OK
+(11 new gate tests); `test_tool_include_list`/`test_tool_lazy_schemas`/
+`test_provider_events`/`test_tool_audit`/`test_ada_capabilities` green
+(needed google-genai+pillow+numpy+pytest in the test venv);
+`git apply --check` clean on pristine HEAD. Live before-evidence: all
+family tools returned domain results (TimeoutError/unknown-zone), not
+gate denials, on both lanes — captured via direct /api/tools/call
+probes at session start.
+
+### Follow-through
+
+1. Apply `backend/media-family-gate.patch` on ada-voice (or cherry-pick
+   onto a dispatch branch), merge to `main`.
+2. `deploy-ada.sh` on idc03 (staging verify on idc02 first) — gates:
+   tool-lint, pytest, mass-delete warn, session drain.
+3. After deploy: `scripts/nesttools/parity-scorecard.py` for
+   per-tool gate evidence on ada-dev:8005 + ada-voice:8002; fixtures
+   for `yt`/`vcast_gesture` added chaba-side in the same dispatch.
+4. `ssot.tools.yml` policy relabels land chaba-side in this dispatch
+   (media.yt / media.vcast_gesture / media.adobe_stock_qc /
+   media.camera_snapshot / media.cctv_wall / media.gev_command notes).
+
+## Drop 27 — doc-archive door tools (`ada_drive_*` + `ada_gmail_*`)
+
+**Status (2026-12-15): STAGED** — card
+`nesttools-gmail-gdrive-door-for-non-ada-bb4c2c`. Full-file update to
+`opencode/ada_mcp.py` (30 -> 39 tools) adding the Google Drive + Gmail
+surface for the ada-ocb lane, proxied through the doc-archive service
+on idc03 tailnet :11025 behind X-API-Key. The service is the sole
+holder of Google credentials; the bridge sees only the shared door
+key (`ADA_DOC_ARCHIVE_API_KEY` env, falling back to
+`DOC_ARCHIVE_API_KEY` in `~/.config/secrets/*.env`).
+
+### Tools added
+
+- Reads (free): `ada_drive_search`, `ada_drive_get`,
+  `ada_drive_media_token`, `ada_gmail_profile`, `ada_gmail_labels`,
+  `ada_gmail_search`, `ada_gmail_read`
+- Confirmed + owner-tier (two-call gate, `confirmed=true` retry):
+  `ada_drive_update` (in-place Drive file replace), `ada_gmail_send`
+  (plain-text send as tonezzzz@gmail.com — irreversible)
+
+### Prerequisites before this drop is live
+
+1. idc03 doc-archive redeploy — `stacks/idc01/doc-archive/deploy.sh`
+   ships `gmail_client.py` + the `/v1/gmail/*` endpoints (Drive
+   endpoints already live). Without it the `ada_gmail_*` tools return
+   door errors; `ada_drive_*` works against the current deployment.
+2. Door key on the bridge host — `ADA_DOC_ARCHIVE_API_KEY` in the
+   opencode/ada-ocb env, or `DOC_ARCHIVE_API_KEY` inside a
+   `~/.config/secrets/*.env` file (same file the devin
+   `doc-archive-door.env` provisioning writes).
+3. Registry rows already staged chaba-side (`status: staged` in
+   ssot.tools.yml; gen-tool-surfaces emits them as
+   `declared_not_live` warnings until this drop merges).
+
+### Install
+
+Copy `opencode/ada_mcp.py` over `<ada-voice>/opencode/ada_mcp.py`
+(full-file drop, same pattern as Drop 24) — or cherry-pick the
+"Doc-archive door" section (~lines 2458-2680) onto current `main` if
+the file has drifted. No `opencode.json` change needed — tool names
+are discovered from the bridge.
+
+## Drop 28 — async-refine rerank for memory_search (prod-rerank-async-wire)
+
+**Status (2026-12-20): LAB-VERIFIED on ada-dev** — card
+`prod-rerank-async-wire-memory-search-den-143170`, bench
+`docs/reports/embed-rerank-bench-2026-12-20.md` DECISION=ADOPT-ASYNC
+(v2-m3, depth 30). Sync rerank was measured dead on the omen GTX 1650
+(v2-m3 d5 = 2.5 s p50 vs ~500 ms voice budget); this drop implements
+the async-refine pattern instead.
+
+### What the drop does
+
+- **`backend/rerank_refine.py` (NEW, full-file drop)** — background
+  refine engine. `schedule()` fires a bounded asyncio task (default
+  `ADA_RERANK_MAX_INFLIGHT=1`, queue cap 8 — GPU is shared with the
+  llama pins) that re-fetches a deep dense pool (~`ADA_RERANK_DEPTH=30`
+  per merged pool, per-bank fetch sized so single-bank searches still
+  reach it), POSTs `{query, docs[]}` to `ADA_RERANK_URL/rerank` with
+  `ADA_RERANK_TOKEN` bearer auth, and caches the refined top-`limit`
+  hits for `ADA_RERANK_TTL_S=900`s keyed by sha1(normalized query +
+  sorted bank names + person_entity + instance) — person-scoped banks
+  can never cross-serve. `lookup()` serves fresh entries; every
+  failure mode (timeout `ADA_RERANK_TIMEOUT_S=35`, HTTP error, bad
+  score count, empty pool) logs one `rerank_refine status=...` line
+  and stores nothing — the dense result already returned stands.
+- **`backend/memory_ops.py` (`memory_ops.rerank-refine.patch`)** —
+  both `memory_search` branches (bank='all'/comma fan-out and
+  single-bank) check the refine cache before fetching and serve
+  `reranked: true` + `refined_age_s` hits on a key hit; on a miss they
+  run the unchanged dense path and queue a refine beside the existing
+  `_schedule_bge_shadow` call. `record_use_bg` bookkeeping is replayed
+  for refined-served docs. Disabled unless
+  `ADA_RERANK_REFINE_ENABLED=1` + `ADA_RERANK_URL` are set.
+- **`tests/test_rerank_refine.py` (NEW)** — 5 tests: disabled default,
+  refined serve on repeat query (incl. whitespace/case-normalized
+  key), rerank failure leaves dense untouched, person-scope cache
+  isolation, TTL expiry fallback.
+
+### Swap mechanism (spec asked to pick + document)
+
+**Cached-result swap**, not follow-up turn injection: the tool path is
+stateless per call, injection would need provider plumbing plus
+unsolicited-speech risk mid-conversation, and the cache benefits every
+caller (voice, REST, ada-ocb). Runbook:
+`docs/kb/async-rerank-memory-search.md` (chaba).
+
+### Prerequisites before this drop is live
+
+1. chaba side merged + omen GPU leg restored —
+   `ansible/playbooks/tony-omen-rerank-gpu.yml` removes the
+   `CUDA_VISIBLE_DEVICES=-1` drop-in and asserts `/health
+   device=cuda`; `scripts/ada/bge-rerank-server.py` now honors
+   `RERANK_DTYPE` (auto = fp16 on cuda — the VRAM fit that lets v2-m3
+   coexist with the llama pins).
+2. Env on the ada backend units (idc03 prod / idc02 staging):
+   `ADA_RERANK_REFINE_ENABLED=1`, `ADA_RERANK_URL=http://100.75.102.88:11555`,
+   `ADA_RERANK_TOKEN` = the `RERANK_AUTH_TOKEN` value from omen's
+   `~/.config/secrets/bge-rerank.env` (never committed — copy via the
+   secrets flow).
+3. Apply patch + copy new files onto ada-voice `main`, deploy via
+   `deploy-ada.sh` (idc02 staging verify first), then replay real
+   `memory_search` queries on mn-ha-dev/lab per the card's verify step.
+
+### Verified
+
+Scratch clone on `main` @ `f23ebd63`: `git apply --check` clean;
+`pytest tests/test_rerank_refine.py` 5/5; `test_bge_memory_shadow` +
+`test_tool_runner` 311 passed; memory suite 149 passed;
+`scripts/tool-lint.py` clean.
+
+## Drop 29 — ada_market_quote source rewrite (audit-fail-ada-market-quote / ADA-2907)
+
+**Status (2026-12-21): STAGED, verified live from chaba worktree** —
+card `audit-fail-ada-market-quote`. Session-audit signature
+`fail:ada_market_quote` (`kind='gold'` -> `{'ok': False, 'error':
+'None'}` x3 on 2026-12-20, sessions 1829fda323/b3c1d4258b).
+
+### Root cause (two layers)
+
+1. **Upstream retired**: trade-api was retired 2026-12-12 (OPS-2197) —
+   quadlet parked, tailscale-serve :9002 removed, `/apps/trade/api/*`
+   Caddy routes dropped. The tool's default base URL
+   (`https://tony-dell.taila0626a.ts.net/apps/trade/api`) now 404s at
+   the edge for EVERY kind, not just gold. Verified live: bare Caddy
+   404, empty body.
+2. **Tool bug**: `_get()`'s HTTP>=400 path did
+   `str(msg) or fallback` where `msg = data.get("error")`. A 404 with
+   an empty/non-JSON body (or a FastAPI `{"detail": ...}` body) leaves
+   `msg=None`, and `str(None)` == `'None'` is truthy — so the literal
+   string `'None'` became the tool's `error` field. That is the exact
+   audit signature.
+
+### What the drop does
+
+- **`backend/tools.d/ada_market_quote.py` (full-file replacement)** —
+  same DECLARATION contract (kind enum, currency arg, ok/kind/quotes
+  shape, as_of/age_days/stale, ops-event on transport outage) but the
+  backend moves to the live feeds `scripts/ada/market-report-update.py`
+  already uses: **Frankfurter** `api.frankfurter.dev/v1` range fixings
+  for fx (same 24 ccy), **api.chnwt.dev** `thai-gold-api/latest` for
+  thai_gold_bar (GTA gold_bar sell, THB/baht-weight, Buddhist-era
+  update_date parsed to as_of), **Yahoo chart API** for gold_spot
+  (GC=F — no XAUUSD spot ticker exists), DXY (DX-Y.NYB), oil (CL=F +
+  BZ=F), silver (SI=F), copper (HG=F, honest USD/**lb** — was wrongly
+  "USD per ton"), natgas (NG=F). Per-kind series fetch concurrently;
+  partial outages return the surviving quotes + an `unavailable:` note
+  instead of a hard fail. `_err_text()` extracts error/detail/message
+  and falls back to `HTTP <status>` — an error string can never be
+  `'None'` again. `follow_redirects=True` (frankfurter.app 301s to
+  .dev); 8s timeout covers frankfurter cold starts (~7s measured).
+- **`backend/tool_guide.ada_market_quote.patch`** — refreshes the
+  error-path guide (new sources, copper unit, thai_gold_bar
+  single-fixing caveat). `git apply --check` clean vs `main`.
+- **`tests/test_market_quote.py` (full-file replacement)** — 14 tests:
+  gold success (thai_gold_bar + gold_spot with as_of), edge-404-empty-
+  body -> `HTTP 404` never `'None'`, FastAPI `{"detail": ...}` -> real
+  message, transport outage -> ops event, partial outage keeps
+  surviving quotes, fx/dxy/oil paths, stale flag, manifest wiring.
+- **`tests/scenarios-live/market_quote.yaml` (comment refresh)** —
+  same assertions; comments now name the new sources.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_guide.ada_market_quote.patch`
+2. `cp <chaba>/integrations/ada-voice/backend/tools.d/ada_market_quote.py backend/tools.d/ada_market_quote.py`
+3. `cp <chaba>/integrations/ada-voice/tests/test_market_quote.py tests/test_market_quote.py`
+4. `cp <chaba>/integrations/ada-voice/tests/scenarios-live/market_quote.yaml tests/scenarios-live/market_quote.yaml`
+5. No manifest change needed — `ada_market_quote` entry already exists
+   (policy read, secondary_allowed, timeout_s 20 — worst-case fetch
+   path is ~16s).
+6. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest
+   tests/ -x -q`; deploy via `deploy-ada.sh` (idc02 staging first),
+   then replay `tests/scenarios-live/market_quote.yaml` on idc03.
+
+### Verified (from the chaba dispatch worktree, 2026-12-21)
+
+- `pytest tests/test_market_quote.py` — 14 passed, 1 skipped
+  (manifest test skips outside the ada-voice repo).
+- Live run of `run()` against the real sources: gold (thai_gold_bar
+  59,350 THB/baht-w as_of 2026-12-21 + gold_spot 3,682.20 USD/oz),
+  fx THB 34.20 / JPY 161.50, dxy 106.34, oil WTI 81.28 + Brent 88.27,
+  silver 43.45, copper 5.53 USD/lb, natgas 3.51 — all `ok:true` with
+  as_of/age_days/prev/change populated.
+- Reproduced the audit failure live: `curl
+  https://tony-dell.taila0626a.ts.net/apps/trade/api/...` -> bare Caddy
+  404 empty body for every kind.
+
+## Drop 30 — propagate rerank flags through ada_memory_search (rerank-flags observability)
+
+**Status (2026-12-22): STAGED** — card
+`ada-memory-search-propagate-rerank-flags`, found during the Drop 28
+lab verification (`docs/kb/async-rerank-memory-search.md` §Lab
+verification caveat; job doc
+`docs/ssot/jobs/voice/2026-12-20-async-rerank-memory-search.yml`
+`lab_verification_2026-12-20.caveat`).
+
+### What the drop does
+
+- **`backend/tool_runner/memory.py`
+  (`tool_runner.memory.rerank-flags.patch`)** — `memory_ops.memory_search`
+  returns `reranked: true` + `refined_age_s` when it serves a
+  refine-cache hit (both the bank='all'/comma fan-out and the
+  single-bank path return the same `res` dict), but the tool reshaped
+  the response and dropped the flags — the model and any consumer of
+  the tool output could not tell a refined result from a dense one.
+  The patch captures `res.get("reranked")` / `res.get("refined_age_s")`
+  in the banks branch and adds `reranked: true` (+ `refined_age_s`
+  when present) to the `ada_memory_search` result — only on a refine
+  hit, so the default output shape is unchanged. Cosmetic/observability
+  only: refined hits were already distinguishable via per-hit
+  `rerank_score` and `banks_ms=0` in the `memory_search tool timing`
+  log line.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_runner.memory.rerank-flags.patch`
+2. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+`git apply --check` clean vs `origin/main` @ `f4d42243`; patched file
+parses (`ast.parse`). Patch staged from the chaba dispatch worktree —
+not yet applied upstream.
+
+## Drop 31 — live-figure grounding guard (degraded web_search invented gold price)
+
+**Status (2026-12-22): STAGED** — card
+`ada-grounding-gap-degraded-web-search-invented-gold-price` (ADA-2912),
+verified evidence idc03 journal + transcript 2026-12-20-b3c1d4258b;
+job doc `docs/ssot/jobs/voice/2026-12-22-ada-grounding-figure-guard.yml`.
+
+### What the drop does
+
+- **`backend/tool_runner/web.py`
+  (`tool_runner.web.figure-grounding.patch`)** — degraded (auto
+  gemini→duckduckgo fallback) or duckduckgo-provider `web_search`
+  results now carry `grounding: "unverified_fallback"` + a `speech_rule`
+  inside the payload: do NOT state specific numbers/prices/amounts as
+  fact; only figures literally present in the result may be mentioned,
+  hedged as unverified; a live-figure ask gets "could not be retrieved
+  or verified, retry?" — never remembered numbers. The contract travels
+  with the result so every lane (voice, text, opencode) sees it.
+- **`backend/tool_guide.yml` (`tool_guide.figure-grounding.patch`)** —
+  the `web_search` entry's degraded sentence now carries the same
+  no-invented-figures rule.
+- **`backend/realtime_provider.py`
+  (`realtime_provider.figure-grounding.patch`)** — three parts:
+  - `DEFAULT_ADA_INSTRUCTIONS` gains a `LIVE-FIGURE CLAIMS` line
+    (live-data answers state numbers only when a tool result THIS turn
+    carried them; degraded/failed/unverified results ground no figures);
+  - `_figure_grounding_problems` — a turn-close guard armed ONLY when a
+    live-data tool (`web_search`, `ada_market_quote`, `weather_station`,
+    `get_rk600_weather`) returned degraded/ok:false/duckduckgo this
+    turn; every figure token in the narration (>=10, decimals,
+    %-suffixed; times/dates/years masked; Thai digits normalized) must
+    appear in the turn's scrubbed tool evidence or the user's own words.
+    Violations emit an `ungrounded_figures` ops event;
+  - `_send_figure_correction` — the phantom-claim-gate re-voice channel
+    forces an out-loud correction ("live figure could not be verified,
+    don't repeat the numbers, offer retry"), one per boundary, standing
+    down on the correction's own turn.
+- **`tests/scenario_engine.py`
+  (`tests/scenario_engine.figure-grounding.patch`)** — new `web_search:`
+  fixture stubs `_web_search_gemini`/`_web_search_ddg` per provider so
+  the REAL wrapper (degraded annotation, contract payload) runs
+  deterministically offline.
+- **Tests (full-file drops)** — `tests/test_ungrounded_figures.py`
+  (25 tests: token extraction, arm conditions, guard verdicts, web
+  contract, provider re-voice incl. the incident claim verbatim) and
+  `tests/scenarios/web_search_degraded.yaml` (degraded fixture ->
+  annotated result).
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_runner.web.figure-grounding.patch`
+2. `git apply <chaba>/integrations/ada-voice/backend/tool_guide.figure-grounding.patch`
+3. `git apply <chaba>/integrations/ada-voice/backend/realtime_provider.figure-grounding.patch`
+4. `git apply <chaba>/integrations/ada-voice/tests/scenario_engine.figure-grounding.patch`
+5. `cp <chaba>/integrations/ada-voice/tests/test_ungrounded_figures.py tests/`
+6. `cp <chaba>/integrations/ada-voice/tests/scenarios/web_search_degraded.yaml tests/scenarios/`
+7. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+All four patches `git apply --check` clean vs `origin/main` @ `41e2e1a`;
+patched tree (scratch materialization of origin/main + patches):
+`pytest tests/test_ungrounded_figures.py` 25/25, `pytest
+tests/test_scenarios.py tests/test_provider_events.py` 98/98,
+`scripts/tool-lint.py` clean. Patch staged from the chaba dispatch
+worktree — not yet applied upstream.
+
+## Drop 32 — speaker profiles live reload (SIGHUP + REST endpoint)
+
+**Status (2026-12-23): STAGED** — card
+`speaker-profiles-live-write-race`; job doc
+`docs/ssot/jobs/voice/2026-12-23-speaker-profiles-live-reload.yml`.
+
+### Why
+
+`speaker_profiles.json` is shared by every `SpeakerIdentifier` process
+on the host (ada-ha-*, ada-line-relay, one-off scripts). Profiles were
+deleted/merged by a second process while `ada-ha-tony` held its own
+in-memory copy — the next `_save_enrolled` (auto-learn fires per
+identified chunk) would have resurrected the deleted profiles and
+dropped the merge. `_load_enrolled` ran once at `__init__`; there was no
+refresh path.
+
+### What the drop does (option a — smallest correct surface)
+
+- **`backend/speaker_id.py`
+  (`backend/speaker_id.live-reload.patch`)** —
+  - `_load_enrolled()` now builds fresh state and swaps it in
+    atomically, returns `bool` (False on missing/unreadable/invalid
+    file — a torn write never wipes in-memory profiles), and records a
+    `(mtime_ns, size)` signature of what it loaded.
+  - New public `reload()` — the refresh behind SIGHUP and the REST
+    endpoint; returns `{loaded, changed[, error]}`, resets the shadow
+    voiceprint cache only when the file actually changed.
+  - `_save_enrolled()` warns in the journal when the file drifted on
+    disk since last load/save (the overwrite is still the documented
+    hazard — the warning is the ops signal), and writes via tmp +
+    `os.replace` so concurrent readers never see a torn file.
+  - `get()` arms a SIGHUP handler once per process (main thread only,
+    retried on later calls): `kill -HUP <pid>` /
+    `systemctl --user kill -s HUP <unit>` reloads the singleton. Any
+    pre-existing non-default handler is chained after the reload.
+- **`pwa_server.py` (`pwa_server.speaker-reload.patch`)** —
+  `POST /api/speakers/reload` (api-key gated like the other speaker
+  endpoints) → `identifier.reload()`; the remote trigger for hosts
+  where shell access is inconvenient.
+- **`tests/test_speaker_id.py`
+  (`tests/test_speaker_id.live-reload.patch`)** — `SpeakerReloadTest`:
+  out-of-band delete/rename pickup, unchanged-file no-op, garbage and
+  missing file keep state, save roundtrip + drift warning, SIGHUP
+  install/handle wiring.
+
+### Ops contract
+
+- Mutate profiles ONLY through a live service (speaker_profiles tool,
+  `/api/speakers/*`) whenever possible.
+- If `speaker_profiles.json` is edited out-of-band (script, hand edit,
+  second service), refresh every live SpeakerIdentifier process
+  afterwards: `systemctl --user kill -s HUP ada-ha-tony ada-line-relay
+  ...` or `curl -X POST http://127.0.0.1:<port>/api/speakers/reload`
+  (api key) on the pwa services. Until reload, `_save_enrolled` may
+  overwrite the external edit — the drift warning in the journal marks
+  exactly when that happened.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/speaker_id.live-reload.patch`
+2. `git apply <chaba>/integrations/ada-voice/pwa_server.speaker-reload.patch`
+3. `git apply <chaba>/integrations/ada-voice/tests/test_speaker_id.live-reload.patch`
+4. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+All three patches `patch -p1 --dry-run` clean vs ada-voice `main` @
+`375d17f` (files unchanged since `28275c8`); patched tree materialized
+in the chaba dispatch worktree: `python3 -m unittest
+tests.test_speaker_id` — 40/40 OK incl. 6 new `SpeakerReloadTest`
+cases. Not yet applied upstream.
+
+## Drop 33 — speaker profiles merge-on-save + admin CLI (spec b+c)
+
+**Status (2026-12-23): STAGED** — remainder of card
+`speaker-profiles-live-write-race` (spec-gap card
+`speaker-profiles-live-write-race-spec-gap`); **stacks on Drop 32** —
+apply Drop 32's three patches first. Job doc
+`docs/ssot/jobs/voice/2026-12-23-speaker-profiles-merge-save.yml`.
+
+### Why
+
+Drop 32 gave live processes a refresh path (SIGHUP / POST reload) but
+`_save_enrolled` still last-writer-wins: any save between an
+out-of-band edit and the next reload overwrote it. Spec options (b)
+and (c) close the rest: the save itself merges, and admins get a
+service-talking CLI plus the "never edit the file" rule.
+
+### What the drop does
+
+- **`backend/speaker_id.py`
+  (`backend/speaker_id.save-merge.patch`, applies AFTER
+  `speaker_id.live-reload.patch`)** —
+  - `_save_enrolled()` now calls `_merge_disk_state()`: on mtime/size
+    drift it re-reads `speaker_profiles.json` and three-way merges
+    against `_file_state` (the raw file dict at last load/save — the
+    merge base, tracked by `_load_enrolled`/`_save_enrolled`). Per
+    profile: locally-changed entries win, untouched entries take the
+    disk version (external edits preserved), local deletes stand,
+    external additions are kept. `_canon_entry()` fingerprints entries
+    semantically (derived fields `embedding`/`dim`/`samples` dropped)
+    so a load->save round-trip compares equal to its source bytes.
+  - After a merge that changed the outcome, `_save_enrolled` resyncs
+    through `reload()` — in-memory state converges to the file just
+    written, so a stale profile can't come back as a fake "local
+    addition" on the next save. Merge doubles as an opportunistic
+    reload: the process learns external adds/edits immediately.
+  - Unchanged file -> fast path (one stat, no parse). Missing/
+    unreadable/non-dict file -> in-memory state written as before
+    (same policy as `_load_enrolled`). Drifted saves log a WARNING
+    naming the merge counts — the ops signal that someone is still
+    editing out-of-band.
+- **`tests/test_speaker_id.py`
+  (`tests/test_speaker_id.save-merge.patch`)** — `SpeakerMergeSaveTest`
+  (6 cases: external delete not resurrected + memory resync, external
+  add preserved, external edit to untouched profile preserved, local
+  delete stands, missing file writes memory, no-drift fast path) and
+  `test_save_roundtrip_and_drift_warning` updated to merge semantics.
+- **`scripts/speaker_admin.py` (NEW file — `cp` into
+  `<ada-voice>/scripts/`)** — the admin CLI that talks to the service:
+  `list`, `reload`, `remove`, `metadata`, `match <clip>`,
+  `enroll <clip>`. Wraps `GET/POST/DELETE/PUT /api/speakers*` with
+  `X-Api-Key` auth (`--api-key` / `$ADA_API_KEY` / `--env-file`).
+  `.pcm`/`.wav` read directly; other formats decode via ffmpeg.
+- **`scripts/enroll_speakers.py`
+  (`scripts/enroll_speakers.live-store-warning.patch`)** — warns on
+  stderr when run without `--profiles` (i.e. against the LIVE store)
+  and points at `speaker_admin.py`; `--profiles` stays the
+  test/staging path.
+
+### Ops contract (the "never edit the file" half)
+
+- **NEVER edit `speaker_profiles.json` directly** — not by hand, not
+  via a second `SpeakerIdentifier` process, not via
+  `enroll_speakers.py` without `--profiles`. The file is the SSOT but
+  every process caches it; mutations must go through a live service:
+  the `speaker_profiles` tool, `/api/speakers/*`, or
+  `scripts/speaker_admin.py`.
+- If an out-of-band edit still happens, the merge-on-save now preserves
+  it instead of overwriting — but refresh live processes afterwards
+  anyway (`kill -HUP` / `POST /api/speakers/reload` /
+  `speaker_admin.py reload`) so in-memory state converges without
+  waiting for the next save.
+- `speaker_admin.py` covers the REST surface (list/reload/remove/
+  metadata/match/enroll). Richer ops (alias, media flag, rename,
+  re-enroll, match_file) stay on the `speaker_profiles` tool inside a
+  session — the REST API has no endpoints for them yet.
+
+### Install (ada-voice worktree)
+
+1. Apply Drop 32 first: `git apply <chaba>/integrations/ada-voice/backend/speaker_id.live-reload.patch`
+   `.../pwa_server.speaker-reload.patch` `.../tests/test_speaker_id.live-reload.patch`
+2. `git apply <chaba>/integrations/ada-voice/backend/speaker_id.save-merge.patch`
+3. `git apply <chaba>/integrations/ada-voice/tests/test_speaker_id.save-merge.patch`
+4. `git apply <chaba>/integrations/ada-voice/scripts/enroll_speakers.live-store-warning.patch`
+5. `cp <chaba>/integrations/ada-voice/scripts/speaker_admin.py scripts/`
+6. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+All patches `git apply --check` clean in sequence vs ada-voice `main`
+@ `375d17f` (Drop 32 applied first — the save-merge patch is stacked on
+it); fresh clone + all six drops + `speaker_admin.py`: `python3 -m
+unittest tests.test_speaker_id` — **46/46 OK** (6 new
+`SpeakerMergeSaveTest` cases). `speaker_admin.py --help` and both
+`--url` positions exercised; connection-error path verified. Not yet
+applied upstream.

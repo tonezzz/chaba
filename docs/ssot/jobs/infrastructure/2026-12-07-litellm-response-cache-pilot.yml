@@ -1,0 +1,151 @@
+id: jobs/infrastructure/2026-12-07-litellm-response-cache-pilot
+title: LiteLLM response-cache pilot — cache-pilot alias + per-model safety gate on idc02
+date: 2026-12-07
+host: con01 (ansible controller + worktree), idc02 (gateway target)
+session: devin-dispatch 20261207-112757-context-litellm-gateway-idc02-
+status: deployed + verified — merges with this dispatch branch
+card: litellm-response-cache-pilot
+
+summary: >-
+  LiteLLM response caching enabled on the idc02 gateway (litellm
+  1.112.2, ghcr.io/berriai/litellm:main-stable digest 85a83178…) scoped
+  to ONE new alias `cache-pilot` (ollama_chat/llama3.2:3b @ tony-omen,
+  $0 upstream, no fallbacks). Safety is enforced by a new
+  custom_callbacks._ResponseCacheGate: every model except cache-pilot
+  gets caching:false (blocks reads) + cache:{no-cache,no-store} (blocks
+  writes), because once litellm.cache exists the router injects
+  caching=True into EVERY call. Verified live: identical replay ->
+  LiteLLM_SpendLogs.cache_hit='true', 1ms router-side vs 14-59s misses;
+  non-pilot identical requests never cache.
+
+findings:
+  version_backends: >-
+    Deployed image ghcr.io/berriai/litellm:main-stable resolves to
+    litellm 1.112.2. Cache backends in this version: local (InMemoryCache,
+    bounded ~200 items, no new service — chosen), redis, qdrant-semantic,
+    s3, gcs. No redis/qdrant exists in the idc02 stack, so type:local is
+    the only zero-infra option; semantic cache SKIP (carded as a build,
+    not a flag — could reuse cf-embed-m3/bge-m3 embeddings).
+  gating_mechanism: >-
+    litellm_settings.cache=true + cache_params{type:local, ttl:300,
+    supported_call_types:[acompletion]} flips router cache_responses=True
+    and injects caching=True into every completion. router_rust writes
+    "caching" BEFORE **kwargs so a request-level caching:false in
+    data wins; but should_store_result_in_cache only honors
+    cache.no-store, so the gate sets BOTH data["caching"]=False AND
+    data["cache"]={"no-cache":True,"no-store":True} for non-pilot
+    models. Cache keys namespace by model_group — cache-pilot entries
+    cannot collide with same-upstream aliases (ollama-llama3.2 shares
+    the llama3.2:3b deployment and stayed uncached, proven).
+    supported_call_types pins acompletion so embeddings/responses/
+    rerank/transcription can never cache even if the hook is bypassed.
+  ttl_reasoning: >-
+    300s — the idempotent batch lanes this exists for (classify,
+    summary, bench, chat-local) re-run/retry within minutes; 5min
+    captures that window without holding answers long enough to go
+    stale. In-memory anyway: weekly litellm-restart.timer + the current
+    OOM-flap cycle are a clean wipe.
+  safety_classes: >-
+    cache_ok = classify, summary, bench, chat-local. never_cache = chat,
+    tool-call, agent-local, eval-judge, voice-aux (session corruption /
+    judge independence) + anything realtime or per-request-unique.
+    Prod-enable order staged in ssot.llm-gateway.yml response_cache:
+    classify+summary first, then bench/chat-local via _CACHEABLE_MODELS;
+    never session/judge classes without a per-request opt-in design.
+  preexisting_instability: >-
+    litellm.service was ALREADY flapping before this change: NRestarts
+    climbing, OOM-killed 10:44 + again 12:01 (status=137) mid-verification,
+    memory peaks ~4.3G vs MemoryMax=5G, free-tier Gemini quota exhausted
+    (402s in journal). litellm-db postgres container showed "(starting)"
+    ~19h. NOT caused by this change (in-memory cache adds <1MB) but it
+    does wipe the cache on every restart — verification had to be rerun
+    after the 12:01 kill. Separate card-worthy issue.
+  stale_playbooks: >-
+    ansible/playbooks/deploy-litellm-gateway.yml and
+    verify-litellm-gateway.yml are still idc03-only (assert +
+    stacks/idc03/litellm/ paths) — stale since the 2026-12-06 idc02
+    migration; they CANNOT gate this change. The idc02 converge path is
+    litellm-idc02-migration.yml (file-converge, no restarts). Follow-up:
+    retarget or retire the idc03 playbooks.
+
+deploy:
+  path: >-
+    scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml
+    --limit idc02 — --check --diff showed only the two intended file
+    diffs (config.yaml + custom_callbacks.py); real run converged them;
+    then systemctl --user restart litellm.service on idc02
+    (task-authorized rolling restart, single instance).
+  files:
+    - "stacks/idc02/litellm/config.yaml — model_list +cache-pilot
+      (ollama_chat/llama3.2:3b @ http://100.75.102.88:11434, timeout 120,
+      no fallbacks); litellm_settings +cache:true, cache_params
+      {type:local, ttl:300, supported_call_types:[acompletion]};
+      callbacks + custom_callbacks.cache_gate_handler_instance."
+    - "stacks/idc02/litellm/custom_callbacks.py — _ResponseCacheGate
+      (CustomLogger.async_pre_call_hook) + _CACHEABLE_MODELS frozenset
+      + cache_gate_handler_instance export."
+    - "docs/ssot/infrastructure/ssot.llm-gateway.yml — job_classes
+      +cache-pilot entry; new response_cache section (mechanism,
+      ttl_reasoning, safety_classes, verification,
+      prod_enable_recommendation, pilot_metrics); live_audit refreshed —
+      backend moved idc03->idc02 2026-12-06, config byte-identical
+      (md5 b5069d6a…), idc03 stack is the stale copy."
+
+verify:
+  cache_init: >-
+    journalctl shows "Setting Cache on Proxy" post-restart;
+    /health/liveliness 200 after ~2min boot.
+  functional: >-
+    5-request synthetic window 2026-12-07 12:04-12:07 +07 (UTC
+    05:03:48-05:06:00 in LiteLLM_SpendLogs):
+    P1 cache-pilot miss -> upstream 14.3s, stored;
+    P2 identical -> cache_hit='true', router dur 0.001s, e2e 0.42s,
+    byte-identical response id chatcmpl-137fb486 (replay proof);
+    P3 different prompt -> miss, new id, 57s upstream;
+    C1/C2 ollama-llama3.2 (same llama3.2:3b upstream, NON-pilot) x2
+    identical -> both cache_hit NULL, fresh ids — gate holds.
+  spend_log: >-
+    LiteLLM_SpendLogs.cache_hit + cache_key columns populated as
+    designed ('true' only on the hit; NULL elsewhere). Model column
+    records the DEPLOYMENT model (ollama_chat/llama3.2:3b), not the
+    alias — filter by upstream model when auditing.
+  metrics: >-
+    In-window hit rate 1/3 eligible = 33% (synthetic floor; real
+    classify/summary lanes re-issue identical prompts and should beat
+    it). ~14s latency saved per hit; $0 spend avoided (free upstream —
+    dollars only matter once paid aliases join _CACHEABLE_MODELS).
+    Observation window for real-workload hit rate still open.
+
+rollback: >-
+  One config edit + restart: remove litellm_settings.cache +
+  cache_params AND the callbacks entry in config.yaml (the gate alone
+  is also a kill-switch — _CACHEABLE_MODELS={} disables all caching
+  while keeping the plumbing). Deploy via the same ansible path +
+  systemctl --user restart litellm.service.
+
+followups:
+  - litellm.service OOM-flap on idc02 (pre-existing, peaks ~4.3G vs
+    MemoryMax=5G) — card-worthy; also periodically wipes the cache.
+  - deploy/verify-litellm-gateway.yml are idc03-stale post-migration —
+    retarget to idc02 or retire.
+  - Real-workload hit-rate observation over a classify/summary batch
+    window before enabling classify+summary in _CACHEABLE_MODELS.
+  - Semantic cache (redis/qdrant or embed-backed via cf-embed-m3) —
+    SKIP this card, build separately if wanted.
+
+lessons:
+  - LiteLLM >=1.6x router injects caching=True into EVERY call once
+    litellm.cache exists — per-model safety needs a pre-call hook that
+    sets BOTH data["caching"]=False AND data["cache"]={"no-cache",
+    "no-store"}; caching:false alone still lets results be STORED
+    (should_store_result_in_cache only honors cache.no-store).
+  - router_rust writes "caching" before **kwargs, so request-level
+    caching:false in data does win over the router's injection.
+  - LiteLLM_SpendLogs.model records the deployment model
+    (ollama_chat/x), not the alias — audit cache_hit per upstream, not
+    per model_name.
+  - Cache-hit proof = identical response id+created replayed; fresh
+    upstream calls always mint new ids even at temperature=0.
+  - litellm.service OOM-kills mid-verification wiped the in-memory
+    cache once — re-run the hit test after any restart; check
+    NRestarts/ActiveEnterTimestamp before trusting a 'miss'.

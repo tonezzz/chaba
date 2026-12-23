@@ -1,0 +1,25 @@
+{
+ "unit": "ansible/playbooks/audit-aihub-bridge.yml",
+ "purpose": "Read-only audit of the AI Hub page-capture bridge on tony-dell: /health, deployed-vs-repo allow_hosts, extension manifest version, page-dump footprint.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only by design: every task changed_when:false/failed_when:false except the opt-in fail task; never reads dump contents or enqueues commands (explicit boundary vs scripts/ops/aihub-cmd.py).",
+  "Explicit single-host target (hosts: tony-dell) matches the target_policy --limit/exact-host convention; tony-dell is the declared headless-primary host in ssot.host-roles.yml.",
+  "Drift detection compares live deployed config against the repo SSOT copy (stacks/web/public/apps/ai-hub-extension/page-dump-bridge.config.json — verified present) and gates hard failure behind -e aihub_audit_fail_on_drift=true, matching the report-only-by-default convention.",
+  "Documented usage + runbook pointer (docs/kb/aihub-page-capture.md exists)."
+ ],
+ "drift_or_risk": [
+  "Compares deployed config to ~/CascadeProjects/chaba on tony-dell — the exec/job checkout (hourly chaba-repo-sync), not the served writer checkout; correct per controller convention but inherits up-to-hourly repo lag.",
+  "Playbook is absent from the ssot.ansible-change-procedure playbook_registry — acceptable since the registry is explicitly curated/not exhaustive, noted for completeness."
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; read playbook + all three rubric files; verified referenced repo paths (page-dump-bridge.config.json, manifest.json, docs/kb/aihub-page-capture.md, scripts/ops/aihub-cmd.py) exist",
+ "at": "2026-12-20T21:45:00+07:00",
+ "actor": "devin"
+}

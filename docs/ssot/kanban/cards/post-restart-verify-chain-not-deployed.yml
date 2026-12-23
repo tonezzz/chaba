@@ -1,0 +1,78 @@
+id: post-restart-verify-chain-not-deployed
+title: post-restart-verify not actually chained per boot — declared automation is manual-only on dell, likely dead
+  on omen too
+column: backlog
+updated: 2026-12-22 17:17
+tags:
+- infra
+- verify
+- tony-dell
+- tony-omen
+- jobs-render
+spec: 'ssot.operations.yml automation.post_restart_verify declares a once-per-boot chained pass via a FIRST ExecStart
+  in systemd/mcp-health-snapshot.service — but verified live 2026-12-22 the chain is not deployed anywhere: (1)
+  tony-dell has NO mcp-health-snapshot user unit at all (ssot.jobs.yml declares the job only for host tony_omen);
+  nothing invokes scripts/post-restart-verify.py per boot — today''s only runs were manual `ansible command ...
+  post-restart-verify.py --force --exit-code` (journal 10:07 + 10:48). (2) On tony_omen the installed ~/.config/systemd/user/mcp-health-snapshot.service
+  is jobs-rendered from ssot.jobs.yml and contains ONLY `ExecStart=/usr/bin/node .../mcp-health-snapshot.mjs` +
+  job-emit ExecStopPost — the chained `-/usr/bin/python3 .../post-restart-verify.py` ExecStart in repo systemd/mcp-health-snapshot.service
+  is ABSENT (jobs-render owns the file; the repo unit''s chain never survived a converge or was never emitted).
+  (3) omen''s post-restart-verify-latest.json shows a boot-time run (boot fb6ed368 at 02:39:44Z, ~24s post-boot)
+  via an unknown path — possibly a stale chain later overwritten by jobs-render. Net: ''armed via post_restart_checks''
+  claims (e.g. chrome-remote-desktop-dell-host-exits-clean) are only half-true — checks are declared in config but
+  nothing runs them per boot on dell.
+
+
+  WORK: pick an invocation path that survives jobs-render — e.g. declare post-restart-verify as its own ssot.jobs.yml
+  job/timer per configured_host, or fold the call into an existing rendered ExecStart/ExecStartPost, or formally
+  adopt host-postboot.yml as the per-boot door — then implement for configured_hosts [tony_omen, tony_dell] and
+  fix docs/kb/host-reboot-verification.md + the ssot.operations.yml narrative to match reality. DONE WHEN: the next
+  natural boot on tony_dell produces ~/var/chaba/health/post-restart-verify-tony_dell-<bootid8>.json automatically
+  — OR a documented decision records manual/host-postboot as the intended path and the runbook is corrected.'
+action:
+  type: dispatch
+  repo: chaba
+ref: SYS-3048
+comms:
+- at: 2026-12-22 17:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'spec-refs: 3 refs — 2 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/queued
+    shares boot, contain, installed, reboot)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares declare, postboot, user)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    runbook, survive)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, pick,
+    user)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares latest, snapshot, survive)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares door, nothing,
+    produce)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, var)'

@@ -1,0 +1,47 @@
+{
+  "strategy": "fine-sector mom12 top-tercile EW, mark-only sector-level weights; regime6m gate + global composite confirmation overlay",
+  "base_rule": "set_sector_paper.py --regime6m (un-overlaid)",
+  "overlay_rule": {
+    "rule": "invest = regime_up AND comp_21d > 0; comp_21d = trailing-21d mean of EW mean daily return of bovespa+msci_em+ftse on SET calendar (ffill<=5d)",
+    "series_used": [
+      "bovespa",
+      "msci_em",
+      "ftse"
+    ],
+    "series_missing": [],
+    "veto_months": 98,
+    "veto_rate": 0.41
+  },
+  "cost": 0.0015,
+  "window": [
+    "2007-01-31",
+    "2026-12-11"
+  ],
+  "n_months": 239,
+  "invested_months": 83,
+  "overlay_stats": {
+    "total_ret_pct": 206.88,
+    "cagr_pct": 5.81,
+    "sharpe": 0.53,
+    "maxdd_pct": -35.56
+  },
+  "base_stats": {
+    "total_ret_pct": 358.3,
+    "cagr_pct": 7.97,
+    "sharpe": 0.55,
+    "maxdd_pct": -44.07
+  },
+  "bench_buyhold": {
+    "total_ret_pct": 119.56,
+    "cagr_pct": 4.04,
+    "sharpe": 0.3,
+    "maxdd_pct": -55.71
+  },
+  "ew_all_pit": {
+    "total_ret_pct": 55.5,
+    "cagr_pct": 2.25,
+    "sharpe": 0.21,
+    "maxdd_pct": -63.0
+  },
+  "tag": "global-overlay"
+}

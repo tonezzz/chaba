@@ -1,0 +1,97 @@
+title: Chaba App v0.2 — heartbeat ingest, watchdog poke suppression, HONOR launch deep-link
+date: 2026-12-23
+dispatch: 20261223-085916-chaba-app-v0-2-for-chaba-phone
+card: chaba-app-v0-2-battery-exemption-honor-a-a9b500
+ref: OPS-3032
+
+problem: |
+  chaba-phone (HONOR NAA-LX2, MagicOS 9) loses its ChabaService FGS minutes
+  after start — MagicOS CachedFreezer kills non-whitelisted apps, so the
+  only reliable keepalive was idc03's phone-watchdog.sh poking adb
+  wake/thaw cycles every ~50s forever. Every poke is a small
+  screen/network disturbance and the path itself is the thing that
+  breaks (adb endpoint flapping, ssh fail->ok churn). The app needed to
+  become the keepalive: heartbeat to board-api so the watchdog can stand
+  down while the app is provably alive, plus UI doors for the two HONOR
+  exemptions that decide whether the app survives at all.
+
+resolution: |
+  App side (~/chaba-phone, committed on main as 6f779ed, NOT pushed —
+  dispatch rule):
+  - agent/HeartbeatAgent.kt — service-owned coroutine POSTs
+    {device, version, ws_state, battery_pct, battery_status,
+    battery_exempt, net, persona, input_mode, uptime_s} to
+    POST /phone-heartbeat every 5min (first beat 45s after service
+    start). Beats regardless of WS state — ws_state=down with a fresh
+    beat is the exact signal the watchdog needs.
+  - agent/InboxAgent.kt — polls GET /board/needs-you (narrow read door,
+    never the 5MB /cards dump) every 3min; kinds request|ask only;
+    SharedPreferences dedup so restarts don't re-notify; HIGH-importance
+    notification deep-links MainActivity with open_module="inbox".
+  - BoardApi.heartbeat() POST door; ChabaService wires both agents into
+    its coroutine scope (start in onStartCommand, cancel in onDestroy).
+  - Battery exemption: first-run prompt + Tools card try
+    ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, fall back to
+    ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS on
+    ActivityNotFoundException (HONOR hides the per-app variant).
+  - HONOR auto-launch: new Tools card "App launch (HONOR MagicOS)" fires
+    hihonor.intent.action.HSM_STARTUPAPP_MANAGER — verified on NAA-LX2
+    to resolve com.hihonor.systemmanager/.startupmgr.ui.
+    StartupNormalAppListActivity — with app-details fallback. Detail
+    text documents the verified state: powergenius mNeverOptimizeApps
+    + mSmartOptimizeApps already list dev.chaba.phone.debug; all three
+    App-launch toggles (Auto-launch / Secondary launch / Run in
+    background) confirmed ON via uiautomator on 2026-12-23.
+  - versionCode 8 / versionName 0.7.0.
+
+  board-api side (scripts/board/board-api.py, dispatch branch):
+  - POST /phone-heartbeat — whitelisted-field ingest
+    (PHONE_APP_FIELDS), server-side `at` timestamp, atomic
+    tmp+replace write to ~/.local/state/phone-app-heartbeat.json under
+    its own flock (same shape as /backup-heartbeat). Env overrides:
+    BOARD_API_PHONE_APP_HB / _LOCK; stale horizon 900s.
+  - GET /phone-status gains an `app` section (phone_app_view):
+    available/at/age_s/stale + the beat fields. The section is emitted
+    even when the watchdog status file itself is missing/corrupt —
+    a dead watchdog must not hide a live app heartbeat.
+
+  Watchdog side (scripts/host/idc03/phone-watchdog.sh v3.11, deployed
+  to ~/.local/bin on idc03 + service restarted 09:08):
+  - app_hb_age_s()/app_hb_fresh() read the heartbeat file mtime
+    (BOARD_API_PHONE_APP_HB path mirror, default
+    ~/.local/state/phone-app-heartbeat.json, max age 600s).
+  - When fresh AND past APP_POKE_HOLD_UNTIL: APP_SUPPRESS=1 — POKE_FLAG,
+    NONFOCUS_FLAG, POKE_FG_FLAG all removed, GUARD pokes stop, wake-on-
+    rediscovery skipped, TermuxActivity FG escalation gated off,
+    maybe_outage_alert suppressed.
+  - Safety rail: EVERY failed ssh probe refreshes
+    APP_POKE_HOLD_UNTIL=now+APP_POKE_HOLD (default 1800s) — suppression
+    can only engage 30min after the last ssh failure, so a continuing
+    outage can never inherit a stale hold. First-beat grace: suppress
+    only engages once a beat exists; app_hb_age=-1 keeps v3.10 behavior.
+  - Status JSON gains watchdog_version=v3.11 + app_heartbeat_age_s;
+    heartbeat log line gains app_suppress=/app_hb_age=.
+
+verified: |
+  - board-api endpoint exercised locally (BOARD_API_PORT=18787):
+    POST /phone-heartbeat -> {"ok":true}, non-whitelisted fields
+    dropped, `at` stamped server-side; GET /phone-status app{} shows
+    age_s/stale/available:true — including the watchdog-file-missing
+    early-return path.
+  - bash -n clean; watchdog v3.11 active on idc03, status json emits
+    app_heartbeat_age_s=-1 (no beats yet — board-api endpoint deploys
+    on merge via kanban-commit.timer).
+  - HONOR intent resolved on-device; App-launch toggles all ON.
+  - APK v0.7.0 (vc8, 63MB) built on tony-omen, committed; install to
+    phone INTERRUPTED — chaba-phone dropped off tailnet ~09:10 mid-
+    install (tailscale offline, adb endpoint flapping, ssh fail;
+    watchdog recovering). On-device verification pending phone return.
+
+lessons_pending: |
+  - adb install of a 63MB APK over the phone's flapping tailnet link
+    can stall for 10+min with no progress output; prefer
+    `adb push /data/local/tmp` + `pm install` for visibility, or wait
+    for a stable window (tailscale status shows peer online).
+  - phone_status_view() early-returns must carry every section —
+    adding a new section only to the happy path hides it exactly when
+    the watchdog is dead (the case that matters most).

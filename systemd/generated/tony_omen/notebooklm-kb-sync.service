@@ -1,0 +1,9 @@
+[Unit]
+Description=Sync Chaba KB into the NotebookLM notebook (daily) (job:notebooklm-kb-sync, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=python3 /home/tony/CascadeProjects/chaba/scripts/notebooklm-kb-sync.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job notebooklm-kb-sync --host tony_omen --unit %n
+WorkingDirectory=/home/tony/CascadeProjects/chaba

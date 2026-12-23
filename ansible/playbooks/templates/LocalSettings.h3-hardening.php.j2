@@ -1,0 +1,527 @@
+<?php
+/**
+ * H3 MediaWiki managed include — ALL Chaba-owned configuration.
+ * LocalSettings.php keeps only install boilerplate + secrets (DB creds,
+ * $wgSecretKey, $wgUpgradeKey, cache paths) and ends with:
+ *   require_once __DIR__ . '/LocalSettings.h3-hardening.php';
+ *
+ * Contents (managed via ansible/playbooks/wiki-webroot.yml converge):
+ *   - custom config migrated from LocalSettings.php inline (2026-12-05):
+ *     PluggableAuth/OpenIDConnect + OIDC secret-file load, extension
+ *     loads, namespaces + Lockdown permissions, CSP frame-ancestors
+ *   - original hardening (2026-11-23): CDN proxies, anon-edit lockdown,
+ *     AbuseFilter/TitleBlacklist/Captcha
+ *   - SEC-1035 private-SSO boundary (2026-11-30/12-05): edge guard,
+ *     inhouse auth hook, Home/Ops/Draft namespaces
+ *
+ * Secret-free by contract: anything credential-bearing stays in
+ * LocalSettings.php (never committed) or ./etc/*.php (executed, not
+ * source-served). Hand-edits here are drift — converge reverts them.
+ */
+
+/* ==========================================================================
+ * CUSTOM CONFIG — migrated verbatim from LocalSettings.php inline
+ * (2026-12-05, card follow-up to SYS-1747). Runs at include position
+ * (end of LocalSettings.php) — still before MediaWiki serves requests.
+ * ======================================================================== */
+
+wfLoadExtension( 'PluggableAuth' );
+wfLoadExtension( 'OpenIDConnect' );
+
+$oidcSecretFile =
+    './etc/wiki-internal-oidc.php';
+
+if ( !is_readable( $oidcSecretFile ) ) {
+    throw new RuntimeException(
+        'Wiki OIDC secret file is missing or unreadable'
+    );
+}
+
+$oidcSecrets = require $oidcSecretFile;
+
+if (
+    !is_array( $oidcSecrets ) ||
+    empty( $oidcSecrets['clientID'] ) ||
+    empty( $oidcSecrets['clientsecret'] )
+) {
+    throw new RuntimeException(
+        'Wiki OIDC secret file is incomplete'
+    );
+}
+
+$wgPluggableAuth_Config = [
+    [
+        'plugin' => 'OpenIDConnect',
+        'buttonLabelMessage' => 'pluggableauth-google-label',
+        'data' => [
+            'providerURL' => 'https://accounts.google.com/',
+            'clientID' => $oidcSecrets['clientID'],
+            'clientsecret' => $oidcSecrets['clientsecret'],
+            'scope' => [ 'openid', 'profile', 'email' ],
+            'preferred_username' => 'email',
+        ],
+    ],
+];
+
+$wgOpenIDConnect_UseEmailNameAsUserName = true;
+
+$wgPluggableAuth_EnableLocalLogin = true;
+
+# ---------------------------------------------------------------------------
+# Protected private News review namespace
+# ---------------------------------------------------------------------------
+
+define( 'NS_PRIVATE_NEWS', 3002 );
+define( 'NS_PRIVATE_NEWS_TALK', 3003 );
+$wgExtraNamespaces[NS_PRIVATE_NEWS] = 'PrivateNews';
+$wgExtraNamespaces[NS_PRIVATE_NEWS_TALK] = 'PrivateNews_talk';
+$wgNamespacesWithSubpages[NS_PRIVATE_NEWS] = true;
+$wgNamespacesWithSubpages[NS_PRIVATE_NEWS_TALK] = true;
+$wgNonincludableNamespaces[] = NS_PRIVATE_NEWS;
+$wgNonincludableNamespaces[] = NS_PRIVATE_NEWS_TALK;
+
+# ---------------------------------------------------------------------------
+# DevNest private Infrastructure namespace
+# ---------------------------------------------------------------------------
+
+define( 'NS_INFRASTRUCTURE', 3000 );
+define( 'NS_INFRASTRUCTURE_TALK', 3001 );
+
+$wgExtraNamespaces[NS_INFRASTRUCTURE] = 'Infrastructure';
+$wgExtraNamespaces[NS_INFRASTRUCTURE_TALK] = 'Infrastructure_talk';
+
+$wgNamespacesWithSubpages[NS_MAIN] = true;
+$wgNamespacesWithSubpages[NS_INFRASTRUCTURE] = true;
+$wgNamespacesWithSubpages[NS_INFRASTRUCTURE_TALK] = true;
+
+# Prevent private pages from being embedded into public pages.
+$wgNonincludableNamespaces[] = NS_INFRASTRUCTURE;
+$wgNonincludableNamespaces[] = NS_INFRASTRUCTURE_TALK;
+
+# ---------------------------------------------------------------------------
+# Springboard — admin-only extension manager
+# ---------------------------------------------------------------------------
+
+wfLoadExtension( 'CategoryTree' );
+wfLoadExtension( 'Mermaid' );
+wfLoadExtension( 'MultimediaViewer' );
+wfLoadExtension( 'MsUpload' );
+wfLoadExtension( 'Cargo' );
+wfLoadExtension( 'PageForms' );
+wfLoadExtension( 'Springboard' );
+require_once __DIR__ . '/extensions/Springboard/includes/CustomLoader.php';
+
+$wgSpringboardURL =
+    'https://www.mediawiki.org/wiki/Recommended_revisions/1.46';
+
+$wgGroupPermissions['sysop']['springboard'] = true;
+
+# ---------------------------------------------------------------------------
+# Lockdown — private namespace access
+# ---------------------------------------------------------------------------
+
+# Only authenticated in-house users and sysops can read Infrastructure pages.
+$wgGroupPermissions['inhouse']['read'] = true;
+$wgGroupPermissions['inhouse']['edit'] = true;
+
+$wgNamespacePermissionLockdown[NS_INFRASTRUCTURE]['read'] = [
+    'inhouse',
+    'sysop',
+];
+
+$wgNamespacePermissionLockdown[NS_INFRASTRUCTURE_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+
+$wgNamespacePermissionLockdown[NS_INFRASTRUCTURE]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
+$wgNamespacePermissionLockdown[NS_INFRASTRUCTURE_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
+$wgNamespacePermissionLockdown[NS_PRIVATE_NEWS]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_PRIVATE_NEWS_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_PRIVATE_NEWS]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_PRIVATE_NEWS_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
+
+# ---------------------------------------------------------------------------
+# Protected Education + Reports namespaces (OPS-1046, 2026-11-06)
+# ---------------------------------------------------------------------------
+
+define( 'NS_EDUCATION', 3004 );
+define( 'NS_EDUCATION_TALK', 3005 );
+define( 'NS_REPORTS', 3006 );
+define( 'NS_REPORTS_TALK', 3007 );
+
+$wgExtraNamespaces[NS_EDUCATION] = 'Education';
+$wgExtraNamespaces[NS_EDUCATION_TALK] = 'Education_talk';
+$wgExtraNamespaces[NS_REPORTS] = 'Reports';
+$wgExtraNamespaces[NS_REPORTS_TALK] = 'Reports_talk';
+
+$wgNamespacesWithSubpages[NS_EDUCATION] = true;
+$wgNamespacesWithSubpages[NS_EDUCATION_TALK] = true;
+$wgNamespacesWithSubpages[NS_REPORTS] = true;
+$wgNamespacesWithSubpages[NS_REPORTS_TALK] = true;
+
+# Prevent private pages from being embedded into public pages.
+$wgNonincludableNamespaces[] = NS_EDUCATION;
+$wgNonincludableNamespaces[] = NS_EDUCATION_TALK;
+$wgNonincludableNamespaces[] = NS_REPORTS;
+$wgNonincludableNamespaces[] = NS_REPORTS_TALK;
+
+$wgNamespacePermissionLockdown[NS_EDUCATION]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_EDUCATION_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_EDUCATION]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_EDUCATION_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_REPORTS]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_REPORTS_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_REPORTS]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_REPORTS_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
+# ---------------------------------------------------------------------------
+# Protected KB namespace (card wiki-kb-namespace-registration, 2026-12-19)
+# CMS->wiki batch-2 content store (ref MEM-1732); subpage hierarchy
+# (KB:Operations/*, KB:Features/*, KB:System/*, KB:Development/*).
+# IDs 3014/3015 — the originally specced 3008/3009 were already taken by
+# Home/Home_talk (SEC-1035 block below).
+# ---------------------------------------------------------------------------
+
+define( 'NS_KB', 3014 );
+define( 'NS_KB_TALK', 3015 );
+
+$wgExtraNamespaces[NS_KB] = 'KB';
+$wgExtraNamespaces[NS_KB_TALK] = 'KB_talk';
+
+$wgNamespacesWithSubpages[NS_KB] = true;
+$wgNamespacesWithSubpages[NS_KB_TALK] = true;
+
+# Prevent private pages from being embedded into public pages.
+$wgNonincludableNamespaces[] = NS_KB;
+$wgNonincludableNamespaces[] = NS_KB_TALK;
+
+$wgNamespacePermissionLockdown[NS_KB]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_KB_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_KB]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_KB_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
+# ---------------------------------------------------------------------------
+# Music / Music_talk — KK generated-music catalog (OPS-2690 / OPS-2651).
+# Per-track + per-album pages with embedded audio (File:), generation
+# provenance, and viz play links. Same lockdown as KB:.
+# ---------------------------------------------------------------------------
+
+define( 'NS_MUSIC', 3016 );
+define( 'NS_MUSIC_TALK', 3017 );
+
+$wgExtraNamespaces[NS_MUSIC] = 'Music';
+$wgExtraNamespaces[NS_MUSIC_TALK] = 'Music_talk';
+
+$wgNamespacesWithSubpages[NS_MUSIC] = true;
+$wgNamespacesWithSubpages[NS_MUSIC_TALK] = true;
+
+# Prevent private pages from being embedded into public pages.
+$wgNonincludableNamespaces[] = NS_MUSIC;
+$wgNonincludableNamespaces[] = NS_MUSIC_TALK;
+
+$wgNamespacePermissionLockdown[NS_MUSIC]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_MUSIC_TALK]['read'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_MUSIC]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+$wgNamespacePermissionLockdown[NS_MUSIC_TALK]['edit'] = [
+    'inhouse',
+    'sysop',
+];
+
+# Interface (MediaWiki:) namespace - sysop/interface-admin only.
+# Needed so the board-api wiki door can create/edit Titleblacklist pages
+# (ns 8 requires editinterface + create; global createpage is revoked).
+$wgNamespacePermissionLockdown[NS_MEDIAWIKI]['edit'] = [
+    'sysop',
+    'interface-admin',
+];
+$wgNamespacePermissionLockdown[NS_MEDIAWIKI]['create'] = [
+    'sysop',
+    'interface-admin',
+];
+
+# Members (KK/Nhong): read-only access to Education + Reports — lessons and
+# member reports, NOT Infrastructure/PrivateNews. Added 2026-11-08.
+$wgGroupPermissions['members']['read'] = true;
+$wgNamespacePermissionLockdown[NS_EDUCATION]['read'][] = 'members';
+$wgNamespacePermissionLockdown[NS_EDUCATION_TALK]['read'][] = 'members';
+$wgNamespacePermissionLockdown[NS_REPORTS]['read'][] = 'members';
+$wgNamespacePermissionLockdown[NS_REPORTS_TALK]['read'][] = 'members';
+
+wfLoadExtension( 'Lockdown' );
+
+$wgShowExceptionDetails = true;
+# ---------------------------------------------------------------------------
+# Allow embedding in surf-thailand / gizmo-thailand dashboards (e.g. the
+# ada-ha chaba-admin/wiki HA iframe). CSP frame-ancestors takes precedence
+# over X-Frame-Options: SAMEORIGIN in modern browsers, so protected pages
+# (Education:/Reports:/special pages) become frameable on our own domains
+# while remaining blocked elsewhere. Added 2026-11-12.
+# ---------------------------------------------------------------------------
+header( "Content-Security-Policy: frame-ancestors \x27self\x27 https://*.surf-thailand.com https://*.gizmo-thailand.com" );
+
+/* Cloudflare trusted proxies - VERIFY CURRENT CIDRs before deploy */
+$wgUseCdn = true;
+$wgCdnServersNoPurge = array_unique(array_merge($wgCdnServersNoPurge ?? [], [
+    '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
+    '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
+    '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
+    '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
+    '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+    '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
+]));
+
+/* Confirmed decision 2026-11-23: disable anon editing/account creation */
+$wgGroupPermissions['*']['edit'] = false;
+$wgGroupPermissions['*']['createpage'] = false;
+$wgGroupPermissions['*']['createtalk'] = false;
+$wgGroupPermissions['*']['move'] = false;
+$wgGroupPermissions['*']['upload'] = false;
+$wgGroupPermissions['*']['createaccount'] = false;
+
+$wgAutoConfirmAge = 4 * 24 * 3600;
+$wgAutoConfirmCount = 10;
+$wgGroupPermissions['user']['createpage'] = false;
+$wgGroupPermissions['autoconfirmed']['createpage'] = false;
+$wgGroupPermissions['sysop']['createpage'] = true;
+$wgGroupPermissions['interface-admin']['createpage'] = true;
+$wgGroupPermissions['autoconfirmed']['move'] = false;
+
+/* Bundled extensions - ensure not already loaded elsewhere before enabling */
+wfLoadExtensions([
+    'AbuseFilter',
+    'SpamBlacklist',
+    'TitleBlacklist',
+    'Nuke',
+    'ConfirmEdit',
+    'ConfirmEdit/QuestyCaptcha',
+]);
+
+$wgGroupPermissions['sysop']['abusefilter-modify'] = true;
+$wgGroupPermissions['sysop']['abusefilter-view-private'] = true;
+$wgGroupPermissions['sysop']['abusefilter-modify-restricted'] = true;
+$wgGroupPermissions['sysop']['abusefilter-revert'] = true;
+$wgGroupPermissions['sysop']['abusefilter-log'] = true;
+$wgGroupPermissions['sysop']['abusefilter-log-detail'] = true;
+$wgGroupPermissions['*']['abusefilter-view'] = false;
+$wgGroupPermissions['*']['abusefilter-log'] = false;
+$wgAbuseFilterActions = [
+    'throttle' => true, 'warn' => true, 'disallow' => true,
+    'blockautopromote' => true, 'block' => true, 'rangeblock' => false,
+    'degroup' => true, 'tag' => true,
+];
+$wgAbuseFilterBlockDuration = '24 hours';
+$wgAbuseFilterAnonBlockDuration = '24 hours';
+
+$wgCaptchaClass = 'QuestyCaptcha';
+$wgCaptchaQuestions = [
+    'What project is this wiki part of?' => [ 'gizmo', 'Gizmo', 'h3 gizmo', 'H3 Gizmo' ],
+    'What is the protected namespace for lessons (name only)?' => [ 'Education', 'education' ],
+];
+$wgCaptchaTriggers['edit'] = false;
+$wgCaptchaTriggers['create'] = true;
+$wgCaptchaTriggers['sendemail'] = true;
+$wgCaptchaTriggers['addurl'] = true;
+$wgCaptchaTriggers['createaccount'] = true;
+$wgCaptchaTriggers['badlogin'] = true;
+$wgCaptchaTriggers['badloginperuser'] = true;
+$wgGroupPermissions['sysop']['skipcaptcha'] = true;
+$wgGroupPermissions['autoconfirmed']['skipcaptcha'] = true;
+
+$wgTitleBlacklistSources = [
+    [ 'type' => 'localpage', 'src' => 'MediaWiki:Titleblacklist' ],
+    [ 'type' => 'localpage', 'src' => 'MediaWiki:Titleblacklist-custom-spam' ],
+    [ 'type' => 'url', 'src' => 'https://meta.wikimedia.org/w/index.php?title=Title_blacklist&action=raw' ],
+];
+$wgTitleBlacklistUsernameSources = '*';
+$wgBlacklistSettings = [ 'spam' => [ 'files' => [] ] ];
+
+$wgApplyIpBlocksToXff = true; // only safe with correct UseCdn/CdnServersNoPurge
+
+/* ==========================================================================
+ * SEC-1035 private-SSO boundary blocks — migrated from LocalSettings.php
+ * inline on 2026-12-05 (card SYS-1747). These run at include time (end of
+ * LocalSettings.php) — still before MediaWiki serves any request.
+ * ======================================================================== */
+
+# ---------------------------------------------------------------------------
+# Private-surface edge guard (SEC-1035, 2026-11-30)
+# wiki-internal.* is the Cloudflare-Access-gated private surface. Legitimate
+# traffic always arrives from a Cloudflare edge IP; direct-to-origin requests
+# (which bypass Access) carry a non-Cloudflare REMOTE_ADDR and are denied
+# before MediaWiki serves anything. REMOTE_ADDR is the TCP peer seen by
+# nginx/php-fpm and cannot be forged with headers.
+# NOTE: depends on $requestHost, defined earlier in LocalSettings.php —
+# require_once shares the caller's variable scope.
+# ---------------------------------------------------------------------------
+$wgPrivateWikiEdgeGuard = (
+    PHP_SAPI !== 'cli' &&
+    strpos( $requestHost, 'wiki-internal.' ) === 0
+);
+if ( $wgPrivateWikiEdgeGuard ) {
+    $h3cfCidrs = [
+        '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
+        '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
+        '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
+        '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
+        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
+    ];
+    $h3cfIpBin = @inet_pton( $_SERVER['REMOTE_ADDR'] ?? '' );
+    $h3cfPeerOk = false;
+    if ( $h3cfIpBin !== false ) {
+        foreach ( $h3cfCidrs as $h3cidr ) {
+            [ $h3sub, $h3bits ] = explode( '/', $h3cidr );
+            $h3subBin = @inet_pton( $h3sub );
+            if ( $h3subBin === false || strlen( $h3subBin ) !== strlen( $h3cfIpBin ) ) {
+                continue;
+            }
+            $h3nbytes = intdiv( (int)$h3bits, 8 );
+            $h3rem = (int)$h3bits % 8;
+            if ( $h3nbytes > 0 &&
+                 substr( $h3cfIpBin, 0, $h3nbytes ) !== substr( $h3subBin, 0, $h3nbytes ) ) {
+                continue;
+            }
+            if ( $h3rem === 0 ||
+                 ( ord( $h3cfIpBin[$h3nbytes] ) & ( 0xFF << ( 8 - $h3rem ) & 0xFF ) ) ===
+                 ( ord( $h3subBin[$h3nbytes] ) & ( 0xFF << ( 8 - $h3rem ) & 0xFF ) ) ) {
+                $h3cfPeerOk = true;
+                break;
+            }
+        }
+    }
+    if ( !$h3cfPeerOk ) {
+        http_response_code( 403 );
+        header( 'Content-Type: text/plain; charset=utf-8' );
+        echo 'Forbidden';
+        exit;
+    }
+}
+
+# Auto-provision/map verified Google identities to the 'inhouse' group on every
+# OIDC login (SEC-1035). PluggableAuth 7.5 'mapped' groupsync cannot consume
+# scalar claims (MapGroups expects array attributes), so the mapping is done
+# here on the PluggableAuthUserAuthorization hook which fires for both new and
+# existing OIDC-authenticated users. Add-only: it never strips groups, so
+# local accounts (Ada bot) and 'members' (KK/Nhong) are unaffected.
+$wgHooks['PluggableAuthUserAuthorization'][] = function ( $user, &$authorized ) {
+    static $inhouseEmails = [
+        'tonezzz@hotmail.com',
+        'tonezzzz@gmail.com',
+    ];
+    if ( $user instanceof \User ) {
+        $email = strtolower( (string)$user->getEmail() );
+        if ( $email !== '' && in_array( $email, $inhouseEmails, true ) &&
+             !in_array( 'inhouse',
+                 \MediaWiki\MediaWikiServices::getInstance()
+                     ->getUserGroupManager()->getUserGroups( $user ), true ) ) {
+            \MediaWiki\MediaWikiServices::getInstance()
+                ->getUserGroupManager()->addUserToGroup( $user, 'inhouse' );
+        }
+    }
+    return true;
+};
+
+# ---------------------------------------------------------------------------
+# Home / Ops / Draft private namespaces (SEC-1035, 2026-11-30)
+# Same Lockdown posture as Infrastructure: inhouse + sysop read/edit only.
+# ---------------------------------------------------------------------------
+
+define( 'NS_HOME', 3008 );
+define( 'NS_HOME_TALK', 3009 );
+define( 'NS_OPS', 3010 );
+define( 'NS_OPS_TALK', 3011 );
+define( 'NS_DRAFT', 3012 );
+define( 'NS_DRAFT_TALK', 3013 );
+
+$wgExtraNamespaces[NS_HOME] = 'Home';
+$wgExtraNamespaces[NS_HOME_TALK] = 'Home_talk';
+$wgExtraNamespaces[NS_OPS] = 'Ops';
+$wgExtraNamespaces[NS_OPS_TALK] = 'Ops_talk';
+$wgExtraNamespaces[NS_DRAFT] = 'Draft';
+$wgExtraNamespaces[NS_DRAFT_TALK] = 'Draft_talk';
+
+$wgNamespacesWithSubpages[NS_HOME] = true;
+$wgNamespacesWithSubpages[NS_HOME_TALK] = true;
+$wgNamespacesWithSubpages[NS_OPS] = true;
+$wgNamespacesWithSubpages[NS_OPS_TALK] = true;
+$wgNamespacesWithSubpages[NS_DRAFT] = true;
+$wgNamespacesWithSubpages[NS_DRAFT_TALK] = true;
+
+$wgNonincludableNamespaces[] = NS_HOME;
+$wgNonincludableNamespaces[] = NS_HOME_TALK;
+$wgNonincludableNamespaces[] = NS_OPS;
+$wgNonincludableNamespaces[] = NS_OPS_TALK;
+$wgNonincludableNamespaces[] = NS_DRAFT;
+$wgNonincludableNamespaces[] = NS_DRAFT_TALK;
+
+foreach ( [ NS_HOME, NS_HOME_TALK, NS_OPS, NS_OPS_TALK, NS_DRAFT, NS_DRAFT_TALK ] as $h3ns ) {
+    $wgNamespacePermissionLockdown[$h3ns]['read'] = [ 'inhouse', 'sysop' ];
+    $wgNamespacePermissionLockdown[$h3ns]['edit'] = [ 'inhouse', 'sysop' ];
+}

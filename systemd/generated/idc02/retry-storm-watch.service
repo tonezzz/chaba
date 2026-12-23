@@ -5,3 +5,4 @@ Description=Retry-storm / hot-container watch (podman CPU + log sigs) (job:retry
 Type=oneshot
 TimeoutStartSec=240
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/retry-storm-watch.py --checks cpu,logs
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job retry-storm-watch --host idc02 --unit %n

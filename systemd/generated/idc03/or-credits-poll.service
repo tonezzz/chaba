@@ -5,4 +5,5 @@ Description=Hourly OpenRouter credits snapshot (job:or-credits-poll, rendered fr
 Type=oneshot
 TimeoutStartSec=60
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/or-credits-poll.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job or-credits-poll --host idc03 --unit %n
 EnvironmentFile=%h/.config/secrets/litellm.env

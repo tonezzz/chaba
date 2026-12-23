@@ -1,7 +1,7 @@
 id: converge-digest-tony-omen
 title: Ansible converge digest — tony-omen drift (--check --diff)
 column: done
-updated: 2026-12-04 07:21
+updated: 2026-12-20 07:40
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -44,6 +44,143 @@ comms:
   from: chaba
   text: '[converge-check 2026-12-04 07:17] tony-omen converged — all --check --diff runs clean. Closing.'
 - at: 2026-12-04 07:21
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-05 08:00
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-05 08:00
+  from: chaba
+  text: '[converge-check] drift reappeared on tony-omen — card reopened. tony-omen-services.yml; systemd-governance.yml'
+- at: 2026-12-05 08:00
+  from: chaba
+  text: '[converge-check 2026-12-05 07:17] auto-apply results on tony-omen:
+
+    - auto-applied tony-omen-base.yml@tony-omen — verified clean (file)
+
+    - auto-applied deploy-mcp-scripts.yml@tony-omen — verified clean (copy)'
+- at: 2026-12-05 08:00
+  from: chaba
+  text: "[converge-check 2026-12-05 07:17] tony-omen — 2 playbook(s) would change:\n- tony-omen-services.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
+    \   would change: Write yomi-api secrets env file [secrets env — ansible diff is scrubbed ($REDACTED$); compare
+    rendered vs live manually]\n      --- before: /home/tony"
+- at: 2026-12-06 08:14
+  from: chaba
+  text: '[converge-check 2026-12-06 07:17] auto-apply results on tony-omen:
+
+    - auto-applied tony-omen-base.yml@tony-omen — verified clean (copy)
+
+    - auto-applied tony-omen-user-services.yml@tony-omen but drift remains (recheck=error)'
+- at: 2026-12-06 08:14
+  from: chaba
+  text: "[converge-check 2026-12-06 07:17] tony-omen — 5 playbook(s) would change:\n- tony-omen-services.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
+    \   would change: Write yomi-api secrets env file [secrets env — ansible diff is scrubbed ($REDACTED$); compare
+    rendered vs live manually]\n      --- before: /home/tony"
+- at: 2026-12-08 08:04
+  from: chaba
+  text: "[converge-check 2026-12-08 07:17] tony-omen — 9 playbook(s) would change:\n- tony-omen-services.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
+    \   would change: Write yomi-api secrets env file [secrets env — ansible diff is scrubbed ($REDACTED$); compare
+    rendered vs live manually]\n      --- before: /home/tony"
+- at: 2026-12-08 21:08
+  from: tony
+  text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on tony-omen — card reopened. tony-omen-services.yml; tony-omen-user-services.yml;
+    deploy-nesttools-surfaces.yml; systemd-governance.yml; jobs-units-converge.yml; fleet-restic.yml; backup-heartbeat-converge.yml;
+    emergency-watchdog.yml; runner-cap.yml; caddy-converge.yml; container-quadlet-converge.yml'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] tony-omen — 11 playbook(s) would change:\n- tony-omen-services.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: module cron not whitelisted in 'Declare surviving crontab entries']\n    would change: Declare surviving
+    crontab entries\n      --- before: crontab\n      +++ after: crontab\n      @@ -0,0 +1,2 @@\n      +#Ansible:
+    system-maintenance\n      +0 3 * * * /home/tony/CascadeProject"
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'sweep 2026-12-13: tony-omen-services drift is REAL apply-needed work (not noise): playbook wants to declare
+    crontab system-maintenance entry + write yomi-api/yomi-process secrets env files + restart yomi-api — module-cron
+    whitelist skip. Left for a governed apply (ansible-playbook tony-omen-services.yml --limit tony-omen with apply
+    var); tony-omen-user-services ''no verdict'' error covered by converge-check patch (f5828a3).'
+- at: 2026-12-13 08:43
+  from: devin
+  text: 'sweep 2026-12-13: APPLIED tony-omen-services.yml --limit tony-omen — drift=no ''in sync''. Real change:
+    4 crontab entries declared (system-maintenance, backup-configs, verify-docs-weekly, browsermetrics-cleanup —
+    crontab was empty). Retired yomi stack verified absent (units + secrets envs), codified chaba units in sync.
+    The ''write yomi env'' lines in the old signature were pre-OPS-2193 stale — playbook now only removes.'
+- at: 2026-12-14 07:50
+  from: chaba
+  text: '[converge-check 2026-12-14 07:21] tony-omen converged — all --check --diff runs clean. Closing.'
+- at: 2026-12-14 07:50
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-14 20:43
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-14 20:43
+  from: chaba
+  text: '[converge-check] drift reappeared on tony-omen — card reopened. fleet-restic.yml; emergency-watchdog.yml;
+    deploy-runner-tools.yml; container-quadlet-converge.yml'
+- at: 2026-12-14 20:43
+  from: chaba
+  text: '[converge-check 2026-12-14 20:15] auto-apply results on tony-omen:
+
+    - auto-applied jobs-units-converge.yml@tony-omen — verified clean (copy)'
+- at: 2026-12-14 20:43
+  from: chaba
+  text: "[converge-check 2026-12-14 20:15] tony-omen — 4 playbook(s) would change:\n- fleet-restic.yml: drift —
+    in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
+    \   would change: fleet-restic : Install fleet-restic-backup.sh (canonical scripts/ops copy) [secrets env —
+    ansible diff is scrubbed ($REDACTED$); compare rendered vs live m"
+- at: 2026-12-15 07:38
+  from: chaba
+  text: "[converge-check 2026-12-15 07:19] tony-omen — 6 playbook(s) would change:\n- tony-omen-user-services.yml:
+    error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-nesttools-surfaces.yml: drift — surface=ada-voice-tools-d-manifest
+    drift=yes detail=1 file(s): backend/tools.d/manifest.yml:no-generated-output [auto-apply skipped: digest-only
+    playbook — apply "
+- at: 2026-12-16 07:51
+  from: chaba
+  text: '[converge-check 2026-12-16 07:20] auto-apply results on tony-omen:
+
+    - auto-applied deploy-mcp-scripts.yml@tony-omen — verified clean (copy)
+
+    - auto-applied jobs-units-converge.yml@tony-omen — verified clean (systemd)'
+- at: 2026-12-16 07:51
+  from: chaba
+  text: "[converge-check 2026-12-16 07:20] tony-omen — 8 playbook(s) would change:\n- tony-omen-user-services.yml:
+    error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
+    [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
+    [auto-apply skipped: verdict-on"
+- at: 2026-12-18 09:07
+  from: devin
+  text: '2026-12-18 sweep: pending converge items on tony-omen remain real drift awaiting an apply run (converge
+    playbooks are the governed path; spot-check on idc03 systemd-governance = no-op skip, host has no governance
+    declaration). Left in review — needs an operator/dispatch converge pass, not a card fix.'
+- at: 2026-12-19 07:41
+  from: chaba
+  text: '[converge-check 2026-12-19 07:20] auto-apply results on tony-omen:
+
+    - auto-applied jobs-units-converge.yml@tony-omen — verified clean (copy, systemd)'
+- at: 2026-12-19 07:41
+  from: chaba
+  text: '[converge-check 2026-12-19 07:20] tony-omen still has 7 pending converge item(s) — unchanged.'
+- at: 2026-12-20 07:40
+  from: chaba
+  text: '[converge-check] superseded — per-host digest cards batched into converge-digest-fleet (card kanban-review-heap-auto-triage).
+    Closing.'
+- at: 2026-12-20 07:40
   from: chaba
   text: closed by chaba
 action:

@@ -1,5 +1,15 @@
 # BGE memory-search shadow (ADA-1299)
 
+> **DISABLED 2026-12-20** — the `:11028` mddb-embed plane was retired
+> (card mddb-embed-11028-retire-execution, MEM-2709 verdict RETIRE:
+> production `:11023` already serves bge-m3 dense via embed-pool-shim
+> `:11436`, so the shadow compared bge vs bge). `ADA_BGE_SHADOW_ENABLED=0`
+> is now set in every backend env file (idc03 `ada-dev.env`,
+> `ada-ha-tony.env`, `tony-ha/backend.env`; idc02 `ada-lab.env`;
+> tony-omen `ada-dev.env`) and the consuming services restarted.
+> Re-enable only as part of a rollback (RESTORE.md at
+> `idc02:~/backups/mddb-embed-11028-retired-20261220/`).
+
 Date: 2026-11-19 · impl: ada-voice `backend/bge_memory_shadow.py` ·
 validation: `scripts/bge-shadow-validate.py`, `tests/test_bge_memory_shadow.py`
 

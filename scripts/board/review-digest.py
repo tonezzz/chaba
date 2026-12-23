@@ -82,6 +82,11 @@ def main(cards=None) -> int:
             "id": DIGEST_ID,
             "title": "📋 Review digest — what needs Tony's eyes",
             "column": "review",
+            # sweep-generated surface — stamp the close-out contract at
+            # creation so a recreated card never trips the
+            # ssot-optimize review_kind check
+            # (ssot-card-schema-producer-fields)
+            "review_kind": "triage",
             "tags": ["kanban", "digest"],
         }
         if card.get("note") == note:

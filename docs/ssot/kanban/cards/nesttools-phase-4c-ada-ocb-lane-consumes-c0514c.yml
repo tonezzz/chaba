@@ -1,0 +1,200 @@
+id: nesttools-phase-4c-ada-ocb-lane-consumes-c0514c
+title: 'NestTools phase 4c: ada-ocb lane consumes generated opencode/ada-control surfaces'
+column: done
+updated: 2026-12-19 13:49
+brief: Phase-4 follow-on to nesttools-phase-4-wire-gen-tool-surfaces-382494. Make the ada-ocb lane (opencode/opencode.json
+  mcp block + opencode/ada_mcp.py bridge tool list) load docs/ssot/generated/tool-surfaces/ada-ocb/opencode.mcp.json
+  + ada-control.tools.json instead of hand-maintained lists. ada-voice repo side; --check already diffs live opencode.json
+  + @mcp.tool names vs generated.
+priority: medium
+program: nesttools
+tags:
+- nesttools
+- tool-federation
+- ada-ocb
+spec: 'Artifacts: docs/ssot/generated/tool-surfaces/ada-ocb/{opencode.mcp.json,ada-control.tools.json}. Currently
+  only mcp.ada_control provider row carries an opencode: mapping — T2 read-only MCP additions to opencode.json land
+  here per agent-tool-federation.md phase 4. Bridge policy gates (native-menu/two-call, confirmed) stay in ada_mcp.py;
+  generated file is the tool-list baseline.'
+ref: ADA-2594
+comms:
+- at: 2026-12-15 18:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 04:44
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 host=idc02 executor=opencode)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 04:44
+  from: chaba
+  text: '[auto-dispatch] wave 57 (2026-12-19 04:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:16
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:16
+  from: chaba
+  text: started devin-task-nesttools-phase-4c-ada-ocb-lane-consumes-c0514c-17976 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-19 10:17
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: supervised_required:stage admits supervised runs
+    only (unattended:false) | exit=2 d — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:17
+  from: chaba
+  text: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)'
+- at: 2026-12-19 10:17
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 10:47'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall: envelope nesttools-phase-4c-ada-ocb-lane-consumes-c0514c unserved — queued >30m targeting idc02
+    executor=opencode'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.38 > 0.7)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~65s left)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:15
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 12:19
+  from: local
+  text: 'pub alert: card stalled: nesttools-phase-4c-ada-ocb-lane-consumes-c0514c on idc03 — lane stall: fallback
+    route unserved — parked — lane stall: fallback route unserved — parked [evt-cc9bb318894cca6f]'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:33
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 13:34
+  from: chaba
+  text: started devin-task-25691219-133408-artifacts-docs-ssot-generated- on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 13:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-phase-4-wire-gen-tool-surfaces-382494] primer injected 8 lesson(s):
+    g; [nesttools-phase-4b-ada-voice-lane-consum-9e2458] primer injected 8 lesson(s): g; gen-tool-surfaces.py `--check`
+    drift gate compares generated decl names against ; [gen-tool-surfaces-check-opencode-serve-config] primer injected
+    8 lesson(s): Add; Adding `ada-ocb` to a provider row''s `agents` in ssot.tools.yml forces an `openc; When two
+    dispatches backfill the same registry rows under dif'
+- at: 2026-12-19 13:43
+  from: devin
+  text: 'done (pending merge): ada-ocb lane now consumes generated surfaces. ada-voice branch dispatch/20261219-nesttools-phase4c-ada-ocb
+    @87c367b (on origin/main 6d720f1, NOT pushed): (a) opencode/ada_mcp.py loads ada-control.tools.json at startup
+    and exposes only baseline names + aliases + compat-alias exempt set — policy gates unchanged, ADA_TOOL_SURFACES_OCB/ADA_CHABA_CHECKOUT
+    env, missing artifact = passthrough; (b) new scripts/sync-ocb-opencode-mcp.py merges generated opencode.mcp.json
+    mcp block in'
+- at: 2026-12-19 13:49
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691219-133408-artifacts-docs-ssot-generated-/transcript.json | devin-task-25691219-133408-artifacts-docs-ssot-'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 13:49
+  from: chaba
+  text: pushed dispatch/25691219-133408-artifacts-docs-ssot-generated- to origin
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: auto-merged 5b3fd067 (dispatch/25691219-133408-artifacts-docs-ssot-generated-) → origin/master
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-133408-artifacts-docs-ssot-generated-,
+    branch dispatch/25691219-133408-artifacts-docs-ssot-generated-'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-133408-artifacts-docs-ssot-generated- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'merge-sweep: dispatch/25691219-133408-artifacts-docs-ssot-generated- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691219-133408-artifacts-docs-ssot-generated-.md) — auto-closed'
+- at: 2026-12-19 13:49
+  from: local
+  text: 'pub milestone: card verified: nesttools-phase-4c-ada-ocb-lane-consumes-c0514c on idc03 — dispatch/25691219-133408-artifacts-docs-ssot-generated-
+    already in origin/master — verified — auto-closed — dispatch/25691219-133408-artifacts-docs-ssot-generated-
+    already in origin/master — verified — auto-closed [evt-455977bce8578d58]'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797650238
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 /25691219-133408-artifacts-docs-ssot-generated-/transcript.json | devin-task-25691219-133408-artifacts-docs-ssot-generated-.service:
+    Consumed 4min 3.983s CPU time over 10min 2.064s wall clock time, 2.3G memory peak, 912.9M memory swap peak.'
+  last_failure: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)
+    | exit=2 devin-task-nesttools-phase-4c-ada-ocb-lane-consumes-c0514c-17976.service: Main process exited, code=exited,
+    status=2/INVALIDARGUMENT | devin-task-nesttools-phase'
+  lane_stall:
+    qts: 1797650238
+    fb_at: 1797655760
+    parked: true
+  runner: tony-dell
+  task_id: 25691219-133408-artifacts-docs-ssot-generated-
+  verified: true
+  sweep:
+    stale_running: 2026-12-19 13:49
+claim:
+  since: 2026-12-19 13:33
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 13:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-133408-artifacts-docs-ssot-generated-.md

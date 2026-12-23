@@ -1,0 +1,198 @@
+id: mddb-wedge-watchdog-canary-io-false-positive
+title: 'mddb-cms-wedge-watchdog: write-canary false-positives under heavy IO/maintenance load (killed live fts-reindex)'
+column: done
+updated: 2026-12-22 14:31
+brief: '2026-12-21 23:06 the watchdog auto-restarted mddb-cms mid /v1/fts-reindex (job-runs purge attempt 1): reindex
+  IO load stalled the write canary past its 10s max-time for 3 consecutive probes -> SIGTERM->SIGKILL, reindex died
+  at ~7min. The warmup grace (unit age <900s, vector-index loading) does not cover heavy-IO-but-healthy states.
+  The compact runbook had to manually stop the timer for attempts 2-3. Same class will recur on every backup/compact/reindex
+  window.'
+priority: medium
+tags:
+- ops
+- mddb
+- idc03
+- watchdog
+- self-heal
+spec: 'Goal: stop cms-wedge-watchdog.py from restarting mddb-cms when probes fail due to planned heavy IO/maintenance
+  rather than a real wedge. Evidence: docs/ssot/jobs/mddb/2026-12-22-mddb-cms-job-runs-fts-purge-compact.yml (attempt
+  1 killed 23:06:41) and docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml. Options to evaluate (pick one,
+  decision-assist): (a) maintenance kill-switch file (e.g. ~/.local/state/mddb-ops-maintenance/active checked by
+  watchdog, same pattern as the manual timer stop used 12-22); (b) IO/pressure-aware suppression — read /proc/pressure/io
+  or loadavg and extend probe timeout / defer restart while io.full.avg60 is extreme; (c) require N consecutive
+  canary failures AND a second signal (e.g. queue depth growing or health also failing) before restart for write-only
+  wedges. Constraint: must not delay detection of the real wedge class (2026-12-15 write storm, 2026-12-22 12:18
+  episode). Files: scripts/mddb/cms-wedge-watchdog.py, ssot.jobs.yml note for job mddb-cms-wedge-watchdog, tests
+  if a test file exists for the watchdog. Done-when: mechanism implemented + a dry-run/unit test showing suppression
+  during simulated IO stall and unchanged behavior otherwise; deploy = merge -> idc03 repo-sync picks up script
+  (no unit change needed).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797922489
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-141332-goal-stop-cms-wedge-watchdog-p
+  sweep:
+    stale_running: 2026-12-22 14:28
+  verified: true
+comms:
+- at: 2026-12-22 13:54
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-22 13:54
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 13:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 13:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares attempt, healthy, require, stall)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares false,
+    had, recur)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, vector,
+    warmup)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-needs-you-parity'' (backlog/failed shares 10s, unchanged)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s, switch)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares killed,
+    sigterm)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 13:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-22 13:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.68 > 1.5)'
+- at: 2026-12-22 14:04
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:12
+  from: idc02
+  text: claimed
+- at: 2026-12-22 14:13
+  from: chaba
+  text: started devin-task-20261222-141332-goal-stop-cms-wedge-watchdog-p on idc02 (dispatch executor=devin)
+- at: 2026-12-22 14:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): "mddb-cms-wedge-watchdog write-canary (10s) false-positives under heavy-but-heal;
+    [ops-mddb-watchdog-write-probe] primer injected 8 lesson(s): mddb-vector-reindex; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; A "simulated wedge" for accept-queue-class bugs doesn''t need iptables/root:
+    poin; The wedge-watchdog''s own journal IS the verify dataset: `journalctl --user -u md; idc03''s probe-kicked
+    mddb-vector-reindex.service is a hand un'
+- at: 2026-12-22 14:15
+  from: devin
+  text: 'dispatch started (idc02 worktree). Evaluating options: picking (a) maintenance kill-switch file — planned
+    heavy IO is operator-declared, so an explicit flag gives zero detection-latency cost for unplanned wedges (b)/(c)
+    cannot distinguish the 12:18 real wedge from IO stall without risking the constraint. Plan: flag ~/.local/state/mddb-ops-maintenance/active
+    suppresses alert/restart/milestone (failures still count, warmup-style) + max-age backstop + wire flag into
+    mddb-ops-maintenance compact lan'
+- at: 2026-12-22 14:23
+  from: devin
+  text: 'DONE — picked option (a) maintenance kill-switch: ~/.local/state/mddb-ops-maintenance/active (6h max-age)
+    suppresses alert/restart/milestone warmup-style while failures still count, so post-flag breakage restarts on
+    first failing run (zero added detection latency). Rejected (b) IO-pressure and (c) second-signal: the 12:18
+    REAL wedge is indistinguishable from IO stall by those signals. Also wired the flag into mddb-ops-maintenance
+    compact lane (creates/clears it, only if it created it — covers th'
+- at: 2026-12-22 14:28
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-141332-goal-stop-cms-wedge-watchdog-p no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 14:29
+  from: chaba
+  text: 'merge-sweep: merged 9daf9b58 (dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-141332-goal-stop-cms-wedge-watchdog-p.md)
+    — auto-closed'
+- at: 2026-12-22 14:29
+  from: local
+  text: 'pub milestone: card verified: mddb-wedge-watchdog-canary-io-false-positive on idc03 — merged 9daf9b58 (dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p
+    from idc02) -> origin/master — verified — auto- — merged 9daf9b58 (dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p
+    from idc02) -> origin/master — verified — auto-closed [evt-1b529f6950b2fd44]'
+- at: 2026-12-22 14:29
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-141332-goal-stop-cms-wedge-watchdog-p,
+    branch dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p on idc02'
+- at: 2026-12-22 14:29
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-141332-goal-stop-cms-wedge-watchdog-p.md)
+    — auto-closed'
+- at: 2026-12-22 14:29
+  from: local
+  text: 'pub milestone: card verified: mddb-wedge-watchdog-canary-io-false-positive on idc03 — dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-5f65b60eceb20aa6]'
+- at: 2026-12-22 14:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 14:31
+  from: chaba
+  text: pushed dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p to origin
+- at: 2026-12-22 14:31
+  from: chaba
+  text: dispatch/20261222-141332-goal-stop-cms-wedge-watchdog-p already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-3017
+claim:
+  since: 2026-12-22 14:12
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 14:29
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-141332-goal-stop-cms-wedge-watchdog-p.md

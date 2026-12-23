@@ -1,0 +1,75 @@
+title: SET ord100 flat-overlay paper ledger — MAI '100' -> PIT small-cap basket
+subtitle: Dispatch 2026-12-19 (card edge-exhaust-mai-ord100-paper / OPS-1717, program edge-exhaust-signal-geometry)
+icon: chart
+
+context:
+  card: edge-exhaust-mai-ord100-paper
+  ref: OPS-1717
+  program: edge-exhaust-signal-geometry
+  files:
+    - experiments/gold-thb-usd-causality/live/mai_ord100_paper.py
+    - experiments/trading-strategy-eval/strategy-registry.json
+    - experiments/trading-strategy-eval/mai_ordinal_basket.py
+    - docs/ssot/infrastructure/ssot.jobs.yml
+    - systemd/generated/tony_dell/set-ord100-paper.service
+    - systemd/generated/tony_dell/set-ord100-paper.timer
+    - docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.md
+
+report:
+  status: done-pending-merge-install
+  completed_at: "2026-12-19"
+  summary: >-
+    Registered strategy mai-ord100-flat (status candidate, NOT
+    incubate-paper) in strategy-registry.json and started forward paper
+    accumulation via new sibling script
+    live/mai_ord100_paper.py + new daily job set-ord100-paper
+    (tony-dell, 07:55 after the 06:50 thai-assets-lab / 07:30
+    set-factor-paper data chain). Chose the spec's fallback (sibling
+    script) over a set_paper_trade.py leg: the ord100 execution is the
+    full PIT basket pipeline (TR panel + BoP membership + turnover
+    floor + cost panel), not the single-index dual-mom path.
+
+    Script reuses mai_ordinal_basket.py functions verbatim (no copied
+    logic): letters_for a=3 trailing-252d z terciles, trigger '100'
+    newest-first -> FLAT 20 trading days else LONG; load_tr_panel /
+    build_elig / basket_returns / exposure_from_triggers /
+    clip_start / CostLookup / simulate / metrics. One deliberate
+    deviation: month_ends spans the whole warm window (not only >=
+    --from) so the month-end cohort active at activation is defined —
+    no dead zone at the forward boundary. Ledger schema mirrors
+    set_paper_trade.py (date, px, letter, trig100, pos, action,
+    mtm_pct, eq) -> ~/set-eval/paper/ledger_{insample,oos}_ord100.csv
+    + summary_{insample,oos}_ord100.json.
+
+    Job exec step 1 rebuilds data/set_pit_stocks_tr via
+    build_total_return.py --panels set_pit_stocks --breaks
+    docs/reports/trading-strategy-eval/total-return-2026-12-15/
+    series-breaks.json — the _tr panel was a one-off 2026-12-15 build
+    and is NOT refreshed by any other job; without this the ledger
+    would mark stale prices. ~2.6min, deterministic, same committed
+    events file (corporate-actions-v1.jsonl) as the original build.
+    condition_path gates the unit until the script lands via
+    merge -> chaba-repo-sync (standard pre-merge install pattern).
+
+    Verified on tony-dell: insample --from 2015-06-01 reproduces the
+    eval (+195.5%/SR 0.81/maxDD -31.4%/exposure 53.0%/41 round-trips vs
+    eval +182.1%/0.80/-31.4%/54.2% — delta is the extended window +
+    fresher data). Currently inside an active '100' flat window
+    (flat since ~2026-12-11) so the oos leg correctly starts FLAT.
+    Cost panel data/cost-model-v2 rebuilt via cost_model_v2.py
+    (gitignored artifact lost with a cleaned worktree; medians match
+    the committed report: all-names 27.1, SET100-only 22.6 bps).
+
+verification: |
+  systemctl --user is-active set-ord100-paper.timer -> active
+  systemctl --user is-enabled set-ord100-paper.timer -> enabled
+  systemctl --user start set-ord100-paper.service -> rc=0, skipped by
+    ConditionPathExists (script lands post-merge via chaba-repo-sync)
+  python3 scripts/ops/jobs-render-drift.py --repo-only -> 1 ok 0 fail
+  python3 scripts/render-jobs.py --check -> OK 531 jobs, 8 hosts
+  manual: .venv/bin/python live/mai_ord100_paper.py --from 2015-06-01
+    --tag insample -> rc=0, ledger_insample_ord100.csv 2808 rows,
+    summary_insample_ord100.json (+195.45%/SR 0.81)
+  oos leg: no trading days >= 2026-12-19 yet (data through 2026-12-17,
+    weekend) — first rows land on the first refresh after the next
+    trading day; persistent=true catches up.

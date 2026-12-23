@@ -1,0 +1,217 @@
+id: ada-memory-read-path-payload-budget-dist-08438c
+title: 'ada memory read-path: payload budget + distilled digest tier'
+column: done
+updated: 2026-12-22 20:59
+priority: medium
+tags:
+- ada-voice
+- memory
+- payload
+- latency
+spec: 'From session 6cd899932c (2026-12-22): cms_read list and memory dig returned oversized payloads ("ข้อมูลมีขนาดใหญ่เกินไป");
+  each ada_memory_search also resends a ~1.5KB usage string and queries carry ~500 chars of injected conversation
+  context.
+
+
+  Current state: per-doc cap ADA_HIT_MAX_CHARS=2000 exists (memory_ops.py ~L386) but NO aggregate budget across
+  merged bank=all hits; cms_read list returns summary rows x50; sessions bank already has the digest pattern (session-summary/daily-summary
+  kinds).
+
+
+  Proposal (leverage order):
+
+  1. Total voice-surface result budget ~6-8KB aggregate — truncate lowest-score hits first, always keep doc keys
+  for fetch-by-key.
+
+  2. Per-doc abstract meta (~200 chars) written at index time; search returns abstract+key+score, full content on
+  explicit fetch.
+
+  3. Distilled tier generalized: rolling digest-<bank>-Www docs per bank compiled by scheduled job (same pattern
+  as daily session summaries); retrieval hits digest first, fetches full doc only when digest points deeper. Derived/regenerable,
+  not authoritative.
+
+  4. Trim duplicate usage instruction from every memory_search result (already in tool description).
+
+
+  Done-when: voice memory/CMS reads stay under the aggregate budget on bank=all and cms list=50; digest tier exists
+  for at least sessions+general banks with a compile job; measured tool-result sizes before/after in card comms.'
+ref: MEM-3002
+comms:
+- at: 2026-12-22 12:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 500, kind, result, returned)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares hit, max)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, meta)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares query)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares dist)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares fetch, merged, meta)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares hit,
+    usage)'
+- at: 2026-12-22 19:09
+  from: devin
+  text: 'Partial landing 2026-12-22 (ada-voice 2757cb51, pushed to main — deploy pending next deploy-ada.sh window):
+    item 1 aggregate result budget DONE — _apply_result_budget in tool_runner/memory.py caps serialized hits at
+    ADA_MEMORY_RESULT_MAX_CHARS (default 8000): weakest hits shrink to 400-char tail cap first, then tail hits drop;
+    keys always survive; result_budget meta only when trimming. 3 new tests green (16/16 dead_turn, 122 memory suite).
+    STILL OPEN on this card: per-doc abstract meta at write '
+- at: 2026-12-22 19:40
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 19:40
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 19:40
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 19:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-22 19:41
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 19:43
+  from: chaba
+  text: started devin-task-20261222-194255-from-session-6cd899932c-2026-1 on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 19:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): [embed-path-boot-persistence-ada-memory-s-e962c1] Done-when item 3 implemented:
+    ; "/lesson op=list content:1 already returns full wikitext body+meta in one call —; Write-door audit rows keyed
+    off the ssot.tools.yml `backend:` string can be stal; `op:list content=1` rows carry the FULL body incl. `===
+    ไทย ===`; re-file verbat; ada_memory_search returned degraded:true mddb timeout — SAME root cause as the a;
+    "spec-refs-sweep has no same-day dedup by design: a manual `s'
+- at: 2026-12-22 19:43
+  from: tony-omen
+  text: 'finished (failed): exit=1 4255-from-session-6cd899932c-2026-1.service: Failed with result ''exit-code''.
+    | devin-task-20261222-194255-from-se — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 19:43
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 20:13'
+- at: 2026-12-22 19:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.22 > 0.7)'
+- at: 2026-12-22 19:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.97 > 1.5)'
+- at: 2026-12-22 19:43
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:45
+  from: con01
+  text: claimed
+- at: 2026-12-22 19:45
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-22 19:47
+  from: chaba
+  text: started devin-task-20261222-194703-from-session-6cd899932c-2026-1 on con01 (dispatch executor=claude)
+- at: 2026-12-22 19:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [embed-path-boot-persistence-ada-memory-s-e962c1] Done-when item 3 implemented:
+    ; "/lesson op=list content:1 already returns full wikitext body+meta in one call —; Write-door audit rows keyed
+    off the ssot.tools.yml `backend:` string can be stal; `op:list content=1` rows carry the FULL body incl. `===
+    ไทย ===`; re-file verbat; ada_memory_search returned degraded:true mddb timeout — SAME root cause as the a;
+    "spec-refs-sweep has no same-day dedup by design: a manual `s'
+- at: 2026-12-22 19:55
+  from: devin
+  text: 'attempt 2 on con01: prior run died in 7s (infra, no code lost). Item 1 already on ada-voice main (2757cb5).
+    Now implementing: cms_read list aggregate budget + slim rows, usage-hint skip on degraded memory_search, digest-hit
+    marking/boost, abstract meta at write; plus chaba-side bank-digest compile job + ssot.jobs entry.'
+- at: 2026-12-22 20:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 20:29
+  from: devin
+  text: 'DONE (attempt 2, con01). ada-voice dispatch branch pushed: 0258081 on top of 2757cb5 — abstract meta at
+    write, digest/digest_of hit flags + ordering boost (incl. the final cross-scope sort that was flattening it),
+    cms_read list/search slim rows under ADA_CMS_LIST_MAX_CHARS=8000, usage-hint skip on degraded memory_search.
+    chaba dispatch branch 288bb45: scripts/ada/bank-digest.py + ssot.jobs.yml ada-memory-bank-digest (tony_omen
+    04:15) + rendered units + meta schema fields + job doc + outcome doc.'
+- at: 2026-12-22 20:40
+  from: con01
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261222-194703-from-session-6cd899932c-2026-1/transcript.json
+    | devin-task-20'
+- at: 2026-12-22 20:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 20:40
+  from: chaba
+  text: pushed dispatch/20261222-194703-from-session-6cd899932c-2026-1 to origin
+- at: 2026-12-22 20:40
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-22 20:40
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-22 20:43
+  from: chaba
+  text: 'merge-sweep: merged 0d718819 (dispatch/20261222-194703-from-session-6cd899932c-2026-1 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-194703-from-session-6cd899932c-2026-1.md)
+    — auto-closed'
+- at: 2026-12-22 20:43
+  from: local
+  text: 'pub milestone: card verified: ada-memory-read-path-payload-budget-dist-08438c on idc03 — merged 0d718819
+    (dispatch/20261222-194703-from-session-6cd899932c-2026-1 from con01) -> origin/master — verified — auto- — merged
+    0d718819 (dispatch/20261222-194703-from-session-6cd899932c-2026-1 from con01) -> origin/master — verified —
+    auto-closed [evt-2e4b5a20bc016288]'
+- at: 2026-12-22 20:43
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-194703-from-session-6cd899932c-2026-1,
+    branch dispatch/20261222-194703-from-session-6cd899932c-2026-1 on con01'
+- at: 2026-12-22 20:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-194703-from-session-6cd899932c-2026-1 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-194703-from-session-6cd899932c-2026-1.md) — auto-closed'
+- at: 2026-12-22 20:45
+  from: local
+  text: 'pub milestone: card verified: ada-memory-read-path-payload-budget-dist-08438c on idc03 — dispatch/20261222-194703-from-session-6cd899932c-2026-1
+    already in origin/master — verified — auto-closed — dispatch/20261222-194703-from-session-6cd899932c-2026-1
+    already in origin/master — verified — auto-closed [evt-6907f1e56cfe864b]'
+- at: 2026-12-22 20:59
+  from: chaba
+  text: '[strand-err:0258081235b7] merge-sweep: landing verified strand dispatch/20261222-194703-from-session-6cd899932c-2026-1
+    on ada-voice failed: push: fatal: could not read Username for ''https://github.com'': No such device or address
+    — 1 commit(s) not in origin/main: work still stranded'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797943394
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261222-194703-from-session-6cd899932c-2026-1/transcript.json
+    | devin-task-20261222-194703-from-session-6cd899932c-2026-1.service: Consumed 10min 12.472s CPU time, 725.7M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 4255-from-session-6cd899932c-2026-1.service: Failed with result ''exit-code''. | devin-task-20261222-194255-from-session-6cd899932c-2026-1.service:
+    Consumed 4.563s CPU time over 7.452s wall clock time, 280.5M memory peak, 2M memory swap peak.'
+  runner: con01
+  task_id: 20261222-194703-from-session-6cd899932c-2026-1
+  verified: true
+claim:
+  since: 2026-12-22 19:45
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 20:43
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-194703-from-session-6cd899932c-2026-1.md

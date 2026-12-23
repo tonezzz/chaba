@@ -1,0 +1,129 @@
+id: 2026-12-05-emergency-watchdog
+title: Emergency watchdog — per-host autonomous self-response when remote control is gone
+card: emergency-watchdog-autonomous-local-thre-941ad9
+refs: [OPS-1796, OPS-1726, OPS-1636]
+date: 2026-12-05
+host: all systemd_governed hosts (idc03, idc02, con01, tony-omen, tony-dell, mn01, tony-macbook)
+dispatch: dispatch-wt-20261205-132037-autonomous-emergency-response-
+
+summary: >
+  Local, conservative emergency response that runs ON each managed host
+  every 2 minutes — the piece emergency-brake (OPS-1796, manual ansible
+  playbook) cannot cover: SSH/ansible unreachable, load too high to
+  answer, or nobody watching. Same logic family as the brake but with
+  hysteresis (3 consecutive failing checks), alert-before-response
+  (one cycle lead), per-trigger 30min cooldown, and a hard NEVER list
+  derived from the OPS-1726 governance classes.
+
+motivation: >
+  2026-12-03/04 incident class: idc03 CPU saturation starved mddb-ops
+  writes; mitigation needed host-local drop-ins (OPS-1726) because the
+  host could barely answer. net-wedge-watchdog (OPS-1636) covers the
+  network-wedge failure mode controller-side; this watchdog covers
+  resource exhaustion locally — including the case where the controller
+  itself cannot reach the host.
+
+components:
+  script: scripts/ops/emergency-watchdog.py   # deployed to ~/.local/bin/
+  units_renderer: "scripts/systemd-governance.py --class-units --host <h>"
+  playbook: ansible/playbooks/emergency-watchdog.yml
+  converge_check: scripts/ops/converge-check.py (7 CONVERGES pairs +
+    DIGEST_ONLY_PLAYBOOKS — drift detected, never auto-applied)
+  deployed_paths:
+    - ~/.local/bin/emergency-watchdog.py
+    - ~/.config/chaba/emergency-watchdog-units.json
+    - ~/.config/systemd/user/emergency-watchdog.{service,timer}
+    - ~/var/log/emergency-watchdog.log
+    - ~/.local/state/emergency-watchdog/state.json
+  alert_card: emergency-watchdog   # board-api card, created on first event
+
+triggers:
+  load: "load1 > 4 x online CPUs for 3 consecutive checks (env EW_LOAD_FACTOR, EW_CHECKS)"
+  mem: "MemAvailable < 5% of MemTotal for 3 checks (EW_MEM_PCT)"
+  disk: "/ or /home > 90% used for 3 checks (EW_DISK_PCT)"
+  mddb-stall: >
+    idc03 only (or EW_Mddb_URL set): POST /v1/add to mddb-ops
+    (http://100.102.134.91:11026) takes >30s — the 2026-12-03/04
+    write-starvation signature. Fixed-key upsert into collection
+    chaba-watchdog leaves exactly one doc; EW_Mddb_STALL_S /
+    EW_Mddb_TIMEOUT_S tune it.
+
+responses:
+  alert_first: >
+    When a trigger's streak reaches N, the episode opens: board-api
+    /inbox focus-inbox entry + comment on the `emergency-watchdog`
+    auto-card. The brake arms on a LATER still-failing check — alert
+    leads response by one cycle by construction.
+  brake-batch: >
+    systemctl --user stop on every ACTIVE batch-class user unit from
+    the governance map (job fleet + declared batch units). load/mem/
+    mddb-stall all escalate here first.
+  brake-inference: >
+    load + mddb-stall only: additionally stop inference-class user
+    units (ollama, proxies) — restores datastore CPU share per the
+    OPS-1726 weight table.
+  disk_cleanup: >
+    disk trigger only: journalctl --user --vacuum-size=200M, podman
+    image prune -f, uv cache clean, pip cache purge — caches only, no
+    rm anywhere else.
+  cooldown: "per-trigger 30min between actions (EW_COOLDOWN_MIN); state file records last_action_at"
+  never: >
+    datastore / gateway / interactive classes are never offered to the
+    brake (the class map only exports what the playbook rendered for
+    brake use — currently batch+inference per host); no file deletion;
+    no network restarts — net-wedge-watchdog owns that lane.
+
+stopped_unit_semantics: >
+  Units stopped by the watchdog STAY STOPPED until their timer refires
+  or `systemctl --user start <unit>` — brake sheds load, it does not
+  flap. This is stated in the playbook header and in every board event
+  the watchdog emits. Timers (OnUnitActiveSec/OnCalendar) will refire
+  their service naturally; oneshot services stay down until manual
+  start or next trigger.
+
+safety:
+  hysteresis: "3 consecutive failing checks (EW_CHECKS) — no single-sample flapping"
+  dry_run: "--dry-run evaluates + prints would-do actions; no stops, no board writes, no state mutation"
+  status: "--status prints per-trigger streaks without acting"
+  scope: >
+    user-scope units only. KNOWN GAP v1: tony-dell's ollama is a SYSTEM
+    unit — unreachable from a user timer; tony-dell's inference brake
+    covers user units only until a become-capable variant exists.
+  governor_source: >
+    Unit lists come from ssot.systemd-governance.yml via
+    systemd-governance.py --class-units — the same SSOT that renders
+    the CPUWeight drop-ins, so brake targets and weight classes can
+    never drift apart. job_fleet: batch auto-covers every enabled
+    ssot.jobs.yml dispatch:systemd job on the host.
+
+verification_2026-12-05:
+  - "systemd-governance.py --check: OK 7 hosts, 5 classes, 271 drop-ins (unchanged)"
+  - "--class-units --host idc03: user {datastore:8, gateway:2, inference:3, interactive:~15, batch:~90}"
+  - "playbook --check --diff --limit idc03 -e emergency_watchdog_apply=true: see card comms"
+  - "live --dry-run on idc03: load1 ~8 vs threshold 16 (4 cores x4) correctly NOT tripped"
+  - "board /inbox test event posted and confirmed"
+
+deploy:
+  status: merged-in-worktree, NOT yet applied to hosts
+  apply: >
+    After merge + exec-checkout sync lands the files on the controller:
+    scripts/ansible-run.sh playbooks/emergency-watchdog.yml
+    --limit <host> -e emergency_watchdog_apply=true
+    (fleet: drop --limit). DIGEST_ONLY in converge-check — drift is
+    carded, never auto-applied; this playbook is the repair path.
+  smoke: >
+    On the host: ~/.local/bin/emergency-watchdog.py --dry-run then
+    --status; journalctl --user -u emergency-watchdog.service shows
+    each 2-min run; state at ~/.local/state/emergency-watchdog/state.json.
+
+rollback: >
+  systemctl --user disable --now emergency-watchdog.timer; delete
+  ~/.local/bin/emergency-watchdog.py,
+  ~/.config/chaba/emergency-watchdog-units.json,
+  ~/.config/systemd/user/emergency-watchdog.{service,timer};
+  systemctl --user daemon-reload. No host state is mutated by removal.
+
+manual_repro:
+  dry_run: "ssh <host> '~/.local/bin/emergency-watchdog.py --dry-run'"
+  status: "ssh <host> '~/.local/bin/emergency-watchdog.py --status'"
+  brake_lists: "python3 scripts/systemd-governance.py --class-units --host <h>"

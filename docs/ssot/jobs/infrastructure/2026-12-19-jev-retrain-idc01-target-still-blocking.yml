@@ -1,0 +1,56 @@
+---
+job: 2026-12-19-jev-retrain-idc01-target-still-blocking
+title: idc02 jev-retrain retired idc01 deploy target — retarget landed, awaiting first scheduled run
+date: 2026-12-19
+dispatch: 20261219-115025-investigate-the-failure-of-jev
+card: timer-alert-idc02-jev-retrain
+host: idc02
+status: first-run-failed-health-check-race
+related:
+  prior_job: docs/ssot/jobs/infrastructure/2026-11-30-jev-retrain-retired-target.yml
+  ada_voice_pr: https://github.com/tonezzz/ada-voice/pull/29
+  ada_voice_branch: fix/jev-retrain-retarget
+
+verified:
+  - "ssh idc02 systemctl --user show jev-retrain.service: ActiveState=failed SubState=failed Result=exit-code ExecMainStatus=255 ExecMainCode=1; ExecMainStartTimestamp=2026-12-13 05:00:01 +07; ExecMainExitTimestamp=2026-12-13 05:40:59 +07."
+  - "ssh idc02 systemctl --user list-timers jev-retrain.timer: next run Sun 2026-12-20 05:00:00 +07; last trigger 2026-12-13 05:00:01 +07."
+  - "journalctl --user -u jev-retrain.service on idc02 returns no entries: user journal has only the current boot (journalctl --user --list-boots starts 2026-12-17 06:06 +07), so the 2026-11-29 journal window is rotated out."
+  - "CMS ada-cms-pages/timer-timeline-idc02 fetched live via MDDB /v1/get (updated 2026-12-19T04:43:37+00:00) shows `jev-retrain | enabled | 12-13 05:40 | exit-code | 255` and lists jev-retrain under Currently failed services."
+  - "Filesystem evidence on idc02: /tmp/jev-retrain-20261129-050000/ckpt.tgz exists (480M, mtime 2026-11-29 05:18) and /tmp/jev-retrain-20261213-050001/ckpt.tgz exists (480M, mtime 2026-12-13 05:38); corpus-stats.json for both runs reports total=0 pos=0 neg=0 src_counts live=0 mined=0. This places both failures after corpus merge/train and checkpoint pull, before/at the deploy stage."
+  - "ssh idc02 'ssh -o BatchMode=yes -o ConnectTimeout=6 idc01 true' -> ssh connect to host idc01 port 22 timed out, rc=255; the same probe to idc03 succeeds."
+  - "Deployed script on idc02 ~/CascadeProjects/ada-voice/scripts/jev-retrain.sh (sha256 ca48225c9e76394b3e8fd37fd0475df4daea7db29914d082371e447790fd10db, mtime 2026-10-14) still sets IDC01=idc01, harvests jev-corpus*.jsonl from idc01, deploys ckpt.tgz to idc01, restarts jev-student there, and benches through idc01."
+  - "GitHub tonezzz/ada-voice PR #29 is open and unmerged (created 2026-12-06T00:24:04Z, merged=false). Its head cd1f83ac46057591c1b5c1bfc28fe134d394524b changes the same script to CORPUS_HOST=idc03, SERVE_HOST=tony-omen, SERVE_URL=http://tony-omen.taila0626a.ts.net:8780, and prunes ckpt-bak-* to two."
+  - "idc02 ~/CascadeProjects/ada-voice checkout is on main at 95a861cf856ee78e435c681373dfb78b0dc78158, behind origin/main by 5 commits; it has local/remote branch fix/jev-retrain-retarget at cd1f83a, but the systemd unit executes the main checkout script, so the unmerged branch does not affect the timer."
+  - "GitHub check-runs for PR head cd1f83a show CI run 47587549116 conclusion=failure; the failed step is pytest (job 145886035304). Job logs return 403 without admin rights, so the pytest failure is not yet proven related to the shell-only script change."
+  - "Retarget viability checked read-only: idc03 has ~/.local/share/ada/jev-corpus.jsonl (1,069,248 bytes, 4636 lines, mtime 2026-12-10); tony-omen jev-student.service is active/running since 2026-12-06 14:51 +07 and http://tony-omen.taila0626a.ts.net:8780/health returns {\"ok\":true,\"model\":\"jev-student-distilmulti\",\"thr\":0.7}."
+
+diagnosis: |
+  The 2026-11-29 05:20 failure and the current 2026-12-13 05:40 recurrence are the same obsolete-target failure, not a retrain/model defect. The script gets through corpus merge, augmentation, training on idc02, and checkpoint tar/pull (ckpt.tgz exists in each /tmp/jev-retrain-* work dir), then dies in the deploy stage because it still targets retired idc01. The prior card archive already captured the 2026-11-29 journal line: [4/5] deploy to idc01 -> scp/deploy SSH failure -> exit 255. Journald no longer retains that window, but systemd state, CMS timer-timeline-idc02, /tmp artifacts, the deployed script, and the live idc01 SSH timeout all corroborate the same root cause.
+
+  The retarget decision was already made on 2026-12-06 (Tony: retarget, not retire) and implemented as ada-voice PR #29. At the time of the original diagnosis the PR was still open and idc02 ran main's old script; the resolution block below records that PR #29 was subsequently merged and pulled to idc02 on 2026-12-19.
+
+resolution:
+  summary: "Tony chose 'Fix PR #29 CI, merge, pull idc02'. ada-voice PR #29 was fixed (unrelated stale-base pytest failure resolved by merging origin/main), squash-merged as 435ef40, and idc02's ~/CascadeProjects/ada-voice checkout was pulled."
+  landed: "2026-12-19"
+  verified_2026_12_19_1916:
+    - "ssh idc02: scripts/jev-retrain.sh now sets CORPUS_HOST=idc03, SERVE_HOST=tony-omen, SERVE_URL=http://tony-omen.taila0626a.ts.net:8780; checkout HEAD=435ef40."
+    - "ssh idc02: jev-retrain.timer is active/waiting, next elapse Sun 2026-12-20 05:00:00 +07; jev-retrain.service is inactive and is-failed=inactive (last real run remains the pre-fix 2026-12-13 05:40 +07 exit 255)."
+    - "ssh idc02: journalctl --user -u jev-retrain.service returns no entries because the user journal only retains the current boot (since 2026-12-17); the 2026-11-29 window is rotated out."
+    - "CMS ada-cms-pages/timer-timeline-idc02 fetched live via MDDB /v1/get at 2026-12-19 ~19:16 +07 still shows the stale 12-13 row `jev-retrain | enabled | 12-13 05:40 | success | 255`; sentinel re-alerts on that stale exit until the next scheduled run."
+    - "curl http://tony-omen.taila0626a.ts.net:8780/health returns {\"ok\":true,\"model\":\"jev-student-distilmulti\",\"thr\":0.7}."
+    - "Prior smoke run on idc02 (docs/reports/triage/2026-12-19-idc02-jev-retrain.md): --no-deploy completed corpus merge (1877 train rows), training, and checkpoint pull; deploy/bench were left for the scheduled timer."
+  remaining: "The first post-fix proof ran on 2026-12-20 05:00 +07 and failed for a new reason: deploy succeeded and tony-omen jev-student restarted, but the script's fixed `sleep 12` health check hit curl exit 7 before Uvicorn finished startup (startup complete 06:48:14 +07 vs check ~06:48:11 +07). jev-student itself is healthy; follow-up fix is OPS-2951 (bounded /health readiness wait in ada-voice scripts/jev-retrain.sh)."
+
+first_run_2026_12_20:
+  verified:
+    - "ssh idc02 systemctl --user show jev-retrain.service: ActiveState=failed Result=exit-code ExecMainStatus=7; ExecMainStartTimestamp=2026-12-20 05:00:01 +07; ExecMainExitTimestamp=2026-12-20 06:48:11 +07."
+    - "journalctl --user -u jev-retrain.service on idc02: corpus merge produced 1877 train rows, checkpoint pull completed, `[4/5] deploy to tony-omen` began 06:47:38 +07, and the unit exited status=7 at 06:48:11 +07 before `[5/5] bench`."
+    - "ssh tony-omen journalctl --user -u jev-student.service: restart requested 06:47:58 +07, service started 06:47:59 +07, Uvicorn startup complete 06:48:14 +07; curl http://tony-omen.taila0626a.ts.net:8780/health now returns HTTP 200 with ok=true."
+    - "CMS ada-cms-pages/timer-timeline-idc02 fetched via scripts/ada/cms-report-note.py --read shows `jev-retrain | enabled | 12-20 06:48 | exit-code | 7` and still lists jev-retrain under Currently failed services."
+    - "Deployed script on idc02 ~/CascadeProjects/ada-voice/scripts/jev-retrain.sh still contains `systemctl --user restart jev-student && sleep 12 && curl -s $SERVE_URL/health`; ada-voice checkout is dddeebc and the fix is not yet merged."
+  diagnosis: "The 2026-12-20 run proves the idc01-retarget fix worked through deploy; the remaining defect is a readiness race. curl exit 7 (connection refused) propagated through ssh as service exit 7 because the single health probe ran ~3s before Uvicorn was listening."
+  followup: "OPS-2951 fix-jev-retrain-post-deploy-health-check-715d1d queued for ada-voice: replace fixed sleep+single curl with bounded readiness retries."
+
+rollback: |
+  No host or service state was changed by this investigation. If the timer is disabled as a stopgap, re-enable with
+  `systemctl --user enable --now jev-retrain.timer` on idc02 after OPS-2951 lands and the next run is green.

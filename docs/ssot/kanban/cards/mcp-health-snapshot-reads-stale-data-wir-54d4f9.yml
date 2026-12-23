@@ -1,0 +1,285 @@
+id: mcp-health-snapshot-reads-stale-data-wir-54d4f9
+title: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
+column: done
+updated: 2026-12-20 09:43
+tags:
+- monitoring
+- mcp-health
+- staleness
+- watchdog
+spec: 'Root cause verified 2026-12-18: mcp-health-snapshot.timer (tony-omen, 15min, healthy) runs scripts/mcp-health-snapshot.mjs
+  which calls get_health_status — a pure READ of the latest row per service in Postgres health_checks. The only
+  writer is check_health (mcp-servers/mcp-health/server.js:1484 INSERT), which nothing schedules. Last health_checks
+  write: 2026-11-15. For ~a month the snapshot re-read frozen rows, reported the same 12 ''failing'' services, and
+  posted identical inbox alerts every 6h (~120 of them). Reader-green/writer-dead — same failure class as OPS-0084
+  served-checkout divergence.
+
+
+  Two changes:
+
+
+  1. Make the snapshot self-refreshing. In scripts/mcp-health-snapshot.mjs replace/augment the get_health_status
+  call with check_health (it inserts health_checks rows and returns results — verify its response shape includes
+  per-service status; server.js case at ~line 1424). Cadence concern: 132 services with curl timeouts every 15min
+  may be heavy — implement quick_health (critical-only, ~line 2275) on the 15min tick and a full check_health on
+  an hourly tick (e.g. gate by minute-of-hour or a second timer), OR measure first and pick. Keep the existing inbox-alert-on-failure
+  behavior and 6h repeat suppression.
+
+
+  2. Freshness watchdog — the class-fix. Add an assertion that max(timestamp) in health_checks is younger than ~2x
+  the snapshot cadence (e.g. <45min). Options: extend scripts/audit-hosts.py (it already probes hosts), or a tiny
+  declared job in ssot.jobs.yml + generated unit. On violation: board card or inbox alert naming the stale table.
+  This catches ANY future reader-green/writer-dead pipeline, not just this one.
+
+
+  Done when: (a) snapshot writes fresh health_checks rows on schedule — verify by surface: SELECT max(timestamp)
+  FROM health_checks on tony-dell postgres before/after a tick; (b) get_health_status returns last_checked within
+  the last hour for healthy services; (c) freshness watchdog exists, is declared in ssot.jobs.yml/ssot.audit.hosts.yml,
+  and fires on a simulated stale table (test by inserting an old row or temporarily pointing at a stale DB — document
+  the test); (d) run audit-hosts.py --host tony-omen (and dell if touched) clean. Follow ansible-first: units go
+  through ssot.jobs.yml render path, not hand-installed units.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  queued_at: 1797595540
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-18 18:36
+    conflict_sig: 006c723901d7|scripts/mcp-health-snapshot.mjs
+  result: 'exit=0 5691218-181850-root-cause-verified-2026-12-18/transcript.json | devin-task-25691218-181850-root-cause-verified-2026-12-18.service:
+    Consumed 2min 58.922s CPU time over 15min 21.476s wall clock time, 1.3G memory peak, 682.6M memory swap peak.'
+  runner: tony-dell
+  task_id: 25691218-190647-root-cause-verified-2026-12-18
+  verified: true
+note: Spawned from host-status investigation 2026-12-18. ~120 identical stale alerts posted to focus inbox over
+  the last month — worth a sweep note that those inbox entries are noise, not 120 incidents.
+ref: AUD-0130
+comms:
+- at: 2026-12-18 17:51
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 17:51
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 17:51
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:52
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.81 > 0.7)'
+- at: 2026-12-18 17:52
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:52
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:52
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:53
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.14 > 0.75)'
+- at: 2026-12-18 17:56
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:11
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 18:18
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 18:18
+  from: chaba
+  text: started devin-task-25691218-181850-root-cause-verified-2026-12-18 on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 18:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): [checkout-divergence-alarm-wiring] primer injected 8 lesson(s): [timer-alert-idc;
+    [timer-alert-idc02-jev-retrain] Checked 14:35: failure is stale — unit failed Su; render-jobs.py --host writes
+    into systemd/generated/<host>/ inside the worktree ; Duplicate systemd units survive job migrations: ssot.jobs.yml
+    said con01 but ome; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; no chaba-audit.service/chaba-audit-full.service
+    entries exist'
+- at: 2026-12-18 18:31
+  from: devin
+  text: 'progress: snapshot now calls check_health (critical_only 15min / full ~hourly via state file); server.js
+    gained critical_only + UTC timestamp parser fix (last_checked was +7h skewed); new db-freshness-watchdog job
+    declared+rendered on tony_dell. Verified live: health_checks max(timestamp) 2026-12-07 -> 2026-12-18 11:30Z
+    via real wrapper; get_health_status 0/132 stale; watchdog rc=1 on simulated stale/unreachable, rc=0 fresh. Committing
+    next.'
+- at: 2026-12-18 18:32
+  from: devin
+  text: 'Implemented directly in-session (runner queue was saturated) — PR #373 merged 4c8ee52. snapshot now calls
+    check_health + freshness watchdog; server.js TZ parser fix for last_checked; 7 stale inbox alerts superseded.
+    Deploy pending hourly mirror sync on tony-dell/tony-omen; surface-verify max(timestamp) after next tick.'
+- at: 2026-12-18 18:32
+  from: devin
+  text: hold refused — action.status=running has a live claim; let the session finish or stop it first
+- at: 2026-12-18 18:34
+  from: devin
+  text: 'DONE (dispatch 25691218-181850, commits eacb417 + 006c7239 on dispatch/25691218-181850-root-cause-verified-2026-12-18).
+    Delivered both spec items: (1) snapshot now calls check_health — critical_only on 15min ticks, full ~132-service
+    sweep <=hourly (measured ~60-70s); (2) generic db-freshness-watchdog job declared in ssot.jobs.yml on tony_dell
+    (30min) asserting max(ts) freshness — class-fix for any reader-green/writer-dead table. Bonus fix found during
+    verify: node-pg parsed TIMESTAMP-WITHOUT-TZ '
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-181850-root-cause-verified-2026-12-18 no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'merge-sweep: dispatch/25691218-181850-root-cause-verified-2026-12-18 conflicts with origin/master: scripts/mcp-health-snapshot.mjs
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-18 18:36
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691218-181850-root-cause-verified-2026-12-18/transcript.json | devin-task-25691218-181850-root-cause-verified-20'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:36
+  from: chaba
+  text: pushed dispatch/25691218-181850-root-cause-verified-2026-12-18 to origin
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'auto-merge conflicts: scripts/mcp-health-snapshot.mjs — card stays in review for manual resolution'
+- at: 2026-12-18 18:36
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 18:50
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-18 18:50
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 19:05
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-18 19:06
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 19:06
+  from: chaba
+  text: started devin-task-25691218-190647-root-cause-verified-2026-12-18 on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 19:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [checkout-divergence-alarm-wiring] primer injected 8 lesson(s): [timer-alert-idc;
+    [timer-alert-idc02-jev-retrain] Checked 14:35: failure is stale — unit failed Su; render-jobs.py --host writes
+    into systemd/generated/<host>/ inside the worktree ; [mcp-health-snapshot-reads-stale-data-wir-54d4f9] primer
+    injected 8 lesson(s): [; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; idc02''s
+    kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-18 19:10
+  from: devin
+  text: 'attempt 2 (dispatch 25691218-190647): prior failure was a merge conflict — PR #373 landed the snapshot
+    fix (full check_health sweep every 15min tick + inline freshness check + TZ fix) while attempt 1 was in flight.
+    Resolution: keep master''s snapshot.mjs/server.js, carry forward only the class-fix half — scripts/ops/db-freshness-watchdog.py
+    + ssot.jobs.yml declaration + rendered units. Watchdog verified locally: rc=0 fresh, rc=1 on DBFW_MAX_AGE_MIN=0
+    (posted real /inbox alert), rc=1 on dead pg co'
+- at: 2026-12-18 19:17
+  from: devin
+  text: 'DONE (dispatch 25691218-190647, commits ccaa30d + feef9fd on dispatch/25691218-190647-root-cause-verified-2026-12-18).
+    Merge conflict resolved per Tony''s answer: kept master''s PR #373 snapshot fix (full check_health sweep every
+    15min tick + inline freshness check + TZ fix), carried forward only the class-fix — db-freshness-watchdog job
+    (scripts/ops/db-freshness-watchdog.py + ssot.jobs.yml + rendered tony_dell units + jobs trail doc). Verified
+    by surface: scheduled 19:13 +07 omen tick wrote +132 '
+- at: 2026-12-18 19:20
+  from: chaba
+  text: 'merge-sweep: merged 245a8384 (dispatch/25691218-190647-root-cause-verified-2026-12-18 from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-190647-root-cause-verified-2026-12-18.md)
+    — auto-closed'
+- at: 2026-12-18 19:20
+  from: local
+  text: 'pub milestone: card verified: mcp-health-snapshot-reads-stale-data-wir-54d4f9 on idc03 — merged 245a8384
+    (dispatch/25691218-190647-root-cause-verified-2026-12-18 from tony-dell) -> origin/master — verified — a — merged
+    245a8384 (dispatch/25691218-190647-root-cause-verified-2026-12-18 from tony-dell) -> origin/master — verified
+    — auto-closed [evt-0c22e45073bc6080]'
+- at: 2026-12-18 19:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-190647-root-cause-verified-2026-12-18,
+    branch dispatch/25691218-190647-root-cause-verified-2026-12-18 on tony-dell'
+- at: 2026-12-18 19:20
+  from: chaba
+  text: 'merge-sweep: dispatch/25691218-181850-root-cause-verified-2026-12-18 conflicts with origin/master: docs/ssot/jobs/ops/2026-12-18-mcp-health-freshness-watchdog.yml,
+    scripts/mcp-health-snapshot.mjs, scripts/ops/db-freshness-watchdog.py — merge aborted, card stays for human
+    resolution'
+- at: 2026-12-18 19:20
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-18 19:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 19:23
+  from: chaba
+  text: pushed dispatch/25691218-190647-root-cause-verified-2026-12-18 to origin
+- at: 2026-12-18 19:23
+  from: chaba
+  text: dispatch/25691218-190647-root-cause-verified-2026-12-18 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-18 19:34
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-20 09:43
+  from: chaba
+  text: '[strand-conflict:006c723901d7|docs/ssot/generated/jobs.tony_dell.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+    docs/ssot/jobs/ops/2026-12-18-mcp-health-freshness-watchdog.yml, scripts/mcp-health-snapshot.mjs, scripts/ops/db-freshness-watchdog.py]
+    merge-sweep: dispatch/25691218-181850-root-cause-verified-2026-12-18 conflicts with origin/master: docs/ssot/generated/jobs.tony_dell.yml,
+    docs/ssot/infrastructure/ssot.jobs.yml, docs/ssot/jobs/ops/2026-12-18-mcp-health-freshness-watchdog.yml, scripts/mc'
+- at: 2026-12-21 05:20
+  from: chaba
+  text: '[strand-err:006c723901d7] merge-sweep: landing verified strand dispatch/25691218-181850-root-cause-verified-2026-12-18
+    on chaba failed: worktree add: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'',
+    ''add'', ''--detach'', ''/tmp/merge-sweep-xtbd36rq'', ''origin/master'']'' timed out after 60 seconds — 2 commit(s)
+    not in origin/master: work still stranded'
+claim:
+  since: 2026-12-18 19:06
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/mcp-health-snapshot.mjs. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691218-181850-root-cause-verified-2026-12-18
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-18 18:36
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-18 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/25691218-181850-root-cause-verified-2026-12-18: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/ops/2026-12-18-mcp-health-freshness-watchdog.yml,
+    scripts/mcp-health-snapshot.mjs, scripts/ops/db-freshness-watchdog.py. Merge tony-dell: by hand, or retry/abandon
+    the card.'
+  status: answered
+  at: 2026-12-18 19:20
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 19:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-190647-root-cause-verified-2026-12-18.md

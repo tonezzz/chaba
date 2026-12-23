@@ -1,0 +1,40 @@
+id: opencode-free-lane-default-model-dead
+title: free_lane default model litellm/agent-local is disabled in opencode provider maps — all unpinned staged envelopes
+  die provider.no-route
+column: backlog
+updated: 2026-12-22 13:55
+tags:
+- ops
+- opencode
+- lane-gate
+- bug
+spec: 'Found by OPS-2747 lane pilot (2026-12-20, report docs/reports/opencode-lane-pilot-2026-12-20.md incident
+  I1). LANE_MODELS[free_lane]=litellm/agent-local (OPS-1363) but agent-local is disabled:true in ~/.config/opencode/opencode.json
+  providers.litellm.models on BOTH idc02 and con01 (verified 2026-12-20). Every free_lane lane_envelope without
+  an explicit action.model override fails provider.no-route before any gateway call: 0 tokens, 0 spend, missing_artifact.
+  ops-readonly profile lists agent-local first in allowed models, so even profile-default resolution hits it. FIX
+  OPTIONS: (a) re-enable agent-local in the provider maps (check why it was disabled first), or (b) repin LANE_MODELS.free_lane
+  to litellm/gemini-3.5-flash-lite in dispatch_repos.py (remember: dispatch_repos.py is sha256-pinned in scripts/devin/runner-tooling.manifest.json
+  — bump pin in same commit). Verify: queue one author-staged free_lane envelope with NO action.model on idc02 and
+  confirm it reaches the gateway (SpendLogs row appears).'
+ref: OPS-2798
+comms:
+- at: 2026-12-20 01:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 01:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card opencode-free-lane-default-model-dead (backlog, OPS-2798) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card opencode-free-lane-default-model-dead (backlog, OPS-2798) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'

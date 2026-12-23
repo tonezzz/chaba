@@ -1,0 +1,84 @@
+job: home-dir-catalog-20261205
+title: /home/tony fleet catalog — phase 1 (ansible collector + weekly job + digest)
+date: 2026-12-05
+domain: ops
+card: home-catalog-ansible-driven-home-tony-in-1fd8bf
+ref: AUD-1787
+summary: >-
+  Phase 1 of Tony's 2026-12-05 request ("use ansible to catalog subdirs of
+  /home/tony on every machine and help tidy up"). Built the catalog lane:
+  scripts/ops/home-catalog.py (read-only per-host collector),
+  ansible/playbooks/home-catalog.yml (fleet probe + controller
+  consolidation), digest template, and ssot.jobs.yml weekly job
+  `home-catalog` (idc02, Sun 06:00 Asia/Bangkok). One live run from
+  tony-dell covered all 7 managed hosts; artifacts in
+  reports/home-catalog/ on the controller; digest filed as the
+  ada-cms-pages report `home-dir-catalog` via board-api /report.
+
+artifacts:
+  script: scripts/ops/home-catalog.py
+  playbook: ansible/playbooks/home-catalog.yml
+  template: ansible/playbooks/templates/home-catalog-digest.j2
+  job: docs/ssot/infrastructure/ssot.jobs.yml id=home-catalog (host idc02,
+    Sun *-*-* 06:00 Asia/Bangkok, board_notify=true)
+  units: systemd/generated/idc02/home-catalog.{service,timer}
+  reports: reports/home-catalog/{latest.json,<host>-2026-12-05.json,
+    digest-2026-12-05.md} (controller-side, reports/* is gitignored)
+  board_report: ada-cms-pages/home-dir-catalog
+
+verified_state:
+  live_run: >-
+    ansible-playbook home-catalog.yml from tony-dell ~/CascadeProjects/chaba/ansible
+    (-i inventory/hosts.yml, playbook staged under /tmp/hc-tree): 7/7 hosts
+    ok, 0 failed, 0 unreachable. Per-host elapsed 5.0-50.0s (tony-dell and
+    tony-omen hit the 50s sampling budget — largest homes; only the
+    tail entries lost file_count, sizes+depth2 complete). --check --diff
+    --limit mn01 verified: probe still runs, writes diff-only.
+  coverage: >-
+    con01 41 / idc02 61 / idc03 73 / mn01 48 / tony-dell 143 /
+    tony-macbook 57 / tony-omen 137 top-level entries; depth-2 present
+    for .cache/.config/.local on every host.
+
+early_findings_for_phase2:
+  - >-
+    .cache/nest-worker is the dominant whale: con01 70.3G, tony-omen
+    49.1G, tony-dell 7.1G, idc03 5.2G — classify before any tidy.
+  - >-
+    .cache/uv on tony-omen 40.2G; .config/google-chrome 18.6G dell,
+    10.2G omen, 27.9G macbook; .config/containers 84.4G idc03 /
+    15.9G con01 (podman/conmon data — likely declared, verify vs
+    host-hygiene-rules data tiers before touching).
+  - >-
+    tony-omen .venvs 23.0G + model-bench 33.8G + var 24.4G — the disk is
+    83% full; phase-2 candidates need Tony's classification review.
+  - >-
+    mn01 checkouts 21G (vcs-checkout) vs media-corpus 10G — survey
+    matches; no drift surprises.
+
+phase2_notes:
+  - >-
+    Auto-safe candidates per card: .npm.disk.tmp, wt-salvage >30d,
+    browser/tool caches — needs its own gated playbook
+    (--check --diff default, -e home_tidy_apply=true like
+    systemd-governance). NOT built in this card.
+  - >-
+    Decision-needed (do NOT delete): dell-moved-20261020,
+    takeout-nest-stage, evals/, mddb-backups*, checkouts/,
+    media-corpus, models/, .cache whales — depth-2 data now exists to
+    break these down.
+  - >-
+    NEVER touch declared data tiers per docs/kb/host-hygiene-rules.md.
+
+lessons:
+  - >-
+    gather_facts:false leaves ansible_remote_tmp undefined — stage remote
+    scripts to a fixed /tmp path instead.
+  - >-
+    du exits 1 on permission-denied subdirs while still printing the
+    total — parse stdout, don't gate on rc.
+  - >-
+    Task-level vars: shadowing a play var name (run_date) recurses —
+    only pass NEW names via task vars.
+  - >-
+    mn01 (75G home) full catalog ~18s; tony-omen/dell (300G+ homes)
+    saturate the 50s budget — expected, sizes+depth2 still complete.

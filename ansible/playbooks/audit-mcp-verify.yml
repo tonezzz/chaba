@@ -6,6 +6,19 @@
 # the Ansible/fleet counterpart to .github/workflows/mcp-verify.yml, which
 # cannot reach tailnet MCP endpoints from GitHub-hosted runners.
 #
+# SCHEDULED STATUS (2026-12-07, card nesttools-mcp-health-verdict):
+# REMOVED from scripts/ops/ansible-audit-board.sh — the daily fleet
+# MCP-health verdict (declared-vs-configured drift + host reachability +
+# this same live-call probe) is now owned end-to-end by job
+# mcp-fleet-report: scripts/mcp-inventory.py calls
+# verify-all-mcp-servers.py per host and lands live-probe-* findings in
+# Reports:Fleet-MCP-Inventory. See ssot.mcp.yml
+# fleet_observation.verdict_ownership for the question->tool map.
+# This playbook remains for MANUAL / ad-hoc fleet probes and the
+# canonical HA endpoint check (second play); run it directly, and only
+# pass -e board_notify=true deliberately — the scheduled lane no longer
+# files ansible-mcp-verify-alert.
+#
 # The verify script exits 0 when no MCP config is present (reported as
 # skipped) or when all configured servers respond; exits 1 on failures.
 #
@@ -420,13 +433,15 @@
     # playbook_dir is absolute; chaba_repo_path from group_vars is "~/..." and
     # tilde is not expanded inside the quoted shell cd in the probe task.
     chaba_checkout: "{{ playbook_dir }}/../.."
+    # Secret values live in inventory/group_vars/all/vault.yml (ha_mcp_urls) —
+    # rotated 2026-12-12 (card nesttools-security-rotate-scrub-ha-mcp-p-223447).
     canonical_ha_mcp_servers:
       home-assistant:
-        url: http://tony-omen:9584/private_CtYuVkJEl28cp8qA8yXNCQ
+        url: "{{ ha_mcp_urls.home_assistant }}"
       michael-ha:
-        url: http://100.80.105.88:9584/private_oBVC604-FnxgBDP00t1L9g
+        url: "{{ ha_mcp_urls.michael_ha }}"
       michael-dev:
-        url: http://mn01:9585/private_B3WMIAChoseTpDS7fwgwRw
+        url: "{{ ha_mcp_urls.michael_dev }}"
 
   tasks:
     - name: Write canonical HA MCP audit config

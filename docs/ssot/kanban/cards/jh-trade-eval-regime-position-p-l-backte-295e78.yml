@@ -1,0 +1,38 @@
+id: jh-trade-eval-regime-position-p-l-backte-295e78
+title: 'jh-trade-eval: regime→position P&L backtest across all jump episodes'
+column: done
+updated: 2026-12-16 09:25
+tags:
+- gold
+- jump-hazard
+- backtest
+- trading
+spec: 'Extend the jump-hazard evidence chain from ''did the score fire?'' to ''would the position rule have made
+  money?''. Simulate daily position rules driven by production scores (score_ensx/score_ext/score_evt/score_emp)
+  over full 35y history per leg: exit-on-(ensx>=0.9 & ext>=0.9) with hysteresis re-entry, half-size variant, evt-only
+  ablation, post-event re-entry variants; buy&hold baseline. Metrics: total logret, maxDD, exposure, per-episode
+  P&L attribution (all ~105 USD / ~79 THB episodes, not just top-50), calm-period whipsaw cost. Honest expectation
+  to test: hot-regime exits pay an insurance premium in missed melt-up rallies — the eval must show net P&L, not
+  just crash avoidance. Output docs/reports/jh-trade-eval-<date>.md. Feeds the late-January alert/position decision
+  (OPS-2437) and any TG-card risk flag for the real 51 BG book.'
+ref: OPS-2584
+comms:
+- at: 2026-12-15 17:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 17:51
+  from: devin
+  text: 'First full run shipped (jh_trade_eval.py, docs/reports/jh-trade-eval-2026-12-15{,-all}.md on master). HONEST
+    VERDICT: naive exit-on-hot rules do NOT pay — USD leg all rules trail bh (+1.70-2.00 vs +2.302 logret); episode-window
+    attribution ~wash (+0.04 over all 105 eps). The premium is paid in secular-bull melt-ups where scores stay hot
+    for months. maxDD does improve meaningfully (THB -0.43->-0.33). LONE EXCEPTION: THB ext_off beats bh on return
+    AND drawdown (+2.657 vs +2.580, -0.325 vs -0.428, '
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (0d096ca) [2026-12-15T11:03]
+    — maps to OPS-2584'
+- at: 2026-12-16 09:25
+  from: devin
+  text: closed by devin
+action:
+  status: done

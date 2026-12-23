@@ -1,0 +1,610 @@
+# groups.seed.yaml — curated seed for the canonical Thai corporate-group
+# registry (card corporate-group-registry-v1-canonical-th-afcd69,
+# OPS-2525; Tony directive 2026-12-15).
+#
+# Every group below was checked against the SET major-shareholders
+# disclosure harvested 2026-12-15 (data/group-registry/set-api/*.json —
+# /api/set/stock/{T}/shareholder, bookCloseDate = Form 56-1 book-close).
+# pct values in `edges:` are the filing-reported percentages; the builder
+# (build_registry.py) re-verifies them against the harvest cache and
+# emits the canonical docs/ssot/trading/groups.yaml.
+#
+# controller_type enum (extended per Tony scope-add 2026-12-15):
+#   royal_establishment | state | family_conglomerate | founder |
+#   foreign_controller | military_affiliated | widely_held | mixed
+# member roles: parent | subsidiary | sibling | jv | associate
+# attributes: optional flags e.g. military_linked_board (SET
+#   board-of-director API shows active/retired flag officers).
+#
+# The 'royal' label is perception + documented shareholding (Crown
+# titular names in the >5% table), NOT assertion — confidence says how
+# strong the filing evidence is.
+
+version: 1
+seeded: '2026-12-15'
+harvest_source: 'SET /api/set/stock/{T}/shareholder + /api/set/company/{T}/board-of-director (Incapsula-warmed session)'
+
+state_holder_aliases:
+  - "กระทรวงการคลัง"            # Ministry of Finance
+  - "การไฟฟ้าฝ่ายผลิตแห่งประเทศไทย"  # EGAT
+  - "กองทุนเพื่อการฟื้นฟูและพัฒนาระบบสถาบันการเงิน"  # FIDF (KTB)
+  - "MASS RAPID TRANSIT AUTHORITY OF THAILAND"
+royal_holder_aliases:
+  - "พระบาทสมเด็จพระวชิรเกล้าเจ้าอยู่หัว"  # King Vajiralongkorn (direct)
+  - "สำนักงานทรัพย์สินพระมหากษัตริย์"      # Crown Property Bureau
+foreign_parent_aliases:
+  - "MUFG BANK"
+  - "CHEVRON"
+  - "DELTA ELECTRONICS"
+  - "KINPO ELECTRONICS"
+  - "TOA GROUP HOLDING"
+  - "INDORAMA"
+  - "SINGTEL"
+  - "CHINA MOBILE"
+  - "TELENOR"
+
+groups:
+  # ---------------------------------------------------------- state --
+  - group_id: ptt
+    name: PTT Group
+    controller_type: state
+    controller: {name: "Ministry of Finance (Royal Thai Government)", type: state, confidence: high}
+    aliases: ["บริษัท ปตท. จำกัด (มหาชน)", "PTT PUBLIC COMPANY LIMITED", "PTT Public Company Limited", "บริษัท ปตท."]
+    attributes: [military_linked_board]
+    members:
+      - {ticker: PTT, role: parent, confidence: high, note: "MOF 51.38% direct (bookClose 2026-10-08)"}
+      - {ticker: PTTEP, role: subsidiary, confidence: high}
+      - {ticker: TOP, role: subsidiary, confidence: high}
+      - {ticker: IRPC, role: subsidiary, confidence: high}
+      - {ticker: GPSC, role: subsidiary, confidence: high}
+      - {ticker: OR, role: subsidiary, confidence: high, note: "PTT OR business 75.0% — verified 2026-12-15"}
+      - {ticker: PTTGC, role: subsidiary, confidence: high}
+    notes: "PTT National Oil holds ~50% of PTT group market cap. Cross-holdings inside group: PTTGC 10% of GPSC, TOP 10% of GPSC."
+
+  - group_id: scc
+    name: SCC (ex-SCG, Siam Cement group)
+    controller_type: royal_establishment
+    controller: {name: "The Crown (direct shareholding via King Vajiralongkorn + Crown Property orbit)", type: royal_establishment, confidence: medium}
+    aliases: ["THE SIAM CEMENT PUBLIC COMPANY LIMITED", "SCC", "Siam Cement", "บริษัท เอสซีจี ดิสทริบิวชั่น", "SCG Distribution"]
+    attributes: [military_linked_board]
+    members:
+      - {ticker: SCC, role: parent, confidence: high, note: "SCG renamed SCC 2025; Crown-name holder 33.64% (bookClose 2026-11-11)"}
+      - {ticker: SCGP, role: subsidiary, confidence: high, note: "Siam Cement (SCC legal name) 72.12%"}
+      - {ticker: GLOBAL, role: associate, confidence: medium, note: "Siam Global House — SCG Distribution 32.94%; Suriyawanakul family bloc ~28% alongside"}
+    notes: "Royal label = documented Crown-name shareholding + literature consensus; not an assertion of control. Crown Property-adjacent names (e.g. SCC'sboard, Central orbit) tracked separately."
+
+  - group_id: scb
+    name: SCB (Siam Commercial Bank) — royal/establishment cluster
+    controller_type: royal_establishment
+    controller: {name: "The Crown (direct 23.58%) + diffuse institutional", type: royal_establishment, confidence: medium}
+    aliases: ["SCB X", "Siam Commercial Bank", "ธนาคารไทยพาณิชย์"]
+    members:
+      - {ticker: SCB, role: parent, confidence: high, note: "Crown-name holder 23.58% largest single (bookClose 2026-09-09)"}
+    notes: "Crown Property Bureau historically SCB's anchor shareholder; current filing shows the King's name directly. Confidence medium — 'royal' is documented shareholding + perception, per card spec."
+
+  - group_id: aot
+    name: Airports of Thailand (state enterprise)
+    controller_type: state
+    controller: {name: "Ministry of Finance", type: state, confidence: high}
+    aliases: ["AIRPORTS OF THAILAND", "AOT"]
+    attributes: [military_linked_board]
+    members:
+      - {ticker: AOT, role: parent, confidence: high, note: "MOF 70.00% (bookClose 2026-12-09)"}
+    notes: "Listed SOE; board carries retired flag officers (police generals) — state attribute, not military_affiliated in the contractor sense."
+
+  - group_id: thai-airways
+    name: Thai Airways International (state-controlled)
+    controller_type: state
+    controller: {name: "Ministry of Finance", type: state, confidence: high}
+    aliases: ["THAI AIRWAYS", "การบินไทย"]
+    attributes: [military_linked_board]
+    members:
+      - {ticker: THAI, role: parent, confidence: high, note: "MOF 38.90% largest holder (bookClose 2026-04-27); post-restructuring state control"}
+    notes: "NLA/EXIM legacy shares make exact control fuzzy; MOF is largest disclosed holder."
+
+  - group_id: egat-power
+    name: EGAT power-generation cluster
+    controller_type: state
+    controller: {name: "Electricity Generating Authority of Thailand (EGAT)", type: state, confidence: high}
+    aliases: ["การไฟฟ้าฝ่ายผลิตแห่งประเทศไทย", "ELECTRICITY GENERATING AUTHORITY"]
+    edge_excludes: ["SAVING AND CREDIT", "SAVINGS AND CREDIT", "ออมทรัพย์"]  # EGAT Savings Coop is a different entity
+    members:
+      - {ticker: RATCH, role: subsidiary, confidence: high, note: "EGAT 45.00%"}
+      - {ticker: EGCO, role: associate, confidence: medium, note: "EGAT 25.41% + TEPDIA (Engie) 22.42% — JV structure"}
+    notes: "EGCO is a 50/50-style JV with Engie's TEPDIA; EGAT is largest single holder."
+
+  - group_id: ktb
+    name: Krungthai Bank group
+    controller_type: state
+    controller: {name: "Financial Institutions Development Fund (state)", type: state, confidence: medium}
+    aliases: ["KRUNG THAI BANK", "ธนาคารกรุงไทย", "KRUNGTHAI CARD"]
+    members:
+      - {ticker: KTB, role: parent, confidence: high, note: "FIDF 55.07% — state ownership via bank-restructuring fund"}
+      - {ticker: KTC, role: subsidiary, confidence: high, note: "KTB 49.29%"}
+    notes: "KTB state control runs through FIDF, not MOF directly."
+
+  - group_id: bay-mufg
+    name: Bank of Ayudhya (MUFG) group
+    controller_type: foreign_controller
+    controller: {name: "MUFG Bank, Ltd. (Japan)", type: foreign, confidence: high}
+    aliases: ["MUFG BANK", "ธนาคารกรุงศรีอยุธยา", "BANK OF AYUDHYA"]
+    members:
+      - {ticker: BAY, role: parent, confidence: high, note: "MUFG 76.88% (bookClose 2026-09-10)"}
+      - {ticker: TIDLOR, role: associate, confidence: medium, note: "BAY 46.51% — significant minority/influence, not control"}
+    notes: "TIDLOR's second bloc is Hotai Finance 3.08%; classify associate not subsidiary."
+
+  - group_id: thanachart
+    name: Thanachart group (TMBThanachart orbit)
+    controller_type: mixed
+    controller: {name: "Thanachart Capital (Sophonpanich family) + MOF minority", type: mixed, confidence: medium}
+    aliases: ["ทุนธนชาต", "THANACHART CAPITAL", "TMBTHANACHART"]
+    members:
+      - {ticker: TCAP, role: parent, confidence: medium, note: "Thanachart Capital PCL — MBK 24.90% top holder; control fuzzy"}
+      - {ticker: TTB, role: subsidiary, confidence: medium, note: "TCAP 24.11% + MOF 11.65% + ING 10.44% — no majority, coalition control"}
+    notes: "TTB register is a coalition (Thanachart+MOF+ING); 'control' is negotiated, not a single holder. TISCO moved to its own tisco-bank group (TCAP stake only 1.68%)." 
+
+  # ------------------------------------------------------- families --
+  - group_id: cp
+    name: Charoen Pokphand (CP) Group
+    controller_type: family_conglomerate
+    controller: {name: "Chearavanich family / Charoen Pokphand Group", type: family_conglomerate, confidence: high}
+    aliases: ["เครือเจริญโภคภัณฑ์", "CHAROEN POKPHAND", "ซี.พี.เมอร์แชนไดซิ่ง", "CP MERCHANDISING", "สยามแม็คโคร", "SIAM MAKRO", "ซีพี ออลล์", "CP ALL"]
+    members:
+      - {ticker: CPF, role: parent, confidence: high, note: "CP Group 27.76% + CP Holding 9.02%"}
+      - {ticker: CPALL, role: subsidiary, confidence: high, note: "CP Merchandising 30.42%"}
+      - {ticker: CPAXT, role: subsidiary, confidence: high, note: "CP ALL 34.92% + Siam Makro 25.00% + CP Holding 16.00%"}
+      - {ticker: TFG, role: associate, confidence: low, note: "Thai Foods — New Star Victor 31.14% (CP-affiliated distributor, unverified)"}
+    notes: "TRUE is NOT a member — post-DTAC-merger it sits in its own true-corp group (mixed coalition); CP-linked entities hold ~13% there. TFG association unverified."
+
+  - group_id: central
+    name: Central Group (Chirathivat)
+    controller_type: family_conglomerate
+    controller: {name: "Chirathivat family / Central Group", type: family_conglomerate, confidence: high}
+    aliases: ["เซ็นทรัลโฮลดิ้ง", "CENTRAL HOLDING", "ห้างเซ็นทรัล", "CENTRAL DEPARTMENT", "เตียง จิราธิวัฒน์", "TEANG CHIRATHIVAT", "เซ็นทรัลพัฒนา", "CENTRAL PATTANA", "เซ็นทรัล รีเทล", "CENTRAL RETAIL"]
+    members:
+      - {ticker: CPN, role: parent, confidence: high, note: "Central Holding 26.20%"}
+      - {ticker: CRC, role: subsidiary, confidence: high, note: "Central Department Store 35.08%"}
+      - {ticker: CENTEL, role: associate, confidence: medium, note: "diffuse; Teang Chirathivat 5.00% + Chirathivat individuals ~9%"}
+      - {ticker: CBG, role: associate, confidence: low, note: "Carabao — Sathientham Holding 25.01% (Central affiliate, widely reported); verify"}
+    notes: "Foreign JV links (Frasers Property partnerships in CRC/CPN assets) are JV-level, not controller-level — see edges."
+
+  - group_id: gulf
+    name: Gulf Energy Development (Sarath Ratanavadi)
+    controller_type: family_conglomerate
+    controller: {name: "Sarath Ratanavadi / Gulf group", type: family_conglomerate, confidence: high}
+    aliases: ["กัลฟ์ ดีเวลลอปเมนท์", "GULF DEVELOPMENT", "กัลฟ์ แคปปิตอล", "GULF CAPITAL", "กัลฟ์ โฮลดิ้ง", "GULF HOLDING", "Gulf Technology Holdings", "กัลฟ์ เทคโนโลยี"]
+    members:
+      - {ticker: GULF, role: parent, confidence: high, note: "Sarath 29.28% + Gulf Capital 8.00% + Gulf Holding TH 3.80% + Singtel 7.73% (foreign minority)"}
+      - {ticker: ADVANC, role: subsidiary, confidence: high, note: "Gulf Development 40.44% largest holder; Singtel Strategic 19.10% foreign block"}
+      - {ticker: GST, role: subsidiary, confidence: medium, note: "Gulf Technology Holdings 41.47%; renamed from THCOM (Thaicom) 2026-09"}
+      - {ticker: KBANK, role: associate, confidence: medium, note: "Gulf Development 9.99% — significant minority in the bank"}
+      - {ticker: GFPT, role: associate, confidence: low, note: "NO Gulf entity in FY2026 top-10 (individuals ~5% each) — possible divestment; unverified"}
+    notes: "Singtel's 19.1% ADVANC + 7.7% GULF stakes are foreign-controller edges inside a Thai family group — mixed control reality."
+
+  - group_id: minor
+    name: Minor International (Chalerm Yoovidhya)
+    controller_type: founder
+    controller: {name: "Chalerm Yoovidhya family / Minor Group", type: founder, confidence: high}
+    aliases: ["ไมเนอร์ โฮลดิ้ง", "MINOR HOLDING", "ไมเนอร์ อินเตอร์เนชั่นแนล", "MINOR INTERNATIONAL"]
+    members:
+      - {ticker: MINT, role: parent, confidence: high, note: "Minor Holding (Thailand) 16.16%; Niti Osathanugrah 9.80% cross-holding"}
+    notes: "MINTF (Minor Foods) 404 on SET API 2026-12-15 — delisted or ticker moved; gap noted."
+
+  - group_id: tcc
+    name: TCC Group (Charoen Sirivadhanabhakdi)
+    controller_type: family_conglomerate
+    controller: {name: "Charoen Sirivadhanabhakdi / TCC Group", type: family_conglomerate, confidence: high}
+    aliases: ["ทีซีซี คอร์ปอเรชั่น", "TCC CORPORATION", "ทีซีซี โฮลดิ้งส์", "TCC HOLDING", "ทีซีซี บริหารธุรกิจ", "TCC RETAIL", "ทีซีซี รีเทล"]
+    members:
+      - {ticker: BJC, role: parent, confidence: high, note: "TCC Corp 45.68% + TCC Holdings 29.32%"}
+      - {ticker: AWC, role: subsidiary, confidence: high, note: "TCC Business Mgmt 44.96% + TCC Retail 29.98% — Airports of Thailand majority TCC"}
+      - {ticker: THBEV, role: parent, confidence: low, note: "ThaiBev NVDR dormant on SET (last bookClose 2008) — SGX primary; stale data"}
+    notes: "Major find vs wave-3 map: AWC belongs to TCC, not state — filing-verified 2026-12-15."
+
+  - group_id: landhouse
+    name: Land & House (Osathanugrah)
+    controller_type: family_conglomerate
+    controller: {name: "Osathanugrah family / Anan Assavabhokin", type: family_conglomerate, confidence: high}
+    aliases: ["แลนด์ แอนด์ เฮ้าส์", "LAND AND HOUSE", "Quality Houses", "แลนด์แอนด์เฮ้าส์", "โอสถานุเคราะห์", "OSATHANUGRAH"]
+    edge_excludes: ["ธนาคาร แลนด์ แอนด์ เฮ้าส์", "LAND AND HOUSES BANK"]  # unrelated bank, name collision
+    members:
+      - {ticker: LH, role: parent, confidence: high, note: "Anan Assavabhokin 24.23%"}
+      - {ticker: QH, role: subsidiary, confidence: high, note: "LH 24.98%"}
+      - {ticker: HMPRO, role: subsidiary, confidence: high, note: "LH 30.23% + Quality Houses 19.87%"}
+      - {ticker: OSP, role: associate, confidence: medium, note: "Osathanugrah family members ~40% combined (Niti 24.07% + Quesera 3.14% + Phasuri 3.10% + Tasharin 2.84%) — same family orbit, control unverified"}
+      - {ticker: BLA, role: associate, confidence: low, note: "วัฒนโสภณพนิช 13.03% — possibly related holding co; verify"}
+    notes: "Niti Osathanugrah also appears as 9.80% holder of MINT and 3.06% of CENTEL — cross-group individual stakes recorded as edges."
+
+  - group_id: bangchak
+    name: Bangchak group
+    controller_type: widely_held
+    controller: {name: "diffuse — founder/family influence, no >5% controller in filing", type: widely_held, confidence: low}
+    aliases: ["บางจาก คอร์ปอเรชั่น", "BANGCHAK CORPORATION", "BCP"]
+    members:
+      - {ticker: BCP, role: parent, confidence: medium, note: "top-10 all <22% (NVDR line 21.24%, Alpha 16.82% subsidiary/circular?) — no single controller disclosed"}
+      - {ticker: BCPG, role: subsidiary, confidence: high, note: "BCP 57.92%"}
+    notes: "BCP controller is contested in public record (founder Sriachand vs institutional); filing shows no majority — classified widely_held honestly."
+
+  - group_id: bts
+    name: BTS Group (Kanjanapas)
+    controller_type: family_conglomerate
+    controller: {name: "Kanjanapas family", type: family_conglomerate, confidence: high}
+    aliases: ["บีทีเอส กรุ๊ป โฮลดิ้งส์", "BTS GROUP HOLDINGS", "Keeree Kanjanapas", "Kavin Kanjanapas"]
+    members:
+      - {ticker: BTS, role: parent, confidence: high, note: "Keeree 31.73% + Kavin 11.17%"}
+      - {ticker: VGI, role: subsidiary, confidence: high, note: "BTS Group Holdings 44.75%"}
+      - {ticker: PLANB, role: associate, confidence: medium, note: "VGI 23.08% + Palin Lojanagosin 25.00% — JV-ish"}
+    notes: "Cross-group edge: VGI also holds 13.60% of JMART (jaymart group) — recorded, not merged."
+
+  - group_id: jmart
+    name: Jaymart group
+    controller_type: family_conglomerate
+    controller: {name: "Sukumvitaya family / Jaymart", type: family_conglomerate, confidence: high}
+    aliases: ["เจมาร์ท กรุ๊ป โฮลดิ้งส์", "JAYMART GROUP", "RABBIT HOLDINGS", "Adisak Sukumvitaya"]
+    members:
+      - {ticker: JMART, role: parent, confidence: medium, note: "diffuse register; Sukumvitaya individuals ~19% + VGI 13.60% + Rabbit 10.17%"}
+      - {ticker: JMT, role: subsidiary, confidence: high, note: "JMART Group Holdings 51.99%"}
+      - {ticker: SINGER, role: subsidiary, confidence: high, note: "JMART Group 25.63% + Rabbit Holdings 24.16%"}
+    notes: "JMART itself has no majority holder — control via board/family, filing shows dispersion."
+
+  - group_id: wha
+    name: WHA group (Jarukornsakulkiat)
+    controller_type: family_conglomerate
+    controller: {name: "Jarukornsakulkiat family", type: family_conglomerate, confidence: high}
+    aliases: ["ดับบลิวเอชเอ", "WHA CORPORATION", "MISS JAREEPORN", "JAREEPORN JARUKORNSAKUL", "WHA Industrial Development", "ดับบลิวเอชเอ อินดัสเตรียล"]
+    members:
+      - {ticker: WHA, role: parent, confidence: high, note: "Jareeporn 23.49%"}
+      - {ticker: WHAUP, role: subsidiary, confidence: high, note: "WHA Industrial Development 70.45%"}
+    notes: ""
+
+  - group_id: tu
+    name: Thai Union Group
+    controller_type: family_conglomerate
+    controller: {name: "Thai Union founding families (Chansiri/Niruttinanon)", type: family_conglomerate, confidence: medium}
+    aliases: ["ไทยยูเนี่ยน กรุ๊ป", "THAI UNION GROUP", "Thiraphong Chansiri"]
+    members:
+      - {ticker: TU, role: parent, confidence: medium, note: "TU Group 9.40% + Chansiri/Niruttinanon family members ~12% — no majority; control via concert parties"}
+      - {ticker: ITC, role: subsidiary, confidence: high, note: "TU Group 79.30% (i-Tail Corp)"}
+    notes: "TU's own register is diffuse — family control is by concert party, not a single >5% holder."
+
+  # -------------------------------------------------------- foreign --
+  - group_id: delta
+    name: Delta Electronics (Thailand)
+    controller_type: foreign_controller
+    controller: {name: "Delta Electronics, Inc. (Taiwan)", type: foreign, confidence: high}
+    aliases: ["DELTA ELECTRONICS", "DELTA INTERNATIONAL HOLDING"]
+    members:
+      - {ticker: DELTA, role: parent, confidence: high, note: "Delta Electronics Int'l SG 42.85% + Delta Int'l Holding BV 12.71% + Delta Electronics Inc 5.54%"}
+    notes: ""
+
+  - group_id: sprc
+    name: Star Petroleum (Chevron)
+    controller_type: foreign_controller
+    controller: {name: "Chevron South Asia Holdings (US)", type: foreign, confidence: high}
+    aliases: ["CHEVRON", "STAR PETROLEUM"]
+    members:
+      - {ticker: SPRC, role: parent, confidence: high, note: "Chevron South Asia 60.56%"}
+    notes: ""
+
+  - group_id: ccet
+    name: Cal-Comp Electronics Thailand
+    controller_type: foreign_controller
+    controller: {name: "Kinpo Electronics (Taiwan) + Far Eastern group", type: foreign, confidence: medium}
+    aliases: ["KINPO ELECTRONICS", "FAR EASTERN INTERNATIONAL BANK"]
+    members:
+      - {ticker: CCET, role: parent, confidence: high, note: "Kinpo 49.99% + FEIB 15.65%"}
+    notes: "JV between Kinpo and Taiwan's Far Eastern group."
+
+  - group_id: toa
+    name: TOA Paint (Thailand)
+    controller_type: foreign_controller
+    controller: {name: "TOA Group Holding (Japan)", type: foreign, confidence: high}
+    aliases: ["TOA GROUP HOLDING", "ทีโอเอ"]
+    members:
+      - {ticker: TOA, role: parent, confidence: high, note: "TOA Group Holding 29.99% + Tangkaravakorn family ~40% — JV Thai/Japanese"}
+    notes: "Controller is a JV: Japanese parent + Thai Tangkaravakorn family bloc."
+
+  - group_id: indorama
+    name: Indorama Ventures orbit
+    controller_type: foreign_controller
+    controller: {name: "Indorama Resources / SK Group (Korea) + founding families", type: foreign, confidence: medium}
+    aliases: ["อินโดรามา รีซอสเซส", "INDORAMA RESOURCES", "Indorama Ventures"]
+    members:
+      - {ticker: IVL, role: parent, confidence: high, note: "Indorama Resources 65.69%"}
+    notes: "Indorama group is a Thailand-Korea JV (SK ecoplant lineage); ultimate foreign parent is Korean."
+
+  - group_id: sritrang
+    name: Sri Trang group
+    controller_type: family_conglomerate
+    controller: {name: "Sincharoen Kul family", type: family_conglomerate, confidence: high}
+    aliases: ["ศรีตรัง", "SRI TRANG", "SRITRANG"]
+    members:
+      - {ticker: STA, role: parent, confidence: high, note: "Sri Trang Holdings 22.41% + family individuals"}
+      - {ticker: STGT, role: subsidiary, confidence: high, note: "Sri Trang Agro-Industry 50.61%"}
+    notes: "Rubber/agro group; STA is the listed holdco."
+
+  - group_id: prasart
+    name: Prasartthong-osoth family (BDMS/BA orbit)
+    controller_type: family_conglomerate
+    controller: {name: "Prasartthong-osoth family", type: family_conglomerate, confidence: high}
+    aliases: ["ปราสาททองโอสถ", "PRASART", "กรุงเทพดุสิตเวชการ", "BANGKOK DUSIT"]
+    members:
+      - {ticker: BDMS, role: parent, confidence: high, note: "Prasert 9.18% + Poramaporn 5.99% + BA 3.33% cross-holding"}
+      - {ticker: BA, role: associate, confidence: medium, note: "Prasart family ~53% combined; BDMS 0.85% cross-edge"}
+    notes: "Family controls both hospital group and airline; cross-shareholdings recorded."
+
+  - group_id: ck
+    name: Ch. Karnchang group
+    controller_type: family_conglomerate
+    controller: {name: "Ch. Karnchang founding families", type: family_conglomerate, confidence: medium}
+    aliases: ["ช.การช่าง", "CH. KARNCHANG", "มหาศิริ สยาม", "MAHASIRI", "ช.การช่าง โฮลดิ้ง"]
+    members:
+      - {ticker: CK, role: parent, confidence: medium, note: "Mahasiri Siam 14.26% + CK Holding 10.12% — diffuse"}
+      - {ticker: BEM, role: associate, confidence: medium, note: "CK 41.66% + MRT (state) 8.22% — mixed control"}
+    notes: "BEM is CK-controlled but carries a state (MRT) minority — mixed attribute."
+
+  - group_id: betagro
+    name: Betagro group
+    controller_type: family_conglomerate
+    controller: {name: "Charoen Sirivathanakin? — Betagro founding families", type: family_conglomerate, confidence: medium}
+    aliases: ["BETAGRO HOLDING", "TAE HK Investment"]
+    members:
+      - {ticker: BTG, role: parent, confidence: high, note: "Betagro Holding 37.80% + TAE HK 20.70% (foreign vehicle)"}
+    notes: "TAE HK is a foreign-incorporated family vehicle — foreign edge inside family group."
+
+  - group_id: gunkul
+    name: Gunkul group
+    controller_type: founder
+    controller: {name: "Dhumrongpiya family", type: founder, confidence: high}
+    aliases: ["กันกุล กรุ๊ป", "GUNKUL", "MR. GUNKUL DHUMRONGPIYAWUT"]
+    members:
+      - {ticker: GUNKUL, role: parent, confidence: high, note: "Gunkul Group 50.70%"}
+    notes: "Board carries a police major general (military_linked_board)."
+    attributes: [military_linked_board]
+
+  # ------------------------------------------- founder single-cos ----
+  # One listed company each, controller = founding individual/family per
+  # filing. role:parent because the ticker IS the controlled entity.
+  - group_id: amata
+    name: Amata group
+    controller_type: founder
+    controller: {name: "Wikrom Karnchanapas", type: founder, confidence: high}
+    aliases: ["วิกรม กรมดิษฐ์"]
+    members: [{ticker: AMATA, role: parent, confidence: high, note: "Wikrom 26.23%"}]
+  - group_id: spalai
+    name: Supalai group
+    controller_type: founder
+    controller: {name: "Prateep Tangmatitham", type: founder, confidence: high}
+    aliases: ["ประทีป ตั้งมติธรรม"]
+    members: [{ticker: SPALI, role: parent, confidence: high, note: "Prateep 35.73% + Achara 6.29%"}]
+  - group_id: ichi
+    name: Ichitan group
+    controller_type: founder
+    controller: {name: "Tansuphasiri family", type: founder, confidence: high}
+    aliases: ["ตัน ภาสกรนที", "TAN PHASAKORNRAT"]
+    members: [{ticker: ICHI, role: parent, confidence: high, note: "Tan 27.74% + family ~14%"}]
+  - group_id: kce
+    name: KCE group
+    controller_type: founder
+    controller: {name: "Ongkosit family", type: founder, confidence: high}
+    aliases: ["Pitharn Ongkosit", "ATHASIDH ONGKOSIT"]
+    members: [{ticker: KCE, role: parent, confidence: high, note: "Pitharn 15.95% + Athasidh 6.31% + APCO Capital 3.72%"}]
+  - group_id: mk
+    name: MK Restaurant group
+    controller_type: founder
+    controller: {name: "Thirakomen/Hanjitkasem families", type: founder, confidence: high}
+    aliases: ["Thirakomen", "HANJITKASEM", "Yupin Thirakomen"]
+    members: [{ticker: M, role: parent, confidence: high, note: "Yupin 19.81% + Somchai 16.02% + Rit 13.36%"}]
+  - group_id: moshi
+    name: Moshi Moshi group
+    controller_type: founder
+    controller: {name: "Boonsongkroh family", type: founder, confidence: high}
+    aliases: ["BOONSONGKROH", "Asavametha"]
+    members: [{ticker: MOSHI, role: parent, confidence: high, note: "Boonsongkroh individuals ~50% combined"}]
+  - group_id: mrdiyt
+    name: Mr. D.I.Y. group
+    controller_type: founder
+    controller: {name: "Tantiven family (Tomongkhon/Tan)", type: founder, confidence: high}
+    aliases: ["มิสเตอร์. ดี.ไอ.วาย.", "MRDIY", "Tomongkhon", "TAN YU"]
+    members: [{ticker: MRDIYT, role: parent, confidence: high, note: "DIY holding 25.09% + MDIH SG 11.28% + Tan family ~21%"}]
+  - group_id: dohome
+    name: DoHome group
+    controller_type: founder
+    controller: {name: "Tangmitrprakob family", type: founder, confidence: high}
+    aliases: ["ตั้งมิตรประชา", "TANGMITRPRAKOB", "ดูโฮมโฮลดิ้ง"]
+    members: [{ticker: DOHOME, role: parent, confidence: high, note: "DoHome Holding 28.17% + Tangmitrprakob ~30%"}]
+  - group_id: com7
+    name: Com7 group
+    controller_type: founder
+    controller: {name: "Kanitthavornkul/Thammathataree families", type: founder, confidence: high}
+    aliases: ["สุระ คณิตทวีกุล", "SURA KANIT", "PONGSAK THAMMATHATAREE"]
+    members: [{ticker: COM7, role: parent, confidence: high, note: "Sura 23.93% + Pongsak 16.43%"}]
+  - group_id: bch
+    name: Bangkok Chain group
+    controller_type: founder
+    controller: {name: "Harnphanich family", type: founder, confidence: high}
+    aliases: ["หาญพาณิชย์", "HARNPHANICH", "เฉลิม หาญพาณิชย์"]
+    members: [{ticker: BCH, role: parent, confidence: high, note: "Chalerm 32.63% + family ~14%"}]
+  - group_id: chg
+    name: Chularat group
+    controller_type: founder
+    controller: {name: "Plusin/Phanyapol families", type: founder, confidence: high}
+    aliases: ["พลัสสินทร์", "PLUSIN", "ปัญญาพล", "PHANYAPOL"]
+    members: [{ticker: CHG, role: parent, confidence: high, note: "Kannika 18.13% + Aphirum 10.25% + Kobkul 8.31%"}]
+  - group_id: ap-thailand
+    name: AP Thailand group
+    controller_type: founder
+    controller: {name: "Anuphong Assavabhokin", type: founder, confidence: high}
+    aliases: ["ANUPHONG ASSAVABHOKHIN"]
+    members: [{ticker: AP, role: parent, confidence: high, note: "Anuphong 21.52% — NOTE: property developer, NOT PTT/PTTEP despite tickers"}]
+  - group_id: aura
+    name: Aurora Design group
+    controller_type: founder
+    controller: {name: "Srirungthum family", type: founder, confidence: high}
+    aliases: ["SRIRUNGTHUM", "ธัม เอ็นเตอร์ไพรส์"]
+    members: [{ticker: AURA, role: parent, confidence: high, note: "Tham Enterprises 32.19% + Srirungthum family ~30%"}]
+  - group_id: mtc
+    name: Muangthai Capital group
+    controller_type: founder
+    controller: {name: "Petampai/Patcharachai families", type: founder, confidence: high}
+    aliases: ["PETAMPAI", "PATCHARACHAI", "MUANGTHAI"]
+    members: [{ticker: MTC, role: parent, confidence: high, note: "Daonapa 33.96% + Parithad 14.34% + Suksit 14.15%; board has an Admiral"}]
+    attributes: [military_linked_board]
+  - group_id: prima-marine
+    name: Prima Marine group
+    controller_type: founder
+    controller: {name: "Nathalin / Kasamvilas", type: founder, confidence: high}
+    aliases: ["NATHALIN", "BOONCHAI KASAMVILAS"]
+    members: [{ticker: PRM, role: parent, confidence: high, note: "Nathalin 68.09%"}]
+    attributes: [military_linked_board]
+  - group_id: tli
+    name: Thai Life Insurance group
+    controller_type: founder
+    controller: {name: "VC Somboon? — VC holding", type: founder, confidence: medium}
+    aliases: ["วี.ซี.สมบัติ", "VC SOMBOON"]
+    members: [{ticker: TLI, role: parent, confidence: high, note: "VC Somboon 50.81%"}]
+  - group_id: rcl
+    name: Regional Container Lines group
+    controller_type: founder
+    controller: {name: "Ngow Hok / Panjamitr", type: founder, confidence: high}
+    aliases: ["โงวฮก", "NGOW HOK", "PANJAMITR", "โหงวฮกเอเยนซี่"]
+    members: [{ticker: RCL, role: parent, confidence: high, note: "Ngow Hok 25.20% + Panjamitr 18.50%"}]
+  - group_id: sawad
+    name: Srisawad group
+    controller_type: founder
+    controller: {name: "Kaewbutta family", type: founder, confidence: high}
+    aliases: ["แก้วบุตตา", "KAEBUTTA", "ธิดา แก้วบุตตา"]
+    members: [{ticker: SAWAD, role: parent, confidence: high, note: "Thida 16.18% + Duangjai 8.14% + Jariya 5.94%"}]
+    attributes: [military_linked_board]
+  - group_id: erawan
+    name: Erawan group
+    controller_type: family_conglomerate
+    controller: {name: "Keeratechakon/Panasuk families", type: family_conglomerate, confidence: medium}
+    aliases: ["อี เอส 2014", "PAN ASIA ASSETS", "THEERACHAI KEERATITECHAKORN"]
+    members: [{ticker: ERW, role: parent, confidence: medium, note: "Chotthanawat 15.50% + Thanommitr 14.08% + family cos — diffuse top-10"}]
+  - group_id: energy-absolute
+    name: Energy Absolute group
+    controller_type: founder
+    controller: {name: "Arun-anondchai/Suphankul families", type: founder, confidence: medium}
+    aliases: ["SPBL โฮลดิง", "SUNTHORN ARUNANONDCHAI"]
+    members: [{ticker: EA, role: parent, confidence: medium, note: "SPBL Holding 12.51% — no majority; founder bloc diffuse"}]
+  - group_id: hana
+    name: Hana Microelectronics group
+    controller_type: foreign_controller
+    controller: {name: "OMAC (HK) / LGT Bank (Singapore) — likely SK hynix-linked vehicles", type: foreign, confidence: low}
+    aliases: ["OMAC", "LGT BANK"]
+    members: [{ticker: HANA, role: parent, confidence: medium, note: "OMAC HK 19.48% + Omak 4.62% + LGT 8.14% — foreign vehicles on top; SK hynix connection widely reported, verify"}]
+  - group_id: mega
+    name: Mega Lifesciences group
+    controller_type: founder
+    controller: {name: "Unistrade / founder family", type: founder, confidence: medium}
+    aliases: ["ยูนิสเตรทช์", "UNISTRATE", "VIVEK DAWAN"]
+    members: [{ticker: MEGA, role: parent, confidence: high, note: "Unistrade 49.80%"}]
+  - group_id: tisco-bank
+    name: TISCO Financial group
+    controller_type: widely_held
+    controller: {name: " diffuse — CDIB (Singapore) 10% + Tokyo Century 4.93% + Thai NVDR", type: widely_held, confidence: low}
+    aliases: ["TISCO", "ทิสโก้"]
+    members: [{ticker: TISCO, role: parent, confidence: medium, note: "no holder >13%; foreign strategic minorities"}]
+  - group_id: kkp
+    name: Kiatnakin Phatra Bank
+    controller_type: widely_held
+    controller: {name: "diffuse institutional + founder minorities", type: widely_held, confidence: low}
+    aliases: ["KIATNAKIN PHATRA", "เกียรตินาคินภัทร"]
+    members: [{ticker: KKP, role: parent, confidence: medium, note: "top holder NVDR line 12.19%; no controller disclosed"}]
+  - group_id: banpu
+    name: Banpu group
+    controller_type: widely_held
+    controller: {name: "diffuse — Lamsan founder influence, Mitr Phol 8.67% largest corporate", type: widely_held, confidence: low}
+    aliases: ["BANPU", "บ้านปู"]
+    members: [{ticker: BANPU, role: parent, confidence: medium, note: "Mitr Phol 8.67% + Thanommitr 2.18% + individuals — no control block"}]
+  - group_id: bbl
+    name: Bangkok Bank
+    controller_type: widely_held
+    controller: {name: "diffuse — no >5% controller in filing", type: widely_held, confidence: medium}
+    aliases: ["BANGKOK BANK", "ธนาคารกรุงเทพ"]
+    members: [{ticker: BBL, role: parent, confidence: high, note: "NVDR line 21.89% is the depositary itself, not a controller"}]
+    notes: "Royal-establishment perception exists for BBL but no Crown-name holder in the filing — keep widely_held."
+  - group_id: siri
+    name: Sansiri
+    controller_type: widely_held
+    controller: {name: "diffuse — Chirathivat-affiliated individuals historically, no block in filing", type: widely_held, confidence: low}
+    aliases: ["SANSIRI", "แสนสิริ"]
+    members: [{ticker: SIRI, role: parent, confidence: medium, note: "top holder Viriyah Insurance 6.79%"}]
+  - group_id: gfpt
+    name: GFPT (widely held — ex-Gulf link stale?)
+    controller_type: widely_held
+    controller: {name: "diffuse — top-10 all individuals ~5% each", type: widely_held, confidence: low}
+    aliases: ["GFPT", "จีเอฟพีที"]
+    members: [{ticker: GFPT, role: parent, confidence: low, note: "wave-3 map had it in Gulf group; FY2026 filing shows NO Gulf entity — possible divestment, verify before reuse"}]
+  - group_id: true-corp
+    name: True Corporation (post-merger)
+    controller_type: mixed
+    controller: {name: "coalition — Arise Digital 24.95% (unidentified) + CP-linked ~13% + China Mobile 7.81% + Telenor 5.35%", type: mixed, confidence: medium}
+    aliases: ["TRUE CORPORATION", "ทรู คอร์ปอเรชั่น", "Arise Digital", "ซีพีเอช เทลโค", "CHINA MOBILE", "TELENOR"]
+    members:
+      - {ticker: "TRUE", role: parent, confidence: medium, note: "see cp group associate edge — kept OUT of cp group pending controller clarity"}
+      - {ticker: DIF, role: associate, confidence: medium, note: "TRUE 20.56% of the telecom infra fund"}
+    notes: "Honest gap: the largest holder 'Arise Digital Technology' is an SPV whose controller isn't identifiable from the filing alone."
+
+  - group_id: asia-aviation
+    name: Asia Aviation (AirAsia)
+    controller_type: foreign_controller
+    controller: {name: "AirAsia Aviation Group / Capital A (Malaysia)", type: foreign, confidence: high}
+    aliases: ["AIRASIA AVIATION", "Capital A", "Tony Fernandes"]
+    members:
+      - {ticker: AAV, role: parent, confidence: high, note: "AirAsia Aviation Group 40.70% + Tassapon Bijleveld 17.80%"}
+    notes: "Thai regional airline controlled by AirAsia Group (KL)."
+  - group_id: aeon
+    name: AEON Thailand group
+    controller_type: foreign_controller
+    controller: {name: "AEON Financial Service / AEON group (Japan)", type: foreign, confidence: high}
+    aliases: ["AEON FINANCIAL", "AEON", "ACS CAPITAL", "เอซีเอส แคปปิตอล", "อิออน"]
+    members:
+      - {ticker: AEONTS, role: parent, confidence: high, note: "AEON Financial Service 35.14% + ACS Capital 19.24% + AEON Holdings TH 8.77%"}
+    attributes: [military_linked_board]
+    notes: "AEON group Japanese control; board carries a retired police general."
+  - group_id: bam-state
+    name: Bangkok Commercial Asset Management (state)
+    controller_type: state
+    controller: {name: "Financial Institutions Development Fund (state)", type: state, confidence: high}
+    aliases: ["BANGKOK COMMERCIAL ASSET", "กองทุนเพื่อการฟื้นฟู"]
+    members:
+      - {ticker: BAM, role: parent, confidence: high, note: "FIDF recovery fund 45.8% — state-linked asset manager"}
+    notes: "Same FIDF vehicle that controls KTB (55.07%)."
+  - group_id: bgrim
+    name: B.Grimm group
+    controller_type: family_conglomerate
+    controller: {name: "B.Grimm / Link family (Harald Link)", type: family_conglomerate, confidence: high}
+    aliases: ["B.GRIMM", "บี.กริม", "Harald Link", "B.Grimm Power", "B.Grimm Joint Venture"]
+    members:
+      - {ticker: BGRIM, role: parent, confidence: high, note: "B.Grimm Power SG 31.50% + Harald Link 24.40% + B.Grimm JV Holding 7.80%"}
+    notes: "Harald Link is the patriarch; German-Thai family group."
+  - group_id: pr9
+    name: Praram 9 Hospital group
+    controller_type: founder
+    controller: {name: "Damapong group / founding family", type: founder, confidence: medium}
+    aliases: ["Damapong", "ดมพงศ์", "PRARAM"]
+    members:
+      - {ticker: PR9, role: parent, confidence: medium, note: "Damapong 37.30% top holder"}
+    attributes: [military_linked_board]
+    notes: "Board includes retired Police Lt Gen Boriharn Singarom (former national police chief) — documented military link."
+  - group_id: tasco
+    name: Tipco Asphalt (Colas JV)
+    controller_type: mixed
+    controller: {name: "Colas (VINCI, France) ~31% + Tipco Foods ~23%", type: mixed, confidence: medium}
+    aliases: ["TIPCO", "ทิปโก้", "Colas", "CONCOR", "BNP PARIBAS"]
+    members:
+      - {ticker: TASCO, role: parent, confidence: high, note: "Colas nominee 31.1% + Tipco Foods 23.07% — Franco-Thai JV"}
+    notes: "Asphalt producer; control split between French Colas and Thai Tipco."
+
+ticker_aliases:
+  # stale universe tickers -> current ticker. SET100 PIT roster still
+  # carries THCOM; the issuer renamed to Gulf Space Technology (GST)
+  # with symbol change effective 2026-09. GST filing shows Gulf
+  # Technology Holdings 41.47% — same Gulf group.
+  THCOM: {canonical: GST, renamed: "2026-09", note: "Thaicom -> Gulf Space Technology; SET symbol THCOM->GST"}
+
+coverage:
+  universe_source: "data/group-registry/universe.json (SET100 latest roster + VI top-80 siamchart turnover, 2026-12-15)"
+  supplemental_tickers: [BAY, KK, THBEV]

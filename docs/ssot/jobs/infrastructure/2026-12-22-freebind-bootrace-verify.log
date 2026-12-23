@@ -1,0 +1,57 @@
+=== 2026-12-22T10:18:40+07:00 START ===
+--- pre-state
+  litellm-fwd.socket active
+  ada-relay-fwd.socket active
+  upstream-fwd-11446.socket active
+  upstream-fwd-11447.socket active
+  upstream-fwd-11448.socket active
+pre ss bind count: 5
+--- tailscale down
+OK: tailnet IP absent (2026-12-22T10:18:44+07:00)
+--- stop fwd services then sockets
+--- start sockets while tailnet IP absent
+  started litellm-fwd.socket
+  started ada-relay-fwd.socket
+  started upstream-fwd-11446.socket
+  started upstream-fwd-11447.socket
+  started upstream-fwd-11448.socket
+--- socket states (IP absent):
+  litellm-fwd.socket active
+  ada-relay-fwd.socket active
+  upstream-fwd-11446.socket active
+  upstream-fwd-11447.socket active
+  upstream-fwd-11448.socket active
+--- ss binds while IP absent:
+LISTEN 0      8192                           100.102.134.91:4000       0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:11448      0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:11446      0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:11447      0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:8912       0.0.0.0:*          
+litellm-fwd FreeBind= yes
+--- tailscale up 2026-12-22T10:18:47+07:00
+OK: tailnet IP reassigned
+--- socket states (IP restored):
+  litellm-fwd.socket active
+  ada-relay-fwd.socket active
+  upstream-fwd-11446.socket active
+  upstream-fwd-11447.socket active
+  upstream-fwd-11448.socket active
+--- ss binds after restore:
+LISTEN 0      8192                           100.102.134.91:4000       0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:11448      0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:11446      0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:11447      0.0.0.0:*          
+LISTEN 0      8192                           100.102.134.91:8912       0.0.0.0:*          
+--- traffic:
+  litellm :4000 liveliness -> 200
+  tcp 100.102.134.91:8912 connect OK
+  tcp 100.102.134.91:11446 connect OK
+  tcp 100.102.134.91:11447 connect OK
+  tcp 100.102.134.91:11448 connect OK
+--- service states after activation probes:
+  litellm-fwd.service active
+  ada-relay-fwd.service active
+  upstream-fwd-11446.service active
+  upstream-fwd-11447.service active
+  upstream-fwd-11448.service active
+=== 2026-12-22T10:18:52+07:00 END ===

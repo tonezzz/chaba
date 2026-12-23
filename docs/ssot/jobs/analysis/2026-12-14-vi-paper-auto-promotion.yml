@@ -1,0 +1,64 @@
+title: 'vi-paper auto-promotion delta — decision record'
+subtitle: OPS-2409 human-only promotion superseded by Tony directive 2026-12-14
+icon: chart
+
+decision:
+  summary: >
+    Card vi-paper-promotion-review-delta-auto-pro-819572 (OPS-2415),
+    delta on OPS-2409 / DEV-2230. Tony directive 2026-12-14 (OPS-2409
+    comm) superseded the merged human-only promotion design:
+    AUTO-PROMOTION, hands-off, notify clearly. Implemented entirely in
+    scripts/vi-paper.py; the PROMO_* criteria values are unchanged
+    (pre-registered) — only the action on a fired bar changed.
+  behavior: >
+    ledger['live_selector'] persists the active selector spec ('v1'
+    default or a SHADOW_VARIANTS id). Each refresh runs
+    promotion_review() PRE-selection; when the bar fires,
+    apply_auto_promotion() picks the best qualifier by Sharpe
+    (cum-gap tiebreak; multiple qualifiers -> top one only) and swaps
+    live_selector BEFORE live_select() runs, so the promoted rule
+    drives that same refresh's selection. live_select() reuses the
+    shadow machinery (variant_view + sector cap + top-N) and maps
+    picks back onto scored rows for price/IV detail.
+    Kill-switch: VI_AUTO_PROMOTE=0 env or AUTO_PROMOTE=False ->
+    recommend-only. Rollback: `python3 scripts/vi-paper.py selector
+    v1` (new selector subcommand; `selector` prints current,
+    `selector <vid>` picks another variant). All variants keep
+    running mark-only regardless.
+  notify: >
+    Promotion/retirement events fan out to ALL of: (a) Telegram via
+    experiments/gold-thb-usd-causality/live/tg_send.py — gold bot
+    direct into ChabaGold, ssh-idc03 relay fallback (port 8919,
+    project_id=vi-paper); (b) card comms on OPS-2409
+    (vi-paper-shadow-book-promotion-review-pr-fab7ac) and DEV-2230
+    (vi-quant-hybrid-stock-framework-phase-0-77135e) via board-api
+    /comment; (c) a '## Promotion event' section in
+    docs/reports/vi-paper-<date>.md from period['promotion_events'].
+    Events also append to ledger['promotion_events']. Non-events send
+    nothing — the review table stays report-only.
+    VI_PAPER_NOTIFY_DRYRUN=1 prints payloads instead of sending (the
+    unit-check path — never a real promotion).
+  verification: >
+    tests/test_vi_paper_promo.py — 8 tests, all passing: forced-
+    criteria synthetic ledger -> two promote-candidates, best-Sharpe
+    pick (v3-top6), selector swap + event, env and constant
+    kill-switches, silent non-events, retire-event notify, and the
+    dry-run emitting telegram + both card comms + report section with
+    variant, numbers vs live v1, effective date, and the exact
+    rollback command. Real-ledger check: all 6 variants at 0 tracked
+    refreshes -> keep-racing, pick -> None, selector stays v1 (no
+    false promotion on first post-merge run). vi-paper-monitor.py
+    still imports the module cleanly.
+ops:
+  job: vi-paper-refresh (tony_dell, quarterly 15th Feb/May/Aug/Nov)
+  unit_changes: none — delta is inside scripts/vi-paper.py; the
+    ssot.jobs.yml note was updated to describe auto-promotion
+  first_real_promotion: cannot fire until a variant reaches
+    PROMO_MIN_REFRESHES=4 tracked refreshes (~1y of quarterly runs)
+  telegram_creds: gold bot needs ~/.config/secrets/gold-tg-bot.env on
+    the job host for the ChabaGold direct path; absent that, the
+    ssh-idc03 relay fallback carries the message (same contract as
+    the gold jobs)
+  rollback: python3 scripts/vi-paper.py selector v1  (run in the
+    chaba checkout that owns the ledger; VI_AUTO_PROMOTE=0 for
+    recommend-only without touching the selector)

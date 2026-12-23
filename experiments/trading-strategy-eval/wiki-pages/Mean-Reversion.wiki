@@ -1,0 +1,72 @@
+= Mean-Reversion God — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: queued — Tony directive 2026-12-14''' — horizon H1–H2 · asset class thai-equities / FX / gold. Registry id <code>mean-reversion</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Fade stretched short-term moves: Ornstein-Uhlenbeck framework (deviation from mean pulled back at speed kappa, half-life = ln2/kappa), ADF stationarity pre-check, rolling Hurst regime gate (trade only when H < 0.45), volume-climax confirmation. Candidate venues in order: SET100-PIT stock z-score (|z|>2 enter, |z|<0.5 exit, |z|>3.5 stop), cointegrated pairs, index-level USD/THB + XAU.
+
+== 2. Edge hypothesis — why it should work ==
+
+'All downtrends eventually revert' — but honestly: single prices usually FAIL ADF; spreads/cointegrated pairs are the honest venue; regime gate prevents catching falling knives in trending regimes.
+
+== 3. When it fails ==
+
+Trends persist — reversion in a trending regime is suicide without the Hurst gate; single-name z-scores are non-stationary by construction.
+
+== 4. Baseline scorecard ==
+
+_No baseline scorecard yet — see next experiment._
+
+== 5–9. Charts & return decomposition ==
+
+_Pending — no ledger/scorecard artifacts yet. The template slots are: equity curve (mermaid xychart or table), drawdown, rolling Sharpe, exposure, yearly/regime returns. Populate when the first scorecard lands._
+
+== 10. Signal timeline ==
+
+_pending_
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+_OU/ADF/Hurst/volume-climax machinery queued (OPS-2475/2476/2477)._
+
+== 13. Oracle comparison ==
+
+_Oracle replay not yet run for this God._
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Methodologically honest spec — stationarity pre-checks built in
+* Cross-cutting Hurst regime detector benefits all Gods
+
+'''Cons'''
+* Unproven — registry slot was 'unproven'
+* Needs the PIT stock panel + new z-score machinery
+
+== 15. Known failure modes ==
+
+* Non-stationary prices (ADF fail)
+* Regime gate lag
+* Volume-climax false positives
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: QUEUED — evaluate under the standard contract.'''
+
+Card god-mean-reversion: z-score reversion on SET100-PIT first, pairs variant if thin.
+
+== Sources ==
+
+* <code>docs/ssot/kanban/cards/god-mean-reversion.yml</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

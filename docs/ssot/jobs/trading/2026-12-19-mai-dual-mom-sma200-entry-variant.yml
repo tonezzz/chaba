@@ -1,0 +1,116 @@
+title: MAI dual-mom px>=sma200 entry-gated variant — registered as separate candidate + oos-sma200entry ledger leg
+subtitle: card edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99 (OPS-2567) — the "wrong variant" from edge-exhaust-mai-dual-mom gets its own registry entry, scorecard, and forward OOS tag; live rule untouched
+icon: chart-line
+version: 1
+
+card: edge-exhaust-mai-dual-mom-px-sma200-entr-afaf99
+ref: OPS-2567
+date: 2026-12-19
+dispatch: 25691219-044531-found-during-edge-exhaust-mai-
+
+question: |
+  edge-exhaust-mai-dual-mom (OPS-2536) found that an external
+  re-implementation of the MAI dual-momentum rule differed from the
+  live rule by adding an entry gate px>=sma200, producing +97.3%/
+  Sharpe 0.76/maxDD -15.2% on 5 round-trips vs canonical
+  +75.1%/0.63/-20.9% on 54 RT
+  (docs/reports/edge-exhaust/mai-dual-mom-2026-12-15.json
+  reproduction.wrong_variant_entry_px_ge_sma). The live rule
+  (live/set_paper_trade.py) and research/set_backtest.py D_dual_mom
+  have NO entry SMA gate — 50/54 canonical entries occur below
+  sma200. Card spec: if pursued, register the gated variant as its
+  own candidate (registry + scorecard), give it a separate OOS
+  ledger tag, evaluate honestly — do NOT patch the live rule
+  silently.
+
+deliverable: |
+  * strategy-registry.json — new strategies[] entry
+    `mai-dual-momentum-sma200-entry` (status=candidate, wave=null,
+    registered=2026-12-19) with exact_rules (entry adds
+    "MAI close >= SMA200(MAI)"), provenance block (parent
+    mai-dual-momentum, discovered 2026-12-15 under OPS-2536),
+    oos_ledger block (tag oos-sma200entry), and execution_notes
+    stating it is a DIFFERENT strategy — never merge with canonical.
+  * experiments/trading-strategy-eval/score_wave1.py — run_mai() and
+    evaluate_mai() gained opt-in entry_sma_gate=False; gated runs
+    write ledger slug ledger_mai-dual-momentum-sma200-entry.csv.
+    Canonical path byte-identical (flag off = old behavior).
+  * experiments/trading-strategy-eval/score_mai_sma200_entry.py —
+    dedicated scorecard generator; reuses score_wave1.evaluate_mai
+    (no re-implemented rules), adds a canonical-rule-same-window
+    sensitivity as the honest head-to-head, writes
+    docs/reports/trading-strategy-eval/mai-dual-momentum-sma200-entry/
+    {scorecard.json,scorecard.md,ledger_*.csv}. The per-id
+    scorecard.json is picked up by the god_wiki_pages /
+    surrogate_screen glob loaders automatically.
+  * live/set_paper_trade.py — opt-in --entry-sma-gate flag (default
+    OFF; buy_ok additionally requires px>=sma200). summarize()
+    self-describes the variant and emits entry_sma_gate in the
+    summary JSON. Live rule unchanged — verified canonical run still
+    produces 54 BUYs / +75.09%.
+  * ssot.jobs.yml set-paper-trade — 4th leg appended:
+    --from 2026-12-19 --tag oos-sma200entry --entry-sma-gate
+    --mtf-log. Regenerated systemd/generated/tony_dell/
+    set-paper-trade.service + docs/ssot/generated/jobs.tony_dell.yml;
+    jobs-render-drift --repo-only green.
+
+scorecard_result: |
+  Window 2015-06-02→2026-12-17 (latest lab data): gated +97.32% /
+  Sharpe 0.76 / maxDD -15.2% / CAGR 6.07% / exposure 22.5% / 5 BUY =
+  5 round-trips / win 40% / mean RT +19.16% — matches the
+  edge-exhaust 2026-12-14 cut exactly (both books end FLAT). Same-
+  window canonical control: +75.09% / 0.63 / -20.9% / 54 RT. Trailing-
+  10y sensitivity: +71.49% / 0.73 on only 3 RT. Verdict incubate,
+  verification insample-only — the gate was selected on the scored
+  window (post-hoc variant) and 5 RT fails DSR at any plausible
+  trial count; the forward ledger is the arbiter. The 5 gated RTs:
+  three small 2016 trades (-1.6%, -1.8%, +6.5%) and one +93.4%
+  2020-08→2022-06 position — essentially a single-trade edge.
+
+schedule_and_first_row: |
+  set-paper-trade fires daily 07:15 ICT. --from 2026-12-19 = registry
+  date: fresh-FLAT boundary, indicators warm up on full history.
+  2026-12-19 is a Saturday — first eligible row is the next SET
+  session (Mon 2026-12-21), materializing on the first job run after
+  the exec checkout + unit converge post-merge (jobs-units-converge
+  or render-jobs.py --host tony_dell --install). The ledger rebuilds
+  from scratch each run, so a late install loses nothing — all rows
+  >= 2026-12-19 are picked up. Days 2026-12-18 (post-score, pre-freeze)
+  are deliberately unscored: neither in-sample claim nor OOS claim.
+
+verify: |
+  * score_wave1.evaluate_mai(entry_sma_gate=True) and
+    set_paper_trade.run(entry_sma_gate=True) produce IDENTICAL trade
+    events and equity (10 events, eq 1.97324) — scorer and future
+    ledger share semantics.
+  * Canonical regression: evaluate_mai gate-off still yields
+    +75.09%/0.63/-20.9%/54 RT on the same data — live rule untouched.
+  * py_compile clean on all three edited Python files.
+  * yaml.safe_load OK on ssot.jobs.yml; render-jobs.py --host
+    tony_dell --check OK (530 jobs); jobs-render-drift --repo-only
+    0 fail after regenerating units + catalog.
+  * scorecard.json passes score_wave1.validate_scorecard.
+  * Real ledger first row lands on the first post-converge job run
+    (next SET session >= 2026-12-21); dry-run check post-install:
+      ssh tony-dell 'cd ~/CascadeProjects/chaba/experiments/
+      gold-thb-usd-causality && .venv/bin/python
+      live/set_paper_trade.py --from 2026-12-19 --tag
+      oos-sma200entry --entry-sma-gate --mtf-log'
+    (writes ~/set-eval/paper/ledger_oos-sma200entry.csv —
+    gitignored runtime dir, same convention as ledger_oos*.csv)
+
+notes: |
+  * This is the honest-eval path the card asked for: the gated
+    variant is registered, scored, and given its own forward book —
+    NOT merged into the canonical rule or its oos ledger.
+  * In-sample the gate looks better (+97%/0.76 vs +75%/0.63, maxDD
+    -15% vs -21%) but on 5 RT it is weaker evidence, not stronger —
+    and the +93% single 2020-22 position dominates. If the OOS book
+    stays flat/no-trade for months that is expected, not a bug.
+  * Execution caveat inherited unchanged: MAI index is not directly
+    tradable and the parent's executable-proxy verdict was NO
+    ADEQUATE PROXY (2026-12-15) — this variant is signal-quality
+    evidence only.
+  * If the variant ever earns promotion consideration it needs the
+    same TRL stages as any candidate (PIT n/a for an index signal,
+    cost-model-v2, book/execution mapping) — none of that exists yet.

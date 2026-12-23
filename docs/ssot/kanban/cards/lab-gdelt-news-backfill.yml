@@ -1,0 +1,171 @@
+id: lab-gdelt-news-backfill
+title: GDELT historical news backfill for event-window corpus (fix OPS-2643 underpowering)
+column: done
+updated: 2026-12-18 17:10
+brief: 'OPS-2643 verdict was underpowered-null: candidate pool dense only since ~Oct 2026. Backfill GDELT DOC 2.0
+  articles for ~200 known event dates (2019-2026) so rumor-aggregation hypotheses get real n.'
+priority: medium
+tags:
+- lab,trading,news,gdelt
+spec: 'Context: research/event_news_study.py matched 7,422 candidates x 192 events -> 538 links -> 16 scored events;
+  all hypotheses n.s. partly because news_candidates.jsonl (Google News RSS) only exists since ~2026-10. GDELT fills
+  history.
+
+
+  BUILD:
+
+  1. scripts/gdelt_event_backfill.py (or research/): for each event date in catalog/events_{th,us}.jsonl + news_events
+  + macro_events_th.jsonl, query GDELT DOC 2.0 API (https://api.gdeltproject.org/api/v2/doc/doc — free, no key,
+  ~15min cadence irrelevant for history; supports start/end datetime + query). Queries per event: sector/entity
+  keywords from event record (reuse matcher terms from event_news_study.py) + country filter (Thailand/US). Window:
+  t-10..t0+10 days.
+
+  2. Normalize into same schema as data/news_candidates.jsonl so event_news_study.py consumes without changes (add
+  source=''gdelt'' field; keep url dedupe; GDELT returns title/url/domain/date/tone — map tone into sentiment fields
+  or leave for lexicon scorer).
+
+  3. Respect GDELT rate limits (one request per ~5s; use timespan chunks per event, not per-day); cache raw JSONL
+  under data/gdelt_raw/.
+
+  4. Re-run event_news_study.py after backfill; update docs/reports/2026-12-16-event-news-window-study.md or write
+  2026-12-XX-gdelt-backfill-event-news.md with new n and verdict; update idea-register entries.
+
+  5. Done-when: >=50 events have pre-window news coverage; scored-event count materially >16; report states whether
+  hypotheses survive with real n (still NULL acceptable — that''s a verdict not a failure).
+
+
+  Constraints: no API key needed; stdlib+venv pandas; don''t hammer API (max ~1 req/5s, total runtime <2h); dedupe
+  against existing candidates by URL+title.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797576066
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-141243-context-research-event-news-st
+  sweep:
+    stale_running: 2026-12-18 17:04
+  verified: true
+comms:
+- at: 2026-12-18 13:41
+  from: chaba
+  text: classified as devin (kw:backfill conf 1.00)
+- at: 2026-12-18 13:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 13:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.62 > 1.5)'
+- at: 2026-12-18 13:41
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:41
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:41
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.50 > 0.7)'
+- at: 2026-12-18 13:42
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:43
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 13:43
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.17 > 0.75)'
+- at: 2026-12-18 13:57
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 14:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:12
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 14:12
+  from: chaba
+  text: started devin-task-25691218-141243-context-research-event-news-st on tony-dell (dispatch)
+- at: 2026-12-18 14:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): Candidate-pool coverage is feed-age-limited: dense only ~30-90 items/weekday
+    sin; [memory-recall-benchmark] First steps done 2026-12-06 (commit 4d311aa5e6a, pushe; [news-sentiment-jsonl-pub-ts]
+    primer injected 8 lesson(s): news_sentiment.csv co; [sentiment-backfill-backtest] primer injected 8 lesson(s):
+    [lab-gold-thb-causali; Placebo design trap: matching candidates by event-specific terms makes "real eve; news_candidates
+    pool is gitignored and live-only on the idc03'
+- at: 2026-12-18 14:35
+  from: devin
+  text: 'progress: premise check — GDELT artlist DOES reach history for narrow windows (verified 2020-09 articles
+    on tony-dell+idc03; the 12-13 ~3mo finding was wrong for per-event windows). Built research/gdelt_event_backfill.py
+    (plan/fetch/merge, 97 units for 98 catalog events, +-20d windows, 250-cap bisect, 6s spacing+429 backoff). GDELT
+    throttle is degraded fleet-wide since ~12-05 (~1 success/ few min per IP) -> sharding fetch across 6 hosts.
+    Price data regenerating locally (us_prices done, set_stock'
+- at: 2026-12-18 14:58
+  from: chaba
+  text: 'stagnation gate: warn (noul p=0.47653870346228283 choice=warn backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-18 15:03
+  from: devin
+  text: 'GDELT query-syntax bug found+fixed: parser rejects (x) single-term parens and ANDd OR-blocks; rewrote to
+    proven form (bare-term/OR-block + sourcecountry:XX). Plan rebuilt: 251 units reordered catalog-first (40 narrow
+    FDI/news, 57 macro, 154 class). Fleet of 6 hosts fetching now, ~110min budget. GDELT throttle is brutal (~1req/few-min/IP)
+    so expect partial coverage; will merge+rerun study on whatever lands.'
+- at: 2026-12-18 15:14
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.005395158194005489 choice=replan backends={''noul'': ''jev-student'',
+    ''choice'': ''jevos''}) — job still running, watching'
+- at: 2026-12-18 15:29
+  from: devin
+  text: 'Mid-run: +2540 GDELT candidates merged so far (9 catalog events covered), scored events 20->29. Study verdict
+    flips to weak-positive BUT the placebo-concentration leg is tautological by construction — GDELT candidates
+    only exist inside event-targeted fetch windows, so real events mechanically beat random-day placebo on chatter
+    counts. Honest read = CAR-side correlations only: pre_burst_vs_absCAR p=0.092 (marginal, n=29). Will report
+    both.'
+- at: 2026-12-18 17:02
+  from: devin
+  text: 'DONE. GDELT artlist backfill complete-as-feasible: +9,246 candidates merged (pool 7,441->16,688), 25/251
+    plan units fetched via 6-host shard under ~1req/few-min/IP throttle (catalog-first ordering). Study re-run:
+    scored events 16->46, matched 21->60, links 773->1984. VERDICT: NULL — hypotheses do not survive real n (intermediate
+    n=29 weak-positive was small-n artifact). Report: docs/reports/2026-12-18-gdelt-backfill-event-news.md; idea-register
+    updated; commits 7831c9116c7+c844c07aa51 on dispatc'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-141243-context-research-event-news-st no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep: merged 745983c5 (dispatch/25691218-141243-context-research-event-news-st from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-141243-context-research-event-news-st.md)
+    — auto-closed'
+- at: 2026-12-18 17:04
+  from: local
+  text: 'pub milestone: card verified: lab-gdelt-news-backfill on idc03 — merged 745983c5 (dispatch/25691218-141243-context-research-event-news-st
+    from tony-dell) -> origin/master — verified — a — merged 745983c5 (dispatch/25691218-141243-context-research-event-news-st
+    from tony-dell) -> origin/master — verified — auto-closed [evt-69f57ed892aaa389]'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-141243-context-research-event-news-st,
+    branch dispatch/25691218-141243-context-research-event-news-st on tony-dell'
+- at: 2026-12-18 17:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 17:10
+  from: chaba
+  text: pushed dispatch/25691218-141243-context-research-event-news-st to origin
+- at: 2026-12-18 17:10
+  from: chaba
+  text: dispatch/25691218-141243-context-research-event-news-st already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-0078
+claim:
+  since: 2026-12-18 14:12
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-141243-context-research-event-news-st.md

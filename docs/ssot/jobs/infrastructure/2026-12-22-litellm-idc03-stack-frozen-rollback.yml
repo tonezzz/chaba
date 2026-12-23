@@ -1,0 +1,91 @@
+id: jobs/infrastructure/2026-12-22-litellm-idc03-stack-frozen-rollback
+title: Freeze stacks/idc03/litellm + deploy-litellm-gateway.yml as rollback-only (post MEM-1879)
+date: 2026-12-22
+host: tony-dell (dispatch worktree)
+session: devin-dispatch 25691222-191409-post-mem-1879-litellm-serves-f
+status: repo-converged; no host mutation needed (markers + ownership moves only)
+card: litellm-idc03-stack-frozen-rollback-marker (OPS-3056)
+
+summary: >-
+  Post MEM-1879 the LiteLLM gateway serves fleet-wide from idc02 and
+  stacks/idc02/litellm/config.yaml is the canonical route truth, but
+  ansible/playbooks/deploy-litellm-gateway.yml was still a live-looking
+  idc03-only converge path that would push the STALE 687-line
+  pre-migration stacks/idc03/litellm/config.yaml to
+  idc03:~/.config/litellm/ — the same stale-copy trap class that caused
+  the opencode-models-sync chronic failures. Chose DONE-WHEN option (a)
+  hardened into a hard gate: the playbook is marked
+  FROZEN-ROLLBACK-DO-NOT-CONVERGE in its header AND now refuses every
+  run (including --check) without -e litellm_frozen_ack=true, so the
+  trap cannot fire by accident while the deliberate rollback path stays
+  intact.
+
+changes:
+  playbook_gate: >-
+    deploy-litellm-gateway.yml — new header contract (canonical =
+    stacks/idc02 + litellm-idc02-migration.yml converge +
+    verify-litellm-gateway.yml --limit idc02 gate; valid uses = gateway
+    rollback or nothing), new var litellm_frozen_ack=false + first-task
+    assert. kkmac-admission-shim/kkmac-ollama-tunnel removed from
+    litellm_user_units + litellm_managed_files — they are live idc03
+    infra, not gateway rollback artifacts.
+  unit_ownership: >-
+    DECISION — litellm-ledger/-restart/-budget-watch MOVED to idc02
+    (already true in ssot.jobs.yml host: idc02 with rendered units in
+    systemd/generated/idc02/; idc03 copies retired by
+    litellm-idc02-migration.yml). kkmac-admission-shim.service stays
+    ACTIVE on idc03 (Ada Nest gate; the idc02 gateway reaches kk-mac
+    through upstream-fwd-11447 -> shim -> kk-mac:11434, and the
+    embed-pool-capacity-kk-mac job probes :11447 on idc03);
+    kkmac-ollama-tunnel.service stays as the declared-disabled
+    loopback-bind fallback. Neither moved to idc02 — they are
+    kk-mac-leg infrastructure that happens to live on idc03.
+  canonical_move: >-
+    kkmac-admission-shim.service + kkmac-ollama-tunnel.service moved
+    stacks/idc03/litellm/ -> ansible/files/idc03/user-units/ (verbatim)
+    so live units converge via litellm-idc02-migration.yml — added to
+    its idc03 fwd_units copy list, kkmac-admission-shim.service added
+    to a new fwd_enabled_units enable task, kkmac-ollama-tunnel.service
+    added to the stay-disabled enforcement (renamed
+    retired_litellm_units -> disabled_idc03_units). The frozen gateway
+    playbook no longer owns any live unit.
+  stack_markers: >-
+    stacks/idc03/litellm/stack.yml status_note now leads with
+    FROZEN-ROLLBACK-DO-NOT-CONVERGE + unit-ownership split; state/
+    restore/ledger sections updated (config.yaml = stale snapshot,
+    ledger job moved). config.yaml header comment marks it a frozen
+    pre-migration snapshot pointing at stacks/idc02 as route truth.
+    deploy.sh header carries the same frozen warning and drops the
+    moved kkmac units from USER_UNITS.
+  route_truth_sweep: >-
+    tests/test_litellm_consult_routes.py + tests/litellm/
+    test_eval_judge_route.py repointed stacks/idc03 -> stacks/idc02
+    (they were asserting route invariants on the frozen copy — the
+    exact trap class). consult-* expected values updated to the
+    2026-12-18 OpenRouter repoint (paid Gemini monthly cap; revert is a
+    carded decision). 6/6 tests pass on the canonical config.
+    repo-lint.yml path filters gained stacks/idc02/litellm/** (the
+    canonical config previously triggered no lint lane).
+    ansible/README.md LiteLLM section rewritten (was still "idc03
+    only" with --limit idc03 verify examples); bench-edu-manage.yml
+    comment now points at the idc02 playbooks; ssot.llm-gateway.yml +
+    ssot.audit.hosts.yml notes carry the FROZEN marker and new unit
+    file location.
+
+verification:
+  - "grep: zero ssot.jobs.yml exec refs to stacks/idc03/litellm; all scripts/tests route-truth reads point at stacks/idc02/litellm/config.yaml"
+  - "python3 -m pytest tests/test_litellm_consult_routes.py tests/litellm/test_eval_judge_route.py — 6 passed on canonical config"
+  - "ansible-playbook --syntax-check on both touched playbooks — clean"
+  - "scripts/ops/managed-coverage.py — kkmac/litellm-ledger units still resolve (via ansible/files + migration playbook); only pre-existing WARNs remain (litellm-restart.timer, litellm-budget-watch.timer, litellm-spend-hook.service on idc03 — never had owning artifacts)"
+  - "yaml.safe_load on all touched yaml — clean; bash -n deploy.sh — clean"
+  - "NOT run: ansible-playbook against live hosts — repo-side markers only; first real run of litellm-idc02-migration.yml will converge the moved kkmac unit files (expected changed=0 or trivial drift)"
+
+rollback: >-
+  git revert the dispatch merge; the moved unit files return to
+  stacks/idc03/litellm/ and the playbook loses the frozen gate. No host
+  state was mutated by this change.
+
+lessons:
+  - "A 'disabled rollback' stack still needs its deploy path marked AND gated — stack.yml status_note alone did not stop the trap; the litellm_frozen_ack assert makes accidental runs impossible."
+  - "Units that stay live on the old host (kkmac-* on idc03) must not keep canonical copies inside the frozen stack — move them to ansible/files/<host>/user-units/ and register them in the LIVE converge playbook (litellm-idc02-migration.yml)."
+  - "Route-invariant tests pointed at a frozen config copy keep passing while testing dead truth — repoint tests at the canonical file whenever a stack freezes."

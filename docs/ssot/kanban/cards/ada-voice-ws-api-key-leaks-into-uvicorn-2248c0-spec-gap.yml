@@ -1,0 +1,188 @@
+id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0-spec-gap
+title: 'ada-voice-ws-api-key-leaks-into-uvicorn-2248c0: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-22 21:42
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-204833-found-2026-12-22-during-chaba- covered only part of
+  ada-voice-ws-api-key-leaks-into-uvicorn-2248c0''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-ws-api-key-leaks-into-uvicorn-2248c0 — spec_coverage gap declared by dispatch 20261222-204833-found-2026-12-22-during-chaba-
+  (outcome doc dispatch-outcome-20261222-204833-found-2026-12-22-during-chaba-.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-ws-api-key-leaks-into-uvicorn-2248c0.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - rotate devin-spike-20261222 key after fix lands
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during chaba-phone spike: journalctl -u ada-ha-tony on idc03 logs the full WS handshake query
+  string including the raw api_key — e.g. ''WebSocket /ws?device_id=termux-spike&api_key=ada-<secret> [accepted]''
+  (seen live in journal). Any issued key used over WS lands in plaintext service logs, readable by anyone with journal
+  access on idc03. Fix options: (a) strip query string from uvicorn access log for /ws (log path only), (b) move
+  auth to a header/subprotocol for WS (api_key already supported via x-api-key header on HTTP; websocket_caller
+  only reads query_params+cookies — extend to headers), (c) both. Also audit whether other endpoints log secrets
+  (invite/redeem URLs). Repo: ada-voice. Small fix — do it soon; rotate devin-spike-20261222 key after fix lands
+  since it is now in journal history.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: done
+  queued_at: 1797948777
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  attempts: 1
+  task_id: 20261222-212935-remainder-of-ada-voice-ws-api-
+  result: 'exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261222-212935-remainder-of-ada-voice-ws-api-/transcript.json
+    | devin-task-20261222-212935-remainder-of-ada-voice-ws-api-.service: Consumed 23.460s CPU time.'
+  verified: true
+comms:
+- at: 2026-12-22 21:13
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-22 21:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-ws-api-key-leaks-into-uvicorn-2248c0'' (review/done shares
+    2248c0, leak, uvicorn)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, plaintext, secret)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (doing/running shares query,
+    uvicorn)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''retrieval-bench-mddb-semantic-vs-weaviat-896911'' (backlog/failed
+    shares query, small)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, small)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares handshake)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: auto-carded from ada-voice-ws-api-key-leaks-into-uvicorn-2248c0's spec_coverage gap — dispatch 20261222-204833-found-2026-12-22-during-chaba-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-204833-found-2026-12-22-during-chaba-.md)
+    carry the context
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.66 > 0.7)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 21:14
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 21:14
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 21:15
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.08 > 1.6)'
+- at: 2026-12-22 21:28
+  from: idc02
+  text: claimed
+- at: 2026-12-22 21:29
+  from: chaba
+  text: started devin-task-20261222-212935-remainder-of-ada-voice-ws-api- on idc02 (dispatch)
+- at: 2026-12-22 21:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-voice-ws-api-key-leaks-into-uvicorn-2248c0] primer injected 8 lesson(s):
+    ad; ada-ha-tony invite API lives in ada-voice `pwa_server.py` (`/api/auth/invites`, ; [ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222]
+    EVIDENCE 2026-12-22 ~16; [vi-score-reweight-evidence-based] primer injected 8 lesson(s): idc02''s kanban-d;
+    A spec-gap remainder can legitimately produce only tooling/hardening when the re; Write-door audit rows keyed
+    off the ssot.tools.yml `backend:`'
+- at: 2026-12-22 21:33
+  from: devin
+  text: 'in progress: fix 1a2280e confirmed on origin/main; idc03 checkout still 3 behind (deploy pending — normal
+    flow). Rotating devin-spike-20261222 key in tony-ha keys.json on idc03 now: old secret dies on next auth check
+    (file re-read per request, no restart needed). New key stays server-side; will update phone ~/ada-spike.key
+    if reachable.'
+- at: 2026-12-22 21:35
+  from: devin
+  text: 'DONE — devin-spike-20261222 rotated live on idc03. In-place key swap in ~/.config/secrets/tony-ha/keys.json
+    (backup .bak-20261222-rotation kept): old sha8 3515e6d8 -> HTTP 401 with bound device, new sha8 912a1867 ->
+    HTTP 200. Phone ~/ada-spike.key updated via ssh stdin (sha verified). API cannot rotate a secret under an existing
+    name (reinvite keeps value, create 409s) so file edit was the path; no restart needed (keys file re-read per
+    request). Caveat: idc03 checkout still 3 behind origin/main '
+- at: 2026-12-22 21:40
+  from: idc02
+  text: 'finished (ok): exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261222-212935-remainder-of-ad'
+- at: 2026-12-22 21:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 21:40
+  from: chaba
+  text: pushed dispatch/20261222-212935-remainder-of-ada-voice-ws-api- to origin
+- at: 2026-12-22 21:40
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 250.0s)
+- at: 2026-12-22 21:40
+  from: chaba
+  text: auto-merged d72449b6 (dispatch/20261222-212935-remainder-of-ada-voice-ws-api-) → origin/main
+- at: 2026-12-22 21:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-212935-remainder-of-ada-voice-ws-api-,
+    branch dispatch/20261222-212935-remainder-of-ada-voice-ws-api-'
+- at: 2026-12-22 21:42
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3073
+claim:
+  since: 2026-12-22 21:28
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 21:42
+  note: verified — evidence checks green, closing itself

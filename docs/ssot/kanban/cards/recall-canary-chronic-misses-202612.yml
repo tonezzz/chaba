@@ -1,0 +1,217 @@
+id: recall-canary-chronic-misses-202612
+title: 'recall-canary: 4/12 chronic misses — tune cases or investigate bank drift'
+column: done
+updated: 2026-12-20 09:41
+brief: 'Live run 2026-12-13 (idc03, d9540b1bb23): 8/12 pass. Misses: mouse-stuttering-fix (weak 0.45 hit), anker-737-power-bank
+  (NO hits — purchase bank), restart-devin-desktop-after-crash (no hits), backup-operations-runbook (hits but expect
+  unmatched). All query memory-plane banks on :11023 — routing verified correct post-split; misses are content/threshold
+  drift, not plane bugs. Ops-event emitted to ada-ha-events-tony. Decide per case: fix expect_* (doc renamed/retired?),
+  adjust threshold, or accept as known-miss. New mddb-plane case PASSES (mddb-ops-split.md rank 1).'
+priority: low
+ref: OPS-2306
+comms:
+- at: 2026-12-13 15:39
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:31
+  from: chaba
+  text: classified as paid_frontier (kw:rename conf 1.00)
+- at: 2026-12-13 16:31
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 16:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.06 > 0.75)'
+- at: 2026-12-13 16:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.93 > 0.7)'
+- at: 2026-12-13 16:32
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-13 16:32
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 16:33
+  from: chaba
+  text: started devin-task-20261213-163339-recall-canary-4-12-chronic-mis on tony-macbook (dispatch)
+- at: 2026-12-13 16:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): A parked-plane audit report can itself be poisoned: the :11023 `cms-audit-report;
+    A parked-plane audit report can itself be poisoned: the :11023 cms-audit-report ; [config-drift-audit] [config-drift-audit
+    2026-12-13 06:51] drift signature chang; [conformance-devin-desktop-capability] DONE (option a): devin_desktop
+    capability; [lesson-polish-run] pub milestone: card verified: lesson-polish-run on idc03 — m; [lessons-mddb-mirror-thin]
+    RESOLVED — premise was a census bu'
+- at: 2026-12-13 16:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-163339-recall-canary-4-12-chronic-mis no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 16:37
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:37
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 16:38
+  from: chaba
+  text: started devin-task-25691213-163806-recall-canary-4-12-chronic-mis on tony-dell (dispatch)
+- at: 2026-12-13 16:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): A parked-plane audit report can itself be poisoned: the :11023 `cms-audit-report;
+    A parked-plane audit report can itself be poisoned: the :11023 cms-audit-report ; [conformance-devin-desktop-capability]
+    DONE (option a): devin_desktop capability; [lessons-mddb-mirror-thin] RESOLVED — premise was a census bug, not
+    a broken mir; [lessons-mddb-mirror-thin] RESOLVED — premise was a census bug, not a broken mir; [mddb-21914-fleet-rollout]
+    primer injected 8 lesson(s): [time'
+- at: 2026-12-13 16:41
+  from: devin
+  text: 'investigating 4 misses live against :11023/:11027. Findings so far: (1) mouse-stuttering doc exists+active
+    but unembedded (projects-tony 163/164) — likely embed job dropped in today''s pool-degraded window; (2) anker
+    check docs exist but contentMd EMPTY (meta-only, 11 check + 2 criteria docs on purchase bank — never embeddable);
+    (3) devin-kb docs are deliberate search_mode=keyword stubs (content lives in git, Tony-approved 2026-11-25)
+    — canary case tests a surface that was intentionally removed; '
+- at: 2026-12-13 16:48
+  from: devin
+  text: 'progress: anker case FIXED+verified — 11 meta-only check docs + 2 empty criteria backfilled on :11023 (seeder
+    --force for criteria, faithful meta->contentMd for checks); query now returns both anker docs @0.677. devin-kb
+    case RETUNED in recall-canary.yml (banks devin-kb->devin, expect_text devin desktop crash) — devin-kb is deliberately
+    keyword-only per Tony''s 2026-11-25 decision. mouse case: force-reindex of projects-tony running (pool flapping,
+    slow). backup case: doc has stale/missing vector;'
+- at: 2026-12-13 17:03
+  from: devin
+  text: 'DONE — all 4 chronic misses resolved, full canary re-run verifies 12/12 (100%). Root causes were distinct,
+    not threshold drift: (1) mouse-stuttering doc had a dropped embed during today''s degraded pool window — FORCE
+    reindexed ada-ha-bank-projects-tony, now #1 @0.703 (9 chunks still pending, self-heal); (2) anker: 13 meta-only
+    purchase docs had empty contentMd so they could never embed — backfilled criteria (seeder --force) + 11 check
+    docs with faithful meta->contentMd on :11023, bank now 49/49,'
+- at: 2026-12-13 17:05
+  from: tony-dell
+  text: 'finished (failed): exit=1 ary-4-12-chronic-mis.service: Failed with result ''exit-code''. | devin-task-25691213-163806-recall-canary-4-12-chr
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 17:05
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 17:35'
+- at: 2026-12-13 17:23
+  from: devin
+  text: 'triage 2026-12-13: the dispatch REPORTED DONE with specific evidence (12/12 canary, bank 49/49, reindexed
+    ada-ha-bank-projects-tony) but the unit exited 1 at close-out — work-vs-cleanup failure split. Spot-verify:
+    anker purchase docs DO return embedded hits on :11023 now (previously empty contentMd, unembeddable) — consistent
+    with the fix. Moving to review rather than re-burning a full devin session on already-done work; remaining question
+    is whether the close-out exit=1 hides an unfinished tail'
+- at: 2026-12-13 17:23
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-13 17:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:27
+  from: chaba
+  text: 'session-end checkpoint fb6f0ff1: 1 leftover file(s) committed'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: pushed dispatch/20261213-163339-recall-canary-4-12-chronic-mis to origin
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-163806-recall-canary-4-12-chronic-mis failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/25691213-163806-recall-canary-4-12-chronic-mis by
+    hand.'
+- at: 2026-12-13 17:48
+  from: tony
+  text: retry requested
+- at: 2026-12-13 17:48
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 17:48
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:48
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:50
+  from: chaba
+  text: started devin-task-20261213-174945-recall-canary-4-12-chronic-mis on tony-macbook (dispatch)
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [recall-canary-chronic-misses-202612] DONE — all 4 chronic misses resolved,
+    full; [recall-canary-chronic-misses-202612] investigating 4 misses live against :11023; [recall-canary-chronic-misses-202612]
+    primer injected 8 lesson(s): A parked-plan; [recall-canary-chronic-misses-202612] primer injected 8 lesson(s):
+    A parked-plan; A parked-plane audit report can itself be poisoned: the :11023 `cms-audit-report; A parked-plane
+    audit report can itself be poisoned: the :1102'
+- at: 2026-12-13 17:52
+  from: devin
+  text: 'attempt 3 DONE — no re-investigation needed: prior dispatch already fixed all 4 misses live (purchase backfill,
+    projects-tony force reindex, devin-kb case retune) and its commits were sitting unmerged on origin/dispatch/20261213-163339-...
+    (merge held only by a 240s test-suite timeout on the merge host). Cherry-picked 93111ae0e8d + fb6f0ff17d4 onto
+    dispatch/20261213-174945-... and re-verified live from tony-macbook: recall-canary 12/12 PASS (100%), zero ops-events.
+    Old devin-kb case confirmed st'
+- at: 2026-12-13 17:54
+  from: chaba
+  text: 'merge-sweep: merged 67985149 (dispatch/20261213-174945-recall-canary-4-12-chronic-mis from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-174945-recall-canary-4-12-chronic-mis.md)
+    — auto-closed'
+- at: 2026-12-13 17:54
+  from: local
+  text: 'pub milestone: card verified: recall-canary-chronic-misses-202612 on idc03 — merged 67985149 (dispatch/20261213-174945-recall-canary-4-12-chronic-mis
+    from tony-macbook) -> origin/master — verified — merged 67985149 (dispatch/20261213-174945-recall-canary-4-12-chronic-mis
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-35121384271440df]'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-174945-recall-canary-4-12-chronic-mis,
+    branch dispatch/20261213-174945-recall-canary-4-12-chronic-mis on tony-macbook'
+- at: 2026-12-13 18:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 18:01
+  from: chaba
+  text: pushed dispatch/20261213-174945-recall-canary-4-12-chronic-mis to origin
+- at: 2026-12-13 18:01
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 21:15
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691213-163806-recall-canary-4-12-chronic-mis ended 4h ago
+    still dirty — 4 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691213-163806-recall-canary-4-12-chronic-mis
+    transcript if the work matters.'
+- at: 2026-12-16 21:17
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-25691213-163806-recall-canary-4-12-chronic-mis: dropped 4 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/25691213-163806-recall-canary-4-12-chronic-mis
+    transcript if needed.'
+- at: 2026-12-20 09:41
+  from: chaba
+  text: '[strand-conflict:fb6f0ff17d45|docs/ssot/jobs/mddb/2026-12-13-recall-canary-chronic-misses.yml] merge-sweep:
+    dispatch/20261213-163339-recall-canary-4-12-chronic-mis conflicts with origin/master: docs/ssot/jobs/mddb/2026-12-13-recall-canary-chronic-misses.yml
+    — merge aborted. The card is already done+verified; resolve by hand or re-dispatch'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 16:37
+    zero_commit: 2026-12-13 16:37
+    failed_noted: 2026-12-13 17:33
+  last_failure: 'exit=1 ary-4-12-chronic-mis.service: Failed with result ''exit-code''. | devin-task-25691213-163806-recall-canary-4-12-chronic-mis.service:
+    Consumed 3min 46.636s CPU time over 26min 37.046s wall clock time, 3.4G memory peak, 622.2M memory swap peak.'
+  runner: tony-macbook
+  verified: true
+claim:
+  since: 2026-12-13 17:48
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:54
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-174945-recall-canary-4-12-chronic-mis.md

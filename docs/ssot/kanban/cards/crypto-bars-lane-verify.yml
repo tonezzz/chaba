@@ -1,0 +1,30 @@
+id: crypto-bars-lane-verify
+title: Crypto data lane — fetch script + weekly job exist but zero data files on dell
+column: done
+updated: 2026-12-18 17:40
+brief: 'TG report audit (BEN-2588) found fetch_crypto_bars.py (Binance klines, ~100 bases, data/*_usdt.csv) and
+  a weekly etoro-universe job referencing it, but data/ has NO *_usdt.csv files and no crypto-fetch.log — the job
+  may never have run or writes elsewhere. Verify: systemctl list-timers | grep etoro on dell, check journal for
+  the unit, run fetch_crypto_bars.py manually once. If it works, BTC/ETH become candidates for the macro board (BTC
+  trend regime correlates with global liquidity) — add btc_usdt/eth_usdt to macro_ctx SERIES (note: OHLCV 6-col
+  schema, close=col index 4 — DictReader handles it)'
+priority: low
+spec: 1) verify etoro-universe job last-run on dell; 2) manual fetch_crypto_bars.py --years 5; 3) if data lands,
+  wire btc+eth into macro_ctx + digest Board line.
+ref: OPS-0123
+comms:
+- at: 2026-12-18 16:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 17:40
+  from: devin
+  text: 'VERIFIED + WIRED (84d1d07b5be): fetch_crypto_bars.py works — Binance USDT klines, OHLCV schema DictReader-compatible.
+    Manual --years 1 run in progress on dell (29+ files, BTC/ETH fresh through 2026-12-18). etoro-bars-refresh.timer
+    fires Mon 2026-12-21 07:05 with --years 5 (deeper backfill, merges with seed). BTC/ETH now in macro_ctx SERIES
+    kind=px (excluded from breadth() to protect the equity SMA200 gauge) + CRYPTO group on wiki/CMS + CRYPTO segment
+    in TG Board line. Live render: ''BTC 44,360 -6'
+- at: 2026-12-18 17:40
+  from: devin
+  text: closed by devin
+action:
+  status: done

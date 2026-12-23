@@ -115,6 +115,23 @@ PY2
   fi
 " || true
 
+# 3c. systemd resource governance manifest must validate
+run_check "systemd governance manifest" bash -c "
+  python3 '$ROOT/scripts/systemd-governance.py' --check || exit 1
+" || true
+
+# 3d. NestTools tool-surfaces drift gate — repo-local subset: committed
+# docs/ssot/generated/tool-surfaces artifacts must equal a fresh
+# generation, and ssot.mcp-wrappers.yml bindings must cover the
+# generated launchers (ansible pool counts as documentation). Live
+# surface drift (ada-voice manifest/decls, opencode.json, ada_mcp.py,
+# devin mcp_config.json) needs fleet checkouts — that stays with the
+# scheduled tool-surfaces-drift-check job on idc03 (ssot.jobs.yml).
+run_check "tool-surfaces drift (repo)" bash -c "
+  python3 '$ROOT/scripts/gen-tool-surfaces.py' --check --repo-only --host tony_omen &&
+  python3 '$ROOT/scripts/gen-tool-surfaces.py' --check --repo-only --host tony_dell
+" || true
+
 # 4. No tracked .env / secret-looking files (allow .env.example/.sample)
 run_check "no tracked dotenv files" bash -c "
   DOTENV=$(git -C "$ROOT" ls-files | grep -E '\\.env$|\\.env\\.[^.]+$' | grep -vE '\\.env\\.(example|sample)$' || true)

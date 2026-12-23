@@ -1,0 +1,27 @@
+{
+ "unit": "ansible/playbooks/host-reboot.yml",
+ "purpose": "Governed single-host reboot orchestrator: gate play (single-host + reboot_approved) -> import host-preboot.yml with drain -> ansible.builtin.reboot with become -> import host-postboot.yml with recover.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Double-gated: play 1 asserts ansible_play_hosts|length == 1 AND reboot_approved|bool before anything runs; a failed host is removed from the run so the reboot play cannot execute fleet-wide even if the pattern matched multiple hosts",
+  "Minimal privilege: gather_facts/become only where needed — become:true scoped to the single reboot play, become:false elsewhere",
+  "Import-var propagation verified empirically on ansible-core 2.21.7: vars on import_playbook (drain_approved:true, recover_approved:true) override the imported plays' own defaults — host-preboot's drain_approved:false and host-postboot's recover default are correctly forced for the governed flow",
+  "Both imported playbooks exist and themselves carry single-host asserts + gated mutations; the reboot play uses ansible.builtin.reboot with reboot_timeout/post_reboot_delay and serial:1",
+  "Real usage evidence: docs/ssot/jobs/infrastructure/2026-12-06-omen-nvidia-595-mismatch-reboot.yml records an actual governed reboot through this playbook; docs/kb/host-reboot-verification.md is the companion runbook"
+ ],
+ "drift_or_risk": [
+  "Safety rests partly on Ansible's failed-host removal semantics: if the gate assert somehow passed with >1 host (it cannot — ansible_play_hosts is the matched set), serial:1 would still serialize reboots one at a time rather than block them; the assert is the real control and it is correct",
+  "Not in playbook_registry or converge-check — consistent with gated ops playbooks (unit-lifecycle/env-key-set precedent); informational only",
+  "reboot_timeout:300 may be tight for hosts doing fsck or slow boot on the VPS fleet — a timeout surfaces as a failed task with the host possibly still rebooting; operator reruns postboot manually per runbook"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "full read (53 lines); ansible-playbook --syntax-check OK incl. both import_playbook edges (ansible-core 2.21.7); yaml.safe_load OK; import-vars precedence proven with a live two-playbook test (inner vars myvar:false overridden to true by import vars); host-preboot.yml/host-postboot.yml present; job + KB evidence of real runs",
+ "at": "2026-12-18T21:55:00+07:00",
+ "actor": "devin"
+}

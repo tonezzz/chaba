@@ -1,0 +1,124 @@
+id: board-api-spec-verified-field
+title: 'board-api: accept spec_verified on /card create + /card-set'
+column: done
+updated: 2026-12-19 20:32
+spec_verified: '2026-12-19'
+brief: 'Recurring friction (hit 3x on 2026-12-19): card_schema.py warns when spec/brief cites live infra without
+  spec_verified: YYYY-MM-DD, but neither POST /card nor POST /card-set accepts the field — every compliant card
+  needs a manual edit on the idc03 served checkout via ssh. Add spec_verified to the accepted field sets.'
+priority: medium
+tags:
+- board-api
+- ux
+spec: 'In scripts/board/board-api.py: (1) do_create / POST /card — accept optional top-level ''spec_verified'' (validate
+  YYYY-MM-DD via the same _parse_day logic in card_schema.py; reject bad format 400). (2) do_card_set / POST /card-set
+  — allow setting/clearing spec_verified via the set dict. (3) board-cli.py card + card-set subcommands — expose
+  --spec-verified flag. (4) tests: extend the board-api test suite (tests/board/) for create-with-field, bad-date
+  rejection, card-set update. (5) docs: mention in docs/kb/board-api-write-door.md if it lists mutable fields.
+
+  Verify: create a throwaway test card via tailnet API with spec_verified, confirm field lands in YAML and schema
+  warning clears; then retire/delete test card per board rules.'
+ref: KNB-2718
+comms:
+- at: 2026-12-19 18:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-19 18:17
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.90 > 0.7)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.34 > 0.7)'
+- at: 2026-12-19 18:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~189s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~224s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~60s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:32
+  from: devin
+  text: 'Verified complete — landed via PR #383 (commit 617d6656b96) before dispatch claimed it; closing manually
+    per sweep duty. Evidence: (1) /card create accepts spec_verified — live test OPS-2757 created with spec_verified=2026-12-19,
+    field landed in YAML, card retired after; (2) bad format rejected 400 ''spec_verified must be YYYY-MM-DD'';
+    (3) /card-set admits spec_verified on any card — live-stamped MEM-2751 earlier today; (4) board-cli --spec-verified
+    flag exists and works; (5) tests/board/test_card'
+- at: 2026-12-19 20:32
+  from: devin
+  text: closed by devin
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797679000
+  lane: devin
+  lane_source: fallback
+claim: {}

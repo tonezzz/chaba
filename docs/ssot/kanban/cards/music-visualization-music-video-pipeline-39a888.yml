@@ -1,0 +1,146 @@
+id: music-visualization-music-video-pipeline-39a888
+title: 'Music visualization + music video pipeline: chaba-phone compose -> PC screens (macbook/omen)'
+column: review
+updated: 2026-12-22 12:15
+priority: medium
+program: chaba-phone
+tags:
+- report-request
+- music
+- vcast
+- display
+spec: "REPORT-REQUEST 2026-12-19 (Tony ask, verbatim): \"assess how can we generate music visualization, music video
+  on chaba-phone and send it to show on other pc screen (tony-macbook, tony-omen efficiently.\"\n\nASSESSMENT (verified
+  live 2026-12-19):\n\nVERIFIED STATE:\n- chaba-phone = Honor NAA-LX2 (Android 15, tailnet 100.92.65.6), Termux
+  sshd :8022, phoneapp :8000, KDE Connect, BT-paired to HK SoundSticks 4 for audio preview (live since OPS-2651).
+  Phone is control+preview surface, NOT a renderer (Helio P35 / 4GB — no video render; Termux ffmpeg exists but
+  pointless).\n- Music gen already working: ACE-Step 1.5 on tony-omen (Apache-2.0, CPU ~231s per 30s loop, proven
+  end-to-end today — card kk-music-composer-ai-icon-on-chaba-phone-c7588b / OPS-2651). Omen back online after 12:44-13:42
+  DNS outage.\n- Display fabric exists: vcast input-bridge relay idc03:3010 (edge https://tony-dell.taila0626a.ts.net/api/input-bridge/)
+  — paired browser screens accept nav/play/audio/image/stop; operator view /apps/vcast/displays.html. Currently
+  only lab headless screens 1,2,4,6,7 paired; physical PC screens need one-time QR pair each.\n- Static web: tony-dell
+  caddy :8080 root=/srv/public (stacks/web/public in served checkout) — new app dirs serve via fallthrough file_server,
+  zero Caddyfile change; rsync deploy instant.\n- tony-macbook is Ubuntu (macOS wiped 2026-10-10) with google-chrome+firefox;
+  tony-omen has cast-browser :8799 + cast-desktop HLS lanes for its :0 display.\n\nRECOMMENDED PIPELINE (efficient
+  = no render on phone, no file-copy to PCs, reuse vcast):\n1. GENERATE: ACE-Step on tony-omen -> mp3/wav (existing
+  lane).\n2. PUBLISH: rsync audio to served web root e.g. /media/kk/<track>.mp3 on tony-dell -> stable tailnet URL
+  for all screens.\n3. VISUALIZE, two tiers:\n   a. LIVE: new /apps/viz/ page — <audio> + WebAudio AnalyserNode
+  -> canvas (bars/waveform/spectral/radial themes, ?src=&theme= params). Runs on any browser incl. phone; ~zero
+  server cost.\n   b. RENDERED music video: ffmpeg showwaves/showspectrum/showsfreqs filtergraph (zero-code, omen
+  CPU) OR headless-Chrome capture of /apps/viz/ for richer frames -> H.264+AAC MP4 -> same /media/ path.\n4. SHOW
+  on PC screens:\n   - zero-setup: open viz URL or MP4 fullscreen in Chrome on each PC (ssh xdg-open / playwright
+  --kiosk).\n   - managed: pair each PC browser as vcast screen-N once (QR claim) -> single POST /api/input-bridge/pub
+  {screen,msg:{type:'nav'|'play',url}} switches content remotely; phone triggers via phoneapp/board-api or Ada cast_to_screen;
+  stop/replay built in.\n5. SYNC: live viz = each screen analyzes its own stream -> per-screen jitter/drift on long
+  plays; rendered MP4 = tight sync (identical file everywhere).\n\nOPEN QUESTIONS (Tony): (a) build live /apps/viz/
+  first or go straight to rendered MP4? (b) pair macbook+omen physical displays as vcast screens (which numbers
+  — convention 1-5 real devices, 3 and 5 currently free)? (c) trigger surface: KK via chaba-phone app icon (ties
+  to OPS-2651) or Tony/Ada only?"
+ref: OPS-2690
+comms:
+- at: 2026-12-19 15:53
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 15:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 15:53
+  from: devin
+  text: 'spec_verified: 2026-12-19 — all infra refs checked live: vcast relay /displays (screens 1,2,4,6,7 lab-only),
+    board-api health ok, vcast page 200, tony-omen+chaba-phone+tony-macbook all on tailnet, macbook=Ubuntu w/ chrome+firefox,
+    ACE-Step lane per OPS-2651.'
+- at: 2026-12-19 15:55
+  from: devin
+  text: 'Tony direction 2026-12-19: explore LIVE first, two modes — (1) voice-respond/activated visualization, (2)
+    pre-rendered music video, or a mix of both. Prototype starting on tony-macbook (local /apps/viz/ page + ffmpeg
+    render test on omen).'
+- at: 2026-12-19 15:59
+  from: devin
+  text: 'PROTOTYPE LIVE 2026-12-19 on tony-macbook: ~/CascadeProjects/viz-proto/ served at http://localhost:8777
+    (Chrome opened). Two modes both working in one page: (1) VOICE-ACTIVATED live viz — WebAudio AnalyserNode->canvas,
+    5 themes (bars/wave/spectrum/orb/matrix), webkitSpeechRecognition commands: next/previous/play/pause/stop/theme
+    <name>/viz on|off/mute/fullscreen/help; gate screen = one tap enables audio+mic. (2) PRE-RENDERED/MIX — ffmpeg
+    on omen rendered 30s 1080p30 showwaves+showspectrum MP4 in'
+- at: 2026-12-19 16:15
+  from: devin
+  text: 'PACKAGED + DEPLOYED 2026-12-19: commit bd081f86811 on master (feat/viz-app worktree). LIVE: https://tony-dell.taila0626a.ts.net/apps/viz/
+    (app+3 sample mp3s verified 200). Rendered mix MP4 published to media cache -> /apps/yt-cache/viz/kk-underworld-waves-spectrum.mp4
+    (200); director file /apps/yt-cache/viz/now.json live. tony-macbook fullscreen display now running the DEPLOYED
+    url with ?dir=now.json&auto=1 (chrome --start-fullscreen --autoplay-policy=no-user-gesture-required). Repo additions:
+    s'
+- at: 2026-12-19 16:20
+  from: devin
+  text: 'PHONE TRIGGER LIVE + VERIFIED 2026-12-19: input-bridge on idc03 now serves GET /viz-now + POST /viz (commit
+    ddf4d6e589b, deployed ~/apps/input-bridge + service restarted, health ok, registry intact). Canonical send =
+    POST /api/input-bridge/viz — persisted viz-now.json next to displays.json. scripts/viz/send-viz.sh wraps it
+    (k=v or raw JSON). VERIFIED END-TO-END: ssh honor-phone -> curl POST -> assignment changed -> macbook fullscreen
+    display (?dir=/api/input-bridge/viz-now) follows in ~4s. Phone'
+- at: 2026-12-19 17:16
+  from: devin
+  text: "phoneapp viz button: patch ready, deploy blocked — Honor phone in doze freeze since ~17:0x (sshd:8022 accepts
+    TCP but banner stalls; phoneapp:8000 dead; adb wireless endpoint refused). idc03 phone-watchdog has been failing
+    ~1.5h with no adb endpoint reachable — needs ONE physical unlock/wake. Patched phoneapp.py staged at macbook:/tmp/phoneapp-viz.py
+    (adds /api/vizsend + /api/viznow proxy to input-bridge /viz, \U0001F4FA Viz panel in kanban UI with src datalist
+    + theme select + overlay toggle). Will scp+"
+- at: 2026-12-19 17:48
+  from: devin
+  text: "phoneapp viz button DEPLOYED + verified: ~/phoneapp.py on chaba-phone now has /api/vizsend + /api/viznow
+    proxying the input-bridge director API, plus a \U0001F4FA Viz panel in the kanban UI (src datalist w/ samples+MP4,
+    theme select, overlay toggle, now-playing readout). Verified end-to-end: POST via phoneapp pushed kk-mix1-neonhymn+spectrum
+    to viz-now; displays follow. Backup at ~/phoneapp.py.bak-20261219. PWA live at http://100.92.65.6:8000/kanban
+    (LAN+tailnet)."
+- at: 2026-12-19 19:31
+  from: devin
+  text: 'Both exploration items shipped: (1) tony-omen :0 now runs fullscreen Chrome on ?dir=/api/input-bridge/viz-now&auto=1
+    — second live display, follows same director assignments as macbook. (2) phoneapp viz panel gained ▶ Phone +
+    ⏹ buttons: POST /api/vizplay downloads the web src to ~/viz-cache on the phone and plays via Termux mpv --no-video
+    (routes to BT SoundSticks); empty src falls back to current viz-now assignment; verified play+stop end-to-end.
+    KK loop is now complete: generate on omen -> pub'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:35
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-19 21:00
+  from: chaba
+  text: ansible-run playbook playbooks/wiki-webroot.yml limit=— apply=True check=False rc=0 dur=12s git=9af4d245586
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-22 07:34
+  from: tony
+  text: 'raised request choose-the-first-production-direction-fo-e64755: Choose the first production direction for
+    music visualization/video display. Assessment is complete; implementation is w'
+- at: 2026-12-22 11:49
+  from: tony
+  text: 'answered choose-the-first-production-direction-fo-e64755: live-viz-first — build /apps/viz/, pair macbook+omen
+    screens, trigger from chaba-phone (recommended)'
+- at: 2026-12-22 11:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 12:15
+  from: devin
+  text: 'ZERO-COPY MUSIC LIB LIVE 2026-12-22: navidrome exposed at /apps/navidrome/* on tony-dell (commit 0066fa7888f,
+    Caddy route -> 127.0.0.1:4533, edges:tony-dell-web). Streams gdrive:KK-Music (947MB, 60 tracks) via existing
+    rclone mount — no File: uploads, no preview dup. Fixed kk user password (navidrome stores AES-GCM encrypted
+    not bcrypt; creds in ~/.config/secrets/navidrome.env on dell). Full rescan cleared stale missing flags (60/60).
+    Verified: Subsonic API auth OK, stream.view 206 range request'
+spec_verified: '2026-12-19'
+review_kind: verify
+requests:
+- id: choose-the-first-production-direction-fo-e64755
+  ask: Choose the first production direction for music visualization/video display. Assessment is complete; implementation
+    is waiting on this direction.
+  status: answered
+  at: 2026-12-22 07:34
+  from: tony
+  options:
+  - live-viz-first — build /apps/viz/, pair macbook+omen screens, trigger from chaba-phone (recommended)
+  - rendered-mp4-first — render once on omen, then distribute/play to PC screens
+  - ada-only-trigger — build the pipeline but keep triggering Tony/Ada-only for now
+  - defer — keep assessment only
+  suggested: live-viz-first — build /apps/viz/, pair macbook+omen screens, trigger from chaba-phone (recommended)
+  answer: live-viz-first — build /apps/viz/, pair macbook+omen screens, trigger from chaba-phone (recommended)
+awaiting_action: true

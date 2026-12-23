@@ -1,0 +1,27 @@
+id: news-feed-health-complement-pipeline-pro-926e0c
+title: 'news-feed-health complement: pipeline production counts (WP meta.source_feed + lab JSONL records)'
+column: backlog
+updated: 2026-12-19 20:02
+brief: 'Follow-up to news-feed-health-monitor (attempt-2 variant, deferred). The merged feed-health check probes
+  feed liveness live (RSS items in window, usable-after-require) — it cannot see pipeline-side production failures:
+  news-fetch.py import breakage, WP write failures, or news_sentiment.py scoring/write stalls all leave feeds looking
+  healthy while the digests/sentiment starve. Add a produced-counts scope: WP news posts per meta.source_feed over
+  trailing 7d (idc03, wp-boards.env) + news_headlines_*.jsonl records per asset:lang pool (tony_dell). A working
+  prototype existed in dispatch worktree di'
+priority: low
+tags:
+- news
+- monitoring
+spec: 'Optional complement to the feed-liveness probe: count items the PIPELINE produced in trailing 7d per feed/pool
+  and flag zero-streaks. Output to the same card comms surface — no new channel.'
+ref: AUD-2412
+comms:
+- at: 2026-12-14 14:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

@@ -1,0 +1,75 @@
+{
+  "bench": "llm-admission-shim dry-run + one-leg soak",
+  "card": "llm-local-admission-shim",
+  "date": "2026-12-07",
+  "host_controller": "con01",
+  "shim_host": "idc03",
+  "listeners": {
+    "idc03-ollama": "100.102.134.91:11450 -> http://100.102.134.91:11434 (probe local)",
+    "tony-dell-ollama": "100.102.134.91:11451 -> http://100.68.142.13:11446 (probe ssh:tony-dell)",
+    "omen-ollama": "100.102.134.91:11452 -> http://100.75.102.88:11434 (probe ssh:tony-omen)"
+  },
+  "local_predeploy_con01": {
+    "idle_admit": "200 pass-through, gate eligible",
+    "induced_load_deny": {
+      "method": "cpu hogs on con01 (load1 ~19-28)",
+      "result": "503 admission_denied <10ms steady-state (max 56ms incl. cache-miss probe)",
+      "reasons": ["load_high"]
+    },
+    "recovery": "hogs killed -> load decay -> admit 200",
+    "ssh_probe": "ssh:tony-dell probe returned temp_c=71.0 etc. — remote signal path works",
+    "added_latency": {
+      "method": "curl /api/version x200 direct ollama vs via shim, same host",
+      "direct_p50_ms": 12.8,
+      "direct_p95_ms": 146.0,
+      "via_shim_p50_ms": 13.8,
+      "via_shim_p95_ms": 72.0,
+      "verdict": "shim overhead ~1ms p50 — far under 10ms target; p95 better than direct (noise)"
+    }
+  },
+  "deployed_idc03": {
+    "idc03-ollama": {
+      "state": "denied load_high under REAL load",
+      "evidence": "load1 21.8-35.8 on 4 cores -> lpc 5.4-9.0 vs limit 1.5; denied counter incremented on live traffic",
+      "note": "idc03 genuinely saturated during bench window — real-world gate proof, not synthetic"
+    },
+    "tony-dell-ollama": {
+      "admit": "eligible, proxied 200s (ssh probe temp_c=71-87C, mem/disk floors pass)",
+      "induced_deny": {
+        "method": "12 nohup cpu hogs on tony-dell (~2min)",
+        "load1_peak": 15.9,
+        "load_per_core": "1.65-1.84 vs limit 1.5",
+        "result": "503 {\"error\":{\"type\":\"admission_denied\",\"code\":\"llm_admission_denied\",\"reasons\":[\"load_high\"]}} with full signals block"
+      },
+      "recovery": "hogs killed -> load1 decayed 15.9->5.9 -> eligible True, admit 200",
+      "deny_latency_from_idc02": {
+        "cache_miss_first": "0.65s (synchronous ssh probe ~0.4s)",
+        "cached_steady_state": "5-12ms x4 — under 100ms target"
+      }
+    },
+    "omen-ollama": {
+      "admit": "eligible lpc 0.82 (load1 9.81/12c), proxied 200s",
+      "deny_test": "force-deny file /run/user/1000/llm-admission-shim/omen-ollama.deny -> 503 after <=cache_s -> rm -> 200",
+      "note": "load_high path on ssh probe proven by tony-dell (same code path); omen not CPU-stressed (personal workstation)"
+    }
+  },
+  "litellm_soak_one_leg": {
+    "method": "temp bench-only alias bench-dell-shim added to LIVE idc02 config.yaml (backup config.yaml.pre-shim-soak-20261207), litellm.service restarted, soak window ~30min, then revert",
+    "deployment": "model: ollama_chat/qwen2.5:7b-instruct, api_base: http://100.102.134.91:11451, fallback: [summary]",
+    "admit": "POST /v1/chat/completions model=bench-dell-shim -> 200 'SHIM-OK'; shim stats proxied+1 confirmed traffic through :11451",
+    "deny_fallback": {
+      "method": "force_deny tony-dell-ollama on idc03 -> gate False [force_deny] -> same request",
+      "result": "200 'FALLBACK-OK' in 28.6s; shim stats denied+2 proxied+0 — LiteLLM retried leg (503s) then fell through chain",
+      "served_by": "response model field 'ollama_chat/qwen2.5:7b-instruct' — a qwen2.5:7b leg inside the summary chain (likely ollama-qwen7b dell DIRECT :11446, ungated)",
+      "finding": "fallback chains can route AROUND the gate to the same saturated host via ungated legs — follow-up rollout must gate or reorder fallback targets"
+    },
+    "recovery": "deny file removed -> gate eligible -> subsequent calls admit",
+    "revert": "config restored from backup + litellm restart (see dispatch-outcome)"
+  },
+  "latency_summary": {
+    "deny_503_cached_ms": "5-12 (from idc02, the real consumer)",
+    "deny_503_cache_miss_ms": "~400-650 (one ssh probe, bounded by LLM_ADM_PROBE_TIMEOUT_S=4)",
+    "pass_through_added_ms": "~1 p50 local; upstream ollama latency dominates end-to-end",
+    "con01_caveat": "con01->idc03 tailnet rides DERP relay (~490ms RTT) — wire latency from con01 is environmental, not shim overhead"
+  }
+}

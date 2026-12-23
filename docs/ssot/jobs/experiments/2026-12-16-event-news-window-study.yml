@@ -1,0 +1,27 @@
+title: News-window event study — chatter vs CARs + placebo (lab-event-news-window-study)
+subtitle: Card lab-event-news-window-study — builds on OPS-2596/OPS-2607 news-event lane + OPS-2616 primary feeds
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-16"
+  summary: >-
+    Built research/event_news_study.py end-to-end and ran it against the
+    live candidates pool. Pipeline: candidates (board-api
+    /news-candidates, gitignored live-only pool — pulled 7,423 records,
+    7,422 url-deduped into worktree data/) x 192 events (news catalog +
+    FDI catalog + event_classes.yml archives) -> match (sector_tags,
+    ticker->basket reverse-map, entity regex, EN+TH keyword overlap,
+    score>=3) -> 538 links in data/event_news_links.jsonl -> per-event
+    pre[t-10,t-1]/post[t0,t0+10] aggregates (n_items, sources, lexicon
+    sentiment per domain, slope, lead, burst) -> market-model CARs ->
+    hypotheses a-d vs 400 placebo rows (25 random non-event t0s/event,
+
+    Gotchas:
+    - Candidate pool is gitignored + live-only on idc03 served checkout;
+      worktree studies must pull /news-candidates into data/ first.
+    - 'covered-by-pool' in the script = window overlaps candidate td
+      SPAN (stragglers reach 2011), not density — real coverage gate is
+      match count; read n_events_matched/n_scored.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/2026-12-16-event-news-window-study.md.)

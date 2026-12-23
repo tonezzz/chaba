@@ -1,0 +1,584 @@
+id: political-alignment-classification-pilot-58f810
+title: 'Political-alignment classification pilot: revealed-reaction clustering + ownership validation'
+column: done
+updated: 2026-12-22 16:14
+priority: medium
+tags:
+- set
+- politics
+- research
+- event-study
+spec: 'Tony directive 2026-12-14: ''how about adding politic groups/sides relations, how can we classify them based
+  on political positions? by stock holder? by news or how they act on news?''
+
+
+  CONCEPT: Thai business groups have documented political alignments (academic literature on politically-connected
+  firms is Thailand-heavy — connected firms'' valuations moved materially around coups/elections/court rulings).
+  When regimes change, favored/disfavored groups diverge. If we can classify stocks by alignment, we get (a) regime-rotation
+  signals, (b) event-risk flags (sudden crashes on adverse rulings), (c) governance-quality input.
+
+
+  THREE CLASSIFICATION METHODS — pilot tests all, ranked by objectivity:
+
+  1. REVEALED REACTION (primary — objective, no subjective labeling): build a curated political-event calendar ~2005-2025
+  (elections 2007/2011/2019/2023, coups 2006/2014, PM changes, party dissolutions, major court rulings — ~20-30
+  events, manually curated CSV with event type + which side benefited). For each universe stock compute abnormal
+  returns in [-1,+3] day windows around each event (market model vs SET). CLUSTER stocks by reaction patterns —
+  groups emerge endogenously: who rallied when Thaksin-side won, who fell when Move Forward won the 2023 election
+  (documented: big-cap conglomerates CPALL/ADVANC/energy dropped on monopoly-crackdown fear). No prior assumptions
+  — price data reveals alignment.
+
+  2. SHAREHOLDER/BOARD MAPPING (structural, validates the clusters): Form 56-1 annual disclosures carry major shareholders
+  + board composition. Families/individuals/directors with political backgrounds (ex-ministers, ex-generals, political
+  family members). Harvest for top-80 universe — even a coarse owner-family tag per stock validates what the clusters
+  found.
+
+  3. NEWS CO-MENTION (weakest alone — use for refinement only): frequency/pattern of company appearing in political
+  news. Thai-language NLP is hard; note as v2.
+
+
+  TESTS once classified: (a) regime-rotation — after elections does the winning-side basket outperform forward 3-12m,
+  or is it priced within days? (b) event-risk — do high-alignment stocks show fatter tail crashes on adverse rulings
+  (they should per the literature)? (c) interaction with VI score — does political alignment explain any of the
+  inverted-sector behavior we already found?
+
+
+  OUTPUTS: event calendar CSV, per-stock reaction matrix + cluster assignments with confidence, validation vs ownership,
+  regime-rotation test results, report docs/reports/political-alignment-<date>.{md,json}.
+
+
+  CONSTRAINTS: INTERNAL/RESEARCH use only — political classification in Thailand is legally sensitive (lese-majeste/defamation);
+  reports stay in-repo private, never published externally. Use neutral cluster labels (cluster-A/B/C) in outputs,
+  with mapping documented separately and minimally. Honest power note: 20-30 events x ~80 stocks is thin — report
+  uncertainty, treat clusters as Bayesian hints not truth. Cross-country expansion is a LATER card (US sector reactions
+  to elections are well-documented) — Thailand first where effect is strongest.
+
+
+  DONE WHEN: calendar + reaction matrix + clusters committed, ownership validation attempted, regime-rotation test
+  verdict in report. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  attempts: 1
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits
+    supervised runs only (unattended:false) | exit=2 devin-task-political-alignment-classification-pilot-58f810-17976.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-politic'
+  queued_at: 1797656921
+  lane_stall:
+    qts: 1797656921
+    fb_at: 1797658767
+    parked: true
+  runner: tony-dell
+  task_id: 25691219-142659-tony-directive-2026-12-14-how-
+  sweep:
+    stale_running: 2026-12-19 14:34
+  verified: true
+ref: OPS-2463
+comms:
+- at: 2026-12-14 20:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:29
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-14 20:29
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-14 20:29
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.62 > 1.5)'
+- at: 2026-12-14 20:30
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-14 20:33
+  from: idc02
+  text: claimed
+- at: 2026-12-14 20:33
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17972 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-14 20:34
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-14 20:34
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 21:04'
+- at: 2026-12-14 21:05
+  from: idc02
+  text: claimed
+- at: 2026-12-14 21:05
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17972 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-14 21:05
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-14 21:05
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-14 21:05
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-14 22:05'
+- at: 2026-12-14 21:15
+  from: chaba
+  text: restarted zombie claim as devin-task-political-alignment-classification-pilot-58f810-17972 on idc02 — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-14 21:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-14 21:15
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-15 08:40
+  from: devin
+  text: retry requested
+- at: 2026-12-15 08:42
+  from: idc02
+  text: claimed
+- at: 2026-12-15 08:42
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17972 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 08:42
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 08:42
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 08:42
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:12'
+- at: 2026-12-15 08:43
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 09:12
+  from: idc02
+  text: claimed
+- at: 2026-12-15 09:13
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 09:13
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 09:13
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 09:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 10:13'
+- at: 2026-12-15 12:13
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 12:13
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.66 > 1.5)'
+- at: 2026-12-15 12:31
+  from: idc02
+  text: claimed
+- at: 2026-12-15 12:31
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 12:32
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 12:32
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-15 12:35
+  from: chaba
+  text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-15 15:32
+  from: idc02
+  text: claimed
+- at: 2026-12-15 15:33
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 15:33
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 15:33
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 15:33
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 16:03'
+- at: 2026-12-15 18:33
+  from: chaba
+  text: idc03 auto re-arm 2/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 18:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.32 > 1.5)'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:06
+  from: idc02
+  text: claimed
+- at: 2026-12-15 20:06
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 20:06
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 20:06
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 20:06
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 21:06'
+- at: 2026-12-15 21:07
+  from: idc02
+  text: claimed
+- at: 2026-12-15 21:07
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 21:08
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 21:08
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 21:08
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-16 00:08
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-16 00:08
+  from: local
+  text: 'pub alert: card fail: political-alignment-classification-pilot-58f810 on idc03 — retry-cap auto re-arms
+    exhausted (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-ed86d10b577f280a]'
+- at: 2026-12-18 09:28
+  from: tony
+  text: retry requested
+- at: 2026-12-18 09:29
+  from: idc02
+  text: claimed
+- at: 2026-12-18 09:29
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 09:30
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 09:30
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 09:30
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 10:00'
+- at: 2026-12-18 09:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 10:00
+  from: idc02
+  text: claimed
+- at: 2026-12-18 10:01
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 10:01
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 10:01
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 10:01
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 11:01'
+- at: 2026-12-18 12:11
+  from: tony
+  text: retry requested
+- at: 2026-12-18 12:12
+  from: idc02
+  text: claimed
+- at: 2026-12-18 12:12
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 12:13
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 12:43'
+- at: 2026-12-18 12:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-18 12:43
+  from: idc02
+  text: claimed
+- at: 2026-12-18 12:43
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 12:44
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 12:44
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 12:44
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 13:44'
+- at: 2026-12-18 13:47
+  from: tony
+  text: retry requested
+- at: 2026-12-18 13:56
+  from: tony
+  text: retry requested
+- at: 2026-12-18 14:00
+  from: idc02
+  text: claimed
+- at: 2026-12-18 14:00
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 14:01
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-political-alignment-classification-p
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 14:01
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-18 14:01
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 14:31'
+- at: 2026-12-18 14:31
+  from: idc02
+  text: claimed
+- at: 2026-12-18 14:31
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 14:32
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 14:32
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-18 14:32
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 15:32'
+- at: 2026-12-18 15:45
+  from: tony
+  text: retry requested
+- at: 2026-12-18 15:45
+  from: chaba
+  text: 'idc02 defers: disk headroom 313MB < 2048MB floor'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:24
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:26
+  from: idc02
+  text: claimed
+- at: 2026-12-18 16:27
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17975 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 16:27
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage
+    admits supervised runs only ( — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-18 16:27
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 16:57'
+- at: 2026-12-18 23:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:14
+  from: chaba
+  text: started devin-task-political-alignment-classification-pilot-58f810-17976 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-19 10:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage
+    admits supervised runs only ( — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-19 10:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-19 10:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-19 11:15'
+- at: 2026-12-19 12:01
+  from: tony
+  text: retry requested
+- at: 2026-12-19 12:03
+  from: tony
+  text: retry requested
+- at: 2026-12-19 12:08
+  from: tony
+  text: retry requested
+- at: 2026-12-19 12:39
+  from: chaba
+  text: 'lane stall: envelope political-alignment-classification-pilot-58f810 unserved — queued >30m targeting idc02
+    executor=opencode'
+- at: 2026-12-19 12:39
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 12:39
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:39
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.00 > 0.7)'
+- at: 2026-12-19 12:40
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:40
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:04
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:10
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 13:10
+  from: local
+  text: 'pub alert: card stalled: political-alignment-classification-pilot-58f810 on idc03 — lane stall: fallback
+    route unserved — parked — lane stall: fallback route unserved — parked [evt-dd4e3aa8441fec74]'
+- at: 2026-12-19 13:41
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 14:26
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 14:27
+  from: chaba
+  text: started devin-task-25691219-142659-tony-directive-2026-12-14-how- on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 14:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [per-bank-credit-detail-harvest-segment-l-657a13] primer injected 8 lesson(s):
+    `; [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01): 96-eve; [trading-verdicts-weaviate]
+    primer injected 8 lesson(s): `docs/reports/` IS trac; Job-side report commits on exec checkouts need the vi-paper-commit.sh
+    pattern (p; SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; Survivorship bias
+    operates on BOTH sides: the PIT universe''s '
+- at: 2026-12-19 14:29
+  from: devin
+  text: 'attempt running on tony-dell worktree (prior fails were lane-profile admission, not work). Data confirmed:
+    set_pit_stocks_tr (tr_close, split-adjusted) + groups.yaml ownership registry. Building event calendar + CAR
+    clustering study under experiments/political-alignment/.'
+- at: 2026-12-19 14:33
+  from: devin
+  text: 'DONE (attempt on tony-dell worktree, commit 5fc287e6afd, no push). Deliverables: experiments/political-alignment/
+    (catalog/political-events.csv 24 events 2005-2026, run_study.py, results/{reaction_matrix.csv,clusters.csv,cluster_stability.json,regime_rotation.csv,event_risk.json,ownership_crosstab.csv,results.json})
+    + docs/reports/political-alignment-2026-12-19.{md,json}. Verdicts: (a) clusters recover a bipolar political-event
+    sensitivity axis (cluster-mean zCAR corr -0.93, k=2 silhouette 0.10,'
+- at: 2026-12-19 14:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-142659-tony-directive-2026-12-14-how- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 14:35
+  from: chaba
+  text: 'merge-sweep: merged 0b1db24c (dispatch/25691219-142659-tony-directive-2026-12-14-how- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-142659-tony-directive-2026-12-14-how-.md)
+    — auto-closed'
+- at: 2026-12-19 14:35
+  from: local
+  text: 'pub milestone: card verified: political-alignment-classification-pilot-58f810 on idc03 — merged 0b1db24c
+    (dispatch/25691219-142659-tony-directive-2026-12-14-how- from tony-dell) -> origin/master — verified — a — merged
+    0b1db24c (dispatch/25691219-142659-tony-directive-2026-12-14-how- from tony-dell) -> origin/master — verified
+    — auto-closed [evt-61fee219b1f4b5fb]'
+- at: 2026-12-19 14:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-142659-tony-directive-2026-12-14-how-,
+    branch dispatch/25691219-142659-tony-directive-2026-12-14-how- on tony-dell'
+- at: 2026-12-19 14:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 14:38
+  from: chaba
+  text: pushed dispatch/25691219-142659-tony-directive-2026-12-14-how- to origin
+- at: 2026-12-19 14:38
+  from: chaba
+  text: dispatch/25691219-142659-tony-directive-2026-12-14-how- already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 14:26
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 14:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-142659-tony-directive-2026-12-14-how-.md

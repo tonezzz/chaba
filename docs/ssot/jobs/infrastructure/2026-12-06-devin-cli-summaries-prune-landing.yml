@@ -1,0 +1,46 @@
+job: devin-cli-summaries-prune-landing-20261206
+title: devin-cli-summaries-prune landed — omen exec-checkout WIP resolved
+date: 2026-12-06
+domain: infrastructure
+card: omen-exec-checkout-holds-uncommitted-dev-8bd317
+ref: OPS-1835
+summary: >-
+  Resolved the tony-omen exec-checkout WIP flagged by the card: the dirty
+  ssot.jobs.yml hunk had already self-cleaned via git-safe-pull, while
+  the job payload (script + rendered units) survived only as untracked
+  files byte-identical to unmerged branch feat/devin-cli-summaries-prune
+  (3ed0063cc8d). Cherry-picked that commit onto the dispatch branch so it
+  lands on master at close-out, then installed the units on omen ahead of
+  the merge — Persistent=true fired the missed Sun 06:00 elapse
+  immediately and the service ran clean (exit 0, 0 deletes, all 141
+  remaining history files <30d young). Next elapse Sun 2026-12-13 06:00.
+
+state_found:
+  ssot_jobs_yml: >-
+    CLEAN on omen — the card's "+20 lines uncommitted" premise was stale
+    (filed 2026-12-05 16:39); a safe-pull autostash-pop reset had already
+    restored it to HEAD. Checkout was 26 behind origin/master, sync
+    healthy.
+  untracked_payload: >-
+    scripts/devin/cli-summaries-prune.py + systemd/generated/tony_omen/
+    devin-cli-summaries-prune.{service,timer} — sha256-verified identical
+    to branch commit 3ed0063cc8d, so safe-pull's untracked-collision
+    resolution will absorb them silently post-merge.
+  live_units: >-
+    absent — jobs-render-live-unit-drift-remediation removed the "orphan"
+    timer on 2026-12-05 (it was unrendered-from-undeclared at the time).
+
+changes:
+  - "cherry-pick 3ed0063cc8d -> 3538a478c30 on dispatch/20261206-112522-omen-exec-checkout-holds-uncom: ssot.jobs.yml job entry (Sun 06:00, persistent, timeout 15m) + scripts/devin/cli-summaries-prune.py (277 lines) + rendered tony_omen unit pair — applied clean, no conflict with batch-2 additions"
+  - "omen ~/.config/systemd/user/: installed the two rendered units, daemon-reload, systemctl --user enable --now devin-cli-summaries-prune.timer"
+
+verified_state:
+  render_check: "python3 scripts/render-jobs.py --check -> OK 339 jobs, 8 hosts; re-render of the job is byte-identical to committed generated units"
+  script: "python3 -m py_compile OK; triple-guarded deletes (30d age + session-audit marker + MDDB devin/<sid> doc exists, paginated /search); MDDB unreachable => zero deletes; audit events to timeline.jsonl"
+  live_run: "Persistent catch-up fired service at 11:31:45 +07 — exit 0/SUCCESS in 14.4s; 'summaries: 0 deleted (kept: young=141)'; backups/logs 0; no MDDB-unreachable warning"
+  timer: "list-timers next elapse Sun 2026-12-13 06:00 +07; enabled"
+
+leftovers:
+  - "origin/feat/devin-cli-summaries-prune is redundant post-merge (cherry-picked, not merged — --merged won't flag it); safe to delete remote branch after this dispatch lands"
+  - "omen checkout still carries unrelated ' M docs/ssot/jobs/kanban/2026-12-06-lesson-qc.yml' — autostash territory, out of scope"
+  - "omen untracked .local-*/.bak-* sidecars are routine safe-pull residue; untouched"

@@ -1,0 +1,134 @@
+title: MDDB ops-bank retention policy — declared in SSOT, enforced by prune-old-docs (MEM-1701 option b)
+subtitle: host-logs bounded to 3d/~120k docs via export+delete-batch; 475,745-doc backlog drain restarted post-compaction
+icon: database
+job: mddb-ops-retention-policy
+date: 2026-12-04
+host: idc03 (mddb-ops :11026) — dispatch worktree on con01
+card: mddb-ops-host-logs-retention (MEM-1741; parent decision MEM-1701 a+c done)
+actor: devin (dispatch worktree dispatch/20261204-191828-mem-1701-decision-was-a-c-comp)
+status: policy declared + merged-pending; backlog drain running on idc03 (nohup, idempotent)
+
+context: |
+  MEM-1701 chose a+c for the mddb-ops 62G bloat: offline compact
+  (62G -> 5.8G, swapped 2026-12-04 ~15:34 +07, precompact file kept as
+  mddb.db.precompact-20261204) + daily restart. Option (b) — retention —
+  is the actual growth fix and was still open: host-logs ~590k docs,
+  deleteWhere drains ~55/min, DB regrew write-latency stalls within
+  hours of the compact.
+
+live_state_verified: |
+  - /v1/stats on :11026 (computed 15:45 +07): host-logs documentCount
+    589,815, metaIndexCount 2,976,634; device-telemetry 37,375;
+    host-logs-state 67. mddb.db = 5.8G post-compact.
+  - prune-old-docs.service ran 09:30 today and FAILED to prune
+    host-logs: export died at ~8.8min on the still-bloated 62G DB
+    ("Remote end closed connection") — 0 deletes. The BULK path had no
+    fallback and no mid-stream retry.
+  - Write latency was badly degraded 18:14-19:2x +07: every /v1/add and
+    /v1/ingest handler ran 120-280s past the 120s write timeout. Causes:
+    residual bloat + the Nov-30 drain (PID running 4d7h) retrying
+    500-doc delete-batch chunks that all timed out — orphaned server-side
+    txs stacking on the single bbolt write lock.
+  - Killed the stale drain (its remaining keys were a subset of the
+    fresh expired set). Post-kill export of the full collection
+    completed in 92s: 593,822 docs scanned, 475,745 expired >3d —
+    ~84% of the collection was backlog; in-window ~= 118k docs
+    (~39k/day inflow at 3d retention).
+
+policy_declared: |
+  New SSOT file docs/ssot/infrastructure/ssot.mddb-retention.yml —
+  per-collection max_age_days + ts_key + bank + enforcement path
+  (bulk|auto), plus external_enforcement (device-telemetry 7d via
+  job:device-telemetry-prune) and not_pruned (ops-digests,
+  ada-ha-scenario-reports, host-logs-state, maxRevisions-bounded banks).
+  Banks: leader :11023 (frozen residue only), ops :11026, ada_ops
+  :11025. maxRevisions=10 fleet policy referenced as the revision bound.
+  Registered in ssot.index.yml (both sections) and noted on the
+  prune-old-docs job entry in ssot.jobs.yml.
+
+script_changes: |
+  scripts/ada/prune-old-docs.py now loads sweeps from the SSOT file at
+  run time (built-in POLICY = fallback for non-checkout runs); main()
+  iterates declared (collection, bank, ts_key, days, path) entries —
+  the hardcoded leader-residue special case is now a declared entry.
+  sweep_bulk export gained whole-export retry x3 (mid-stream kills were
+  crashing the sweep — IncompleteRead observed live). host-logs-drain.py
+  gained --delay N (pace between delete-batch chunks so live writes keep
+  bbolt write-lock slots). tests/ada/test_lane_retention.py updated +
+  new SSOT-consistency test; 35 pass.
+
+drain_restart: |
+  Fresh enumeration post-compaction: /tmp/host-logs-export-keys.py on
+  idc03 streamed /v1/export -> /tmp/expired-keys-fresh.jsonl (475,745
+  keys, cutoff 2026-12-01). Copied to
+  ~/mddb-ops-drain-out-20261204/. New drain running:
+    python3 /tmp/host-logs-drain.py delete --keys expired-keys-fresh.jsonl
+      --dst http://100.102.134.91:11026/v1 --chunk 200 --delay 1
+      --collection host-logs   (nohup, log: drain.log)
+  chunk=200 + 1s delay keeps txs short (~9s/call observed, ~23 docs/s)
+  so live writes keep bbolt write-lock slots — verified: 0 write
+  timeouts in journal after drain start vs ~2.5/min during the
+  congestion collapse. First drain attempt (chunk=300) was killed
+  before it could repeat the orphan-tx pattern; it had deleted ~4k.
+  IMPORTANT OPS LESSON: the 18:14-20:10 write-timeout collapse was
+  orphan delete-batch txs stacking on the single write lock after the
+  old drain's chunks began timing out — resolved by killing all drain
+  clients AND restarting mddb-ops (ops-daily-restart.sh, health-gated).
+  Post-restart ingest probe: 1 doc in 0.1s. The daily 04:30 restart
+  remains the backstop; this mid-day restart was the same script.
+  At ~23 docs/s the 475k backlog drains in ~5-6h; daily 09:30
+  sweep_bulk takes over for steady state (~39k/day expired at 3d
+  window ~= 1-1.5h/day of deletes).
+  WORK ITEMS LEFT ON IDCDC03: ~/mddb-ops-drain-out-20261204/
+  (expired-keys-fresh.jsonl 31MB + drain.log) and the OLD
+  ~/mddb-ops-drain-out/ (expired-keys.jsonl + drain2.log) — delete both
+  after host-logs doc count stabilizes ~120k.
+  ALSO: mddb.db.precompact-20261204 (62G rollback) still on idc03 —
+  delete after a few stable days (disk: 102G free, not urgent).
+
+dry_run_evidence: |
+  Ran live on idc03 (/tmp/retention-ssot = worktree script + SSOT file):
+    host-logs: expired 472703/584837, would delete 472703
+      (>3d on ts @100.102.134.91:11026, export+delete-batch, export 79s)
+    host-logs: expired 0, would delete 0
+      (>14d on ts @100.102.134.91:11023, deleteWhere) in 0s
+  Confirms: SSOT policy loads (both declared entries swept), export
+  path healthy post-compact+restart, leader residue clean.
+  Earlier same-day attempts failed twice for real reasons now fixed:
+  export died at ~8.8min on the pre-compact 62G DB, then mid-stream
+  IncompleteRead under congestion — hence the whole-export retry.
+
+done_when_status: |
+  - retention policy declared in SSOT: YES (ssot.mddb-retention.yml)
+  - job deployed: prune-old-docs.timer already live on idc03 09:30 daily
+    (hand-installed unit, unlimited timeout); script+policy reach it on
+    merge via chaba-repo-sync — until then the live copy still has the
+    BULK path (merged 2026-11-30) but not the SSOT loader/retry.
+  - host-logs doc count bounded: in progress — drain removes the
+    475k backlog; steady-state bound ~= inflow x 3d ~= 120k docs once
+    daily sweep_bulk keeps up (verified export path works post-compact).
+  - write latency stable without daily restarts: NOT YET VERIFIED —
+    needs the backlog drained + a few days of observation. mddb-ops
+    daily restart (04:30) stays armed meanwhile; retiring it is a
+    follow-up decision once latency holds.
+
+verify: |
+  - policy loads: python3 -c "import importlib.util; ..." or run
+    scripts/ada/prune-old-docs.py --dry-run --only host-logs on idc03
+    after merge — expect "host-logs: expired N/593822, would delete N
+    (>3d on ts @100.102.134.91:11026, export+delete-batch ...)"
+  - drain progress: ssh idc03 'tail ~/mddb-ops-drain-out-20261204/drain.log'
+  - doc count: POST /v1/stats {} on :11026 — host-logs documentCount
+    should fall 589,815 -> ~120k; metaIndexCount should shrink with it.
+  - write latency: journalctl --user -u mddb-ops.service | grep -c
+    "write timeout" should trend to ~0/day after drain completes.
+  - tests: python3 -m pytest tests/ada/test_lane_retention.py
+
+lessons_pending:
+  - "prune-old-docs sweep_bulk export needs WHOLE-stream retry, not just
+    connect retry — server kills long exports mid-flight under
+    congestion (IncompleteRead). Fixed in this dispatch."
+  - "delete-batch drains at chunk=500 with client timeouts still commit
+    server-side but stack orphaned write txs on the single bbolt lock —
+    that is what starved /v1/add writes to 120-280s on 2026-12-04.
+    chunk=300 + --delay paces it."

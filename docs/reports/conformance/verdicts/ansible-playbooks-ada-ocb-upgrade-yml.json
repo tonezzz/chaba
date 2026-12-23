@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/ada-ocb-upgrade.yml",
+  "slug": "ansible-playbooks-ada-ocb-upgrade-yml",
+  "audited_at": "2026-12-05T08:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Approval-gated write path for the OpenChamber (ada-ocb) pane on idc02: probes the pane group, gates on ocb_change_approved + card traceability, starts the host's own openchamber-update.service, then re-runs the shared verify contract.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Textbook prep-plan-apply-verify (OPS-1424): defaults to dry-run via vars/ada-ocb-upgrade.yml ocb_change_approved=false; --check --diff is a genuine simulation (write guarded by `not ansible_check_mode`).",
+    "Apply-stage asserts from ssot.ansible-change-procedure.yml var_contract are all present: approval var, card_ref/card_id traceability assert (OPS-1424 3A), rollback stated BEFORE the write task, narrow target (idc02 only, asserted as declared ocb_role=primary).",
+    "Delegates the actual upgrade to the host's own openchamber-update.service (fail-loud, patch-first) instead of re-implementing npm logic — matches 'never hand-edit a playbook-managed file' rollback doctrine.",
+    "Post-write gate reuses tasks/ada-ocb-assert.yml — the exact verify contract, so producer proof is the same check that detects drift.",
+    "Registered in ssot.ansible-change-procedure.yml playbook_registry (line 49).",
+    "All referenced files exist: vars/ada-ocb-upgrade.yml, tasks/ada-ocb-probe.yml, tasks/ada-ocb-assert.yml, inventory/group_vars/ocb_pane.yml.",
+    "ansible-playbook --syntax-check: clean."
+  ],
+  "drift_or_risk": "None found. Minor note: the playbook's preflight play runs `hosts: ocb_pane:!disabled` (both idc02 and tony-dell fallback) while the write play is idc02-only — intentional and documented (probe both, write primary).",
+  "followups": [],
+  "evidence": "ansible --syntax-check pass; ssot.ansible-change-procedure.yml prep_plan_apply_verify stages + playbook_registry entry verified by inspection."
+}

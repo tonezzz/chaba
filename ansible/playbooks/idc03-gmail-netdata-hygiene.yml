@@ -1,0 +1,126 @@
+---
+# idc03-gmail-netdata-hygiene.yml — converge the hand-installed
+# gmail-netdata-hygiene script + user units on idc03 (card
+# ansible-declare-session-ops-changes, item b).
+#
+# Live since 2026-12-16 (deployed ad-hoc during the netdata mail
+# flood work): ~/.local/bin/gmail-netdata-hygiene.py keeps
+# no-reply@netdata.cloud mail out of the inbox — files new mail into
+# the Archive/Monitoring/Netdata label (INBOX+UNREAD stripped) and
+# trashes label mail older than 7d. gmail-netdata-hygiene.timer fires
+# it hourly. The 2026-12-19 netdata-mail-digest-lane dispatch flagged
+# it as an uncataloged hand-installed timer (timer-catalog-audit) —
+# this playbook + ansible/files/idc03/* is the declaration; it is NOT
+# an ssot.jobs.yml job because the script is a tony-owned ~/.local/bin
+# tool, not a repo-exec job (repo path is only used to find gmail.py).
+#
+# Canonical files (verbatim captures of the live copies, verified
+# byte-identical 2026-12-19):
+#   ansible/files/idc03/local-bin/gmail-netdata-hygiene.py
+#   ansible/files/idc03/user-units/gmail-netdata-hygiene.{service,timer}
+#
+# --check run is a read-only report (copy drift + timer/service state).
+# A plain run converges the files — the copy IS the converge
+# (deploy-mcp-scripts.yml precedent: idempotent content-compare copies,
+# no apply gate on file payloads). Only enabling the timer is gated
+# and requires card traceability:
+#   ansible-playbook playbooks/idc03-gmail-netdata-hygiene.yml \
+#     --limit idc03 -e gmail_hygiene_apply=true -e card_id=<card>
+# Enable only — the oneshot service is never restarted by converge;
+# the timer's next hourly fire picks up any script change.
+#
+# Rollback: `systemctl --user disable --now gmail-netdata-hygiene.timer`
+# on idc03 and remove the three installed files.
+
+- name: idc03 gmail-netdata-hygiene — converge script + user units
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    gmail_hygiene_apply: false
+    gmail_hygiene_files: "{{ playbook_dir }}/../files/idc03"
+    gmail_hygiene_script_src: "{{ gmail_hygiene_files }}/local-bin/gmail-netdata-hygiene.py"
+    gmail_hygiene_script_dest: /home/tony/.local/bin/gmail-netdata-hygiene.py
+    gmail_hygiene_unit_dir: /home/tony/.config/systemd/user
+    gmail_hygiene_unit_files:
+      - gmail-netdata-hygiene.service
+      - gmail-netdata-hygiene.timer
+
+  tasks:
+    - name: Scope guard — apply requires --limit idc03
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc03'
+          - (not (gmail_hygiene_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit idc03; apply additionally requires
+          -e gmail_hygiene_apply=true.
+
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e gmail_hygiene_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - gmail_hygiene_apply | bool
+        - not ansible_check_mode
+      tags: [always]
+
+    - name: Install gmail-netdata-hygiene.py
+      ansible.builtin.copy:
+        src: "{{ gmail_hygiene_script_src }}"
+        dest: "{{ gmail_hygiene_script_dest }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      register: gmail_hygiene_script_copy
+      tags: [script]
+
+    - name: Install gmail-netdata-hygiene user units
+      ansible.builtin.copy:
+        src: "{{ gmail_hygiene_files }}/user-units/{{ item }}"
+        dest: "{{ gmail_hygiene_unit_dir }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ gmail_hygiene_unit_files }}"
+      loop_control:
+        label: "{{ item }}"
+      register: gmail_hygiene_unit_copy
+      tags: [units]
+
+    - name: Reload user systemd when a unit file changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: gmail_hygiene_unit_copy is changed
+      tags: [units]
+
+    - name: Enable gmail-netdata-hygiene.timer (apply only — never start the oneshot)
+      ansible.builtin.command: systemctl --user enable gmail-netdata-hygiene.timer
+      changed_when: false
+      failed_when: false
+      when: gmail_hygiene_apply | bool
+      tags: [enable]
+
+    - name: Report timer + service state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled gmail-netdata-hygiene.timer 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active gmail-netdata-hygiene.timer 2>/dev/null
+        printf ' / svc-last: '
+        systemctl --user show gmail-netdata-hygiene.service -p Result -p ExecMainStatus --value 2>/dev/null | tr '\n' ' '
+      register: gmail_hygiene_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [report]
+
+    - name: Show gmail-netdata-hygiene state
+      ansible.builtin.debug:
+        msg: "{{ gmail_hygiene_state.stdout_lines | default([]) | join('') }}"
+      tags: [report]

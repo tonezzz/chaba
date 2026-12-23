@@ -1,0 +1,26 @@
+{
+ "unit": "ansible/playbooks/idc03-memory-guard.yml",
+ "purpose": "Bound idc03's memory hogs after the 2026-11-27 global-OOM loop: retune stale idc01-era mddb drop-ins, cap mddb/mddb-cms/mddb-ops/jevos/runner-agent (+ dormant litellm rollback copy), apply live via systemctl set-property with no service restart.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Textbook prep-plan-apply-verify: approval var (idc03_memory_guard_approved) + card_id/card_ref assert required for real runs; PREP preview default; --check --diff usage documented.",
+  "Backup-before-mutate: timestamped backup_root copies of stale drop-ins before removal; rollback path stated in header (restore backups, remove managed drop-ins, re-apply old properties).",
+  "Consumer/producer verification built in: reads back effective MemoryHigh/MemoryMax/MemorySwapMax via systemctl show and asserts they match the guard; reports OOMScoreAdjust honestly (exec-time, needs natural restart).",
+  "Quadlet env boundary documented (MEM-2207): correctly keeps Environment= out of drop-ins and points container env at stacks/idc03/*.container — avoids a known footgun.",
+  "litellm masked-unit handling is deliberate and documented (drop-in installed as dormant bound, excluded from set-property loop)."
+ ],
+ "drift_or_risk": [
+  "Uses systemctl --machine=tony@.host --user with become:true while play become:false — works but is an unusual privilege path; not a rubric violation.",
+  "Caps are tuned to 2026-11-27 observed peaks; if workload mix shifts the MemoryHigh values may need retuning — inherent to the design, noted in comments."
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; full read of 359-line playbook against all three rubric files",
+ "at": "2026-12-20T21:45:00+07:00",
+ "actor": "devin"
+}

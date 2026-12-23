@@ -1,0 +1,361 @@
+id: scorer-sanity-harness-bounds-checks-dege-8bcbfb
+title: 'Scorer sanity harness: bounds checks + degenerate-model detection for vi-score inputs/outputs'
+column: done
+updated: 2026-12-16 06:04
+priority: high
+tags:
+- vi-quant
+- data-quality
+- research
+spec: 'Tony directive 2026-12-14 weakness audit — card the fix. The VI scorer silently produces degenerate outputs
+  on certain business models: observed BKNG IV=2272 vs price=155 (14x gap, impossible), FOX IV=61 billion, score-87.5
+  AMATA vs score-74.1 alternate run (5+pt version drift). Bad inputs produce confident-looking scores and nothing
+  catches them.
+
+
+  BUILD: sanity harness (script + wired into vi-score pipeline or as a post-score validator) checking per-name:
+
+  1. OUTPUT bounds: intrinsic value within plausible band vs price (e.g. IV/price > 5x or < 0.2x = flag); FCF yield
+  > 100% or < -50% = flag; P/E > 200 or negative-earnings positive-P/E = flag; any subscore combination producing
+  total outside [0,100] = error.
+
+  2. INPUT plausibility: negative equity with positive IV = flag (DCF can''t rescue negative equity); shares outstanding
+  sanity vs market cap; revenue/employee or revenue/asset outliers; YoY fundamental jumps > 5x = suspect restatement
+  or bad data.
+
+  3. MODEL-MISMATCH detection: financials/insurers/REITs where bank-style FCF math may not apply — flag ''model-may-not-fit-sector''
+  rather than emit confident score. Sector-aware exemptions table (which sectors get which checks).
+
+  4. VERSION DRIFT guard: alternate scorecard runs differ >5pts — log deltas, flag names where scorer-version sensitivity
+  is high (unstable scores should not feed gates).
+
+  5. OUTPUT: per-name flag list appended to assessment drafts (new forensic line ''score_sanity'') + machine-readable
+  json; report docs/reports/scorer-sanity-<date>.{md,json} listing all current universe names that trip checks.
+  Known-live cases to verify: BKNG, FOX, any current gate-passers.
+
+
+  DONE WHEN: harness script committed, runs on current universe, report shows which scores are trustworthy vs degenerate;
+  sanity flags wired into vi-assess draft generation (or documented why not). Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261215-085130-tony-directive-2026-12-14-weak.service: Failed with result ''exit-code''.
+    | devin-task-20261215-085130-tony-directive-2026-12-14-weak.service: Consumed 3.785s CPU time over 5.853s wall
+    clock time, 265.7M memory peak.'
+  runner: con01
+  task_id: 20261215-115420-tony-directive-2026-12-14-weak
+  sweep:
+    stale_running: 2026-12-15 12:03
+  verified: true
+ref: OPS-2486
+comms:
+- at: 2026-12-14 20:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 20:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-14 20:58
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 20:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.80 > 0.7)'
+- at: 2026-12-14 20:58
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:58
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T14:03:53Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:58
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:58
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-14 20:59
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.89 > 0.7)'
+- at: 2026-12-14 20:59
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.76 > 0.75)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:04
+  from: mn01
+  text: claimed
+- at: 2026-12-14 21:04
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 21:05
+  from: chaba
+  text: started devin-task-20261214-210531-tony-directive-2026-12-14-weak on mn01 (dispatch executor=claude)
+- at: 2026-12-14 21:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [vi-mid-cap-universe-expansion-score-flag-080f5f] primer injected 8 lesson(s):
+    [; [economic-linkage-atlas-input-output-tabl-7828e1] primer injected 8 lesson(s): [; [vi-forensic-flags-auto-red-flag-scorecar-07ea70]
+    Follow-up study done (scripts/; runbook docs/kb/memory-audit.md: Memory audit — KK misses, confident-gate incide;
+    vi-score gate-passers can carry absurd IV (FOX ~$61B) from dual-class share-coun; [market-report-research-ingest]
+    auto-merge not done: push rej'
+- at: 2026-12-14 21:08
+  from: mn01
+  text: 'finished (failed): exit=1 sk-20261214-210531-tony-directive-2026-12-14-weak.service: Failed with result
+    ''exit-code''. | devin-task-20261214- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:08
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-210531-tony-directive-2026-12-14-weak (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:08
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-14 21:38'
+- at: 2026-12-14 21:09
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-14T14:38:43Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:09
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T14:37:44Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:09
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T14:39:11Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:10
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:39:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:10
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:39:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:11
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:19
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:41
+  from: mn01
+  text: claimed
+- at: 2026-12-14 21:41
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 21:42
+  from: chaba
+  text: started devin-task-20261214-214153-tony-directive-2026-12-14-weak on mn01 (dispatch executor=claude)
+- at: 2026-12-14 21:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [vi-mid-cap-universe-expansion-score-flag-080f5f] primer injected 8 lesson(s):
+    [; [economic-linkage-atlas-input-output-tabl-7828e1] primer injected 8 lesson(s): [; [vi-forensic-flags-auto-red-flag-scorecar-07ea70]
+    Follow-up study done (scripts/; runbook docs/kb/memory-audit.md: Memory audit — KK misses, confident-gate incide;
+    vi-score gate-passers can carry absurd IV (FOX ~$61B) from dual-class share-coun; [market-report-research-ingest]
+    auto-merge not done: push rej'
+- at: 2026-12-14 21:44
+  from: mn01
+  text: 'finished (failed): exit=1 task-20261214-214153-tony-directive-2026-12-14-weak.service: Failed with result
+    ''exit-code''. | devin-task-2026121 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-14 21:44
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-214153-tony-directive-2026-12-14-weak (rate limit)
+    — mn01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:44
+  from: chaba
+  text: 'mn01 retry backoff: fail 2/3 — next claim not before 12-14 22:44'
+- at: 2026-12-15 08:40
+  from: devin
+  text: retry requested
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.43 > 0.7)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.02 > 0.8)'
+- at: 2026-12-15 08:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.19 > 0.7)'
+- at: 2026-12-15 08:41
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 08:41
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-15 08:42
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-15 08:43
+  from: chaba
+  text: started devin-task-20261215-084255-tony-directive-2026-12-14-weak on tony-macbook (dispatch executor=claude)
+- at: 2026-12-15 08:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): [scorer-sanity-harness-bounds-checks-dege-8bcbfb] primer injected 8 lesson(s):
+    [; [scorer-sanity-harness-bounds-checks-dege-8bcbfb] finished (failed): exit=1 sk-2; [scorer-sanity-harness-bounds-checks-dege-8bcbfb]
+    finished (failed): exit=1 task; [vi-mid-cap-universe-expansion-score-flag-080f5f] primer injected 8 lesson(s):
+    [; [economic-linkage-atlas-input-output-tabl-7828e1] primer injected 8 lesson(s): [; [vi-forensic-flags-auto-red-flag-scorecar-07ea70]
+    Follow-up s'
+- at: 2026-12-15 08:46
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261215-084255-tony-directive-2026-12-14-weak.service: Failed with result
+    ''exit-code''. | devin-task-20261215- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-084255-tony-directive-2026-12-14-weak (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-15 09:16'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-15T02:16:20Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:46
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:16:46Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:47
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T02:16:20Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:48
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 08:49
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 08:51
+  from: chaba
+  text: started devin-task-20261215-085130-tony-directive-2026-12-14-weak on tony-omen (dispatch executor=claude)
+- at: 2026-12-15 08:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): [scorer-sanity-harness-bounds-checks-dege-8bcbfb] primer injected 8 lesson(s):
+    [; [scorer-sanity-harness-bounds-checks-dege-8bcbfb] finished (failed): exit=1 sk-2; [scorer-sanity-harness-bounds-checks-dege-8bcbfb]
+    finished (failed): exit=1 task; [vi-mid-cap-universe-expansion-score-flag-080f5f] primer injected 8 lesson(s):
+    [; [economic-linkage-atlas-input-output-tabl-7828e1] primer injected 8 lesson(s): [; [vi-forensic-flags-auto-red-flag-scorecar-07ea70]
+    Follow-up s'
+- at: 2026-12-15 08:52
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261215-085130-tony-directive-2026-12-14-weak.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-15 08:52
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-15 09:22'
+- at: 2026-12-15 11:53
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:53
+  from: con01
+  text: claimed
+- at: 2026-12-15 11:53
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-15 11:54
+  from: chaba
+  text: started devin-task-20261215-115420-tony-directive-2026-12-14-weak on con01 (dispatch executor=claude)
+- at: 2026-12-15 11:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): [scorer-sanity-harness-bounds-checks-dege-8bcbfb] primer injected 8 lesson(s):
+    [; [scorer-sanity-harness-bounds-checks-dege-8bcbfb] finished (failed): exit=1 evin; [scorer-sanity-harness-bounds-checks-dege-8bcbfb]
+    finished (failed): exit=1 sk-2; [scorer-sanity-harness-bounds-checks-dege-8bcbfb] finished (failed): exit=1
+    sk-2; [scorer-sanity-harness-bounds-checks-dege-8bcbfb] finished (failed): exit=1 task; [vi-mid-cap-universe-expansion-score-flag-080f5f]
+    primer inje'
+- at: 2026-12-15 12:01
+  from: devin
+  text: 'DONE. Built scripts/vi-score-sanity.py — read-only post-score validator auditing all committed scorecard
+    reports (run-1, run-2, vi-us EDGAR scores + pilots; auto-discovers future scorecards). Checks: OUTPUT bounds
+    (iv/px [0.2,5], fcf_yield [-50%,100%], P/E>200, pos-P/E-on-neg-earnings, div_yield, score [0,100] + subscore
+    sums), INPUT plausibility (neg-equity+IV, share bounds + shares-vs-mktcap, revenue/assets>3x, YoY>5x), MODEL-MISMATCH
+    sector table (fin/REIT warn+FCF downgrade, utilities degrad'
+- at: 2026-12-15 12:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-115420-tony-directive-2026-12-14-weak no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-15 12:04
+  from: chaba
+  text: 'merge-sweep: merged cce7cf30 (dispatch/20261215-115420-tony-directive-2026-12-14-weak from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-115420-tony-directive-2026-12-14-weak.md)
+    — auto-closed'
+- at: 2026-12-15 12:04
+  from: local
+  text: 'pub milestone: card verified: scorer-sanity-harness-bounds-checks-dege-8bcbfb on idc03 — merged cce7cf30
+    (dispatch/20261215-115420-tony-directive-2026-12-14-weak from con01) -> origin/master — verified — auto- — merged
+    cce7cf30 (dispatch/20261215-115420-tony-directive-2026-12-14-weak from con01) -> origin/master — verified —
+    auto-closed [evt-1b59f65be2314448]'
+- at: 2026-12-15 12:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-115420-tony-directive-2026-12-14-weak,
+    branch dispatch/20261215-115420-tony-directive-2026-12-14-weak on con01'
+- at: 2026-12-15 12:05
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 12:05
+  from: chaba
+  text: pushed dispatch/20261215-115420-tony-directive-2026-12-14-weak to origin
+- at: 2026-12-15 12:05
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261215-115420-tony-directive-2026-12-14-weak - not something
+    we can merge — close will block until merged'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (2a2bf16) [2026-12-15T05:17]
+    — maps to OPS-2486'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (cce7cf3) [2026-12-15T05:06]
+    — maps to OPS-2486'
+claim:
+  since: 2026-12-15 11:53
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 12:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-115420-tony-directive-2026-12-14-weak.md

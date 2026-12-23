@@ -48,11 +48,10 @@ PAGE = r"""<!doctype html>
   <title>Board</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    html { font-size: 18px; }
+    html { font-size: 16px; }
     .bg-bg { background-color: #1a1a2e; }
     .bg-card { background-color: #16213e; }
     .badge { font-size:12px; padding:1px 5px; border-radius:4px; white-space:nowrap; }
-    #ny-body { max-height:34vh; overflow-y:auto; }
     #live-dot.tick { animation:dotblip .8s ease-out; }
     @keyframes dotblip { 0%{transform:scale(1.8);} 100%{transform:scale(1);} }
     .col.doing-hot .col-count { animation:dpulse 1.6s infinite; }
@@ -61,14 +60,15 @@ PAGE = r"""<!doctype html>
     @keyframes mvflash { 0%{background:#16457f;border-color:#38bdf8;} 100%{background:transparent;} }
 
     /* ---- Planka-style columns ---- */
-    #board { flex:1; min-height:0; display:flex; gap:10px; padding:10px 12px 34px; overflow-x:auto; }
-    .col { flex:1 1 0; min-width:230px; max-width:420px; display:flex; flex-direction:column;
+    #board { flex:1; min-width:0; min-height:0; display:flex; gap:8px;
+             padding:6px 8px 8px; overflow-x:auto; }
+    .col { flex:1 1 0; min-width:230px; display:flex; flex-direction:column;
            background:#141c33; border:1px solid #232f52; border-radius:10px; min-height:0; }
-    .col-head { display:flex; align-items:center; gap:6px; padding:7px 10px 5px;
+    .col-head { display:flex; align-items:center; gap:6px; padding:6px 8px 4px;
                 font-size:12px; font-weight:600; letter-spacing:.3px; color:#cbd5e1; }
     .col-count { margin-left:auto; font-size:10px; font-weight:600; background:#263356;
                  color:#93c5fd; border-radius:8px; padding:1px 7px; }
-    .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 8px 8px; }
+    .col-list { flex:1; min-height:0; overflow-y:auto; padding:2px 6px 6px; }
     .col.drop-hint { border-color:#38bdf8; background:#152238; }
     .col.drop-hint .col-head { color:#7dd3fc; }
     .col-nope { opacity:.35; }
@@ -90,11 +90,11 @@ PAGE = r"""<!doctype html>
 
     /* ---- tight card rows; density via #board class ---- */
     .card { cursor:pointer; border:1px solid #2a3a63; border-radius:7px; background:#1b2745;
-            padding:5px 7px; margin-bottom:5px; }
+            padding:4px 6px; margin-bottom:4px; }
     .card:hover { background:#22315a; }
     .card.dragging { opacity:.4; }
     .card .ttl { font-size:16px; line-height:1.3; }
-    .card .meta { display:flex; align-items:center; gap:4px; margin-top:3px; flex-wrap:wrap; }
+    .card .meta { display:flex; align-items:center; gap:4px; margin-top:2px; flex-wrap:wrap; }
     .card .brief-line { display:none; font-size:13px; color:#94a3b8; margin-top:2px;
                         overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     /* compact: title + affordance chips only */
@@ -108,51 +108,54 @@ PAGE = r"""<!doctype html>
     .autobox .auto-tog { font-size:10.5px; color:#64748b; cursor:pointer; user-select:none; }
     .more-tog { font-size:10.5px; color:#64748b; cursor:pointer; user-select:none; padding:4px 6px; }
 
-    /* ---- modal card view ---- */
-    #overlay { position:fixed; inset:0; background:rgba(5,9,20,.72); z-index:60;
-               display:none; align-items:flex-start; justify-content:center; padding:5vh 12px 8vh; }
-    #overlay.open { display:flex; }
-    #modal { width:100%; max-width:720px; max-height:88vh; overflow-y:auto;
-             background:#141c33; border:1px solid #2f3f6b; border-radius:12px; padding:16px 18px; }
-    #modal pre { white-space:pre-wrap; }
-    #modal-x { line-height:1; }
+    /* ---- panel rail: card detail + docked inspectors ----
+       Docks reuse the column chrome (.col-head/.col-count/.col-tog/
+       .collapsed) so every panel reads as a board column, not a new
+       widget. #rail-split is the drag divider; width persists via
+       --rail-w (b2-rail-w). */
+    #main { flex:1; min-height:0; display:flex; }
+    #rail { flex:0 0 var(--rail-w, 380px); display:flex; flex-direction:column;
+            gap:6px; padding:6px 6px 6px 0; min-height:0; overflow-y:auto; }
+    #rail-split { flex:0 0 7px; cursor:col-resize; position:relative; }
+    #rail-split::after { content:''; position:absolute; top:0; bottom:0; left:3px;
+                         width:2px; background:#232f52; border-radius:1px; }
+    #rail-split:hover::after, #rail-split.drag::after { background:#38bdf8; }
+    #rail-backdrop { display:none; }
+    .dock { flex:0 0 auto; display:flex; flex-direction:column; min-height:0;
+            background:#141c33; border:1px solid #232f52; border-radius:10px; }
+    .dock-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:4px 6px 6px; }
+    .dock.collapsed .dock-body { display:none; }
+    .dock.collapsed { flex:0 0 auto; }
+    /* needs-you is the rail's only dock (cycle control removed
+       2026-12-22) — expanded it fills the rail height; collapsed stays
+       a compact head via .dock.collapsed. */
+    #needs-you:not(.collapsed) { flex:1 1 auto; min-height:0; max-height:none; }
+    #needs-you { flex:0 0 auto; }
+    .dock-x { background:none; border:none; color:#64748b; font-size:11px;
+              padding:0 3px; cursor:pointer; line-height:1; }
+    .dock-x:hover { color:#e2e8f0; }
+    .card.kb-focus { outline:2px solid #38bdf8; outline-offset:-1px; }
+    #rail-btn { display:none; }
 
-    /* ---- card cycle control (read-only pane — KNB-0229 design) ---- */
-    /* RED: the control section is deliberately vivid — it is the active
-       surface Tony reads while cycling cards. */
-    #control { background:#241212; border:1px solid #7f1d1d;
-               border-left:4px solid #ef4444; border-radius:8px;
-               padding:6px 12px 10px; margin:4px 8px 0; }
-    .cp-head-small { font-size:10px; color:#fecaca; font-weight:600;
-                     text-transform:uppercase; letter-spacing:.06em;
-                     padding:2px 2px 6px; }
-    #control .cp-title { color:#fde2e2; }
-    .cp-card { margin-bottom:6px; }
-    .cp-head { width:100%; text-align:left; background:none; border:1px solid #33415f;
-               border-radius:8px; padding:6px 9px; color:#cbd5e1; font-size:13px; cursor:pointer;
-               display:flex; align-items:center; gap:8px; }
-    .cp-head:hover { border-color:#38bdf8; }
-    .cp-caret { color:#64748b; min-width:12px; }
-    .cp-title { flex:1; }
-    .cp-st { font-size:9px; padding:1px 7px; border-radius:9px; white-space:nowrap; }
-    .cp-st-idle { background:#334155; color:#94a3b8; }
-    .cp-st-queued { background:#b4530940; color:#fbbf24; }
-    .cp-st-running { background:#0e749040; color:#67e8f9; }
-    .cp-st-done { background:#14532d60; color:#4ade80; }
-    .cp-st-other { background:#374151; color:#94a3b8; }
-    .cp-pane { margin-top:6px; display:grid; gap:10px; }
-    .cp-sec { border-left:2px solid #33415f; padding:6px 10px; background:#0f1730;
-              border-radius:0 6px 6px 0; }
-    .cp-sec-t { font-size:10px; text-transform:uppercase; letter-spacing:.06em;
-                color:#64748b; margin-bottom:4px; }
+    /* ---- per-card activity chip (KNB-2976) ----
+       Live dispatch states get a pulsing dot — but only while the card
+       is actually on screen (.inview via IntersectionObserver) and
+       never under prefers-reduced-motion. */
+    .card .act-dot { display:inline-block; width:6px; height:6px;
+                     border-radius:50%; background:currentColor;
+                     margin-right:3px; vertical-align:1px; }
+    .card.has-live.inview .act-dot { animation:actpulse 1.6s infinite; }
+    @keyframes actpulse {
+      0%{box-shadow:0 0 0 0 rgba(56,189,248,.6);}
+      70%{box-shadow:0 0 0 6px rgba(56,189,248,0);}
+      100%{box-shadow:0 0 0 0 rgba(56,189,248,0);} }
+    @media (prefers-reduced-motion: reduce) {
+      .card.has-live.inview .act-dot { animation:none; } }
+
+    /* generic label/value rows — used by the card-detail Activity table */
     .cp-rows { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12px; color:#cbd5e1; }
     .cp-rk { color:#64748b; font-size:11px; }
     .cp-rv { color:#e2e8f0; white-space:pre-wrap; word-break:break-word; min-width:0; }
-    .cp-rv.muted { color:#64748b; font-style:italic; }
-    .cp-hint { color:#64748b; font-size:10px; }
-    .cp-tl { font-size:11px; color:#94a3b8; }
-    .cp-tl b { color:#7dd3fc; }
-    .cp-src { color:#475569; font-size:9px; font-style:italic; }
 
     /* ---- zoom + ticker ---- */
     .zoom-btn { width:24px; height:24px; border-radius:6px; background:#263356; color:#cbd5e1;
@@ -161,14 +164,22 @@ PAGE = r"""<!doctype html>
     .zoom-btn:hover { background:#31427a; }
     #density-lbl { font-size:10px; color:#64748b; min-width:52px; text-align:center; }
     #colmenu { position:absolute; top:44px; z-index:70; display:none; background:#16213e;
-               border:1px solid #2f3f6b; border-radius:8px; padding:6px 10px; min-width:130px; }
+               border:1px solid #2f3f6b; border-radius:8px; padding:4px 8px; min-width:130px; }
     #colmenu.open { display:block; }
     #colmenu label { display:flex; align-items:center; gap:7px; font-size:12px;
                      color:#cbd5e1; padding:3px 0; cursor:pointer; white-space:nowrap; }
     #colmenu input { accent-color:#0a84ff; }
-    #ticker { position:fixed;left:0;right:0;bottom:0;height:26px;z-index:40;display:flex;align-items:center;background:#0d1b3a;border-top:1px solid #274a8c; }
-    .tk-label { font-size:10px;color:#7dd3fc;letter-spacing:1px;padding:0 10px;border-right:1px solid #274a8c;white-space:nowrap; }
-    .tk-view { flex:1;overflow:hidden; }
+    /* ticker = collapsible bottom drawer: .tk-head tab always visible,
+       .tk-view scrolls when open; #ticker.tk-shut collapses to the tab */
+    #ticker { display:flex; flex-direction:column; flex:0 0 auto; height:48px;
+              background:#0d1b3a; border-top:1px solid #274a8c; }
+    #ticker.tk-shut { height:24px; }
+    .tk-head { flex:0 0 24px; display:flex; align-items:center; cursor:pointer;
+               user-select:none; border-bottom:1px solid #274a8c; }
+    .tk-label { font-size:10px;color:#7dd3fc;letter-spacing:1px;padding:0 10px;white-space:nowrap; }
+    .tk-tog { margin-left:auto; font-size:10px; color:#64748b; padding:0 10px; }
+    .tk-view { flex:1; min-height:0; overflow:hidden; }
+    #ticker.tk-shut .tk-view { display:none; }
     .tk-track { display:inline-block;white-space:nowrap;animation:tkscroll 80s linear infinite; }
     .tk-view:hover .tk-track { animation-play-state:paused; }
     .tk-item { font-size:11px;color:#c7d2fe;padding:0 14px; }
@@ -177,13 +188,22 @@ PAGE = r"""<!doctype html>
     @keyframes tkscroll { from{transform:translateX(0);} to{transform:translateX(-50%);} }
     @media (max-width: 860px) {
       .col { min-width:78vw; }
-      #overlay { padding:0; }
-      #modal { max-width:none; max-height:100vh; min-height:100vh; border-radius:0; }
+      /* mobile fallback: the rail becomes a full-screen overlay drawer
+         (same role the centered modal played), summoned by ☰ panels,
+         a card tap, or a #card= deep-link; backdrop/Esc dismisses */
+      #rail-btn { display:inline-flex; }
+      #rail-split { display:none; }
+      #rail { position:fixed; inset:0; z-index:60; width:100%; flex:none;
+              transform:translateX(100%); transition:transform .18s ease;
+              background:#0d1526; padding:8px; }
+      #rail.rail-open { transform:none; }
+      #rail-backdrop.on { display:block; position:fixed; inset:0; z-index:55;
+                          background:rgba(5,9,20,.55); }
     }
   </style>
 </head>
 <body class="bg-bg text-slate-100 min-h-screen flex flex-col" style="height:100vh">
-  <nav class="bg-card border-b border-slate-700 px-4 py-2.5 flex items-center gap-3">
+  <nav class="bg-card border-b border-slate-700 px-3 py-2 flex items-center gap-3">
     <a href="/apps/" class="text-sky-400 hover:text-sky-300">&larr; Apps</a>
     <span class="text-slate-500">|</span>
     <span class="font-semibold">Board</span>
@@ -199,6 +219,7 @@ PAGE = r"""<!doctype html>
       <button id="cols-btn" class="zoom-btn" title="show/hide columns" style="width:auto;padding:0 8px;font-size:12px">▦ columns</button>
       <div id="colmenu"></div>
     </div>
+    <button id="rail-btn" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px" title="toggle the side panel rail">☰ panels</button>
     <a href="archive.html" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px;text-decoration:none" title="archived done cards">🗄 archive</a>
     <div class="ml-auto flex items-center gap-2">
       <span id="ny-pill" class="badge bg-amber-800/70 text-amber-100 px-2 py-0.5 rounded cursor-pointer hidden"></span>
@@ -206,33 +227,83 @@ PAGE = r"""<!doctype html>
     </div>
   </nav>
 
-  <div id="needs-you" class="px-3 pt-2"></div>
-
-  <div id="control"></div>
-
-  <div id="board" class="d-normal"></div>
-
-  <div id="overlay"><div id="modal">
-    <div class="flex justify-end -mt-1 -mr-1 mb-1">
-      <button id="modal-x" class="text-slate-500 hover:text-slate-200 text-lg px-2" title="close (Esc)">✕</button>
+  <div id="main">
+    <div id="board" class="d-normal"></div>
+    <div id="rail-split" title="drag to resize the panel rail — double-click resets"></div>
+    <div id="rail-backdrop"></div>
+    <div id="rail">
+      <div class="dock" id="needs-you"></div>
     </div>
-    <div id="modal-body"></div>
-  </div></div>
+  </div>
 
-  <div id="ticker"><div class="tk-label">EVENTS</div><div class="tk-view"><div class="tk-track" id="tk-track"></div></div></div>
+  <div id="ticker">
+    <div class="tk-head" title="click to collapse the event ticker"><span class="tk-label">EVENTS</span><span class="tk-tog" id="tk-tog">▾</span></div>
+    <div class="tk-view"><div class="tk-track" id="tk-track"></div></div>
+  </div>
+
+  <!-- card detail popup (Tony 2026-12-22): card clicks open this modal
+       instead of the old side-rail detail dock. Same detailHtml body,
+       same lazy /card/<id> fetch, scrim/Esc/✕ dismiss. -->
+  <div id="dmodal" class="hidden fixed inset-0 z-[80] flex items-start justify-center p-3 sm:p-6"
+       style="background:rgba(5,9,20,.62)">
+    <div class="bg-card border border-slate-600 rounded-xl w-full max-w-3xl max-h-[86vh] flex flex-col">
+      <div class="flex items-center gap-2 px-3 py-2 border-b border-slate-700 shrink-0">
+        <span class="text-[10px] uppercase tracking-wide text-slate-500">Card</span>
+        <button class="dock-x ml-auto" title="close card (Esc)">✕</button>
+      </div>
+      <div class="overflow-y-auto p-3" id="dmodal-body"></div>
+    </div>
+  </div>
 
 <script>
 const API = '/apps/board-api';
 const POLL = __POLL_SECONDS__ * 1000;
+const PAGE_VER = '__PAGE_VER__';
+const GENERATED = '__GENERATED__';
+const COLUMNS = __COLUMNS__;
+// slim poll projection (KNB-2976): the static cards.json dump is ~9MB —
+// every field the board chrome needs, comms capped at a 3-entry tail
+// (ticker + 💬/📎 counts). spec/verify/help/full comms load lazily via
+// GET /card/<id> when the detail panel opens.
+const SLIM_FIELDS = 'id,title,ref,column,priority,updated,brief,note,' +
+  'program,lab,review_kind,checks,requests,ask,awaiting_action,' +
+  'action,claim,tags,comms';
 let DATA = null, sel = null;
 let q = localStorage.getItem('b2-q') || '';
 let autoOpen = JSON.parse(localStorage.getItem('b2-auto') || '{}');
+// ops-disk group toggle — absent/true = open (surfaced), false = closed
+let diskOpen = JSON.parse(localStorage.getItem('b2-disk') || '{}');
 // done-column paging — render first PAGE cards, expand on demand
 const PAGE = 100;
 let moreOpen = new Set(JSON.parse(localStorage.getItem('b2-more') || '[]'));
 let density = localStorage.getItem('b2-density') || 'normal';
-let nyCollapsed = false;
-try { nyCollapsed = localStorage.getItem('b2-ny-collapsed') === '1'; } catch (e) {}
+// dock-panel collapse state, persisted per panel (b2-panel-collapsed).
+// Defaults: needs-you open (ambient decisions signal) — it is the
+// rail's only dock and fills the height until collapsed.
+const panelCollapsed = {ny: false};
+try {
+  const pc = JSON.parse(localStorage.getItem('b2-panel-collapsed') || 'null');
+  if (pc && typeof pc === 'object') {
+    for (const k of ['ny'])
+      if (typeof pc[k] === 'boolean') panelCollapsed[k] = pc[k];
+  } else if (localStorage.getItem('b2-ny-collapsed') === '1') {
+    panelCollapsed.ny = true;   // legacy b2-ny-collapsed migration
+  }
+} catch (e) {}
+function savePanels() {
+  try { localStorage.setItem('b2-panel-collapsed', JSON.stringify(panelCollapsed)); } catch (e) {}
+}
+// ---- panel rail / keyboard / ticker state ----
+let railOpen = false;    // mobile overlay visibility (desktop rail is always shown)
+let kbId = null;         // j/k keyboard-focused card id
+const RAIL_MIN = 260, RAIL_MAX = 720, RAIL_DEF = 380;
+let railW = RAIL_DEF;
+try {
+  const v = parseInt(localStorage.getItem('b2-rail-w') || '', 10);
+  if (v >= RAIL_MIN && v <= RAIL_MAX) railW = v;
+} catch (e) {}
+let tickerOpen = true;
+try { tickerOpen = localStorage.getItem('b2-ticker') !== '0'; } catch (e) {}
 // 'cardId|reqId' -> {answer, at} — answers posted this session, replayed
 // onto stale polls until the served cards.json regen confirms them
 const pendingAns = {};
@@ -242,7 +313,12 @@ const nyFlash = {};
 const movedIn = {};
 // id of the card currently being dragged (null outside a drag)
 let dragId = null;
-const AUTO_RE = /^(cms|logs|gev|vcast|disk|runner|audit|cast|eye|job)-auto-|-auto-health$|^timer-alert-/;
+const AUTO_RE = /^(cms|logs|gev|vcast|disk|hw|runner|audit|cast|eye|job|deploymap|backup)-auto-|-auto-health$|^timer-alert-|^job-chronic-|^jobrun-regress-/;
+// ops-disk lane (kanban-review-heap-auto-triage): disk-space + drive-health
+// alerts need human hands — surfaced as their own group, open by default,
+// instead of drowning in the generic automation pile
+const OPS_DISK_RE = /^(disk|hw)-auto-/;
+const isOpsDisk = c => OPS_DISK_RE.test(c.id || '') || ((c.tags || []).includes('ops-disk'));
 const DENSITIES = ['compact', 'normal', 'full'];
 
 const COLS = [
@@ -352,6 +428,30 @@ function badgeHtml(c, ctx) {
   return b;
 }
 
+// live dispatch states — the on-card activity chip. 'live' states pulse
+// (viewport-gated); failed/done render static so the board stays quiet.
+const ACT_LIVE = ['queued', 'running', 'claimed', 'starting',
+                  'verifying', 'stalled'];
+function actChip(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const tid = a.task_id ? ' ' + esc(String(a.task_id).slice(0, 14)) : '';
+  const host = a.target_host || a.runner || '';
+  const hh = host ? ' @' + esc(host) : '';
+  if (st === 'queued')
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span> `;
+  if (['running', 'claimed', 'starting', 'verifying'].includes(st))
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span> `;
+  if (st === 'stalled')
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span> `;
+  if (st === 'failed')
+    return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span> `;
+  return '';
+}
+function actLive(c) {
+  return ACT_LIVE.includes(((c.action || {}).status) || 'idle');
+}
+
 // tight row: title + label chips + comment/request affordances
 function rowHtml(c, ctx) {
   const brief1 = (c.brief || '').split('\n')[0];
@@ -360,11 +460,12 @@ function rowHtml(c, ctx) {
   const ny = needYou(c);
   const ncm = (c.comms || []).length;
   const nat = cardAttach(c).length;
-  return `<div class="card${mv ? ' just-moved' : ''}" draggable="true" data-id="${esc(c.id)}"${c.brief ? ` title="${tip}"` : ''}>` +
+  return `<div class="card${mv ? ' just-moved' : ''}${actLive(c) ? ' has-live' : ''}" draggable="true" data-id="${esc(c.id)}"${c.brief ? ` title="${tip}"` : ''}>` +
     `<div class="ttl">${esc(c.title)}</div>` +
     (brief1 ? `<div class="brief-line">${esc(brief1)}</div>` : '') +
     `<div class="meta"><span class="chip-extra text-[9px] text-slate-500">${c.ref?`<b class="text-sky-400 font-semibold">${esc(c.ref)}</b> `:''}${esc(c.id)}</span>` +
     (mv ? `<span class="badge bg-sky-800/80 text-sky-100">⇄ ${esc(mv)}</span> ` : '') +
+    actChip(c) +
     `<span class="chip-extra">${badgeHtml(c, ctx)}</span>` +
     (nat ? `<span class="badge bg-slate-700/80 text-slate-300" title="attachments">📎${nat}</span> ` : '') +
     (ny ? `<span class="badge bg-amber-800/80 text-amber-100" title="open requests/asks">❓${ny}</span> ` : '') +
@@ -390,11 +491,19 @@ function colHtml(col) {
     || '<div class="text-slate-600 text-[11px] italic px-1 py-2">—</div>'
     + moreRow;
   const autoVis = autos.filter(c => matchQ(c, q));
-  if (autoVis.length) {
+  const diskVis = autoVis.filter(isOpsDisk);
+  const autoRest = autoVis.filter(c => !isOpsDisk(c));
+  if (diskVis.length) {
+    const dopen = diskOpen[col.id] !== false || q !== '';
+    inner += `<div class="autobox mt-1">` +
+      `<div class="auto-tog disk-tog" data-col="${col.id}">${dopen?'▾':'▸'} 💾 ops-disk (${diskVis.length})</div>` +
+      (dopen ? `<div class="mt-1">${diskVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + `</div>`;
+  }
+  if (autoRest.length) {
     const open = !!autoOpen[col.id] || q !== '';
     inner += `<div class="autobox mt-1">` +
-      `<div class="auto-tog" data-col="${col.id}">${open?'▾':'▸'} automation (${autoVis.length})</div>` +
-      (open ? `<div class="mt-1">${autoVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>';
+      `<div class="auto-tog" data-col="${col.id}">${open?'▾':'▸'} automation (${autoRest.length})</div>` +
+      (open ? `<div class="mt-1">${autoRest.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>';
   }
   const hot = col.id === 'doing' && all.length > 0;
   const nVis = vis.length + autoVis.length;
@@ -427,19 +536,92 @@ function renderColMenu() {
   ).join('');
 }
 
+// ---- dock-panel chrome: same head shape as .col-head (title + count +
+// caret); `extra` slots the detail panel's ✕ close button ----
+function dockHeadHtml(title, count, collapsed, tip, extra) {
+  return `<div class="col-head dock-head"${tip ? ` title="${esc(tip)}"` : ''}>` +
+    `<span>${esc(title)}</span>` +
+    `<span class="col-count">${count}</span>` +
+    (extra || '') +
+    `<span class="col-tog">${collapsed ? '▸' : '▾'}</span></div>`;
+}
+function dockKey(dock) {
+  return dock.id === 'needs-you' ? 'ny' : 'detail';
+}
+function toggleDock(dock) {
+  const key = dockKey(dock);
+  panelCollapsed[key] = !panelCollapsed[key];
+  savePanels();
+  dock.classList.toggle('collapsed', panelCollapsed[key]);
+  const tog = dock.querySelector('.col-tog');
+  if (tog) tog.textContent = panelCollapsed[key] ? '▸' : '▾';
+}
+// mobile: the rail is a full-screen overlay drawer; railOpen only has
+// visual effect under the <=860px media query
+function setRail(open) {
+  railOpen = open;
+  document.getElementById('rail').classList.toggle('rail-open', open);
+  document.getElementById('rail-backdrop').classList.toggle('on', open);
+}
+function applyRailW() {
+  document.documentElement.style.setProperty('--rail-w', railW + 'px');
+}
+// j/k keyboard walk over the visible board cards
+function kbCards() { return [...document.querySelectorAll('#board .card')]; }
+function kbClearFocus() {
+  document.querySelectorAll('#board .card.kb-focus')
+    .forEach(c => c.classList.remove('kb-focus'));
+}
+function kbMove(dir) {
+  const cs = kbCards();
+  if (!cs.length) return;
+  let i = cs.findIndex(c => c.dataset.id === kbId);
+  i = i < 0 ? (dir > 0 ? 0 : cs.length - 1) : (i + dir + cs.length) % cs.length;
+  kbId = cs[i].dataset.id;
+  kbClearFocus();
+  cs[i].classList.add('kb-focus');
+  cs[i].scrollIntoView({block: 'nearest'});
+}
+function applyTicker() {
+  document.getElementById('ticker').classList.toggle('tk-shut', !tickerOpen);
+  const t = document.getElementById('tk-tog');
+  if (t) t.textContent = tickerOpen ? '▾' : '▸';
+}
+function toggleTicker() {
+  tickerOpen = !tickerOpen;
+  try { localStorage.setItem('b2-ticker', tickerOpen ? '1' : '0'); } catch (e) {}
+  applyTicker();
+}
+
 function renderBoard() {
   if (document.getElementById('q').value !== q) document.getElementById('q').value = q;
   const visCols = COLS.filter(c => !hiddenCols.has(c.id));
-  document.getElementById('board').innerHTML = visCols.map(colHtml).join('')
+  const bel = document.getElementById('board');
+  const bhtml = visCols.map(colHtml).join('')
     || '<div class="text-slate-500 text-sm p-4 italic">all columns hidden — use the ▦ columns menu</div>';
+  // markup IS the signature; identical string => skip the DOM swap
+  // entirely (same trick as renderNeedsYou's nysig / renderTicker's
+  // dataset.sig). Unconditional innerHTML rebuilds blinked the whole
+  // board every poll, lost column scroll/focus, killed in-flight drags
+  // (Tony 2026-12-22: "stop it flashing" — hot-patched live on idc03,
+  // merged upstream with KNB-2976).
+  if (bel.dataset.bsig !== bhtml) {
+    bel.dataset.bsig = bhtml;
+    bel.innerHTML = bhtml;
+    wireBoard();
+    // re-apply the j/k focus ring — innerHTML swaps wipe the classes
+    if (kbId) {
+      const hit = kbCards().find(c => c.dataset.id === kbId);
+      if (hit) hit.classList.add('kb-focus'); else kbId = null;
+    }
+  }
   // ny pill — open decisions + human-waiting rows across all cards
   const ny = nyItems().filter(it => !nyFlash[nyItemKey(it)]).length;
   const el = document.getElementById('ny-pill');
   el.textContent = ny + ' need you';
   el.classList.toggle('hidden', !ny);
-  wireBoard();
   renderNeedsYou();
-  renderModal();
+  renderPanel();
 }
 
 // column-head collapse — delegated once on #board so it survives poll
@@ -453,6 +635,25 @@ document.getElementById('board').addEventListener('click', (e) => {
   saveCollapsed();
   renderBoard();
 });
+
+// viewport-gated activity pulse (KNB-2976): only cards actually on
+// screen animate — off-screen live cards stay static. innerHTML swaps
+// each poll create fresh nodes, so re-observe after every wireBoard().
+let liveObs = null;
+function watchLive() {
+  const nodes = document.querySelectorAll('#board .card.has-live');
+  if (!nodes.length) return;
+  if (!('IntersectionObserver' in window)) {
+    nodes.forEach(c => c.classList.add('inview'));
+    return;
+  }
+  if (!liveObs) {
+    liveObs = new IntersectionObserver((ents) => {
+      for (const en of ents) en.target.classList.toggle('inview', en.isIntersecting);
+    }, {threshold: 0.1});
+  }
+  nodes.forEach(c => liveObs.observe(c));
+}
 
 function wireBoard() {
   document.querySelectorAll('.card').forEach(r => {
@@ -494,6 +695,7 @@ function wireBoard() {
       await load();
     };
   });
+  watchLive();
 }
 
 // answer controls shared by the modal and the needs-tony band —
@@ -571,6 +773,22 @@ function nyItems() {
     if (c.awaiting_action && (c.column || 'backlog') !== 'done'
         && !inflight && !covered.has(c.id))
       items.push({c, wait: true});
+    // classic-parity rows (render-board.py needsYou()): stale review /
+    // stale claim / failed dispatch surface here too, independent of
+    // the covered set — they are different signals, not duplicate asks
+    const col = c.column || 'backlog';
+    if (col === 'review') {
+      const t = reviewSince(c);
+      if (!isVerified(c).ok && !isNaN(t) && Date.now() - t > 24 * 3600e3)
+        items.push({c, staleReview: Math.round((Date.now() - t) / 3600e3)});
+    }
+    if (col === 'doing') {
+      const cs = tsOf((c.claim || {}).since);
+      if (!isNaN(cs) && Date.now() - cs > 72 * 3600e3)
+        items.push({c, staleClaim: Math.round((Date.now() - cs) / 3600e3)});
+    }
+    const st = a.status;
+    if (st === 'failed' || st === 'error') items.push({c, failed: true});
   }
   return items;
 }
@@ -598,21 +816,112 @@ function waitInfoAct(a) {
 
 function waitInfo(c) { return waitInfoAct(c.action); }
 
+// ---- classic-parity helpers (ported from render-board.py classic.html) ----
+// 'verified' signals incl. the auto-merge comm — bare /merged/ would match
+// "unmerged commits remain", so require 'merged into'|'auto-merged'; the
+// pushed-SHA arm requires >=1 hex letter so timestamps don't count.
+// NOTE: the slim poll caps comms at a 3-entry tail, so the comms
+// heuristic only sees recent entries — action.verified (merge-guard)
+// stays authoritative; a stale tail can false-positive a stale-review
+// row, which the ✔ verify button clears on the next poll.
+const TRUST_RE = /verif|auto-merged|merged into|confirm|works|lgtm|tested|checks out|(?<!not )(?<!n't )pushed\b[^.\n]{0,60}\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i;
+function isVerified(c) {
+  const v = (c.action || {}).verified;
+  if (v !== undefined && v !== null)
+    return {ok: v === true || v === 'true',
+             how: 'action.verified=' + v + ' (merge-guard)'};
+  const hit = (c.comms || []).find(m => TRUST_RE.test(m.text || ''));
+  return {ok: !!hit,
+          how: hit ? 'comms heuristic: ' + String(hit.text).slice(0, 80)
+                   : 'no verification entry in comms'};
+}
+const REVIEW_RE = /(?:->|→|—|–)\s*review\b/i;
+function tsOf(s) {
+  const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
+  return m ? Date.parse(m[1] + 'T' + (m[2] || '00:00') + ':00+07:00') : NaN;
+}
+function reviewSince(c) {
+  let t = tsOf(c.updated);
+  for (const m of c.comms || [])
+    if (REVIEW_RE.test(m.text || '')) { const d = tsOf(m.at); if (!isNaN(d)) t = d; }
+  if (isNaN(t))
+    for (const m of c.comms || []) { const d = tsOf(m.at); if (!isNaN(d) && (isNaN(t) || d > t)) t = d; }
+  return t;
+}
+
+// action-state buttons per needs-you row — port of classic actBtns().
+// .abtn is handled by the delegated document click listener (same
+// /action POST as drag-move/detail-panel buttons).
+function actBtnsHtml(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const id = esc(c.id);
+  const B = 'abtn text-xs rounded px-2 py-0.5';
+  let h = '';
+  if (st === 'queued')
+    h += `<button class="${B} bg-amber-700 hover:bg-amber-600" data-id="${id}" data-do="hold">⏳ queued — cancel</button> `;
+  else if (['running', 'claimed', 'starting', 'verifying'].includes(st))
+    h += `<span class="text-xs bg-sky-800/70 text-sky-200 rounded px-1.5 py-0.5">⚙ ${esc(st)}${a.task_id ? ' ' + esc(String(a.task_id).slice(0, 20)) : ''}</span> `;
+  else if (st === 'done')
+    h += `<button class="${B} bg-emerald-800 hover:bg-emerald-700 text-white" data-id="${id}" data-do="close">✔ Close</button> ` +
+         `<button class="${B} bg-slate-700 hover:bg-slate-600" data-id="${id}" data-do="retry">↺ retry</button> `;
+  else if (st === 'failed' || st === 'error' || st === 'stalled')
+    h += `<button class="${B} bg-red-800 hover:bg-red-700 text-white" data-id="${id}" data-do="retry">↺ Retry</button> `;
+  else if (a.type)
+    h += `<button class="${B} bg-sky-700 hover:bg-sky-600 text-white" data-id="${id}" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">${esc(a.button || '▶ Start')}</button> `;
+  else if (!['doing', 'done', 'verified', 'review'].includes(c.column || 'backlog'))
+    h += `<button class="${B} bg-sky-700 hover:bg-sky-600 text-white" data-id="${id}" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Queue</button> `;
+  return h;
+}
+
 function nyItemKey(it) {
-  return it.c.id + '|' + (it.wait ? 'wait' : it.ask ? 'ask' : it.r.id);
+  const k = it.wait ? 'wait' : it.ask ? 'ask' : it.r ? it.r.id
+    : it.staleReview != null ? 'stale-review'
+    : it.staleClaim != null ? 'stale-claim' : 'failed';
+  return it.c.id + '|' + k;
 }
 
 function nyItemHtml(it) {
   const c = it.c;
   const head = `<button class="ny-card text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
     `<span class="text-[10px] text-slate-500">${esc(c.id)} · ${esc(c.column || 'backlog')}</span>`;
+  const btns = actBtnsHtml(c);
   if (it.wait) {
     const w = waitInfo(c);
+    const a = c.action || {};
+    // classic queueBtn logic: only a dispatchable armed action gets
+    // "▶ queue it" — human-owned/unserved waits get the note instead
+    const dispatchable = w.kind === 'triage' && a.type
+      && !['queued', 'running'].includes(a.status || '');
+    const act = dispatchable
+      ? `<button class="abtn text-xs bg-sky-700 hover:bg-sky-600 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" data-do="queue">▶ queue it</button>`
+      : `<span class="text-[10px] text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
     return `<div class="border border-sky-700/40 rounded p-2 bg-sky-950/20">` +
       `<div class="flex items-baseline gap-2 flex-wrap">${head}` +
-      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span></div>` +
+      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
       `<div class="text-xs text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
       `<div class="text-[11px] text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
+  }
+  if (it.staleReview != null)
+    return `<div class="border border-violet-700/40 rounded p-2 bg-violet-950/20">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
+      `<button class="ny-verify text-xs bg-emerald-800 hover:bg-emerald-700 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" title="post a 'verified' comment — the merge-guard/heuristic then clears this row">✔ verify</button>` +
+      `${btns}</div></div>`;
+  if (it.staleClaim != null)
+    return `<div class="border border-slate-600/60 rounded p-2 bg-slate-800/40">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
+      `${btns}</div></div>`;
+  if (it.failed) {
+    const res = (c.action || {}).result;
+    const st = (c.action || {}).status || 'failed';
+    return `<div class="border border-red-700/40 rounded p-2 bg-red-950/20">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-red-300">dispatch ${esc(st)}</span>` +
+      `${btns}</div>` +
+      (res ? `<div class="text-xs text-slate-400 mt-1">${esc(String(res).slice(0, 160))}</div>` : '') +
+      `</div>`;
   }
   const key = nyItemKey(it);
   if (nyFlash[key])
@@ -622,12 +931,39 @@ function nyItemHtml(it) {
   const askLine = `<div class="text-xs text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
   const ctrl = it.ask ? askAnswerHtml(c) : reqAnswerHtml(c, it.r);
   return `<div class="border border-amber-700/40 rounded p-2 bg-amber-950/30">` +
-    `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}</div>`;
+    `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}` +
+    (btns ? `<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">${btns}</div>` : '') +
+    `</div>`;
 }
 
 function renderNeedsYou() {
   const el = document.getElementById('needs-you');
-  // preserve in-progress free-text answers + focus across the poll tick
+  if (!el) return;
+  const items = nyItems();
+  const n = items.filter(it => !nyFlash[nyItemKey(it)]).length;
+  const collapsed = panelCollapsed.ny;
+  const cls = 'dock' + (collapsed ? ' collapsed' : '');
+  if (el.className !== cls) el.className = cls;
+  const html =
+    dockHeadHtml('Needs Tony', n, collapsed,
+      'click to ' + (collapsed ? 'expand' : 'collapse') +
+      ' — every open request/ask across all cards') +
+    `<div class="dock-body" id="ny-body">` +
+    (items.length
+      ? items.map(nyItemHtml).join('')
+      : '<div class="text-[11px] text-slate-600 italic px-1 py-2">✓ no pending decisions</div>') +
+    `</div>`;
+  // flash fix (2026-12-22): rebuilding innerHTML on every 10s poll made
+  // the whole band blink. The rendered markup IS the signature — ids,
+  // statuses, answers and open-request counts all feed into it — so an
+  // identical string means nothing Tony can see changed; skip the DOM
+  // rewrite entirely (same trick as renderTicker's dataset.sig).
+  if (el.dataset.nysig === html) return;
+  el.dataset.nysig = html;
+  // preserve scroll + in-progress free-text answers + focus across the
+  // rewrite (the 10s poll must not eat a half-typed answer)
+  const oldBody = document.getElementById('ny-body');
+  const st = oldBody ? oldBody.scrollTop : 0;
   const vals = {};
   let focus = null;
   el.querySelectorAll('.rq-in,.ask-in').forEach(i => {
@@ -635,21 +971,10 @@ function renderNeedsYou() {
     vals[k] = i.value;
     if (document.activeElement === i) focus = k;
   });
-  const items = nyItems();
-  if (!items.length) {
-    el.innerHTML = '<div class="text-[11px] text-slate-600 italic pb-1">✓ no pending decisions</div>';
-    return;
-  }
-  const n = items.filter(it => !nyFlash[nyItemKey(it)]).length;
-  el.innerHTML =
-    `<div class="bg-amber-900/40 border border-amber-600/60 rounded mb-1">` +
-    `<button id="ny-toggle" class="w-full text-left px-2.5 py-1.5 text-amber-100 text-sm flex items-center gap-2">` +
-    `<span id="ny-caret">${nyCollapsed ? '▸' : '▾'}</span>` +
-    `<b>Needs Tony — ${n} open decision${n === 1 ? '' : 's'}</b>` +
-    `<span class="ml-auto text-[10px] text-amber-200/60">★ = suggested, one click</span></button>` +
-    `<div id="ny-body" class="px-2.5 pb-2.5 space-y-2${nyCollapsed ? ' hidden' : ''}">` +
-    items.map(nyItemHtml).join('') + '</div></div>';
-  // ny-toggle click handled by the delegated document listener
+  el.innerHTML = html;
+  const nb = document.getElementById('ny-body');
+  if (nb) nb.scrollTop = st;
+  // head clicks handled by the delegated document listener
   el.querySelectorAll('.rq-in,.ask-in').forEach(i => {
     const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
     if (k in vals) {
@@ -704,250 +1029,9 @@ function healPending() {
   }
 }
 
-// ---- card cycle control pane (read-only, KNB-0229 design) ----
-// The pane lists cards with an active cycle (doing/review + queued/running
-// action) and, when expanded, the 9 design sections mapped to sources:
-// card record (DATA.cards), live board-api /cards rows (read-only GET),
-// envelope/usage contracts are the design's evidence backends.
-const cpLive = {};   // id -> live /apps/board-api/cards row (read-only)
-const cpLiveAt = {}; // id -> fetch timestamp (TTL so polls don't loop)
-const cpOpen = new Set(JSON.parse(localStorage.getItem('b2-cp-open') || '[]'));
-const CP_MAX_TIMELINE = 5;
-const CP_LIVE_TTL = 30000;
-
 async function getApi(path) {
   try { const r = await fetch(API + path, {cache:'no-store'}); return await r.json(); }
   catch (e) { return {ok:false, error:String(e)}; }
-}
-
-function cpAct(c) { return (cpLive[c.id] && cpLive[c.id].action) || c.action || {}; }
-
-function cpReason(c) {
-  const a = cpAct(c);
-  if (['done', 'archive'].includes(c.column)) return 'finished';
-  const open = (c.requests || []).filter(r => !['answered', 'closed'].includes(r.status || ''));
-  if (open.length) return 'open request ' + (open[0].id || '?');
-  if (a.status === 'queued') {
-    // queue-truth: a queued card no runner can claim (legacy/manual)
-    // must not read as ordinary queued work in the claim-reason pane
-    const w = waitInfoAct(a);
-    if (w.kind === 'human' || w.kind === 'unserved')
-      return 'queued but ' + w.reason;
-  }
-  if (['claimed', 'running', 'queued', 'verifying', 'stalled'].includes(a.status || ''))
-    return (a.status || '') + (a.target_host ? ' @ ' + a.target_host : '');
-  if (c.awaiting_action) {
-    const w = waitInfoAct(a);
-    return w.kind !== 'triage' ? w.reason : 'awaiting action';
-  }
-  return 'eligible';
-}
-
-function cpChip(v, cls) { return `<span class="cp-st ${cls}">${esc(v || '')}</span>`; }
-
-function cpSection(t, rows) {
-  return `<div class="cp-sec"><div class="cp-sec-t">${esc(t)}</div>` +
-    `<div class="cp-rows">${rows.map(r =>
-      `<div class="cp-rk">${esc(r.k)}</div><div class="cp-rv${r.muted ? ' muted' : ''}">` +
-      (r.v ? esc(r.v) : '') +
-      (r.hint ? `<div class="cp-hint">${esc(r.hint)}</div>` : '') +
-      (r.rows ? r.rows : '') +
-      (r.src ? `<div class="cp-src">from: ${esc(r.src)}</div>` : '') +
-      `</div>`).join('')}</div></div>`;
-}
-
-const SRC_CARD = 'card record';
-const SRC_LIVE = 'live action (board-api)';
-const SRC_METRIC = 'DevNest lane metric (metrics.jsonl)';
-const SRC_USAGE = 'runner usage.json (devin-dispatch/tasks)';
-const cpEv = {};      // card id -> latest lane-metric rows (from /apps/board-api/jobs?card=)
-const cpEvInf = new Set(); // card ids already fetched — evidence is host-local (read-once)
-
-async function cpFetchEv(c) {
-  const r = await getApi('/jobs?card=' + encodeURIComponent(c.id) + '&limit=5');
-  cpEv[c.id] = Array.isArray(r && r.jobs) ? r.jobs : [];
-  renderControl();
-}
-
-function cpTimeline(c) {
-  const tl = (c.comms || []).slice(-CP_MAX_TIMELINE)
-    .map(m => `<div class="cp-tl">${esc(m.at || '')} <b>${esc(m.from || '')}</b> — ${esc(m.text || '')}</div>`).join('');
-  return tl || '<div class="cp-tl muted">no recent comms</div>';
-}
-
-function cpEscalate(c) {
-  const ev = (cpEv[c.id] || [])[0] || {};
-  const a = cpAct(c);
-  const st = a.status || 'idle';
-  const verified = a.verified === true;
-  if (st === 'done' && verified)
-    return {s: 'archive — verified done', conf: 'high',
-            hint: 'action.verified — safe to age out', src: SRC_LIVE};
-  if (st === 'failed' || (ev.verifier_pass === false && ev.failure_reason))
-    return {s: 'review — dispatch failed', conf: 'high',
-            hint: ev.failure_reason ||
-              'review attempt result before re-arm (/action do=retry)',
-            src: ev.failure_reason ? SRC_METRIC : SRC_LIVE};
-  if (st === 'stalled')
-    return {s: 'review — stalled (attempt cap)', conf: 'medium',
-            hint: 'attempts at cap — Tony re-arms with /action do=retry',
-            src: SRC_LIVE};
-  if (st === 'queued')
-    return {s: 'queue armed — awaiting executor', conf: 'medium',
-            hint: 'dispatch rail order — watch target_host', src: SRC_LIVE};
-  if (st === 'running' || st === 'verifying')
-    return {s: 'review — in-flight, watch progress', conf: 'medium',
-            hint: ev.verifier_pass !== undefined
-              ? 'verifier_pass: ' + ev.verifier_pass
-              : 'evidence: usage.json + lane_gate metrics',
-            src: SRC_METRIC};
-  if (c.column === 'review')
-    return {s: 'review — review pass due', conf: 'medium',
-            hint: 'review_kind: ' + esc(c.review_kind || ''), src: SRC_CARD};
-  if (c.column === 'doing')
-    return {s: 'none — cycle active in doing', conf: 'n/a', src: SRC_CARD};
-  return {s: 'none — backlog/idle', conf: 'n/a', src: SRC_CARD};
-}
-
-function cpPane(c) {
-  const a = cpAct(c);
-  const open = (c.requests || []).filter(r => !['answered', 'closed'].includes(r.status || ''));
-  const ev = (cpEv[c.id] || [])[0] || {};
-  const u = ev.usage || {};
-  const sections = [];
-  // 1. Lifecycle & timeline
-  sections.push(cpSection('Lifecycle & timeline', [
-    {k: 'column', v: c.column || 'backlog', src: SRC_CARD},
-    {k: 'updated', v: c.updated || '—', src: SRC_CARD},
-    {k: 'comms (timeline)', v: '', rows: cpTimeline(c), src: SRC_CARD},
-  ]));
-  // 2. Eligibility & claim reason
-  sections.push(cpSection('Eligibility & claim reason', [
-    {k: 'status', v: cpChip(a.status || 'idle', 'cp-st-' + (a.status || 'idle')),
-     src: a.status ? SRC_LIVE : SRC_CARD},
-    {k: 'reason', v: cpReason(c),
-     src: 'card-pick reasons (scripts/board/card-pick.py)'},
-    {k: 'open requests', v: open.length ? open.map(r => r.id).join(', ') : 'none',
-     src: SRC_CARD},
-  ]));
-  // 3. Executor / provider / model
-  sections.push(cpSection('Executor / provider / model', [
-    {k: 'executor', v: a.executor || '—', muted: !a.executor, src: a.executor ? SRC_LIVE : SRC_CARD},
-    {k: 'lane', v: a.lane || '—', muted: !a.lane, src: a.lane ? SRC_LIVE : SRC_CARD},
-    {k: 'model', v: a.model || '—', muted: !a.model, src: a.model ? SRC_LIVE : SRC_CARD},
-    {k: 'provider', v: ev.provider || '—', muted: !ev.provider,
-     src: ev.provider ? SRC_METRIC : undefined},
-    {k: 'profile', v: a.agent_profile || a.profile || '—',
-     muted: !(a.agent_profile || a.profile),
-     src: (a.agent_profile || a.profile) ? SRC_LIVE : SRC_CARD},
-  ]));
-  // 4. Host / session
-  sections.push(cpSection('Host / session', [
-    {k: 'target host', v: a.target_host || '—', muted: !a.target_host, src: SRC_LIVE},
-    {k: 'session', v: a.task_id || a.session || '—',
-     hint: a.task_id ? 'task dir on host' : 'not linked — design gap', src: SRC_LIVE},
-  ]));
-  // 5. Queue & run duration — DevNest lane metric (§4)
-  const dur = [];
-  if (ev.queue_s !== undefined && ev.queue_s !== null)
-    dur.push({k: 'queue wait', v: String(ev.queue_s) + 's', src: SRC_METRIC});
-  if (ev.wall_s !== undefined && ev.wall_s !== null)
-    dur.push({k: 'run duration', v: String(ev.wall_s) + 's', src: SRC_METRIC});
-  if (!dur.length) dur.push({k: 'duration', v: 'no metric — design gap §4'});
-  sections.push(cpSection('Queue & run duration', dur));
-  // 6. Evidence: tokens & cost — lane metric + usage.json
-  const inTok = ev.input_tokens !== undefined ? ev.input_tokens : u.input_tokens;
-  const outTok = ev.output_tokens !== undefined ? ev.output_tokens : u.output_tokens;
-  const costV = ev.provider_cost_usd !== undefined ? ev.provider_cost_usd : u.cost_usd;
-  const tok = [];
-  if (inTok !== undefined || outTok !== undefined)
-    tok.push({k: 'tokens', v: `in ${inTok || 0} / out ${outTok || 0}`,
-              src: ev.input_tokens !== undefined ? SRC_METRIC : SRC_USAGE});
-  if (costV !== undefined)
-    tok.push({k: 'provider cost', v: String(costV), src: SRC_METRIC});
-  if (ev.combined_cost_usd !== undefined)
-    tok.push({k: 'combined cost', v: String(ev.combined_cost_usd), src: SRC_METRIC});
-  if (!tok.length) tok.push({k: 'tokens & cost', v: 'no evidence — design gap §4'});
-  sections.push(cpSection('Evidence: tokens & cost', tok));
-  // 7. Artifact & verifier
-  sections.push(cpSection('Artifact & verifier', [
-    {k: 'artifact', v: a.artifact || '—', muted: !a.artifact,
-     src: a.artifact ? SRC_LIVE : SRC_CARD},
-    {k: 'verified', v: a.verified === true ? 'true' : (a.verified === false ? 'false' : '—'), src: SRC_LIVE},
-    {k: 'result', v: (a.result || '').slice(0, 220) || '—', src: a.result ? SRC_LIVE : undefined},
-  ]));
-  // 8. Attempts & failure
-  const failSrc = ev.failure_reason ? SRC_METRIC : (a.result || a.failure ? SRC_LIVE : undefined);
-  sections.push(cpSection('Attempts & failure', [
-    {k: 'attempts', v: String(a.attempts || 0), src: SRC_LIVE},
-    {k: 'failure', v: (ev.failure_reason || a.failure || a.result || '') || '—', src: failSrc},
-  ]));
-  // 9. Suggested escalation
-  const es = cpEscalate(c);
-  sections.push(cpSection('Suggested escalation', [
-    {k: 'suggestion', v: es.s, src: es.src || SRC_CARD},
-    {k: 'confidence', v: es.conf, src: es.src || SRC_CARD},
-    {k: 'reason', v: es.hint || '', src: es.hint ? 'derived (action + lane metric)' : undefined},
-  ]));
-  return sections.join('');
-}
-
-function cpCards() {
-  const out = [];
-  for (const c of (DATA ? DATA.cards : [])) {
-    const act = cpAct(c);
-    const col = c.column || 'backlog';
-    const active = col === 'doing' || col === 'review'
-      || ['queued', 'running'].includes(act.status || '');
-    if (active) out.push(c);
-  }
-  return out;
-}
-
-async function cpFetchLive(id) {
-  const r = await getApi('/cards?id=' + encodeURIComponent(id) + '&limit=1');
-  if (r && r.cards && r.cards[0]) {
-    cpLive[id] = r.cards[0];
-  }
-  cpLiveAt[id] = Date.now();   // empty result: don't refetch on every poll
-  renderControl();
-}
-
-function renderControl() {
-  const el = document.getElementById('control');
-  if (!el) return;
-  const items = cpCards();
-  if (!items.length) {
-    el.innerHTML = '<div class="cp-head-small">Card cycle control — nothing Doing/Review, nothing queued.</div>';
-    return;
-  }
-  if (!cpOpen.size) cpOpen.add(items[0].id);
-  el.innerHTML = '<div class="cp-head-small">Card cycle control — read-only (v1)</div>' +
-    items.map(c => {
-      const act = cpAct(c);
-      const open = (c.requests || []).filter(r => !['answered', 'closed'].includes(r.status || ''));
-      const stCls = ['queued', 'running'].includes(act.status || '') ? 'cp-st-' + act.status
-        : (['idle', 'done'].includes(act.status || '') ? 'cp-st-' + (act.status || 'idle') : 'cp-st-other');
-      const h = `<div class="cp-card">` +
-        `<button class="cp-head" data-id="${esc(c.id)}">` +
-          `<span class="cp-caret">${cpOpen.has(c.id) ? '▾' : '▸'}</span>` +
-          `<span class="cp-title">${esc((c.ref ? c.ref + ' ' : '') + (c.title || c.id))}</span>` +
-          cpChip(act.status || 'idle', stCls) +
-          (c.priority ? cpChip(c.priority, 'cp-st-other') : '') +
-          (open.length ? cpChip(open.length + ' need you', 'cp-st-queued') : '') +
-        `</button>` +
-        (cpOpen.has(c.id) ? `<div class="cp-pane">${cpPane(c)}</div>` : '') +
-        `</div>`;
-      return h;
-    }).join('');
-  for (const id of [...cpOpen])
-    if (!cpLiveAt[id] || Date.now() - cpLiveAt[id] > CP_LIVE_TTL) void cpFetchLive(id);
-  // evidence: one /apps/board-api/jobs?card= fetch per card (read-only,
-  // read-once per session — the pane shows what the ledger holds).
-  for (const c of items) if (!cpEv[c.id] && !cpEvInf.has(c.id)) {
-    cpEvInf.add(c.id);
-    void cpFetchEv(c);
-  }
 }
 
 // all interactive controls — one delegated listener survives poll
@@ -956,6 +1040,13 @@ function renderControl() {
 // clicks, dead option buttons). Order matters: specific controls before
 // the .card catch-all.
 document.addEventListener('click', async (e) => {
+  if (e.target.id === 'dmodal') { closePanel(); return; }  // scrim dismiss
+  if (e.target.id === 'rail-backdrop') {
+    // mobile overlay dismiss — same role the old modal backdrop played
+    if (sel) closePanel();
+    setRail(false);
+    return;
+  }
   let el = e.target.closest('.rq-opt');
   if (el) {
     const r = await api('/respond', {id: el.dataset.id, request_id: el.dataset.rq, answer: el.dataset.val});
@@ -989,13 +1080,12 @@ document.addEventListener('click', async (e) => {
     return;
   }
   el = e.target.closest('.ny-card');
-  if (el) { openModal(el.dataset.id); return; }
-  el = e.target.closest('#ny-toggle');
+  if (el) { openPanel(el.dataset.id); return; }
+  el = e.target.closest('.disk-tog');
   if (el) {
-    nyCollapsed = !nyCollapsed;
-    try { localStorage.setItem('b2-ny-collapsed', nyCollapsed ? '1' : '0'); } catch (err) {}
-    document.getElementById('ny-body').classList.toggle('hidden', nyCollapsed);
-    document.getElementById('ny-caret').textContent = nyCollapsed ? '▸' : '▾';
+    diskOpen[el.dataset.col] = diskOpen[el.dataset.col] === false;
+    localStorage.setItem('b2-disk', JSON.stringify(diskOpen));
+    renderBoard();
     return;
   }
   el = e.target.closest('.auto-tog');
@@ -1013,29 +1103,125 @@ document.addEventListener('click', async (e) => {
     renderBoard();
     return;
   }
-  el = e.target.closest('.cp-head');
+  // ---- dock panels + card detail panel controls (delegated — they
+  // live inside poll-re-rendered innerHTML, same as everything above) ----
+  el = e.target.closest('.dock-x');
+  if (el) { closePanel(); return; }
+  el = e.target.closest('.dock-head');
+  if (el) { toggleDock(el.closest('.dock')); return; }
+  el = e.target.closest('.tk-head');
+  if (el) { toggleTicker(); return; }
+  el = e.target.closest('.act,.abtn');
+  if (el && el.dataset.do && el.dataset.id) {
+    const r = await api('/action', {id: el.dataset.id, do: el.dataset.do});
+    toast(r && r.ok === false ? (r.error || 'refused') : el.dataset.do + ' ok');
+    await load();
+    return;
+  }
+  el = e.target.closest('.ny-verify');
+  if (el && el.dataset.id) {
+    // classic parity: a 'verified' comm clears the stale-review row via
+    // the TRUST_RE heuristic on the next poll
+    const r = await api('/comment', {id: el.dataset.id, from: 'tony', text: 'verified'});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    toast('marked verified');
+    await load();
+    return;
+  }
+  el = e.target.closest('#cm-btn');
   if (el) {
-    const id = el.dataset.id;
-    if (cpOpen.has(id)) cpOpen.delete(id); else cpOpen.add(id);
-    localStorage.setItem('b2-cp-open', JSON.stringify([...cpOpen]));
-    void cpFetchLive(id);
+    const cm = document.getElementById('cm');
+    if (cm && cm.value.trim() && sel) {
+      const r = await api('/comment', {id: sel, from: 'tony', text: cm.value.trim()});
+      toast(r && r.ok === false ? (r.error || 'refused') : 'comment added');
+      await load();
+    }
     return;
   }
   el = e.target.closest('.card');
-  if (el && el.dataset.id) openModal(el.dataset.id);
+  if (el && el.dataset.id) openPanel(el.dataset.id);
 });
+// Enter inside answer/comment inputs submits the row's button
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const inp = e.target.closest && e.target.closest('.rq-in,.ask-in');
+  const inp = e.target.closest && e.target.closest('.rq-in,.ask-in,#cm');
   if (!inp) return;
-  const b = inp.parentElement.querySelector('.rq-btn,.ask-btn');
+  const b = inp.parentElement.querySelector('.rq-btn,.ask-btn,#cm-btn');
   if (b) b.click();
+});
+// j/k walk the visible cards, Enter opens the detail panel, Esc peels
+// one layer at a time (card → rail overlay → keyboard focus)
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (sel) { closePanel(); setRail(false); }
+    else if (railOpen) setRail(false);
+    else if (kbId) { kbId = null; kbClearFocus(); }
+    return;
+  }
+  const t = e.target;
+  if ((t && t.closest && t.closest('input,select,textarea,[contenteditable]'))
+      || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'j' || e.key === 'J') { kbMove(1); e.preventDefault(); }
+  else if (e.key === 'k' || e.key === 'K') { kbMove(-1); e.preventDefault(); }
+  else if (e.key === 'Enter' && kbId
+           && !(t.closest && t.closest('button,a'))) {
+    openPanel(kbId); e.preventDefault();
+  }
+});
+// .mv move-select lives in the detail panel — delegated 'change' so it
+// survives poll re-renders like the click controls above
+document.addEventListener('change', async (e) => {
+  const mv = e.target.closest && e.target.closest('.mv');
+  if (!mv || !mv.value || !mv.dataset.id) return;
+  const c = DATA && DATA.cards.find(x => x.id === mv.dataset.id);
+  if (!c) return;
+  if (mv.value === (c.column || 'backlog')) return;
+  const r = await api('/action', {id: mv.dataset.id, do: 'move', column: mv.value});
+  toast(r && r.ok === false ? (r.error || 'refused') : 'moved');
+  await load();
 });
 
 function field(label, v) {
   if (!v) return '';
   return `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">${label}</div>` +
     `<div class="text-sm text-slate-200 whitespace-pre-wrap">${esc(v)}</div></div>`;
+}
+
+// elapsed since the card's `updated` stamp ('YYYY-MM-DD HH:MM' or ISO)
+function ageStr(u) {
+  const t = Date.parse(String(u || '').replace(' ', 'T'));
+  if (!isFinite(t)) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (m < 60) return m + 'm ago';
+  const h = Math.floor(m / 60);
+  return h < 48 ? h + 'h ' + (m % 60) + 'm ago' : Math.floor(h / 24) + 'd ago';
+}
+
+// 'Activity' section in the detail popup (KNB-2976) — the "show more"
+// half of the activity visual: everything the slim poll dropped plus
+// run state, in one glanceable block.
+function activityHtml(c) {
+  const a = c.action || {};
+  const cl = c.claim || {};
+  const st = a.status || 'idle';
+  const rows = [];
+  const row = (k, v) => { if (v) rows.push({k, v: String(v)}); };
+  row('status', st + (ACT_LIVE.includes(st) ? ' ●' : ''));
+  row('runner', a.runner || cl.runner || '');
+  row('task', a.task_id || cl.task_id || '');
+  row('host', a.target_host || '');
+  row('lane / executor', [a.lane, a.executor].filter(Boolean).join(' / '));
+  row('model', a.model || '');
+  row('attempts', a.attempts !== undefined ? String(a.attempts) : '');
+  row('queued', a.queued_at || '');
+  row('updated', c.updated ? c.updated + ' (' + ageStr(c.updated) + ')' : '');
+  if (a.last_failure) row('last failure', String(a.last_failure).slice(0, 300));
+  if (a.result) row('result', String(a.result).slice(0, 300));
+  if (!rows.length) return '';
+  return `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">⚙ Activity</div>` +
+    `<div class="cp-rows">` + rows.map(r =>
+      `<div class="cp-rk">${esc(r.k)}</div><div class="cp-rv">${esc(r.v)}</div>`).join('') +
+    `</div></div>`;
 }
 
 function detailHtml(c) {
@@ -1045,9 +1231,9 @@ function detailHtml(c) {
     <div class="text-xs text-slate-500 mt-0.5">${c.ref?`<span class="text-sky-400 font-semibold">${esc(c.ref)}</span> · `:''}${esc(c.id)} · ${esc(c.column||'backlog')} ${c.priority?'· '+esc(c.priority):''}</div>
     <div class="mt-1 flex gap-1 flex-wrap">${badgeHtml(c, c.column || 'backlog')}</div></div>
     <div class="flex flex-col gap-1 items-end shrink-0">
-      ${!['queued','running','done'].includes(a.status||'idle') && !['human','unserved'].includes(waitInfo(c).kind) && (a.type || !['doing','done','verified','review'].includes(c.column||'')) ? `<button class="act text-xs bg-sky-700 hover:bg-sky-600 rounded px-2.5 py-1" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Start</button>`:''}
-      ${c.column !== 'done' ? `<button class="act text-xs bg-emerald-800 hover:bg-emerald-700 rounded px-2.5 py-1" data-do="close">✓ close</button>`:''}
-      <select class="mv text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1">
+      ${!['queued','running','done'].includes(a.status||'idle') && !['human','unserved'].includes(waitInfo(c).kind) && (a.type || !['doing','done','verified','review'].includes(c.column||'')) ? `<button class="act text-xs bg-sky-700 hover:bg-sky-600 rounded px-2.5 py-1" data-do="queue" data-id="${esc(c.id)}" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Start</button>`:''}
+      ${c.column !== 'done' ? `<button class="act text-xs bg-emerald-800 hover:bg-emerald-700 rounded px-2.5 py-1" data-do="close" data-id="${esc(c.id)}">✓ close</button>`:''}
+      <select class="mv text-xs bg-slate-800 border border-slate-700 rounded px-2 py-1" data-id="${esc(c.id)}">
         <option value="">move to…</option>
         ${(DATA.columns||[]).map(x=>`<option ${x.id===c.column?'selected':''}>${esc(x.id)}</option>`).join('')}
       </select>
@@ -1056,6 +1242,7 @@ function detailHtml(c) {
     `<div class="text-[10px] uppercase tracking-wide text-sky-300/80 mb-0.5">In plain terms</div>` +
     `<div class="text-[15px] leading-snug text-sky-50 whitespace-pre-wrap">${esc(c.brief)}</div></div>`;
   if ((c.lab||{}).hypothesis) h += field('🧪 hypothesis', c.lab.hypothesis) + field('metric', c.lab.metric) + field('outcome', c.lab.outcome);
+  h += activityHtml(c);
   h += field('note', c.note) + field('spec', c.spec) + field('verify', c.verify) + field('help', c.help);
   if (askOf(c)) h += askHtml(c);
   for (const r of (c.requests||[])) h += reqHtml(c, r);
@@ -1074,45 +1261,80 @@ function detailHtml(c) {
   return h;
 }
 
-function renderModal() {
-  const ov = document.getElementById('overlay');
-  const c = DATA && DATA.cards.find(x => x.id === sel);
-  if (!c) { ov.classList.remove('open'); return; }
-  const body = document.getElementById('modal-body');
-  // preserve the half-typed comment + scroll across poll re-renders
-  const cmv = (document.getElementById('cm') || {}).value;
-  const st = document.getElementById('modal').scrollTop;
-  body.innerHTML = detailHtml(c);
-  ov.classList.add('open');
-  document.getElementById('modal').scrollTop = st;
-  const cm = document.getElementById('cm');
-  if (cmv) cm.value = cmv;
+// lazy full-card cache (KNB-2976): the slim poll carries comms_tail=3 —
+// the detail panel wants spec/verify/help + a longer comms tail, so the
+// open card is fetched whole via GET /card/<id> and merged over the slim
+// row. Refreshed when the card's `updated` moves or after 60s.
+const detailFull = {}; // id -> {card, at}
+function panelCard() {
+  if (!DATA || !sel) return null;
+  const slim = DATA.cards.find(x => x.id === sel);
+  if (!slim) return null;
+  const f = detailFull[sel];
+  return f ? Object.assign({}, slim, f.card) : slim;
+}
+async function ensureDetail() {
+  if (!sel || !DATA) return;
+  const slim = DATA.cards.find(x => x.id === sel);
+  if (!slim) return;
+  const f = detailFull[sel];
+  if (f && f.card.updated === slim.updated && Date.now() - f.at < 60000) return;
+  const r = await getApi('/card/' + encodeURIComponent(sel) + '?comms_tail=40');
+  if (r && r.card) {
+    detailFull[sel] = {card: r.card, at: Date.now()};
+    if (sel) renderPanel();
+  }
+}
 
-  body.querySelectorAll('.act').forEach(b => b.onclick = async () => {
-    const r = await api('/action', {id: c.id, do: b.dataset.do});
-    toast(r.ok === false ? (r.error || 'refused') : b.dataset.do + ' ok'); await load();
+// card detail popup (KNB-2976 follow-up, Tony 2026-12-22): clicks open
+// #dmodal instead of the old side-rail detail dock. Same detailHtml
+// body + lazy /card/<id> fetch; scrim/Esc/✕ dismiss. psig gates the
+// body rewrite so quiet polls never disturb typing/scroll.
+function renderPanel() {
+  const el = document.getElementById('dmodal');
+  const body = document.getElementById('dmodal-body');
+  if (!el || !body) return;
+  const c = panelCard();
+  el.classList.toggle('hidden', !sel);
+  if (!sel) { body.dataset.psig = ''; return; }
+  const inVal = i => i.id === 'cm' ? 'cm' : i.dataset.id + '|' + (i.dataset.rq || 'ask');
+  const vals = {};
+  let focus = null, st = 0;
+  st = body.scrollTop;
+  body.querySelectorAll('.rq-in,.ask-in,#cm').forEach(i => {
+    const k = inVal(i);
+    vals[k] = i.value;
+    if (document.activeElement === i) focus = k;
   });
-  body.querySelector('.mv').onchange = async (e) => {
-    if (!e.target.value || e.target.value === c.column) return;
-    const r = await api('/action', {id: c.id, do: 'move', column: e.target.value});
-    toast(r.ok === false ? (r.error || 'refused') : 'moved'); await load();
-  };
-  document.getElementById('cm-btn').onclick = async () => {
-    if (!cm.value.trim()) return;
-    await api('/comment', {id: c.id, from: 'tony', text: cm.value.trim()});
-    toast('comment added'); await load();
-  };
+  const phtml = c ? detailHtml(c)
+    : `<div class="text-slate-600 text-[11px] italic p-2">card “${esc(sel)}” is not on the board</div>`;
+  if (body.dataset.psig === phtml) return;
+  body.dataset.psig = phtml;
+  body.innerHTML = phtml;
+  body.scrollTop = st;
+  body.querySelectorAll('.rq-in,.ask-in,#cm').forEach(i => {
+    const k = inVal(i);
+    if (k in vals) {
+      i.value = vals[k];
+      if (focus === k) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+    }
+  });
 }
 
-function openModal(id) {
+function openPanel(id) {
   sel = id;
-  history.replaceState(null,'','#card='+id);
-  renderModal();
+  kbId = id;
+  history.replaceState(null, '', '#card=' + id);
+  renderPanel();
+  void ensureDetail();
+  kbClearFocus();
+  const hit = kbCards().find(c => c.dataset.id === id);
+  if (hit) hit.classList.add('kb-focus');
 }
-function closeModal() {
+function closePanel() {
   sel = null;
-  history.replaceState(null,'',location.pathname);
-  document.getElementById('overlay').classList.remove('open');
+  history.replaceState(null, '', location.pathname);
+  renderPanel();
 }
 
 async function api(path, body) {
@@ -1128,7 +1350,7 @@ async function api(path, body) {
 function toast(msg) {
   const d = document.createElement('div');
   d.className = 'fixed bottom-8 right-3 bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm z-70';
-  d.style.zIndex = 70;
+  d.style.zIndex = 90;   // above #dmodal (z-80) — action toasts must show over the popup
   d.textContent = msg; document.body.appendChild(d);
   setTimeout(() => d.remove(), 2500);
 }
@@ -1180,16 +1402,44 @@ document.getElementById('q').oninput = (e) => {
   renderBoard();
 };
 document.getElementById('ny-pill').onclick = () => {
-  nyCollapsed = false;
+  panelCollapsed.ny = false;
+  savePanels();
+  setRail(true);
   renderNeedsYou();
-  document.getElementById('needs-you').scrollIntoView({behavior:'smooth', block:'start'});
+  const ny = document.getElementById('needs-you');
+  if (ny) ny.scrollIntoView({behavior: 'smooth', block: 'nearest'});
 };
-document.getElementById('modal-x').onclick = closeModal;
-document.getElementById('overlay').onclick = e => { if (e.target.id === 'overlay') closeModal(); };
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && document.getElementById('overlay').classList.contains('open')) closeModal();
+// ☰ panels — mobile only (hidden on desktop via CSS); opens the rail
+// overlay so the docked inspectors stay reachable on small screens
+document.getElementById('rail-btn').onclick = () => setRail(!railOpen);
+// drag divider between board and rail — width persists (b2-rail-w)
+const railSplit = document.getElementById('rail-split');
+railSplit.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  try { railSplit.setPointerCapture(e.pointerId); } catch (err) {}
+  railSplit.classList.add('drag');
+  const move = (ev) => {
+    railW = Math.min(RAIL_MAX, Math.max(RAIL_MIN, window.innerWidth - ev.clientX));
+    applyRailW();
+  };
+  const up = () => {
+    railSplit.classList.remove('drag');
+    try { localStorage.setItem('b2-rail-w', String(railW)); } catch (err) {}
+    railSplit.removeEventListener('pointermove', move);
+    railSplit.removeEventListener('pointerup', up);
+    railSplit.removeEventListener('pointercancel', up);
+  };
+  railSplit.addEventListener('pointermove', move);
+  railSplit.addEventListener('pointerup', up);
+  railSplit.addEventListener('pointercancel', up);
 });
-// ?decisions=1 deep-link (report/notifier surfaces) — open the band once
+railSplit.addEventListener('dblclick', () => {
+  railW = RAIL_DEF;
+  applyRailW();
+  try { localStorage.setItem('b2-rail-w', String(railW)); } catch (err) {}
+});
+// ?decisions=1 deep-link (report/notifier surfaces) — open the needs-you
+// dock once
 let decisionsLink = new URLSearchParams(location.search).has('decisions');
 
 // 底部事件流：取全卡 comms 最近 30 条滚动展示；内容不变时不动 DOM，
@@ -1216,17 +1466,59 @@ function renderTicker() {
   track.style.animationDuration = Math.max(120, top.length * 10) + 's';
 }
 
-async function load() {
+// slim poll (KNB-2976): GET /cards?fields=…&comms_tail=3 returns the
+// projected rows the board chrome needs (~tens of KB gzipped vs the
+// ~9MB static dump). Falls back to the static cards.json when the API
+// is unreachable — same DATA shape either way.
+async function fetchSlimCards() {
+  let all = [], offset = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = await getApi('/cards?fields=' + SLIM_FIELDS +
+      '&comms_tail=3&limit=1000&offset=' + offset);
+    if (!r || r.ok === false || !Array.isArray(r.cards))
+      throw new Error((r && r.error) || 'slim read failed');
+    all = all.concat(r.cards);
+    if (!r.truncated) break;
+    offset += 1000;
+  }
+  return all;
+}
+
+// page-build self-heal for the slim path: ver.txt is a ~40-byte stamp
+// the renderer writes next to index.html; a mismatch means the served
+// page is stale — reload once to pick up new code.
+async function checkVer() {
   try {
-    const r = await fetch('cards.json?t=' + Date.now(), {cache:'no-store'});
-    const prevCols = {};
-    if (DATA) for (const pc of DATA.cards) prevCols[pc.id] = pc.column || 'backlog';
-    const j = await r.json();
-    if (DATA && DATA.page_version && j.page_version &&
+    const r = await fetch('ver.txt?t=' + Date.now(), {cache: 'no-store'});
+    const t = (await r.text()).trim();
+    if (t && t !== PAGE_VER) location.reload();
+  } catch (e) {}
+}
+
+async function load() {
+  let j = null, slim = true;
+  try {
+    const cards = await fetchSlimCards();
+    j = {generated: GENERATED, page_version: PAGE_VER,
+         columns: COLUMNS, cards: cards};
+  } catch (e) {
+    slim = false;
+    try {
+      const r = await fetch('cards.json?t=' + Date.now(), {cache: 'no-store'});
+      j = await r.json();
+    } catch (e2) {
+      document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+      return;
+    }
+  }
+  try {
+    if (!slim && DATA && DATA.page_version && j.page_version &&
         j.page_version !== DATA.page_version) {
       // page build changed upstream — reload once to pick up new code
       location.reload(); return;
     }
+    const prevCols = {};
+    if (DATA) for (const pc of DATA.cards) prevCols[pc.id] = pc.column || 'backlog';
     for (const k in movedIn) delete movedIn[k];
     if (Object.keys(prevCols).length) for (const c of j.cards || []) {
       const nc = c.column || 'backlog';
@@ -1234,20 +1526,38 @@ async function load() {
     }
     DATA = j;
     healPending();
+    if (sel) void ensureDetail();
+    if (slim) void checkVer();
     document.getElementById('gen').textContent = 'v' + (DATA.page_version||'') + ' · ' + (DATA.generated||'');
-    const cm = location.hash.match(/card=([\w-]+)/); if (cm) sel = cm[1];
-    renderBoard(); renderControl(); renderTicker();
+    // deep-links: #card=<id> always; bare #<id> when it names a live card
+    // (archive.html links that way). Only adopt on CHANGE so a manual
+    // dock collapse isn't undone by the next poll.
+    const h = location.hash;
+    let hid = null;
+    const mCard = h.match(/^#card=([\w-]+)$/);
+    if (mCard) hid = mCard[1];
+    else {
+      const mBare = h.match(/^#([\w-]+)$/);
+      if (mBare && (j.cards || []).some(c => c.id === mBare[1])) hid = mBare[1];
+    }
+    if (hid && hid !== sel) sel = hid;
+    renderBoard(); renderTicker();
     const dot = document.getElementById('live-dot');
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
     dot.classList.remove('tick'); void dot.offsetWidth; dot.classList.add('tick');
     if (decisionsLink) {
-      decisionsLink = false; nyCollapsed = false;
+      decisionsLink = false;
+      panelCollapsed.ny = false; savePanels();
+      setRail(true);
       renderNeedsYou();
-      document.getElementById('needs-you').scrollIntoView({block:'start'});
+      const ny = document.getElementById('needs-you');
+      if (ny) ny.scrollIntoView({block: 'nearest'});
     }
   } catch (e) { document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500'; }
 }
 applyDensity();
+applyRailW();
+applyTicker();
 load(); setInterval(load, POLL);
 // background tabs throttle setInterval hard (up to ~1/hr) — re-check
 // the build version on focus so a stale page self-heals instead of
@@ -1395,9 +1705,17 @@ def main():
 
     ts = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M")
 
-    page = PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
+    page = (PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
+                .replace("__COLUMNS__", json.dumps(man["columns"],
+                                                 ensure_ascii=False))
+                .replace("__GENERATED__", ts))
 
+    # page_version hashes the template BEFORE the self-referential
+    # __PAGE_VER__/__GENERATED__ slots are filled — any markup/COLUMNS/
+    # POLL change bumps it, a bare re-render does not (KNB-2976: the
+    # client compares it against ver.txt to self-heal stale pages)
     ver = hashlib.sha256(page.encode()).hexdigest()[:12]
+    page = page.replace("__PAGE_VER__", ver)
     payload = {
         "generated": ts,
         "page_version": ver,
@@ -1413,6 +1731,9 @@ def main():
         ensure_ascii=False, default=str))
     out_path.with_name("archive.html").write_text(ARCHIVE_PAGE)
     out_path.write_text(page)
+    # ~40-byte build stamp the slim-poll client fetches each tick —
+    # mismatch => served page predates this render, reload once
+    out_path.with_name("ver.txt").write_text(ver + "\n")
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _rb._flush_mcache()

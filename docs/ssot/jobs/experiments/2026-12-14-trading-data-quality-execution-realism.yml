@@ -1,0 +1,54 @@
+title: Trading data-quality & execution-realism — missing-close policy v3 + gap cards
+subtitle: Card trading-data-quality-execution-realism — explicit missing-close policy, re-scored impact, execution gaps carded
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: trading-data-quality-execution-realism
+  summary: >-
+    Audited missing/unexpected closes across the basket-position
+    evidence layer, made the policy explicit (schema v3), patched the
+    scorer + Oracle minimally, and re-scored every affected artifact.
+
+    EXECUTION GAPS (carded, not silently fixed): no liquidity/
+    participation constraint on a strategy selecting the least
+    liquid names (pick median 19.8M THB/day, p10 5.8M; flat 0.15%
+    cost); unadjusted prices — no dividends/TR, no corp-action
+    adjustment (THAI +216% delist->relist basis break is the
+    concrete case); THCOM feed death 2026-09-25 silent. Engine
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+  artifacts: |
+    - docs/reports/trading-strategy-eval/data-quality-execution-realism.md
+      + .json — full audit + before/after + gap analysis
+    - docs/reports/trading-strategy-eval/data-quality-audit-missing-closes.json
+      — audit_missing_closes.py output (source panels, path artifact,
+      legacy-vs-policy scorer impact, stale Oracle fills)
+    - experiments/trading-strategy-eval/audit_missing_closes.py —
+      reproducible read-only audit
+    - experiments/trading-strategy-eval/basket-position-schema.json —
+      v2 -> v3 (missing_close_policy block, is_ffilled semantics)
+    - score_wave1.py — bounded carry (MISSING_CLOSE_CARRY_LIMIT=60),
+      3-tuple build_position_lots + skipped-unmarkable metric
+    - oracle_replay.py — window_episode tradable mask; carried marks
+      excluded from Oracle candidacy
+    - score_wave1_pit.py / respec_liqgate_momentum.py — 3-tuple compat
+    - Regenerated: wave1-scorecards.{json,md}, basket-position-
+      {lots,paths,episodes}.csv, ledger_neglect-liquidity_set100_
+      stocks.csv, wave1-oracle-{episodes.csv,replay.json,replay.md},
+      docs/reports/neglect-liquidity-pit-universe-2026-12-14/* (v3)
+    - experiments/trading-strategy-eval/README.md — guardrails updated
+    - New cards: trading-execution-realism-capacity,
+      trading-corporate-action-total-return,
+      trading-data-feed-freshness-monitor
+
+  verification: |
+    - Baseline (pre-patch) re-score reproduced committed numbers
+      exactly -> data fetch faithful, diff isolates the policy change.
+    - Post-patch: mai-dual-momentum + sector-mom12 scorecards
+      bit-identical; set50 basket ledger byte-identical.
+    - audit_missing_closes.py: 0 stale Oracle fills in 107 basket
+      episodes; skipped-entry lots legacy 5 -> policy 2 (counted).
+    - py_compile clean on all touched scripts; oracle_replay +
+      score_wave1_pit + score_wave1 re-runs all rc=0.

@@ -1,0 +1,47 @@
+id: timer-alert-tony-macbook-devin-vacuum-idle
+title: Timer devin-vacuum-idle on tony-macbook failing
+column: backlog
+updated: 2026-12-23 10:31
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-22 15:35) of `devin-vacuum-idle.service` on `tony-macbook` result=exit-code — investigate journal:
+  `journalctl --user -u devin-vacuum-idle.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+ref: SYS-3033
+comms:
+- at: 2026-12-22 15:51
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 16:01
+  from: devin
+  text: '[still suspicious] Last run (12-22 15:35) of `devin-vacuum-idle.service` on `tony-macbook` result=exit-code
+    — investigate journal: `journalctl --user -u devin-vacuum-idle.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+- at: 2026-12-22 19:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-22 23:51
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-22 23:41 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 23:51
+  from: tony
+  text: closed by tony
+- at: 2026-12-23 10:21
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-23 10:21
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-23 10:05) of `devin-vacuum-idle.service` on `tony-macbook`
+    result=exit-code — investigate journal: `journalctl --user -u devin-vacuum-idle.service` on the host. See CMS
+    `timer-timeline-tony-macbook`.'
+- at: 2026-12-23 10:31
+  from: devin
+  text: '[still suspicious] Last run (12-23 10:05) of `devin-vacuum-idle.service` on `tony-macbook` result=exit-code
+    — investigate journal: `journalctl --user -u devin-vacuum-idle.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+spec: 'Goal: Investigate the failure of the systemd user service `devin-vacuum-idle.service` on host `tony-macbook`
+  by inspecting its journal logs. Host: tony-macbook. Repo: chaba. Constraints: Only use `journalctl --user -u devin-vacuum-idle.service`
+  on `tony-macbook` and reference CMS `timer-timeline-tony-macbook`. Done-condition: The root cause of the non-zero
+  exit code in the service journal is identified and documented.'
+action:
+  status: done

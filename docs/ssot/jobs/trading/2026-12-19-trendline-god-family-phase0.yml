@@ -1,0 +1,74 @@
+title: Trendline God family — phase-0 semantics freeze before any scoring (trendline-god-family)
+subtitle: Card trading-trendline-god-family (OPS-2660) — FULL FAMILY registered in strategy-registry.json BEFORE first score; phase-1 scorer implemented + mechanics-validated, zero variants scored
+icon: lock
+
+report:
+  status: completed
+  completed_at: "2026-12-19"
+  card: trading-trendline-god-family
+  summary: |
+    Tony's gate decision (board request answered 2026-12-19): FULL
+    FAMILY — T1 Donchian/breakout + T2 regression channel as
+    first-class candidates, T4 index-only T1 variant, T3
+    pivot-trendline phase-2 gated on T1/T2 life. Equity selection via
+    the PIT + liquidity + trend-eligibility funnel, never all ~400
+    SET names.
+
+    Phase-0 deliverable = frozen semantics only. Four registry entries
+    added to experiments/trading-strategy-eval/strategy-registry.json
+    (strategies 17 -> 21, all wave:2 status:candidate registered
+    2026-12-19): trend-donchian (24 canonical cells = 6 grid x 4
+    expressions), trend-donchian-index (T4, shares T1's 18 index cells
+    +0 dedup), trend-regression-channel (8 cells = 2 grid x 4),
+    trend-pivot-trendline (phase-2 gated, 0 scored until gate opens).
+    multiple_testing.trials.pending_pre_registrations records the
+    expected +32 canonical increment (1119 -> 1151) plus +32 declared
+    sensitivities (worst case +64); cumulative_scored_variants stays
+    1119 — NOTHING scored this dispatch.
+
+    Phase-1 scorer experiments/trading-strategy-eval/trendline_eval.py
+    implemented as the reference implementation of the freeze and
+    validated with --selftest (mechanics only — NO performance
+    metrics): 290 TR panels on the set100 calendar (5,119 days),
+    254 month-ends -> 241 nonempty funnel cohorts (median 24 names,
+    max 42), gap-free basket index, balanced entry/exit counts on all
+    signal state machines. Scorer hard-caps the scored window at
+    2026-12-18 so the declared forward holdout 2026-12-19 -> 2027-06-30
+    can never be contaminated by backtest evidence. Scorecards emit
+    scorecard-schema metrics + NW t (lag 5) on daily active return +
+    split-half sign at 2021-01-01 + DSR vs trials.cumulative at
+    per-cell ordinal.
+
+    Freeze report:
+    docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md
+
+  artifacts: |
+    - experiments/trading-strategy-eval/strategy-registry.json — 4 new
+      candidate entries with exact_rules, equity_selection_funnel,
+      scored_variants_inventory, phase_gate (T3); pending_pre_
+      registrations trials note (+32 canonical / +32 sensitivity /
+      +0 T4 dedup / 0 T3 until gate)
+    - docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md
+      — freeze record: candidate table, family conventions, T1/T2/T3
+      exact rules, funnel stages, scoring pipeline, paper+verdict
+      contract, honesty notes
+    - experiments/trading-strategy-eval/trendline_eval.py — phase-1
+      scorer (reference implementation; --selftest = mechanics only)
+    - experiments/trading-strategy-eval/README.md — scorer documented
+      with selftest + phase-1 run commands
+
+  verification: |
+    - strategy-registry.json parses as valid JSON; 21 strategies;
+      cumulative_scored_variants unchanged at 1119 (verified by
+      re-parse after edits).
+    - trendline_eval.py compiles; --selftest run against the shared
+      data tier ($DATA_DIR/gold-thb-usd-causality/data) produced the
+      cohort/index/signal-mechanics report quoted above — no equity
+      curves, no scorecards, no performance numbers computed.
+    - Synthetic-data smoke of the full scoring path (position ->
+      ledger -> equity_metrics -> enrich_metrics -> dsr_block) passes;
+      split_half returns None correctly when the window lies wholly
+      before the 2021-01-01 split.
+    - No card YAML edited (board-api comms used per rails); no push,
+      no deploy, no new systemd units, no scoring run — phase-1 is a
+      separate dispatch per the freeze.

@@ -1,0 +1,174 @@
+id: trading-tg-report-trendline-integration
+title: TG trading reports — trendline-God integration + human-readable brief iteration
+column: done
+updated: 2026-12-19 17:10
+spec_verified: '2026-12-19'
+brief: 'Tony ask 2026-12-19: add trendline strategy signals into TG reports/notifications efficiently; assess the
+  whole trading TG surface and make it human-readable; iterate improvements as we progress. Assessment done in chat:
+  pipeline is registry-driven but plans need bespoke PLAN_BUILDERS code per God and shadow_alerts is frozen to wave_1;
+  brief format is dense jargon (~30 lines daily even on NO-OP days).'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- telegram
+- ux
+spec: 'ASSESSED SURFACES (all verified in ssot.jobs.yml + daily_loop.py/shadow_alerts.py):
+
+  - trading-daily-brief 08:45 ICT -> brief_text() -> /publish milestone -> SET stocks TG topic + ChabaGold TG +
+  wiki journal. active_strategies() auto-includes any registry strategy at candidate|incubate-paper.
+
+  - trading-daily-reconcile 17:30 -> closures/deviations/scoreboard/shadow book.
+
+  - shadow_alerts 07:45 -> iterates registry.wave_1 ONLY (frozen) — new Gods get no transition alerts.
+
+  - gold-tg-report 30min edit-in-place; gold-forecast-eval daily; portfolio-pulse NO TG.
+
+  V1 (this card, phase A): generic rule-plan builder — registry strategies may declare plan:{cadence,gate_inputs,entry_text,exit_text,review_note}
+  rendered mechanically by daily_loop instead of a bespoke plan_<sid>; trendline Gods (OPS-2660 T1-T4) use it with
+  zero new Python. ALSO widen shadow_alerts strategy loop from wave_1 to active statuses (candidate|incubate-paper)
+  or document why wave_1-only stays.
+
+  V2 (phase B, same card or child): two-tier brief — TG card <=8 lines: plain-language regime sentence, only actionable/non-flat
+  strategies expanded, flats collapsed to count + journal link; full 4-line detail remains in wiki journal + reconcile
+  body. Keep /publish sinks unchanged.
+
+  V3+ (follow-ups, do NOT build now): plain-language conditioner labels, quiet-day slim mode, portfolio-pulse weekly
+  TG digest decision, SET-topic vs ChabaGold divergence.
+
+  CONSTRAINTS: advisory/paper only — no order path; NO-OP days remain explicit (never silence) but may render slim;
+  idempotency keys unchanged; jobs changes go through ssot.jobs.yml + render-jobs, no hand-edited units; verify
+  on tony-dell before promoting.'
+ref: KNB-2683
+comms:
+- at: 2026-12-19 15:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 15:09
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 15:09
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 15:09
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 15:09
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 15:09
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:09
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.53 > 1.5)'
+- at: 2026-12-19 15:09
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 15:10
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:10
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.89 > 0.7)'
+- at: 2026-12-19 15:13
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.80 > 0.8)'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:51
+  from: con01
+  text: claimed
+- at: 2026-12-19 16:52
+  from: chaba
+  text: started devin-task-20261219-165239-assessed-surfaces-all-verified on con01 (dispatch executor=devin)
+- at: 2026-12-19 16:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [daily-trading-loop-pre-open-opportunitie-726e7d] Phase 1 landed + live-verified;
+    `wave_1` in the registry is only the score_wave1/shadow_alerts scoring set, not ; [daily-trading-loop-v2-shadow-book-for-ga-2518e8]
+    primer injected 8 lesson(s): T; render-jobs.py --host <key> (no --ids) rewrites ALL of a host''s generated units
+    ; jobs-units-converge.yml (landed same day) auto-installs committed systemd/genera; [daily-trading-loop-pre-open-opportunitie-726e7d]
+    SCOPE DECIS'
+- at: 2026-12-19 16:54
+  from: devin
+  text: 'dispatch started (con01 worktree). Plan: V1 generic plan_declared builder keyed on registry plan:{cadence,gate_inputs,entry_text,exit_text,review_note}
+    + shadow_alerts roster widened wave_1 -> wave_1 U active(candidate|incubate-paper) with per-sid adapter as the
+    real gate; V2 slim <=8-line TG card (regime sentence + actionable only + flats collapsed), full detail stays
+    in wiki journal plan table + reconcile body. No unit changes needed (code-only, exec checkout picks it up via
+    repo-sync).'
+- at: 2026-12-19 16:56
+  from: devin
+  text: 'DONE on dispatch branch 463c0370a00 (worktree, not pushed). V1: plan_declared generic builder — any active
+    registry strategy with plan:{cadence,gate_inputs,entry_text,exit_text,review_note} gets a mechanical daily plan;
+    T1/T3/T4 trendline Gods ride it (T3 plan block added, T1/T2/T4 review_notes refreshed to phase-1 verdicts).
+    shadow_alerts roster widened wave_1 -> wave_1 U candidate|incubate-paper via shared ALERT_STATUSES; per-sid
+    adapter dispatch remains the activation gate (documented). V2: T'
+- at: 2026-12-19 17:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-165239-assessed-surfaces-all-verified no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 17:05
+  from: chaba
+  text: 'merge-sweep: merged 718e608b (dispatch/20261219-165239-assessed-surfaces-all-verified from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-165239-assessed-surfaces-all-verified.md)
+    — auto-closed'
+- at: 2026-12-19 17:05
+  from: local
+  text: 'pub milestone: card verified: trading-tg-report-trendline-integration on idc03 — merged 718e608b (dispatch/20261219-165239-assessed-surfaces-all-verified
+    from con01) -> origin/master — verified — auto- — merged 718e608b (dispatch/20261219-165239-assessed-surfaces-all-verified
+    from con01) -> origin/master — verified — auto-closed [evt-d48f7af58cd3dc85]'
+- at: 2026-12-19 17:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-165239-assessed-surfaces-all-verified,
+    branch dispatch/20261219-165239-assessed-surfaces-all-verified on con01'
+- at: 2026-12-19 17:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 17:10
+  from: chaba
+  text: 'session-end checkpoint 3bdcea27: 1 leftover file(s) committed'
+- at: 2026-12-19 17:10
+  from: chaba
+  text: pushed dispatch/20261219-165239-assessed-surfaces-all-verified to origin
+- at: 2026-12-19 17:10
+  from: chaba
+  text: dispatch/20261219-165239-assessed-surfaces-all-verified already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797667760
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-165239-assessed-surfaces-all-verified
+  sweep:
+    stale_running: 2026-12-19 17:05
+  verified: true
+claim:
+  since: 2026-12-19 16:51
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 17:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-165239-assessed-surfaces-all-verified.md

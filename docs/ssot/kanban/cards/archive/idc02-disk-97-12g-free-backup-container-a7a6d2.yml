@@ -1,0 +1,212 @@
+id: idc02-disk-97-12g-free-backup-container-a7a6d2
+title: idc02 disk 97% (12G free) — backup + container accumulation
+column: done
+updated: 2026-12-21 04:21
+priority: high
+spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
+  56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
+  14G, .local/share/mddb-backups 6.3G, .config/containers/mddb 5.2G. ~76G is mddb backup copies — check retention
+  vs idc03 source of truth. Also dailyaidecheck.service failed (expected until aideinit finishes — running 6h+,
+  137% CPU, HDD host).'
+ref: OPS-2225
+comms:
+- at: 2026-12-12 19:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-12 19:56
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-12 19:56
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:57
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 19:58
+  from: chaba
+  text: started devin-task-20261212-195755-2026-12-12-host-status-check-i on tony-macbook (dispatch)
+- at: 2026-12-12 19:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Ledger absent on host X" claims need the canonical-home map first: capture-ledg;
+    idc02 also runs non-fleet mddb containers (`mddb-ops` on tradik/mddb:2.15.3, `md; ssh to idc03 works from idc02
+    dispatch worktrees, so `--check`''s canonical-host ; [ada-memory-search-mddb-timeout] finished (failed): start
+    failed: OpenCode workt; [ansible-backup-verify-playbook] merge-sweep: landing devin-task-20261207-115517; [backup-freshness-heartbeat]
+    merge-sweep: landing devin-task-'
+- at: 2026-12-12 19:58
+  from: devin
+  text: dispatch started on tony-macbook; will ssh idc02 and audit mddb backup retention vs idc03 source of truth
+- at: 2026-12-12 20:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-115517 no longer active on tony-macbook but card still says running —
+    sweeping its branch'
+- at: 2026-12-12 20:01
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261207-115517 on tony-macbook — if the work was
+    never pushed it may be gone'
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'progress: / now 94%/18G free (was 97%/11G). Reclaimed: podman unused images -6.7G, stale embed backup straggler
+    -3.3G. In flight: 2 orphaned .local/share/mddb-backups .db files (6.4G, stuck as gdrive-backup KEEP=2 newest
+    forever) uploading to gdrive:backups/mddb then delete; orphaned leader mddb.db 5.2G (no container, uid100999)
+    gzipping->gdrive->delete. KEY FINDING: ~/mddb-backups-idc03 (56G) has ZERO retention — offload script prunes
+    idc03-local only, ships everything here; ~10-12G/day inbound'
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'raised request idc02-cleanup-done-97-90-31g-free-remain-7f4456: idc02 cleanup done: / 97%->90% (31G free).
+    Remaining whale: ~/mddb-backups-idc03 56G has ZERO retention — offload ships '
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'RECLAIM DONE: / 97%/11G -> 90%/31G free. +6.7G podman unused images, +3.3G stale embed dump beyond retention,
+    +6.4G orphaned .local/share/mddb-backups .db files (were stuck as gdrive-backup KEEP=2 newest forever — uploaded
+    size-verified to gdrive:backups/mddb then deleted), +5.2G orphaned leader mddb.db uid100999 no-container (gzip->gdrive
+    verified->deleted data dir). dailyaidecheck fail confirmed expected (aideinit --init still running ~8h). Remaining
+    decision posted as request: retention polic'
+- at: 2026-12-12 20:10
+  from: devin
+  text: 'raised request idc02-archive-retention-policy: ~/mddb-backups-idc03 (56G) has zero retention — offload
+    ships ~10-12G/day, sole deep archive (idc03 restic excludes ~/md'
+- at: 2026-12-12 20:11
+  from: devin
+  text: 'DONE pending Tony decision. / 97%/11G -> 90%/31G free (~20G reclaimed, all verified). Deliverables: trail
+    docs/ssot/jobs/mddb/2026-12-12-idc02-backup-archive-audit.yml + dispatch-outcome md on dispatch branch (commits
+    1e0e6bd, 7a087b8). Request idc02-archive-retention-policy raised with options (ship-through to gdrive recommended).
+    NOTE: gdrive-backup job on idc02 is now dead config — its SRC dir ~/.local/share/mddb-backups was deleted today
+    after archiving the last 2 files to gdrive; retire/rep'
+- at: 2026-12-12 20:24
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261212-195755-2026-12-12-host-status-check-i/transcript.json
+    | devin-task-20261212-'
+- at: 2026-12-12 20:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 20:24
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 20:24
+  from: chaba
+  text: pushed dispatch/20261212-195755-2026-12-12-host-status-check-i to origin
+- at: 2026-12-12 20:24
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-12 20:24
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-12 20:24
+  from: chaba
+  text: auto-merged 3eaa424e (dispatch/20261212-195755-2026-12-12-host-status-check-i) → origin/master
+- at: 2026-12-12 20:24
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-195755-2026-12-12-host-status-check-i,
+    branch dispatch/20261212-195755-2026-12-12-host-status-check-i'
+- at: 2026-12-12 20:31
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''idc02-cleanup-done-97-90-31g-f'', ''idc02-archive-retention-policy'']
+    block close)'
+- at: 2026-12-12 20:40
+  from: devin
+  text: 'Cleanup executed 2026-12-12 ~20:45 ICT: disk 97%->76% (12G->72G free, ~60G recovered). Actions: removed
+    69/70 dispatch-wt-* git worktrees whose dispatch branches were merged into origin/master and clean (only skipped
+    unmerged live-probe worktree); pip cache 3.1G, npm _cacache ~5.3G (250M root-owned remainder needs sudo), go-build
+    0.35G, podman image+volume prune ~2G. FOLLOW-UP GAP: dispatch close-out worktree GC is not keeping up on idc02
+    — 70 worktrees (~34G) accumulated in ~2 days; git-worktre'
+- at: 2026-12-12 20:58
+  from: devin
+  text: 'verify ~21:10 (devin): idc02 / now 75% (74G free, was 97%/12G at card time) — sweep already landed; closing
+    as stale.'
+- at: 2026-12-12 20:58
+  from: devin
+  text: closed by devin
+- at: 2026-12-12 21:00
+  from: devin
+  text: 'Ansible/durability pass on the worktree-GC root cause (2026-12-12 eve):
+
+
+    SHIPPED — merged fast-path in scripts/ops/git-worktree-gc.sh (master 66591ce4ceb): a CLEAN worktree whose HEAD
+    is already an ancestor of the repo default branch is removed regardless of age (WT_GC_MERGED_FP=0 opts out).
+    Dirty worktrees still wait 7d + salvage; squash-merged branches fall through to retention (tip not an ancestor).
+    Verified DRY_RUN on idc02: flagged ada-bridge merged-clean; merged-dirty + unmerged left on re'
+- at: 2026-12-13 08:25
+  from: tony
+  text: 'answered idc02-cleanup-done-97-90-31g-free-remain-7f4456: proceed'
+- at: 2026-12-13 08:25
+  from: tony
+  text: 'answered idc02-archive-retention-policy: ship-through — ★ Ship-through to gdrive — files >14d old upload
+    to gdrive:backups/mddb-idc03, verify-size, delete local (new idc02 leg in gdrive-backup.sh pattern; replaces
+    the now-dead gdrive-backup '
+- at: 2026-12-13 08:30
+  from: devin
+  text: 'mddb-backups-idc03 retention SHIPPED (2026-12-13, Tony approved archive-first design):
+
+
+    - scripts/mddb/mddb-backup-remote-retention.sh -> master 1b0ccbe9e3a. Runs on idc02: keeps newest-3 dated snapshots
+    per bank (mddb/mddb-ops/mddb-cms) hot in ~/mddb-backups-idc03; older dated snapshots rclone-copyto gdrive:chaba-mddb-archive/
+    (cold tier, OUTSIDE the restic-gdrive-mirror leg-C sync path so it is never propagated back) and are deleted
+    locally ONLY after size-verify. *-pre-* upgrade snapshots exc'
+- at: 2026-12-13 10:16
+  from: chaba
+  text: '2026-12-13 Devin: detect->fix loop closed. New job ansible-disk-remediate (master dd99dc8bd30) runs disk-remediate.yml
+    daily 05:30 Bangkok on idc02 with apply=true across the six infra Linux hosts — executes the auto-apply-T1 policy
+    declared in the playbook since 2026-12-06 that had no runner. Pressure-gated needs_fix (>=ceiling or <15GiB)
+    so healthy days cost one df/host. Verified live: manual service run assessed all 6 hosts level=low needs_fix=False
+    in ~2min, per-host status JSONs written, ti'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 20:01
+    session_gone: 2026-12-12 20:01
+    close_held: 2026-12-12 20:31
+  result: 'exit=0 /share/devin-dispatch/tasks/20261212-195755-2026-12-12-host-status-check-i/transcript.json | devin-task-20261212-195755-2026-12-12-host-status-check-i.service:
+    Consumed 41.056s CPU time over 13min 8.897s wall clock time, 519.6M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-12 19:57
+requests:
+- id: idc02-cleanup-done-97-90-31g-free-remain-7f4456
+  ask: 'idc02 cleanup done: / 97%->90% (31G free). Remaining whale: ~/mddb-backups-idc03 56G has ZERO retention
+    — offload ships ~10-12G/day here, sole deep archive (idc03 restic rebuild-set excludes ~/mddb-backups). Pick
+    archive policy:'
+  status: answered
+  at: 2026-12-12 20:09
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+- id: idc02-archive-retention-policy
+  ask: '~/mddb-backups-idc03 (56G) has zero retention — offload ships ~10-12G/day, sole deep archive (idc03 restic
+    excludes ~/mddb-backups). / now 90%/31G free after cleanup. Pick archive policy (details in card comms + docs/ssot/jobs/mddb/2026-12-12-idc02-backup-archive-audit.yml):'
+  status: answered
+  at: 2026-12-12 20:10
+  from: devin
+  options:
+  - id: ship-through
+    label: ★ Ship-through to gdrive — files >14d old upload to gdrive:backups/mddb-idc03, verify-size, delete local
+      (new idc02 leg in gdrive-backup.sh pattern; replaces the now-dead gdrive-backup job whose SRC dir was deleted
+      today)
+    action: queue
+  - id: cap-archive
+    label: Cap on idc02 — keep newest-N per instance (e.g. 7 ≈ 1 week), prune rest. Simplest; loses pre-window history
+      entirely (nothing else holds it)
+    action: hold
+  - id: status-quo
+    label: Status quo — offload MIN_FREE_GB=20 guard self-skips when idc02 low; idc03 dumps pile up locally (idc03
+      at 79%/62G, weeks of runway but rebuilds the same wall)
+    action: none
+  suggested: ship-through
+  answer: ship-through — ★ Ship-through to gdrive — files >14d old upload to gdrive:backups/mddb-idc03, verify-size,
+    delete local (new idc02 leg in gdrive-backup.sh pattern; replaces the now-dead gdrive-backup job whose SRC dir
+    was deleted today)
+review_kind: verify

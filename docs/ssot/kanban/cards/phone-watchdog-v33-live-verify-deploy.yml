@@ -1,0 +1,280 @@
+id: phone-watchdog-v33-live-verify-deploy
+title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
+column: done
+updated: 2026-12-21 21:45
+priority: high
+tags:
+- phone-node
+- watchdog
+- live-verification
+spec: 'Tony reported chaba-phone keeps auto-switching into Termux. PR https://github.com/tonezzz/chaba/pull/392
+  contains watchdog v3.3: routine guard pokes should use non-UI `am unfreeze --sticky com.termux` + TermuxService;
+  foreground TermuxActivity only after sustained ssh failure. The PR is deliberately marked live-unverified.
+
+
+  Task: live-verify and, only if verification passes, deploy v3.3 to idc03. Runs on: tony-dell. Use tony-dell''s
+  existing ssh access to idc03; do not ask the cloud session user for keys. Do not edit kanban card YAML directly.
+  Do not merge PR #392. Do not disable watchdog protection.
+
+
+  Required evidence before deploy:
+
+  1. Inspect idc03 live `~/.local/state/phone-watchdog.log`, endpoint cache, unit state, and current deployed `~/.local/bin/phone-watchdog.sh`
+  version.
+
+  2. From idc03, confirm adb can reach chaba-phone using the cached endpoint or rediscover it. Record `adb shell
+  getprop ro.build.version.release`, `dumpsys activity lru | grep -A2 com.termux` or equivalent, and `/sys/fs/cgroup/.../cgroup.freeze`
+  state for Termux if available.
+
+  3. Test `adb shell am unfreeze --sticky com.termux`; confirm whether it is accepted and whether Termux stays unfrozen
+  after being backgrounded/screen locked briefly. Test `adb shell am startservice -n com.termux/.app.TermuxService`
+  and record whether it fails harmlessly (expected possible SecurityException because the service is non-exported).
+
+  4. Confirm ssh to phone port 8022 is OK without requiring `mFocusedApp` to become Termux. If Honor/PowerGenius
+  ignores sticky unfreeze, do NOT deploy as a success; report the negative result and keep/repair existing protection.
+
+
+  Deployment requirements if verification passes:
+
+  - Backup current idc03 `~/.local/bin/phone-watchdog.sh` with timestamp.
+
+  - Copy the exact `scripts/host/idc03/phone-watchdog.sh` from PR #392 branch to idc03 `~/.local/bin/phone-watchdog.sh`
+  atomically or with backup+install.
+
+  - Restart only the user service `phone-watchdog.service` on idc03; no disruptive system restarts.
+
+  - Verify `systemctl --user is-active phone-watchdog.service`, inspect the first new watchdog log lines, and confirm
+  routine guard does not invoke `am start -n com.termux/.app.TermuxActivity` while ssh is healthy.
+
+  - If verification or post-deploy behavior fails, restore the backup and report rollback.
+
+
+  Close-out evidence needed in the dispatch outcome: adb endpoint, freezer/sticky command results, ssh result, deployed
+  file hash, service state, log excerpt, rollback/no-rollback decision. Update the job record/SSOT only through
+  normal repo changes in the dispatch branch if needed.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797769518
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-20 19:25
+    zero_commit: 2026-12-20 19:25
+    close_held: 2026-12-20 19:55
+    spec_cov_carded: phone-watchdog-v33-live-verify-deploy-spec-gap
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
+  runner: tony-dell
+  task_id: 25691220-192619-tony-reported-chaba-phone-keep
+  result: 'exit=0 91220-192619-tony-reported-chaba-phone-keep/transcript.json | devin-task-25691220-192619-tony-reported-chaba-phone-keep.service:
+    Consumed 3min 13.375s CPU time over 18min 56.334s wall clock time, 977.3M memory peak, 588.6M memory swap peak.'
+ref: OPS-2866
+comms:
+- at: 2026-12-20 19:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 19:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, branch, github, protection)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, confirm)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares cache, port)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares cloud, non, result, stay)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, endpoint, honor,
+    phone)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available, endpoint, restore)'
+- at: 2026-12-20 19:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    become, contain, copy)'
+- at: 2026-12-20 19:22
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 19:23
+  from: chaba
+  text: started devin-task-25691220-192318-tony-reported-chaba-phone-keep on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 19:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): line-chat-timeline''s live unit runs `~/.local/bin/` copy, not the repo path
+    — re; condition_path on a LIST of ExecStart scripts skips the whole oneshot cleanly (R; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; phone-watchdog.sh lives ONLY on idc03 (~/.local/bin/, not
+    repo-tracked) — change; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; The
+    chaba merge test gate runs a FIXED file list in dispatch_'
+- at: 2026-12-20 19:23
+  from: devin
+  text: dispatch started on tony-dell — inspecting idc03 live watchdog state, then adb/freezer/ssh verification
+    before any deploy
+- at: 2026-12-20 19:25
+  from: chaba
+  text: 'merge-sweep: devin-task-25691220-192318-tony-reported-chaba-phone-keep no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 19:25
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session le (column -> backlog)'
+- at: 2026-12-20 19:25
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 19:26
+  from: chaba
+  text: started devin-task-25691220-192619-tony-reported-chaba-phone-keep on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 19:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): line-chat-timeline''s live unit runs `~/.local/bin/` copy, not the repo path
+    — re; condition_path on a LIST of ExecStart scripts skips the whole oneshot cleanly (R; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; phone-watchdog.sh lives ONLY on idc03 (~/.local/bin/, not
+    repo-tracked) — change; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; The
+    chaba merge test gate runs a FIXED file list in dispatch_'
+- at: 2026-12-20 19:26
+  from: devin
+  text: attempt 2 starting — prior run produced nothing; inspecting PR#392 branch + idc03 live state now
+- at: 2026-12-20 19:33
+  from: devin
+  text: 'live recon: idc03 runs v3.2; phone=Honor NAA-LX2 Android15/SDK35 MagicOS9; am unfreeze --sticky ACCEPTED
+    (sticky=true); startservice fails harmlessly (non-exported, expected); CachedAppOptimizer use_freezer=false;
+    observed cgroup.freeze=1 on com.termux ~2min after backgrounding DESPITE sticky unfreeze; running 4min NONFOCUS_THAW@5s
+    simulation now to decide deploy'
+- at: 2026-12-20 19:33
+  from: devin
+  text: 'DONE — verdict NEGATIVE, v3.3 NOT deployed. Live-verified on chaba-phone (MagicOS 9/Android 15, adb 100.92.65.6:5555):
+    `am unfreeze --sticky com.termux` accepted (sticky=true) and `am startservice` fails harmlessly (rc=255, non-exported)
+    — BUT com.termux still froze ~18s after KEYCODE_HOME with sticky applied; cgroup.freeze 0→1, sshd (same cgroup)
+    died, ssh :8022 dropped; repeated while phone unlocked/in-use. `am unfreeze` never thaws an already-frozen process
+    on this build — only TermuxActivity'
+- at: 2026-12-20 19:38
+  from: devin
+  text: 'Follow-up while you are still live: sticky-unfreeze negative is accepted — do NOT deploy v3.3 as-is. Please
+    test two narrower non/less-UI thaw candidates before closing if possible:
+
+
+    1. Exported RunCommandService: `adb shell am startservice -a com.termux.RUN_COMMAND -n com.termux/.app.RunCommandService
+    --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/true --ei com.termux.RUN_COMMAND_BACKGROUND
+    1` (exact extra key names may differ; first check whether the start is permission-d'
+- at: 2026-12-20 19:39
+  from: devin
+  text: 'Additional high-value probe: test whether adb shell can write the freezer cgroup directly. Locate the live
+    com.termux cgroup path (the uid/pid path you already used), then try `echo 0 > .../cgroup.freeze` and report
+    exact permission/error plus whether freeze flips 1→0 and ssh recovers. If shell can write it, that is the clean
+    no-UI thaw mechanism. Also test whether `termux-wake-lock` is currently held / acquiring it changes PowerGenius
+    behavior. These are read/tiny reversible probes only; no dep'
+- at: 2026-12-20 19:40
+  from: devin
+  text: 'Correction to my RunCommandService probe: boolean extras in `am` use `--ez`, not `--ei`. Correct shape:
+    `am startservice -a com.termux.RUN_COMMAND -n com.termux/.app.RunCommandService --es com.termux.RUN_COMMAND_PATH
+    /data/data/com.termux/files/usr/bin/true --ez com.termux.RUN_COMMAND_BACKGROUND true`. First try without executable
+    too if you only need to learn whether the component start itself is permission-denied; do not accidentally launch
+    a foreground terminal session.'
+- at: 2026-12-20 19:43
+  from: devin
+  text: 'Update/relaxation on the FileShareReceiver probe: creating a reversible no-op `/data/data/com.termux/files/home/bin/termux-url-opener`
+    is authorized for verification if ssh is available during a thaw. Make it exactly a tiny executable shell script
+    that exits 0, back up any existing file first, and record the change. That should let the SEND-URL intent finish
+    immediately instead of showing an error. The key measurement is whether the exported activity poke thaws without
+    a persistent focus steal/v'
+- at: 2026-12-20 19:45
+  from: devin
+  text: 'attempt 2 DONE — verdict NEGATIVE confirmed independently, v3.3 NOT deployed, v3.2 kept (sha256 1e2ecb8d,
+    service+timer active, still recovering outages). New evidence vs attempt-1: ran a 4min NONFOCUS_THAW@5s simulation
+    — cgroup.freeze stayed 1 across ~9 unfreeze applications; Honor re-freezes faster than poke cadence. Tony 19:38
+    follow-up candidates all tested: RunCommandService + both ContentProviders = permission denied (RUN_COMMAND),
+    direct cgroup.freeze write = denied, no exported receiver'
+- at: 2026-12-20 19:49
+  from: tony-dell
+  text: 'finished (ok): exit=0 91220-192619-tony-reported-chaba-phone-keep/transcript.json | devin-task-25691220-192619-tony-reported-chaba-phon'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 19:49
+  from: chaba
+  text: pushed dispatch/25691220-192619-tony-reported-chaba-phone-keep to origin
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: auto-merged 2e259e89 (dispatch/25691220-192619-tony-reported-chaba-phone-keep) → origin/master
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-192619-tony-reported-chaba-phone-keep,
+    branch dispatch/25691220-192619-tony-reported-chaba-phone-keep'
+- at: 2026-12-20 19:51
+  from: chaba
+  text: 'merge-sweep: dispatch/25691220-192619-tony-reported-chaba-phone-keep already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691220-192619-tony-reported-chaba-phone-keep.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-25691220-192619-tony-reported-chaba-phone-keep.md declares
+    not-done/partial: "Deploy v3.3 (backup/install/restart/verify) — conditional on", "Rollback if verification/post-deploy
+    fails", "Tony 19:38 follow-up: test two narrower non/'
+- at: 2026-12-20 19:52
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-v33-live-verify-deploy on idc03 — dispatch/25691220-192619-tony-reported-chaba-phone-keep
+    already in origin/master — verified — held in review (spec cover — dispatch/25691220-192619-tony-reported-chaba-phone-keep
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-ab59f234bda74648]'
+- at: 2026-12-20 19:55
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691220-192619-tony-reported-chaba-phone-keep.md
+    declares not-done/partial: "Deploy v3.3 (backup/install/restart/verify) — conditional on", "Rollback if verification/post-deploy
+    fails", "Tony 19:38 follow-up: test two narrower non/less-UI thaw can")'
+- at: 2026-12-20 19:55
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as phone-watchdog-v33-live-verify-deploy-spec-gap
+    (3 item(s): Deploy v3.3 (backup/install/restart/verify) — conditional on verification passing; Rollback if verification/post-deploy
+    fails; Tony 19:38 follow-up: test two narrower non/less-UI thaw candidates before closing)'
+- at: 2026-12-21 21:45
+  from: devin
+  text: 'verified closeout sweep: terminal remainder phone-watchdog-v33-live-verify-deploy-spec-gap is done/verified;
+    spec-gap chain terminal card is done/verified; deploy gate resolved negative and v3.2 protection verified, so
+    no actionable remainder remains. Closing this card because the spec-gap chain has no remaining actionable item.'
+- at: 2026-12-21 21:45
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-192619-tony-reported-chaba-phone-keep — nothing to
+    verify'
+- at: 2026-12-21 21:45
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 21:45
+  from: chaba
+  text: session tiny-palladi… hidden on tony-dell
+claim:
+  since: 2026-12-20 19:25
+review_kind: verify

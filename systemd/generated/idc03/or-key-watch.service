@@ -4,4 +4,5 @@ Description=Weekly OpenRouter key expiry watch (job:or-key-watch, rendered from 
 [Service]
 Type=oneshot
 TimeoutStartSec=300
-ExecStart=%h/bin/or-key-watch.py
+ExecStart=%h/.local/bin/or-key-watch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job or-key-watch --host idc03 --unit %n

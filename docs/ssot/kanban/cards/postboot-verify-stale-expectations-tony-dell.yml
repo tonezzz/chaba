@@ -1,0 +1,170 @@
+id: postboot-verify-stale-expectations-tony-dell
+title: 'post-restart-verify: stale must-checks on tony-dell (weaviate parked, mddb migrated-off, ha-live moved)'
+column: done
+updated: 2026-12-22 10:59
+brief: 'After the 2026-12-22 fleet reboot, host-postboot.yml on tony-dell failed must-checks for containers that
+  were deliberately retired: weaviate.service.parked, mddb.container in migrated-off/ (follower of RETIRED idc01!),
+  mn-ha-dev.container migrated-off. Verify expectations must match declared reality or every reboot goes red.'
+priority: medium
+tags:
+- verify
+- tony-dell
+- drift
+- postboot
+spec: 'Context (verified live 2026-12-22 ~10:15): post-restart-verify.py on tony-dell reports must-fails: podman-core
+  ''weaviate not running'' (unit is weaviate.service.parked — intentionally parked), podman-mddb ''mddb not running''
+  (mddb.container sits in ~/.config/containers/systemd/migrated-off/ — mddb planes live on idc02/idc03 now; the
+  generated mddb.service even says ''follower of idc01'' which is RETIRED — doubly dead config), ha-live :8444 refused
+  (mn-ha-dev.container also migrated-off). ALSO: generated mddb.service logs ''Unknown section Install-disabled''
+  warnings. WORK: (1) Find post-restart-verify.py''s per-host check definitions (ssot or script — grep for podman-core/weaviate/mddb
+  expectations for tony_dell) and update them to match declared reality: weaviate parked → warn-or-skip with note,
+  mddb on dell → remove/mark migrated, ha-live → check the real HA host (michael-ha/mn-ha-dev wherever they live
+  now). (2) Clean the dead config: mddb.service generated unit + .d drop-ins on dell reference a retired follower
+  — remove or park per host-hygiene (declared-or-dead: no .parked/.bak leftovers; weaviate.service.parked itself
+  violates declared-or-dead — resolve it: unpark+declare or remove). (3) Re-run host-postboot.yml --limit tony-dell
+  and confirm must-checks pass. (4) Audit OTHER hosts'' postboot expectations for the same drift class while in
+  there (idc01-retired references, migrated-off containers). DONE WHEN: postboot verify green on dell, dead units
+  resolved per hygiene rules, PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797909182
+  runner: mn01
+  attempts: 1
+  task_id: 20261222-103141-context-verified-live-2026-12-
+  result: 'exit=0 e/devin-dispatch/tasks/20261222-103141-context-verified-live-2026-12-/transcript.json | devin-task-20261222-103141-context-verified-live-2026-12-.service:
+    Consumed 1min 3.314s CPU time over 18min 38.677s wall clock time, 886.2M memory peak.'
+  verified: true
+ref: AUD-2988
+comms:
+- at: 2026-12-22 10:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'spec-refs: 7 refs — 6 ok, 1 stale, 0 missing (declared-truth corpus) [STALE] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container, idc01,
+    podman, retired)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (doing/running shares
+    container, reboot, they)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, confirm)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-stale-podman-healthcheck-timers'' (backlog/idle shares hygiene,
+    podman)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares violate)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares michael)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares even)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares moved)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.50 > 0.7)'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:21
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.86 > 0.7)'
+- at: 2026-12-22 10:30
+  from: mn01
+  text: claimed
+- at: 2026-12-22 10:31
+  from: chaba
+  text: started devin-task-20261222-103141-context-verified-live-2026-12- on mn01 (dispatch executor=devin)
+- at: 2026-12-22 10:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): "mddb-cms live state is checkable from any fleet host: ssh idc03 + user journalc;
+    A quadlet fix can be DOA on a second missing file: envfile-drop patched the quad; Duplicate systemd units survive
+    job migrations: ssot.jobs.yml said con01 but ome; ssot.audit.hosts.yml `hosts:` is the real fleet registry (10
+    hosts incl. retired; [fleet-reboot-window-os-update-20261222] attempt-2 verify (idc02 runner): rollou; [fleet-status-host-vitals-heartbeat]
+    primer injected 8 lesson'
+- at: 2026-12-22 10:48
+  from: devin
+  text: 'progress: ssot.operations.yml tony_dell checks repointed to declared reality (weaviate->idc02 dropped,
+    mddb->idc03:11023 health warn, yomi->idc03:3000 warn, ha-live->tony-omen:8444 warn); dell dead config cleaned
+    (weaviate.service.parked removed, mddb.service masked — quadlet generator recurses into migrated-off/ so it
+    kept emitting the retired follower unit); same drift found+fixed on idc03 (retired trade-api crash-looping NRestarts=480,
+    now masked); host-postboot --limit tony-dell run on dell:'
+- at: 2026-12-22 10:50
+  from: devin
+  text: 'DONE: commit dea110c6fc6 on dispatch branch (4 files: ssot.operations.yml checks repointed, ssot.services.yml
+    standby note, ssot.audit.hosts.yml mddb+trade-api declared absent, jobs trail doc). Live: dell weaviate.service.parked
+    removed + mddb.service masked; idc03 retired trade-api.service masked (was crash-looping 480 restarts — quadlet
+    generator recurses into migrated-off/, key finding). Verified: post-restart-verify rc=0 overall=warn on dell;
+    host-postboot --limit tony-dell ok=11 failed=0 po'
+- at: 2026-12-22 10:54
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261222-103141-context-verified-live-2026-12-/transcript.json
+    | devin-task-20261222-10314'
+- at: 2026-12-22 10:54
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 10:54
+  from: chaba
+  text: 'session-end checkpoint 4c0c72da: 1 leftover file(s) committed'
+- at: 2026-12-22 10:54
+  from: chaba
+  text: pushed dispatch/20261222-103141-context-verified-live-2026-12- to origin
+- at: 2026-12-22 10:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 10:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 10:54
+  from: chaba
+  text: auto-merged d9b58ca1 (dispatch/20261222-103141-context-verified-live-2026-12-) → origin/master
+- at: 2026-12-22 10:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-103141-context-verified-live-2026-12-,
+    branch dispatch/20261222-103141-context-verified-live-2026-12-'
+- at: 2026-12-22 10:59
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-22 10:30
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 10:59
+  note: verified — evidence checks green, closing itself

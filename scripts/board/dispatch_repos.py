@@ -32,6 +32,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -73,11 +74,83 @@ def dispatch_attempt_cap(card: dict) -> int:
     return max(1, cap)
 
 
+# --- answer-sweep-consume-gap: spec-less dead-letter queue guard ------
+# A dispatch card armed while answered-but-unexecuted asks sit on it
+# AND spec: is empty re-runs the title+note fallback prompt — the exact
+# failure the spec-compose guard exists to prevent (mcp-devin-lane-
+# coverage burned its attempt budget on it 2026-12-12). Every queue door
+# (board-api do_action, answer-sweep apply_verb) refuses; answer-sweep
+# composes the spec mechanically from the answers first.
+
+# Request-id prefixes whose answers another component executes — same
+# ownership split as answer-sweep.OWNED_PREFIXES: they count toward the
+# gap only when their options declare an explicit board action.
+OWNED_ASK_PREFIXES = ("lab-review", "merge-conflict")
+
+# Option action values that make an owned-prefix ask executable.
+_ASK_ACTIONS = {"queue", "retry", "close", "hold", "none"}
+
+
+def answered_unexecuted_asks(card: dict) -> list:
+    """requests[] dicts + the card-level `ask` with status 'answered' and
+    no `executed` stamp — the dead letters. Mirrors answer-sweep.pending():
+    owned prefixes count only when an option declares an explicit board
+    action (merge-conflict dict options execute; lab-review legacy and
+    string-option asks stay owned by their sweeps)."""
+    out = []
+    reqs = card.get("requests")
+    asks = [r for r in reqs if isinstance(r, dict)] \
+        if isinstance(reqs, list) else []
+    ask = card.get("ask")
+    if isinstance(ask, dict):
+        asks.append(ask)
+    for r in asks:
+        rid = str(r.get("id") or "")
+        owned = any(rid.startswith(p) for p in OWNED_ASK_PREFIXES)
+        explicit = any(
+            isinstance(o, dict)
+            and str(o.get("action") or "").strip().lower() in _ASK_ACTIONS
+            for o in (r.get("options") or []))
+        if owned and not explicit:
+            continue
+        if r.get("status") == "answered" and not r.get("executed"):
+            out.append(r)
+    return out
+
+
+def specless_answer_gap(card: dict) -> str:
+    """'' when arming the card is safe; else the refusal reason.
+
+    Fires only for dispatch-typed cards (type unset counts — the queue
+    doors setdefault type=dispatch) with an empty `spec:` and at least
+    one answered-but-unexecuted ask. spec: is the dispatch-prompt
+    source; arming without it builds the prompt from title+note while
+    the decision answers sit unexecuted — the consume gap."""
+    a = _act(card)
+    typ = str(a.get("type") or "dispatch")
+    if typ != "dispatch":
+        return ""
+    if str(card.get("spec") or "").strip():
+        return ""
+    dead = answered_unexecuted_asks(card)
+    if not dead:
+        return ""
+    ids = ", ".join(str(r.get("id") or "?") for r in dead[:5])
+    return (f"spec: is empty with {len(dead)} answered-but-unexecuted "
+            f"ask(s) ({ids}) — answer-sweep auto-composes spec: from "
+            "the answers; a human can also write spec: directly "
+            "(answer-sweep-consume-gap)")
+
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 try:
     import goals as goallib  # scripts/lib/goals.py — expected_goals exec
 except Exception:  # executor optional — a declared goal set then blocks
     goallib = None
+try:
+    import memory_door  # scripts/lib/memory_door.py — /memory write door
+except Exception:  # lib copy missing on a stripped runner — bank warns
+    memory_door = None
 
 # name -> (path, default_branch). Fallback whitelist — canonical table is
 # $DISPATCH_DIR/repos.conf (repo copy: scripts/devin/dispatch-repos.conf).
@@ -96,6 +169,102 @@ REPO_ALIASES = {"ada-pi": "ada-voice"}
 
 def canon_repo(name: str) -> str:
     return REPO_ALIASES.get(name or "", name or "")
+
+
+# --- repo domain registry (dispatch-repos-ownership-and-routing-ssot) --
+# One-line domain + keyword routing hints per whitelisted repo so spec
+# writers (backlog-spec-enrich) and humans pick the right repo instead
+# of asking "which repo?". Keys cover BUILTIN_REPOS + the canonical
+# scripts/devin/dispatch-repos.conf names — tests assert the three stay
+# in sync. Human/SSOT mirror: docs/ssot/infrastructure/ssot.repos.yml.
+# REPO_TESTS stays the merge-gate table; REPO_ALIASES the name-alias
+# table — this registry is routing metadata only, it grants nothing.
+REPO_META = {
+    "chaba": {
+        "domain": "fleet ops — kanban board, dispatch runners, SSOT "
+                  "docs, ansible, dashboards, host services, scripts",
+        "keywords": ["kanban", "card", "board", "dispatch", "runner",
+                     "ssot", "host", "service", "timer", "ansible",
+                     "deploy", "dashboard", "caddy", "tailscale",
+                     "systemd", "journal", "log shipper", "backup",
+                     "worktree", "merge", "job", "cron", "mn01",
+                     "idc02", "idc03", "tony-dell", "tony-omen"],
+        "description": "Chaba — the personal infra repo: kanban cards "
+                       "and board-api, dispatch/runner tooling, SSOT "
+                       "registry, ansible fleet config, web apps.",
+    },
+    "ada-voice": {
+        "domain": "Ada voice assistant — realtime voice backend, PWA, "
+                  "tools, memory banks, voice benchmarks",
+        "keywords": ["ada", "voice", "pwa", "realtime", "gemini live",
+                     "transcript", "tool call", "backend", "wake word",
+                     "tts", "stt", "session", "ada-cms", "lesson",
+                     "education", "bench"],
+        "description": "ada-voice — Ada's voice assistant: realtime "
+                       "speech backend, browser PWA, tool surface, "
+                       "session/transcript pipeline.",
+    },
+    "mddb-fork": {
+        "domain": "MDDB — memory/document database fork powering "
+                  "collections, search, CMS content plane",
+        "keywords": ["mddb", "memory", "collection", "embed",
+                     "vector", "search", "cms page", "report",
+                     "chaba-lessons", "devin-handoff", "ingest",
+                     "corpus"],
+        "description": "mddb-fork — the MDDB fork: document/memory "
+                       "store with collections and /v1/search that "
+                       "backs ada-cms-pages, chaba-lessons, and the "
+                       "lesson/handoff mirrors.",
+    },
+    "sunsynk-card": {
+        "domain": "Home Assistant — Sunsynk inverter power-flow "
+                  "Lovelace card",
+        "keywords": ["sunsynk", "inverter", "solar", "power flow",
+                     "home assistant", "lovelace", "ha card", "pv",
+                     "battery", "grid"],
+        "description": "sunsynk-card — Home Assistant custom card "
+                       "rendering Sunsynk inverter power-flow data.",
+    },
+    "gods-eye-view": {
+        "domain": "GEV — globe/map visualization app (map, voice, "
+                  "tours lanes)",
+        "keywords": ["gev", "gods-eye", "globe", "map", "3d",
+                     "visualization", "tour", "flyover", "cesium",
+                     "leaflet", "layers"],
+        "description": "gods-eye-view — the GEV map/globe app; work "
+                       "lands in gev-map/gev-voice/gev-tours lanes.",
+    },
+}
+
+
+def repo_domain(name: str) -> dict:
+    """Routing metadata for one repo ({} when unregistered)."""
+    return REPO_META.get(canon_repo(name) or "", {})
+
+
+def repo_domains() -> dict:
+    """name -> {path, default_branch, domain, keywords, description}
+    for every repo the dispatch layer knows — repos.conf ∪ BUILTIN_REPOS
+    ∪ REPO_META. The clean repo-domain map spec writers route on."""
+    out = {}
+    for name, ent in repos().items():
+        meta = REPO_META.get(canon_repo(name) or "", {})
+        out[name] = {
+            "path": str(ent.get("path") or ""),
+            "default_branch": ent.get("default_branch") or "",
+            "domain": meta.get("domain", ""),
+            "keywords": list(meta.get("keywords") or []),
+            "description": meta.get("description", ""),
+        }
+    for name, meta in REPO_META.items():
+        out.setdefault(name, {
+            "path": "",
+            "default_branch": "",
+            "domain": meta.get("domain", ""),
+            "keywords": list(meta.get("keywords") or []),
+            "description": meta.get("description", ""),
+        })
+    return out
 
 
 def canon_host(name) -> str:
@@ -206,7 +375,7 @@ DEVIN_LANE_MODELS = {
 }
 LANE_EXECUTORS = {"codemod": "script", "manual": None,
                 "nlm_batch": "nlm_batch"}
-JEVOS = os.environ.get("JEVOS_URL", "http://100.123.163.11:8017")
+JEVOS = os.environ.get("JEVOS_URL", "http://100.102.134.91:8017")
 
 # The jevos lane question + state shape, shared verbatim with
 # scripts/jev/lane-classify-probe.py — the hourly drift probe replays
@@ -411,11 +580,16 @@ LANE_KW = {
     # stuck dispatchable cards on the manual lane. Only phrases that
     # name an actual spend action stay; manual kws match the TITLE only
     # (see classify_lane) so spec discussion can't force Tony's hands.
-    "manual": ["hardware", "buy", "usb cam", "camera", "physical",
-               "spend money", "paid compute", "real spend", "costs money",
-               "order the", "blocked on tony", "rotation", "rekey",
-               "lease teardown", "sudo-gated", "restore.*macbook",
-               "enroll.*macbook", "macbook.*restore", "macbook.*enroll"],
+    # Matching is word-boundary via _manual_kw_hit (ops-loop-closure-
+    # batch FIX 3 / OPS-2691): 'buy' substring-hit 'gold-BUYING' and
+    # routed a read-only event study to manual at conf 1.00. Entries
+    # with regex wildcards ('restore.*macbook') keep pattern semantics.
+    "manual": ["hardware", "buy", "usb cam", "camera", "cameras",
+               "physical", "spend money", "paid compute", "real spend",
+               "costs money", "order the", "blocked on tony", "rotation",
+               "rekey", "lease teardown", "sudo-gated",
+               "restore.*macbook", "enroll.*macbook",
+               "macbook.*restore", "macbook.*enroll"],
     "paid_frontier": ["test hook", "stagnation gate", "decision layer",
                       "construct", "register_post_type", "rename", "design a",
                       "implement a", "code fix", "op=list", "add /lesson",
@@ -443,15 +617,32 @@ LANE_KW = {
     # because devin was evaluated BEFORE free_lane, one host mention
     # pre-empted the cheaper lane. Ambiguous host work still fails
     # through to devin via the jevos fallback.
-    "devin": ["shims", "wiring", "multi-repo", "backfill", "re-embed",
-              "roster", "protocol", "provision", "feature",
-              "automation", "diagnos", "experiment", "pipeline", "end-to-end",
-              "quadlet", "warm standby", "repoint", "failing", "dep fix",
-              "dependency"],
-    "free_lane": ["install", "try", "launch", "write the", "design doc",
-                  "docs-only", "documentation", "docs/", "checklist", "testable", "unit test", "python helper", "small code", "plan",
-                  "evaluate", "gui", "probe", "report", "fixture"],
+    "devin": ["shims", "wiring", "multi-repo", "backfill*", "re-embed*",
+              "roster*", "protocol*", "provision*", "feature*",
+              "automation*", "diagnos*", "experiment*", "pipeline*",
+              "end-to-end", "quadlet*", "warm standby", "repoint*",
+              "failing", "dep fix", "dependency"],
+    # free_lane/devin entries match via _kw_hit (word-boundary) since
+    # ops-loop-closure-batch FIX 3 — bare substrings used to hit inside
+    # unrelated words ('gui'->guide, 'plan'->airplane/explanation,
+    # 'try'->country/poetry, 'install'->installed). A trailing '*'
+    # keeps deliberate word-prefix stems ('diagnos*' -> diagnose/
+    # diagnosis); exact words stay exact so 'install' no longer hits
+    # 'installed' (the same FP class the manual fix closed).
+    "free_lane": ["install", "installs", "installing", "installation",
+                  "try*", "launch*", "write the", "design doc",
+                  "docs-only", "documentation", "docs/", "checklist*",
+                  "testable", "unit test", "unit tests", "python helper",
+                  "small code", "plan*", "evaluat*", "gui", "probe*",
+                  "report*", "fixture*"],
 }
+# Research-tag exemption (ops-loop-closure-batch FIX 3, OPS-2691): a
+# card tagged lab|research|event-study|anomaly is a study — spend/
+# hardware keywords in its title are research subject matter
+# ('central-bank gold-buying regime'), never a purchase request, so
+# the manual lane can't claim it. Explicit action.lane pins still win.
+RESEARCH_LANE_EXEMPT_TAGS = frozenset(
+    {"lab", "research", "event-study", "anomaly"})
 LANE_COMPARE = r"(vs|versus|or)\s+(\w+\s+)?(lane|option|choice|path|approach)"
 
 # Read-only audit-class lead-in (classifier-readonly-audit-class-
@@ -482,9 +673,32 @@ AUDIT_RO_MUTATION_RE = re.compile(
 
 def _kw_hit(kw: str, text: str) -> bool:
     """Word-boundary keyword match — 'lock' hits 'lock' but not
-    block/clock/unlock; phrase words may span any whitespace run."""
-    pat = r"\b" + r"\s+".join(re.escape(w) for w in kw.split()) + r"\b"
+    block/clock/unlock; phrase words may span any whitespace run.
+    A trailing '*' marks a deliberate word-prefix stem ('diagnos*' ->
+    diagnose/diagnosis/diagnostic, 'report*' -> reports/reporting) —
+    left-anchored, so 'gui' still can't hit 'guide'. A kw ending in a
+    non-word char ('docs/') drops the trailing boundary so the prefix
+    keeps matching paths."""
+    stem = kw.endswith("*")
+    body = kw[:-1] if stem else kw
+    pat = r"\b" + r"\s+".join(re.escape(w) for w in body.split())
+    if stem:
+        pat += r"\w*"
+    elif re.search(r"\w$", kw):
+        pat += r"\b"
     return re.search(pat, text) is not None
+
+
+def _manual_kw_hit(kw: str, title: str) -> bool:
+    """Manual-lane (spend/hardware) keyword match — word-boundary via
+    _kw_hit so 'buy' hits 'buy' but not 'buying'/'buyback' (OPS-2691:
+    'central-bank gold-BUYING' routed a read-only event study to
+    manual at conf 1.00). Entries carrying regex wildcards
+    ('restore.*macbook') keep pattern semantics — authored as regexes
+    but dead under the old substring check."""
+    if re.search(r"[\\.^$*+?{}\[\]|()]", kw):
+        return re.search(r"\b" + kw + r"\b", title) is not None
+    return _kw_hit(kw, title)
 
 
 def _codemod_hit(title: str, text: str):
@@ -516,13 +730,18 @@ def classify_lane(card: dict, with_detail: bool = False):
     Manual-lane keywords match the TITLE only — a spec body that
     discusses spend or hardware as decision context must not force the
     card onto Tony's hands (dispatch-lane-classifier-spend-false-manual
-    false positives, 2026-11-17). Codemod keywords are word-boundary
-    TITLE hits, or >=2 distinct hits counting codemod_body phrases in
-    the spec (OPS-0028 — see _codemod_hit). Audit-class lead-in titles
-    route to free_lane unless the title carries a mutation verb
+    false positives, 2026-11-17) — and now word-boundary via
+    _manual_kw_hit plus a lab|research|event-study|anomaly tag
+    exemption (ops-loop-closure-batch FIX 3 / OPS-2691). Codemod
+    keywords are word-boundary TITLE hits, or >=2 distinct hits
+    counting codemod_body phrases in the spec (OPS-0028 — see
+    _codemod_hit). Audit-class lead-in titles route to free_lane
+    unless the title carries a mutation verb
     (classifier-readonly-audit-class-reroute — see AUDIT_RO_TITLE_RE).
-    Other lanes still read the
-    spec as raw substrings."""
+    free_lane/devin keywords match title+brief+spec via _kw_hit —
+    word-boundary with '*' word-prefix stems (same FIX 3 substring-
+    hazard sweep: 'gui'->guide, 'install'->installed, 'plan'->
+    airplane are gone)."""
     a = _act(card)
     declared = str(a.get("lane") or "").strip()
     if declared and not a.get("lane_source"):
@@ -541,31 +760,48 @@ def classify_lane(card: dict, with_detail: bool = False):
     title = card.get("title", "").lower()
     text = (card.get("title", "") + " " +
             (card.get("brief") or card.get("spec") or "")).lower()
-    kw = next((k for k in LANE_KW["manual"] if k in title), None)
+    # research-tag exemption (OPS-2691): lab/research/event-study/
+    # anomaly cards can't spend — 'gold-buying' in a study title is
+    # subject matter, not a purchase. Word-boundary matching via
+    # _manual_kw_hit is the second layer ('buy' != 'buying').
+    kw = None if tags & RESEARCH_LANE_EXEMPT_TAGS else next(
+        (k for k in LANE_KW["manual"] if _manual_kw_hit(k, title)),
+        None)
     if kw:
         return ("manual", f"kw:{kw}", 1.0) if with_detail else "manual"
     if re.search(LANE_COMPARE, text):
-        return ("paid_frontier", "kw:compare", 1.0) if with_detail \
-            else "paid_frontier"
+        # OPS-2555: compare/versus used to auto-route paid_frontier —
+        # the billable lane is explicit-pin + paid_approved only now.
+        return ("devin", "kw:compare", 1.0) if with_detail else "devin"
     codemod_kw = _codemod_hit(title, text)
     # Read-only audit-class lead-in — evaluated at the free_lane slot
     # of the lane loop below (after manual/compare/paid_frontier/
     # codemod, before devin) so every earlier gate keeps precedence.
     audit_ro = bool(AUDIT_RO_TITLE_RE.search(title)
                     and not AUDIT_RO_MUTATION_RE.search(title))
+    # Data-locality veto (OPS-2612): a spec Runs-on host pin away from
+    # the staged lane host, or host-local repo data / repo-code compute
+    # the ops-readonly lane can't serve, keeps free_lane from winning —
+    # keyword hits AND the audit-ro shortcut AND the jevos fallback all
+    # yield to it. Explicit action.lane pins and timer-alerts already
+    # returned above (author/ops intent wins).
+    fl_block = free_lane_blocked(card)
     # DEV-0045 reroute: free_lane is evaluated BEFORE devin, matching
     # the lane catalog's cheapest-capable-first entry rule. The old
     # order let one broad devin keyword pre-empt a cheaper lane on
     # bounded ops/data cards; gate failure still escalates one lane.
-    for lane, kws in (("paid_frontier", LANE_KW["paid_frontier"]),
-                      ("codemod", LANE_KW["codemod"]),
+    # OPS-2555: paid_frontier removed from auto classification — the
+    # lane is explicit action.lane pin + action.paid_approved only.
+    for lane, kws in (("codemod", LANE_KW["codemod"]),
                       ("free_lane", LANE_KW["free_lane"]),
                       ("devin", LANE_KW["devin"])):
+        if lane == "free_lane" and fl_block:
+            continue
         if lane == "free_lane" and audit_ro:
             return ("free_lane", "kw:audit-ro", 1.0) if with_detail \
                 else "free_lane"
         kw = codemod_kw if lane == "codemod" else next(
-            (k for k in kws if k in text), None)
+            (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return (lane, f"kw:{kw}", 1.0) if with_detail else lane
     state = lane_state(card)
@@ -578,6 +814,10 @@ def classify_lane(card: dict, with_detail: bool = False):
                 else "devin"  # safe multi-step default when unsure
         lane = lane if lane in LANE_MODELS or lane in LANE_EXECUTORS \
             else "devin"
+        if lane == "paid_frontier":
+            lane = "devin"  # OPS-2555: JEV never auto-spends
+        if lane == "free_lane" and fl_block:
+            lane = "devin"  # OPS-2612 data-locality veto
         return (lane, "jevos", conf) if with_detail else lane
     except Exception:
         return ("devin", "fallback", 0.0) if with_detail \
@@ -608,28 +848,166 @@ def classify_lane(card: dict, with_detail: bool = False):
 # for queue-time staging).
 LANE_PROFILES = {
     "free_lane": "ops-readonly",
+    # OPS-2555: paid_frontier -> billable report profile. Reachable ONLY
+    # via explicit action.lane=paid_frontier + action.paid_approved —
+    # classify_lane never emits the lane from keywords/JEV, and
+    # _lane_envelope_plan refuses to stage without the approval flag.
+    "paid_frontier": "paid-frontier-report",
 }
 # The admitted staged-dispatch window (runner-agent
-# prepare_profile_dispatch hard-requires HOST == idc02 + stage S3 +
-# profile in its S3 staged set). Queue-time staging pins the card to
-# that host — honest, not restrictive: no other host can pass the
-# start-time admission anyway, and the pin makes the wait visible
-# instead of attempt-burning on the wrong runner.
-STAGED_LANE_HOST = "idc02"
-STAGED_LANE_STAGE = "S3"
+# prepare_profile_dispatch hard-requires a pool host + an envelope
+# stage the profile declares + profile in its staged set). Queue-time
+# staging no longer pins action.target_host — the card is claimable by
+# ANY pool host and the per-host lane_gate.admit probe at claim gates
+# admission (KNB-2727 / opencode-lane-generalize-staged-dispatch:
+# con01 joined the pool 2026-12-19 via OPENCODE_LANES=1, and the
+# idc02-only pin kept free_lane capacity single-runner). The envelope
+# still records a pool member as target_host — the primary unless the
+# card carries an explicit pool pin — which runner-agent rebinds to
+# the serving host at start.
+STAGED_LANE_HOST = "idc02"          # pool primary / envelope default
+STAGED_LANE_HOSTS = frozenset({"idc02", "con01"})
+# OPENCODE_STAGED_LANE_HOSTS override: comma-separated host ids replace
+# the compiled pool — rollback to idc02-only is env-only, no code push.
+# runner-agent carries a lockstep mirror (_staged_lane_hosts).
+STAGED_LANE_HOSTS_ENV = "OPENCODE_STAGED_LANE_HOSTS"
+
+
+def staged_lane_hosts() -> frozenset:
+    """Canon host keys allowed to serve a staged lane_envelope."""
+    raw = os.environ.get(STAGED_LANE_HOSTS_ENV, "")
+    hosts = frozenset(canon_host(h) for h in raw.split(",")
+                      if str(h).strip())
+    return hosts or STAGED_LANE_HOSTS
+
+
+def staged_lane_primary() -> str:
+    """The host id queue staging writes as envelope.target_host when
+    the card carries no explicit pool pin — the pool's primary member
+    (or the lexically first member when the primary left the pool)."""
+    pool = staged_lane_hosts()
+    return STAGED_LANE_HOST if canon_host(STAGED_LANE_HOST) in pool \
+        else sorted(pool)[0]
+
+
+# lane_gate.STAGE_ORDER mirror — envelope stage is a FLOOR (OPS-2626):
+# queue-staging writes the profile's minimum declared stage and
+# lane_gate.admit() accepts any envelope stage <= the lane's current
+# stage, so staged cards survive lane demotions instead of pinning to
+# whatever stage happened to be current at queue time.
+STAGED_STAGE_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5"]
 # task classes the standard (non-remote-read) staged window admits —
 # mirror of prepare_profile_dispatch's `classes` for non-remote-read.
 STAGED_LANE_CLASSES = ("read_only", "report")
-# Profiles prepare_profile_dispatch admits under the staged S3/idc02
+# Profiles prepare_profile_dispatch admits under the staged pool
 # window — mirror of runner-agent.S3_STAGED_PROFILES. Anything else
 # (ops-remote-read needs a declared subject_host + mcp_debug
 # allowlist the queue can't derive, supervised/pilot profiles aren't
 # unattended-staged) keeps the claim hold.
-STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun"}
+STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun", "paid-frontier-report"}
 # lane_gate.STAGE_ALLOWED_ROOTS[S3] mirror — allowed_paths entries must
 # sit under these for admit() to pass.
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
 OPENCODE_ARTIFACT_DIR = "evals/opencode-lane/out/"
+
+# Work-type gate (classifier-staging-impossible-envelopes, OPS-2338):
+# the staged window only admits read_only/report — the lane's writable
+# roots are evals/opencode-lane/out/ + reports/ and branch-code is
+# status:disabled until S5, so a card whose deliverable mutates a code
+# surface can NEVER be served by this envelope at any current stage.
+# KK_MAC_MUTATING_RE catches imperative verbs globally, but code work
+# phrased around nouns ("edit the classifier", "update board-api",
+# "change scripts/x.py") slips it — those verbs only mean mutation
+# when they touch a code surface, and "write the report" must stay
+# admissible (authoring the artifact IS the lane's job). Detection is
+# deliberately recall-biased: a false positive costs one executor=devin
+# fallback (the safe executor); a false negative stages an envelope
+# that burns admission retries (the 2026-12-12/13 wrong_stage plague).
+STAGED_CODE_CLASS_RE = re.compile(
+    r"\b(?:branch[\s_-]?code|branch_code|code[\s_-]?(?:change|class|"
+    r"work)|source\s+code|codebase|task_class\s*[:=]\s*branch_code|"
+    r"writ\w*\s+(?:to|outside|under|in)\s+"
+    r"(?:scripts|tests|systemd|ansible|evals/(?!opencode-lane/out/)|"
+    r"docs/(?!reports/))|outside\s+"
+    r"(?:evals/opencode-lane/out/?|reports/?))", re.I)
+# Change-verbs KK_MAC_MUTATING_RE does NOT carry — write/edit/produce
+# stay out on purpose (report authoring is the lane's own output), so
+# this list covers only the nouns-gated gap verbs. Inflected forms are
+# spelled out: 'chang' would hit the NOUN 'changelog', 'edit' would
+# hit 'editor', 'creat' would hit 'creation'.
+STAGED_CODE_VERB_RE = re.compile(
+    r"(?<![\w.-])(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|"
+    r"chang(?:e|es|ed|ing)(?!\s+(?:procedure|policy|process|request|"
+    r"management|window|set|log|history|control|freeze|advisory|"
+    r"order|sheet)\b)|revis(?:e|es|ed|ing)|"
+    r"amend(?:s|ed|ing)?|correct(?:s|ed|ing)?|repair(?:s|ed|ing)?|"
+    r"rebuild\w*|extend(?:s|ed|ing)?|adjust(?:s|ed|ing)?|"
+    r"tweak(?:s|ed|ing)?|rewrit(?:e|es|ing|ten)|"
+    r"creat(?:e|es|ed|ing)|build(?:s|ing)?)\b(?!\.\w)", re.I)
+# Code surfaces — repo paths a read-only/report job never writes. A
+# bare mention is context ("read scripts/x.py and report"), so it only
+# counts inside a verb's window. 'repo'/'job'/'card'/'lane' stay out —
+# they appear in card metadata ("host/repo: idc02, repo chaba") on
+# pure report cards.
+STAGED_CODE_SURFACE_RE = re.compile(
+    r"\b(?:code|script|file|module|function|classifier|board-api|"
+    r"runner-agent|kanban-dispatch|unit|service|config|pipeline|hook|"
+    r"regex|endpoint|api|playbook|ansible|systemd|timer|profile|"
+    r"envelope|schema|migration|database|test|fixture|"
+    r"[\w.-]+\.(?:py|sh|ya?ml|js|ts))\b", re.I)
+STAGED_CODE_PATH_RE = re.compile(
+    r"(?<![\w/.-])(?:scripts|tests|systemd|ansible|evals|docs|infra|"
+    r"playbooks|deploy|configs?)/[\w./-]+", re.I)
+# "no service changes" / "no production agent changes" are the lane's
+# own constraints, not work intent — a negation in the same clause
+# (no sentence punctuation between) cancels the verb hit.
+STAGED_CODE_NEG_TAIL_RE = re.compile(
+    r"\b(?:no|not|never|without|don't|doesn't|won't|mustn't|"
+    r"avoid\w*|prohibit\w*|forbid\w*|deny|denied)\b"
+    r"(?:\s+[\w'./-]+){0,4}\s*$")
+STAGED_CODE_WINDOW = 60
+# Wide enough to reach the clause start — the {0,4}-word tail bound in
+# STAGED_CODE_NEG_TAIL_RE is what actually keeps this from over-firing.
+STAGED_CODE_NEG_WINDOW = 120
+
+
+def _verb_code_surface_hit(t: str, verb_re, surfaces: bool = True) -> bool:
+    """Shared verb+surface/path proximity check — the body of
+    lane_code_intent parameterized on the verb regex so the executor
+    capability floor can run the same vetted window logic with its own
+    verb set (write-family verbs lane_code_intent deliberately omits).
+    surfaces=False restricts the hit to real code PATHS — a write verb
+    near 'classifier'/'board-api' is report-about-code subject matter,
+    not a deliverable, while 'write scripts/x.py' is repo work."""
+    code_paths = [(m.start(), m.end())
+                  for m in STAGED_CODE_PATH_RE.finditer(t)
+                  if not _path_under_roots(
+                      m.group(0).lstrip("/."), STAGED_LANE_ROOTS)]
+    for m in verb_re.finditer(t):
+        prefix = t[max(0, m.start() - STAGED_CODE_NEG_WINDOW):m.start()]
+        clause = re.split(r"[.!?;\n]", prefix)[-1]
+        if STAGED_CODE_NEG_TAIL_RE.search(clause):
+            continue
+        lo = max(0, m.start() - STAGED_CODE_WINDOW)
+        hi = min(len(t), m.end() + STAGED_CODE_WINDOW)
+        if surfaces and STAGED_CODE_SURFACE_RE.search(t[lo:hi]):
+            return True
+        if any(ps < hi and pe > lo for ps, pe in code_paths):
+            return True
+    return False
+
+
+def lane_code_intent(text: str) -> bool:
+    """True when card text asks for branch/code-class work — the
+    deliverable mutates a code surface rather than producing a
+    read_only/report artifact under the lane's writable roots. See the
+    STAGED_CODE_* block above for the recall-over-precision rationale."""
+    t = str(text or "").lower()
+    if not t:
+        return False
+    if STAGED_CODE_CLASS_RE.search(t):
+        return True
+    return _verb_code_surface_hit(t, STAGED_CODE_VERB_RE)
 
 
 def _path_under_roots(path: str, roots) -> bool:
@@ -659,62 +1037,95 @@ def _lane_profile_yaml(repo_root, pid: str):
     return data if isinstance(data, dict) else None
 
 
-def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
-    """Queue-time lane_envelope staging plan for a card whose lane
-    resolves to the opencode executor.
+def _paid_approved(action: dict) -> bool:
+    """OPS-2555 spend gate, part 1: the billable lane requires an
+    explicit budget-approval flag on the card action —
+    action.paid_approved truthy (true/yes/1). Anything else keeps the
+    paid route closed."""
+    v = (action or {}).get("paid_approved")
+    if v is True:
+        return True
+    return str(v or "").strip().lower() in ("true", "yes", "1")
 
-    Returns {"envelope": <lane_envelope dict>, "action": <fields to
-    merge into action>} or None when the card can't carry a valid
-    staged envelope — the caller then leaves it on the existing hold
-    (staged envelope or executor=devin pin). Never overwrites an
-    author-staged lane_envelope and never overrides declared pins.
+
+def _lane_envelope_plan(card: dict, lane: str,
+                        repo_root=None) -> tuple:
+    """lane_envelope_plan + the None-reason slug.
+
+    Returns (plan, "") on success — plan is {"envelope", "action"} —
+    or (None, reason) where reason names the guard that refused
+    (lane-not-opencode, author-envelope, foreign-host-pin,
+    foreign-subject-host, foreign-repo, profile-not-staged,
+    profile-unavailable, stage-not-admitted, task-class-rejected,
+    no-task-class, mutating-intent, code-intent, artifact-rejected,
+    no-model, model-not-admitted, verifier-missing,
+    escalation-missing, bad-max-retries, no-allowed-paths). The reason
+    feeds lane_envelope_fallback's hold-vs-devin decision and the queue
+    comms line.
     """
     a = _act(card)
     lane = str(lane or a.get("lane") or "").strip()
     if not lane or lane == "manual" or lane not in LANE_MODELS:
-        return None
+        return None, "lane-not-opencode"
+    if lane == "paid_frontier" and not _paid_approved(a):
+        return None, "paid-unapproved"  # OPS-2555: no spend without flag
     if a.get("lane_envelope"):
-        return None                      # author-staged wins
-    # Declared host pins win: a card pinned away from the staged host
-    # can't be served by this envelope — leave it for its own route.
-    for pin in (a.get("target_host"), a.get("host")):
-        pin = canon_host(pin)
-        if pin and pin != canon_host(STAGED_LANE_HOST):
-            return None
+        return None, "author-envelope"  # author-staged wins
+    # Declared host pins win: a card pinned outside the staged-lane
+    # pool can't be served by this envelope — leave it for its own
+    # route. A pin to a pool member is honored: it becomes the
+    # envelope's target_host and narrows the claim to that host (the
+    # action pin itself already restricts _claimable).
+    pool = staged_lane_hosts()
+    pins = [canon_host(p) for p in (a.get("target_host"), a.get("host"))
+            if canon_host(p)]
+    if any(p not in pool for p in pins):
+        return None, "foreign-host-pin"
     # subject_host is the remote-read contract's field — for a staged
-    # non-remote profile it must be absent or name the staged host, or
-    # prepare_profile_dispatch's subject_ok check fails at claim.
+    # non-remote profile it must be absent or name a pool host, or
+    # prepare_profile_dispatch's subject_ok check fails at claim. When
+    # it names a pool host the claim narrows to it via action.
+    # target_host (subject_ok requires subject == serving host).
     subj = canon_host(a.get("subject_host"))
-    if subj and subj != canon_host(STAGED_LANE_HOST):
-        return None
+    if subj and subj not in pool:
+        return None, "foreign-subject-host"
+    if subj and pins and subj not in pins:
+        return None, "foreign-subject-host"
+    env_host = pins[0] if pins else (subj or staged_lane_primary())
     # The lane's verifier ref, artifact dirs and allowed roots are all
     # chaba-checkout-relative — resolved inside the card repo's
     # dispatch worktree, so a foreign-repo card can never satisfy them.
     if canon_repo(str(a.get("repo") or "chaba")) != "chaba":
-        return None
+        return None, "foreign-repo"
     prof_id = card_profile(card) or LANE_PROFILES.get(lane)
     if not prof_id or not PROFILE_ID_RE.match(prof_id) \
             or prof_id not in STAGED_LANE_PROFILES:
-        return None
+        return None, "profile-not-staged"
     prof = _lane_profile_yaml(repo_root, prof_id)
     if not prof or prof.get("status") != "enabled":
-        return None
-    if STAGED_LANE_STAGE not in (prof.get("stages") or []):
-        return None
+        return None, "profile-unavailable"
+    prof_stages = [s for s in (prof.get("stages") or [])
+                   if s in STAGED_STAGE_ORDER]
+    if not prof_stages:
+        return None, "stage-not-admitted"
+    # Floor staging (OPS-2626): the envelope declares the profile's
+    # minimum admitted stage; lane_gate.admit() treats it as a floor
+    # and validates everything else against the lane's CURRENT stage.
+    env_stage = min(prof_stages, key=STAGED_STAGE_ORDER.index)
     # task_class: a declared class must already fit the staged window;
     # undeclared defaults to report (the lane's own output class).
     tc = str(a.get("task_class") or "").strip()
     pclasses = prof.get("task_classes") or []
     if tc:
         if tc not in STAGED_LANE_CLASSES or tc not in pclasses:
-            return None
+            return None, "task-class-rejected"
     else:
         # default to the lane's own output class — a report artifact —
         # before the generic read_only floor
         tc = next((c for c in ("report", "read_only")
                    if c in STAGED_LANE_CLASSES and c in pclasses), "")
         if not tc:
-            return None
+            return None, "no-task-class"
     # Mutation/side-effect intent keeps the card OFF the read-only lane
     # — the same guard kk_mac_route applies before self-routing bounded
     # classes. Without it a mutation card classified free_lane would
@@ -724,7 +1135,15 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
                      card.get("spec"), card.get("note"),
                      a.get("prompt")) if x).lower()
     if KK_MAC_MUTATING_RE.search(text):
-        return None
+        return None, "mutating-intent"
+    # Work-type gate (classifier-staging-impossible-envelopes): code
+    # work the flat mutating regex misses must never get an envelope —
+    # the lane cannot write outside evals/opencode-lane/out/ +
+    # reports/ below S5 and branch-code is status:disabled, so the
+    # envelope would be impossible at ANY current stage. The devin
+    # fallback then pins executor=devin with this reason in comms.
+    if lane_code_intent(text):
+        return None, "code-intent"
     # artifact: declared path wins (must already sit inside the
     # profile's artifact dirs); undeclared derives a per-card report
     # under the lane's out/ root.
@@ -738,7 +1157,7 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
         art = f"{OPENCODE_ARTIFACT_DIR}{slug}.json"
     if not art or art.startswith("/") or ".." in Path(art).parts \
             or not _path_under_roots(art, art_dirs):
-        return None
+        return None, "artifact-rejected"
     # model: identical precedence to runner-agent._start_opencode_lane
     # (action.model > lane table > profile default, first id valid for
     # the opencode executor) so env.model always equals the model the
@@ -751,16 +1170,16 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
             model = cand
             break
     if not model:
-        return None
+        return None, "no-model"
     m_allowed = (prof.get("model") or {}).get("allowed") or []
     if (m_allowed and model not in m_allowed) \
             or model_provider(model) not in (prof.get("providers") or []):
-        return None
+        return None, "model-not-admitted"
     verifier = prof.get("verifier")
     art_schema = str((prof.get("artifact") or {}).get("schema") or "")
     if not isinstance(verifier, dict) or not verifier.get("ref") \
             or not art_schema:
-        return None
+        return None, "verifier-missing"
     esc_prof = prof.get("escalation") or {}
     on_fail = "manual" if "manual" in (esc_prof.get("allowed_on_fail")
                                        or []) else ""
@@ -768,21 +1187,21 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
         allowed = esc_prof.get("allowed_on_fail") or []
         on_fail = str(allowed[0]) if allowed else ""
     if not on_fail:
-        return None
+        return None, "escalation-missing"
     try:
         max_retries = max(0, min(1, int(esc_prof.get("max_retries")
                                     if esc_prof.get("max_retries") is not None
                                     else 0)))
     except (TypeError, ValueError):
-        return None
+        return None, "bad-max-retries"
     rb_kind = str((prof.get("rollback") or {}).get("kind") or "none")
     cid = str(card.get("id") or "")
     env = {
         "id": cid,
         "card": cid,
         "task_class": tc,
-        "stage": STAGED_LANE_STAGE,
-        "target_host": STAGED_LANE_HOST,
+        "stage": env_stage,
+        "target_host": env_host,
         "executor": "opencode",
         "profile": prof_id,
         "model": model,
@@ -801,14 +1220,317 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
         "timeout_s": 420,
     }
     if not env["allowed_paths"]:
+        return None, "no-allowed-paths"
+    act = {"executor": "opencode",
+           "agent_profile": prof_id,
+           "task_class": tc,
+           "artifact": art,
+           "lane_envelope": env}
+    if subj:
+        # subject_ok at start requires action.subject_host == the
+        # serving host — pin claims to it (pool members only, checked
+        # above). Unpinned pool cards carry NO target_host: any pool
+        # host may claim and the admit probe gates admission.
+        act["target_host"] = env_host
+    return {"envelope": env, "action": act}, ""
+
+
+def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
+    """Queue-time lane_envelope staging plan for a card whose lane
+    resolves to the opencode executor.
+
+    Returns {"envelope": <lane_envelope dict>, "action": <fields to
+    merge into action>} or None when the card can't carry a valid
+    staged envelope. Never overwrites an author-staged lane_envelope
+    and never overrides declared pins. The refusal reason is available
+    from _lane_envelope_plan / lane_envelope_fallback.
+    """
+    return _lane_envelope_plan(card, lane, repo_root)[0]
+
+
+def lane_envelope_fallback(card: dict, lane: str,
+                           repo_root=None) -> dict | None:
+    """Executor fallback for a free_lane card whose lane_envelope
+    could not be staged (queue-lane-envelope-devin-fallback).
+
+    A queued card that classifies free_lane but fails every staging
+    guard used to sit HELD at claim forever ('lane free_lane resolves
+    to the opencode executor but action.lane_envelope is not staged')
+    until someone hand-pinned executor=devin. This returns that pin
+    automatically: {"executor": <declared executor or "devin">,
+    "reason": <plan refusal slug>} or None when the card carries other
+    lane evidence and must keep the hold.
+
+    The fallback fires ONLY when all hold:
+      - type is dispatch (the only type the hold applies to);
+      - the resolved lane is free_lane — paid_frontier and unmapped
+        lanes keep their own routing (the paid route needs a human);
+      - no author-staged lane_envelope (that is the author's contract);
+      - no declared agent_profile/profile outside the staged set —
+        an exotic profile pin (ops-remote-read, supervised pilots) is
+        lane evidence the devin executor would silently void;
+      - no declared action.model the devin executor can't validate —
+        a litellm/* pin is opencode-namespace evidence and would fail
+        devin's model preflight if carried over.
+
+    Host pins (target_host/host/runner), subject_host, repo, task_class
+    and artifact are NOT lane evidence: executor=devin honors the host
+    pins and ignores the lane-contract fields, so the card keeps its
+    constraints and simply runs on the general executor instead of
+    starving.
+    """
+    a = _act(card)
+    if str(a.get("type") or "dispatch") != "dispatch":
         return None
-    return {"envelope": env,
-            "action": {"executor": "opencode",
-                       "agent_profile": prof_id,
-                       "task_class": tc,
-                       "artifact": art,
-                       "target_host": STAGED_LANE_HOST,
-                       "lane_envelope": env}}
+    resolved = str(lane or a.get("lane") or "").strip()
+    if resolved != "free_lane":
+        return None
+    plan, reason = _lane_envelope_plan(card, lane, repo_root)
+    if plan:
+        return None                       # staged — no fallback needed
+    if a.get("lane_envelope"):
+        return None                       # author-staged contract
+    prof = card_profile(card)
+    if prof and prof not in STAGED_LANE_PROFILES:
+        return None                       # declared exotic opencode
+                                           # profile — lane evidence
+    model = str(a.get("model") or "").strip()
+    if model and not model_valid_for_executor(model, "devin"):
+        return None                       # opencode-namespace model pin
+    return {"executor": card_executor(card) or "devin",
+            "reason": reason or "unstaged"}
+
+
+def lane_envelope_queue_staged(card: dict) -> bool:
+    """True when action.lane_envelope carries the queue-time staging
+    signature (kanban-free-lane-routing-contract) — the classifier's
+    own output, distinguishable from an author-staged contract.
+
+    Signature — every field _lane_envelope_plan's plan["action"] writes:
+      - action.executor == 'opencode' AND action.target_host absent or
+        canon inside the staged-lane pool (the queue leaves unpinned
+        pool cards open to every pool host; a pool member named here
+        is an explicit narrowing pin — e.g. the subject_host case);
+      - envelope.executor == 'opencode', envelope.target_host canon
+        inside the pool, unattended is True, mcp_allowlist == [];
+      - envelope.profile inside STAGED_LANE_PROFILES.
+
+    An author envelope deviates on at least one of these; the stall
+    sweep (kanban-dispatch lane_stall_check) must not void it — same
+    hold set lane_envelope_fallback keeps at queue time."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return False
+    if str(a.get("executor") or "") != "opencode":
+        return False
+    pool = staged_lane_hosts()
+    th = canon_host(a.get("target_host"))
+    if th and th not in pool:
+        return False
+    if str(env.get("executor") or "opencode") != "opencode":
+        return False
+    if canon_host(env.get("target_host")) not in pool:
+        return False
+    if env.get("unattended") is not True:
+        return False
+    if env.get("mcp_allowlist") != []:
+        return False
+    return str(env.get("profile") or "") in STAGED_LANE_PROFILES
+
+
+def drop_stale_lane_envelope(a: dict) -> list:
+    """Remove a classifier-staged lane_envelope after an author routing
+    edit (OPS-2612). The envelope is classifier OUTPUT, not author
+    intent — same provenance rule as lane_source — so an edit to
+    action.lane/action.executor must drop it or the stale envelope
+    silently overrides the new pin (OPS-2601: executor=devin card-set
+    left an opencode/idc02 envelope that could still claim the card).
+
+    Fields the staging wrote alongside the envelope
+    (agent_profile/task_class/target_host/artifact) drop too — but
+    only while they still equal the envelope's values, so a pin the
+    author set independently survives. Returns the dropped field names
+    for the audit comms. Canonical home: board-api's /card-set and
+    kanban-dispatch's lane-stall fallback share this."""
+    env = a.pop("lane_envelope", None)
+    if not isinstance(env, dict):
+        return []
+    dropped = ["lane_envelope"]
+    for ak, ek in (("agent_profile", "profile"),
+                   ("task_class", "task_class"),
+                   ("target_host", "target_host")):
+        if a.get(ak) and a.get(ak) == env.get(ek):
+            a.pop(ak)
+            dropped.append(ak)
+    art = env.get("artifact")
+    ap = art.get("path") if isinstance(art, dict) else art
+    if ap and a.get("artifact") == ap:
+        a.pop("artifact")
+        dropped.append("artifact")
+    return dropped
+
+
+# --- data-locality routing (lane-routing-consistency-fixes-stale-lan,
+# OPS-2612) ---------------------------------------------------------
+# classify_lane is keyword-blind to WHERE a card's data lives. The
+# OPS-2601 miss: a SET daily-gainer eval needing the tony-dell PIT
+# stock panel classified free_lane -> opencode/idc02 ops-readonly,
+# which can never compute on host-local repo data (gitignored
+# experiments/ trees live on the producer host, not in the checkout).
+# Two spec-level signals close the gap:
+#
+#   spec_host_pin — the 'Runs on: <host>' / 'host: <host>' convention.
+#     board-api stamps action.target_host from it at queue time
+#     (_apply_classify_at_queue) so the claim lands on the host that
+#     holds the data; here it vetoes lanes that can't serve that host
+#     (the staged opencode window is the lane pool — see
+#     staged_lane_hosts).
+#
+#   spec_data_local — the spec references host-local repo data
+#     surfaces (experiments/, set_pit_*, backtest, PIT panels) or an
+#     eval that must run repo code. The ops-readonly lane's
+#     allowed_paths whitelists can't compute on repo data, so
+#     free_lane must not win; the card falls through to devin.
+SPEC_HOST_PIN_RES = (
+    re.compile(r"\bruns?\s+on:?\s*([a-zA-Z0-9][a-zA-Z0-9._-]{0,62})",
+               re.I),
+    # '(?<![\w.-])' keeps target_host:/subject_host:/runner_host:-style
+    # field names from matching — those are different pin semantics.
+    re.compile(r"(?<![\w.-])hosts?:?\s+([a-zA-Z0-9]"
+               r"[a-zA-Z0-9._-]{0,62})", re.I),
+)
+SPEC_DATA_LOCAL_RE = re.compile(
+    r"(?:experiments/|set_pit[_-]|gold[-_]thb|"
+    r"\bbacktests?\b|\bbacktesting\b|\bpoint[-\s]?in[-\s]?time\b|"
+    r"\bpit\b[^.\n]{0,80}?\b(?:panel|stock|eval|data|csv|parquet)\b|"
+    r"\b(?:panel|eval|scanner|screener)\b[^.\n]{0,80}?\bpit\b|"
+    r"\bstock\s+panel\b|\btrading\s+(?:eval|backtest|panel|data)\b|"
+    r"\b(?:run|compute|score|re-?eval\w*)\b[^.\n]{0,60}?"
+    r"\b(?:experiments/|set_pit|backtest|panel)\b)",
+    re.I)
+_SPEC_HOSTS_CACHE: dict = {"mtime": -1.0, "value": None}
+_SPEC_HOSTS_FALLBACK = {"tony_dell", "tony_omen", "idc01", "idc02",
+                        "idc03", "con01", "mn01", "macbook"}
+
+
+def _spec_text(card: dict) -> str:
+    return " ".join(str(x) for x in
+                    (card.get("title"), card.get("brief"),
+                     card.get("spec"), card.get("note")) if x)
+
+
+def spec_hosts() -> set:
+    """Fleet host ids (canon_host form) — ssot.jobs.yml config.repo is
+    the repo->host checkout map the card spec points at. Cached on the
+    manifest mtime; the builtin fleet covers hosts where the file
+    can't be read (stripped runner trees)."""
+    p = Path(__file__).resolve().parents[2] / "docs" / "ssot" / \
+        "infrastructure" / "ssot.jobs.yml"
+    try:
+        mtime = p.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    if _SPEC_HOSTS_CACHE["value"] is not None and \
+            _SPEC_HOSTS_CACHE["mtime"] == mtime:
+        return _SPEC_HOSTS_CACHE["value"]
+    hosts = set()
+    try:
+        import yaml  # lazy — runner hosts may lack it
+        data = yaml.safe_load(p.read_text()) or {}
+        for k in ((data.get("config") or {}).get("repo") or {}):
+            hosts.add(canon_host(k))
+    except Exception:
+        pass
+    if not hosts:
+        hosts = set(_SPEC_HOSTS_FALLBACK)
+    _SPEC_HOSTS_CACHE["mtime"] = mtime
+    _SPEC_HOSTS_CACHE["value"] = hosts
+    return hosts
+
+
+def spec_host_pin(card: dict) -> str:
+    """'Runs on: <host>'/'host: <host>' spec convention -> the pinned
+    host id in HOST_ID_RE-safe dashed form (tony_dell -> tony-dell),
+    or '' when no declared fleet host is named. Prose 'host:' mentions
+    of non-hosts are ignored — only ssot.jobs.yml config.repo keys
+    validate."""
+    text = _spec_text(card)
+    if not text:
+        return ""
+    hosts = spec_hosts()
+    hits = []
+    for rx in SPEC_HOST_PIN_RES:
+        hits += [(m.start(), m.group(1)) for m in rx.finditer(text)]
+    for _pos, cand in sorted(hits):
+        c = canon_host(cand)
+        if c in hosts:
+            return c.replace("_", "-")
+    return ""
+
+
+def spec_data_local(card: dict) -> bool:
+    """True when the spec references host-local repo data surfaces or
+    an eval that must execute repo code — work the ops-readonly
+    lane's allowed_paths whitelists structurally cannot serve."""
+    return bool(SPEC_DATA_LOCAL_RE.search(_spec_text(card)))
+
+
+def free_lane_blocked(card: dict) -> str:
+    """'' when free_lane may win this card, else the veto reason:
+    'host-pin:<h>' (spec Runs-on pin outside the staged lane pool —
+    pool members like con01 are servable now) or 'data-local' (spec
+    needs host-local repo data / repo-code compute the read-only lane
+    can't do). classify_lane skips free_lane on either; queue-time
+    staging independently refuses via lane_envelope_plan's own
+    guards."""
+    pin = spec_host_pin(card)
+    if pin and canon_host(pin) not in staged_lane_hosts():
+        return f"host-pin:{pin}"
+    if spec_data_local(card):
+        return "data-local"
+    return ""
+
+
+def lane_envelope_conflict(card: dict) -> str:
+    """'' when action.lane_envelope agrees with the card's routing, else
+    the conflict reason (lane-routing-consistency OPS-2612).
+
+    A staged envelope is classifier OUTPUT, not author intent — a
+    later routing edit (manual /card-set executor=devin on OPS-2601)
+    leaves it stale and two contradictory routing decisions coexist.
+    Claim paths call this before claiming: mismatch -> skip + 'routing
+    conflict, needs requeue' instead of executing the wrong profile.
+
+    Comparison is envelope.executor vs the RESOLVED executor: a
+    declared action.executor wins outright; unset resolves through the
+    lane tables (LANE_MODELS -> opencode, LANE_EXECUTORS map, lane
+    'devin' -> devin). Unresolvable routing ('' — lane unset and no
+    executor) can't prove a conflict; the claim path's own opencode
+    routing decides there."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return ""
+    env_ex = str(env.get("executor") or "opencode").strip() or "opencode"
+    ex = card_executor(card)
+    if ex:
+        resolved = ex
+    else:
+        lane = str(a.get("lane") or "").strip()
+        if lane in LANE_MODELS:
+            resolved = "opencode"
+        elif lane == "devin":
+            resolved = "devin"
+        elif lane in LANE_EXECUTORS:
+            resolved = LANE_EXECUTORS[lane] or ""
+        else:
+            resolved = ""
+    if resolved and resolved != env_ex:
+        return (f"routing conflict, needs requeue: "
+                f"lane_envelope.executor={env_ex} vs "
+                f"action.executor={resolved}")
+    return ""
 
 
 # --- kk_mac auto-route (card kk-mac-auto-lane-classifier, OPS-0079
@@ -853,10 +1575,11 @@ def kk_mac_prompt(card: dict) -> str:
             .strip())
 
 
-def kk_mac_route(card: dict) -> str:
-    """Bounded-lane auto-route: the kk_mac_local task class this card
-    should pin at queue time, or "" to leave routing alone. A card
-    routes only when ALL hold:
+def _kk_mac_route_impl(card: dict) -> str:
+    """Bounded-lane auto-route admission rule BEFORE the capability
+    floor — kk_mac_route wraps this. Kept separate so
+    executor_floor_reason can ask 'would this route absent the floor'
+    without recursing. A card routes only when ALL hold:
 
       - nothing is already routed: no action.executor, no action.lane
         (any declaration is the author's own routing and wins);
@@ -988,10 +1711,10 @@ def _claude_cross_repo(card: dict, a: dict, low: str) -> bool:
     return False
 
 
-def claude_route(card: dict) -> str:
-    """Bounded-class auto-route to executor=claude: the claude task
-    class this card should pin at queue time, or "" to leave routing
-    alone. A card routes only when ALL hold:
+def _claude_route_impl(card: dict) -> str:
+    """Bounded-class auto-route admission rule BEFORE the capability
+    floor — claude_route wraps this (same split as _kk_mac_route_impl).
+    A card routes only when ALL hold:
 
       - dispatch-typed and nothing already routed: no action.executor,
         no action.lane (any declaration is the author's own routing);
@@ -1040,6 +1763,407 @@ def claude_route(card: dict) -> str:
         else:
             return ""
     return tc
+
+
+# --- executor capability floor (card ops-executor-capability-floor,
+# 2026-12-19; the OPS-2658 miss) --------------------------------------
+# Evidence: lab-database-catalog self-routed to
+# kk_mac_local/qwen3:8b because 'cash_summary.json' substring-matched
+# the 'summar' class keyword — a ~2min/1951-token run that committed
+# nothing, and OPS-1741's zero-commit retry re-ran the SAME executor
+# (a deterministic re-failure for a capability mismatch). Two guards
+# close the loop:
+#
+#   classify-time — executor_floor_reason() vetoes EXECUTOR_FLOOR_EXCLUDE
+#     executors (small local-model lanes) on repo-work specs. It runs
+#     inside kk_mac_route/claude_route, so BOTH stamping doors inherit
+#     it: board-api's queue-time classify and runner-agent's claim
+#     backstop. Explicitly read-only/probe/report-only specs stay
+#     eligible — bounded text work IS their lane (the mirror guard).
+#   retry-time — zero_commit_reroute() classifies a zero-commit finish
+#     as capability_mismatch vs provider_flake; merge-sweep bumps the
+#     executor one tier (EXECUTOR_TIER_UP) before re-queue.
+#
+# The floor only gates CLASSIFIER output — an author-declared
+# action.executor is never vetoed (same provenance rule as
+# lane_source), and a host pin/label keeps its own routing anyway.
+EXECUTOR_FLOOR_EXCLUDE = frozenset(
+    s.strip() for s in os.environ.get(
+        "EXECUTOR_FLOOR_EXCLUDE", "kk_mac_local").split(",")
+    if s.strip())
+
+# Repo-work signals, recall-biased like the STAGED_CODE_* block (a
+# false positive costs one executor=devin fallback — the safe executor;
+# a false negative burns a bounded lane on work it can't do). Two
+# strengths: 'strong' = unambiguous mutation intent and always floors;
+# 'weak' = a repo path/surface mention with no change verb — subject
+# matter that only floors when the spec isn't marked read-only.
+EXECUTOR_FLOOR_PATH_RE = re.compile(
+    r"(?<![\w.-])(?:scripts|tests|experiments|ansible|systemd|"
+    r"playbooks|deploy)/[\w./-]*"
+    r"|\bdocs/(?:ssot|kb|infrastructure|jobs|templates)(?:/[\w./-]*)?"
+    r"|[\w.-]+\.(?:py|sh|ya?ml|js|ts)\b", re.I)
+# Bare build/implement — code-authoring verbs that need no surface
+# proximity to mean repo work in this corpus.
+EXECUTOR_FLOOR_STRONG_VERB_RE = re.compile(
+    r"\b(?:build\w*|implement\w*)\b", re.I)
+# The write family lane_code_intent deliberately omits (report
+# authoring is the bounded lane's own output) — for the floor it counts
+# ONLY aimed at a code surface via the shared window check, so
+# 'write the report' stays off the floor while 'write scripts/x.py'
+# doesn't.
+EXECUTOR_FLOOR_WRITE_VERB_RE = re.compile(
+    r"\b(?:re)?writ\w*\b", re.I)
+# A report-noun between the write verb and the code path means the
+# write targets the REPORT about the path, not the path itself —
+# 'write a report about scripts/x.py' is bounded-lane work.
+EXECUTOR_FLOOR_REPORT_NOUN_RE = re.compile(
+    r"\b(?:report|summary|digest|write[-\s]?up|recap|assessment|"
+    r"postmortem|triage|findings?)\b", re.I)
+
+# Mirror-image guard: an explicitly read-only/probe/report-only spec
+# keeps floored executors eligible. Consulted ONLY for weak repo-work
+# signals — a spec that says 'Extend scripts/x.py' floors even when a
+# method note says 'psql read-only' (the OPS-2658 card did exactly
+# that: read-only was a query METHOD, the deliverable was a BUILD).
+# The report-authoring alternative keeps 'write a report about
+# scripts/x.py' on the bounded lane — producing text IS its job.
+EXECUTOR_FLOOR_RO_RE = re.compile(
+    r"\b(?:read[-\s]?only|probes?|probing|report[-\s]?only|"
+    r"reports?\s+only|verify[-\s]?only)\b"
+    r"|\bno[-\s]?(?:code|file|repo)[-\s]?changes?\b"
+    r"|\bdo\s+not\s+(?:modify|change|edit|write|touch|commit|push)"
+    r"\w*\b"
+    r"|\bwithout\s+(?:modifying|changing|editing|committing)\w*\b"
+    r"|\b(?:write|draft|produce|generate|compile|summari[sz]\w*|"
+    r"recap)\s+(?:a|an|the|up\s+a|up\s+the)\s+[\w-]*\s*"
+    r"(?:report|summary|digest|write[-\s]?up|recap|assessment|"
+    r"postmortem|triage)\b", re.I)
+
+
+def _floor_text(card: dict) -> str:
+    """Lowercased spec text the floor scans — _spec_text (title+brief+
+    spec+note) plus action.prompt, the bounded lane's actual input."""
+    return " ".join(str(x) for x in
+                    (_spec_text(card),
+                     _act(card).get("prompt")) if x).lower()
+
+
+def repo_work_strength(card: dict) -> str:
+    """'' | 'weak' | 'strong' — how clearly the spec asks for repo-code
+    work. 'strong' is unambiguous mutation intent (bare build/implement,
+    lane_code_intent's vetted verb+surface hits); 'weak' is a repo
+    path/surface mention without a change verb — possibly subject
+    matter rather than deliverable, so the read-only guard can still
+    exempt it."""
+    text = _floor_text(card)
+    if not text:
+        return ""
+    if EXECUTOR_FLOOR_STRONG_VERB_RE.search(text):
+        return "strong"
+    if lane_code_intent(text):
+        return "strong"
+    # write/create-family verbs count as strong only with a real code
+    # path in the window AND no report-noun between them — 'write
+    # scripts/x.py' floors even under a read-only marker, 'write a
+    # report about scripts/x.py' is bounded-lane work.
+    code_paths = [(m.start(), m.end())
+                  for m in STAGED_CODE_PATH_RE.finditer(text)
+                  if not _path_under_roots(
+                      m.group(0).lstrip("/."), STAGED_LANE_ROOTS)]
+    for m in EXECUTOR_FLOOR_WRITE_VERB_RE.finditer(text):
+        prefix = text[max(0, m.start() - STAGED_CODE_NEG_WINDOW):
+                      m.start()]
+        clause = re.split(r"[.!?;\n]", prefix)[-1]
+        if STAGED_CODE_NEG_TAIL_RE.search(clause):
+            continue
+        lo = max(0, m.start() - STAGED_CODE_WINDOW)
+        hi = min(len(text), m.end() + STAGED_CODE_WINDOW)
+        for ps, pe in code_paths:
+            if ps < hi and pe > lo and \
+                    not EXECUTOR_FLOOR_REPORT_NOUN_RE.search(
+                        text[m.end():ps]):
+                return "strong"
+    if EXECUTOR_FLOOR_PATH_RE.search(text):
+        return "weak"
+    return ""
+
+
+def _executor_would_route(card: dict, executor: str) -> bool:
+    """Would `executor`'s auto-route admit this card absent the floor?
+    Unknown floored executors (future small-local lanes with no route
+    fn yet) return True — the floor decides on the spec alone."""
+    if executor == "kk_mac_local":
+        return bool(_kk_mac_route_impl(card))
+    if executor == "claude":
+        return bool(_claude_route_impl(card))
+    return True
+
+
+def executor_floor_reason(card: dict, executor: str) -> str:
+    """'' when `executor` may take this card's auto-route, else the floor
+    reason slug ('repo-code spec'). See the capability-floor block
+    above — EXECUTOR_FLOOR_EXCLUDE members lose repo-work specs; the
+    read-only/probe/report-only mirror guard keeps bounded text work
+    eligible, and the veto only fires on a route the executor would
+    otherwise win (a class-miss isn't a floor event)."""
+    ex = str(executor or "").strip()
+    if ex not in EXECUTOR_FLOOR_EXCLUDE:
+        return ""
+    if not _executor_would_route(card, ex):
+        return ""
+    strength = repo_work_strength(card)
+    if not strength:
+        return ""
+    if strength == "weak" and EXECUTOR_FLOOR_RO_RE.search(
+            _floor_text(card)):
+        return ""
+    return "repo-code spec"
+
+
+def kk_mac_route(card: dict) -> str:
+    """Bounded-lane auto-route: the kk_mac_local task class this card
+    should pin at queue time, or "" to leave routing alone — '' also
+    when the capability floor vetoes a repo-code spec (see
+    executor_floor_reason; both board-api's queue classify and
+    runner-agent's claim backstop inherit the floor through this fn)."""
+    tc = _kk_mac_route_impl(card)
+    if tc and executor_floor_reason(card, "kk_mac_local"):
+        return ""
+    return tc
+
+
+def claude_route(card: dict) -> str:
+    """Bounded-class auto-route to executor=claude: the claude task
+    class this card should pin at queue time, or "" to leave routing
+    alone — '' also when the capability floor vetoes (off by default:
+    claude isn't in EXECUTOR_FLOOR_EXCLUDE, but a configured floor
+    applies symmetrically)."""
+    tc = _claude_route_impl(card)
+    if tc and executor_floor_reason(card, "claude"):
+        return ""
+    return tc
+
+
+# --- zero-commit retry re-route (POINT 2 of the same card) -----------
+# OPS-1741 retries a zero-commit dispatch on the SAME executor — right
+# for a provider flake, a deterministic re-failure for a capability
+# mismatch. zero_commit_reroute classifies which: a floored (small)
+# executor + repo-touching spec + a trivially-small session (tokens <
+# EXECUTOR_FLOOR_TOKEN_CAP or duration < EXECUTOR_FLOOR_SESSION_S) is
+# capability_mismatch -> bump one tier via EXECUTOR_TIER_UP before
+# re-queue; anything else — including missing evidence — is
+# provider_flake and merge-sweep keeps the same executor.
+EXECUTOR_TIER_UP = {"kk_mac_local": "devin", "opencode-lite": "devin"}
+EXECUTOR_FLOOR_TOKEN_CAP = 10000
+EXECUTOR_FLOOR_SESSION_S = 600.0
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, "") or default)
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def _iso_ts_epoch(s) -> float:
+    """ISO-8601 timestamp (meta.json started_at/finished_at) -> epoch;
+    0.0 when absent/unparseable."""
+    s = str(s or "").strip()
+    if not s:
+        return 0.0
+    try:
+        return datetime.fromisoformat(
+            s.replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return 0.0
+
+
+def _comm_ts_epoch(s) -> float:
+    """Card comms `at` stamp ('YYYY-MM-DD HH:MM' in CARD_TZ) -> epoch;
+    0.0 when absent/unparseable."""
+    try:
+        return datetime.strptime(str(s or ""), "%Y-%m-%d %H:%M").replace(
+            tzinfo=CARD_TZ).timestamp()
+    except Exception:
+        return 0.0
+
+
+def session_duration_s(card: dict, probe: dict | None = None) -> float | None:
+    """Seconds the card's latest dispatch session ran — None when no
+    evidence survives. Sources: meta.started_at -> meta.finished_at
+    (devin-dispatch-watch stamps it), the taskdir exit_code mtime the
+    probes carry as exit_mtime (the finish moment even before the
+    watch stamps), then the card's own comms 'started devin-task-' /
+    'finished' stamps (minute resolution)."""
+    probe = probe or {}
+    meta = probe.get("meta") or {}
+    start = _iso_ts_epoch(meta.get("started_at"))
+    end = (_iso_ts_epoch(meta.get("finished_at"))
+           or float(probe.get("exit_mtime") or 0))
+    if start and end and end >= start:
+        return end - start
+    # comms fallback — the newest 'started devin-task-' launch line
+    # brackets the latest attempt; the first 'finished' report after
+    # it is the end. Both stamps are minute-resolution ICT.
+    start_e = end_e = 0.0
+    for m in card.get("comms") or []:
+        if not isinstance(m, dict):
+            continue
+        text = str(m.get("text") or "")
+        at = _comm_ts_epoch(m.get("at"))
+        if not at:
+            continue
+        if "started devin-task-" in text:
+            start_e, end_e = at, 0.0
+        elif re.search(r"\bfinished\b", text) and start_e:
+            end_e = at
+    if start_e and end_e and end_e >= start_e:
+        return end_e - start_e
+    return None
+
+
+_TOKENS_FRAGMENT_RE = re.compile(
+    r'"tokens":\{"total":(\d+),"input":\d+,"output":\d+')
+
+
+def session_tokens_total(card: dict,
+                         probe: dict | None = None) -> int | None:
+    """Total tokens the latest session consumed — None when no source
+    survives. Sources: the taskdir usage.json the probes carry
+    (probe.usage — opencode input/output fields or the kk_mac ollama
+    prompt_eval_count/eval_count pair, cache fields excluded: re-reads
+    aren't generation work), the devin transcript final_metrics the
+    probe carries as probe.transcript, the lane-savings token fragment
+    prepended to action.result ('{"tokens":{"total":N,...}}'), then
+    meta token fields if a runner stamps them."""
+    probe = probe or {}
+    usage = probe.get("usage") or {}
+    total = 0
+    found = False
+    for k in ("input_tokens", "output_tokens",
+              "prompt_eval_count", "eval_count"):
+        try:
+            v = int(usage.get(k) or 0)
+        except (TypeError, ValueError):
+            v = 0
+        if v:
+            total += v
+            found = True
+    if not found:
+        # kk_mac nests its ollama counts under usage.usage
+        u2 = usage.get("usage") or {}
+        for k in ("prompt_eval_count", "eval_count"):
+            try:
+                v = int(u2.get(k) or 0)
+            except (TypeError, ValueError):
+                v = 0
+            if v:
+                total += v
+                found = True
+    if found:
+        return total
+    tr = probe.get("transcript") or {}
+    try:
+        p = int(tr.get("total_prompt_tokens") or 0)
+        c = int(tr.get("total_completion_tokens") or 0)
+    except (TypeError, ValueError):
+        p = c = 0
+    if p or c:
+        return p + c
+    m = _TOKENS_FRAGMENT_RE.search(str(_act(card).get("result") or ""))
+    if m:
+        return int(m.group(1))
+    meta = probe.get("meta") or {}
+    for k in ("tokens_total", "total_tokens", "tokens"):
+        try:
+            v = int(meta.get(k) or 0)
+        except (TypeError, ValueError):
+            v = 0
+        if v:
+            return v
+    return None
+
+
+def zero_commit_reroute(card: dict,
+                        probe: dict | None = None) -> dict | None:
+    """Retry-time executor re-route for a zero-commit dispatch
+    (ops-executor-capability-floor POINT 2). Returns
+    {"from","to","cause","reason","tokens","duration_s"} when the empty
+    run looks like a capability mismatch — the resolved executor is a
+    small/bounded lane (EXECUTOR_FLOOR_EXCLUDE or EXECUTOR_TIER_UP
+    member) AND the spec is repo-touching AND the session was
+    trivially small (tokens < EXECUTOR_FLOOR_TOKEN_CAP or duration <
+    EXECUTOR_FLOOR_SESSION_S, both env-overridable) — else None
+    (provider_flake: merge-sweep keeps the same executor). `to` is
+    EXECUTOR_TIER_UP[frm] (default 'devin' for floored executors
+    without a map entry); 'devin' maps to itself — the caller notes
+    'already top tier' rather than changing anything."""
+    probe = probe or {}
+    meta = probe.get("meta") or {}
+    frm = str(meta.get("executor") or card_executor(card) or "").strip()
+    if not frm:
+        frm = "devin"
+    small = frm in EXECUTOR_FLOOR_EXCLUDE or frm in EXECUTOR_TIER_UP
+    if not small or frm == "devin":
+        return None
+    if not repo_work_strength(card):
+        return None
+    tokens = session_tokens_total(card, probe)
+    dur = session_duration_s(card, probe)
+    cap = _env_float("EXECUTOR_FLOOR_TOKEN_CAP",
+                     EXECUTOR_FLOOR_TOKEN_CAP)
+    scap = _env_float("EXECUTOR_FLOOR_SESSION_S",
+                      EXECUTOR_FLOOR_SESSION_S)
+    tiny = (tokens is not None and tokens < cap) or \
+        (dur is not None and dur < scap)
+    if not tiny:
+        return None
+    to = str(EXECUTOR_TIER_UP.get(frm) or "devin")
+    return {"from": frm, "to": to,
+            "cause": "capability_mismatch",
+            "reason": (f"small executor {frm} + repo-code spec + "
+                       f"tiny session (tokens={tokens} "
+                       f"dur_s={None if dur is None else round(dur)})"),
+            "tokens": tokens,
+            "duration_s": dur}
+
+
+def apply_executor_reroute(a: dict, to: str) -> list:
+    """Stamp the tier-up executor on a re-queued card's action dict —
+    returns the dropped field names for the audit comm. Contract
+    fields of the OLD executor must not survive the re-route: a stale
+    lane_envelope whose executor disagrees holds the claim as
+    'routing conflict' forever (lane_envelope_conflict), task_class
+    validates only with kk_mac_local/claude, and an opencode-namespace
+    model pin exits 'Unknown model' on the devin path."""
+    dropped = []
+    frm = str(a.get("executor") or "")
+    if frm == to:
+        return dropped
+    a["executor"] = to
+    a.pop("executor_source", None)   # old route's provenance
+    tc = str(a.get("task_class") or "")
+    pair_ok = ((to == "kk_mac_local" and tc in KK_MAC_TASK_CLASSES)
+               or (to == "claude" and tc in CLAUDE_TASK_CLASSES))
+    if tc and not pair_ok:
+        a.pop("task_class", None)
+        dropped.append("task_class")
+    env = a.get("lane_envelope")
+    if isinstance(env, dict) and \
+            str(env.get("executor") or "opencode") != to:
+        a.pop("lane_envelope", None)
+        dropped.append("lane_envelope")
+    if to != "opencode":
+        for k in ("agent_profile", "profile"):
+            if a.get(k):
+                a.pop(k, None)
+                dropped.append(k)
+    model = str(a.get("model") or "")
+    if model and not model_valid_for_executor(model, to):
+        a.pop("model", None)
+        dropped.append("model")
+    return dropped
 
 
 def repos() -> dict:
@@ -1157,6 +2281,128 @@ def session(card: dict) -> dict:
         if _rev_parse(root, base):
             out["base_ref"] = base
     return out
+
+
+# --- dispatch session task-id resolution -------------------------------
+# board-api-session-delivery-task-id: ONE parser + ONE probe order for
+# recovering a card's dispatch session id. merge-sweep.task_id_for,
+# render-board._task_id_for and board-api session delivery all resolve
+# the same run ids; divergent copies drifted (OPS-1898 prefix-extension
+# bug). The 'devin-task-<id>' comms shape covers devin-dispatch tids
+# (YYYYMMDD-HHMMSS-slug) and runner-agent lane tids (<card-id>-<epoch>).
+TASK_ID_RE = re.compile(
+    r"devin-task-((?:[0-9]{8}-[0-9]{6}|[a-z0-9][a-z0-9-]*?[0-9]{9,})"
+    r"[a-z0-9-]*)")
+
+# Launch-marker variant: only the 'started devin-task-<id>' comms line
+# every lane posts at claim — session DELIVERY wants the running
+# session, not merely the newest mention (a comment quoting a foreign
+# or dead-attempt tid must not reroute the answer into that taskdir).
+STARTED_TASK_ID_RE = re.compile(
+    r"started devin-task-((?:[0-9]{8}-[0-9]{6}"
+    r"|[a-z0-9][a-z0-9-]*?[0-9]{9,})[a-z0-9-]*)")
+
+
+def claim_session(card: dict) -> str:
+    """card['claim']['session'] read accessor — scalar-tolerant like
+    _act: marker cards can carry non-dict claim blocks."""
+    c = card.get("claim")
+    return str(c.get("session") or "").strip() \
+        if isinstance(c, dict) else ""
+
+
+def comms_task_id(card: dict, launched_only: bool = False) -> str:
+    """Newest devin-task-<id> mentioned in card comms, extended to the
+    full run id when the newest mention is a comms-truncated prefix of
+    it. '' when no comms carry an id. launched_only=True restricts the
+    scan to 'started devin-task-<id>' launch lines — the running
+    session marker (board-api session delivery); merge-sweep's wider
+    any-mention scan stays the default for branch/session resolution.
+
+    finish/sweep comms are text-capped, so the newest mention can be a
+    strict prefix of the same run's full id that its 'started
+    devin-task-<id>' line recorded (OPS-1898: the sweep probed
+    '...nesttoo' forever while '...nesttools-parit' sat merged on
+    master). Different attempts differ at the timestamp/epoch and
+    never prefix-match — render-board._task_id_for parity."""
+    rx = STARTED_TASK_ID_RE if launched_only else TASK_ID_RE
+    tids = []
+    for m in reversed([m for m in (card.get("comms") or [])
+                       if isinstance(m, dict)]):
+        hit = rx.search(str(m.get("text") or ""))
+        if hit and hit.group(1) not in tids:
+            tids.append(hit.group(1))
+    if not tids:
+        return ""
+    best = tids[0]
+    for t in tids:
+        if len(t) > len(best) and t.startswith(best):
+            best = t
+    return best
+
+
+def runner_task_ids(host: str, self_host: str = "") -> dict:
+    """card_id -> task_id from a runner's runner-agent state.json —
+    local read when `host` is unset or this host, ssh cat otherwise.
+    self_host lets callers pass their own HOST constant; the canon
+    compare keeps tony_omen/tony-omen pins resolving local. The host
+    name is validated before it becomes an ssh argv element (a card's
+    runner field is semi-trusted — '-o…' must never parse as an ssh
+    option; same guard board-api's delivery door applies)."""
+    host = str(host or "").strip()
+    if not host or (self_host
+                    and canon_host(host) == canon_host(self_host)):
+        p = Path.home() / ".local/share/runner-agent/state.json"
+        try:
+            st = json.loads(p.read_text())
+        except Exception:
+            return {}
+    else:
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", host):
+            return {}
+        r = sh(["ssh", "-o", "ConnectTimeout=5", "-o", "BatchMode=yes",
+                host, "cat",
+                "~/.local/share/runner-agent/state.json"], timeout=20)
+        try:
+            st = json.loads(r.stdout)
+        except Exception:
+            return {}
+    return {cid: ent.get("tid") for cid, ent in st.items()
+            if isinstance(ent, dict) and ent.get("tid")}
+
+
+def session_task_id(card: dict, runner: str = "", self_host: str = "",
+                    accept=None, launched_only: bool = False) -> str:
+    """action.task_id -> claim.session -> comms 'devin-task-<id>' line
+    -> runner-agent state.json on the runner host — merge-sweep's
+    task_id_for order, shared by board-api session delivery
+    (board-api-session-delivery-task-id).
+
+    `accept` is an optional per-candidate predicate: board-api passes
+    its task-id charset gate so a corrupt action.task_id can't shadow a
+    valid claim.session/comms leg. `launched_only` narrows the comms
+    leg to 'started devin-task-<id>' launch lines — delivery wants the
+    running session, merge-sweep keeps the wider any-mention scan.
+    Legs stay lazy — the state.json ssh probe only runs when every
+    card-local leg misses."""
+    ok = accept or (lambda _t: True)
+    a = _act(card)
+    tid = str(a.get("task_id") or "").strip()
+    if tid and ok(tid):
+        return tid
+    tid = claim_session(card)
+    if tid and ok(tid):
+        return tid
+    # newest comms first — a retried card's earlier attempt ids are
+    # dead; the latest devin-task line is the live session (ADA-0242:
+    # the sweep kept probing attempt-1's dirty worktree after
+    # attempt-2 landed)
+    tid = comms_task_id(card, launched_only=launched_only)
+    if tid and ok(tid):
+        return tid
+    tid = str(runner_task_ids(runner, self_host)
+              .get(str(card.get("id") or ""), "") or "").strip()
+    return tid if tid and ok(tid) else ""
 
 
 def merge_state(repo_root: Path, head: str, base_ref: str) -> dict:
@@ -1317,9 +2563,11 @@ def guard(card: dict) -> dict:
 # kanban-dispatch's local drain and runner-agent's remote claim — so a
 # card's position doesn't depend on which host picks it up:
 #
-#   1. starvation tier — a card whose `updated` is >= starve_hours old
-#      claims ahead of every fresh card regardless of priority
-#      (priority is a bias, not a ban; starve_hours <= 0 disables)
+#   1. starvation tier — a card whose queue-entry stamp
+#      (action.queued_at, else `updated` for pre-stamp cards) is
+#      >= starve_hours old claims ahead of every fresh card regardless
+#      of priority (priority is a bias, not a ban; starve_hours <= 0
+#      disables)
 #   2. priority rank — high > medium > absent/unknown > low (the map
 #      render-board.py uses for the board's "next-up" column order)
 #   3. `updated` oldest-first
@@ -1345,14 +2593,37 @@ def card_updated_ts(card: dict) -> float:
     return 0.0
 
 
+def stamp_queued(action: dict) -> None:
+    """action.queued_at = epoch of the transition INTO status=queued.
+    claim_sort_key's starvation tier measures queue age from this
+    stamp, not card.updated — every defer-note/comms write bumps
+    `updated` and used to reset the starvation clock, so
+    chronically-deferred cards never reached the starve tier
+    (audit 2026-12-15 S5). Every status->queued writer calls this."""
+    action["queued_at"] = int(time.time())
+
+
+def _queued_ts(value) -> float:
+    """action.queued_at as epoch seconds; 0 when absent/unparseable."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def claim_sort_key(card: dict, starve_hours: float = 12.0,
                    now_ts: float | None = None) -> tuple:
-    """(starved?, priority rank, updated) — smaller claims first. A card
-    with no readable `updated` can't prove its age, so it never takes
-    the starvation tier (it still wins its own rank's oldest-first)."""
+    """(starved?, priority rank, updated) — smaller claims first. Starve
+    age measures action.queued_at (queue-entry epoch) when present,
+    falling back to `updated` for cards queued before the stamp
+    existed; a card that can't prove its age never takes the
+    starvation tier (it still wins its own rank's oldest-first)."""
     upd = card_updated_ts(card)
-    starved = (starve_hours > 0 and upd > 0 and
-               (time.time() if now_ts is None else now_ts) - upd
+    a = card.get("action")
+    qts = _queued_ts(a.get("queued_at")) if isinstance(a, dict) else 0.0
+    age_ts = qts or upd
+    starved = (starve_hours > 0 and age_ts > 0 and
+               (time.time() if now_ts is None else now_ts) - age_ts
                >= starve_hours * 3600)
     rank = PRIORITY_RANK.get(
         str(card.get("priority") or "").strip().lower(), 2)
@@ -1459,6 +2730,35 @@ def fleet_capabilities(ssot: Path | None = None) -> dict:
     return fleet
 
 
+def blocker_released(card: dict | None) -> bool:
+    """blocked_by release predicate shared by every claim gate —
+    kanban-dispatch._blocker_released, runner-agent.blocker_released
+    and board-api do_claim all mean the same thing: the blocker
+    finished without a failed merge (dependents need its code on
+    origin), or a manual blocker was closed (column=done). A blocker
+    that resolves to no card releases too (KNB-2104) — callers pass
+    None/{} for the missing case."""
+    if not card:
+        return True
+    if card.get("column") == "done":
+        return True
+    a = _act(card)
+    return a.get("status") == "done" and a.get("verified") is not False
+
+
+def ansible_disposition_gap(card: dict) -> str:
+    """OPS-3150 ansible-first gate predicate — delegates to
+    card_schema (INFRA_RE + the `ansible:` field live there; single
+    source shared by the write-door warnings and every claim gate).
+    Fail-open: '' when card_schema can't be imported — a schema bug
+    must not brick the claim fleet."""
+    try:
+        import card_schema as cs
+        return cs.ansible_disposition_gap(card)
+    except Exception:
+        return ""
+
+
 def unsatisfiable_reasons(card: dict, fleet: dict | None = None,
                           local_host: str = "",
                           push_probe=None) -> list:
@@ -1478,11 +2778,18 @@ def unsatisfiable_reasons(card: dict, fleet: dict | None = None,
         return [f"action.executor={ex!r} names no known executor"]
     if ex == "manual" or str(a.get("lane") or "") == "manual":
         return []                # Tony's hands — deliberate, not a gap
+    # OPS-3150 ansible-first gate: a queued card whose spec cites live
+    # infra must carry an `ansible:` disposition before any runner
+    # claims it. Spec evidence, not fleet evidence — it surfaces even
+    # with no declared fleet, and joins the reasons list so
+    # _flag_unclaimable / /queue wait-reason / runner /ready all say
+    # WHY the card waits.
+    agap = ansible_disposition_gap(card)
     fleet = fleet_capabilities() if fleet is None else fleet
     if not fleet:
-        return []                # no declared evidence — never flag
+        return [agap] if agap else []
     needs = set(a.get("labels") or [])
-    reasons = []
+    reasons = [agap] if agap else []
     fleet_canon = {canon_host(h): h for h in fleet}
     cands = set(fleet)
     for pin_key in ("host", "target_host", "runner"):
@@ -1568,6 +2875,22 @@ def unsatisfiable_reasons(card: dict, fleet: dict | None = None,
 GENERATED_RE = re.compile(
     os.environ.get("SAFE_PULL_GENERATED_RE", r"^docs/ssot/"))
 SESSION_SCRATCH_RE = re.compile(r"^dispatch-outcome.*\.md$")
+
+# Merge-push race (card dispatch-auto-merge-fetch-retry): kanban-commit
+# and merge-sweep move origin/<base> constantly, so a merge that passed
+# every gate can still lose the HEAD:<base> push to a non-FF rejection
+# (OPS-1803/MEM-1812/OPS-1825, 2026-12-05 — cards sat 'done' with
+# unmerged branches until merge-sweep rescued them). close_out retries
+# the fetch+merge+push on the fresh tip up to this many total attempts —
+# attempt 1 runs the full gate (merge guards + pytest), later attempts
+# rebuild via _merge_and_guard only: the test verdict stands and each
+# retry's race window shrinks from ~gate-length to ~seconds
+# (dispatch-merge-reconcile: re-running the suite per retry is what kept
+# losing the non-FF race — OPS-2291 burned all 3 attempts that way).
+# A still-rejected push or a non-trivial conflict falls back to the
+# leave-for-merge-sweep path with the reason in the card comms.
+AUTO_MERGE_PUSH_ATTEMPTS = max(
+    1, int(os.environ.get("KANBAN_MERGE_PUSH_ATTEMPTS", "5")))
 
 
 def checkpoint(worktree: Path, label: str = "") -> dict:
@@ -1841,7 +3164,9 @@ def _resolve_side(wt: Path, path: str, side: str) -> bool:
 #      worktree's git-common parent; dispatch worktrees carry no .venv
 #      of their own, this is where ada-voice's lives
 #   4. <repos.conf path>/{.venv,venv}/bin/python[3]
-#   5. "" — command keeps system python3
+#   5. uv run --with pytest (when ambient python3 lacks pytest but a uv
+#      binary exists — mn01-class runners; see _uv_pytest_prefix)
+#   6. "" — command keeps system python3
 #
 # The probe is `import pytest`, not mere existence: chaba's venv/ has
 # no pytest and must NOT win over a pytest-capable system python, else
@@ -1857,37 +3182,76 @@ DEFAULT_TEST_TIMEOUT = 240
 # with timeout:true so callers can tell flake from a red suite.
 TEST_TIMEOUT_RETRIES = int(
     os.environ.get("KANBAN_TESTGATE_TIMEOUT_RETRIES", "1"))
+# The configured timeout is a budget for an UNLOADED host — the same
+# suite takes proportionally longer under load (the 240s 'suite
+# timeout' holds on idc03 at load 6-8 on 4 cores were budget
+# exhaustion, not red tests — card merge-test-gate-timeout). The gate
+# scales the budget by loadavg(1m)/ncpu, clamped to
+# [timeout, min(timeout*KANBAN_TESTGATE_LOAD_MAX,
+# KANBAN_TESTGATE_TIMEOUT_MAX)]: a host at 2x oversubscription
+# gets double the wall clock, a runaway load can't stall a merge
+# forever. Budgets under a minute are probe/fixture scale (the gate
+# tests pin timeout=1) and pass through unscaled.
+GATE_LOAD_MAX = float(os.environ.get("KANBAN_TESTGATE_LOAD_MAX", "3"))
+GATE_TIMEOUT_MAX = int(
+    os.environ.get("KANBAN_TESTGATE_TIMEOUT_MAX", "600"))
 VENV_DIRS = (".venv", "venv")  # checkout venv conventions in use
+
+
+def gate_timeout_s(cfg_timeout) -> int:
+    """Effective suite budget on THIS host — configured timeout scaled
+    by current load (loadavg1/ncpu), clamped; see GATE_LOAD_MAX."""
+    base = int(cfg_timeout or 0)
+    if base < 60:
+        return base
+    try:
+        factor = os.getloadavg()[0] / max(os.cpu_count() or 1, 1)
+    except (AttributeError, OSError):
+        return base
+    factor = max(1.0, min(factor, GATE_LOAD_MAX))
+    return min(int(base * factor), GATE_TIMEOUT_MAX)
+
+
 REPO_TESTS = {
-    # chaba's full suite (1549 tests) runs ~1h — it can never fit the
-    # merge gate, so every dispatch merge held on "suite timeout"
-    # (OPS-0127, first victim ncm-jev-p0 2026-11-13). Gate runs the
-    # merge-critical smoke set instead (~70s measured 2026-11-15 on
-    # tony-omen): dispatch close-out, merge-sweep, claim/queue classify,
-    # runner-agent lanes, worktree GC, push guard, board-api mutations,
-    # ssot refs. Excluded as too slow for a merge gate:
+    # chaba's full suite (~3k tests, ~1h) can never fit the merge
+    # gate, so every dispatch merge held on "suite timeout" (OPS-0127,
+    # first victim ncm-jev-p0 2026-11-13). The gate runs a merge-critical
+    # core instead — the files covering the merge path itself: dispatch
+    # close-out (incl. the gate's own timeout/retry/baseline tests),
+    # merge-sweep, worktree GC, push guard, claim order, the repo
+    # registry the gate resolves against, board-api mutations (the
+    # comms/request write door merges report through), ssot refs.
+    #
+    # 2026-12-14 prune (card merge-test-gate-timeout, option b+c): the
+    # set accreted to 21 files / 539 tests / ~175s on idc02 (load ~3)
+    # — at idc03's load 6-8 on 4 cores that is over the 240s budget,
+    # so merges held on 'suite timeout' flake. Runtime was concentrated
+    # in four files (close_out 60s, queue_time_classify 41s — one
+    # 40s do_action probe, merge_sweep 36s, stalled_claim_lifecycle
+    # 19s); the other 17 cost ~16s combined. The core keeps the merge
+    # path; queue/claim-lifecycle, lane-envelope, answer-sweep, wiki,
+    # conformance and spec-enrich coverage moved to the scheduled
+    # full-suite runner (chaba-pytest-suite, nightly on tony-omen —
+    # ssot.jobs.yml). Excluded as too slow for ANY merge gate:
     #   test_kanban_dispatch_rails.py (~300s), test_queue_starvation.py
-    #   (~370s), test_executor_contract.py (>300s) — they do real
-    #   network/subprocess probes; full suite needs a scheduled runner.
+    #   (~370s), test_executor_contract.py (>300s) — real
+    #   network/subprocess probes; full suite needs the scheduled runner.
     "chaba": {"command": "python3 -m pytest "
-              "tests/board/test_merge_sweep.py "
               "tests/board/test_dispatch_close_out.py "
+              "tests/board/test_merge_sweep.py "
+              "tests/board/test_executor_capability_floor.py "
+              "tests/board/test_dispatch_repos_registry.py "
               "tests/board/test_claim_order.py "
-              "tests/board/test_queue_time_classify.py "
-              "tests/board/test_runner_agent_lane.py "
-              "tests/board/test_runner_agent_reconcile.py "
-              "tests/board/test_worktree_gc.py "
+              "tests/board/test_claim_cycle_races.py "
               "tests/board/test_runner_push_guard.py "
+              "tests/board/test_worktree_gc.py "
               "tests/board/test_board_api_mutations.py "
-              "tests/board/test_board_api_liveness.py "
-              "tests/board/test_kanban_act.py "
-              "tests/board/test_wiki_extension.py "
-              "tests/board/test_board_api_action_persistence.py "
-              "tests/board/test_runner_tooling_contract.py "
-              "tests/board/test_stalled_claim_lifecycle.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
-              "timeout": 240},
+              "timeout": 240,
+              # uv fallback deps — the smoke set's only third-party
+              # imports are pytest + yaml
+              "uv_with": ["pytest", "pyyaml"]},
     "ada-voice": {"command": "python3 -m pytest tests -k 'not slow' -x -q",
                "timeout": 300},
     # Unlisted repos get the default command — but only when the merged
@@ -1918,11 +3282,27 @@ def test_gate_config(repo_name: str) -> dict:
     return cfg
 
 
+# Served-checkout venvs — last-resort interpreter sources for repos
+# whose dispatch checkout carries no pytest-capable venv. Mirrors
+# merge-sweep.SERVED's built-in default (the writer/mirror tree merges
+# land in): on idc03 the exec checkout ~/CascadeProjects/chaba has no
+# .venv and system python3 lacks pytest AND uv is absent, while the
+# served tree's .venv has both — without this leg every chaba gate
+# there resolves unrunnable and holds the merge (OPS-1191 fail-closed)
+# even though a capable interpreter sits one directory over. A missing
+# dir or pytest-less venv simply never qualifies; merge-sweep's
+# MERGE_SWEEP_TARGETS overrides live in its own unit env and are not
+# visible here, so only the built-in default is mirrored.
+SERVED_VENV_CHECKOUTS = {"chaba": "~/CascadeProjects/chaba-tony-dell"}
+
+
 def _venv_python_candidates(wt: Path, repo_name: str):
     """Checkout venv pythons that could own the repo's test deps,
     best-first: the tree under test, the canonical checkout (a linked
     worktree's git-common parent — dispatch worktrees have no .venv of
-    their own), then the repos.conf-declared path."""
+    their own), then the repos.conf-declared path, then the repo's
+    served checkout (SERVED_VENV_CHECKOUTS — runner hosts whose exec
+    checkout has no venv, e.g. idc03)."""
     dirs: list[Path] = []
     for d in (wt, _repo_root(Path(wt)),
               (repos().get(repo_name or "") or {}).get("path")):
@@ -1930,6 +3310,11 @@ def _venv_python_candidates(wt: Path, repo_name: str):
             d = Path(d)
             if d not in dirs:
                 dirs.append(d)
+    served = SERVED_VENV_CHECKOUTS.get(repo_name or "")
+    if served:
+        d = Path(served).expanduser()
+        if d not in dirs:
+            dirs.append(d)
     for d in dirs:
         for vd in VENV_DIRS:
             for bn in ("python", "python3"):
@@ -1961,6 +3346,52 @@ def gate_python(wt: Path, repo_name: str, cfg: dict) -> str:
 
 _PY_LEAD_RE = re.compile(r"^\s*python[\d.]*(?=\s)")  # python, python3, python3.11
 _TEST_PATH_RE = re.compile(r"(^|/)tests?/|test_[\w.-]*\.py$")
+
+
+def _uv_bin() -> str:
+    """uv binary for the gate's interpreter fallback; "" when absent."""
+    return shutil.which("uv") or ""
+
+
+def _uv_pytest_prefix(repo_name: str) -> str:
+    """`uv run ... python` argv-lead for a pytest gate on a host with no
+    pytest-capable interpreter — "" when uv itself is missing.
+
+    mn01-class runners: system python3 has no pytest and no checkout
+    venv does either, but uv is on PATH — every mn01 dispatch merge was
+    held 'pytest unavailable — no test evidence' (38 holds
+    2026-12-01→10) until merge-sweep rescued it minutes later. uv run
+    --with supplies an ephemeral env; --no-project keeps it from
+    syncing the repo's own project env; deps come from
+    REPO_TESTS[repo]["uv_with"] (default pytest+pyyaml — the smoke
+    gate's only third-party imports)."""
+    uv = _uv_bin()
+    if not uv:
+        return ""
+    ent = REPO_TESTS.get(repo_name or "") or {}
+    deps = ent.get("uv_with") or ["pytest", "pyyaml"]
+    return " ".join([shlex.quote(uv), "run", "--quiet", "--no-project"]
+                    + [f"--with={d}" for d in deps] + ["python"])
+
+
+def _needs_uv_gate(cmd: str, py: str) -> bool:
+    """True when the resolved gate still leads with bare python3, no
+    venv/pin interpreter qualified, and ambient python3 can't import
+    pytest — the uv fallback's exact niche. A pytest-capable system
+    python keeps the plain command; a missing uv leaves the
+    fail-closed unrunnable path untouched."""
+    return (not py and bool(_PY_LEAD_RE.match(cmd))
+            and not _has_pytest(Path("python3")))
+
+
+def _uv_gate_cmd(cmd: str, repo_name: str) -> str:
+    """Rewrite a python-led gate command onto the uv runner; "" when no
+    uv prefix applies (non-python command or uv absent)."""
+    prefix = _uv_pytest_prefix(repo_name)
+    lead = _PY_LEAD_RE.match(cmd)
+    if not prefix or not lead:
+        return ""
+    return f"{prefix}{cmd[lead.end():]}"
 
 
 def _prune_missing_test_paths(cmd: str, wt: Path) -> str:
@@ -2018,9 +3449,13 @@ def run_test_gate(wt: Path, repo_name: str) -> dict:
         return {"ran": False, "ok": True,
                 "skipped": "no tests/ dir in merged tree"}
     cmd, py = _resolve_gate_cmd(cmd, wt, repo_name, cfg)
+    if _needs_uv_gate(cmd, py):
+        uvc = _uv_gate_cmd(cmd, repo_name)
+        if uvc:
+            cmd, py = uvc, "uv"
     cmd = _prune_missing_test_paths(cmd, wt)
     interp = py or ("python3" if _PY_LEAD_RE.match(cmd) else None)
-    timeout = int(cfg["timeout"])
+    timeout = gate_timeout_s(cfg["timeout"])
     t0 = time.time()
     attempts = 0
     while True:
@@ -2100,16 +3535,20 @@ def _gate_failures(wt: Path, repo_name: str) -> tuple:
         # baseline compare; the branch result stands
         return None, {"command": cmd, "skipped": "non-pytest gate"}
     cmd, py = _resolve_gate_cmd(cmd, wt, repo_name, cfg)
+    if _needs_uv_gate(cmd, py):
+        uvc = _uv_gate_cmd(cmd, repo_name)
+        if uvc:
+            cmd, py = uvc, "uv"
     cmd = _prune_missing_test_paths(cmd, wt)
     cmd = _gate_failfast_strip(cmd)
     try:
         r = subprocess.run(["bash", "-c", cmd], cwd=str(wt),
                            capture_output=True, text=True,
-                           timeout=int(cfg["timeout"]))
+                           timeout=gate_timeout_s(cfg["timeout"]))
     except subprocess.TimeoutExpired:
         return None, {"command": cmd,
                       "error": f"enumeration timed out after "
-                               f"{cfg['timeout']}s"}
+                               f"{gate_timeout_s(cfg['timeout'])}s"}
     out = f"{r.stdout or ''}\n{r.stderr or ''}"
     if r.returncode != 0 and re.search(
             r"No module named .?pytest|command not found", out):
@@ -2132,17 +3571,22 @@ def _baseline_failures(base_wt: Path, repo_name: str,
             not _PY_LEAD_RE.match(cfg["command"]):
         return None
     _, py = _resolve_gate_cmd(cfg["command"], base_wt, repo_name, cfg)
-    interp = py or "python3"
+    lead = shlex.quote(py) if py else "python3"
+    if not py and _PY_LEAD_RE.match(cfg["command"]) \
+            and not _has_pytest(Path("python3")):
+        up = _uv_pytest_prefix(repo_name)
+        if up:
+            lead = up
     # nodeids run ONE PER pytest call: a single missing pathspec (a
     # branch-only test file) makes pytest exit 4 and run nothing,
     # which would misclassify every pre-existing failure as new.
     failed = set()
-    deadline = time.time() + int(cfg["timeout"])
+    deadline = time.time() + gate_timeout_s(cfg["timeout"])
     for nodeid in nodeids[:48]:      # beyond this the suite is red
         if time.time() > deadline:   # enough that no compare is safe
             return None
-        cmd = " ".join([shlex.quote(interp), "-m", "pytest", "-q",
-                        "-rf", "--tb=no", shlex.quote(nodeid)])
+        cmd = (f"{lead} -m pytest -q -rf --tb=no "
+               f"{shlex.quote(nodeid)}")
         try:
             r = subprocess.run(["bash", "-c", cmd], cwd=str(base_wt),
                                capture_output=True, text=True,
@@ -2196,10 +3640,16 @@ def baseline_aware_test_gate(wt: Path, repo_name: str, base_ref: str) -> dict:
     finally:
         sh(["git", "-C", str(root), "worktree", "remove", "--force",
             str(base_wt)], timeout=60)
-        try:
-            base_wt.rmdir()
-        except OSError:
-            pass
+        if base_wt.exists():
+            # remove refused or the dir never registered — rmtree is
+            # the guaranteed cleanup (card
+            # merge-sweep-leaks-tmp-workdirs-85-stale-2a503f: leaked
+            # temp worktrees filled idc03 /tmp to 100%)
+            try:
+                shutil.rmtree(base_wt, ignore_errors=True)
+            except Exception:
+                pass
+        sh(["git", "-C", str(root), "worktree", "prune"], timeout=30)
     if base_failed is None:
         return branch
     new = sorted(enum - base_failed)
@@ -2414,26 +3864,45 @@ def pin_contract_gate(wt: Path, base: str) -> dict:
             "command": PIN_CONTRACT_TEST}
 
 
-def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
-                    base: str) -> tuple:
-    """_merge_in + shadow guard + pin contract + the post-merge test gate ->
-    (ok, conflicts, err, tests, shadows).
+def _merge_and_guard(mwt: Path, mref: str, base: str) -> tuple:
+    """_merge_in + shadow guard + pin contract gate (NO pytest) ->
+    (ok, conflicts, err, shadows, pins).
 
-    tests is the run_test_gate() result ({} when the merge never got
-    that far); shadows is the shadow_paths() flag list ([] likewise).
-    ok=False means do NOT push the merged tree."""
+    This is the cheap half of _merge_and_gate — merge-sweep's push
+    retries and close_out's non-FF retries rebuild the merge on a fresh
+    base without re-running the minute-scale test suite whose window is
+    what keeps losing the race (OPS-2291/dispatch-merge-reconcile: 3
+    straight non-FF rejections, each after a full gate). pins is the
+    pin_contract_gate() result ({} when the merge never reached it)."""
     ok, conflicts, merr = _merge_in(mwt, mref)
     if not ok:
-        return False, conflicts, merr, {}, []
+        return False, conflicts, merr, [], {}
     shadows = shadow_paths(mwt, base, "HEAD")
     if shadows:
-        return False, [], "", {}, shadows
+        return False, [], "", shadows, {}
     pins = pin_contract_gate(mwt, base)
     if not pins.get("ok"):
         detail = "; ".join(pins.get("failed") or [])
         detail = detail or pins.get("error") or "contract test failed"
         return False, [], (f"runner-tooling pin contract gate blocked: "
-                           f"{detail}"), pins, []
+                           f"{detail}"), [], pins
+    return True, [], "", [], pins
+
+
+def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
+                    base: str) -> tuple:
+    """_merge_and_guard + the post-merge test gate ->
+    (ok, conflicts, err, tests, shadows).
+
+    tests is the run_test_gate() result ({} when the merge never got
+    that far); shadows is the shadow_paths() flag list ([] likewise).
+    ok=False means do NOT push the merged tree."""
+    ok, conflicts, err, shadows, pins = _merge_and_guard(mwt, mref, base)
+    if not ok:
+        # pins rides the tests slot on a pin-gate failure (it carries
+        # ran/ok/failed detail) — same shape the pre-split code returned
+        tests = pins if pins and not pins.get("ok") else {}
+        return False, conflicts, err, tests, shadows
     tests = baseline_aware_test_gate(mwt, repo_name, base)
     if not tests.get("ok") and tests.get("timeout") \
             and _docs_only_paths(mwt, base):
@@ -2453,17 +3922,25 @@ def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
 # one place every dispatch passes with task_id + worktree both in scope
 # (runner-agent runs it on the runner before reporting finish;
 # kanban-dispatch runs it for local claims), so this is where the
-# `lessons:` list gets banked: each line POSTs to the mddb devin-handoff
-# collection as lesson/<task_id>/<n> (kind=lesson) and the primer reads
-# the corpus back over /v1/search. Upsert-by-key dedupes re-runs.
-# Best-effort, same posture as devin-dispatch.sh's mddb_job: a bank
-# write must NEVER block or fail the merge — every error is a stderr
-# warn riding the result as lesson_bank.error. LESSON_BANK=0 disables.
+# `lessons:` list gets banked: each line goes through the board-api
+# /memory write door (card migrate-agent-lane-mddb-writes-to-board,
+# SEC-2236 — devin-lesson-bank is door:required in
+# ssot.mddb-write-door.yml) as lesson/<task_id>/<n> (kind=lesson) and
+# the primer reads the corpus back over /v1/search. Upsert-by-key
+# dedupes re-runs. Best-effort, same posture as the old direct mddb
+# write: a bank write must NEVER block or fail the merge — every error
+# is a stderr warn riding the result as lesson_bank.error.
+# LESSON_BANK=0 disables.
+#
+# The lesson corpus lives in its OWN collection (devin-lesson-bank),
+# NOT ada-ha-bank-devin-handoff: sharing it let the corpus flood the
+# handoff bank to ~252k docs (2026-12-07) and keep growing, which made
+# every full-collection /v1/search (render-handoff-inbox, embed-lane)
+# a multi-minute bolt scan that starved mddb search slots and timed out
+# ada_memory_search (card ada-memory-search-mddb-timeout, 2026-12-09).
 
-MDDB = os.environ.get(
-    "MDDB_BASE_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 LESSON_BANK = os.environ.get(
-    "LESSON_BANK_COLLECTION", "ada-ha-bank-devin-handoff")
+    "LESSON_BANK_COLLECTION", "devin-lesson-bank")
 
 
 def _outcome_lesson_lines(text: str) -> list:
@@ -2485,10 +3962,205 @@ def _outcome_lesson_lines(text: str) -> list:
     return out
 
 
+# spec_coverage status vocabulary (card dispatch-closeout-spec-coverage-
+# gate): the outcome doc declares each spec item done|partial|not-done.
+# Anything not in the done-set counts as uncovered — an unknown or
+# missing status fails toward holding the card, never toward closing.
+_COV_DONE = {"done", "complete", "completed", "finished", "yes",
+             "true", "ok", "delivered"}
+_COV_PARTIAL = {"partial", "wip", "in-progress", "in_progress",
+                "started"}
+
+
+def _cov_status(raw) -> str:
+    s = str(raw or "").strip().lower().replace("_", "-")
+    if s in _COV_DONE:
+        return "done"
+    if s in _COV_PARTIAL:
+        return "partial"
+    return "not-done"
+
+
+def outcome_spec_coverage(text: str) -> dict | None:
+    """Parse the `spec_coverage:` block of a dispatch-outcome doc.
+
+    Contract (TASK_RAILS): the doc carries a YAML block
+
+        spec_coverage:
+          - item: "<spec requirement>"
+            status: done|partial|not-done
+            note: "<evidence / why not>"
+
+    before the trailing `lessons:` list. Returns
+    {"items": [{item,status,note}], "uncovered": [item,...]} or None
+    when the doc declares no coverage (missing/empty/malformed block —
+    callers decide whether an undeclared spec needs coverage). String
+    list items get a last-':' status split so `- "equity funnel:
+    not-done"` degrades gracefully; items with no recognizable status
+    count as not-done."""
+    if not text:
+        return None
+    lines = text.splitlines()
+    start = -1
+    for i, ln in enumerate(lines):
+        if re.match(r"^\s*spec[_ -]?coverage\s*:\s*(?:#.*)?$",
+                    ln, re.I):
+            start = i
+            break
+    if start < 0:
+        return None
+    block = []
+    for ln in lines[start:]:
+        if block and re.match(r"^\s*```", ln):
+            break
+        # a new top-level key (lessons:) or a markdown heading ends the
+        # block; '- ' items and indented lines continue it
+        if block and re.match(r"^[A-Za-z_][\w.-]*\s*:", ln):
+            break
+        if block and re.match(r"^#{1,6}\s", ln):
+            break
+        block.append(ln)
+    try:
+        import yaml as _yaml
+        data = _yaml.safe_load("\n".join(block)) or {}
+    except Exception:
+        return None
+    raw = data.get("spec_coverage") if isinstance(data, dict) else None
+    if raw is None and isinstance(data, list):
+        # doc fragment started mid-block — treat the list itself as items
+        raw = data
+    if not isinstance(raw, list) or not raw:
+        return None
+    items = []
+    for ent in raw:
+        if isinstance(ent, dict):
+            item = str(ent.get("item") or ent.get("spec")
+                       or ent.get("name") or "").strip()
+            status = _cov_status(ent.get("status"))
+            note = str(ent.get("note") or ent.get("evidence") or "")
+        elif isinstance(ent, str):
+            item, _, st = ent.rpartition(":")
+            item, st = item.strip(), st.strip()
+            if not st or not item:
+                item, st = ent.strip(), ""
+            status = _cov_status(st)
+            note = ""
+        else:
+            continue
+        if item:
+            items.append({"item": item[:300], "status": status,
+                          "note": note[:300]})
+    if not items:
+        return None
+    return {"items": items,
+            "uncovered": [i["item"] for i in items
+                          if i["status"] != "done"]}
+
+
+def _session_outcome_texts(s: dict) -> list:
+    """dispatch-outcome*.md content belonging to THIS session only —
+    untracked files in a live worktree plus names the session's own
+    commits added vs the base ref (three-dot diff, so merge-ins from
+    master don't count). Master carries ~1k committed outcome docs;
+    the old worktree-wide glob harvested ALL of them under every tid
+    (~1.5k bank docs per close-out — the 2026-12-07
+    ada-ha-bank-devin-handoff flood: 235k lesson/ docs, ~99%
+    re-banked duplicates)."""
+    wt = s.get("worktree")
+    repo_root = s.get("repo_root")
+    branch = s.get("branch")
+    default = s.get("default_branch") or "master"
+    names: set = set()
+    root = None
+    rev = "HEAD"
+
+    def _is_ancestor(r: Path, a: str, b: str) -> bool:
+        return sh(["git", "-C", str(r), "merge-base", "--is-ancestor",
+                   a, b], timeout=20).returncode == 0
+
+    def _merge_delta_names(r: Path, ref_rev: str, base: str) -> set:
+        """Outcome-doc names a landed session added — recovered from
+        the merge commit that carried ref_rev into base. Once the
+        branch tip IS the merge-base the three-dot diff is empty, so
+        a re-run close_out (or a GC'd-worktree fallback) found nothing
+        and re-banked zero lessons (test_lessons_banked_at_close_out,
+        red on master 2026-12-10)."""
+        lg = sh(["git", "-C", str(r), "log", "--merges", "-n", "50",
+                 "--format=%H %P", base], timeout=30)
+        if lg.returncode != 0:
+            return set()
+        for ln in (lg.stdout or "").splitlines():
+            parts = ln.split()
+            if len(parts) < 3:
+                continue
+            m, first, others = parts[0], parts[1], parts[2:]
+            # carried = reachable from a non-first parent but NOT from
+            # the first — an already-on-master commit (empty-session
+            # head, old base) is an ancestor of BOTH and would
+            # misattribute every merge's outcome docs to this session
+            if _is_ancestor(r, ref_rev, first):
+                continue
+            if not any(_is_ancestor(r, ref_rev, p) for p in others):
+                continue
+            d = sh(["git", "-C", str(r), "diff", "--name-only",
+                    "--diff-filter=ACMR", f"{m}^1", m, "--",
+                    "dispatch-outcome*.md"], timeout=30)
+            if d.returncode == 0:
+                return set((d.stdout or "").split())
+        return set()
+
+    def _diff_names(r: Path, ref_rev: str) -> set:
+        names: set = set()
+        for base in (f"origin/{default}", default):
+            d = sh(["git", "-C", str(r), "diff", "--name-only",
+                    "--diff-filter=ACMR", f"{base}...{ref_rev}", "--",
+                    "dispatch-outcome*.md"], timeout=30)
+            if d.returncode != 0:
+                continue
+            got = set((d.stdout or "").split())
+            if got:
+                return got
+            names |= _merge_delta_names(r, ref_rev, base)
+        return names
+
+    via_show = False
+    if wt:
+        root = Path(wt)
+        st = sh(["git", "-C", str(root), "status", "--porcelain",
+                 "--", "dispatch-outcome*.md"], timeout=30)
+        for ln in (st.stdout or "").splitlines():
+            if ln.startswith("?? "):
+                names.add(ln[3:].strip().strip('"'))
+        names |= _diff_names(root, "HEAD")
+    if not names and repo_root and branch:
+        # worktree gone (or yielded nothing) — outcome docs ride the
+        # session branch; read them off the ref.
+        root = Path(repo_root)
+        rev = branch
+        via_show = True
+        names = _diff_names(root, rev)
+    if root is None:
+        return []
+    out = []
+    for name in sorted(names):
+        try:
+            if not via_show:
+                out.append((root / name).read_text(errors="replace"))
+            else:
+                rr = sh(["git", "-C", str(root), "show",
+                         f"{rev}:{name}"], timeout=30)
+                if rr.returncode == 0:
+                    out.append(rr.stdout or "")
+        except Exception:
+            continue
+    return out
+
+
 def bank_outcome_lessons(card: dict, s: dict) -> dict:
     """Bank the session outcome doc's `lessons:` lines into the
-    devin-handoff mddb collection — one doc per line keyed
-    lesson/<task_id>/<n>, so re-runs upsert instead of duplicating.
+    devin-lesson-bank collection via the board-api /memory write door —
+    one doc per line keyed lesson/<task_id>/<n>, so re-runs upsert
+    instead of duplicating.
 
     Result: {ran, docs, error?}. Never raises, never blocks: the bank
     write is advisory like mddb_job — close-out goes on without it."""
@@ -2498,35 +4170,23 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
     if not tid:
         return {"ran": False}
     try:
-        texts = []
-        wt = s.get("worktree")
-        if wt:
-            for p in sorted(Path(wt).glob("dispatch-outcome*.md")):
-                try:
-                    texts.append(p.read_text(errors="replace"))
-                except Exception:
-                    continue
-        if not texts and s.get("repo_root") and s.get("branch"):
-            # worktree already gone — outcome docs ride the session
-            # branch (SESSION_SCRATCH_RE); read them off the ref.
-            r = sh(["git", "-C", str(s["repo_root"]), "ls-tree", "-r",
-                    "--name-only", s["branch"]], timeout=30)
-            for name in sorted((r.stdout or "").splitlines()):
-                if not SESSION_SCRATCH_RE.match(name):
-                    continue
-                rr = sh(["git", "-C", str(s["repo_root"]), "show",
-                         f"{s['branch']}:{name}"], timeout=30)
-                if rr.returncode == 0:
-                    texts.append(rr.stdout or "")
+        texts = _session_outcome_texts(s)
         lines = []
         for t in texts:
             lines += _outcome_lesson_lines(t)
+        # guard rail: a malformed lessons: block (or several session
+        # outcome docs) must not turn one close-out into hundreds of
+        # bank writes — the primer only reads the newest ~500 anyway.
+        lines = lines[:50]
         if not lines:
             return {"ran": True, "docs": 0}
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         repo = str(s.get("repo_name") or
                    (_act(card)).get("repo") or "")
         cid = str(card.get("id") or "")
+        if memory_door is None:
+            return {"ran": True, "docs": 0,
+                    "error": "memory_door lib unavailable"}
         posted = 0
         for n, line in enumerate(lines):
             meta = {"kind": ["lesson"], "job_id": [tid], "ts": [now],
@@ -2536,14 +4196,11 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
                 meta["repo"] = [repo]
             if cid:
                 meta["card"] = [cid]
-            doc = {"collection": LESSON_BANK,
-                   "key": f"lesson/{tid}/{n}",
-                   "lang": "en", "contentMd": line[:500], "meta": meta}
             try:
-                req = urllib.request.Request(
-                    f"{MDDB}/add", data=json.dumps(doc).encode(),
-                    headers={"Content-Type": "application/json"})
-                urllib.request.urlopen(req, timeout=10).read()
+                memory_door.put(
+                    collection=LESSON_BANK, key=f"lesson/{tid}/{n}",
+                    content_md=line[:500], meta=meta,
+                    tool="dispatch-close-out", frm="chaba", timeout=10)
                 posted += 1
             except Exception as e:
                 print(f"warn: lesson bank write failed "
@@ -2554,6 +4211,146 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
     except Exception as e:
         print(f"warn: lesson bank harvest failed: {e}", file=sys.stderr)
         return {"ran": True, "docs": 0, "error": str(e)[:160]}
+
+
+def _landed_result(out: dict, m: dict, branch: str,
+                   base_ref: str) -> dict:
+    """close_out verdict for a head already on origin/<base>.
+
+    A head that reached base through a merge's non-first parent is
+    delivered work -> merged+noop. A head still on base's first-parent
+    chain is the tip itself or an old base commit — zero commits ahead
+    of merge-base, i.e. the session produced nothing; that is NOT
+    merged work (returning merged=True here stamped verified on empty
+    dispatches and auto-closed them —
+    dispatch-empty-closeout-verification-gap, 2026-10-25/26: 'Failed
+    with result exit-code' + head == master base still auto-closed).
+    Only a head that entered base through a merge's second parent
+    counts as landed work."""
+    if m.get("on_first_parent"):
+        out.update(noop=True, empty_session=True,
+                   skipped="session produced no commits")
+    else:
+        out.update(merged=True, noop=True,
+                   note=f"{branch or '?'} already in {base_ref}")
+    return out
+
+
+def _gc_landed_verdict(s: dict) -> tuple:
+    """(verdict, base_ref) — did a ref-GC'd session's work reach
+    origin/<base>? Returns 'merged' | 'unlanded' | 'unknown'.
+
+    merge-sweep can land the branch and collect worktree+branch before
+    close-out runs (kanban-selftest-71c594 run 9, 2026-12-05: exit=0,
+    'no session repo … close will block until merged', yet the merge
+    was already on origin/master). session() then resolves no
+    repo_root, so the durable landed signals that survive ref GC are
+    checked instead: the per-session outcome doc on base, or a base
+    commit whose message names the task id (every merge path embeds
+    the branch name, which contains the tid).
+
+    'unlanded' requires the unit's exit_code == 0 — a clean exit with
+    no landed evidence means the work is genuinely gone. A missing
+    exit_code (killed unit, non-devin executor) stays 'unknown' so the
+    caller keeps the old benign skip rather than crying wolf."""
+    tid = s.get("task_id") or ""
+    if not tid:
+        return "unknown", None
+    meta = task_meta(tid)
+    repo_name = s.get("repo_name") or str(meta.get("repo") or "")
+    ent = repos().get(canon_repo(repo_name))
+    cands = [ent["path"]] if ent else [e["path"] for e in repos().values()]
+    default = (s.get("default_branch") or meta.get("default_branch")
+               or (ent or {}).get("default_branch") or "master")
+    doc = f"dispatch-outcome-{tid}.md"
+    branch = s.get("branch") or f"dispatch/{tid}"
+    saw_base = None
+    for cand in cands:
+        root = Path(cand)
+        if not root.is_dir():
+            continue
+        base_ref = f"origin/{default}"
+        # freshen — merge-sweep lands on origin and the local
+        # remote-tracking ref can lag the repo-sync cadence
+        f = sh(["git", "-C", str(root), "fetch", "-q", "origin", default],
+               timeout=45)
+        if f.returncode != 0 or not _rev_parse(root, base_ref):
+            continue
+        saw_base = base_ref
+        if _rev_parse(root, f"{base_ref}:{doc}"):
+            return "merged", base_ref
+        # merge commits embed the branch name ("Merge branch
+        # 'dispatch/<tid>'") — grep the full branch, never the bare
+        # tid: a short/absent tid like 'gone' substring-matches
+        # unrelated history
+        r = sh(["git", "-C", str(root), "log", "-1", "--format=%H",
+                f"--grep={branch}", base_ref], timeout=30)
+        if r.returncode == 0 and r.stdout.strip():
+            return "merged", base_ref
+    if saw_base is None:
+        return "unknown", None
+    try:
+        exited_zero = (dispatch_dir() / "tasks" / tid / "exit_code") \
+            .read_text().strip() == "0"
+    except Exception:
+        exited_zero = False
+    return ("unlanded" if exited_zero else "unknown"), saw_base
+
+
+def _post_merge_failure_state(repo: Path, s: dict, base: str,
+                              base_ref: str) -> dict:
+    """Re-prove where the session's work stands AFTER a merge/push
+    failure, judged on a freshly fetched base — the OPS-2438 fix
+    (card merge-sweep-check-ancestry-before-declar-e9c2ee): merge-sweep
+    or a sibling close-out can land the branch while this merge was in
+    flight — after which the local branch ref may be GC'd mid-merge
+    ('merge: dispatch/<tid> - not something we can merge' on work
+    already on master, which nearly caused a duplicate re-dispatch).
+
+    Every rev that can carry the session's work is checked — recorded
+    head, local branch, freshly-fetched origin branch — plus the
+    per-session outcome doc on base (the durable landed signal
+    _gc_landed_verdict uses once refs are gone). Returns
+    {"landed": <merge_state dict>, "sha": str} when a rev is an
+    ancestor of base, {"doc_landed": True} when only the outcome doc
+    proves it, else {"landed": None, "unmerged": int|None} — the
+    commit count still outside base (the genuinely stranded signal a
+    merge-failure comm must name honestly)."""
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=45)
+    branch = str(s.get("branch") or "")
+    if branch:
+        sh(["git", "-C", str(repo), "fetch", "-q", "origin",
+            f"+refs/heads/{branch}:refs/remotes/origin/{branch}"],
+           timeout=45)
+    seen, revs = set(), []
+    for rev in (s.get("head"), branch,
+                f"refs/heads/{branch}" if branch else "",
+                f"refs/remotes/origin/{branch}" if branch else ""):
+        if not rev:
+            continue
+        sha = _rev_parse(repo, rev)
+        if sha and sha not in seen:
+            seen.add(sha)
+            revs.append(sha)
+    unmerged = None
+    for sha in revs:
+        m = merge_state(repo, sha, base_ref)
+        if not m.get("checked"):
+            continue
+        if m.get("ancestor"):
+            return {"landed": m, "sha": sha, "unmerged": 0}
+        if unmerged is None:
+            unmerged = m.get("unmerged")
+    if unmerged is not None:
+        # commits provably outside base — stranded beats any doc
+        # evidence (a cherry-picked outcome doc can't cover a branch
+        # tip that never landed)
+        return {"landed": None, "unmerged": unmerged}
+    tid = str(s.get("task_id") or "")
+    if tid and _rev_parse(repo, f"{base_ref}:dispatch-outcome-{tid}.md"):
+        return {"doc_landed": True}
+    return {"landed": None, "unmerged": unmerged}
 
 
 def close_out(card: dict) -> dict:
@@ -2579,7 +4376,19 @@ def close_out(card: dict) -> dict:
     # reachable — repo-agnostic corpus, best-effort, never gates.
     out["lesson_bank"] = bank_outcome_lessons(card, s)
     if not s.get("repo_root"):
-        out.update(skipped=f"no session repo for {s['task_id'] or '?'}")
+        # refs may be GC'd because merge-sweep already landed the work —
+        # check origin/<base> evidence before declaring it unmerged
+        verdict, vbase = _gc_landed_verdict(s)
+        if verdict == "merged":
+            out.update(merged=True, noop=True,
+                       note=f"session refs GC'd — landed work already on "
+                            f"{vbase}")
+        elif verdict == "unlanded":
+            out.update(skipped="session refs gone (worktree+branch) and "
+                                f"no merge/outcome-doc evidence on {vbase}"
+                                " — exited 0 but work may be unmerged")
+        else:
+            out.update(skipped=f"no session repo for {s['task_id'] or '?'}")
         return out
     # 1. checkpoint — enforce the session-end commit sessions half-do
     wt = s["worktree"]
@@ -2591,6 +4400,21 @@ def close_out(card: dict) -> dict:
         out.update(skipped="no origin default branch")
         return out
     repo, branch, base = s["repo_root"], s["branch"], s["default_branch"]
+    # Freshen origin/<base> and check for an already-landed head BEFORE
+    # the push/relay/merge steps: merge-sweep on the board host can land
+    # this head while close-out is still running (lesson banking alone
+    # can take minutes). Judging ancestry on the stale remote-tracking
+    # ref then sends the merge step into a re-merge whose post-gate push
+    # loses the non-FF race — 'auto-merge not done: push rejected' noise
+    # on work already on origin, plus push/relay failures against a
+    # worktree merge-sweep already GC'd (kanban-selftest-71c594,
+    # 2026-12-04). An already-landed head needs no branch push either.
+    if s.get("head") and base:
+        sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+           timeout=45)
+        m = merge_state(repo, s["head"], s["base_ref"])
+        if m.get("checked") and m.get("ancestor"):
+            return _landed_result(out, m, branch, s["base_ref"])
     # 2. push the branch always — strand-proof even if the merge bails.
     #    When the host can't push (fetch-only clone, wrong-repo deploy
     #    key — card runner-push-cred-gap) relay the head as a bundle so
@@ -2615,90 +4439,133 @@ def close_out(card: dict) -> dict:
         out.update(skipped=m["error"])
         return out
     if m["ancestor"]:
-        if m.get("on_first_parent"):
-            # head is ON the base's first-parent chain — the tip itself
-            # or an old base commit: zero commits ahead of merge-base,
-            # i.e. the session produced nothing (the branch push just
-            # re-recorded base). That is NOT merged work — returning
-            # merged=True here stamped verified on empty dispatches and
-            # auto-closed them (dispatch-empty-closeout-verification-
-            # gap, 2026-10-25/26: 'Failed with result exit-code' +
-            # head == master base still auto-closed). Only a head that
-            # entered base through a merge's non-first parent counts
-            # as landed work.
-            out.update(noop=True, empty_session=True,
-                       skipped="session produced no commits")
-            return out
-        out.update(merged=True, noop=True,
-                   note=f"{branch} already in {s['base_ref']}")
-        return out
+        return _landed_result(out, m, branch, s["base_ref"])
     # 4. expected_goals gate (merge precondition)
     gate = goals_gate(card, wt)
     out["gate"] = gate
     if not gate["ok"]:
         return out
     # 5. merge into origin/<default> in a throwaway detached worktree,
-    #    then the fast test gate runs on the merged tree before it pushes
+    #    then the fast test gate runs on the merged tree before it pushes.
+    #    kanban-commit/merge-sweep move origin/<base> constantly — a push
+    #    rejected non-FF resyncs to the new tip (fetch + reset --hard +
+    #    rebuild the merge, same _merge_in conflict policy so the
+    #    card-union driver still applies) and retries up to
+    #    AUTO_MERGE_PUSH_ATTEMPTS total tries. A still-rejected push or a
+    #    non-trivial conflict falls back to the leave-for-merge-sweep
+    #    path with the reason in card comms (dispatch-auto-merge-
+    #    fetch-retry; OPS-1803/MEM-1812/OPS-1825, 2026-12-05).
     sh(["git", "-C", str(repo), "fetch", "-q", "origin", base], timeout=45)
     mwt = Path(tempfile.mkdtemp(prefix="dispatch-merge-"))
+
+    def _gate_fail(conflicts, merr, tests, shadows) -> None:
+        """Map a failed _merge_and_gate into out's reason keys."""
+        if shadows:
+            out["shadows"] = shadows
+        elif merr:
+            out["error"] = f"merge: {merr}"
+        elif tests and not tests.get("ok"):
+            out["test_failures"] = tests.get("failed") or ["?"]
+        else:
+            out["conflicts"] = conflicts
+
+    def _failure_recheck() -> dict | None:
+        """Ancestry re-check after a merge/push failure (OPS-2438):
+        returns the landed close_out result when the work provably
+        reached origin/<base> mid-flight — 'already merged (ancestor
+        check)' instead of a false merge-failure comm — else None with
+        out['stranded'] set to the commit count still outside base."""
+        post = _post_merge_failure_state(repo, s, base, s["base_ref"])
+        if post.get("doc_landed"):
+            for k in ("error", "conflicts", "test_failures", "shadows",
+                      "tests", "merge_attempts"):
+                out.pop(k, None)
+            out.update(merged=True, noop=True, already_merged=True,
+                       note=f"{branch or '?'} already in {s['base_ref']} "
+                            "(ancestor check — outcome doc on base)")
+            return out
+        if post.get("landed") is None:
+            if post.get("unmerged"):
+                out["stranded"] = post["unmerged"]
+                out["stranded_base"] = base
+            return None
+        for k in ("error", "conflicts", "test_failures", "shadows",
+                  "tests", "merge_attempts"):
+            out.pop(k, None)
+        res = _landed_result(out, post["landed"], branch, s["base_ref"])
+        if res.get("merged"):
+            res["already_merged"] = True
+            res["note"] = (f"{branch or '?'} already in {s['base_ref']} "
+                           "(ancestor check after merge failure)")
+        return res
+
     try:
         r = sh(["git", "-C", str(repo), "worktree", "add", "--detach",
                 str(mwt), s["base_ref"]], timeout=60)
         if r.returncode != 0:
             out["error"] = f"worktree add: {r.stderr.strip()[:200]}"
-            return out
+            return _failure_recheck() or out
         mref = branch if _rev_parse(repo, f"refs/heads/{branch}") \
             else s["head"]
-        ok, conflicts, merr, tests, shadows = _merge_and_gate(
-            mwt, mref, s.get("repo_name") or "", s["base_ref"])
-        if tests:
-            out["tests"] = tests
-        if not ok:
-            if shadows:
-                out["shadows"] = shadows
-            elif merr:
-                out["error"] = f"merge: {merr}"
-            elif tests and not tests.get("ok"):
-                out["test_failures"] = tests.get("failed") or ["?"]
+        push_err = ""
+        gate_tests = None
+        for attempt in range(1, AUTO_MERGE_PUSH_ATTEMPTS + 1):
+            if attempt > 1:
+                # remote moved between fetch and push — resync and
+                # rebuild the merge on the new tip
+                sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+                   timeout=45)
+                sh(["git", "-C", str(mwt), "reset", "-q", "--hard",
+                    s["base_ref"]], timeout=30)
+            if gate_tests is None:
+                ok, conflicts, merr, tests, shadows = _merge_and_gate(
+                    mwt, mref, s.get("repo_name") or "", s["base_ref"])
+                if ok:
+                    gate_tests = tests
             else:
-                out["conflicts"] = conflicts
-            return out
-        out["merged_sha"] = _rev_parse(mwt, "HEAD")
-        r = sh(["git", "-C", str(mwt), "push", "-q", "origin",
-                f"HEAD:{base}"], timeout=60)
-        if r.returncode != 0:
-            # remote moved between fetch and push — resync once, retry
-            sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
-               timeout=45)
-            sh(["git", "-C", str(mwt), "reset", "-q", "--hard",
-                s["base_ref"]], timeout=30)
-            ok, conflicts, merr, tests, shadows = _merge_and_gate(
-                mwt, mref, s.get("repo_name") or "", s["base_ref"])
+                # push-rejection retry: the pytest gate already passed
+                # on this branch's diff — re-running the ~minute-scale
+                # suite inside every retry is what kept losing the
+                # non-FF race (each gate window gives kanban-commit
+                # time to move master again; OPS-2291 lost 3 straight,
+                # dispatch-merge-reconcile). Rebuild + cheap guards
+                # only; the attempt-1 gate verdict stands.
+                ok, conflicts, merr, shadows, _pins = _merge_and_guard(
+                    mwt, mref, s["base_ref"])
+                tests = dict(gate_tests, merge_retry=attempt)
             if tests:
                 out["tests"] = tests
             if not ok:
-                if shadows:
-                    out["shadows"] = shadows
-                elif merr:
-                    out["error"] = f"merge: {merr}"
-                elif tests and not tests.get("ok"):
-                    out["test_failures"] = tests.get("failed") or ["?"]
-                else:
-                    out["conflicts"] = conflicts or ["<post-push resync>"]
-                return out
+                _gate_fail(conflicts, merr, tests, shadows)
+                return _failure_recheck() or out
             out["merged_sha"] = _rev_parse(mwt, "HEAD")
             r = sh(["git", "-C", str(mwt), "push", "-q", "origin",
                     f"HEAD:{base}"], timeout=60)
-            if r.returncode != 0:
-                out["error"] = f"push: {(r.stderr or r.stdout).strip()[:200]}"
+            if r.returncode == 0:
+                if attempt > 1:
+                    out["merge_attempts"] = attempt
+                out.update(merged=True,
+                           note=f"auto-merged {out['merged_sha'][:8]} "
+                                f"({branch}) → origin/{base}")
                 return out
-        out.update(merged=True,
-                   note=f"auto-merged {out['merged_sha'][:8]} "
-                        f"({branch}) → origin/{base}")
-        return out
+            push_err = (r.stderr or r.stdout).strip()[:200]
+        out["merge_attempts"] = AUTO_MERGE_PUSH_ATTEMPTS
+        out["error"] = (f"push rejected after {AUTO_MERGE_PUSH_ATTEMPTS} "
+                        f"attempt(s) — left for merge-sweep: {push_err}")
+        return _failure_recheck() or out
     finally:
         sh(["git", "-C", str(repo), "worktree", "remove", "--force",
             str(mwt)], timeout=30)
+        if mwt.exists():
+            # remove refused (ignored files in the tree) or the dir
+            # never registered as a worktree (add failed) — rmtree is
+            # the guaranteed cleanup; prune then drops the stale
+            # admin entry (card merge-sweep-leaks-tmp-workdirs-85-
+            # stale-2a503f)
+            try:
+                shutil.rmtree(mwt, ignore_errors=True)
+            except Exception:
+                pass
         sh(["git", "-C", str(repo), "worktree", "prune"], timeout=30)
 
 
@@ -2750,6 +4617,11 @@ def close_out_notes(res: dict) -> list:
         notes.append("session produced no commits — the branch head is "
                      "just an old base commit; NOT verified (merge-sweep "
                      "counts this a failed dispatch attempt)")
+    if res.get("already_merged"):
+        # OPS-2438: the merge step failed but the ancestry re-check
+        # proved the work already on origin/<base> — say so plainly
+        # instead of the false 'auto-merge not done' alarm
+        notes.append(res.get("note") or "already merged (ancestor check)")
     if res.get("noop"):
         return notes  # no commits to merge — silent per spec
     gate = res.get("gate") or {}
@@ -2782,6 +4654,10 @@ def close_out_notes(res: dict) -> list:
     if tests.get("skipped"):
         notes.append(f"test gate skipped: {tests['skipped']}")
     if res.get("merged"):
+        if (res.get("merge_attempts") or 1) > 1:
+            notes.append(f"merge push needed {res['merge_attempts']} "
+                         "attempts — origin/<base> moved during the "
+                         "gate (fetch+rebase retry)")
         if tests.get("timeout_override"):
             notes.append("test gate timed out — docs-only diff merged "
                          "anyway (gate: timeout-override)")
@@ -2795,8 +4671,18 @@ def close_out_notes(res: dict) -> list:
         notes.append(res.get("note") or "auto-merged")
     elif res.get("error") or res.get("skipped"):
         why = res.get("error") or res.get("skipped")
-        notes.append(f"auto-merge not done: {why} — close will block "
-                     "until merged")
+        if res.get("stranded"):
+            # the reverse trap: commits provably NOT in origin/<base>
+            # and the merge failed — this is the real stranded case,
+            # name it so nobody mistakes it for already-landed work
+            notes.append(
+                f"auto-merge not done: {why} — {res['stranded']} "
+                f"commit(s) not in origin/{res.get('stranded_base') or '?'}"
+                ": work is STRANDED, not merged — merge-sweep picks up "
+                "pushed dispatch branches; rescue by hand if it stays")
+        else:
+            notes.append(f"auto-merge not done: {why} — close will block "
+                         "until merged")
     return notes
 
 

@@ -1,0 +1,79 @@
+id: 2026-12-21-phone-watchdog-home-reset-experiment
+title: chaba-phone — KEYCODE_HOME after FileReceiver thaw poke does NOT dislodge TermuxActivity (v3.8 candidate fails)
+date: 2026-12-21
+card: phone-watchdog-home-reset-experiment
+dispatch: 20261221-105611-controlled-experiment-only-do-
+status: verified-negative — home-reset-probe candidate rejected on live evidence
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 (phone-watchdog.service + .timer backstop) live on idc03;
+  deployed copy archived alongside this file as
+  2026-12-21-phone-watchdog-v37-deployed.sh. Experiment driver:
+  2026-12-21-phone-home-exp.sh; raw log:
+  2026-12-21-phone-watchdog-home-reset-experiment.log.
+
+window: |
+  Baseline 10:57-11:01 +07: phone Awake+unlocked (focused
+  ai.cognition.devin), freeze=0, ssh ok, phoneapp 200 — per safety gate
+  waited for natural lock; phone locked at 11:01:48
+  (mWakefulness=Awake, mDreamingLockscreen=true).
+  phone-watchdog.timer+service stopped 11:04:57-58 +07 (both confirmed
+  inactive; timer stopped too because OnUnitActiveSec backstop would
+  restart the service mid-window). Experiment pokes ran 11:05:01 →
+  11:08:00 +07: 24 iterations, ~7.2s period, every adb shell call =
+  `input keyevent KEYCODE_WAKEUP; <exact deployed NONFOCUS_THAW>;
+  sleep 2; input keyevent KEYCODE_HOME` (NONFOCUS_THAW verified
+  byte-identical to deployed v3.7 line 229). Sampling every ~7s (29
+  samples), ssh+phoneapp probes every ~26s (7 probes). Service+timer
+  restarted by script trap at 11:08:00; v3.7 daemon start logged
+  11:08:01, ssh fail->ok 11:08:08.
+
+result: |
+  NEGATIVE for the home-reset hypothesis. Across all 29 samples the
+  keyguard stayed up (mDreamingLockscreen=true 29/29) and:
+    - topResumedActivity = com.termux/.app.TermuxActivity t969 in 28/29
+      samples; the single exception (11:07:45) was the transient
+      TermuxFileReceiverActivity mid-poke.
+    - mFocusedApp = TermuxActivity in 27/29; the 2 exceptions were
+      transient TermuxFileReceiverActivity during the poke itself.
+    - ZERO samples showed launcher or any non-Termux activity.
+  KEYCODE_HOME ~2s after each thaw poke produced no observable task
+  switch behind the secure keyguard — TermuxActivity was already
+  frontmost/top BEFORE the window (residual from production pokes) and
+  stayed there through 24 HOME injections.
+
+safety: |
+  Clean run, no aborts. cgroup.freeze never sustained: 9 samples showed
+  pid_26096/cgroup.freeze=1, always isolated single-sample flickers
+  during mWakefulness=Asleep dips between pokes, self-recovered next
+  sample — the same transient pattern production v3.7 exhibits.
+  uid_10218 parent and pid_5347 stayed 0 throughout. ssh :8022 ok 7/7
+  probes, phoneapp :8000/status.json 200 every probe. Wakefulness
+  cycled Awake(20)/Asleep(8)/Dozing(1) under poke hold. Post-restore
+  60s+ observation: service+timer active, freeze recovered to 0,
+  ssh ok, phoneapp 200, v3.7 heartbeat normal.
+
+interpretation_for_v38: |
+  The continuous-loop variant (HOME after EVERY poke) fails its success
+  criterion: post-HOME top/focused was never non-Termux. Two readings,
+  not fully separable from this data: (a) the secure keyguard consumes
+  KEYCODE_HOME so it never reaches the activity stack; (b) HOME does
+  fire but each subsequent FileReceiver poke re-raises TermuxActivity
+  (~5s later) faster than the ~7s sampling could catch a "down" state —
+  though with a multi-second down-window we'd expect ~half the samples
+  to catch it, so (a) is the parsimonious read.
+  Discriminating follow-up if still wanted: stop pokes, send ONE
+  KEYCODE_HOME, then sample top-resumed for ~15s — isolates HOME's
+  effect from poke re-raise. Even if HOME works in isolation, note the
+  v3.8 use-case (keep Termux from being frontmost at unlock) would need
+  HOME AFTER THE LAST poke, not interleaved — a single trailing HOME on
+  poke-stop/unlock-transition is a cheaper design than per-poke HOME.
+
+verification: |
+  Reproduce: deploy 2026-12-21-phone-home-exp.sh to idc03 ~/, run
+  `bash phone-home-exp.sh 180 <log>` while phone is locked/asleep; it
+  self-restores phone-watchdog.service+.timer via trap on any exit.
+  Evidence: this file + .log + .sh siblings; card comms on
+  phone-watchdog-home-reset-experiment.

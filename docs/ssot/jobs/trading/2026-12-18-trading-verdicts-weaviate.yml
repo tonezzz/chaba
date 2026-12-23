@@ -1,0 +1,85 @@
+title: 'trading-verdicts-weaviate — semantic graveyard/evidence collection (TradingVerdict)'
+subtitle: scripts/board/trading-verdicts-index.py + mcp-weaviate search_trading_verdicts tool; card trading-verdicts-weaviate
+icon: chart
+
+decision:
+  summary: >
+    Card trading-verdicts-weaviate (Tony directive: reuse the
+    mcp-weaviate hybrid BM25+MiniLM pattern on idc03 so every trading
+    strategy verdict — graveyard AND positive exemplars — is one
+    semantic query away before anyone proposes a new strategy/factor).
+    Built `TradingVerdict` collection on weaviate
+    http://100.123.163.11:8084 (vectorizer none, cosine HNSW,
+    client-supplied 384-dim all-MiniLM-L6-v2 vectors from
+    http://100.123.163.11:5000 /embed-single, BM25 inverted index —
+    same shape as SSOTDocument) and scripts/board/
+    trading-verdicts-index.py which builds one record per strategy
+    slug, merges evidence, and upserts idempotently by slug-derived
+    object id (safe to re-run; new sources just overwrite).
+  sources_ingested: >
+    159 objects: 47 strategy slugs + ~82 card/* + vi-eval rows.
+    Sources: docs/reports/edge-exhaust/*.md verdict sections (26
+    studies), vi-eval-{2026-12-14,2026-12-15(cand),2026-12-16}
+    .json/.md results[] rows (pillar findings incl. quality
+    scoring), experiments/trading-strategy-eval/
+    strategy-registry.json (14 strategies, status retire/dead/
+    incubate-paper/candidate/reject), trading-tagged card comms
+    verdicts under docs/ssot/kanban/cards/ (slug attribution via
+    TERM_SLUG regex + per-slug verdict windowing to stop
+    cross-attribution), and 21 ~/set-eval/paper/*.json ledgers
+    scp'd from tony-dell into data/set-eval-paper/.
+  verdict_model: >
+    Each object carries: slug, strategy name, mechanism, universe,
+    verdict (pipe-joined classified labels, newest evidence last),
+    verdict_class (dead|marginal|alive|unknown — drives filters),
+    key_metrics[], failure_mode, date, source_kind, sources[].
+    classify_verdict_label maps raw text -> RETIRE/DEAD,
+    needs-more-OOS, MONITOR-ONLY, MARGINAL, CONDITIONAL,
+    SURVIVOR/PASS, NULL/NEGATIVE, eval-positive/marginal/negative.
+    Card-comms records get slug=card/<card-id> fallback so every
+    trading card's verdict prose is searchable even when no slug
+    match exists.
+  exposure: >
+    Two surfaces, both live-verified 2026-12-18:
+    (1) `search_trading_verdicts` MCP tool added to
+    mcp-servers/mcp-weaviate/server.py (canonical copy; the stale
+    mcp/mcp-weaviate/ copy was NOT touched) — hybrid query, optional
+    verdict_class filter, env-overridable TRADING_WEAVIATE_URL /
+    TRADING_EMBEDDING_URL. Deploys with the normal mcp-weaviate
+    rollout; no unit changes.
+    (2) `python3 scripts/board/trading-verdicts-index.py serve`
+    — stdlib HTTP endpoint, POST /trading-search {query,limit,
+    verdict_class}, GET /health. Not yet a declared unit; run
+    on-demand or promote via ssot.jobs.yml if wanted.
+  verify_queries: >
+    'momentum small cap' -> liquidity-gated-momentum dead
+    (retire|RETIRE/DEAD|DEMOTE) 0.92, mai-dual-momentum 0.77
+    (verdict field carries needs-more-OOS + DEMOTE labels; registry
+    status incubate-paper -> class alive), stock-dualmom dead,
+    stock-mom6 dead RETIRE at 0.58. 'quality scoring' ->
+    skill-vi-v1-no-quality / vi-v1-no-quality eval-positive,
+    vi-quality-value incubate, quality-profitability eval-marginal/
+    eval-negative, vi-cohort-decay SURVIVOR/PASS pillar-decay note.
+    Both queries pass the card's done-condition.
+  behavior: >
+    Read-only on the sources; the script mutates only the
+    TradingVerdict collection (idempotent upsert by object id).
+    Ingest is offline-batch (~seconds for 159 objects); search is
+    ~1-2s per query (embed + hybrid GraphQL). Edge cases handled:
+    missing verdict text -> verdict_class unknown; records with no
+    classifiable label keep raw text so BM25 still matches.
+  reingest: >
+    After new edge-exhaust/vi-eval/registry/card-comms/set-eval
+    sources land: re-run
+    `python3 scripts/board/trading-verdicts-index.py ingest`
+    (upserts all; --dry-run to preview counts). No collection reset
+    needed — object ids are deterministic slug hashes.
+  verify: >
+    python3 scripts/board/trading-verdicts-index.py health
+    # {weaviate: ok, embedding: ok, collection: TradingVerdict,
+    #  objects: N}
+    python3 scripts/board/trading-verdicts-index.py search
+    'momentum small cap' --limit 8
+    python3 scripts/board/trading-verdicts-index.py search
+    'quality scoring' --limit 8
+    # or MCP: search_trading_verdicts(query='momentum small cap')

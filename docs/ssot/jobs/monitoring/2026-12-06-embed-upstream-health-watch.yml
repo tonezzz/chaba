@@ -1,0 +1,156 @@
+title: embed-upstream-health-watch — per-upstream embed-pool + NVIDIA driver drift probes
+subtitle: card embed-upstream-health-watch / MEM-1887 (2026-12-06) — two read-only threshold watches -> deduped board-api /inbox
+icon: timer
+
+decision:
+  summary: >
+    Two silent-degradation classes got cheap periodic detectors, both
+    read-only, both alerting through the standard watch-job channel
+    (deduped board-api /inbox focus-inbox entries, never Telegram,
+    OPS-0581 exit-0-on-completed-check contract):
+
+    (a) embed-upstream-watch on idc03 every 15min — per-PRIMARY-upstream
+        probe of embed-pool-shim /health. The pool kept answering on
+        surviving legs while omen's GPU sat dead for days behind an
+        NVIDIA driver mismatch (OPS-1882, same day); mddb-embed-probe
+        only watches aggregate queue/embed health, never per-upstream
+        contribution.
+
+    (b) nvidia-driver-drift on tony_omen every 30min — the OPS-1882
+        early-warning: /proc/driver/nvidia/version kernel module vs
+        modal dpkg userspace version, userspace split, module-not-
+        loaded, and /var/run/reboot-required pending with
+        nvidia/kernel packages. Fires BEFORE the NVML mismatch takes
+        the GPU management plane down.
+  changes:
+    - id: embed-upstream-watch-script
+      detail: >
+        scripts/ops/embed-upstream-watch.py — GETs the shim /health
+        (EMBED_SHIM_HEALTH_URL, default http://100.102.134.91:11436/health
+        — the tailnet listen; the shim does NOT bind loopback). Keeps a
+        ring of WINDOW_TICKS (8 ~= 2h at 15min cadence) stats snapshots
+        in ~/.local/state/embed-upstream-watch.json. Per primary
+        upstream (the `upstreams` race list — deferred overflow legs
+        excluded by design: they are opportunistic and legitimately win
+        ~nothing):
+          * wins==0 over window — fires only when the upstream was in
+            the window baseline AND pool-wide wins delta >= MIN_WINS
+            (30) so quiet periods can't false-positive; shim counter
+            resets (restart) skip the leg for that window.
+          * last_ms > SLOW_MULTIPLIER(3) x median of PRIMARY last_ms>0.
+            Deferred legs are excluded from the median — con01's
+            ~11s by-design latency would poison it. NOTE: with exactly
+            2 primaries this leg is mathematically dead (the slower
+            last_ms can never exceed 3x the pair mean, and timeout_s=16
+            caps last_ms anyway); it gains teeth when MEM-1881 adds
+            primary legs. Kept anyway — correct per spec, env-tunable.
+          * dead==true while host:port accepts TCP — ollama up but
+            embeds failing = GPU/driver regression signature. dead +
+            unreachable host is the host-down class (netdata-nodes-
+            watch territory), deliberately not flagged. A best-effort
+            GET {upstream}/api/version enriches the alert detail.
+        Shim /health unreachable is itself a finding (the watch is
+        blind). Findings -> board-api /inbox, deduped per condition
+        ALERT_REPEAT_H (12h), silent recovery.
+    - id: nvidia-driver-drift-script
+      detail: >
+        scripts/ops/nvidia-driver-drift.py — read-only local probe:
+        /proc/driver/nvidia/version NVRM parse, dpkg-query modal
+        upstream version across nvidia-*/libnvidia-* driver packages
+        (DRIVER_PKG_RE), userspace-split detection (>1 driver version
+        installed = partial upgrade), module-not-loaded (userspace
+        present, /proc absent), /var/run/reboot-required(+.pkgs)
+        gated on nvidia|linux-image|linux-modules|linux-headers|
+        linux-generic|linux-base relevance (bare reboot-required with
+        no .pkgs attribution still notes on a GPU host; an unrelated
+        app-update reboot does not). nvidia-smi driver_version probe
+        is detail-only — on mismatch it fails with the NVML error,
+        which is quoted verbatim into the alert. Fleet-safe: no nvidia
+        -> silent exit 0. Findings -> /inbox deduped 24h per condition.
+    - id: jobs
+      detail: >
+        ssot.jobs.yml +2 entries, rendered units committed under
+        systemd/generated/{idc03,tony_omen}/:
+          embed-upstream-watch  idc03     every 15min  timeout 2m
+          nvidia-driver-drift   tony_omen every 30min  timeout 2m
+        Render also emitted 3 previously-undeclared-render pairs on
+        idc03 (mddb-backup-offload, socket-census-audit,
+        hotmail-mail-archive) — pre-existing render drift corrected
+        en route, same as the 2026-12-05 batch-3 precedent.
+        INSTALL NOTE: units are declared+rendered only — install on
+        the hosts via render-jobs.py --host <h> --ids <id> --install
+        (dispatch does not deploy).
+    - id: embed-probe-default-fix
+      detail: >
+        Live-verified adjacent bug fixed in the same pass:
+        scripts/ada/embed-probe.py defaulted EMBED_SHIM_HEALTH_URL /
+        EMBED_SHIM_ADDR to 127.0.0.1:11436, but embed-pool-shim binds
+        only its tailnet IP (100.102.134.91:11436) — curl from idc03
+        confirms loopback refused / tailnet 200. Since today's
+        embed-probe-reindex-self-dos deploy the probe's shim leg read
+        'health unavailable' every tick, leaving shim_degraded=true in
+        ~/.local/share/ada/embed-queue.state and permanently
+        suppressing _kick_reindex (providers_degraded gate). Defaults
+        now point at the tailnet listen (same URL vector-reindex's
+        MDDB_EMBED_HEALTH_URL already uses); verified live:
+        check_embed_shim() -> 'upstreams=2/2alive defer=1/2
+        embed_probe=ok 2088ms', degraded=False. Takes effect on idc03
+        at next chaba checkout sync after merge.
+  env_knobs: >
+    All thresholds env-tunable for MEM-1881 capacity work:
+    EMBED_WATCH_{WINDOW_TICKS=8, MIN_WINS=30, SLOW_MULTIPLIER=3,
+    TCP_TIMEOUT_S=3, HTTP_TIMEOUT_S=5, ALERT_REPEAT_H=12,
+    STATE, HEALTH_URL} and NVD_{ALERT_REPEAT_H=24, SMI_TIMEOUT_S=10,
+    NVIDIA_SMI, DPKG_QUERY, PROC_NVIDIA_VERSION, REBOOT_REQUIRED,
+    REBOOT_PKGS, STATE}.
+  verified:
+    - >-
+      embed-upstream-watch live --no-alert against the real shim
+      (100.102.134.91:11436/health): 2 primaries checked, 0 findings —
+      correctly quiet on healthy omen (wins climbing, last_ms ~2-6s
+      under load) + degraded-but-winning idc02 (last_ms 12810 < 3x
+      median). State ring accumulates per tick.
+    - >-
+      Fixture tests: wins==0 fires only with traffic floor + window
+      baseline; counter reset skips the leg; dead+reachable fires,
+      dead+unreachable does not; deferred upstream never evaluated;
+      3-primary slow-leg math proven (2-primary case documented as
+      mathematically dormant).
+    - >-
+      nvidia-driver-drift reproduces the OPS-1882 shape exactly:
+      module 595.99.02 vs userspace 595.112.07 -> version-skew
+      'userspace AHEAD of kernel — reboot pending' + reboot-pending
+      finding; matched versions clean; no-nvidia host exits silently
+      (verified on con01).
+    - >-
+      pytest tests/ops/test_embed_upstream_watch.py
+      test_nvidia_driver_drift.py — 20 passed.
+    - >-
+      render-jobs.py --check OK (356 jobs, 8 hosts); units rendered
+      for idc03 + tony_omen.
+  followups:
+    - >-
+      Install on hosts post-merge: render-jobs.py --host idc03 --ids
+      embed-upstream-watch --install and --host tony_omen --ids
+      nvidia-driver-drift --install (or the next batch render+install
+      sweep). audit-hosts.py derives expected_services from
+      ssot.jobs.yml automatically — no census edit needed.
+    - >-
+      kk-mac (127.0.0.1:11447) still sits in the LIVE shim's
+      defer_upstreams with wins=0/fails~1990 — ssot.embed-pool.yml
+      marks it enabled:false pending the embed-pool-converge run;
+      deferred legs are out of this watch's scope by design.
+    - >-
+      idc02 primary is degraded-but-winning right now (consec=3,
+      last_ms ~12.8s vs 16s timeout) — wins==0 will catch it if it
+      stops winning; a dedicated slow-primary threshold may be worth
+      revisiting once MEM-1881 adds legs (the 3x-median leg is dormant
+      at 2 primaries).
+lessons_hint: >
+  embed-pool-shim /health stats are CUMULATIVE since process start —
+  any 'wins==0 over window' check needs cross-tick state and a counter-
+  reset guard, and 'wins' only counts the race WINNER (a healthy slow
+  upstream racks up zero wins/fails — traffic floor is mandatory).
+  The shim binds only its tailnet IP (100.102.134.91:11436), NOT
+  loopback — embed-probe's 127.0.0.1 default only works where env
+  overrides it.

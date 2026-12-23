@@ -1,0 +1,144 @@
+id: board-api-outbox-corrupt-quarantine
+title: 'board-api commit-outbox: quarantine permanently-failing files instead of retrying forever'
+column: done
+updated: 2026-12-19 20:49
+brief: 'Live bug verified 2026-12-19 ~18:53 ICT on idc03: 4 corrupt files in the board-api commit outbox throw ''Expecting
+  value: line 1 column 1 (char 0)'' every sweep — ~120 stderr lines/30min, forever. The writes they carried are
+  silently stuck.'
+priority: high
+program: chaba-ci
+tags:
+- board-api
+- bug
+- ops
+spec: 'In scripts/board/board-api.py _outbox_sweep (the commit-outbox sweep around line 1530-1560): files that fail
+  processing are caught per-file and logged, but NEVER quarantined — a permanently-corrupt file retries every OUTBOX_SWEEP_S
+  cycle indefinitely. Observed live: 4 files (7703ece7..., a2c9acca..., bf52b0d5..., e147d6f8... .json) failing
+  with JSONDecodeError ''Expecting value: line 1 column 1'' ~120x/30min on idc03. FIX: track per-file consecutive
+  failure counts (in-memory dict keyed by filename is acceptable — restart resets to 1 retry, fine); after N consecutive
+  failures (suggest 5, ~5 sweeps) move the file to a quarantine subdir (e.g. <outbox>/dead/ or .corrupt/) preserving
+  bytes for forensics, log once loudly, and post ONE board-api /comment or /inbox alert naming the file + first
+  error — do NOT spam per-sweep. Also: inspect the 4 live files on idc03 (~/.local/state/board-api-commit-outbox
+  or wherever _outbox_sweep reads — confirm actual dir in code) — if they are empty/truncated stubs, quarantine+delete
+  is safe; if they carry real pending writes, recover content before discarding. DONE WHEN: a corrupt file quarantines
+  after N failures with one alert, journal goes quiet, selftest covers the quarantine path, and the 4 live files
+  are resolved (content recovered or confirmed junk) with the resolution noted on the card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797683320
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691219-203033-in-scripts-board-board-api-py-
+  result: 'exit=0 al/share/devin-dispatch/tasks/25691219-203033-in-scripts-board-board-api-py-/transcript.json |
+    devin-task-25691219-203033-in-scripts-board-board-api-py-.service: Consumed 45.014s CPU time over 7min 35.066s
+    wall clock time, 1.2G memory peak.'
+  verified: true
+ref: OPS-2738
+comms:
+- at: 2026-12-19 19:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 19:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 19:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.77 > 0.7)'
+- at: 2026-12-19 19:28
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: live journal + code verified in-session: 4 corrupt files,
+    ~120 errors/30min, _outbox_sweep per-file except never quarantines'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:29
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 19:30
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-19 20:29
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 20:30
+  from: chaba
+  text: started devin-task-25691219-203033-in-scripts-board-board-api-py- on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 20:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): [board-api-outbox-corrupt-quarantine] card stamped: spec_verified=2026-12-19
+    by ; board-api does NOT auto-reload on code change: new routes need `systemctl --user; A merged fix is not a
+    live fix: kanban-commit''s board-api self-restart is gated ; Timer-alert cards re-queue a stale spec (runner-agent
+    scp) while the real defect; board-api derives REPO from `__file__`, so bind-mounting the checkout at its rea;
+    When routing a producer through the board-api write door, als'
+- at: 2026-12-19 20:35
+  from: devin
+  text: 'fix implemented in dispatch worktree: per-file consecutive-failure counter (BOARD_API_OUTBOX_FAIL_LIMIT=5),
+    quarantine to <outbox>/dead/ preserving bytes, one loud stderr line + one /inbox alert per file; selftest covers
+    quarantine+reset paths and passes. Live: all 4 idc03 files were 0-byte stubs (junk, no pending writes) — manually
+    moved to dead/ at 20:35 ICT, journal quieting now.'
+- at: 2026-12-19 20:37
+  from: devin
+  text: 'DONE: commit f8e3b4cd47e on dispatch branch — per-file failure counter (BOARD_API_OUTBOX_FAIL_LIMIT=5)
+    -> quarantine to <outbox>/dead/ preserving bytes + one stderr line + one /inbox alert per file; success resets
+    counter; selftest covers quarantine/alert/reset and passes. Live: all 4 idc03 files were 0-byte stubs (junk,
+    nothing to recover) — moved to dead/ at 20:35 ICT; journal verified quiet (0 sweep errors post-move). Outcome
+    doc: dispatch-outcome-25691219-203033-in-scripts-board-board-api-py'
+- at: 2026-12-19 20:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/25691219-203033-in-scripts-board-board-api-py-/transcript.json
+    | devin-task-2569121'
+- at: 2026-12-19 20:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 20:43
+  from: chaba
+  text: pushed dispatch/25691219-203033-in-scripts-board-board-api-py- to origin
+- at: 2026-12-19 20:43
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 20:43
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 20:43
+  from: chaba
+  text: auto-merged a42a76fe (dispatch/25691219-203033-in-scripts-board-board-api-py-) → origin/master
+- at: 2026-12-19 20:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-203033-in-scripts-board-board-api-py-,
+    branch dispatch/25691219-203033-in-scripts-board-board-api-py-'
+- at: 2026-12-19 20:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-19 20:29
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 20:49
+  note: verified — evidence checks green, closing itself

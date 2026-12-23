@@ -1,0 +1,245 @@
+id: set-sector-ls-expression-feasibility-can-3dded1
+title: SET sector-LS expression feasibility — can we actually trade the short leg?
+column: done
+updated: 2026-12-18 15:24
+tags:
+- trading-strategy-eval
+- set
+- sector-rotation
+- execution
+- feasibility
+spec: 'Follow-up to OPS-2602 result (docs/reports/set-sector-ls-2026-12-15.md): gated dollar-neutral fine-sector
+  mom12 LS is strictly better risk-adjusted than the live long-only ledger (+405.8%/Sharpe 0.75/maxDD -25.8% vs
+  +358.3%/0.55/-44.1%, survives 0.15%/0.45% asymmetric costs) — BUT Thai single-stock shorting is restricted to
+  the SET short-sale list with limited borrow, and bottom-tercile sectors (FASHION, FIN) are where coverage is worst.
+
+
+  Research task (agent-doable):
+
+  1. SET short-sale framework: which stocks are on the SET short-selling eligible list, how often is it updated,
+  are sector indices/ETFs shortable?
+
+  2. Sector/index ETFs listed on SET (e.g. sector ETFs if any, SET50/SET100 ETFs) — do any map to our fine sectors
+  well enough to express top-minus-bottom?
+
+  3. CFD/total-return-swap brokers offering Thai equity/sector exposure (e.g. which brokers, min size, financing
+  cost vs our 0.45%/mo assumption).
+
+  4. Pair-trade alternative: long top-tercile sector ETF/basket vs short bottom-tercile via the SAME restricted
+  list — is there a compliant structure at all?
+
+
+  Deliverable: docs/reports/set-ls-expression-feasibility-<date>.md — verdict per structure (stock-borrow LS / sector
+  ETF pairs / CFD / not feasible), with cost reality vs the eval''s assumptions.
+
+
+  The account-access question is Tony''s (card request raised separately).'
+ref: OPS-2618
+comms:
+- at: 2026-12-15 20:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:29
+  from: tony
+  text: 'raised request do-you-have-access-to-any-of-these-for-t-017714: Do you have access to any of these for
+    Thai equity exposure? (Determines whether the gated LS result is harvestable or p'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-15 20:29
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-15 20:29
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 20:29
+  from: devin
+  text: 'routing edited: executor=devin by devin: needs repo worktree + docs/reports deliverable + web research;
+    opencode ops-readonly lane cannot write docs/reports or run the needed fetches'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:48
+  from: devin
+  text: 'attachment: docs/ssot/kanban/attachments/set-sector-ls-expression-feasibility-can-3dded1/set-ls-expression-feasibility-2026-12-15.md
+    — set-ls-expression-feasibility-2026-12-15.md (5656 B)'
+- at: 2026-12-15 20:48
+  from: devin
+  text: 'Research completed in-session (fleet congested) — full report attached: set-ls-expression-feasibility-2026-12-15.md.
+    VERDICT: stock-borrow SBL on SET100 members is FEASIBLE — eligibility is binary (SET100/ETF/DR/NVDR), our whole
+    universe qualifies; real borrow ~3.5%/yr + 50% IM collateral + on-call recall risk; eval 0.45%/mo short cost
+    is fair-to-conservative. Sector ETFs exist (~7) but too coarse for fine-sector spread. CFD = index-level only,
+    not viable. Two model upgrades flagged: cover-on-SE'
+- at: 2026-12-15 20:48
+  from: tony
+  text: put on hold
+- at: 2026-12-15 21:08
+  from: tony
+  text: 'answered do-you-have-access-to-any-of-these-for-t-017714: Tony (chat 2026-12-15): SET via TTB account (TTB
+    Wealth Securities — SEC-licensed for Securities Borrowing & Lending Principal+Agent, so SBL is available pending
+    account activation); gold/USDTHB/forei'
+- at: 2026-12-15 21:08
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 21:08
+  from: devin
+  text: 'VERDICT UPDATE — harvestable. Tony confirmed broker map: TTB for SET, PoTang for gold/USDTHB/foreign, eToro
+    reactivating. Verified TTB Wealth Securities holds SEC license for Securities Borrowing & Lending (Principal
+    and Agent) — SBL is a real offering, not theoretical. To activate: sign SBL agreement with TTB Wealth + post
+    collateral (~50% IM on borrow value). Remaining gates before the gated LS is tradeable: (1) model upgrades from
+    attached report — cover-on-SET100-demotion + real 3.5%/yr borr'
+- at: 2026-12-15 21:21
+  from: chaba
+  text: 'answer-sweep: consumed 1 dead-letter answer(s) -> queued for processing'
+- at: 2026-12-15 21:21
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:45:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~230s left)'
+- at: 2026-12-15 21:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 23:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-15 23:53
+  from: idc02
+  text: claimed
+- at: 2026-12-15 23:54
+  from: chaba
+  text: started devin-task-20261215-235431-follow-up-to-ops-2602-result-d on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-15 23:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; [edge-exhaust-sector-mom12-pit] DONE — verdict: NO COLLAPSE, do not retire. Find; [edge-exhaust-sector-mom12-pit]
+    primer injected 8 lesson(s): Dispatch worktrees ; sector-mom12 ungated monthly ledger regenerates via `live/set_sector_paper.py`
+    w; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art; [jh-trade-eval-regime-position-p-l-backte-295e78]
+    First full '
+- at: 2026-12-15 23:55
+  from: devin
+  text: 'dispatch follow-up: promoted the earlier in-session research into the durable deliverable docs/reports/set-ls-expression-feasibility-2026-12-15.md
+    and updated it with Tony''s TTB access answer + 2026-27 regulatory drift (SBL tightening 2027-01-01, price-rule
+    revision 2026-11-16). Verdict unchanged: stock-borrow SBL on SET100 members is the viable route; TTB Wealth
+    verified SEC-licensed for SBL (Principal+Agent).'
+- at: 2026-12-15 23:55
+  from: devin
+  text: 'DONE. Deliverable committed: docs/reports/set-ls-expression-feasibility-2026-12-15.md (was card-attachment-only
+    before; now durable + updated with Tony''s TTB access answer and Jan-2027 SBL tightening). Verdict: stock-borrow
+    SBL on SET100 members is feasible and harvestable via TTB Wealth (SEC-licensed SBL Principal+Agent); ETF pairs
+    too coarse; CFDs index-only. Next gate is operational (activate SBL agreement) + model upgrades before a live
+    LS ledger.'
+- at: 2026-12-15 23:58
+  from: idc02
+  text: 'finished (ok): exit=0 tted; nothing pushed. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261215-235431-follow-up-to-o'
+- at: 2026-12-15 23:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-15 23:58
+  from: chaba
+  text: pushed dispatch/20261215-235431-follow-up-to-ops-2602-result-d to origin
+- at: 2026-12-15 23:58
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 123.6s)
+- at: 2026-12-15 23:58
+  from: chaba
+  text: auto-merged f289f125 (dispatch/20261215-235431-follow-up-to-ops-2602-result-d) → origin/master
+- at: 2026-12-15 23:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-235431-follow-up-to-ops-2602-result-d,
+    branch dispatch/20261215-235431-follow-up-to-ops-2602-result-d'
+- at: 2026-12-16 00:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-18 15:24
+  from: devin
+  text: 'ledger pass 2026-12-18 (edge-exhaust-program dispatch): this card looks satisfied — docs/reports/set-short-leg-feasibility-2026-12-18.md
+    landed today and registry sector-mom12-ls.status_reason already cites it (eligibility 100% SET100-PIT; expression
+    = SBL basket + SSF/ETF fill-ins). Suggest verified-close rather than re-dispatch; remaining sector-LS work is
+    tracked in sector-ls-v2-cover-on-demotion-rule-real-0fca7f (OPS-2621) + new card edge-exhaust-gate-4-tooling-shared-purge-ca0dc8
+    (OPS-0108)'
+requests:
+- id: do-you-have-access-to-any-of-these-for-t-017714
+  ask: Do you have access to any of these for Thai equity exposure? (Determines whether the gated LS result is harvestable
+    or paper-only.)
+  status: answered
+  at: 2026-12-15 20:29
+  from: tony
+  options:
+  - label: Stock broker w/ short-sale
+    description: SET broker account that can short stocks on the SET short-sale eligible list
+  - label: CFD/FX broker
+    description: International CFD broker offering Thai equities or sector/index CFDs (e.g. via MT4/MT5, Plus500,
+      IG-style)
+  - label: Both
+    description: Local broker shorting AND CFD access
+  - label: Neither / not sure
+    description: Long-only cash equities — LS stays a paper-tracking hypothesis
+  suggested: CFD/FX broker
+  answer: 'Tony (chat 2026-12-15): SET via TTB account (TTB Wealth Securities — SEC-licensed for Securities Borrowing
+    & Lending Principal+Agent, so SBL is available pending account activation); gold/USDTHB/foreign stocks via PoTang;
+    eToro to be reactivated soon for foreign stocks.'
+  executed: 2026-12-15 consume
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/set-sector-ls-expression-feasibility-can-3dded1.json
+  target_host: idc02
+  lane_envelope:
+    id: set-sector-ls-expression-feasibility-can-3dded1
+    card: set-sector-ls-expression-feasibility-can-3dded1
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/set-sector-ls-expression-feasibility-can-3dded1.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261215-235431-follow-up-to-ops-2602-result-d
+  result: 'exit=0 tted; nothing pushed. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261215-235431-follow-up-to-ops-2602-result-d/transcript.json
+    | devin-task-20261215-235431-follow-up-to-ops-2602-result-d.service: Consumed 6.603s CPU time.'
+  verified: true
+claim:
+  since: 2026-12-15 23:53
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 00:03
+  note: verified — evidence checks green, closing itself

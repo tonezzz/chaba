@@ -1,0 +1,201 @@
+id: board-api-outbox-sweep-json-error-spam-spec-gap
+title: 'board-api-outbox-sweep-json-error-spam: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-22 22:58
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-161011-found-2026-12-22-during-host-l covered only part of
+  board-api-outbox-sweep-json-error-spam''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of board-api-outbox-sweep-json-error-spam — spec_coverage gap declared by dispatch 25691222-161011-found-2026-12-22-during-host-l
+  (outcome doc dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md).
+
+  Parent card: docs/ssot/kanban/cards/board-api-outbox-sweep-json-error-spam.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Done-when: corrupt outbox .json produces at most one sweep error line ever (then quarantined), verified by journald
+  count on idc03 chaba-board-api.service
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/board/board-api.py _outbox_sweep() logs "board-api outbox sweep error on <file>.json: <err>" to stderr
+  every sweep for entries that raise. On idc03 the same ~4 outbox files fail with "Expecting value: line 1 column
+  1 (char 0)" (JSONDecodeError — corrupt/truncated snapshot) and the error repeats every OUTBOX_SWEEP_S cycle: ~3,400
+  shipped host-logs docs over 2026-12-18/19 UTC. The OUTBOX_FAIL_LIMIT quarantine path exists but either the count
+  resets (_outbox_fail_counts is in-memory — a board-api restart zeroes it, and idc03 restarts frequently) or the
+  exception happens before fail-count bookkeeping matters.
+
+
+  Fix direction: treat JSONDecodeError (and other permanent parse errors) as immediately quarantinable — move the
+  file to dead/ on first sight with a loud log once, instead of N sweeps of identical stderr spam. Also consider
+  rate-limiting identical (file, error) log lines.
+
+
+  Done-when: a corrupt outbox .json produces at most one sweep error line ever (then quarantined), verified by journald
+  count on idc03 chaba-board-api.service.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797932567
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  attempts: 1
+  task_id: 20261222-171538-remainder-of-board-api-outbox-
+  result: 'exit=0 /share/devin-dispatch/tasks/20261222-171538-remainder-of-board-api-outbox-/transcript.json | devin-task-20261222-171538-remainder-of-board-api-outbox-.service:
+    Consumed 36.026s CPU time over 5min 30.686s wall clock time, 410.3M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-22 16:43
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-22 16:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (review/done shares corrupt,
+    entry, outbox, spam)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, treat)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares instead,
+    raise)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 400)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares treat)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares utc)'
+- at: 2026-12-22 16:44
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.98 > 0.7)'
+- at: 2026-12-22 16:44
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:45
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 16:51
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-22 16:56
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-22 17:01
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 17:05
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 3.52 > 1.6)'
+- at: 2026-12-22 17:10
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-22 17:14
+  from: mn01
+  text: claimed
+- at: 2026-12-22 17:16
+  from: chaba
+  text: started devin-task-20261222-171538-remainder-of-board-api-outbox- on mn01 (dispatch)
+- at: 2026-12-22 17:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [board-api-outbox-corrupt-quarantine] card stamped: spec_verified=2026-12-19
+    by ; [board-api-outbox-sweep-json-error-spam] merge-sweep: spec coverage gap on board; [board-api-outbox-sweep-json-error-spam]
+    primer injected 8 lesson(s): [board-api; "A conditional spec item whose precondition is verified false should
+    be declared; "A spec-gap remainder whose only item is ''unseen truncated text'' is a phantom — ; "DONE-WHEN
+    items requiring Tony''s physical devices can''t be s'
+- at: 2026-12-22 17:16
+  from: devin
+  text: 'picked up — fix (c2e9797fc14/bd0c9480) is on origin/master; verifying live on idc03: which checkout chaba-board-api.service
+    runs from, whether it has the fix + restarted, outbox dead/ state, and journald sweep-error count'
+- at: 2026-12-22 17:21
+  from: devin
+  text: 'DONE — done-when verified live on idc03. Preconditions: chaba-board-api.service (user unit, served checkout
+    chaba-tony-dell) restarted 16:31:01 +07, 5s after the fixed board-api.py landed 16:30:56 — running process has
+    the fix. Outbox was empty so I injected a 0-byte corrupt entry (devin-specgap-verify-20261222.json, mtime backdated
+    past the 60s fresh-guard). journald: exactly ONE "outbox sweep error" line + one quarantine line at 17:18:02
+    ICT; recount after 2 more sweep cycles still 1; file pre'
+- at: 2026-12-22 17:25
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261222-171538-remainder-of-board-api-outbox-/transcript.json
+    | devin-task-20261222-'
+- at: 2026-12-22 17:25
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 17:25
+  from: chaba
+  text: pushed dispatch/20261222-171538-remainder-of-board-api-outbox- to origin
+- at: 2026-12-22 17:25
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 17:25
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 17:25
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 17:25
+  from: chaba
+  text: auto-merged 417d990a (dispatch/20261222-171538-remainder-of-board-api-outbox-) → origin/master
+- at: 2026-12-22 17:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-171538-remainder-of-board-api-outbox-,
+    branch dispatch/20261222-171538-remainder-of-board-api-outbox-'
+- at: 2026-12-22 17:27
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 22:58
+  from: chaba
+  text: auto-carded from board-api-outbox-sweep-json-error-spam's spec_coverage gap — dispatch 25691222-161011-found-2026-12-22-during-host-l
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md)
+    carry the context
+ref: OPS-3042
+claim:
+  since: 2026-12-22 17:14
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 17:27
+  note: verified — evidence checks green, closing itself

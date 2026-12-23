@@ -1,0 +1,151 @@
+id: disk-alert-ownership-tony-dell-sdb-idc02
+title: 'Disk/drive alert ownership: tony-dell sdb degrading (sudo-gated) + idc02 86% needs owner now'
+column: done
+updated: 2026-12-20 06:00
+brief: 'Two live disk alerts sitting unreviewed: tony-dell sdb SMART health unreadable without sudo (drive degrading
+  per smart alert), idc02 / at 86%/42G free. Alert->review->forget is the failure pattern; these need owners.'
+priority: high
+tags:
+- disk
+- hardware
+- ops
+spec: 'Context (verified 2026-12-19): (a) tony-dell sdb flagged degrading — ''smartctl -H /dev/sdb'' returns Permission
+  denied for user tony; nobody can read drive health without sudo. This is the one alert class where delay = data
+  loss. (b) idc02 / is 86% (248G/290G, 42G free) — MEM-2709''s :11028 retirement decision would reclaim ~20.6G but
+  the probe report isn''t back yet; jobs keep writing meanwhile. (c) kk-mac /System/Volumes/Data critical + tony-omen
+  /home critical also sit in review unowned. WORK: (1) TONY-DELL SDB — this needs either Tony''s hands or an ansible-sanctioned
+  path: check ssot.host-software.yml / playbooks for a smartd or disk-health role; if none, the card''s requests
+  block asks Tony to run ''sudo smartctl -H -A /dev/sdb'' + ''sudo smartctl -t short /dev/sdb'' OR approve an ansible
+  task that installs/configures smartd with read-only SMART perms (smartmontools, /etc/smartd.conf dev.sdb -H -l
+  error -f -s (S/../.././02|L/../../6/03) -m root -M exec /usr/share/smartmontools/smartd-runner). Report findings
+  as card comms: REALLOC/PENDING/UNC sectors decide replace-vs-watch. (2) IDC02 — identify top consumers NOW (du
+  on likely suspects: mddb data dirs, docker/podman storage, /var/log) and card the reclaim plan; don''t wait for
+  MEM-2709 — 42G is a buffer, not a plan. Cross-link MEM-2709. (3) KK-MAC + OMEN — file requests-block cards asking
+  Tony for physical access cleanup (both are his machines, agents can''t reach disks). (4) ROOT-CAUSE — the alerts
+  filed into review and sat; coordinate with kanban-review-heap-auto-triage (KNB-2760) so disk alerts route to requests-block,
+  not review. DONE WHEN: sdb health verdict known + documented, idc02 reclaim plan carded with numbers, kk-mac/omen
+  requests filed, PR/commits merged where repo changes apply.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797688853
+  runner: mn01
+  attempts: 1
+  task_id: 20261219-220320-context-verified-2026-12-19-a-
+  sweep:
+    stale_running: 2026-12-19 22:37
+  verified: true
+ref: OPS-2762
+comms:
+- at: 2026-12-19 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.38 > 0.7)'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1348MB < 2048MB floor'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:02
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-19 by tony: spec-refs-verify 2026-12-19: refs ok (hosts/units/entities
+    declared)'
+- at: 2026-12-19 21:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:02
+  from: mn01
+  text: claimed
+- at: 2026-12-19 22:03
+  from: chaba
+  text: started devin-task-20261219-220320-context-verified-2026-12-19-a- on mn01 (dispatch executor=devin)
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-devin-desktop-capability] DONE (option a): devin_desktop capability;
+    line-chat-timeline''s live unit runs `~/.local/bin/` copy, not the repo path — re; tony-omen dispatch failures
+    on trading-eval cards are environmental: the lab CSV; [ansible-host-software-alert] ansible verify-host-software:
+    6 host(s) alerting. ; [timer-alert-idc03-chaba-host-ready-check] ROOT CAUSE: exit 1 is the probe findi; [tony-omen-external-dns-outage-nm-eno1-pr-058aa4]
+    primer inje'
+- at: 2026-12-19 22:03
+  from: devin
+  text: 'dispatch started on mn01: checking smartd/disk-health role in ssot+playbooks, probing idc02 du, then filing
+    kk-mac/omen requests and KNB-2760 routing coordination'
+- at: 2026-12-19 22:07
+  from: devin
+  text: 'SDB VERDICT (fresh probe 2026-12-19 22:05 via ansible hardware-census.yml --limit tony-dell, become path
+    — no sudo needed): HGST HTS721010A9E630 /dev/sdb overall=PASSED. Reallocated_Sector_Ct=0, Reallocated_Event_Count=0,
+    Current_Pending_Sector=0, Offline_Uncorrectable=0, UDMA_CRC_Error_Count=7 (FLAT vs 12-08 census), POH 23744
+    (+270h/11d). smartd is installed+enabled+active (smartmontools 7.5-2, DEVICESCAN -m root) and journal shows
+    75 sdb lines since Dec-1 ALL routine attr changes — zero SMART'
+- at: 2026-12-19 22:24
+  from: devin
+  text: 'IDC02 reclaim plan carded: OPS-2772 idc02-reclaim-plan-86-248g-290g-42g-free-14bd39 (backlog, high). Measured:
+    /home/tony=201G of 248G. Whales: mddb-embed data 20G (MEM-2709 decision pending — cross-linked), evals/shadow/runs
+    24G (15 runs ALL today, no retention), mddb-backups-idc03 36G (already retention-bounded Sun job KEEP=2 + gdrive
+    archive), 29 dispatch worktrees ~23G, web-srv yt-* 12.7G, dell-moved+wt-salvage 11.6G, caches ~9G. Ordered reclaim
+    list in card spec w/ est GiB each.'
+- at: 2026-12-19 22:35
+  from: devin
+  text: 'DONE — all 4 spec items: (1) sdb verdict = WATCH not replace (fresh census probe PASSED, crc=7 flat, smartd
+    already monitoring — sudo-gate was a red herring; verdict in comms above). (2) idc02: measured whales, ran safe
+    worktree GC 86%->79%/62G free, reclaim plan carded OPS-2772 + MEM-2709 cross-linked. (3) kk-mac OPS-2773 + omen
+    OPS-2774 requests filed; omen /home emergency 100%->72%/114G free via T1 cache cleans + ~100G worktree GC (uv
+    cache un-collectable -> OPS-2775). (4) KNB-2760 coordinate'
+- at: 2026-12-19 22:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-220320-context-verified-2026-12-19-a- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 22:37
+  from: chaba
+  text: 'merge-sweep: merged 6a753fc0 (dispatch/20261219-220320-context-verified-2026-12-19-a- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-220320-context-verified-2026-12-19-a-.md)
+    — auto-closed'
+- at: 2026-12-19 22:37
+  from: local
+  text: 'pub milestone: card verified: disk-alert-ownership-tony-dell-sdb-idc02 on idc03 — merged 6a753fc0 (dispatch/20261219-220320-context-verified-2026-12-19-a-
+    from mn01) -> origin/master — verified — auto-c — merged 6a753fc0 (dispatch/20261219-220320-context-verified-2026-12-19-a-
+    from mn01) -> origin/master — verified — auto-closed [evt-cb8d93d3d2ed398b]'
+- at: 2026-12-19 22:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-220320-context-verified-2026-12-19-a-,
+    branch dispatch/20261219-220320-context-verified-2026-12-19-a- on mn01'
+- at: 2026-12-19 22:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 22:40
+  from: chaba
+  text: pushed dispatch/20261219-220320-context-verified-2026-12-19-a- to origin
+- at: 2026-12-19 22:40
+  from: chaba
+  text: dispatch/20261219-220320-context-verified-2026-12-19-a- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (6a753fc) [2026-12-19T15:40]
+    — maps to OPS-2762'
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-19 22:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 22:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-220320-context-verified-2026-12-19-a-.md

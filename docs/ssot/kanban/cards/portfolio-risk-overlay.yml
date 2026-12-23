@@ -1,0 +1,63 @@
+id: portfolio-risk-overlay
+title: 'Portfolio construction layer: sizing, concentration caps, vol target (consultant review)'
+column: done
+updated: 2026-12-23 12:05
+priority: medium
+tags:
+- gold
+- set
+spec: 'External consultant review (2026-12-18): system has signal generators but no portfolio risk model — no position
+  sizing, no sector concentration cap, no vol targeting, no cash-drag policy when zero signals fire. TASK: design
+  doc first (not code): (1) capital allocation across gold-THB / gold-USD / SET-screen / SET-trails / DR80 lanes;
+  (2) per-lane sizing rule (e.g. fixed-fractional vs vol-target); (3) SET sector concentration cap (current screen
+  can stack BANK+SET50 financials); (4) cash policy when all lanes flat; (5) correlation note — gold variants are
+  ~3 families not 9 independent signals. Output: docs/kb or card spec upgrade; implementation only after Tony picks
+  allocation.'
+ref: OPS-0140
+comms:
+- at: 2026-12-18 19:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:56
+  from: devin
+  text: 'Design doc shipped: docs/kb/portfolio-overlay-design.md (commit on master). Proposes: evidence gates shadow->probe->core
+    with kill bars; per-lane fixed-fractional + 10-15% vol targeting; SET sector cap 25%/lane, max 3 entries/wk,
+    8 concurrent trail positions; gold THB+USD legs = ONE risk (cap combined delta); default state = cash; correlation
+    map treats 9 gold variants as ~3 families. Three decisions left for Tony in doc section 7: probe size per lane,
+    which lane gets first probe (gold-THB accum'
+- at: 2026-12-18 20:15
+  from: devin
+  text: 'Tony decisions landed 2026-12-18: BOTH-TINY probe approved (~15-50k THB/lane). Implemented + armed in daily
+    chain:
+
+    - GLD lane: gld_probe.py mirrors extgate-gdxgate USD-leg actions onto GLD.BK (Yahoo GLD.KTAM, 0.25% RT) — ledger
+    ~/gold-eval/probe/. Currently HOLD(gdx_rich>=0.0) both legs.
+
+    - SET lane: set_trail_probe.py mirrors ZT12_stop shadow signals into 8-slot x 3,750 THB equal-weight portfolio
+    (first-come, same-day exits, 0.3% RT = trail COST_RT). First run: 37 signals -> 8 entered (KBANK/TIS'
+- at: 2026-12-18 20:45
+  from: devin
+  text: 'Lane scoreboard shipped (dab3a3ee58f, live on dell): forecast_report now rolls theories into lanes per
+    design §5 and grades evidence vs §2 gates — report.md/json ''Lane scoreboard'' section. First honest read: gold
+    probing·gate-open (74 preds/41 res, mean dec.bp +0.0 pooled — not >0 yet), set-trails probing·gate-open (live
+    cohort n=0 closed; hist PF 1.90 n=2722 is backtest context, correctly NOT counted as OOS), set-screen + dr80
+    shadow accumulating. Fixed a real honesty bug while building: set_tr'
+- at: 2026-12-19 09:02
+  from: devin
+  text: 'Closing as overlay-v1 complete (Tony-approved 2026-12-19): design doc docs/kb/portfolio-overlay-design.md
+    + both-tiny probe decision implemented (gld_probe + set_trail_probe live in daily chain) + lane scoreboard evidence
+    grades in forecast_report cover the current stage. Scale-up machinery (vol targeting, sector caps, drawdown
+    brake) deliberately deferred — no lane near core per §2 gates; will card portfolio-overlay-scaleup fresh when
+    a probe survives ~6mo live or Tony decides to scale.'
+- at: 2026-12-19 09:02
+  from: devin
+  text: closed by devin
+- at: 2026-12-23 12:05
+  from: devin
+  text: '2026-12-23 portfolio-switch assessment (Tony ask, SETtrade book via new aihub feed): book = BANPU 12,199@41.78
+    now 12.15 (MV 148k, -71%), BLISS 71,018@2.07 now 0.14 (MV 9.9k, -93%, NC/NP/SP flags), WIN dust. Total ~158k
+    MV vs ~660k cost, 94% single-name concentration. Lane scoreboard today: gold probing/gate-open but live mean
+    dec.bp -10.1 (below probe bar), set-trails probing/gate-open live n=0, set-screen shadow +21.7bp n=21. Verdict
+    given to Tony: selling BANPU is defensible (no TH capital-ga'
+action:
+  status: done

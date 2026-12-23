@@ -1,0 +1,289 @@
+id: chaba-gold-bot-dedicated-surface
+title: ChabaGold — dedicated Telegram bot+group for gold trading surface
+column: done
+updated: 2026-12-20 04:23
+brief: 'Gold is money-at-risk; Tony wants a dedicated TG surface (new @ChabaGoldBot + private group) instead of
+  the DevNestHA ''Gold trade'' topic. Move reports+alerts entirely; DevNestHA topic becomes dormant archive. Decisions:
+  dedicated bot (BotFather), move entirely (not mirror).'
+priority: high
+spec: 'Phase 1 (outbound-only): Tony creates @ChabaGoldBot via BotFather + private group ''ChabaGold'' + adds bot
+  + posts once (for chat_id). Token -> tony-dell ~/.config/secrets/gold-tg-bot.env (host hygiene). gold_tg_report.py
+  switches transport from devnest relay :8919 to direct Bot API sendMessage/editMessageText (keeps signature edit-in-place
+  logic + state file; removes ssh hop = one less failure point). gold_report_watchdog.py + watch.py zone alerts
+  retarget from Ada DM :8911 to gold group. DevNestHA thread 287 stops receiving posts (stays as archive). Phase
+  2 (later, optional): inbound commands / Ada mention-gate Q&A in the gold group. Done = test card lands in ChabaGold,
+  edit works, watchdog state intact, KNB-2097 comms updated.'
+ref: OPS-2107
+comms:
+- at: 2026-12-08 20:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:36
+  from: devin
+  text: 'Phase-1 code DONE + deployed (chaba 31ccf68, live on tony-dell timers): live/tg_send.py auto-selects transport
+    — direct @ChabaGoldBot Bot API when ~/.config/secrets/gold-tg-bot.env exists (GOLD_TG_TOKEN, GOLD_TG_CHAT_ID,
+    optional GOLD_TG_THREAD_ID), else legacy relay. gold_tg_report.py gained change-signature edit-in-place (verified:
+    post mid=310 then edit mid=310 ok=True). watch.py zone alerts + watchdog alerts go gold-bot primary with ada-DM
+    fallback. Until creds land, everything still posts t'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (b2a9733) [2026-12-08T13:40]
+    — maps to OPS-2107'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (d933b07) [2026-12-08T13:38]
+    — maps to OPS-2107'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (d933b07) [2026-12-08T13:37]
+    — maps to OPS-2107'
+- at: 2026-12-10 06:04
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-10 06:16
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-10 10:00
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-10 10:00
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-10 10:00
+  from: tony
+  text: queued for processing
+- at: 2026-12-10 10:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.01 > 0.7)'
+- at: 2026-12-10 10:01
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.69 > 1.5)'
+- at: 2026-12-10 10:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-10 10:01
+  from: con01
+  text: claimed
+- at: 2026-12-10 10:02
+  from: chaba
+  text: started devin-task-20261210-100150-phase-1-outbound-only-tony-cre on con01 (dispatch executor=devin)
+- at: 2026-12-10 10:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-json-provider-block-not-codified] primer injected 8 lesson(s): Job
+    sec; board-api derives REPO from `__file__`, so bind-mounting the checkout at its rea; [chaba-gold-bot-dedicated-surface]
+    [mail-ci-cardify] CI failure mail (hotmail): ; [chaba-gold-bot-dedicated-surface] [mail-ci-cardify] CI failure
+    mail (hotmail): ; [chaba-gold-bot-dedicated-surface] [mail-ci-cardify] CI failure mail (hotmail): ; Card spec
+    named tony-dell as ada-voice edit point, but dispat'
+- at: 2026-12-10 10:02
+  from: devin
+  text: 'Phase-1 re-verify 2026-12-10: code identical live on tony-dell (md5 match, chaba 690a028). Reporter ran
+    ok 09:49 via relay fallback (no creds yet). All 6 gold timers active; watchdog state intact ({}, no pending
+    alerts). Only remaining step is Tony''s manual one: create @ChabaGoldBot + ChabaGold group + drop gold-tg-bot.env
+    on tony-dell. Request raised on the card.'
+- at: 2026-12-10 10:02
+  from: devin
+  text: 'raised request manual-step-needed-1-botfather-newbot-ch-86b9ca: Manual step needed: (1) BotFather -> /newbot
+    -> @ChabaGoldBot, copy token. (2) Create private TG group ChabaGold, add @C'
+- at: 2026-12-10 10:03
+  from: devin
+  text: 'Dispatch 2026-12-10 outcome: verified Phase-1 code live on tony-dell (md5-identical to reviewed worktree),
+    reporter healthy via relay fallback, watchdog state intact, all gold timers firing. KNB-2097 (devnestha-gold-topic-report)
+    comms updated with migration/archive note. No code changes needed — zero-commit finish. BLOCKED on Tony''s manual
+    step only: board request raised with exact BotFather/group/gold-tg-bot.env instructions. Deliverable: dispatch-outcome-20261210-100150-phase-1-outbound-only-'
+- at: 2026-12-10 10:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-100150-phase-1-outbound-only-tony-cre no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-10 10:04
+  from: chaba
+  text: 'merge-sweep: merged 38248ded (dispatch/20261210-100150-phase-1-outbound-only-tony-cre from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-100150-phase-1-outbound-only-tony-cre.md)
+    — held in review (open request(s) [''manual-step-needed-1-botfather''] block close)'
+- at: 2026-12-10 10:04
+  from: local
+  text: 'pub milestone: card verified: chaba-gold-bot-dedicated-surface on idc03 — merged 38248ded (dispatch/20261210-100150-phase-1-outbound-only-tony-cre
+    from con01) -> origin/master — verified — held — merged 38248ded (dispatch/20261210-100150-phase-1-outbound-only-tony-cre
+    from con01) -> origin/master — verified — held in review (open request(s) [''manual-step [evt-d286c69588e2bb58]'
+- at: 2026-12-10 10:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-100150-phase-1-outbound-only-tony-cre,
+    branch dispatch/20261210-100150-phase-1-outbound-only-tony-cre on con01'
+- at: 2026-12-10 10:06
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 10:06
+  from: chaba
+  text: 'session-end checkpoint 3742c0b5: 1 leftover file(s) committed'
+- at: 2026-12-10 10:06
+  from: chaba
+  text: pushed dispatch/20261210-100150-phase-1-outbound-only-tony-cre to origin
+- at: 2026-12-10 10:06
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 10:06
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261210-100150-phase-1-outbound-only-tony-cre - not something
+    we can merge — close will block until merged'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''manual-step-needed-1-botfather''] block close)'
+- at: 2026-12-10 21:16
+  from: devin
+  text: 'raised request 3-steps-1-botfather-newbot-chabagoldbot-7aabf6: 3 steps: (1) @BotFather -> /newbot -> @ChabaGoldBot,
+    copy token; (2) create private group ''ChabaGold'', add the bot, post'
+- at: 2026-12-10 22:16
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-11 09:16
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-12 15:42
+  from: devin
+  text: 'Manual step DONE 2026-12-12 ~15:40 +07: @TONY_HA_GoldBot created (BotFather), private group ChabaGold (-5509945331)
+    live, bot verified posting (test message msg_id=4). ~/.config/secrets/gold-tg-bot.env written on tony-dell (0600,
+    GOLD_TG_TOKEN+GOLD_TG_CHAT_ID). Ansible cataloged: secrets_slots entry + vault creds merged via PR #348; cadence
+    changed to wall-clock :00/:30 (jitter 0) via PR #349 — timer installed, next elapse 16:00 +07. NOTE: reporter
+    self-SKIPs all weekend (GC=F stale gate — marke'
+- at: 2026-12-12 15:42
+  from: tony
+  text: 'answered 3-steps-1-botfather-newbot-chabagoldbot-7aabf6: done 2026-12-12 — bot @TONY_HA_GoldBot + ChabaGold
+    group live, creds on tony-dell + vault (PR #348), :00/:30 cadence (PR #349); awaiting first live-market post
+    to verify'
+- at: 2026-12-12 15:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 15:42
+  from: tony
+  text: 'answered manual-step-needed-1-botfather-newbot-ch-86b9ca: done 2026-12-12 — superseded by request 3-steps;
+    creds landed, see latest comm'
+- at: 2026-12-12 15:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 15:46
+  from: devin
+  text: 'CUTOVER LIVE (2026-12-12 ~15:40): gold-tg-bot.env landed on tony-dell (GOLD_TG_TOKEN+GOLD_TG_CHAT_ID).
+    Test send via tg_send.send_gold_bot -> {ok:true, message_id:5} — announcement card is in the ChabaGold group.
+    Reporter/watch/watchdog all prefer goldbot now; DevNestHA thread 287 went quiet at env-file creation (last post
+    Sat 07:35) = ''move entirely'' achieved. First live auto-card Monday ~06:00 ICT market open; edit-in-place state
+    self-heals (stale relay message_id falls back to fresh post). ss'
+- at: 2026-12-12 15:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-12 15:59
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 15:59
+  from: tony-dell
+  text: claimed
+- at: 2026-12-12 15:59
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-12 16:00
+  from: chaba
+  text: started devin-task-25691212-160017-phase-1-outbound-only-tony-cre on tony-dell (dispatch executor=devin)
+- at: 2026-12-12 16:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-json-provider-block-not-codified] primer injected 8 lesson(s): Job
+    sec; board-api derives REPO from `__file__`, so bind-mounting the checkout at its rea; [chaba-gold-bot-dedicated-surface]
+    [mail-ci-cardify] CI failure mail (hotmail): ; [chaba-gold-bot-dedicated-surface] [mail-ci-cardify] CI failure
+    mail (hotmail): ; [chaba-gold-bot-dedicated-surface] [mail-ci-cardify] CI failure mail (hotmail): ; [chaba-gold-bot-dedicated-surface]
+    primer injected 8 lesson(s'
+- at: 2026-12-12 16:00
+  from: devin
+  text: 'no-op: dispatch 2026-12-12 16:00 re-verified Phase-1 live state — card already auto-closed (done) at 15:46.
+    Confirmed on tony-dell: gold-tg-bot.env present (0600), all 6 gold timers firing (gold-tg-report ran 16:00 SUCCESS,
+    weekend GC=F SKIP by design), live checkout md5-identical to worktree, watchdog state {} intact, report state
+    mid=384 self-heals Monday open. No changes needed.'
+- at: 2026-12-12 16:02
+  from: chaba
+  text: 'merge-sweep: merged 757180e1 (dispatch/25691212-160017-phase-1-outbound-only-tony-cre from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691212-160017-phase-1-outbound-only-tony-cre.md)
+    — auto-closed'
+- at: 2026-12-12 16:02
+  from: local
+  text: 'pub milestone: card verified: chaba-gold-bot-dedicated-surface on idc03 — merged 757180e1 (dispatch/25691212-160017-phase-1-outbound-only-tony-cre
+    from tony-dell) -> origin/master — verified — a — merged 757180e1 (dispatch/25691212-160017-phase-1-outbound-only-tony-cre
+    from tony-dell) -> origin/master — verified — auto-closed [evt-eabf3eaab93fd968]'
+- at: 2026-12-12 16:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691212-160017-phase-1-outbound-only-tony-cre,
+    branch dispatch/25691212-160017-phase-1-outbound-only-tony-cre on tony-dell'
+- at: 2026-12-12 16:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 16:04
+  from: chaba
+  text: banked 2 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 16:04
+  from: chaba
+  text: pushed dispatch/25691212-160017-phase-1-outbound-only-tony-cre to origin
+- at: 2026-12-12 16:04
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691212-160017-phase-1-outbound-only-tony-cre - not something
+    we can merge — close will block until merged'
+- at: 2026-12-12 19:36
+  from: devin
+  text: 'SESSION HANDOFF — gold-stack closeout (as_of 2026-12-12 ~18:00 +07)
+
+    objective: retire trade-api (OPS-2197), wire Step advisor into brief (OPS-2091), ChabaGold bot (OPS-2107), :00/:30
+    cadence.
+
+    current_state: DONE — PRs #343 (trade-api retire), #348 (secrets slot+vault), #349+#351 (cadence) all merged+squashed
+    to master; edges verified 404/200; timers installed on tony-dell firing :00/:30.
+
+    canonical_refs: experiments/gold-thb-usd-causality/tech_snapshot.py step_advisor(); ~/.config/secrets/gold-tg'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  sweep:
+    stalled_claim: 2026-12-10 06:04
+    stale_running: 2026-12-10 10:04
+    close_held: 2026-12-10 10:16
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  runner: tony-dell
+  verified: true
+claim:
+  since: 2026-12-12 15:59
+requests:
+- id: manual-step-needed-1-botfather-newbot-ch-86b9ca
+  ask: 'Manual step needed: (1) BotFather -> /newbot -> @ChabaGoldBot, copy token. (2) Create private TG group ChabaGold,
+    add @ChabaGoldBot, post any message once (so we can read chat_id). (3) On tony-dell create ~/.config/secrets/chmod
+    600 ~/.config/secrets/gold-tg-bot.env containing GOLD_TG_TOKEN=<token> and GOLD_TG_CHAT_ID=<chat_id> (get chat_id
+    via getUpdates or @userinfobot). No restart needed — tg_send.py reads the file on every send. Once the file
+    lands, next 30-min tick posts the first card into ChabaGold and edit-in-place takes over; thread 287 stops receiving
+    posts automatically.'
+  status: answered
+  at: 2026-12-10 10:02
+  from: devin
+  options:
+  - proceed
+  - hold
+  escalated_at: 2026-12-10 22:16
+  answer: done 2026-12-12 — superseded by request 3-steps; creds landed, see latest comm
+- id: 3-steps-1-botfather-newbot-chabagoldbot-7aabf6
+  ask: '3 steps: (1) @BotFather -> /newbot -> @ChabaGoldBot, copy token; (2) create private group ''ChabaGold'',
+    add the bot, post any message; (3) paste the token here. I''ll write ~/.config/secrets/gold-tg-bot.env on tony-dell,
+    discover chat_id, verify a card lands, then DevNestHA topic goes dormant.'
+  status: answered
+  at: 2026-12-10 21:16
+  from: devin
+  options:
+  - creds sent — proceed
+  - later
+  escalated_at: 2026-12-11 09:16
+  answer: 'done 2026-12-12 — bot @TONY_HA_GoldBot + ChabaGold group live, creds on tony-dell + vault (PR #348),
+    :00/:30 cadence (PR #349); awaiting first live-market post to verify'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 16:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691212-160017-phase-1-outbound-only-tony-cre.md

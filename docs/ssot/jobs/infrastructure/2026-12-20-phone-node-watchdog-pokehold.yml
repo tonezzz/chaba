@@ -1,0 +1,70 @@
+id: 2026-12-20-phone-node-watchdog-pokehold
+title: chaba-phone reachability — watchdog poke-hold upgrade + TP-Link PSK saved
+date: 2026-12-20
+card: phone-node-chaba-spec-gap
+dispatch: 25691220-013951-remainder-of-phone-node-chaba-
+parent_card: phone-node-chaba (OPS-2605)
+status: deployed + verified live on idc03/phone; docs committed on dispatch branch
+
+context: |
+  Spec-gap remainder of phone-node-chaba. Two uncovered items:
+  (1) TP-Link PSK for phone, (2) node stays reachable as Chaba node.
+  Phone was found in a sustained CachedFreezerManager blackout on arrival
+  (freeze=1, mWakefulness=Asleep, all Termux ports blackholed ~1h+).
+
+findings: |
+  - Secure keyguard (facelock) -> WindowManager applies
+    userActivityTimeoutOverride=10000, so effective screen timeout is ~10s
+    regardless of screen_off_timeout=600000. Single KEYCODE_WAKEUP buys only
+    ~10s awake -> re-freeze. This is why the old watchdog's single-wake +
+    60s probe kept failing all night.
+  - CachedFreezerManager only freezes at mWakefulness=Asleep; Dozing stays
+    unfrozen (cgroup.freeze=0). Sustained KEYCODE_WAKEUP pokes every ~5s
+    hold the phone in Doze indefinitely — verified live.
+  - adb shell (uid 2000) is NOT in the frozen cgroup: `cmd wifi
+    add-network|list-networks` and dumpsys/settings work while Termux is
+    frozen. Used to save TP-Link networks with zero unlock.
+  - TP-Link PSK was never actually unknown: ~/.config/secrets/
+    tp-link-wifi.env on tony-omen (catalog-tp-link-wifi-env,
+    ssot.secrets.catalog.yml) holds TP_LINK_SSID='TP-Link_C4DC_5G' +
+    TP_LINK_WIFI_PASSWORD. The android-node SSOT "PSK unknown" line was stale.
+  - stay_on_while_plugged_in=15 set but phone is not charging (mPlugType=0)
+    — cannot be used as the keep-awake path.
+  - sshd:8022 verified healthy when unfrozen (pubkey accepted from idc03 in
+    logcat); earlier banner timeouts were freeze artifacts, not sshd failure.
+
+changes: |
+  - idc03 ~/.local/bin/phone-watchdog.sh — upgraded to poke-hold recovery:
+    after adb endpoint discovery + wake sequence, fires KEYCODE_WAKEUP every
+    ~5s for up to PHONE_WATCHDOG_HOLD (default 300s) while a background
+    prober watches ssh_ok; on recovery runs start-all.sh and exits 0.
+    Backup: phone-watchdog.sh.bak-20261220. NOT repo-tracked — lives only
+    on idc03; this file + the KB runbook are the trail.
+  - phone (via adb, frozen-state OK): `cmd wifi add-network` saved
+    TP-Link_C4DC and TP-Link_C4DC_5G (wpa2-psk, same PSK presumed both
+    bands). Verified in `cmd wifi list-networks` ids 5-6. Phone remains on
+    TONY-WIFI_2.4G-ext (RSSI -48 vs TP-Link_C4DC -60) — TP-Link is failover.
+  - docs/kb/android-honor-freezer-recovery.md — new "Update 2026-12-20"
+    section: 10s WM override, Doze-vs-Asleep freeze boundary, poke-hold
+    technique, cmd wifi frozen-state capability.
+  - docs/ssot/apps/ssot.apps.android-node.yml — wifi_networks_saved now
+    records TP-Link saved + PSK pointer; known_issues updated for v2
+    watchdog and duty-cycle expectation.
+
+verification: |
+  - phone-watchdog.sh run manually on idc03 2026-12-20 01:53: RC=0 in 1m53s
+    (adb endpoint discovery dominates; ssh recovered, start-all.sh ran).
+  - Post-recovery ssh from idc03 -> phone :8022 verified (Termux home ls).
+  - :8000/status.json 200 + /kanban 200 during Doze window.
+  - cgroup.freeze=0,0 and mWakefulness=Dozing/Awake during poke-hold.
+  - `cmd wifi list-networks` shows TP-Link_C4DC/_5G saved.
+
+remaining: |
+  - Tony-only durable fix still open (parent card request
+    honor-cachedfreezermanager-freezes-all-t-6b1273): Honor Settings >
+    Battery > App launch > com.termux > Manage manually. Until then the
+    node is reachable ~50-70% duty in watchdog poke-hold bursts.
+  - TP-Link_C4DC 2.4G PSK presumed identical to _5G (standard TP-Link
+    behavior) — unverified; only matters if phone ever roams to 2.4G band.
+  - Phone-side start-all.sh/svc.sh edits still need an unfrozen ssh window
+    (adb shell cannot write Termux home — uid boundary).

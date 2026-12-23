@@ -1,0 +1,160 @@
+id: vi-quant-phase-2-walk-forward-backtest-o-d89943
+title: 'vi-quant phase 2: walk-forward backtest of VI business score'
+column: done
+updated: 2026-12-21 04:21
+spec: 'GOAL: validate whether the Layer-1 VI business score predicts forward returns — the go/no-go for paper-trading.
+
+
+  CONTEXT: Phase 0 done on DEV-2230 (card vi-quant-hybrid-stock-framework-phase-0-77135e). scripts/vi-score.py on
+  master; two scorecard runs merged — canonical docs/reports/2026-12-12-vi-score-phase0.{md,json} (149 names, 6
+  gated: BBL TOP RCL SPALI SIRI AEONTS) and run-2 docs/reports/2026-12-12-vi-score-phase0-run2.{md,json} (148 names,
+  20 candidates). The 6-vs-20 discrepancy = different gating/data — reconcile or document which is authoritative.
+
+
+  METHOD (point-in-time walk-forward):
+
+  1. Universe: reuse vi-score.py''s ~150-name list (80 liquid SET by turnover + US large caps).
+
+  2. For each name, compute the VI score at each quarter-end (fall back to semi-annual if quarterly too sparse)
+  using ONLY fundamentals whose period-end <= score date — Yahoo fundamentals-timeseries endpoint gives point-in-time
+  quarterly+annual BS/CF/IS for .BK (verified in Phase 0).
+
+  3. Forward returns 3/6/12m from daily prices (candle-backtest fetcher / Yahoo chart API).
+
+  4. Cross-sectional percentile-rank each metric per date -> composite score with spec weights (profitability 20,
+  consistency 15, balance sheet 20, moat 15, owner 10, valuation/MOS 20).
+
+  5. Report per-horizon: Spearman(score, fwd ret), quintile mean/median returns, top-bottom spread, hit-rate vs
+  benchmark.
+
+
+  BENCHMARK: equal-weight universe mean — Yahoo ^SET.BK returns only 1 day (no index history, verified). SET index
+  via SET API only if trivial.
+
+
+  SECONDARY (if time): Layer-2 entry trigger backtest on gated names — VI+ cross above VI- + close>200d SMA + ADX>20-25
+  vs buy-and-hold.
+
+
+  PITFALLS already hit (see DEV-2230 comms + lesson-0240c87356f6): yfinance>=1.8 timestamps are tz-aware (normalize);
+  statement columns sort DESC so latest<=date is iloc[0] after dropna; bs/cf statements have NaN in oldest columns;
+  P/B = mktcap/totalEquity NOT /(equity*shares); current sharesOutstanding distorts historical mktcap.
+
+
+  BIASSES TO DOCUMENT: survivorship (universe = today''s liquid names; delisted losers absent — inflates returns),
+  statement restatements, suspensions/halt gaps, no transaction costs.
+
+
+  PROTOTYPE: /tmp/vi-backtest.py on tony-dell — v0 got Spearman 0.20-0.30, top-bottom quintile +19pp, n=75 (underpowered).
+  Reuse its metric definitions where sensible but rebuild on point-in-time quarterly data.
+
+
+  DELIVERABLE: scripts/vi-backtest.py + docs/reports/<date>-vi-backtest.{md,json}; card comms with explicit verdict
+  — does top quintile beat universe by a meaningful margin with monotonic spread -> GO/NO-GO recommendation for
+  a paper-trade card. No real-money anything.'
+ref: OPS-2268
+comms:
+- at: 2026-12-13 09:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 09:54
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 09:54
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 09:54
+  from: mn01
+  text: claimed
+- at: 2026-12-13 09:54
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 09:55
+  from: chaba
+  text: started devin-task-20261213-095510-goal-validate-whether-the-laye on mn01 (dispatch executor=claude)
+- at: 2026-12-13 09:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): Broad globs when carrying evidence (`dispatch-outcome-2026112*.md`) sweep
+    in hun; Live-verify "already done" cards before re-building: this card''s comms claimed B; VERIFY-QUEUE triage
+    can re-hold an already-merged card on a stale "no committed ; Yahoo `cashflowStatementHistory` is gutted upstream
+    (netIncome only) — use /ws/f; [gold-step-advisor-morning-brief] Session-close gate note (2026-12-12): all deli;
+    [secrets-subdir-env-vault-gap] DONE (attempt 4 — strand landi'
+- at: 2026-12-13 09:55
+  from: devin
+  text: starting walk-forward backtest — reading vi-score.py + phase0 reports, building PIT scorer
+- at: 2026-12-13 09:58
+  from: devin
+  text: 'SCORECARD RECONCILIATION (both Phase-0 runs now on master): universes overlap only 88/149 names (v1=80
+    SET-by-siamchart-turnover + 70 US; v2=different ~150 selection). On the 88 common names mean |score diff| =
+    10.2 pts — material implementation sensitivity (e.g. ADBE v1=73/v2=47, CRM v1=63/v2=89, NVDA v1=68/v2=83, CPN
+    v1=70/v2=86). Gated overlap is only 4 names: BBL TOP RCL SPALI. v1-only gated: SIRI AEONTS. v2-only gated (23):
+    mostly cheap SET cyclicals (PTT PTTGC IRPC GPSC BGRIM AMATA CPN CRC'
+- at: 2026-12-13 10:14
+  from: devin
+  text: 'backtest done: 169 names x 18 quarter-ends PIT (150d pub lag, adjclose total return). TH top-quintile beats
+    universe ~+7pp/yr at 12m, per-date spearman +0.17 (13/14 dates positive); US flat. Verdict shaping: GO for TH-scoped
+    paper trade, NO-GO US. Writing report.'
+- at: 2026-12-13 10:16
+  from: devin
+  text: 'VERDICT: GO for TH-scoped paper trading; NO-GO US sleeve + NO-GO real money. Walk-forward PIT backtest
+    (169 names x 18 quarter-ends 2022-06..2026-09, 150d fundamentals pub lag, adjclose total return, 2951 obs):
+    TH top-quintile beats equal-weight universe ~+7pp/yr gross at 12m, per-date spearman +0.17 (13/14 dates positive,
+    strongest 2023-24 +0.22/+0.26, decayed 2025 +0.06). US flat (rho~+0.04). Edge sits in valuation+balance-sheet+owner
+    components; profitability/moat/consistency add ~nothing. La'
+- at: 2026-12-13 10:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-095510-goal-validate-whether-the-laye no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 10:17
+  from: chaba
+  text: 'merge-sweep: merged 8680ce00 (dispatch/20261213-095510-goal-validate-whether-the-laye from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-095510-goal-validate-whether-the-laye.md)
+    — auto-closed'
+- at: 2026-12-13 10:17
+  from: local
+  text: 'pub milestone: card verified: vi-quant-phase-2-walk-forward-backtest-o-d89943 on idc03 — merged 8680ce00
+    (dispatch/20261213-095510-goal-validate-whether-the-laye from mn01) -> origin/master — verified — auto-c — merged
+    8680ce00 (dispatch/20261213-095510-goal-validate-whether-the-laye from mn01) -> origin/master — verified — auto-closed
+    [evt-e4f40a0d02997004]'
+- at: 2026-12-13 10:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-095510-goal-validate-whether-the-laye,
+    branch dispatch/20261213-095510-goal-validate-whether-the-laye on mn01'
+- at: 2026-12-13 10:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 10:21
+  from: chaba
+  text: pushed dispatch/20261213-095510-goal-validate-whether-the-laye to origin
+- at: 2026-12-13 10:21
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-095510-goal-validate-whether-the-laye - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 10:41
+  from: devin
+  text: 'GATE-LEAK FINDING from RCL.BK qualitative deep-dive (full notes: lesson-60d310cb399c): RCL passed both
+    Phase-0 gates AND had the only full hybrid technical trigger, but manual review says REJECT — NI swung 24.6B(2022)->1.5B(2023)->8.2B(2025),
+    P/E 3.7 is a mid-cycle mirage (bust-year P/E was ~21), and it has 154% orderbook (32 newbuilds doubling fleet
+    by 2030) into a mean-reverting freight market. ROOT CAUSE: snapshot metrics flatter cyclicals at a good point
+    in cycle — earnings consistency + moa'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 10:17
+  verified: true
+claim:
+  since: 2026-12-13 09:54
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 10:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-095510-goal-validate-whether-the-laye.md

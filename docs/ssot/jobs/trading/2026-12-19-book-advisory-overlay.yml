@@ -1,0 +1,84 @@
+title: Book advisory overlay — watch_state + flow z + margin coverage on My-Portfolio (advisory, not auto-trade)
+subtitle: >
+  lab-book-advisory-overlay — the book was measured but not advised;
+  research and book were disconnected systems. advisory.py now renders
+  an == Advisory == section into Education:My-Portfolio inside the
+  existing sha1 change-detection, quoting watch_state verbatim plus
+  SET foreign-flow fz labels and margin Table-1 coverage. Descriptive
+  context only — no orders, no sizing, no new trade rules.
+icon: flask
+version: 1
+
+card: lab-book-advisory-overlay
+ref: OPS-1735
+date: 2026-12-19
+dispatch: 20261219-095148-tony-approved-chat-2026-12-19-
+
+question: |
+  Tony-approved (chat 2026-12-19): wire the measured signals (gold
+  watch_state, monthly SET foreign-flow z-scores, margin credit
+  Table-1) into the My-Portfolio decision surface as advisory text —
+  explicitly NOT auto-trading.
+
+method: |
+  experiments/portfolio-snapshot/live/advisory.py (new, stdlib-only —
+  the portfolio-my-page job runs system python3):
+    * gold_line()   — watch_state.state dict quoted verbatim
+      (sell_window/zone/floor/regime/usd_convert/usd_deadline) +
+      XAU-THB/BG vs floor_thb_bg distance parsed from watch_state.snap
+      and gold_position.json. Stale >3h (watch.py is a 30min cron).
+    * flow_line()   — set-foreign-trade.csv -> net_int=(buy-sell)/
+      (buy+sell), fz12/fz24 z-scores replicating
+      fdi-sector-impact/research/flow_study.py build_flow()
+      (trailing window incl. current, min_periods=max(6,w//2),
+      std ddof=1) in stdlib. Labels per spec: fz12>+1.5 "risk-on
+      cyclicals", fz24<-1.5 "caution petrochem", else neutral.
+      Verified identical to pandas (-0.4533/-0.0599 on 2026-11 data).
+      Stale when latest month-end >45d (spec).
+    * margin_line() — set_margin_credit_monthly.csv Table-1: latest
+      collateral/loan coverage + vs-prior + margin-loan MoM + n.
+      Stale when month-end >75d (Table-1 files publish weeks after
+      month-end; 75d tolerates one missed cycle). Month column is
+      YYYYMM — parser handles both YYYY-MM and YYYYMM.
+  my_portfolio.py render() appends advisory.section() before the
+  Detail line, inside the existing sha1 hash; per-source failures
+  degrade to _unavailable_ bullets, section failure to one bullet —
+  the page never dies on advisory. Rendered text omits volatile
+  timestamps so the repost gate only fires on meaningful change
+  (stale flags are static text / day-granularity).
+
+jobs: |
+  portfolio-my-page (tony_dell, every 30m) unchanged — advisory rides
+  inside my_portfolio.py, no new timer. thai-assets-lab exec extended
+  with a second step: gold-lab .venv fetch_set_margin_accounts.py
+  --latest 1 upserts the newest SET margin-accounts monthly file into
+  experiments/fdi-sector-impact/data/ (idempotent) so Table-1 accrues
+  daily instead of going stale. NOTE: jobs.yml exec changed — after
+  merge + repo-sync on tony_dell run
+  `render-jobs.py --host tony_dell --ids thai-assets-lab` +
+  jobs-units-converge to install the new unit.
+
+data: |
+  set_margin_credit_monthly.csv was lost with its original dispatch
+  worktree (gitignored data/). Reseeded 2026-12-19 on tony-dell exec
+  checkout via fetch_set_margin_accounts.py --backfill: 216 pledged
+  months + 18 Table-1 credit months (2025-05..2026-10), matching the
+  probe's original dataset. set-foreign-trade.csv already fresh thru
+  2026-11 via thai-assets-lab 06:50.
+
+verify: |
+  * advisory.py standalone on tony-dell vs live data: gold watch block
+    verbatim + floor -2.2%, flow fz12 -0.45/fz24 -0.06 neutral,
+    margin 3.55x was 3.79x loan +2.3% MoM n=18 — all fresh.
+  * Stale path: fake 18d-old watch ts + old flow/margin fixtures ->
+    all three show stale markers, section still renders.
+  * Missing sources -> _unavailable_ bullets, no crash.
+  * render() smoke: Advisory section lands before Detail inside the
+    hashed body; sha1 stable across renders.
+  * grep: no order/broker/sizing code paths — reads JSON/CSV only.
+
+done_when_gap: |
+  Live page verification happens post-merge: portfolio-my-page runs
+  every 30m on tony-dell; first run after repo-sync posts the new
+  section (sha1 changes once). thai-assets-lab unit needs the
+  render-jobs reinstall noted above before margin accrual is live.

@@ -90,6 +90,8 @@ def _fmt_age(iso: str | None) -> str:
 
 
 AUDIT_HOSTS_DIR = REPO / "reports" / "audit-hosts"
+DEPLOY_MAP_META = (REPO / "reports" / "deploy-map-audit"
+                   / "meta.deploy-map-audit.yml")
 HOST_LOADS_YML = REPO / "reports" / "host-loads" / "host-loads.yml"
 HOST_LOADS_YML_SERVED = (Path("/home/tony/CascadeProjects/chaba-tony-dell")
                        / "reports" / "host-loads" / "host-loads.yml")
@@ -281,6 +283,45 @@ def render_markdown(doc: dict, states: list[dict], timeline_path: Path,
         "",
     ])
 
+    # Deploy-map conformance — would a deploy silently skip a service?
+    # Read from the deploy-map-audit node's meta (pulled via
+    # pull-report-metas when the producer runs on another checkout).
+    dbody = []
+    try:
+        dmeta = yaml.safe_load(DEPLOY_MAP_META.read_text(
+            encoding="utf-8")) or {}
+    except Exception:
+        dmeta = {}
+    if dmeta:
+        dextra = dmeta.get("extra") or {}
+        dbody.append(f"_{dmeta.get('summary') or ''}_")
+        dbody.append("")
+        for h, hd in sorted((dextra.get("hosts") or {}).items()):
+            if hd.get("unreachable"):
+                dbody.append(f"- `{h}`: unreachable — {hd['unreachable']}")
+                continue
+            for u in hd.get("mapped_missing") or []:
+                dbody.append(f"- `{h}` MAPPED-MISSING: {u}")
+            for u in hd.get("live_unmapped") or []:
+                dbody.append(f"- `{h}` LIVE-UNMAPPED: {u}")
+        for u in dextra.get("map_unparseable") or []:
+            dbody.append(f"- MAP-UNPARSEABLE: {u}")
+        if not (dextra.get("hosts") or dextra.get("map_unparseable")):
+            dbody.append("All deploy-target hosts clean.")
+        dbody += ["",
+                  "Producer: `scripts/deploy/deploy-map-audit.py` "
+                  "(job deploy-map-audit). Live-vs-SSOT drift is owned "
+                  "by audit-hosts — see `reports/audit-hosts/`.",
+                  ""]
+    add("deploy-map-audit", "Deploy-map conformance", dbody, intro=[
+        "Would a deploy silently skip or corrupt a service? Compares "
+        "each deploy path's declared unit map (deploy-ada.sh, "
+        "deploy-diff.sh, deploy-mn-ha-dev.sh, promote-lane lanes, "
+        "ssot.jobs rendered units) against `systemctl --user` reality. "
+        "Read-only; per-host cards `deploymap-auto-<host>` on drift.",
+        "",
+    ])
+
     # L2 domains with their children
     dbody = []
     for s in states:
@@ -403,11 +444,10 @@ def publish_cms_page(md: str, summary: str) -> bool:
     # append-only audit trail across daily refreshes.
     existing = {}
     try:
-        docs = _mddb_post("search", {"collection": "ada-cms-pages",
-                                     "query": CMS_SLUG, "limit": 50})
-        existing = next((d for d in docs
-                         if d.get("key") == CMS_SLUG
-                         and (d.get("lang") or "en") == "en"), {}) or {}
+        # /v1/search ignores 'query' — fetch the known key directly
+        # (card mddb-search-query-param-ignored).
+        existing = _mddb_post("get", {"collection": "ada-cms-pages",
+                                      "key": CMS_SLUG, "lang": "en"}) or {}
     except Exception:
         pass
     meta = {

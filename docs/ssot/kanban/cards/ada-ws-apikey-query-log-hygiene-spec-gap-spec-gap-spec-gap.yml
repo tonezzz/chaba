@@ -1,0 +1,246 @@
+id: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap-spec-gap
+title: 'ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap: spec-gap remainder (2 item(s))'
+column: review
+updated: 2026-12-22 23:27
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-221809-remainder-of-ada-ws-apikey-que covered only part of
+  ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap''s spec — these items were declared not-done/partial in its
+  outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap — spec_coverage gap declared by dispatch 20261222-221809-remainder-of-ada-ws-apikey-que
+  (outcome doc dispatch-outcome-20261222-221809-remainder-of-ada-ws-apikey-que.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap.yml — read its spec and
+  comms for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consider hashing device_id in logs too
+
+  - Residual: ada-webchat-card (ada-voice repo) + backend log redaction
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of ada-ws-apikey-query-log-hygiene-spec-gap — spec_coverage gap declared by dispatch 20261222-214125-remainder-of-ada-ws-apikey-que
+  (outcome doc dispatch-outcome-20261222-214125-remainder-of-ada-ws-apikey-que.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-ws-apikey-query-log-hygiene-spec-gap.yml — read its spec and comms for
+  full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consider hashing device_id in logs too
+
+  - Residual: ada-webchat-card (ada-voice repo) + backend log redaction
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of ada-ws-apikey-query-log-hygiene — spec_coverage gap declared by dispatch 20261222-204745-found-during-ada-phone-websock
+  (outcome doc dispatch-outcome-20261222-204745-found-during-ada-phone-websock.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-ws-apikey-query-log-hygiene.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consider hashing device_id in logs too
+
+  - Residual: ada-webchat-card (ada-voice repo) + backend log redaction
+
+
+  --- parent spec (context) ---
+
+  Found during ada-phone-websocket-error verification (2026-12-20): every /ws connect carries ?api_key=<key>&device_id=<id>
+  in the query string, and uvicorn access logs print the full request line — the member key material lands in journalctl
+  on idc03. Observed live: `WebSocket /ws?device_id=...&api_key=ada-...` [accepted].
+
+
+  Goal: member api keys must not sit in journal logs. Options (pick one): (a) prefer the HttpOnly session cookie
+  already minted by POST /api/auth/session for ws auth — websocket_caller already falls back to SESSION_COOKIE,
+  so app.js could drop api_key from the ws URL once a session cookie exists; (b) move api_key to a websocket subprotocol
+  or first-message auth; (c) shortest-term: configure uvicorn/logging to redact query strings on /ws lines.
+
+
+  Verify: connect a /ws session, then `journalctl --user -u ada-ha-tony` shows no api_key value. Do not break device-bound
+  key auth (enforce_device still needs device_id — that one is lower sensitivity but consider hashing in logs too).'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797954181
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  attempts: 1
+  task_id: 20261222-230137-remainder-of-ada-ws-apikey-que
+  sweep:
+    stale_running: 2026-12-22 23:13
+    close_held: 2026-12-22 23:28
+    spec_cov_carded: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap
+  verified: true
+comms:
+- at: 2026-12-22 22:43
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-22 22:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares apikey, connect,
+    logging, query, uvicorn)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-ws-log-hygiene-hardening-20261222'' (doing/running shares
+    auth, device, logging, subprotocol, webchat)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene-spec-gap'' (review/done shares
+    204745, apikey, query, websock)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap'' (review/done
+    shares 214125, apikey, que, query)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares connect, request)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-ws-api-key-leaks-into-uvicorn-2248c0'' (review/done shares
+    uvicorn)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-jump-hazard-magnitude-tiers'' (backlog/idle shares term)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.61 > 0.7)'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.98 > 0.8)'
+- at: 2026-12-22 22:44
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 22:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:44
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-22 22:44
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:46
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:49
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 22:57
+  from: chaba
+  text: 'merge-sweep: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap''s spec_coverage gap deduped here — identical
+    uncovered items; see the parent card''s comms for context'
+- at: 2026-12-22 23:00
+  from: idc02
+  text: claimed
+- at: 2026-12-22 23:01
+  from: chaba
+  text: started devin-task-20261222-230137-remainder-of-ada-ws-apikey-que on idc02 (dispatch)
+- at: 2026-12-22 23:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-ws-apikey-query-log-hygiene] primer injected 8 lesson(s): "Every /ws
+    connec; [ada-ws-apikey-query-log-hygiene-spec-gap] primer injected 8 lesson(s): [ada-ws-; "Every /ws connect
+    logs ?api_key= in the uvicorn access line — member keys land ; [ada-voice-ws-api-key-leaks-into-uvicorn-2248c0]
+    primer injected 8 lesson(s): ad; [ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap] DONE (verify + re-route).
+    Li; [ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap] investiga'
+- at: 2026-12-22 23:06
+  from: devin
+  text: 'verified live on idc03: SEC-3081 code merged to ada-voice origin/main (972ecdc2 @23:00) — device_id hashing
+    + ada-key.* subprotocol confirmed in tree — but NOT deployed: checkout still a12ce31, ada-ha-tony up since 22:06,
+    journal shows api_key=<redacted> (OPS-3080 live) yet device_id=chaba-phone raw. Deploy step orphaned (SEC-3081
+    has no deploy: block) — filing dedicated deploy card next.'
+- at: 2026-12-22 23:11
+  from: devin
+  text: 'DONE (verify + re-card). SEC-3081 verified merged to ada-voice origin/main (972ecdc2 @23:00: device_id->dev-<sha256[:12]>
+    in log_redact, ada-key.* subprotocol auth, webchat card keyless-URL) but NEVER DEPLOYED — idc03 checkout still
+    a12ce31, ada-ha-tony up since 22:06, journal 22:50 shows api_key=<redacted> yet device_id=chaba-phone RAW. Deploy
+    was orphaned: SEC-3081 in review has no deploy: block so deploy-preflight skips it. Filed OPS-3085 ada-voice-deploy-sec3081-idc03-20261222
+    (queued, from='
+- at: 2026-12-22 23:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-230137-remainder-of-ada-ws-apikey-que no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 23:13
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-230137-remainder-of-ada-ws-apikey-que,
+    branch dispatch/20261222-230137-remainder-of-ada-ws-apikey-que on idc02'
+- at: 2026-12-22 23:13
+  from: chaba
+  text: 'merge-sweep: merged 4b4b97c7 (dispatch/20261222-230137-remainder-of-ada-ws-apikey-que from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-230137-remainder-of-ada-ws-apikey-que.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261222-230137-remainder-of-ada-ws-apikey-que.md
+    declares not-done/partial: "consider hashing device_id in logs too", "Residual: ada-webchat-card (ada-voice
+    repo) + backend log re")'
+- at: 2026-12-22 23:14
+  from: local
+  text: 'pub milestone: card verified: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap-spec-gap on idc03 — merged
+    4b4b97c7 (dispatch/20261222-230137-remainder-of-ada-ws-apikey-que from idc02) -> origin/master — verified —
+    held — merged 4b4b97c7 (dispatch/20261222-230137-remainder-of-ada-ws-apikey-que from idc02) -> origin/master
+    — verified — held in review (spec coverage incomplete — di [evt-7ae8e43fc1373ff3]'
+- at: 2026-12-22 23:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-230137-remainder-of-ada-ws-apikey-que already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-230137-remainder-of-ada-ws-apikey-que.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-20261222-230137-remainder-of-ada-ws-apikey-que.md declares
+    not-done/partial: "consider hashing device_id in logs too", "Residual: ada-webchat-card (ada-voice repo) + backend
+    log re")'
+- at: 2026-12-22 23:14
+  from: local
+  text: 'pub milestone: card verified: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap-spec-gap on idc03 — dispatch/20261222-230137-remainder-of-ada-ws-apikey-que
+    already in origin/master — verified — held in review (spec cover — dispatch/20261222-230137-remainder-of-ada-ws-apikey-que
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-202612 [evt-1ae323b7aeb96ff2]'
+- at: 2026-12-22 23:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 23:21
+  from: chaba
+  text: pushed dispatch/20261222-230137-remainder-of-ada-ws-apikey-que to origin
+- at: 2026-12-22 23:21
+  from: chaba
+  text: dispatch/20261222-230137-remainder-of-ada-ws-apikey-que already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 23:27
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-230137-remainder-of-ada-ws-apikey-que.md
+    declares not-done/partial: "consider hashing device_id in logs too", "Residual: ada-webchat-card (ada-voice
+    repo) + backend log re")'
+- at: 2026-12-22 23:27
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap
+    (2 item(s)) — not re-carded'
+ref: OPS-3083
+claim:
+  since: 2026-12-22 23:00
+review_kind: verify

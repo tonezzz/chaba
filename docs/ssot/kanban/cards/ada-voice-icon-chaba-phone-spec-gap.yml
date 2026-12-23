@@ -1,0 +1,260 @@
+id: ada-voice-icon-chaba-phone-spec-gap
+title: 'ada-voice-icon-chaba-phone: spec-gap remainder (3 item(s))'
+column: done
+updated: 2026-12-21 11:17
+brief: 'Auto-carded by merge-sweep: dispatch 20261220-203337-tony-asked-on-2026-12-20-20-29 covered only part of
+  ada-voice-icon-chaba-phone''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-icon-chaba-phone — spec_coverage gap declared by dispatch 20261220-203337-tony-asked-on-2026-12-20-20-29
+  (outcome doc dispatch-outcome-20261220-203337-tony-asked-on-2026-12-20-20-29.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-icon-chaba-phone.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 2. Deploy through the standard ada-voice deploy flow (deploy-ada.sh on idc03; staging verification first if
+  practical)
+
+  - 3. On chaba-phone, make installation as easy as possible: open URL over adb or document exact tap steps; mint
+  invite link if pairing required
+
+  - 4. Verify consumer-side on the phone: install affordance + installed icon opens PWA; record remaining manual
+  tap
+
+
+  --- parent spec (context) ---
+
+  Tony asked on 2026-12-20 20:29: "How can we add ada voice chat icon on this phone?"
+
+
+  Target: chaba-phone HONOR NAA-LX2. Desired outcome: a home-screen icon that opens Ada voice chat/PWA, ideally
+  correctly branded rather than a generic browser shortcut.
+
+
+  Existing facts verified from this session:
+
+  - Ada PWA URL reachable over tailnet: https://idc03.taila0626a.ts.net/apps/ha/ada-tony/ returns 200.
+
+  - manifest.json also returns 200 but currently has `icons: []`, so Android may only offer a generic shortcut /
+  weak install UX.
+
+  - pwa/index.html links manifest.json; Ada has an invite/dynamic-manifest flow at /i/<token>/manifest.json but
+  it also currently emits `icons: []` in ada-voice.
+
+  - phone-node-chaba already notes: "Ada voice PWA home-screen icon pending same wake (URL ready: https://idc03.taila0626a.ts.net/apps/ha/ada-tony/)"
+  and phoneapp has an Ada button that opens the PWA externally.
+
+
+  Work:
+
+  1. Add proper PWA icons to ada-voice (192/512, maskable where appropriate), serve them, and include them in both
+  normal and invite dynamic manifests. Reuse existing Ada face/branding if available; otherwise generate a simple
+  static branded icon from the existing SVG face.
+
+  2. Deploy through the standard ada-voice deploy flow (deploy-ada.sh on idc03; staging verification first if practical).
+
+  3. On chaba-phone, make installation as easy as possible: open the correct URL over adb or document exact tap
+  steps; if pairing is required, mint a one-time pairing/invite link through the approved flow. Android launchers
+  generally require the user to confirm Add to Home screen, so do not promise fully silent install.
+
+  4. Verify consumer-side on the phone: browser shows install/add-home-screen affordance and the installed icon
+  opens the Ada voice PWA. Record exact remaining manual tap if Android requires it.
+
+
+  Do not bypass pairing/auth. Do not expose API keys in card comms or chat.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: done
+  queued_at: 1797777287
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691220-214311-remainder-of-ada-voice-icon-ch
+  result: 'exit=0 691220-214311-remainder-of-ada-voice-icon-ch/transcript.json | devin-task-25691220-214311-remainder-of-ada-voice-icon-ch.service:
+    Consumed 18min 18.350s CPU time over 27min 33.915s wall clock time, 1.1G memory peak, 928.3M memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-20 22:19
+    spec_cov_carded: ada-voice-icon-chaba-phone-spec-gap-spec-gap
+comms:
+- at: 2026-12-20 21:34
+  from: chaba
+  text: classified as devin (fallback conf 0.22)
+- at: 2026-12-20 21:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa, node)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    http, mint, verification)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone'' (review/done shares icon, node, pwa)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, honor)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, asked, reuse)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares installed, manifest,
+    require)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-phone-websocket-error'' (doing/running shares invite, node)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-merge-rescue'' (doing/running shares icon, node)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: auto-carded from ada-voice-icon-chaba-phone's spec_coverage gap — dispatch 20261220-203337-tony-asked-on-2026-12-20-20-29
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261220-203337-tony-asked-on-2026-12-20-20-29.md)
+    carry the context
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.15 > 0.7)'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:39
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:42
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 21:43
+  from: chaba
+  text: started devin-task-25691220-214311-remainder-of-ada-voice-icon-ch on tony-dell (dispatch)
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-phone-mint-pairing-invite] primer injected 8 lesson(s): The card lives
+    in t; [ada-voice-icon-merge-rescue] primer injected 8 lesson(s): [ada-voice-icon-chaba; A spec-gap remainder
+    can legitimately produce only tooling/hardening when the re; job timeout bumps in ssot.jobs.yml only take effect
+    on the live host after jobs-; [ada-voice-icon-chaba-phone] merge-sweep: landing devin-task-20261220-203337-ton;
+    [phone-node-chaba] dispatch 2026-12-19 ~24:00: (1) tailscale '
+- at: 2026-12-20 21:44
+  from: devin
+  text: 'remainder dispatch started. Verified prod already serves the deployed build: manifest.json returns 4 icons
+    (192/512 any+maskable) and app.js?v=13 carries the appBasePath fix — deploy-ada.sh on idc03 already ran via
+    merge-rescue ce0ee110+b716f277. Now working phone-side items 3+4 over adb (100.92.65.6 attached, HONOR NAA-LX2
+    confirmed).'
+- at: 2026-12-20 21:49
+  from: devin
+  text: 'phone-side progress: opened PWA URL on chaba-phone over adb (Chrome foreground, page loaded). CDP Page.getInstallabilityErrors
+    on PROD url = [] (fully installable). On-device: Chrome ⋮ menu shows "Install and create shortcut" — tapped
+    it remotely, menu closed but no WebAPK minted within 60s (likely needed a confirm tap or was interrupted). Phone
+    then auto-locked (face/PIN keyguard) — remote verify blocked until unlocked. Raising board request.'
+- at: 2026-12-20 21:49
+  from: devin
+  text: 'raised request chaba-phone-auto-locked-face-pin-keyguar-dc075f: chaba-phone auto-locked (face/PIN keyguard)
+    mid-verification — remote install check is blocked. Everything else is verif'
+- at: 2026-12-20 22:10
+  from: devin
+  text: 'DONE (remainder). Item 2 deploy: already live via merge-rescue — prod manifest serves 4 icons, app.js?v=13
+    has appBasePath fix, CDP installabilityErrors=[] on prod URL. Item 3: PWA URL opened on chaba-phone over adb;
+    ⋮ menu verified to show "Install and create shortcut"; exact steps + remote-drive sequence documented in docs/kb/ada-pwa-icons.md;
+    pairing assessed (owner API-key unlock — member invite flow n/a, none minted). Item 4 PARTIAL: install affordance
+    verified on-device, but phone auto-loc'
+- at: 2026-12-20 22:15
+  from: tony-dell
+  text: 'finished (ok): exit=0 691220-214311-remainder-of-ada-voice-icon-ch/transcript.json | devin-task-25691220-214311-remainder-of-ada-voice-'
+- at: 2026-12-20 22:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 22:15
+  from: chaba
+  text: pushed dispatch/25691220-214311-remainder-of-ada-voice-icon-ch to origin
+- at: 2026-12-20 22:15
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 288.1s)
+- at: 2026-12-20 22:15
+  from: chaba
+  text: auto-merged 704eb98f (dispatch/25691220-214311-remainder-of-ada-voice-icon-ch) → origin/main
+- at: 2026-12-20 22:15
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-214311-remainder-of-ada-voice-icon-ch,
+    branch dispatch/25691220-214311-remainder-of-ada-voice-icon-ch'
+- at: 2026-12-20 22:19
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''chaba-phone-auto-locked-face-p''] block close)'
+- at: 2026-12-20 22:19
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-icon-chaba-phone-spec-gap-spec-gap
+    (1 item(s): 4. Verify consumer-side on the phone: install affordance + installed icon opens PWA; record remaining
+    manual tap)'
+- at: 2026-12-21 09:52
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-21 11:17
+  from: devin
+  text: 'answered chaba-phone-auto-locked-face-pin-keyguar-dc075f: obsolete — already completed remotely 2026-12-20
+    22:34: WebAPK org.chromium.webapk.a346b1851adbe6ac9_v2 minted; Chaba AI icon verified on launcher; standalone
+    launch/display-mode confirmed. No further'
+- at: 2026-12-21 11:17
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-21 11:17
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-214311-remainder-of-ada-voice-icon-ch — nothing to
+    verify'
+- at: 2026-12-21 11:17
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 11:17
+  from: chaba
+  text: session freckle-offe… hidden on tony-dell
+ref: OPS-2883
+claim:
+  since: 2026-12-20 21:42
+requests:
+- id: chaba-phone-auto-locked-face-pin-keyguar-dc075f
+  ask: 'chaba-phone auto-locked (face/PIN keyguard) mid-verification — remote install check is blocked. Everything
+    else is verified: prod deploy live with icons, installabilityErrors=[], on-device Chrome menu shows Install
+    and create shortcut. Can you unlock the phone so I can finish the install + icon-launch verify over adb?'
+  status: answered
+  at: 2026-12-20 21:49
+  from: devin
+  options:
+  - Phone unlocked — continue remote verify
+  - I will tap Install myself on the phone
+  - Leave it — docs have the manual steps
+  suggested: Phone unlocked — continue remote verify
+  escalated_at: 2026-12-21 09:52
+  answer: 'obsolete — already completed remotely 2026-12-20 22:34: WebAPK org.chromium.webapk.a346b1851adbe6ac9_v2
+    minted; Chaba AI icon verified on launcher; standalone launch/display-mode confirmed. No further phone action
+    needed.'
+review_kind: verify

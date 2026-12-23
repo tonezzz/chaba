@@ -1,0 +1,124 @@
+id: mddb-embed-storm-resilience-jobruns-breaker
+title: mddb embed retry storm — collection-scoped breaker + job-runs embed policy
+column: done
+updated: 2026-12-19 06:03
+brief: 'Second occurrence of the embed retry storm (first: mddb-cms-cpu-saturation card, stats half fixed). tony-omen
+  ollama saturates -> shim 504s -> mddb-cms requeues with maxAttempts=50 -> CPU pegged ~96%, idc03 load ~6, dispatch
+  claims starved.'
+priority: high
+tags:
+- mddb
+- idc03
+- performance
+- embed-pool
+spec: 'Recurrence evidence 2026-12-18 ~20:40 ICT on card mddb-cms-cpu-saturation-embed-retry-stor-a6c528. Upstream
+  tony-omen ollama: /api/version instant, /api/embed 14s under load7.3 — slow-not-dead defeats the shim timeout.
+  Implement minimal effective set from parent spec: (a) exclude or embed-on-read for job-runs/telemetry collections
+  — vectors add little value there and they dominate the queue; (b) collection-scoped or global embed circuit breaker
+  that pauses requeue when provider returns consecutive 504s (not just per-provider pause); (c) embed-pool-shim
+  per-upstream health eviction so a saturated primary does not eat the whole timeout. Constraints: mddb-cms on :11027
+  is the CMS/kanban-idx store — check active consumers before restart; quadlet ~/.config/containers/systemd/mddb-cms.container;
+  env via podman inspect. Deliverable: report + applied changes verified by mddb-cms CPU% and idc03 load before/after
+  + journal showing breaker engaged during a slow-upstream window.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797601352
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-204518-recurrence-evidence-2026-12-18
+  sweep:
+    stale_running: 2026-12-18 21:19
+  verified: true
+ref: MEM-1708
+comms:
+- at: 2026-12-18 20:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 20:42
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 20:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 20:43
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:43
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:44
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 20:44
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 20:45
+  from: chaba
+  text: started devin-task-25691218-204518-recurrence-evidence-2026-12-18 on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 20:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb /health provider circuits describe gemini-ollama-proxy :11435 — since
+    the 2; mddb-cms /health returns 503 (not connection-refused) during the ~60-110s post-r; embed-pool-shim :11436
+    on idc03 is the single funnel for ALL mddb embed traffic ; embed-pool-shim /health stats are CUMULATIVE since
+    process start — any ''wins==0 ; [mddb-cms-cpu-saturation-embed-retry-stor-a6c528] primer injected 8 lesson(s):
+    m; embed-pool-shim /health `upstreams`/`defer_upstreams` members'
+- at: 2026-12-18 20:45
+  from: devin
+  text: 'dispatch started: recurrence evidence 20:40 ICT — investigating embed retry storm, job-runs exclusion,
+    breaker, shim eviction'
+- at: 2026-12-18 21:14
+  from: devin
+  text: DONE (applied+verified). (a) MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs live on mddb-cms via new image localhost/mddb:2.19.14-embedstorm
+    (mddb-fork branch embed-storm-resilience @7014ae66) — pendingEmbeddings 4998->~30, zero job-runs embed jobs
+    since restart, writes unaffected. (b) breaker-open jobs now park until half-open instead of requeue — journal
+    shows circuit open 30s->4m backoff, requeue lines stopped in open windows. (c) embed-pool-shim slow-not-dead
+    eviction deployed (SLOW_MS=8000/SLOW_A
+- at: 2026-12-18 21:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-204518-recurrence-evidence-2026-12-18 no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 21:19
+  from: chaba
+  text: 'merge-sweep: merged 0bbda6be (dispatch/25691218-204518-recurrence-evidence-2026-12-18 from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-204518-recurrence-evidence-2026-12-18.md)
+    — auto-closed'
+- at: 2026-12-18 21:19
+  from: local
+  text: 'pub milestone: card verified: mddb-embed-storm-resilience-jobruns-breaker on idc03 — merged 0bbda6be (dispatch/25691218-204518-recurrence-evidence-2026-12-18
+    from tony-dell) -> origin/master — verified — a — merged 0bbda6be (dispatch/25691218-204518-recurrence-evidence-2026-12-18
+    from tony-dell) -> origin/master — verified — auto-closed [evt-39167dc880c88ade]'
+- at: 2026-12-18 21:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-204518-recurrence-evidence-2026-12-18,
+    branch dispatch/25691218-204518-recurrence-evidence-2026-12-18 on tony-dell'
+- at: 2026-12-18 21:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 21:20
+  from: chaba
+  text: pushed dispatch/25691218-204518-recurrence-evidence-2026-12-18 to origin
+- at: 2026-12-18 21:20
+  from: chaba
+  text: dispatch/25691218-204518-recurrence-evidence-2026-12-18 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (0bbda6b) [2026-12-18T14:21]
+    — maps to MEM-1708'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (0bbda6b) [2026-12-18T14:20]
+    — maps to MEM-1708'
+claim:
+  since: 2026-12-18 20:44
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 21:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-204518-recurrence-evidence-2026-12-18.md

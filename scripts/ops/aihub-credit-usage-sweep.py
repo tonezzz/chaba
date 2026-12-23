@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import socket
 import subprocess
@@ -43,7 +44,23 @@ BRIDGE = "http://127.0.0.1:9876"
 DUMPS_DIR = "~/.local/ai-hub/page-dumps"
 COMMANDS_FILE = "~/.local/ai-hub/commands.json"
 STATE_FILE = "~/.local/state/aihub-sweep/latest.json"
+ALERTS_FILE = "~/.local/state/aihub-sweep/alerts.json"
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
+# board-api focus-inbox door (same sink embed-upstream-watch uses); the
+# sweep's warn/crit findings are alerts, not broken activations — see the
+# expected_alert_exit contract in ssot.jobs.yml + ALERT_EXIT_MARKERS in
+# job-health-sweep.py.
+BOARD_API = os.environ.get(
+    "BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+ALERT_REPEAT_S = 12 * 3600
+ALERT_LABEL = "aihub-credit-usage-sweep"
+# Graphical-session env keys borrowed for a chrome relaunch (the sweep
+# unit itself has no DISPLAY — chrome needs the lxqt/gnome session's).
+SESSION_ENV_KEYS = (
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_RUNTIME_DIR", "XDG_SESSION_TYPE", "DESKTOP_SESSION",
+    "XDG_CURRENT_DESKTOP",
+)
 
 # slug -> capture target. Slugs match the bridge config.json recipes so
 # auto-capture and command captures land under the same dump names.
@@ -206,6 +223,184 @@ class Target:
         )
         self._remote_py_stdin(program, json.dumps(payload, indent=2))
 
+    # --- alert lane (board-api /inbox) ------------------------------------
+    def board_post(self, path: str, payload: dict, timeout: int = 30) -> bool:
+        """POST JSON to board-api on the target's network. Runs the same
+        base64-argv python trick as _remote_py_stdin so it works over ssh."""
+        program = (
+            "import sys,json,urllib.request\n"
+            "req=urllib.request.Request(" + repr(BOARD_API + path) + ","
+            "data=sys.stdin.buffer.read(),method='POST',"
+            "headers={'Content-Type':'application/json'})\n"
+            "print(urllib.request.urlopen(req,timeout=25).status)"
+        )
+        return self._remote_py_stdin(program, json.dumps(payload),
+                                     timeout=timeout)
+
+    def read_alerts(self) -> Dict[str, str]:
+        program = (
+            "import json,os\n"
+            "try: print(json.dumps(json.load(open(os.path.expanduser('"
+            + ALERTS_FILE + "')))))\n"
+            "except Exception: print('{}')"
+        )
+        import base64
+        b64 = base64.b64encode(program.encode()).decode()
+        cmd = ("python3 -c \"import base64,sys;"
+               "exec(base64.b64decode(sys.argv[1]).decode())\" " + b64)
+        rc, out = self.run(cmd, timeout=30)
+        try:
+            d = json.loads(out.strip().splitlines()[-1])
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    def write_alerts(self, alerts: Dict[str, str]) -> None:
+        program = (
+            "import json,os,sys\n"
+            "doc=sys.stdin.read()\n"
+            "path=os.path.expanduser('" + ALERTS_FILE + "')\n"
+            "os.makedirs(os.path.dirname(path),exist_ok=True)\n"
+            "tmp=path+'.tmp'\n"
+            "open(tmp,'w').write(doc+'\\n')\n"
+            "os.replace(tmp,path)\n"
+        )
+        self._remote_py_stdin(program, json.dumps(alerts, indent=1))
+
+    # --- chrome self-heal --------------------------------------------------
+    def chrome_running(self) -> bool:
+        """True when a Chrome *browser* process exists on the target.
+
+        The browser process is the only chrome binary without --type=;
+        crashpad_handler / chrome-remote-desktop hosts / renderers are
+        excluded."""
+        program = (
+            "import os\n"
+            "found=False\n"
+            "for pid in filter(str.isdigit, os.listdir('/proc')):\n"
+            "    try:\n"
+            "        raw=open('/proc/'+pid+'/cmdline','rb').read()\n"
+            "    except Exception:\n"
+            "        continue\n"
+            "    # cmdline is NUL-separated argv normally, but session-\n"
+            "    # restored chrome on tony-dell carries the whole command\n"
+            "    # line in argv[0] — normalize both shapes to tokens.\n"
+            "    toks=raw.decode('utf8','replace').replace('\\x00',' ').split()\n"
+            "    if not toks:\n"
+            "        continue\n"
+            "    a0=toks[0]\n"
+            "    if 'crashpad' in a0 or 'native-messaging' in a0:\n"
+            "        continue\n"
+            "    if not (a0.endswith('/chrome') or a0.endswith('google-chrome')):\n"
+            "        continue\n"
+            "    if any(t.startswith('--type=') for t in toks):\n"
+            "        continue\n"
+            "    found=True\n"
+            "    break\n"
+            "print('chrome' if found else 'none')"
+        )
+        import base64
+        b64 = base64.b64encode(program.encode()).decode()
+        cmd = ("python3 -c \"import base64,sys;"
+               "exec(base64.b64decode(sys.argv[1]).decode())\" " + b64)
+        rc, out = self.run(cmd, timeout=30)
+        return "chrome" in out
+
+    def session_env(self) -> Dict[str, str]:
+        """DISPLAY/DBUS/etc from the graphical session leader's environ."""
+        program = (
+            "import os,json\n"
+            "keys=" + repr(list(SESSION_ENV_KEYS)) + "\n"
+            "cands={'lxqt-session','gnome-shell','plasmashell','xfce4-session',"
+            "'cinnamon','mate-session','lxqt-panel'}\n"
+            "env={}\n"
+            "for pid in filter(str.isdigit, os.listdir('/proc')):\n"
+            "    try:\n"
+            "        comm=open('/proc/'+pid+'/comm').read().strip()\n"
+            "    except Exception:\n"
+            "        continue\n"
+            "    if comm not in cands:\n"
+            "        continue\n"
+            "    try:\n"
+            "        raw=open('/proc/'+pid+'/environ','rb').read().decode('utf8','replace')\n"
+            "    except Exception:\n"
+            "        continue\n"
+            "    for item in raw.split('\\0'):\n"
+            "        if '=' not in item:\n"
+            "            continue\n"
+            "        k,v=item.split('=',1)\n"
+            "        if k in keys and k not in env:\n"
+            "            env[k]=v\n"
+            "    if env.get('DISPLAY'):\n"
+            "        break\n"
+            "print(json.dumps(env))"
+        )
+        import base64
+        b64 = base64.b64encode(program.encode()).decode()
+        cmd = ("python3 -c \"import base64,sys;"
+               "exec(base64.b64decode(sys.argv[1]).decode())\" " + b64)
+        rc, out = self.run(cmd, timeout=30)
+        try:
+            d = json.loads(out.strip().splitlines()[-1])
+            return d if isinstance(d, dict) else {}
+        except Exception:
+            return {}
+
+    def relaunch_chrome(self) -> Dict[str, Any]:
+        """Start Chrome on the graphical session when the browser is gone.
+
+        Prefers a transient systemd --user unit (survives this oneshot's
+        cgroup teardown, Restart=on-failure covers crashes); falls back to
+        setsid (dies with the sweep unit — last resort)."""
+        env = self.session_env()
+        if not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):
+            # No graphical session to borrow — launching chrome would just
+            # crash-loop on a missing display.
+            return {"ok": False, "skipped": "no graphical session env found"}
+        program = (
+            "import json,os,subprocess,sys,time\n"
+            "env=json.loads(sys.stdin.read())\n"
+            "env.setdefault('DISPLAY',':0')\n"
+            "env.setdefault('XAUTHORITY',os.path.expanduser('~/.Xauthority'))\n"
+            "env.setdefault('XDG_RUNTIME_DIR','/run/user/'+str(os.getuid()))\n"
+            "env.setdefault('DBUS_SESSION_BUS_ADDRESS',"
+            "'unix:path=/run/user/'+str(os.getuid())+'/bus')\n"
+            "pairs=' '.join(k+'='+v for k,v in env.items())\n"
+            "unit='aihub-chrome-ensure-'+str(int(time.time()))\n"
+            "cmd=['systemd-run','--user','--unit='+unit,'--collect',"
+            "'-p','Type=simple','-p','Restart=on-failure','-p','RestartSec=10',"
+            "'-p','StartLimitIntervalSec=300','-p','StartLimitBurst=3',"
+            "'-p','Environment='+pairs,"
+            "'--','/usr/bin/google-chrome','--profile-directory=Default']\n"
+            "runenv=dict(os.environ)\n"
+            "runenv.update(env)\n"
+            "try:\n"
+            "    r=subprocess.run(cmd,capture_output=True,text=True,timeout=30,env=runenv)\n"
+            "    if r.returncode==0:\n"
+            "        print(json.dumps({'ok':True,'via':'systemd-run','unit':unit}))\n"
+            "    else:\n"
+            "        raise RuntimeError((r.stdout+r.stderr)[-300:])\n"
+            "except Exception as e:\n"
+            "    flat=[k+'='+v for k,v in env.items()]\n"
+            "    try:\n"
+            "        subprocess.Popen(['setsid','-f','env',*flat,"
+            "'/usr/bin/google-chrome','--profile-directory=Default'],"
+            "stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\n"
+            "        print(json.dumps({'ok':True,'via':'setsid','warn':str(e)[:200]}))\n"
+            "    except Exception as e2:\n"
+            "        print(json.dumps({'ok':False,'error':str(e2)[:200]}))"
+        )
+        import base64
+        b64 = base64.b64encode(program.encode()).decode()
+        cmd = ("python3 -c \"import base64,sys;"
+               "exec(base64.b64decode(sys.argv[1]).decode())\" " + b64)
+        rc, out = self.run(cmd, stdin=json.dumps(env), timeout=60)
+        try:
+            d = json.loads(out.strip().splitlines()[-1])
+            return d if isinstance(d, dict) else {"ok": False, "error": out[:200]}
+        except Exception:
+            return {"ok": False, "error": f"rc={rc} {out[:200]}"}
+
 
 # --- dump evaluation ------------------------------------------------------
 
@@ -360,6 +555,55 @@ EVALUATORS = {
 SEVERITY = {"ok": 0, "warn": 1, "crit": 2, "error": 3}
 
 
+def _file_findings_alerts(tgt: Target, report: Dict[str, Any]) -> None:
+    """expected_alert_exit contract: warn/crit are findings, not broken
+    activations. File a deduped board-api /inbox entry per non-ok check
+    and print the ALERT_EXIT_MARKERS lines job-health-sweep watches for,
+    so the unit stays green while the finding still reaches Tony.
+    A failed inbox post prints no marker — an unreachable alert lane is
+    itself worth a failed-activation count."""
+    alerts = tgt.read_alerts()
+    now = _now()
+    active = set()
+    for c in report.get("checks", []):
+        status = c.get("status")
+        if status not in ("warn", "crit"):
+            continue
+        slug = str(c.get("slug") or "?")
+        cond = f"{slug}:{status}"
+        active.add(cond)
+        try:
+            last = datetime.fromisoformat(str(alerts.get(cond, "")))
+            fresh = (now - last).total_seconds() < ALERT_REPEAT_S
+        except Exception:
+            fresh = False
+        if fresh:
+            print(f"alert muted (deduped): {cond}")
+            continue
+        findings = c.get("findings") or {}
+        detail = ", ".join(f"{k}={v}" for k, v in list(findings.items())[:8])
+        text = (f"[{ALERT_LABEL} {report.get('host')}] {slug} "
+                f"{status.upper()}: {(detail or 'see dump')[:600]} — "
+                f"dump: {c.get('dump')}")
+        body = {
+            "text": text,
+            "label": f"{ALERT_LABEL} {slug} {status}",
+            "priority": "high" if status == "crit" else "medium",
+            "tags": ["aihub", "credit-usage", slug],
+            "owner": "tony",
+        }
+        if tgt.board_post("/inbox", body):
+            alerts[cond] = _iso(now)
+            print(f"alert filed: {cond}")
+        else:
+            print(f"alert FAILED to file: {cond}", file=sys.stderr)
+    for cond in list(alerts):
+        if cond not in active:
+            del alerts[cond]
+            print(f"recovered (silent): {cond}")
+    tgt.write_alerts(alerts)
+
+
 # --- main -----------------------------------------------------------------
 
 def main() -> int:
@@ -372,6 +616,13 @@ def main() -> int:
                     help="seconds to wait for all captures (default 420)")
     ap.add_argument("--poll", type=int, default=10,
                     help="seconds between queue polls (default 10)")
+    ap.add_argument("--relaunch-wait", type=int, default=120,
+                    help="extra seconds to wait after a chrome relaunch "
+                         "(default 120; sized so 420s timeout + heal + eval "
+                         "stays under the unit's 10m TimeoutStartSec)")
+    ap.add_argument("--no-heal", action="store_true",
+                    help="don't attempt a chrome relaunch when the browser "
+                         "process is gone (exit 3 immediately)")
     ap.add_argument("--dry-run", action="store_true",
                     help="print commands and exit without enqueueing")
     ap.add_argument("--no-eval", action="store_true",
@@ -435,14 +686,28 @@ def main() -> int:
         return 3
 
     # 3. wait for all our command ids to leave the pending queue
-    deadline = time.time() + args.timeout
     remaining = set(our_ids)
-    while remaining and time.time() < deadline:
-        time.sleep(args.poll)
-        pending = tgt.pending_ids()
-        if pending is None:
-            continue
-        remaining &= set(pending)
+
+    def wait_for_consumption(seconds: float) -> None:
+        nonlocal remaining
+        deadline = time.time() + seconds
+        while remaining and time.time() < deadline:
+            time.sleep(args.poll)
+            pending = tgt.pending_ids()
+            if pending is None:
+                continue
+            remaining &= set(pending)
+
+    wait_for_consumption(args.timeout)
+    if remaining and not args.no_heal and not tgt.chrome_running():
+        # Self-heal: the whole browser is gone, not just a wedged
+        # extension — the 2026-12-10→12 exit-3 streak was Chrome closed
+        # ~55h while the LXQt session stayed up; the extension's 1-min
+        # alarm works fine whenever Chrome runs. Relaunch on the session
+        # display and give the queue one more window before failing.
+        report["chrome_relaunch"] = tgt.relaunch_chrome()
+        if report["chrome_relaunch"].get("ok") and args.relaunch_wait > 0:
+            wait_for_consumption(args.relaunch_wait)
     report["capture_wait_seconds"] = round(
         (_now() - datetime.fromisoformat(report["started_at"])).total_seconds(), 1)
     if remaining:
@@ -450,7 +715,10 @@ def main() -> int:
                            f"{len(remaining)} command(s)")
         report["stuck_ids"] = sorted(remaining)
         report["hint"] = ("extension not polling? check chrome is running, "
-                          "extension enabled, bridgeUrl correct")
+                          "extension enabled, bridgeUrl correct"
+                          + (" (chrome relaunch attempted: "
+                             + json.dumps(report.get("chrome_relaunch")) + ")"
+                             if report.get("chrome_relaunch") else ""))
         tgt.write_state(report)
         print(json.dumps(report, indent=2))
         return 3
@@ -493,6 +761,9 @@ def main() -> int:
     report["ok"] = worst == 0
     report["status"] = {v: k for k, v in SEVERITY.items()}.get(worst, "error")
     report["finished_at"] = _iso(_now())
+
+    if worst in (1, 2):
+        _file_findings_alerts(tgt, report)
 
     tgt.write_state(report)
     print(json.dumps(report, indent=2))

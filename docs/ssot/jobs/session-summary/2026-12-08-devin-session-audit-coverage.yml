@@ -1,0 +1,53 @@
+id: devin-session-audit-coverage
+title: Devin session-audit coverage metric — mechanical triple + capture-metrics signal
+card: devin-session-audit-coverage
+date: 2026-12-08
+host: tony-macbook
+status: done
+
+goal: >
+  AUD-2023 / card devin-session-audit-coverage: the devin-session-audit
+  skill documented a coverage triple (sessions_in_window / sessions_audited
+  / sessions_with_capture_evidence) but nothing computed it. Make it cheap
+  and durable: count from the summaries dir + marker, emit into the audit
+  CMS report, append a row to a capture-metrics input.
+
+delivered:
+  - scripts/devin/devin-session-audit-coverage.py: >
+      New. Resolves the window from ~/.local/share/devin/session-audit-marker
+      (ISO or epoch; absent/unparsable = last 24h, same rule as the skill),
+      globs history_*.md by mtime, greps each summary for the capture-evidence
+      heuristic (lesson|kanban|card|ssot|focus-inbox|commit|dispatch-outcome|
+      report-|cms-page). `--record` appends one JSONL row
+      {at, window_start, sessions_in_window, sessions_audited,
+      sessions_with_capture_evidence, evidence_ratio, host} to
+      ~/.local/share/devin/session-audit-coverage.jsonl. `--audited` declares
+      the honest read count; without it a recorded row stores null rather
+      than silently claiming full coverage. --selftest + env overrides
+      (DEVIN_SUMMARIES_DIR / DEVIN_AUDIT_MARKER / COVERAGE_LEDGER).
+  - scripts/chaba/capture-metrics.py: >
+      New "Devin session-audit coverage" signal reading the JSONL ledger
+      (DEVIN_AUDIT_COVERAGE_LEDGER override): latest triple, audit_runs,
+      evidence_ratio min/mean, and an `unmeasurable`+proposal state until
+      the first recorded audit. Summary table shows the triple inline.
+  - .devin/skills/devin-session-audit/SKILL.md: >
+      Step 8 now names the script: pre-audit `--since`/default view, post-audit
+      `--record --audited <n>`; ledger path documented as the capture-metrics
+      input; CMS report frontmatter/body still carries the triple per the
+      skill's existing emit step.
+
+notes:
+  - "First live window (marker 2026-11-20) — 154 summaries in window,
+    154 with capture evidence (ratio 1.0 — the grep heuristic is a floor;
+    near-1.0 is expected, sustained <0.5 is the regression signal)."
+  - "The ledger starts empty by design — the next real devin-session-audit
+    run seeds it via --record. capture-metrics reports `unmeasurable`
+    until then — expected, not a gap."
+  - "ssot.focus.sessions.yml was NOT used — it is a per-focus-session log,
+    not a metrics sink; the JSONL ledger + capture-metrics signal is the
+    capture-metrics-input half of the card's either/or."
+verify: >
+  python3 scripts/devin/devin-session-audit-coverage.py --selftest;
+  python3 scripts/devin/devin-session-audit-coverage.py;
+  python3 scripts/chaba/capture-metrics.py --self-test;
+  COVERAGE_LEDGER=<tmp> python3 scripts/devin/devin-session-audit-coverage.py --record --since 2026-12-08

@@ -1,0 +1,185 @@
+id: lib-bench-fleet-library-eval
+title: 'Fleet library-bench: systematic code-library eval for efficiency'
+column: done
+updated: 2026-12-19 09:50
+priority: medium
+spec: 'Productize the ad-hoc GPU-pilot benchmark (OPS-2518) into a repeatable library-evaluation harness for chaba
+  hot kernels.
+
+
+  Motivation (measured 2026-12-15): xgboost-hist CPU is 2.1x faster than sklearn-HGB on our real 1260x30 walk-forward
+  matrix; xgb-CUDA only +14% over xgb-CPU (transfer-bound at this size); GPU verdict = not for tabular fits. One-off
+  finding -> needs a system so every kernel gets the same evidence-based treatment.
+
+
+  Design:
+
+  - Kernel registry: each entry = {id, extractor (real data -> npz matrix), candidate impls, parity check, timing
+  protocol}
+
+  - v1 kernels: gbdt_fit (sklearn-HGB vs xgb-cpu vs xgb-cuda), knn_fit_predict (sklearn NN vs faiss-cpu vs numpy
+  brute), data_load (pandas vs polars read_csv+ops), rolling_features (pandas vs bottleneck/numba-lite)
+
+  - Timing protocol: warmup separated, median-of-N, fit+predict end-to-end incl. transfer; parity gate = score rank-correlation
+  / metric delta within tolerance (speed without parity is useless)
+
+  - Fleet dimension: same bench on tony-dell (i7-6700), tony-macbook (i7-6700HQ), tony-omen (i7-9750H + GTX1650)
+  -> per-host winner table
+
+  - Ansible playbook lib-bench.yml: --limit per host, copies npz+script, runs in dedicated ~/.venvs/lib-bench (uv
+  py3.12), fetches results JSON to reports/lib-bench/<ts>/ on controller
+
+  - Results ledger: JSON per run + summary table; feeds card comms + wiki lesson (lesson-add.py)
+
+
+  Non-goals v1: no production code swaps (xgb stays screening-only until parity re-validated); no GPU beyond the
+  gbdt cuda cell already proven; no new deps on production checkouts.'
+note: 'Tony 2026-12-15: expand search+eval for code libraries for efficiency; benchmark; ansible where possible;
+  wiki accordingly.'
+ref: BEN-2520
+comms:
+- at: 2026-12-15 09:04
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 09:38
+  from: devin
+  text: probe
+- at: 2026-12-15 09:38
+  from: devin
+  text: 'RUN 1 COMPLETE (2026-12-15): playbook verified end-to-end on all 3 hosts, results fetched + snapshotted
+    to docs/reports/lib-bench/2026-12-15-run1/. Harness+fixtures now versioned in ansible/lib-bench/ (commit fa34e93).
+    KEY CORRECTION to OPS-2518: xgb-cpu 2.1x-faster-than-HGB does NOT replicate under fleet load — dell 53.6s vs
+    HGB 0.91s (load~30), omen bimodal median 3.8s/min 0.33s. sklearn-HGB is the robust gbdt choice; xgb-cuda ~ tie
+    on omen only. Clear wins: faiss-cpu (knn up to 30x), polars ('
+- at: 2026-12-15 13:26
+  from: devin
+  text: 'RUN 1b (2026-12-15 13:40): clean dell re-run after the phaseB2 thread storm ended — xgb-cpu 0.134s vs sklearn-HGB
+    0.254s on idle (load~4), i.e. xgb-cpu ~1.9x faster. Run-1''s 53.6s was self-inflicted oversubscription, not
+    host reality. SYSTEM LESSON (now in SUMMARY.md): bench results MUST record host load — and the deeper finding
+    is that thread-oversubscription tail latency is the dominant risk for threaded numeric libs; candidates should
+    be timed both idle and under synthetic contention before a'
+- at: 2026-12-16 13:33
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-16 13:35
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:18
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 09:19
+  from: chaba
+  text: started devin-task-20261219-091940-productize-the-ad-hoc-gpu-pilo on tony-omen (dispatch executor=devin)
+- at: 2026-12-19 09:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts
+    the bo; mn01 has no ansible-playbook; fleet ansible runs go through the tony-dell contro; [lab-news-event-feeds-review]
+    primer injected 8 lesson(s): Cherry-pick `origin/f; [lib-bench-fleet-library-eval] RUN 1b (2026-12-15 13:40):
+    clean dell re-run afte; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; [gdrive-dr-backup-tier]
+    primer injected 8 lesson(s): [tony-ma'
+- at: 2026-12-19 09:19
+  from: devin
+  text: 'RUN 2 picked up (2026-12-19): prior RUN 1 landed harness in ansible/lib-bench (fa34e93) + results docs/reports/lib-bench/2026-12-15-run1.
+    Now checking what spec items are still missing (kernel registry, 4 v1 kernels, parity gates, ledger, playbook
+    fetch) and finishing the productization.'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-091940-productize-the-ad-hoc-gpu-pilo no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 09:21
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261219-091940-productize-the-ad-hoc-gpu-pilo on tony-omen still dirty
+    — 1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-19 09:26
+  from: chaba
+  text: ansible-run playbook /tmp/libbench-run/playbooks/lib-bench.yml limit=tony-dell:tony-macbook:tony-omen apply=True
+    check=False rc=0 dur=58s git=207aeb6f077 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-19 09:41
+  from: chaba
+  text: ansible-run playbook /tmp/libbench-run/playbooks/lib-bench.yml limit=tony-dell:tony-macbook:tony-omen apply=True
+    check=False rc=0 dur=868s git=93a79a1ccb3 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-19 09:42
+  from: devin
+  text: 'DONE (2026-12-19): harness productized + first fleet re-run. Commits 2df3066 + de44065 on dispatch branch.
+    New: KERNELS registry w/ parity specs + pass/fail gates in results JSON, host loadavg/cpu_model/stress recorded,
+    --stress N contended-timing mode, lib_bench_report.py ledger (SUMMARY.md+ledger.json, --snapshot into docs/reports/lib-bench/<ts>/),
+    docs/kb/lib-bench.md runbook. RUN 2 executed fleet-wide via ansible-run on tony-dell controller: idle run replicates
+    run-1b (xgb-cpu 1.6-1.9x HGB a'
+- at: 2026-12-19 09:50
+  from: chaba
+  text: 'merge-sweep: merged effa4740 (dispatch/20261219-091940-productize-the-ad-hoc-gpu-pilo from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-091940-productize-the-ad-hoc-gpu-pilo.md)
+    — auto-closed'
+- at: 2026-12-19 09:50
+  from: local
+  text: 'pub milestone: card verified: lib-bench-fleet-library-eval on idc03 — merged effa4740 (dispatch/20261219-091940-productize-the-ad-hoc-gpu-pilo
+    from tony-omen) -> origin/master — verified — a — merged effa4740 (dispatch/20261219-091940-productize-the-ad-hoc-gpu-pilo
+    from tony-omen) -> origin/master — verified — auto-closed [evt-7b72b8522d7d07fe]'
+- at: 2026-12-19 09:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-091940-productize-the-ad-hoc-gpu-pilo,
+    branch dispatch/20261219-091940-productize-the-ad-hoc-gpu-pilo on tony-omen'
+- at: 2026-12-19 09:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 09:50
+  from: chaba
+  text: pushed dispatch/20261219-091940-productize-the-ad-hoc-gpu-pilo to origin
+- at: 2026-12-19 09:50
+  from: chaba
+  text: dispatch/20261219-091940-productize-the-ad-hoc-gpu-pilo already in origin/master (ancestor check after merge
+    failure)
+action:
+  sweep:
+    stalled_claim: 2026-12-16 13:33
+    stale_running: 2026-12-19 09:21
+    dirty: 1
+  type: dispatch
+  status: done
+  queued_at: 1797645620
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-091940-productize-the-ad-hoc-gpu-pilo
+  verified: true
+claim:
+  since: 2026-12-19 09:18
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 09:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-091940-productize-the-ad-hoc-gpu-pilo.md

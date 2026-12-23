@@ -118,6 +118,26 @@ class RunLaneTest(unittest.TestCase):
         self.assertTrue(ok)  # the failure notice itself sent fine
         self.assertIn("(digest narration failed", sent[0]["body"]["text"])
 
+    def test_ada_lane_posts_dm_and_group(self):
+        """ops-tg-research-digest: ada narration lands in Tony DM
+        (relay default) AND the ada-ha group -5410424865."""
+        ok, sent = self._run("ada", "a short narration")
+        self.assertTrue(ok)
+        self.assertEqual(len(sent), 2)
+        self.assertNotIn("chat_id", sent[0]["body"])      # DM default
+        self.assertEqual(sent[1]["body"]["chat_id"], -5410424865)
+        self.assertEqual(sent[0]["body"]["text"],
+                         sent[1]["body"]["text"])
+
+    def test_chat_env_overrides_lane_chats(self):
+        ok, sent = self._run("kaewta", "สรุป")
+        self.assertTrue(ok)
+        self.assertEqual(len(sent), 1)
+        self.assertNotIn("chat_id", sent[0]["body"])
+        with mock.patch.dict("os.environ",
+                             {"COMMS_NARRATE_CHAT_KAEWTA": "12345"}):
+            self.assertEqual(rn.lane_chats("kaewta"), [12345])
+
 
 class CliTest(unittest.TestCase):
     def _main(self, argv, stdin=""):

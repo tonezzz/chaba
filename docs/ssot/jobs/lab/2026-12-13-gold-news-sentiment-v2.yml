@@ -1,0 +1,81 @@
+title: 'Lab: gold news sentiment v2 — per-asset feeds, headline JSONL, LiteLLM scorer path verified'
+subtitle: xau/thb/set sentiment CSVs + news_headlines_YYYY-MM.jsonl; scorer flip still gated to ~2027-01-04
+icon: flask
+
+decision:
+  summary: >
+    Card gold-lab-news-sentiment-v2 (OPS-2273), dispatch 2026-12-13 on
+    mn01. Rewrote experiments/gold-thb-usd-causality/news_sentiment.py
+    from gold-only to per-asset: xau (gold price OR XAU OR bullion),
+    thb (USD/THB OR Thai baht OR BOT — +1 = baht APPRECIATES vs USD,
+    i.e. USD/THB down; sign-flip vs thb_ret for future consumers),
+    set (SET index OR SET50 OR Thai stock market — +1 = SET up). Each
+    asset has its own Google News RSS locale (thb/set use gl=TH),
+    per-asset finance lexicon, and data/news_sentiment_<asset>.csv in
+    the unchanged date,score,n_headlines schema. Gold additionally
+    writes data/news_sentiment.csv as a byte-identical mirror of
+    news_sentiment_xau.csv so score_window.load_sentiment() and
+    tech_snapshot.py needed zero changes (sentgate/sentaug/sentsolo
+    untouched); first run seeds the xau file from legacy history.
+  feed_realities: >
+    Google News RSS is a ~100-item top-stories snapshot, not a
+    firehose, and OR-matching is fuzzy. Measured 2026-12-13: spec
+    queries verbatim + per-asset lookback (xau 30h, thb 120h, set
+    168h) + post-filters give usable n — xau ~20/day, thb ~6 real
+    items/5d after dropping ~60% Bybit "Convert N THB to ..."
+    boilerplate (drop_title_re + require_any per asset), set ~2/wk
+    (English-language SET coverage is genuinely thin — flagged as a
+    known limitation; Thai-language sources would be a separate card).
+    thb/set daily scores are therefore trailing-window sentiment, not
+    single-day — documented in the module docstring.
+  headlines_persistence: >
+    Every scored headline appends to data/news_headlines_YYYY-MM.jsonl
+    as {"date","asset","title","source","score"} (date = scoring date,
+    same as the CSV row) before discard, deduped on
+    (date,asset,norm-title) so same-day re-runs don't double-write.
+    data/ is gitignored — the JSONL accumulates on the tony-dell job
+    checkout as the experiment record for LLM re-scoring / lexicon
+    audits / seam forensics.
+  scorer_unblock: >
+    NEWS_SENTIMENT_SCORER=llm is NO LONGER dead — verified live
+    2026-12-13 from mn01 against the LiteLLM gateway: model=summary
+    via LITELLM_KEY_BENCH returned a clean 30-integer JSON array for a
+    real-size gold prompt in 5.9s (routed to @cf/openai/gpt-oss-120b;
+    bench-key allowlist skips most chain legs). Through the new code
+    path, a thb prompt scored correctly end-to-end ("US Dollar vs Thai
+    Baht holds gains" -> -1 = baht bearish, convention honored). One
+    xau call timed out at the old 300s limit under bench-key leg
+    starvation — LLM_TIMEOUT now 120s and ANY llm failure falls back
+    to lexicon so the && daily chain can never stall. To flip on
+    tony-dell later: NEWS_SENTIMENT_SCORER=llm + GEMINI_BASE_URL=
+    http://100.102.134.91:4000 (also the auto-default when a LiteLLM
+    key is present) + a virtual key — the script now reads
+    ~/.config/secrets/{gemini-api-key,litellm-chaba,litellm-keys,
+    mddb-gemini}.env and tries GEMINI_API_KEY then LITELLM_KEY_CHABA/
+    LITELLM_KEY/LITELLM_KEY_MDDB/LITELLM_KEY_BENCH (401/403 -> next
+    key). NEWS_SENTIMENT_LLM_MODEL overrides the `summary` default.
+    CAVEAT stands: flipping mid-window seams the CSV — prefer ~30d
+    eval (~2027-01-04) or record the seam date. Alpha Vantage
+    NEWS_SENTIMENT (option b) not needed — LiteLLM path verified.
+  open_question_for_tony: >
+    Whether sent_score (gold) / news_sentiment_{thb,set}.csv become
+    features for set_paper_trade / set_stock_screen is a separate
+    decision — flagged on the card, not built here.
+  verification: >
+    python3 news_sentiment.py --dry-run on mn01 produced scored
+    headlines for all three assets; a real run wrote
+    data/news_sentiment_{xau,thb,set}.csv + identical
+    news_sentiment.csv mirror + data/news_headlines_2026-12.jsonl
+    (28 records). NEWS_SENTIMENT_SCORER=llm dry-run verified the thb
+    LLM path live; xau hit the (now 120s) timeout -> lexicon fallback
+    exercised and non-fatal. Daily job gold-thb-usd-lab picks the new
+    script up automatically on merge (same exec line).
+
+followups:
+  - Flip NEWS_SENTIMENT_SCORER=llm near the ~30d eval (~2027-01-04) or
+    record the seam date; re-verify a real completion that day first.
+  - If set/thb n_headlines stay ~single digits, consider Thai-language
+    Google News (hl=th) or a different free source — card it then.
+  - LLM re-score pass over news_headlines_*.jsonl can upgrade lexicon
+    misses (e.g. "US Dollar vs Thai Baht holds gains" phrasing) once
+    the scorer lane is trusted.

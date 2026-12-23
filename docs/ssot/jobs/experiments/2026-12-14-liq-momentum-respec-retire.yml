@@ -1,0 +1,40 @@
+title: Liquidity-gated momentum re-spec and retirement decision
+subtitle: Card liq-momentum-demote-or-respec — ungated mom6 + gate sweep through the canonical basket-Oracle; factor retired from Wave 1
+icon: chart-line
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  card: liq-momentum-demote-or-respec
+  program_card: trading-strategy-evaluation-program
+  summary: >-
+    Tony answered the card's open request with `respec-then-decide`: run one
+    re-spec pass — ungated mom6 + alternative liquidity gates through the
+    canonical basket-Oracle — then bring the retire/keep decision back with
+    numbers. The pass ran and the decision is RETIRE.
+
+    Decision recorded: strategy-registry.json — liquidity-gated-momentum
+    removed from wave_1, status=retire, decision block + execution_notes
+    pointer added; entry, code and committed ledgers/position artifacts kept
+    for provenance. Wave 1 Gods are now neglect-liquidity + mai-dual-momentum.
+
+    (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: docs/reports/2026-12-13-set-momentum-pit-universe.md.)
+  artifacts:
+    - experiments/trading-strategy-eval/respec_liqgate_momentum.py
+    - experiments/trading-strategy-eval/strategy-registry.json
+    - docs/reports/trading-strategy-eval/respec-liqgate/respec-scorecards.json
+    - docs/reports/trading-strategy-eval/respec-liqgate/respec-oracle-replay.md
+    - docs/reports/trading-strategy-eval/respec-liqgate/respec-oracle-episodes.csv
+    - docs/reports/trading-strategy-eval/respec-liqgate/respec-position-episodes.csv
+
+  verification: |
+    - mom6-liq50m reproduction matches canonical merge-time numbers exactly:
+      363 episodes, actual median -2.39%, oracle median +13.05%, capture
+      median -20.66%.
+    - All seven variants scored through identical engine parameters; only
+      the liquidity gate differs (verified in respec-scorecards.json
+      variants block).
+    - strategy-registry.json parses as valid JSON; wave_1 now lists two Gods.
+    - Survivorship caveat applies to absolute returns; capture ratios are
+      relative to the same positions' hindsight oracle so the gate
+      comparison is internally valid.

@@ -1,0 +1,95 @@
+---
+title: "mddb-embed verify bar — window recheck #7 19:30 +07: green at ~7.2h/24h, backup-window risk assessed"
+subtitle: >
+  2026-12-22 ~19:25-19:35 +07: dispatch
+  20261222-192444-remainder-of-mddb-embed-throug (con01). Seventh
+  re-measurement of the clean window opened by the 12:18 wedge-watchdog
+  restart. All 3 verify axes still green; queue burst ceiling unchanged
+  (max=76, drained in ~4min). This run deep-dived the last unexplored
+  in-window risk — tomorrow 02:34 mddb-backup's ~17min native /v1/backup
+  leg against mddb-cms :11027 — and confirmed the watchdog's
+  backup-active restart guard + canary margin make it safe.
+icon: database-check
+date: 2026-12-22
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+status: window-in-progress-green
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window: "2026-12-22 12:20 -> 2026-12-22 ~19:30 +07 (~7.2h of required 24h; earliest honest close ~12:20 2026-12-23)"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "2026-12-22 12:20" (watchdog canary journal, ~2min cadence)
+  + curl /v1/health on 100.102.134.91:11027
+  + watchdog state.json + journalctl queue-depth series around the
+  17:29-17:37 burst + mddb-backup.sh / ssot.jobs.yml / watchdog source
+  review for the 02:34 in-window backup leg + list-timers re-sweep +
+  md5sum payload checks.
+
+results:
+  canary_add:
+    samples: 214
+    ok: 213
+    fail: 1
+    all_probe_p95_s: 0.0
+    ok_latency: "p50=0.0s p95=0.0s max=0.2s"
+    sole_fail: "same 12:18 boundary probe as all prior rechecks (journal-entry-time vs probe-time skew)"
+    verdict: "PASS — p95 axis green"
+  embed_queue_depth:
+    n: 213
+    p50: 2
+    p95: 47
+    max: 76
+    violations_ge_100: 0
+    time_series: "burst peaked depth=72 at 17:31, drained 72->18->0 by 17:37 (~4min); live depth=8/4000 dropped=0 at 19:25; no sample >=100 all window"
+    verdict: "PASS — burst ceiling still 76 vs bar 100; drain rate during burst ~18 embeds/min"
+  watchdog_restarts: 0
+  cms_service_starts: 0
+  write_timeout_warnings: 0
+  overall: "PASS on all 3 axes — but only ~7.2h of the required 24h elapsed; verify item stays partial"
+
+item_3_backpressure_reconfirmed:
+  health: "GET /v1/health -> 200 healthy, writeAdmission{inflight:0, limit:16, refused:0}, vectorIndexCheckpoints{fromDisk:19, partial:0, rebuilt:0}, freeBytes=42.5GB"
+  image: "localhost/mddb:2.19.14-vectorskip (writegate line)"
+  watchdog_state: "consecutive_failures=0, last_status=ok, last_ok_at=19:25, restarts_today=1 (the 12:18 wedge restart, pre-window), last_queue depth=8/4000 dropped=0"
+  uptime_note: "idc03 up 9h45m at 19:25 (boot ~09:40 today) — no reboot since timer armed ~14:30; transient timer survives"
+
+backup_window_assessment:
+  risk: "mddb-backup.timer fires 2026-12-23 02:34 INSIDE the verify window; its cms leg runs native /v1/backup against mddb-cms :11027"
+  measured_leg: "today's run 02:34->02:51:52 — cms leg ~17min, artifact mddb-cms-20261222-0234.db.gz 2.0G gz, 'backup ok (native, server-verified)'"
+  restart_safety: "cms-wedge-watchdog.py backup_active() defers restart while mddb-backup.service is active/activating — zero-watchdog-restarts axis cannot break during the leg even if canary fails"
+  canary_margin: "backup is a bbolt read-tx copy + host-side gzip pull — writes nothing to cms, no embed-queue load; even if EVERY ~2min probe failed for the full ~17min leg (~9 probes of ~720 in window = ~1.3%) all-probe p95 stays <5s; observed canary margin is 0.2s ok-max vs 10s bound"
+  residual: "only failure mode is sustained CPU/IO starvation pushing /v1/add past 10s or write-admission 503s — queue depth 8/4000 and refused=0 say no pressure; judged low-risk, no mitigation needed"
+  verdict: "PASS — backup leg is the best-understood remaining in-window event; watchdog guard covers the restart axis by design"
+
+scheduled_jobs_inside_window:
+  rechecked_at: "2026-12-22 ~19:28 +07 — same set as recheck #6 (memory-standard 00:38 notify-only, mddb-backup 02:34 assessed above, mddb-ops-daily-restart 04:32 restarts :11026 not :11027, pre-upgrade-prune 05:19 files-only, mddb-restart Sundays outside, embed-probe ~14min read-only canary, yomi-mddb-digest hourly writes already ran in-window green)"
+  verdict: "no scheduled unit inside window restarts or degrades mddb-cms.service"
+
+timer_payload_reverified:
+  timer: "mddb-embed-verify-24h.timer NEXT Wed 2026-12-23 13:00:00 +07 (~17.5h at check)"
+  poster_md5: "105ef04e87f402efd25153ff108a66c6 — ~/.local/bin/mddb-embed-verify-24h-post.py == ~/CascadeProjects/chaba/scripts/mddb/verify-add-bar-post.py (exec checkout already synced)"
+
+next_steps: |
+  2026-12-23 13:00 +07 the timer posts [verify-bar] auto-remeasure +
+  do=queue. PASS -> claimed dispatch re-runs verify-add-bar.py --host
+  idc03 --since "24 hours ago" for the trail doc and declares the verify
+  item done. FAIL -> failing axis names the surface; queue_depth
+  failure means embed-upstream burst capacity. If idc03 rebooted before
+  13:00, no auto-post — re-arm:
+    ssh idc03 'systemd-run --user --on-calendar="<new fire time>" \
+      --unit=mddb-embed-verify-24h --collect \
+      python3 ~/.local/bin/mddb-embed-verify-24h-post.py'
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-6.yml (prior recheck #6, 18:56)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml (armed timer mechanism + limits)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml (prior 24h FAIL measurement + method)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 decision)
+  - scripts/mddb/verify-add-bar.py (the measurement)
+  - scripts/mddb/verify-add-bar-post.py (timer payload)
+  - scripts/mddb/cms-wedge-watchdog.py (backup_active guard + canary semantics)

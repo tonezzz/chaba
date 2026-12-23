@@ -1,0 +1,147 @@
+id: ops-lane-gate-provider-auth-evidence
+title: 'lane_gate: provider.auth/no-route failures count as executed stage evidence'
+column: done
+updated: 2026-12-18 23:04
+priority: high
+tags:
+- opencode-lane
+- lane-gate
+spec: 'S0 climb epoch-5: 6 job runs died ~18s on provider.auth 403 (model not available for API key — shadow_eval
+  bench_key() picked LITELLM_KEY_BENCH which lacks gemini-3.5-flash-lite access; CHABA key has it). Each recorded
+  wall_s~18>0 so _executed() counted them as real executions -> verified rate 0.286, window dead. Same class as
+  the 04fcd6b admission-denial fix: infra/routing failures are not stage evidence. Fix options: (a) plumb provider
+  error type from events.jsonl into failure_reason (provider_auth) and exclude from _executed()/gate evidence; (b)
+  s0-run records wall_s=0 when the run never reached first token. Also: bench_key() verify only checks /v1/models
+  auth, not per-model access — key passes verify then 403s at chat time. Workaround used: export LITELLM_KEY_BENCH=$LITELLM_KEY_CHABA.
+  Found 2026-12-18 during OPS lane requalification.'
+ref: SEC-0129
+comms:
+- at: 2026-12-18 17:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 21:44
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:44
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: started devin-task-20261218-214607-s0-climb-epoch-5-6-job-runs-di on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): LiteLLM per-key model allowlists differ: LITELLM_KEY_BENCH is alias-restricted
+    (; Provider-outage-poisoned epochs still need requalify before retry — banked failu; LiteLLM does NOT fail over
+    between same-`model_name` deployments for `/v1/embedd; This card''s lane_envelope was ops-readonly/report-class
+    but the spec is real cod; litellm provider probe needs LITELLM_KEY_BENCH/CHABA env or litellm-keys.env — t;
+    [timer-alert-idc03-chaba-bge-education-shadow] finished (fail'
+- at: 2026-12-18 21:48
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-214607-s0-climb-epoch-5-6-job-runs-di.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 21:48
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 22:18'
+- at: 2026-12-18 21:48
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:49
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:08
+  from: con01
+  text: claimed
+- at: 2026-12-18 22:08
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 22:09
+  from: chaba
+  text: started devin-task-20261218-220918-s0-climb-epoch-5-6-job-runs-di on con01 (dispatch executor=claude)
+- at: 2026-12-18 22:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ops-lane-gate-provider-auth-evidence] finished (failed): exit=1 evin-task-20261;
+    [ops-lane-gate-provider-auth-evidence] primer injected 8 lesson(s): LiteLLM per-; LiteLLM per-key model allowlists
+    differ: LITELLM_KEY_BENCH is alias-restricted (; Provider-outage-poisoned epochs still need requalify before
+    retry — banked failu; LiteLLM does NOT fail over between same-`model_name` deployments for `/v1/embedd; This
+    card''s lane_envelope was ops-readonly/report-class but t'
+- at: 2026-12-18 22:54
+  from: devin
+  text: 'DONE (attempt 2, con01/devin executor). Provider/routing deaths are now infra, not stage evidence: shadow_eval
+    parses opencode type:error events -> provider_error_kind() (provider_auth/quota/no_route/error); failure_reason=provider_*
+    flows through cmd_s0, opencode_profiles classify, and runner-agent closeout; _executed()/_infra_failure() excludes
+    provider_* AND the banked zero-token opencode shape (self-heals the 6 poisoned epoch-5 records — no ledger rewrite);
+    bench_key(model=) adds a 1-token c'
+- at: 2026-12-18 22:55
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.32090240051713137 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-18 23:00
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-220918-s0-climb-epoch-5-6-job-runs-di/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 23:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 23:00
+  from: chaba
+  text: pushed dispatch/20261218-220918-s0-climb-epoch-5-6-job-runs-di to origin
+- at: 2026-12-18 23:00
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 23:00
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 23:00
+  from: chaba
+  text: auto-merged b18b6f61 (dispatch/20261218-220918-s0-climb-epoch-5-6-job-runs-di) → origin/master
+- at: 2026-12-18 23:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-220918-s0-climb-epoch-5-6-job-runs-di,
+    branch dispatch/20261218-220918-s0-climb-epoch-5-6-job-runs-di'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605287
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-220918-s0-climb-epoch-5-6-job-runs-di/transcript.json
+    | devin-task-20261218-220918-s0-climb-epoch-5-6-job-runs-di.service: Consumed 24min 2.951s CPU time, 743.2M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 evin-task-20261218-214607-s0-climb-epoch-5-6-job-runs-di.service: Failed with result ''exit-code''.
+    | devin-task-20261218-214607-s0-climb-epoch-5-6-job-runs-di.service: Consumed 3.540s CPU time over 4.112s wall
+    clock time, 212.5M memory peak.'
+  runner: con01
+  task_id: 20261218-220918-s0-climb-epoch-5-6-job-runs-di
+  verified: true
+claim:
+  since: 2026-12-18 22:08
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 23:04
+  note: verified — evidence checks green, closing itself

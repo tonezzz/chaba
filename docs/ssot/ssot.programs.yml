@@ -1,0 +1,149 @@
+title: Program Registry
+subtitle: Canonical program slugs for the kanban card `program:` field — the
+  referential-integrity anchor for program-grouped board surfaces (CMS
+  rollups, KNB-1749 renderer, epic tracking)
+icon: 🗂️
+version: 1
+
+# Why this file exists (card card-schema-program-registry-validation,
+# 2026-12-19, root cause of the dev-kanban CMS accuracy audit): card
+# `program:` was a write-anything string — slugs became section titles,
+# epics were convention-only, and nothing stopped a typo from minting a
+# new "program". This registry is the single source of truth: a card's
+# program must be absent or listed under `programs:`.
+#
+# Consumers:
+#   - scripts/ssot-validate-all.mjs — CI lint over docs/ssot/kanban/**
+#   - scripts/board/card_schema.py — shared helper used by board-api
+#     (/card create, /card-set) and the merge-card-yaml git driver
+#   - KNB-1749 CMS renderer — program values are registry-clean by
+#     construction once lint errors are enabled
+#
+# Adding a program: add the slug under `programs:` with at least a
+# `status:` and either `epic:` (card id of the program epic) or
+# `epic_exempt: true` (programs that legitimately have no single epic —
+# say why in `note:`). Do NOT invent slugs ad hoc on cards.
+
+config:
+  last_updated: "2026-12-20"
+  maintainer: tony
+  status: active
+  # Burn-in ladder (card spec): unknown programs and missing epics are
+  # WARNINGS while the seed settles; flip to "error" ~2 weeks after the
+  # seed merges once the violation baseline is clean. `column` is
+  # already error — live vocab is fully codified and clean today.
+  # flip_after is the enforced deadline (card kanban-lint-flip-deadline,
+  # 2026-12-20): once today passes it, ssot-validate-all promotes warn
+  # to error for the gated rules (program, ref_unique) — warnings
+  # normalize and get ignored, so the flip is code, not memory. If
+  # violations remain at flip time, EXTEND flip_after with a comment
+  # here explaining why — never let CI go red. epic/spec_freshness are
+  # outside the flip set (spec_freshness carries a large legacy
+  # baseline; its burn-down is a separate track).
+  lint:
+    column: error          # card column must be in the ssot.kanban.yml enum
+    program: warn          # program must be absent or registered here
+    epic: warn             # registered program needs epic: or epic_exempt:
+    ref_unique: warn       # ref CAT-NNNN unique across LIVE cards (and
+                           # live-vs-terminal pairs); terminal×terminal
+                           # dups are immutable history — silent
+                           # (card kanban-ref-duplicate-burndown)
+    spec_freshness: warn   # spec/brief citing live infra needs fresh spec_verified
+    flip_after: "2026-12-26"  # burn-in deadline — see comment above
+  spec_freshness_days: 90  # spec_verified older than this + infra refs -> warn
+
+programs:
+  # --- advancement machinery (umbrella) ---
+  chaba-ci:
+    status: active
+    owner: tony
+    epic_exempt: true
+    note: >-
+      Continuous-improvement umbrella (see ssot.kanban.yml `programs:`) —
+      no single epic card; the work IS the machinery (guards, watchers,
+      canaries, bench infra, standards, dispatch/board plumbing).
+
+  # --- edge-exhaust family (historical strategy edge testing) ---
+  edge-exhaust:
+    status: active
+    epic: edge-exhaust-program
+    note: umbrella slug for the edge-exhaustion program family.
+  edge-exhaust-program:
+    status: active
+    epic_exempt: true
+    note: >-
+      IS the epic card (docs/ssot/kanban/cards/edge-exhaust-program.yml,
+      column done) — also used as a program value on gate cards; kept
+      registered so those values stay clean.
+  edge-exhaust-signal-geometry:
+    status: active
+    epic: edge-exhaust-program
+    note: signal-geometry sub-program under the edge-exhaust umbrella.
+
+  # --- trading research ---
+  trading-strategy-evaluation:
+    status: active
+    epic: trading-strategy-evaluation-program
+  trading-strategy-evaluation-program:
+    status: active
+    epic_exempt: true
+    note: IS the epic card (BEN-2373, column done); slug also used as a
+      program value — kept registered.
+  trading-lifecycle:
+    status: active
+    epic: trading-lifecycle-program
+    note: TRL — stage-gate pipeline for strategy exploration (OPS-2597).
+  trl:
+    status: planned
+    epic: trading-lifecycle-program
+    note: >-
+      Short alias anticipated by KNB-1749/TRL cards; no live card uses
+      it yet — registered so the renderer can rely on the value.
+      Canonical slug is trading-lifecycle; prefer it on new cards.
+  set-trading-strategy:
+    status: active
+    epic_exempt: true
+    note: SET (Stock Exchange of Thailand) strategy book family.
+  vi-value-investor:
+    status: active
+    epic_exempt: true
+    note: Vietnam value-investing book family.
+  trading-skill-gym:
+    status: active
+    epic_exempt: true
+    note: trading skill-gym / bench lane.
+
+  # --- platform / infra programs ---
+  devnest:
+    status: active
+    epic_exempt: true
+    note: DevNest runner/capacity program.
+  nesttools:
+    status: active
+    epic_exempt: true
+    note: NestTools MCP/tooling surface program.
+  logs-digest:
+    status: active
+    epic_exempt: true
+    note: log-shipper/digest pipeline family.
+  ai-workforce:
+    status: active
+    epic_exempt: true
+    note: AI workforce / agent-lane program.
+  vcast:
+    status: active
+    epic_exempt: true
+    note: vcast casting program.
+  chaba-phone:
+    status: planned
+    epic_exempt: true
+    note: >-
+      Anticipated by KNB-1749 (honor-phone-native-app lineage); no live
+      card uses the slug yet — registered ahead of first use.
+  OPS-2547:
+    status: active
+    epic_exempt: true
+    note: >-
+      Legacy/misfiled slug — looks like a ref id used as a program
+      value on one card. Registered so existing data validates; do NOT
+      use on new cards (rename candidate at next touch).

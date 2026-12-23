@@ -216,6 +216,310 @@ class Case(unittest.TestCase):
         self.assertFalse(res.get("empty_session"), res)
         self.assertIn("already in", res.get("note") or "")
 
+    def test_already_landed_on_stale_base_returns_before_push(self):
+        # kanban-selftest-71c594 (2026-12-04): merge-sweep landed the
+        # session head on the board host while this runner's
+        # origin/master was still stale — close_out judged ancestry on
+        # the stale ref, pushed, re-merged and lost the post-gate push
+        # race ('auto-merge not done: push rejected' on work already on
+        # origin; push/relay also failed against the GC'd worktree).
+        # The pre-push freshen must see the landed head and return
+        # merged+noop WITHOUT attempting the branch push.
+        commit(self.wt, "landed.py", "x=1\n", "work")
+        head = git(self.wt, "rev-parse", "HEAD").stdout.strip()
+        # the board host's merge: a separate clone lands the head on
+        # origin/master — self.main's origin/master stays stale
+        sweep = self.tmp / "sweep"
+        r = subprocess.run(["git", "clone", "-q", str(self.origin),
+                            str(sweep)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "fetch", "-q", str(self.wt), "HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "merge", "--no-ff", "--no-edit", "-m", "m",
+                "FETCH_HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        # sanity: self.main really is stale — head not yet an ancestor
+        # of its origin/master view
+        r = git(self.main, "merge-base", "--is-ancestor", head,
+                "origin/master")
+        self.assertNotEqual(r.returncode, 0)
+
+        res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+        self.assertFalse(res.get("empty_session"), res)
+        self.assertIn("already in", res.get("note") or "")
+        # no push/relay/merge was attempted on the stale view
+        self.assertFalse(res.get("pushed"), res)
+        self.assertFalse(res.get("push_error"), res)
+        self.assertFalse((res.get("relay") or {}).get("relayed"), res)
+        notes = dr.close_out_notes(res)
+        self.assertFalse(any("push failed" in n
+                             or "auto-merge not done" in n
+                             for n in notes), notes)
+
+    # --------------------------------- post-failure ancestry recheck
+    # OPS-2438 (card merge-sweep-check-ancestry-before-declar): the
+    # card comm read 'auto-merge not done: merge: dispatch/<tid> - not
+    # something we can merge' while the branch tip was ALREADY an
+    # ancestor of master — merge-sweep had landed it and GC'd the local
+    # branch mid-close-out. A merge failure must re-prove ancestry on a
+    # fresh base before crying failure.
+
+    def test_merge_failure_with_landed_head_reports_already_merged(self):
+        commit(self.wt, "landed.py", "x=1\n", "work")
+        real_sh = dr.sh
+        state = {"fetches": 0}
+
+        def flaky(cmd, timeout=30):
+            if cmd[:1] == ["git"] and "fetch" in cmd:
+                state["fetches"] += 1
+                if state["fetches"] <= 2:
+                    # keep origin/master stale through the pre-merge
+                    # checks so the session reaches the merge step
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if state["fetches"] == 3:
+                    # merge-sweep lands the head on origin mid-close-out
+                    r = git(self.main, "fetch", "-q", str(self.wt),
+                            "HEAD")
+                    assert r.returncode == 0, r.stderr
+                    r = git(self.main, "merge", "--no-ff", "--no-edit",
+                            "-m", "sweep merge", "FETCH_HEAD")
+                    assert r.returncode == 0, r.stderr
+                    r = git(self.main, "push", "-q", "origin", "master")
+                    assert r.returncode == 0, r.stderr
+            return real_sh(cmd, timeout=timeout)
+
+        boom = (False, [],
+                "merge: dispatch/x - not something we can merge", {}, [])
+        with mock.patch.object(dr, "sh", flaky), \
+                mock.patch.object(dr, "_merge_and_gate",
+                                  return_value=boom):
+            res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+        self.assertTrue(res.get("already_merged"), res)
+        self.assertIn("ancestor check", res.get("note") or "")
+        notes = dr.close_out_notes(res)
+        self.assertFalse(any("auto-merge not done" in n
+                             or "push failed" in n for n in notes), notes)
+        self.assertTrue(any("already in" in n for n in notes), notes)
+
+    def test_merge_failure_with_unmerged_head_reports_stranded(self):
+        # the reverse trap: merge fails AND the head still has commits
+        # outside origin/master — genuinely stranded; the comm must say
+        # so with the count, not 'already merged' and not a bare
+        # 'close will block'.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        boom = (False, [],
+                "merge: dispatch/x - not something we can merge", {}, [])
+        with mock.patch.object(dr, "_merge_and_gate",
+                               return_value=boom):
+            res = dr.close_out(self.card)
+        self.assertFalse(res.get("merged"), res)
+        self.assertFalse(res.get("already_merged"), res)
+        self.assertEqual(res.get("stranded"), 1)
+        notes = dr.close_out_notes(res)
+        hit = [n for n in notes if "auto-merge not done" in n]
+        self.assertTrue(hit, notes)
+        self.assertIn("STRANDED", hit[-1])
+        self.assertIn("1 commit(s) not in origin/master", hit[-1])
+
+    # ------------------------------------------- merge-push retry (OPS-1832)
+    # dispatch-auto-merge-fetch-retry: kanban-commit/merge-sweep move
+    # origin/master between the gate pass and the HEAD:<base> push — the
+    # non-FF rejection must fetch+resync+retry, not strand the card.
+
+    def _race_origin_master(self, moves: int):
+        """Wrap dr.sh so each merge push (HEAD:<base>) first advances
+        origin/master `moves` times — deterministic non-FF rejections.
+        Returns (patcher, state); state['n'] counts injected moves."""
+        real_sh = dr.sh
+        state = {"n": 0}
+
+        def flaky(cmd, timeout=30):
+            if (cmd[:1] == ["git"] and "push" in cmd
+                    and any(str(a).startswith("HEAD:") for a in cmd)):
+                if state["n"] < moves:
+                    state["n"] += 1
+                    commit(self.main, f"racer{state['n']}.txt",
+                           f"move {state['n']}\n", f"racer {state['n']}")
+                    git(self.main, "push", "-q", "origin", "master")
+            return real_sh(cmd, timeout=timeout)
+
+        return mock.patch.object(dr, "sh", flaky), state
+
+    def test_push_rejection_retries_on_fresh_master(self):
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(1)
+        with patcher:
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"), 2)
+        # both the raced upstream commit and the session work landed
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        self.assertTrue(self.remote_has("master", "racer1.txt"))
+        notes = dr.close_out_notes(res)
+        self.assertTrue(any("attempts" in n for n in notes), notes)
+        # idempotent: a second close-out sees the landed head and
+        # reports merged+noop — no double-merge, no new merge commit
+        res2 = dr.close_out(self.card)
+        self.assertTrue(res2.get("merged"), res2)
+        self.assertTrue(res2.get("noop"), res2)
+
+    def test_push_rejection_exhausts_attempts_for_sweep(self):
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(99)
+        with patcher:
+            res = dr.close_out(self.card)
+        self.assertFalse(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"),
+                         dr.AUTO_MERGE_PUSH_ATTEMPTS)
+        self.assertIn("push rejected", res.get("error") or "")
+        self.assertIn("merge-sweep", res.get("error") or "")
+        # the session branch still pushed — work is not stranded
+        r = git(self.main, "ls-remote", "--heads", "origin",
+                f"dispatch/{TID}")
+        self.assertIn(f"dispatch/{TID}", r.stdout)
+        self.assertFalse(self.remote_has("master", "feature.py"))
+        notes = dr.close_out_notes(res)
+        self.assertTrue(any("push rejected" in n for n in notes), notes)
+
+    def test_push_retries_reuse_test_gate_verdict(self):
+        # dispatch-merge-reconcile (the OPS-2291 strand): the pytest
+        # gate's ~minute window is what kept losing the non-FF race —
+        # every retry used to re-run the whole suite, giving
+        # kanban-commit another gate-length window to move master.
+        # Attempt 1 runs the full gate; retries rebuild via
+        # _merge_and_guard only, so the suite runs ONCE no matter how
+        # many races the push loses.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(2)
+        calls = {"n": 0}
+        real_gate = dr.baseline_aware_test_gate
+
+        def counting(wt, repo_name, base):
+            calls["n"] += 1
+            return real_gate(wt, repo_name, base)
+
+        with patcher, mock.patch.object(
+                dr, "baseline_aware_test_gate", counting):
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"), 3)
+        self.assertEqual(calls["n"], 1)  # gate ran once, retries were cheap
+        self.assertEqual((res.get("tests") or {}).get("merge_retry"), 3)
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        self.assertTrue(self.remote_has("master", "racer1.txt"))
+        self.assertTrue(self.remote_has("master", "racer2.txt"))
+
+    # ------------------------------------------- GC'd-after-merge verdict
+    # kanban-selftest-71c594 run 9 (2026-12-05): merge-sweep landed the
+    # branch and collected worktree+branch BEFORE close-out ran —
+    # session() resolved no repo_root and close_out reported 'no
+    # session repo … close will block until merged' even though the
+    # merge was already on origin/master. _gc_landed_verdict checks the
+    # durable evidence that survives ref GC: the per-session outcome
+    # doc on base, or a base commit naming the task id.
+
+    def _gc_session_refs(self) -> None:
+        """Simulate merge-sweep GC: worktree + branch gone; repos.conf
+        maps 'chaba' -> self.main so session()/verdict resolve it."""
+        r = git(self.main, "worktree", "remove", "--force", str(self.wt))
+        assert r.returncode == 0, r.stderr
+        r = git(self.main, "branch", "-D", f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        (self.tmp / "dispatch" / "repos.conf").write_text(
+            f"chaba {self.main} master\n")
+
+    def _sweep_merge(self, with_doc: bool = True) -> None:
+        """A board-host clone lands the session head on origin/master,
+        like merge-sweep does — self.main's origin/master stays stale
+        until the verdict's freshen fetch."""
+        if with_doc:
+            commit(self.wt, f"dispatch-outcome-{TID}.md",
+                   "outcome\n", "outcome doc")
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        sweep = self.tmp / "sweep"
+        r = subprocess.run(["git", "clone", "-q", str(self.origin),
+                            str(sweep)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "fetch", "-q", str(self.wt), "HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "merge", "--no-ff", "-m",
+                f"Merge branch 'dispatch/{TID}'", "FETCH_HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        # sanity: self.main really is stale
+        r = git(self.main, "merge-base", "--is-ancestor",
+                git(self.wt, "rev-parse", "HEAD").stdout.strip(),
+                "origin/master")
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_gc_after_merge_reports_merged(self):
+        self._sweep_merge(with_doc=True)
+        (self.tmp / "dispatch" / "tasks" / TID / "exit_code") \
+            .write_text("0\n")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+        self.assertIn("GC'd", res.get("note") or "")
+        notes = dr.close_out_notes(res)
+        self.assertFalse(any("auto-merge not done" in n
+                             for n in notes), notes)
+
+    def test_gc_merged_via_tid_commit_grep_no_doc(self):
+        # no outcome doc on base — the log --grep on the tid inside the
+        # merge message is the surviving evidence
+        self._sweep_merge(with_doc=False)
+        (self.tmp / "dispatch" / "tasks" / TID / "exit_code") \
+            .write_text("0\n")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+
+    def test_gc_unlanded_clean_exit_warns(self):
+        # exited 0 but nothing reached origin — refs gone means the
+        # work is genuinely lost; say so instead of the benign skip
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        (self.tmp / "dispatch" / "tasks" / TID / "exit_code") \
+            .write_text("0\n")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertFalse(res.get("merged"), res)
+        self.assertIn("may be unmerged", res.get("skipped") or "")
+        notes = dr.close_out_notes(res)
+        self.assertTrue(any("auto-merge not done" in n
+                            and "may be unmerged" in n
+                            for n in notes), notes)
+
+    def test_gc_no_exit_code_stays_unknown(self):
+        # killed unit — no exit_code means we can't distinguish lost
+        # work from a session that never produced any; keep the old
+        # benign skip rather than false-alarm
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertFalse(res.get("merged"), res)
+        self.assertTrue(
+            (res.get("skipped") or "").startswith("no session repo"),
+            res)
+
     def test_real_conflict_reports_paths(self):
         commit(self.wt, "file.txt", "session\n", "session change")
         commit(self.main, "file.txt", "upstream\n", "upstream change")
@@ -389,10 +693,12 @@ class Case(unittest.TestCase):
             res = dr.close_out(self.card)
 
         self.assertTrue(res["merged"], res)
-        adds = [b for u, b in posts if u.endswith("/add")
+        adds = [b for u, b in posts if u.endswith("/memory")
                 and b.get("collection") == dr.LESSON_BANK]
         self.assertEqual([d["key"] for d in adds],
                          [f"lesson/{TID}/0", f"lesson/{TID}/1"])
+        self.assertEqual(adds[0]["op"], "put")
+        self.assertEqual(adds[0]["from"], "chaba")
         self.assertEqual(adds[0]["contentMd"],
                          "git gotcha one never do x")
         meta = adds[0]["meta"]
@@ -412,7 +718,7 @@ class Case(unittest.TestCase):
         with mock.patch.object(dr.urllib.request, "urlopen",
                                fake_urlopen):
             dr.close_out(self.card)
-        adds2 = [b for u, b in posts if u.endswith("/add")
+        adds2 = [b for u, b in posts if u.endswith("/memory")
                  and b.get("collection") == dr.LESSON_BANK]
         self.assertEqual([d["key"] for d in adds2],
                          [f"lesson/{TID}/0", f"lesson/{TID}/1"])
@@ -694,6 +1000,32 @@ class Case(unittest.TestCase):
         commit(self.wt, "code.py", "x=1\n", "code")
         self.assertFalse(dr._docs_only_paths(self.wt, "origin/master"))
 
+    def test_gate_timeout_scales_with_load(self):
+        """gate_timeout_s: sub-minute budgets pass through (fixture
+        scale); suite budgets scale by loadavg1/ncpu, clamped to
+        [base, KANBAN_TESTGATE_TIMEOUT_MAX]; unreadable loadavg keeps
+        the base budget."""
+        self.assertEqual(dr.gate_timeout_s(1), 1)
+        self.assertEqual(dr.gate_timeout_s(30), 30)
+        with mock.patch.object(dr.os, "getloadavg",
+                               return_value=(8.0, 8.0, 8.0)), \
+                mock.patch.object(dr.os, "cpu_count", return_value=4):
+            # 8/4 = 2x oversubscription -> double the 240s budget
+            self.assertEqual(dr.gate_timeout_s(240), 480)
+            # runaway load clamps at GATE_LOAD_MAX (3x) and the
+            # absolute cap still applies
+            with mock.patch.object(dr.os, "getloadavg",
+                                   return_value=(64.0, 64.0, 64.0)):
+                self.assertEqual(dr.gate_timeout_s(240), 600)
+            # under-loaded hosts keep the configured budget
+        with mock.patch.object(dr.os, "getloadavg",
+                               return_value=(1.0, 1.0, 1.0)), \
+                mock.patch.object(dr.os, "cpu_count", return_value=4):
+            self.assertEqual(dr.gate_timeout_s(240), 240)
+        with mock.patch.object(dr.os, "getloadavg",
+                               side_effect=OSError("no loadavg")):
+            self.assertEqual(dr.gate_timeout_s(240), 240)
+
     def test_gate_missing_runner_fails_closed(self):
         """OPS-1191: a host without pytest must not merge with zero test
         evidence. "test gate skipped: pytest unavailable — fail-open"
@@ -754,12 +1086,14 @@ class Case(unittest.TestCase):
                "def test_dep():\n"
                "    assert venv_only_dep.answer == 42\n",
                "dep test")
-        # the held-merge half: with no venv resolvable, system python3
-        # cannot import the dep — the suite is red, exactly what held
-        # the line-multihome merge
+        # the held-merge half: with no qualifying venv the resolved
+        # interpreter can't see the dep — the suite is red, exactly
+        # what held the line-multihome merge. The lead interpreter is
+        # host-dependent (system python3 vs a served-checkout venv),
+        # so don't pin the prefix — the red verdict is the contract.
         r = dr.run_test_gate(self.wt, "chaba")
         self.assertFalse(r["ok"], r)
-        self.assertTrue(r["command"].startswith("python3 "), r)
+        self.assertIn("-m pytest", r["command"], r)
         self.assertTrue(any("venvdep" in f for f in r["failed"]), r)
         # the canonical checkout's .venv carries the dep. A shell shim
         # stands in for the venv python (real venvs are symlink +
@@ -783,18 +1117,22 @@ class Case(unittest.TestCase):
 
     def test_gate_skips_venv_without_pytest(self):
         """A venv whose python can't import pytest must not win —
-        otherwise the gate can't run and the merge is held unrunnable."""
+        otherwise the gate can't run and the merge is held unrunnable.
+        The fallback interpreter is whatever the resolver lands on
+        (system python3, a served-checkout venv, uv) — host-dependent,
+        so assert the bad venv lost, not a specific winner."""
         self._pin_repos_conf()
         commit(self.wt, "feature.py", "x=1\n", "work")
         # -S drops site-packages: the shim runs but `import pytest` fails
-        self._make_venv(self.main,
-                        "#!/bin/sh\nexec python3 -S \"$@\"\n")
+        bad_py = self._make_venv(self.main,
+                                 "#!/bin/sh\nexec python3 -S \"$@\"\n")
         res = dr.close_out(self.card)
         self.assertTrue(res["merged"], res)
-        self.assertEqual(res["tests"]["python"], "python3")
-        self.assertTrue(
-            res["tests"]["command"].startswith("python3 "),
-            res["tests"])
+        self.assertTrue(res["tests"]["ok"], res["tests"])
+        self.assertNotEqual(res["tests"]["python"], str(bad_py),
+                            res["tests"])
+        self.assertNotIn(str(bad_py), res["tests"]["command"],
+                         res["tests"])
 
     def test_gate_prefers_tree_venv_over_checkout(self):
         """Order: the tree under test's own venv outranks the canonical
@@ -823,6 +1161,74 @@ class Case(unittest.TestCase):
         self.assertEqual(cmd, f"{pin} -m pytest tests -k x -q")
         cmd, py = dr._resolve_gate_cmd("make test", self.wt, "chaba", cfg)
         self.assertEqual((cmd, py), ("make test", ""))
+
+    # ----------------------------------------- uv interpreter fallback
+    # mn01-class runners (38 'pytest unavailable' held merges
+    # 2026-12-01→10, all rescued by merge-sweep): no venv pytest, ambient
+    # python3 without pytest, but uv on PATH. The gate rewrites the
+    # python-led command to `uv run --with pytest` instead of holding
+    # the merge unrunnable.
+
+    def test_uv_gate_cmd_shape(self):
+        """Unit: the rewrite keeps the pytest tail, carries the repo's
+        uv_with deps, and refuses non-python commands / missing uv."""
+        self.assertEqual(dr._uv_gate_cmd("make test", "chaba"), "")
+        with mock.patch.object(dr, "_uv_bin", return_value=""):
+            self.assertEqual(
+                dr._uv_gate_cmd("python3 -m pytest t -q", "chaba"), "")
+        with mock.patch.object(dr, "_uv_bin", return_value="/x/uv"):
+            cmd = dr._uv_gate_cmd("python3 -m pytest tests -x -q",
+                                  "chaba")
+            self.assertTrue(
+                cmd.startswith("/x/uv run --quiet --no-project"), cmd)
+            self.assertIn("--with=pytest", cmd)
+            self.assertIn("--with=pyyaml", cmd)
+            self.assertTrue(cmd.endswith("python -m pytest tests -x -q"),
+                            cmd)
+            # unlisted repo falls back to the default dep set
+            cmd2 = dr._uv_gate_cmd("python3 -m pytest t -q", "other-repo")
+            self.assertIn("--with=pytest", cmd2)
+            self.assertIn("--with=pyyaml", cmd2)
+
+    def test_needs_uv_gate(self):
+        """The niche is exactly: python-led cmd + no resolved interpreter
+        + ambient python3 lacks pytest."""
+        with mock.patch.object(dr, "_has_pytest", return_value=True):
+            self.assertFalse(
+                dr._needs_uv_gate("python3 -m pytest t", ""))
+        with mock.patch.object(dr, "_has_pytest", return_value=False):
+            self.assertTrue(
+                dr._needs_uv_gate("python3 -m pytest t", ""))
+            self.assertFalse(
+                dr._needs_uv_gate("python3 -m pytest t", "/venv/py"))
+            self.assertFalse(dr._needs_uv_gate("make test", ""))
+
+    @unittest.skipUnless(_pytest_on("python3", sys.executable),
+                         "pytest not installed")
+    def test_gate_uv_fallback_unholds_merge(self):
+        """E2e: with no pytest-capable interpreter and a uv binary, the
+        close-out merge gate runs the suite under `uv run` and lands —
+        instead of the OPS-1191 unrunnable hold."""
+        self._pin_repos_conf()
+        # fake uv: skip `run` + option tokens, exec the command after
+        # `python` (here: real pytest via the ambient interpreter)
+        uv = self.tmp / "fakebin" / "uv"
+        uv.parent.mkdir(parents=True, exist_ok=True)
+        uv.write_text("#!/bin/sh\n"
+                      "while [ \"$1\" != python ]; do shift; done\n"
+                      "shift\n"
+                      "exec python3 \"$@\"\n")
+        uv.chmod(0o755)
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        with mock.patch.object(dr, "_has_pytest", return_value=False), \
+                mock.patch.object(dr, "_uv_bin", return_value=str(uv)):
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertTrue(res["tests"]["ok"], res)
+        self.assertIn("uv run", res["tests"]["command"])
+        self.assertIn("--with=pytest", res["tests"]["command"])
+        self.assertEqual(res["tests"]["python"], "uv")
+        self.assertTrue(self.remote_has("master", "feature.py"))
 
     @unittest.skipUnless(
         subprocess.run(["python3", "-c", "import pytest"],
@@ -980,7 +1386,7 @@ class MergeRetryTest(unittest.TestCase):
         # auto-retry never fired (kanban-autoretry-off-by-one).
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 1}\n", self.RES)
+            "merge_pending: true, attempts: 1}\n", self.RES)
         a = card["action"]
         self.assertEqual(a["status"], "queued")
         self.assertIs(a["verified"], False)
@@ -997,7 +1403,7 @@ class MergeRetryTest(unittest.TestCase):
         # no third dispatch, card stays unverified for a human.
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 2}\n", self.RES)
+            "merge_pending: true, attempts: 2}\n", self.RES)
         a = card["action"]
         self.assertNotEqual(a["status"], "queued")
         self.assertIs(a["verified"], False)
@@ -1008,7 +1414,7 @@ class MergeRetryTest(unittest.TestCase):
         # failure still leaves one retry slot.
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 2, max_attempts: 3}\n", self.RES)
+            "merge_pending: true, attempts: 2, max_attempts: 3}\n", self.RES)
         a = card["action"]
         self.assertEqual(a["status"], "queued")
         self.assertEqual(a["attempts"], 2)
@@ -1022,7 +1428,7 @@ class MergeRetryTest(unittest.TestCase):
         # second attempt even though the generic cap would allow it.
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 1, lane_envelope: {escalation: {max_retries: 0}}}\n",
+            "merge_pending: true, attempts: 1, lane_envelope: {escalation: {max_retries: 0}}}\n",
             self.RES)
         a = card["action"]
         self.assertNotEqual(a["status"], "queued")
@@ -1037,7 +1443,7 @@ class MergeRetryTest(unittest.TestCase):
         self.addCleanup(os.environ.pop, "KANBAN_AUTORETRY")
         card = self._merge_card(
             "action: {type: dispatch, status: done, task_id: t-gate, "
-            "attempts: 1}\n", self.RES)
+            "merge_pending: true, attempts: 1}\n", self.RES)
         a = card["action"]
         self.assertNotEqual(a["status"], "queued")
         self.assertIs(a["verified"], False)
@@ -1049,7 +1455,8 @@ class MergeRetryTest(unittest.TestCase):
         path = Path(td.name) / "ok-card.yml"
         path.write_text(
             "id: ok-card\ncolumn: review\n"
-            "action: {type: dispatch, status: done, task_id: t-ok}\n")
+            "action: {type: dispatch, status: done, task_id: t-ok, "
+            "merge_pending: true}\n")
         res = {"merged": True, "noop": True,
                "session": {"task_id": "t-ok"},
                "note": "dispatch/t-ok already in origin/master"}
@@ -1062,6 +1469,35 @@ class MergeRetryTest(unittest.TestCase):
         self.assertEqual(out, "noop")
         card = yaml.safe_load(path.read_text())
         self.assertIs(card["action"]["verified"], True)
+
+    def test_transient_merge_failure_keeps_merge_pending(self):
+        # dispatch-merge-reconcile: a close_out outcome that is neither
+        # merged nor a checked failure (push race exhausted, fetch
+        # error, session refs gone) may leave the branch unmerged on
+        # origin — the merge_pending marker must SURVIVE phase B so
+        # merge-sweep's origin dispatch/* reconcile and the board's
+        # 'merge not confirmed' check both see it. Previously the flag
+        # was popped unconditionally and the strand was silent.
+        card = self._merge_card(
+            "action: {type: dispatch, status: done, task_id: t-x, "
+            "merge_pending: true, attempts: 1}\n",
+            {"merged": False,
+             "error": "push rejected after 5 attempt(s) — left for "
+                      "merge-sweep: non-fast-forward"})
+        a = card["action"]
+        self.assertTrue(a.get("merge_pending"))
+        self.assertNotEqual(a.get("status"), "queued")
+        self.assertNotEqual(a.get("verified"), False)
+
+    def test_noop_close_out_clears_merge_pending(self):
+        # a noop session produced nothing to merge — the pending
+        # marker has no meaning and must not linger on the card.
+        card = self._merge_card(
+            "action: {type: dispatch, status: done, task_id: t-np, "
+            "merge_pending: true}\n",
+            {"merged": False, "noop": True,
+             "skipped": "not a dispatch session"})
+        self.assertNotIn("merge_pending", card["action"])
 
     def _finish_card(self, state: str, evidence: tuple) -> dict:
         mod = self.mod
@@ -1138,7 +1574,8 @@ class MergeRetryTest(unittest.TestCase):
             path = Path(td.name) / "bad-card.yml"
             path.write_text(
                 "id: bad-card\ncolumn: review\n"
-                "action: {type: dispatch, status: done, task_id: t-x}\n")
+                "action: {type: dispatch, status: done, task_id: t-x, "
+                "merge_pending: true}\n")
             res = {"merged": True, "session": {"task_id": "t-x"},
                    "note": "auto-merged abc12345 (dispatch/t-x) "
                            "→ origin/master"}

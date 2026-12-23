@@ -1,0 +1,86 @@
+id: jobs/infrastructure/2026-12-09-tei-rerank-latency-bench
+title: TEI rerank latency bench — CPU vs GPU serving cost, depth knee at 20
+date: 2026-12-09
+host: idc02 (bench runner), con01 (TEI-CPU leg), tony-omen (bge-server + GPU probes)
+session: devin-dispatch 20261209-084101-see-reports-tei-rerank-eval-20
+status: complete — report + artifacts committed on dispatch branch
+card: tei-rerank-adoption
+
+summary: >-
+  Serving-cost bench for the bge-reranker-v2-m3 adoption decision
+  (follow-up to tei-reranker-eval-complete which proved quality:
+  +0.213 nDCG@10). Measured /rerank latency at depths 10/20/30 on the
+  same 50q half-Thai eval set, plus offline depth-vs-quality rescore
+  from full 30-score vectors (d30 reproduces eval nDCG exactly —
+  0.7523). NO prod wiring. Headline: CPU rerank is 10-120s/query at
+  useful depths even on the quietest fleet host — not interactive
+  viable; omen GPU fp16 serves the same weights at ~96ms/pair (~3s
+  at d30) and fits in ~1.15G VRAM alongside the resident llama
+  pins. Depth 20 is the quality knee (84% of d30 lift).
+
+findings:
+  cpu_latency: >-
+    con01 TEI-CPU quadlet (8c EPYC, shared job host load ~2-19):
+    d10 p50 9.8s / d20 p50 36.7s / d30 p50 59.8s p95 113.1s (n=48).
+    Latency is dominated by pool token volume (corr(chars,lat)~0.8),
+    not host choice — EN pools slower than TH. omen bge-server under
+    swap-death (load 25-50): flat ~30-60s regardless of depth —
+    contention-dominated. Verdict: CPU only works for async/
+    post-search rerank; never for blocking search.
+  gpu_leg: >-
+    TEI turing-1.10.1 cuda image CANNOT serve bge-reranker-v2-m3 —
+    candle CUDA backend fails at init (cannot find tensor
+    embeddings.word_embeddings.weight; XLM-R cross-encoder arch
+    unsupported). transformers fp16 probe on omen GTX1650 loaded
+    alongside both prod llama-servers (~2.3G pinned): +1.15G VRAM,
+    96ms/pair under GPU contention (~57ms/pair fp32 measured
+    historically). GPU serving = bge-rerank-server.py fp16, NOT a
+    stock TEI cuda quadlet (would need ONNX export path).
+  host_reality: >-
+    omen was in swap-death during bench (30G RAM, ~38G/39G swap,
+    load 25-50) — tei-rerank-bge CPU quadlet never reached /health
+    in 28min (stopped); nothing new belongs on omen until the
+    tei-cuda-leg-vram-budget cleanup lands. con01 is the only
+    plausible dedicated-CPU host and it is job-bursty — no truly
+    idle CPU exists in the fleet.
+  depth_knee: >-
+    Offline rescore of saved per-pair scores (n=48 judged): nDCG@10
+    d10 0.614 / d15 0.669 / d20 0.718 / d25 0.720 / d30 0.752 vs
+    vector 0.539. d20 retains ~84% of the lift; d25≈d20 (noise);
+    d30's +0.034 costs ~1.5x latency (linear in pairs). Recommend
+    depth 20 default; revisit if GPU makes d30 ~free.
+  serving_parity: >-
+    tei-bge and bge-server remain quality-parity (same weights,
+    eval CIs overlap). TEI gives standard /rerank+health+batching
+    for a dedicated-CPU/async leg; bge-server is the only thing that
+    runs on omen GPU today and is already deployed+authed.
+
+recommendation: >-
+  (1) Serving: bge-rerank-server.py fp16 for the GPU leg now; TEI-CPU
+  quadlet for dedicated-CPU/async. Do NOT adopt TEI cuda image for
+  this model without ONNX export. (2) Host: omen GPU fp16 is the
+  only measured sub-5s path — gated on VRAM budget cleanup or
+  accepting ~1.2G more pressure; con01-class CPU = async only.
+  (3) Depth 20. (4) Integration: async rerank behind the search
+  path first (no user-facing latency); sync rerank requires GPU.
+
+artifacts:
+  report: reports/tei-rerank-latency-2026-12-09.md
+  eval_dir: evals/tei-rerank-latency-2026-12-09/ (latency-bench.py,
+    depth-score.py, gpu-probe.py committed; out/ gitignored —
+    scores-tei-con01.json 48q x 30 scores, lat-*.json, depth-score.json)
+  upstream_eval: evals/tei-rerank-2026-12-08/ + reports/tei-rerank-eval-2026-12-08.md
+    (carried onto this branch — prior dispatch merge was held by a
+    test-gate failure; identical blobs merge cleanly either way)
+
+lessons:
+  - Run latency benches SINGLE-CLIENT per backend — a concurrent
+    scores pass inflated d10 p50 ~3x before I noticed; sequence or
+    isolate arms on the same service.
+  - TEI cuda/candle backend silently can't serve XLM-R cross-
+    encoders — check backend init logs before assuming VRAM is the
+    only GPU blocker.
+  - omen GPU fits fp16 bge-reranker-v2-m3 in ~1.15G even with both
+    llama pins resident — fp32 (~2.3G) would not.
+  - Pool token volume, not host class, dominates rerank latency
+    variance (corr ~0.8) — report per-query spread, not just p50.

@@ -1,0 +1,227 @@
+id: ada-voice-ws-log-hygiene-hardening-20261222
+title: 'ada-voice: hash device_id in ws logs + subprotocol auth for ada-webchat-card'
+column: review
+updated: 2026-12-22 23:13
+priority: medium
+tags:
+- ada-voice
+- security
+- logging
+- webchat
+spec: 'Finish ws credential hygiene in ada-voice (parents SEC-2888 / SEC-3013). Backend log_redact.py is merged
+  to origin/main (01c543a9) and goes live via the deploy card ada-voice-deploy-log-redact-idc03-20261222 (OPS-3080).
+  Two hardening items remain — both are code changes in THIS repo plus a deploy+verify.
+
+
+  1. Hash device_id in logs (parent spec: "consider hashing device_id in logs too"). device_id is the second factor
+  for device-bound keys (enforce_device TOFU) — plaintext in journal hands journal-readers the (key, device) pair
+  if an api_key leaks via another channel. In backend/log_redact.py add a hash pass alongside SecretScrubFilter:
+  query param device_id=<v> → device_id=dev-<sha256(v).hexdigest()[:12]>. Deterministic so the same device still
+  correlates across log lines; unkeyed sha256 is fine (values are random UUIDs, not guessable). The AUTH path must
+  keep the raw device_id — transform log output only, never ws.query_params. Update tests/test_log_redact.py and
+  docs/kb/ada-secrets-hygiene.md (the "device_id/channel/chat_id stay visible" note).
+
+
+  2. ada-webchat-card off ?api_key= — the last query-key client. pwa/cards/ada-webchat-card.js is a cross-origin
+  widget on the boards WP site: no cookie possible (CORS allow_credentials=False, SameSite=Lax) and browsers cannot
+  set WS headers, so SEC-3013 deliberately kept ?api_key= with server-side scrub as the protection. Remove it properly
+  via ws subprotocol auth: client offers Sec-WebSocket-Protocol "ada-auth, ada-key.<key>"; auth.websocket_caller/websocket_authorized
+  parse the ada-key.* token as the provided key (same precedence slot as x-api-key header); pwa_server.py /ws accepts
+  with subprotocol="ada-auth" when the client offered it; migrate pwa/cards/ada-webchat-card.js to subprotocol with
+  ?api_key= fallback for older lanes. Keep query+header+cookie fallbacks server-side for non-browser clients. Cover
+  with tests (auth header parse + redact unchanged).
+
+
+  3. Deploy + verify: after merge, run ~/.local/bin/deploy-ada.sh on idc03 (deploy-only checkout — do not hand-edit),
+  then journalctl --user -u ada-ha-tony must show device_id=dev-<hash> (never raw) and no api_key= on new connects;
+  confirm a webchat card session still connects (channel=web ready frame).
+
+
+  repo: ada-voice. If OPS-3080 (deploy card) already ran, this deploy carries only this delta; if not, this deploy
+  activates redaction too — either order converges.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  status: done
+  queued_at: 1797953291
+  runner: idc02
+  attempts: 1
+  task_id: 20261222-224307-finish-ws-credential-hygiene-i
+  sweep:
+    stale_running: 2026-12-22 22:58
+    merge_err: 2026-12-22 22:58
+    verify_hold: 2026-12-22 23:00
+    close_held: 2026-12-22 23:13
+    spec_cov_carded: ada-voice-ws-log-hygiene-hardening-20261222-spec-gap
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-224307-finish-ws-credential-hygiene-i/transcript.json
+    | devin-task-20261222-224307-finish-ws-credential-hygiene-i.service: Consumed 2min 22.022s CPU time, 262.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
+ref: SEC-3081
+comms:
+- at: 2026-12-22 21:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-deploy-log-redact-idc03-20261222'' (backlog/idle shares
+    activate, leak, main, redact, redaction)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, plaintext, scrub, secret)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares connect,
+    logging, query)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, confirm,
+    credential, secret)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares connect, protection)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    connect, hardening)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, hand, sec)'
+- at: 2026-12-22 22:28
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.18 > 0.7)'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 22:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 22:29
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.85 > 0.8)'
+- at: 2026-12-22 22:41
+  from: idc02
+  text: claimed
+- at: 2026-12-22 22:43
+  from: chaba
+  text: started devin-task-20261222-224307-finish-ws-credential-hygiene-i on idc02 (dispatch executor=devin)
+- at: 2026-12-22 22:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc03 deploy-ada.sh fetches `origin` = tony-dell''s LOCAL checkout path, not
+    GitH; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; [ada-voice-ws-api-key-leaks-into-uvicorn-2248c0]
+    primer injected 8 lesson(s): ad; [install-ada-voice-drop-29-ada-market-quo-b1ee0c] primer injected 8 lesson(s):
+    i; "merge-sweep can false-positive a live dispatch as inactive and auto-retry the s; [install-ada-voice-drop-29-ada-market-quo-b1ee0c]
+    DONE — drop'
+- at: 2026-12-22 22:46
+  from: devin
+  text: 'started on idc02 worktree: implementing device_id hash in log_redact + ws subprotocol auth (ada-key.*)
+    for ada-webchat-card; OPS-3080 confirmed done so idc03 already runs redaction — this delta deploys post-merge'
+- at: 2026-12-22 22:54
+  from: devin
+  text: 'DONE (code) — branch dispatch/20261222-224307-finish-ws-credential-hygiene-i @ b2bba33 (code 8275bb8 +
+    docs). (1) log_redact hashes device_id=<v> → dev-<sha256[:12]>, deterministic, auth path untouched. (2) ada-key.*
+    WS subprotocol auth: auth.websocket_caller precedence header→subprotocol→query→cookie, /ws echoes ada-auth,
+    ada-webchat-card offers subprotocols keyless-URL with one-shot ?api_key= fallback + re-probe. pytest 2174 pass,
+    tool-lint clean, live uvicorn smoke verified: negotiated ada-au'
+- at: 2026-12-22 22:57
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-224307-finish-ws-credential-hygiene-i no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 22:57
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261222-224307-finish-ws-credential-hygiene-i failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-22 23:00
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-224307-finish-ws-credential-hygiene-i/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 23:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 23:00
+  from: chaba
+  text: pushed dispatch/20261222-224307-finish-ws-credential-hygiene-i to origin
+- at: 2026-12-22 23:00
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 254.0s)
+- at: 2026-12-22 23:00
+  from: chaba
+  text: auto-merged 972ecdc2 (dispatch/20261222-224307-finish-ws-credential-hygiene-i) → origin/main
+- at: 2026-12-22 23:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-224307-finish-ws-credential-hygiene-i,
+    branch dispatch/20261222-224307-finish-ws-credential-hygiene-i'
+- at: 2026-12-22 23:00
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-224307-finish-ws-credential-hygiene-i already in origin/main but verified
+    withheld — work present (outcome doc dispatch-outcome-20261222-224307-finish-ws-credential-hygiene-i.md) but
+    the unit exit is unverifiable (no exit record)'
+- at: 2026-12-22 23:00
+  from: local
+  text: 'pub alert: card unverified: ada-voice-ws-log-hygiene-hardening-20261222 on idc03 — verified withheld —
+    work present (outcome doc dispatch-outcome-20261222-224307-finish-ws-credential-hygiene-i.md) but th — verified
+    withheld — work present (outcome doc dispatch-outcome-20261222-224307-finish-ws-credential-hygiene-i.md) but
+    the unit exit is unverifiable (no exit rec [evt-b407f5514fcb4492]'
+- at: 2026-12-22 23:12
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-224307-finish-ws-credential-hygiene-i.md
+    declares not-done/partial: "3. Deploy + verify on idc03 — deploy-ada.sh after merge, jou")'
+- at: 2026-12-22 23:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on ada-voice-ws-log-hygiene-hardening-20261222 — auto-card ada-voice-ws-log-hygiene-hardening-20261222-spec-gap
+    failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-22 23:13
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-ws-log-hygiene-hardening-20261222-spec-gap
+    (1 item(s): 3. Deploy + verify on idc03 — deploy-ada.sh after merge, journalctl shows device_id=dev-<hash> never
+    raw, no api_key= on new connects, webchat card session connects (channel=web ready))'
+claim:
+  since: 2026-12-22 22:41
+review_kind: verify

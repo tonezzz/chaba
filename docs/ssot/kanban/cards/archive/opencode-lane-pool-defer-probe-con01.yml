@@ -1,0 +1,92 @@
+id: opencode-lane-pool-defer-probe-con01
+title: 'opencode-lane pool probe: con01 below-stage admit-defer check (91f093 spec-gap verification)'
+column: backlog
+updated: 2026-12-20 02:47
+brief: 'Verification probe for opencode-lane-generalize-staged-dispatch-91f093 done-condition: a pool host BELOW
+  the envelope''s admitting stage must defer cleanly with no attempt burned. con01 lane=S1 (supervised) + unattended
+  staged envelope -> supervised_required transient deny -> claim defer, card stays queued. Retired after the defer
+  note lands.'
+tags:
+- opencode
+- lane
+- verification
+spec: 'OPS-2747/KNB-2779 verification chore — NOT real work. This card carries an author-staged lane_envelope pinned
+  to con01 (pool member, lane stage S1 supervised). Expected outcome: con01''s runner-agent evaluates it each pass,
+  _staged_lane_defer''s admit probe returns transient reasons (supervised_required at S1; wrong_stage/quota_exceeded
+  if stage moves), claimable() declines, executor_defer_reason posts ''con01 defers: staged lane_envelope cannot
+  be admitted ... (no attempt burned)'' — and action.attempts stays unset. idc02 and all non-pool hosts decline
+  on the target_host pin. If con01 ever admits it (only possible after S3 promotion — sibling card opencode-lane-promote-con01-lane-stage-s-f4f0d3),
+  the run is a harmless ops-readonly fixture chore; the card gets retired either way once defer evidence is captured.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ops-readonly
+  target_host: con01
+  artifact: evals/opencode-lane/out/opencode-lane-pool-defer-probe-con01.json
+  task_class: read_only
+  lane: free_lane
+  lane_envelope:
+    id: opencode-lane-pool-defer-probe-con01
+    card: opencode-lane-pool-defer-probe-con01
+    task_class: read_only
+    stage: S1
+    target_host: con01
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/opencode-lane-pool-defer-probe-con01.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 0
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  status: idle
+  queued_at: 1797709446
+ref: OPS-2801
+comms:
+- at: 2026-12-20 02:44
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 02:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 02:45
+  from: chaba
+  text: 'con01 defers: staged lane_envelope cannot be admitted by this host''s lane right now (supervised_required:stage
+    admits supervised runs only (unattended:false)) — the card stays queued until the lane stage/quota admits it
+    (promotion or requalification); no attempt burned'
+- at: 2026-12-20 02:46
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.74 > 1.6)'
+- at: 2026-12-20 02:47
+  from: devin
+  text: 'retired from backlog: verification probe served its purpose — con01 below-stage defer captured in comms
+    (supervised_required, no attempt burned); card must never run'
+retired:
+  at: 2026-12-20 02:47
+  by: devin
+  from_column: backlog
+  action_status: queued
+  reason: verification probe served its purpose — con01 below-stage defer captured in comms (supervised_required,
+    no attempt burned); card must never run
+claim: {}

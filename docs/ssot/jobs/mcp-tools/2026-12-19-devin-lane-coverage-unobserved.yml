@@ -1,0 +1,63 @@
+title: Devin lane coverage — unreachable agent-lane hosts no longer
+  manufacture false 'missing' rows
+subtitle: card mcp-devin-lane-coverage — lane_coverage devin verdict is
+  now scope+reachability aware; surfaces expected only on hosts that did
+  not answer report 'unobserved' (excluded from the denominator) instead
+  of 'missing'
+icon: radar
+
+planning:
+  goal: |
+    Fleet finding mcp-devin-lane-coverage (2026-12-08): devin lane
+    coverage 90.9% (20/22), missing mcp.colab_upstream +
+    mcp.ha_mn_ha_dev. By 2026-12-18 the scheduled mcp-fleet-report showed
+    devin at 100% — both servers configured+probed on tony-omen/dell.
+    But re-running the metric with tony-omen offline produced 77.3%
+    with FIVE false missing rows — every scope=[tony_omen] server.
+    The union observer silently drops unreachable hosts, so their
+    scoped servers read as missing; the same mode likely caused the
+    original finding.
+
+processing:
+  status: done
+  last_updated: "2026-12-19"
+
+decision:
+  option: >-
+    Reachability-aware verdict inside lane_coverage (option B of the
+    card's done-condition — "SSOT lane declaration updated to the
+    intended coverage", applied to the metric's semantics rather than
+    the registry rows). Rows are NOT exempted or rescoped; instead a
+    surface whose declared scope expects it only on unreachable
+    agent-lane hosts is 'unobserved' — verifiability is per-run, so the
+    row re-enters the denominator the moment its host answers again.
+  implementation: |
+    scripts/mcp-inventory.py:
+    - _devin_expected_hosts(): surface key -> expected agent_lane_hosts
+      via ssot.mcp.yml servers.<key>.scope + generate-mcp-config.py
+      scope_includes_host (the same resolution the config generator
+      applies). No servers entry / no scope -> all lane hosts.
+    - _row_verdict_devin(): name candidates with zero reachable expected
+      hosts are skipped; a row with no verifiable candidates reports
+      'unobserved'. agent-lanes scope stays verifiable while ANY lane
+      host answers (union semantics preserved for multi-host lanes).
+    - lane entry gains unobserved[]; coverage_pct denominator excludes
+      unobserved rows; report table + finding detail + docstrings show
+      them. Non-devin lanes unchanged.
+  verification: |
+    pytest tests/test_mcp_inventory.py — 24 passed (4 new tests).
+    Live lane_coverage re-run on tony-dell 2026-12-19 with tony-omen
+    offline: devin coverage_pct 100.0, missing [], unobserved = the 5
+    omen-scoped rows, findings []. Evidence:
+    evals/opencode-lane/out/mcp-devin-lane-coverage-2026-12-19.md.
+
+files:
+  - scripts/mcp-inventory.py
+  - tests/test_mcp_inventory.py
+  - evals/opencode-lane/out/mcp-devin-lane-coverage-2026-12-19.md
+
+notes: |
+  No finding_triage entry was added: the finding cleared from the
+  2026-12-18 meta and ssot.mcp.yml triages only LIVE findings. The fix
+  removes the false-positive mode, so a future lane-coverage finding on
+  devin is real signal and SHOULD auto-card as before.

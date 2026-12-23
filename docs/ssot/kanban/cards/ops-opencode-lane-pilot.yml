@@ -1,0 +1,232 @@
+id: ops-opencode-lane-pilot
+title: 'Opencode-lane pilot: 3 chore cards through executor=opencode, measure cost-per-passed-gate vs devin baseline'
+column: done
+updated: 2026-12-20 02:41
+brief: The free-opencode executor lane is proven once (OPS-0846) but never measured — the Oct-26 savings pilot cards
+  sat in backlog and produced no metrics. Run 3 real single-step chore dispatches pinned executor=opencode, capture
+  cost/tokens/gate-result/human-intervention, compare vs matched devin-lane baseline. Evidence decides whether OPS-2741
+  capacity expansion is justified.
+priority: medium
+tags:
+- ops,devnest,opencode,pilot,measurement
+spec: 'Tony-approved (chat 2026-12-19). Measure the free-opencode lane for real — the Oct-26 pilot (docs/ssot/jobs/devnest/2026-10-26-free-lane-savings-pilot.yml,
+  cards devnest-fl-pilot-*) stalled in backlog and never produced cost-per-gate metrics.
+
+
+  STEPS:
+
+  1. Pick 3 genuinely trivial single-step chores matching the lane''s task_classes (docs/ssot/infrastructure/ssot.devnest-lanes.yml
+  free-opencode): e.g. (a) write a small report/doc file, (b) a read-only probe producing a marker/verdict.json,
+  (c) a tiny pure-function + test. Each must have a DECLARED GATE ARTIFACT (missing artifact = fail, not false-done
+  — lane contract).
+
+  2. Dispatch each with action.executor=opencode (pin explicitly — do not rely on classifier), target_host idc02
+  (the proven OPENCODE_LANES=1 host).
+
+  3. Capture per pilot: LiteLLM spend delta (daily-ledger.py / llm-gateway-spend-ledger), input/output tokens from
+  action.result step-finish JSON, wall time, gate result, merge result, human-intervention minutes.
+
+  4. Baseline: pull matched recent devin-executor chore dispatches from job-runs.jsonl / card action.result for
+  comparison (same task class where possible).
+
+  5. Report docs/reports/opencode-lane-pilot-<date>.md: cost-per-passed-gate table opencode vs devin baseline, thread-loss
+  incidents, verdict RECOMMEND {expand via OPS-2741 | keep gated | retire lane}.
+
+
+  Done-when: 3 pilot dispatches completed (or honestly failed with cause), metrics table published, verdict stated,
+  OPS-2741 annotated with the recommendation.
+
+
+  Constraints: reuse the pilot job doc''s metric checklist; if opencode executor errors (exit=2 seen once on ada-opencode-control-plane-tab),
+  capture the failure as data not a blocker — 3 attempts is the budget; do NOT enable OPENCODE_LANES on new hosts
+  as part of this card (that''s OPS-2741, gated on this verdict).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797703213
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261220-012107-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261220-012107-tony-approved-chat-2026-12-19-.service: Consumed 11min 7.505s CPU time, 326.8M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed with result
+    ''exit-code''. | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Consumed 57.677s CPU time,
+    1.0G memory peak, 0B memory swap peak.'
+  runner: con01
+  sweep:
+    stale_running: 2026-12-20 01:20
+    session_gone: 2026-12-20 01:20
+  task_id: 20261220-012107-tony-approved-chat-2026-12-19-
+  verified: true
+comms:
+- at: 2026-12-19 19:58
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2026-12-19 19:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 19:58
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: lane spec + pilot job doc + idc02 OPENCODE_LANES verified
+    live today'
+- at: 2026-12-19 19:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:58
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.74 > 0.7)'
+- at: 2026-12-19 19:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:59
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:59
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:59
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:19
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-20 00:45
+  from: idc02
+  text: claimed
+- at: 2026-12-20 00:46
+  from: chaba
+  text: started devin-task-20261220-004624-tony-approved-chat-2026-12-19- on idc02 (dispatch)
+- at: 2026-12-20 00:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): "The opencode staged-dispatch window is idc02-pinned at FOUR layers (queue
+    stagi; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; This card''s lane_envelope
+    was ops-readonly/report-class but the spec is real cod; [jobrun-regress-ansible-converge-check-tony-dell] primer
+    injected 8 lesson(s): T; Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts, ; LiteLLM
+    does NOT fail over between same-`model_name` deployme'
+- at: 2026-12-20 00:53
+  from: devin
+  text: 'pilot design settled: 3 author-staged lane_envelope cards (executor=opencode pinned, target_host=idc02,
+    llm_key_alias=chaba — default ada key is budget-dead 422, root cause of today''s missing_artifact streak). Profiles:
+    ops-readonly/agent-local, ssot-research+storage-dryrun/gemini-3.5-flash-lite. Queueing sequentially for clean
+    spend attribution.'
+- at: 2026-12-20 01:00
+  from: idc02
+  text: 'finished (failed): exit=1 LURE | devin-task-20261220-004624-tony-approved-chat-2026-12-19-.service: Failed
+    with result ''exit-code''. | devin — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-20 01:00
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-20 01:30'
+- at: 2026-12-20 01:19
+  from: con01
+  text: claimed
+- at: 2026-12-20 01:20
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-004624-tony-approved-chat-2026-12-19- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 01:20
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261220-004624-tony-approved-chat-2026-12-19- on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-20 01:21
+  from: chaba
+  text: started devin-task-20261220-012107-tony-approved-chat-2026-12-19- on con01 (dispatch)
+- at: 2026-12-20 01:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): "The opencode staged-dispatch window is idc02-pinned at FOUR layers (queue
+    stagi; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; This card''s lane_envelope
+    was ops-readonly/report-class but the spec is real cod; [jobrun-regress-ansible-converge-check-tony-dell] primer
+    injected 8 lesson(s): T; Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts, ; LiteLLM
+    does NOT fail over between same-`model_name` deployme'
+- at: 2026-12-20 01:27
+  from: devin
+  text: 'attempt 2 (con01) picked up. Root-caused attempt-1 pilot failure: probe card envelope pinned model=litellm/agent-local,
+    which is disabled:true in idc02 ~/.config/opencode/opencode.json -> provider.no-route, 0 tokens, missing_artifact.
+    Fix path: repin model to litellm/gemini-3.5-flash-lite (proven Oct-27) via action.model + restage envelope,
+    then run pilots 2+3.'
+- at: 2026-12-20 01:48
+  from: devin
+  text: 'pilot data collected: 5 dispatch attempts / 6 session legs on idc02 staged lane — 3 verifier-passed (probe2
+    x2, ssot-a1), 3 honest fails (dryrun2-a1 hallucinated paths, ssot-a2 unverified_exit x2 legs), 1 zero-cost infra
+    fail (agent-local disabled). Spend $0.2405 list-price, 3 passed gates = $0.080/gate; wall 12-352s vs devin 58-66s.
+    Two blockers found+carded: OPS-2798 (free_lane default model dead fleet-wide), OPS-2799 (stage-floor closeout
+    hold + zero-commit merge-sweep churn — every verified '
+- at: 2026-12-20 02:27
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.4084628167019668 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-20 02:31
+  from: devin
+  text: 'FINAL: pilot complete — 8 dispatch attempts / 9 session legs on idc02 staged lane. Spend $0.3460 list-price,
+    3 passed held-out gates ($0.115/leg). Reliability: ops-readonly 2/2, ssot-research 1/3, storage-dryrun 0/3 (three
+    distinct honest fail modes incl. a verifier_peek gate-gaming attempt — anti-cheat caught it). Every verified
+    pass held at closeout (stage-floor bug) then died on zero-commit merge-sweep; free_lane default model agent-local
+    is disabled fleet-wide. VERDICT: keep gated, fix-first'
+- at: 2026-12-20 02:35
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261220-012107-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-2'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 02:36
+  from: chaba
+  text: pushed dispatch/20261220-012107-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'auto-merge not done: worktree add: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'', ''worktree'',
+    ''add'', ''--detach'', ''/tmp/dispatch-merge-82cd0ti4'', ''origin/master'']'' timed out after 60 seconds — 1
+    commit(s) not in origin/master: work is STRANDED, not merged — merge-sweep picks up pushed dispatch branches;
+    rescue by hand if it stays'
+- at: 2026-12-20 02:36
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-20 02:41
+  from: chaba
+  text: 'merge-sweep: merged 17832dda (dispatch/20261220-012107-tony-approved-chat-2026-12-19- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-012107-tony-approved-chat-2026-12-19-.md)
+    — auto-closed'
+- at: 2026-12-20 02:41
+  from: local
+  text: 'pub milestone: card verified: ops-opencode-lane-pilot on idc03 — merged 17832dda (dispatch/20261220-012107-tony-approved-chat-2026-12-19-
+    from con01) -> origin/master — verified — auto- — merged 17832dda (dispatch/20261220-012107-tony-approved-chat-2026-12-19-
+    from con01) -> origin/master — verified — auto-closed [evt-522b7a8c9b5bad6c]'
+- at: 2026-12-20 02:41
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-012107-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261220-012107-tony-approved-chat-2026-12-19- on con01'
+ref: OPS-2747
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-20 01:19
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 02:41
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-012107-tony-approved-chat-2026-12-19-.md

@@ -1,0 +1,112 @@
+id: ops-mddb-watchdog-write-probe
+title: 'mddb-cms-wedge-watchdog: add write-latency canary (health=200 masked a dead write path)'
+column: done
+updated: 2026-12-19 05:05
+priority: medium
+tags:
+- mddb
+- monitoring
+- infra
+spec: 'Follow-up to MEM-2534. mddb-cms-wedge-watchdog probes only GET /health -> stayed green through a 5h write
+  wedge (adds taking 18-32min, embed queue 4000/4000). Add a write canary: tiny /v1/add to a dedicated probe collection
+  (or /v1/get+add roundtrip) with tight timeout (~10s); alert when it fails/times out even if /health is 200. Also
+  surface embed-queue depth (embed-probe already measures cms queue depth=4000/4000 — wire that into the alert path).
+  Refs: job mddb-cms-wedge-watchdog in ssot.jobs.yml, mddb-embed-probe output format'
+ref: MEM-2549
+comms:
+- at: 2026-12-15 14:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 04:44
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-19 04:44
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 04:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 04:44
+  from: chaba
+  text: '[auto-dispatch] wave 57 (2026-12-19 04:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 04:44
+  from: con01
+  text: claimed
+- at: 2026-12-19 04:47
+  from: chaba
+  text: started devin-task-20261219-044646-follow-up-to-mem-2534-mddb-cms on con01 (dispatch executor=devin)
+- at: 2026-12-19 04:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb-vector-reindex + embed-probe live on idc03 only; idc02''s embed producer
+    is ; A "simulated wedge" for accept-queue-class bugs doesn''t need iptables/root: poin; `systemctl list-units`
+    (no --all) shows only active+failed units; `list-units --; urllib timeout is per-read, not total — a trickling
+    ollama stream never times ou; Live embed queue was at depth 4000/4000 during verification — queue backpressure;
+    The door stays the only write path so the MDDB chaba-lessons '
+- at: 2026-12-19 04:49
+  from: devin
+  text: 'working: design settled — write canary = POST /v1/add to dedicated collection mddb-cms-wedge-watchdog (fixed
+    key upsert, curl --max-time 10s), embed queue depth via GET /v1/vector-stats (same endpoint embed-probe reads),
+    both folded into existing fail->alert->gated-restart episode logic + deduped queue-saturation alert on mddb-cms-wedge-alert
+    card. live :11027 verified reachable; /v1/add 200 in ~1s, queue depth currently 0/4000.'
+- at: 2026-12-19 04:53
+  from: devin
+  text: 'DONE — commit 0b36e8053dd on dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms. cms-wedge-watchdog.py
+    now runs 3 probes per 2min run: GET /health, POST /v1/add canary to collection mddb-cms-wedge-watchdog (fixed
+    key upsert, curl --max-time 10s, no skipEmbeddings), GET /v1/vector-stats for cms embed-queue depth. Either
+    probe failing drives the existing alert->gated-restart episode; queue depth>=3000 posts deduped EMBED QUEUE
+    SATURATED on mddb-cms-wedge-alert, <500 DRAINED; depth rides every'
+- at: 2026-12-19 05:03
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261219-044646-follow-up-to-mem-2534-mddb-cms/transcript.json
+    | devin-task-2'
+- at: 2026-12-19 05:03
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 05:03
+  from: chaba
+  text: 'session-end checkpoint ef6ebe4d: 1 leftover file(s) committed'
+- at: 2026-12-19 05:03
+  from: chaba
+  text: pushed dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms to origin
+- at: 2026-12-19 05:03
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-19 05:03
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 05:05
+  from: chaba
+  text: 'merge-sweep: merged 0d5cd49d (dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-044646-follow-up-to-mem-2534-mddb-cms.md)
+    — auto-closed'
+- at: 2026-12-19 05:05
+  from: local
+  text: 'pub milestone: card verified: ops-mddb-watchdog-write-probe on idc03 — merged 0d5cd49d (dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms
+    from con01) -> origin/master — verified — auto- — merged 0d5cd49d (dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms
+    from con01) -> origin/master — verified — auto-closed [evt-d7515c6c6cc84cac]'
+- at: 2026-12-19 05:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-044646-follow-up-to-mem-2534-mddb-cms,
+    branch dispatch/20261219-044646-follow-up-to-mem-2534-mddb-cms on con01'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797630271
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-044646-follow-up-to-mem-2534-mddb-cms
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-044646-follow-up-to-mem-2534-mddb-cms/transcript.json
+    | devin-task-20261219-044646-follow-up-to-mem-2534-mddb-cms.service: Consumed 2min 34.111s CPU time, 292.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-19 04:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 05:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-044646-follow-up-to-mem-2534-mddb-cms.md

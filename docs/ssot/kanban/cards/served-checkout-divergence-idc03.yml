@@ -1,0 +1,210 @@
+id: served-checkout-divergence-idc03
+title: 'idc03 served checkout diverged: 258 behind / 1936 ahead of origin/master — board-api running pre-OPS-2612
+  code'
+column: done
+updated: 2026-12-19 06:03
+tags:
+- incident
+- single-writer
+- idc03
+spec: 'Found 2026-12-18 while fixing set-short-leg-feasibility lane_envelope deadlock.
+
+
+  State (verified via git fetch on idc03:~/CascadeProjects/chaba-tony-dell):
+
+  - HEAD ca036113db4 is 258 commits BEHIND origin/master and 1936 commits AHEAD
+
+  - ae48b53 (OPS-2612 lane-routing fix, merged 2026-12-16) is MISSING from HEAD — running chaba-board-api.service
+  therefore lacks _drop_stale_lane_envelope, so /card-set cannot clear stale lane_envelopes
+
+  - Working tree also has modified files (docs/reports/assessments/*.md)
+
+
+  Suspected cause: kanban-commit auto-committer stacking local commits while git-safe-pull/git-safe-push fails (non-fast-forward
+  loop), or a second writer. Check journal for chaba-kanban-commit / git-safe-push errors on idc03.
+
+
+  Impact: the single-writer checkout is split-brain — card YAML edits via board-api commit locally but may never
+  reach origin; dispatch worktrees branching off origin/master will not see them; board-api code is ~2 days stale.
+
+
+  Done when: divergence explained, served checkout rebased/pushed to converge with origin/master (or divergence
+  resolved per single-writer runbook), board-api restarted on current code, and OPS-2612 envelope-drop verified
+  working via /card-set.'
+ref: OPS-0084
+comms:
+- at: 2026-12-18 14:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 14:20
+  from: devin
+  text: 'Prevention wiring split to OPS-0085 (checkout-divergence-alarm-wiring): schedule repo-sync-recover probe
+    + service-code freshness check + served-ahead alert. This card stays the incident/remediation.'
+- at: 2026-12-18 14:22
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-18 14:22
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 14:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.93 > 0.7)'
+- at: 2026-12-18 14:24
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.25 > 0.75)'
+- at: 2026-12-18 14:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 14:26
+  from: chaba
+  text: started devin-task-20261218-142651-found-2026-12-18-while-fixing- on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ops-local-conflict-guard] ROOT CAUSE found + cleared (2026-10-21): the served
+    c; A merged fix is not a live fix: kanban-commit''s board-api self-restart is gated ; [ops-kanban-commit-guard]
+    [antigravity] Live sweep check (2026-12-01 15:47 +07):; [runner-tool-drift-fleet] checkpoint failed: commit:
+    ⚠️ single-writer: /home/ton; [colab-embed-bakeoff-thai] checkpoint failed: commit: ⚠️ single-writer: /home/to;
+    [consumer-canary-standing-retired-hostnam-6aa4a2] checkpoint '
+- at: 2026-12-18 14:27
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261218-142651-found-2026-12-18-while-fixing-.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 14:27
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 14:57'
+- at: 2026-12-18 14:51
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 14:58
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 15:00
+  from: chaba
+  text: started devin-task-20261218-150033-found-2026-12-18-while-fixing- on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 15:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ops-local-conflict-guard] ROOT CAUSE found + cleared (2026-10-21): the served
+    c; A merged fix is not a live fix: kanban-commit''s board-api self-restart is gated ; [ops-kanban-commit-guard]
+    [antigravity] Live sweep check (2026-12-01 15:47 +07):; [runner-tool-drift-fleet] checkpoint failed: commit:
+    ⚠️ single-writer: /home/ton; [colab-embed-bakeoff-thai] checkpoint failed: commit: ⚠️ single-writer: /home/to;
+    [consumer-canary-standing-retired-hostnam-6aa4a2] checkpoint '
+- at: 2026-12-18 15:01
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-150033-found-2026-12-18-while-fixing-.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-18 15:01
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-18 16:01'
+- at: 2026-12-18 15:53
+  from: tony
+  text: retry requested
+- at: 2026-12-18 15:53
+  from: con01
+  text: claimed
+- at: 2026-12-18 15:53
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 15:54
+  from: chaba
+  text: started devin-task-20261218-155421-found-2026-12-18-while-fixing- on con01 (dispatch executor=claude)
+- at: 2026-12-18 15:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ops-local-conflict-guard] ROOT CAUSE found + cleared (2026-10-21): the served
+    c; A merged fix is not a live fix: kanban-commit''s board-api self-restart is gated ; [ops-kanban-commit-guard]
+    [antigravity] Live sweep check (2026-12-01 15:47 +07):; [runner-tool-drift-fleet] checkpoint failed: commit:
+    ⚠️ single-writer: /home/ton; [colab-embed-bakeoff-thai] checkpoint failed: commit: ⚠️ single-writer: /home/to;
+    [consumer-canary-standing-retired-hostnam-6aa4a2] checkpoint '
+- at: 2026-12-18 15:57
+  from: devin
+  text: 'ROOT CAUSE: Dec-15 23:30 autostash-pop left 414 files staged (incl. out-of-scope scripts/stacks paths);
+    kanban-commit stale-write guard refuses every tick BEFORE the pull/push phase, so no convergence for ~3d while
+    board-api kept committing locally (now +2241/-294). Plan: unstage (worktree untouched), stop timer, run one
+    kanban-commit tick to rebase+push, restart board-api, verify OPS-2612.'
+- at: 2026-12-18 16:04
+  from: devin
+  text: 'DONE. Divergence explained: Dec-15 23:30 autostash-pop left 414 files staged; kanban-commit stale-write
+    guard refuses BEFORE pull/push, so no convergence for ~3d while board-api kept committing locally (+2241/-294).
+    Fix: git reset unstaged the index, manual kanban-commit tick rebased ~2255 commits onto origin/master and pushed
+    (6aa92d2..87a91d5); 16:01 timer tick then pushed again cleanly — loop healthy, timer active. chaba-board-api
+    restarted 16:00:17 on current code (ae48b53/OPS-2612 ancestor '
+- at: 2026-12-18 16:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-155421-found-2026-12-18-while-fixing- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 16:09
+  from: chaba
+  text: 'merge-sweep: merged 1bf325f0 (dispatch/20261218-155421-found-2026-12-18-while-fixing- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-155421-found-2026-12-18-while-fixing-.md)
+    — auto-closed'
+- at: 2026-12-18 16:09
+  from: local
+  text: 'pub milestone: card verified: served-checkout-divergence-idc03 on idc03 — merged 1bf325f0 (dispatch/20261218-155421-found-2026-12-18-while-fixing-
+    from con01) -> origin/master — verified — auto- — merged 1bf325f0 (dispatch/20261218-155421-found-2026-12-18-while-fixing-
+    from con01) -> origin/master — verified — auto-closed [evt-f969a73c8804ecad]'
+- at: 2026-12-18 16:09
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-155421-found-2026-12-18-while-fixing-,
+    branch dispatch/20261218-155421-found-2026-12-18-while-fixing- on con01'
+- at: 2026-12-18 16:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 16:17
+  from: chaba
+  text: pushed dispatch/20261218-155421-found-2026-12-18-while-fixing- to origin
+- at: 2026-12-18 16:17
+  from: chaba
+  text: dispatch/20261218-155421-found-2026-12-18-while-fixing- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (efc3ecf) [2026-12-18T08:12]
+    — maps to OPS-0084'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (2444a5c) [2026-12-18T08:06]
+    — maps to OPS-0084'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797584009
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261218-150033-found-2026-12-18-while-fixing-.service: Failed with result ''exit-code''.
+    | devin-task-20261218-150033-found-2026-12-18-while-fixing-.service: Consumed 4.186s CPU time over 5.177s wall
+    clock time, 285.2M memory peak.'
+  runner: con01
+  task_id: 20261218-155421-found-2026-12-18-while-fixing-
+  sweep:
+    stale_running: 2026-12-18 16:08
+  verified: true
+claim:
+  since: 2026-12-18 15:53
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 16:09
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-155421-found-2026-12-18-while-fixing-.md

@@ -1,0 +1,89 @@
+title: 'vi-verdict-report — human-verdict calibration + open-watch trigger surface'
+subtitle: ssot.jobs.yml wiring for scripts/vi-verdict-report.py inside vi-paper-refresh
+icon: chart
+
+decision:
+  summary: >
+    Card vi-verdict-calibration-loop-watch-trigge-50757d (OPS-2390).
+    Human verdicts have been logged in docs/reports/assessments/*.md
+    since 2026-12-13 (TOA.BK=watch, SYNTEC.BK=watch) with the stated
+    intent to compare verdicts vs forward returns — but nothing
+    aggregated them, and "what would change my mind" conditions had no
+    check mechanism. Added scripts/vi-verdict-report.py +
+    scripts/vi-verdict-commit.sh and appended both as ExecStart[2]/[3]
+    of the existing vi-paper-refresh job (tony_dell) — no new unit, no
+    new host, caches already warm.
+  behavior: >
+    Runs quarterly inside vi-paper-refresh (15th of Feb/May/Aug/Nov
+    05:30 Asia/Bangkok), AFTER vi-paper.py refresh and
+    vi-paper-commit.sh — the oneshot chain means verdict steps only
+    run when refresh+paper-commit succeeded, and a verdict-step
+    failure can never strand uncommitted paper artifacts. The script
+    scans docs/reports/assessments/*.md for verdicts (front-matter
+    `verdict:` authoritative, `- Decision:` checkbox as fallback and
+    mismatch flag), anchors each on `verdict_date:` (fallback
+    assessment `date:`), and emits
+    docs/reports/vi-verdict-report-<date>.{md,json}:
+      (a) CALIBRATION — adjclose return from the first bar on/after
+          the verdict date (vi-backtest bar cache, fetch-on-miss) to
+          latest bar plus +3/+6/+12-month forward returns as they
+          mature; per-verdict rollup on return-to-date.
+      (b) WATCH TRIGGERS — latest verdict per symbol == `watch` is
+          listed with its change-my-mind text and machine-readable
+          triggers: `watch_price_below:`/`watch_price_above:`
+          front-matter vs last adjclose (TOA: <=14 THB zone), and
+          `watch_peers:` front-matter + `.BK` tickers named in the
+          condition text -> each peer's latest scorecard row
+          (score/gate/subscores, newest *vi-score*.json) plus
+          quarterly net-income YoY / TTM trend (Yahoo
+          fundamentals-timeseries, cache data/vi-verdicts/earnings/,
+          ~100d max-age). Advisory only — flags say a trigger MAY
+          have fired; the human re-reads the verdict. No auto-buy,
+          nothing feeds vi-score.py/vi-paper.py.
+    vi-verdict-commit.sh is the vi-paper-commit.sh pathspec twin:
+    commits only docs/reports/vi-verdict-report-* with the
+    CHABA_ROLE_COMMIT_OK exec-role escape and pushes via
+    git-safe-push.sh.
+  assessment_fields: >
+    Optional front-matter fields the script reads (humans/agents
+    maintain them in block 5 — vi-assess.py regeneration drops them,
+    re-add after re-drafting): `verdict_date:` (when the human
+    actually decided; defaults to assessment `date:`),
+    `watch_peers:` ([SYM.BK, ...] or comma list), and
+    `watch_price_below:`/`watch_price_above:` (last-price thresholds).
+    Seeded 2026-12-14: SYNTEC.BK verdict_date=2026-12-14 +
+    watch_peers=[AMATA, CPN, QH, SIRI, WHA, STECON, CK].BK (the
+    property/construction read-across set from the card);
+    TOA.BK verdict_date=2026-12-13 + watch_price_below=14.0 (top of
+    the stated ~13-14 THB pullback zone).
+  ordering_rationale: >
+    Verdict steps are LAST in the exec chain deliberately: refresh ->
+    paper-commit -> verdict-report -> verdict-commit. If the verdict
+    script fails (Yahoo down, parse bug), the paper artifacts are
+    already committed+pushed and only the verdict step shows failed
+    in emit_run — never the reverse.
+  install: >
+    No new unit — vi-paper-refresh.service already exists on tony_dell;
+    the rendered unit systemd/generated/tony_dell/vi-paper-refresh.service
+    is committed with the two added ExecStart lines. The live unit
+    picks them up on the next jobs-units-converge ansible run
+    (jobs_units group) or render-jobs --host tony_dell --ids
+    vi-paper-refresh --install. Next scheduled fire 2027-02-15 —
+    ample merge+converge runway. Card done-when carries no install
+    evidence checks; flagged in the dispatch outcome.
+  verification: >
+    scripts/vi-verdict-report.py run in the dispatch worktree
+    2026-12-14: parsed 2 verdicts (TOA.BK watch 2026-12-13, SYNTEC.BK
+    watch 2026-12-14), anchored both on the 2026-12-14 bar (TOA's
+    12-13 was a Saturday), emitted the verdict-vs-return table
+    (ret→date +0.0%, horizons pending — verdicts are ~1 day old) and
+    the watch section: SYNTEC peer earnings 4/7 improving
+    (AMATA +12.1%, SIRI +32.1%, WHA +19.1%, STECON +137.0% YoY;
+    CPN -9.1%, QH -30.9%, CK -25.7%), TOA price trigger "not yet
+    (last 15.60 vs <=14)". --no-network run degrades cleanly (no
+    bars/earnings -> 'no data', report still emitted). Synthetic
+    fixtures verified: checkbox-fallback verdicts, .BK ticker
+    extraction from change-my-mind text, buy/reject verdicts.
+    render-jobs.py --check: OK 502 jobs; rendered
+    vi-paper-refresh.service diff = exactly the two new ExecStart
+    lines.

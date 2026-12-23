@@ -1,0 +1,29 @@
+{
+  "unit": "ansible/playbooks/deploy-playlive-browser.yml",
+  "purpose": "Converge the PlayLive browser lane (local playlived + headless CDP Chrome on a cloned Google-login profile + gnome-keyring unlock plumbing) for hosts in the playlive_browser inventory group, apply-gated for service start/npm install.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Opt-in targeting done right: hosts: playlive_browser group whose membership mirrors the playbook's playlive_browser_lanes map, with a comment documenting the keep-in-sync rule; lane-less hosts end_host cleanly.",
+    "Ports verified against docs/ssot/infrastructure/playlive-hosts.yml: tony-macbook cdp :9228 and daemon :9231 match exactly; ssot.apps.playlive.yml documents the 2026-12-06 revival.",
+    "GUI side-effects gated on playlive_browser_apply (npm install, service enable/start, keyring secret fail) — never auto-applied under converge-check --check, matching the registry description.",
+    "Precheck ends hosts missing Chrome/node/profile prerequisites instead of failing; read-only CDP + daemon health probes at the end give consumer proof.",
+    "Secrets boundary: gnome-keyring password lives only in ~/.config/secrets/gnome-keyring-unlock.env (chmod 600, hand-created, never in git); playbook fails on apply when missing, warns under --check.",
+    "Registered in playbook_registry AND converge-check.py CONVERGES (tony-macbook/playlive_browser_apply).",
+    "Known exclusions documented in-code: tony-omen's hand-managed :9223 unit and tony-dell's :9222 playwright lane deliberately not double-bound.",
+    "ansible-playbook --syntax-check clean; yaml.safe_load clean; all files/playlive/* sources and mcp-servers/mcp-playlive sources exist."
+  ],
+  "drift_or_risk": [
+    "ssot.host-roles.yml tony-macbook headless_browser block was STALE at audit time (enabled:false, 'no PlayLive/CDP endpoint provisioned yet' — predates the 2026-12-06 revival). Fixed in this sweep: updated to enabled:true role:fallback playlive_port:9231 with a revival note. This was rubric drift, not playbook drift.",
+    "Profile clone marker is one-shot; --force re-sync exists only via chrome-cdp-profile.sh and is never run by the playbook — deliberate, documented."
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "unit", "ref": "docs/ssot/infrastructure/ssot.host-roles.yml", "note": "tony-macbook headless_browser entry updated in this dispatch to reflect the revived PlayLive/CDP lane (:9228 CDP, :9231 playlived)."}
+  ],
+  "children": [],
+  "evidence": "read full playbook + inventory group + playlive-hosts.yml + ssot.apps.playlive.yml + registry/CONVERGES rows; verified ports 9228/9231 and file sources on disk; yaml.safe_load + ansible-playbook --syntax-check clean"
+}

@@ -1,0 +1,85 @@
+id: 2026-12-19-kk-mac-disk-91-cleanup
+title: kk-mac disk 92% -> 79% — AE disk cache + user caches purged via tony-dell ssh jump
+card: kk-mac-disk-91
+date: 2026-12-19
+status: done — verified df 79% on /System/Volumes/Data
+
+incident: >-
+  host-vitals probe (fleet-status.py VITALS_CMD: max of `df -k /` and
+  `df -k /System/Volumes/Data` percent-used) reported kk-mac disk 91%
+  on 2026-12-18 10:36 after ~15h offline (portable member device).
+  Live state at dispatch: Data volume 376Gi/460Gi = 92%, 36Gi free.
+
+access: >-
+  kk-mac is NOT ansible-managed (macOS member device — see
+  ansible/inventory/hosts.yml `macos:` group, ssh_enabled:false).
+  Fleet keys were never seeded except tony-dell's id_ed25519
+  (ssot.host-roles.yml kk-mac block, 2026-10-22). From mn01 the only
+  working path is a double hop:
+  `ssh tony-dell 'ssh kk-mac ...'` — resolves to user kkkakk via
+  dell's Host stanza. kkkakk has NO passwordless sudo, so
+  /Users/adanest (ollama models, HF cache) is out of reach unattended.
+
+findings: >-
+  du -x on /System/Volumes/Data — Users/kkkakk 211G:
+  Library/Caches 52G of which
+  Library/Caches/Adobe/After Effects/26.2/
+  "Disk Cache - KK's Mac Studio.noindex" was 46G alone;
+  Desktop 51G (personal, incl. "งันนน 2026" 46G project folder);
+  kk-video 31G (ltx-mlx/models/LTX 27G video weights);
+  .cache/huggingface 16G; CascadeProjects 12G (ACE-Step-1.5
+  checkpoints 9.4G); .local/share 8G (kk-mac-image-renderer
+  models 6.5G); .Trash_staging_20261130190836 4.9G + .Trash 2.6G
+  (KK's deleted files — left for her). Users/adanest 23G:
+  .ollama/models 13G, .cache/huggingface 7.1G.
+  /Library/Application Support/Adobe 18G (Premiere/AME 26.0+27.0
+  both installed — old-version dirs NOT safe to prune unattended).
+  /private/var/tmp: three WirelessDiagnostics_*.tar.gz ~1.0G,
+  Dec-2025..May-2026.
+
+actions_taken: >-
+  Deleted AE 26.2 "Disk Cache - KK's Mac Studio.noindex" (46G).
+  AE was not running (pgrep clean); disk cache is fully
+  regenerable — equivalent to AE's Clean Disk Cache command.
+  Last write Dec 13. Freed ~46G. `uv cache clean` as kkkakk
+  (1.1G, 36484 files). Deleted ~/.cache/codex-runtimes contents
+  (~1.2G). Deleted Sparkle staged update payload
+  ~/Library/Caches/com.openai.codex/org.sparkle-project.Sparkle/
+  Installation (1.6G — re-downloads if the update is still
+  pending). Deleted Chrome Cache/Code Cache/GPUCache under
+  ~/Library/Caches/Google/Chrome/Default (~1.5G) and Codex app
+  Cache/Code Cache (~0.75G). Deleted
+  /private/var/tmp/WirelessDiagnostics_*.tar.gz (1.0G,
+  >6 months old diagnostic bundles).
+
+result: >-
+  df /System/Volumes/Data: 376Gi->325Gi used, avail 36Gi->87Gi,
+  Capacity 92%->79% (79% is what the vitals probe's max(DF) sees;
+  `/` snapshot volume reads 18%). Done-when (<80%) met with ~1G
+  headroom — expect it to drift back over weeks as caches regrow.
+
+left_alone_deliberately: >-
+  ~/.Trash + .Trash_staging (~7.5G) — KK's deleted personal files,
+  emptying trash is her call, flagged in
+  kk-mac-model-data-retention. All model stores (~72G total) —
+  HF hub blobs 16G, ltx-mlx LTX 27G, adanest ollama 13G, ACE-Step
+  checkpoints 9.4G, adanest HF 7.1G, image-renderer sdxl 6.5G —
+  retention decision carded as kk-mac-model-data-retention
+  (needs KK sign-off; sudo required for adanest). Premiere/AME
+  26.0 app-support dirs — both 2026 and 2027 apps installed,
+  can't prove 26.0 unused. Desktop/kk-video user data.
+
+followups: >-
+  card kk-mac-model-data-retention (backlog, manual) — retention
+  policy for the ~72G model bulk + trash emptying. kk-mac has no
+  fleet ssh key except tony-dell's — any future unattended macOS
+  job must hop via tony-dell or wait for KK's sign-off to seed
+  more keys (docs/kb/ada-nest-kk-mac-onboarding.md). AE disk cache
+  will regrow; if disk re-alerts, re-run the same purge (folder
+  path above) — or have KK set AE Preferences > Media & Disk
+  Cache > "Delete Cache" periodically.
+
+verify: >-
+  ssh tony-dell 'ssh kk-mac "df -h /System/Volumes/Data"' ->
+  Capacity 79% or lower; du -sh the AE 26.2 dir shows only
+  Typesupport remaining.

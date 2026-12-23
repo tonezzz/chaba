@@ -1,0 +1,90 @@
+title: Geopolitical-risk Phase-2.1 catalog repair — splits, CPAXT, accident attribution, clusters
+subtitle: Card geopolitical-risk-phase21-catalog-repair — repair the 5 gaps the Phase-3 event study found, re-run pipeline end-to-end
+icon: wrench
+
+report:
+  status: completed
+  completed_at: "2026-12-19"
+  card: geopolitical-risk-phase21-catalog-repair
+  summary: |
+    Repaired all five Phase-3 gaps in experiments/geopolitical-risk-events
+    and re-ran fetch -> battery -> event_study -> analyze end-to-end.
+
+    - Prices: fetch_prices.py writes TR-adjusted adjclose for SET names
+      from the sibling set_pit_stocks_tr/ total-return panel (0 TR gaps
+      on all 20 matrix names; PTT 2018 10:1 split no longer prints -2.3),
+      split_adjust() detector as fallback, ^SET.BK from local set.csv.
+      The |log ret|>0.6 artifact screen is permanent AND per-window:
+      estimation-span hits drop the pair (beta poisoned), event-window
+      hits NaN only contaminated windows. Re-run: 9 flag rows — BANPU
+      2026-08-04 post-halt repricing (+0.97, unrecorded corporate action
+      across a 13d halt) and PCG's real -0.74 bankruptcy crash
+      (2019-01-14); PCG keeps all clean windows.
+    - CPAXT: PREDECESSORS splice MAKRO PIT (to 2023-06) + Yahoo .BK tail
+      (from 2024-10-03 listing); ~15mo CPAXTT hole left empty,
+      ffill_capped(90d) refuses to bridge — honest misses, no fabricated
+      flat prices.
+    - accident_disaster: affected_firm (required) + affected_ticker
+      (empty allowed for private/multi-firm) added to RUBRIC-GEO.md and
+      backfilled on all 15 accident events; paired() admits
+      affected_ticker ∩ matrix as the announcer leg.
+    - exposure_channels: accident_disaster:{energy,commodities,tourism,
+      airlines,retail,logistics,autos,tech_hardware,financials} on 25
+      companies; PCG + HE appended as announcer coverage (40 companies:
+      20 SET + 20 US).
+    - cluster_id: 70 events in 24 clusters (CL-TARIFF-2018,
+      CL-CN-FX-2015, ...); n_clusters reported per battery cell —
+      trade_tax_wall m5p20: 34 events -> 17 clusters.
+
+    Re-run deltas: accident_disaster paired obs ~0 -> 165 (15 events,
+    26 firms). H5 formed: 2 testable events (Camp Fire->PCG,
+    Lahaina->HE), announcer-minus-peer m5p20 CAR diff -0.90, binom
+    p=0.25 at n=2 — direction supports, still low-n. Other verdicts
+    unchanged (H1 weak+, H2/H4 refuted, H6 supported, H7 refuted).
+    Full addendum: docs/reports/geopolitical-risk-event-study-2026-12-19.md
+    §Phase-2.1 repair.
+
+  artifacts: |
+    - docs/reports/geopolitical-risk-event-study-2026-12-19.md —
+      Phase-2.1 repair addendum appended
+    - experiments/geopolitical-risk-events/fetch_prices.py — TR-panel
+      adjclose, split_adjust fallback, PREDECESSORS lineage splice,
+      local set.csv index
+    - experiments/geopolitical-risk-events/event_study.py —
+      artifact_mask/est_artifact per-window screen, ffill_capped,
+      affected_ticker pairing, cluster_id output
+    - experiments/geopolitical-risk-events/battery_cars.py — same
+      screen + cluster_id, car_artifact_flags.csv (kind=estimation|
+      window)
+    - experiments/geopolitical-risk-events/analyze_battery.py —
+      n_clusters per cell, real H5 announcer-vs-peer test, single
+      screened-run loading
+    - experiments/geopolitical-risk-events/catalog/RUBRIC-GEO.md —
+      affected_firm/affected_ticker/cluster_id schema + accident
+      channel vocabulary
+    - experiments/geopolitical-risk-events/catalog/events.jsonl —
+      15 accident events attributed, 70 events clustered (24 clusters)
+    - experiments/geopolitical-risk-events/exposure-matrix.yaml —
+      accident_disaster channels x25, +PCG/+HE (40 companies)
+    - data/ (gitignored, regenerated): car_all.csv 37.1k rows,
+      placebo.csv 1.1k, car_artifact_flags.csv 10 rows,
+      battery_results.json, event_study.csv 7.3k rows
+
+  verification: |
+    - fetch_prices.py: 43/43 ok, 0 fails; all 20 SET names pit+tr
+      (0 tr gaps); CPAXT splice 7,533 rows 1994-08-11..2026-12-17 +
+      yahoo.BK 533 rows from 2024-10-02; ^SET.BK local index 6,576
+      rows through 2026-12-18.
+    - battery_cars.py: car_all 37,100 rows / 137 events / 39 tickers;
+      artifact flags exactly the 9 expected hits (BANPU halt repricing,
+      PCG real crash) as per-window rows; placebo 1,120 rows.
+    - event_study.py: 7,259 obs, 43 misses (window-edge on pre-2015 US
+      events + honest sparse/edge misses); accident_disaster 175 obs.
+    - analyze_battery.py: battery_results.json written; H5
+      n_testable_events=2 both market and controlled CARs;
+      n_clusters populated per cell.
+    - exposure-matrix.yaml parses (yaml.safe_load): 40 companies,
+      27 with accident_disaster channels, PCG/HE present.
+    - events.jsonl: all 138 lines valid JSON; 15/15 accident events
+      carry affected_firm; 7 carry affected_ticker (rest legitimately
+      private/multi-firm per rubric); 70 carry cluster_id.

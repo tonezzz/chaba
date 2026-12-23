@@ -96,10 +96,15 @@
       notify: reload launchd runner
 
   handlers:
+    # daemon_reload alone does NOT apply Environment= changes to a running
+    # unit — the agent keeps its start-time env until restarted. Restart is
+    # safe: claims are board-api-locked and dispatches run as separate
+    # devin-task-*.service units, so only the poll loop blips (~seconds).
     - name: reload systemd runner
       ansible.builtin.systemd:
         name: runner-agent.service
         daemon_reload: true
+        state: restarted
         scope: user
 
     - name: reload launchd runner

@@ -1,0 +1,28 @@
+id: converge-tony-macbook-devin-mcp-config-j-d1a652
+title: Converge tony-macbook devin mcp_config.json onto generate-mcp-config.py
+column: backlog
+updated: 2026-12-19 20:01
+brief: 'Found during nesttools-phase-4 drift audit 2026-12-15: tony-macbooks ~/.config/devin/mcp_config.json is
+  hand-managed — it still needs the SEC-2125/SEC-1910 allowlist wiring (mcp-allowlist.py + allowlist.*.json for
+  michael-ha/mcp-health/etc) applied by hand, and it is outside deploy-devin-mcp-config.yml converge (hosts: tony-omen,tony-dell).
+  Either add macbook to the converge playbook scope or document the manual sync step.'
+priority: low
+program: nesttools
+tags:
+- nesttools
+- mcp
+- tony-macbook
+spec: 'deploy-devin-mcp-config.yml hosts: tony-omen,tony-dell only. ssot.mcp.yml notes say macbook key alias michael-dev
+  -> mn01:9585 exists. Decision needed: extend converge to macbook (needs ssh + secrets seeding) or keep hand-managed
+  with a documented checklist.'
+ref: SYS-2595
+comms:
+- at: 2026-12-15 18:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

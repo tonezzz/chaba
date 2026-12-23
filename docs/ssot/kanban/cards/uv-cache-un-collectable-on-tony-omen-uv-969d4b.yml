@@ -1,0 +1,62 @@
+id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
+title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
+column: backlog
+updated: 2026-12-19 22:35
+brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
+  open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
+  UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
+  and the cache grows ~7.6G/day (disk-auto-tony-omen-home top-grower note).'
+priority: medium
+tags:
+- disk
+- tony-omen
+- uv
+- ops
+spec: 'EVIDENCE (2026-12-19 ~23:00 ICT, tony-omen):
+
+  - `uv cache clean` -> ''Cache is currently in-use, waiting for other uv processes to finish'' -> 300s lock timeout.
+
+  - `fuser -v ~/.cache/uv/.lock` -> tony PID 3330 + 3384, both `/home/tony/.local/bin/uv run openjev serve --backend
+  torch --device cpu --host 100.75.102.88 --port 877{7,8} --model models/gemma-3-{4b,1b}-it`, running since Dec-06.
+
+  - ~/.cache/uv = ~50G; disk-auto-tony-omen-home flagged .cache/uv +7.6 GiB/24h as top grower.
+
+  - ansible/playbooks/disk-remediate.yml L463-476 purges uv cache with UV_LOCK_TIMEOUT=5 — same failure mode, failed_when:false
+  so it silently no-ops forever on this host.
+
+
+  WHY IT MATTERS: open-jev serve is a declared service; if uv-run daemons always pin the cache lock, T1 uv remediation
+  is dead code on any host running them, and the cache grows unboundedly (contributed to /home hitting 100% on 2026-12-19).
+
+
+  OPTIONS (pick one):
+
+  (a) Restart-window clean: add a oneshot/pre-stop or scheduled job that stops openjev units, runs `uv cache clean`,
+  restarts — ugly but works.
+
+  (b) uv cache prune instead of clean: `uv cache prune` removes only unused objects and may tolerate the lock —
+  TEST FIRST whether it also blocks.
+
+  (c) Serve open-jev from a materialized venv (.venv) instead of `uv run` so the daemon doesn''t hold the cache
+  lock — the correct long-term fix; check how the units are rendered (ssot.jobs.yml / quadlet).
+
+  (d) Accept + bound: cap growth via UV_CACHE_DIR on a bigger mount or a cron `uv cache prune --ci` — weakest option.
+
+
+  DONE-WHEN: `uv cache clean` (or prune) demonstrably reclaims >10G on tony-omen without breaking open-jev serve,
+  OR a documented decision that the cache is bounded another way. Related: OPS-2774 (omen disk card), disk-remediate
+  T1 lane.'
+ref: OPS-2775
+comms:
+- at: 2026-12-19 22:35
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 22:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 22:35
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: evidence gathered live on tony-omen 2026-12-19: fuser/ps/df/uv-cache-clean
+    output; disk-remediate.yml L463-476 verified in repo'
+spec_verified: '2026-12-19'

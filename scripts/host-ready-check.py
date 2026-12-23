@@ -40,7 +40,11 @@ def maybe_alert(fail_set):
     """One focus-inbox entry per fail-set change (lesson-drift pattern):
     fingerprint the current fail list; if it differs from the last
     recorded set, post once and save. Keeps a recurring failure from
-    spamming and a silent break from going unnoticed."""
+    spamming and a silent break from going unnoticed.
+
+    Returns 'filed' | 'muted' | 'clear' | 'error' — the caller prints
+    the matching ALERT_EXIT_MARKERS line so expected_alert_exit jobs
+    verdict contractual nonzero exits as completed activations."""
     try:
         fp = hashlib.md5(
             "|".join(sorted(fail_set)).encode()).hexdigest()
@@ -48,7 +52,7 @@ def maybe_alert(fail_set):
         if STATE.exists():
             last = json.loads(STATE.read_text())
         if last.get("fp") == fp:
-            return False
+            return "muted" if fail_set else "clear"
         if fail_set:
             body = {
                 "from": "devin",
@@ -63,10 +67,10 @@ def maybe_alert(fail_set):
             urllib.request.urlopen(req, timeout=20)
         STATE.parent.mkdir(parents=True, exist_ok=True)
         STATE.write_text(json.dumps({"fp": fp, "fails": sorted(fail_set)}))
-        return bool(fail_set)
+        return "filed" if fail_set else "clear"
     except Exception as e:
         sys.stderr.write(f"inbox alert failed: {e}\n")
-        return False
+        return "error"
 
 
 def probe(host, cmd, timeout):
@@ -127,8 +131,12 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(summary, indent=2))
         print(f"wrote {p}")
-    if maybe_alert(fail_set):
-        print("focus-inbox alerted on fail-set change")
+    alert_status = maybe_alert(fail_set)
+    if alert_status == "filed":
+        print(f"alert filed: focus-inbox host-ready-check "
+              f"({len(fail_set)} capability fails)")
+    elif alert_status == "muted":
+        print("alert muted: host-ready-check fail-set unchanged")
     return 1 if fails else 0
 
 

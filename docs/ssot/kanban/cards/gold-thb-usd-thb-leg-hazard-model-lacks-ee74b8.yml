@@ -1,0 +1,154 @@
+id: gold-thb-usd-thb-leg-hazard-model-lacks-ee74b8
+title: 'gold-thb-usd: thb-leg hazard model lacks Thai rates/flow features — add BOT policy rate + US-TH gap'
+column: done
+updated: 2026-12-20 06:00
+priority: medium
+tags:
+- gold-thb-usd
+- research
+- feature-gap
+spec: 'jump_hazard --leg thb feature set (experiments/gold-thb-usd-causality/research/jump_hazard.py) has no Thai-side
+  macro: no BOT policy rate, no Thai yields, no SET foreign-flow series. The 2026-08-21->12-18 USD/THB leg (+4.65%)
+  is explained by Fed hiking (fed funds 3.63->4.14) vs BOT pinned at 1.00% + >17B THB outflows + MSCI EM -14.6%
+  — none of which are features. Add: (1) BOT policy rate — BOT publishes XLSX at bot.or.th policy-interest-rate
+  page, easy collector; (2) US-TH policy-rate differential as a feature; (3) optionally Thai 10y yield (no FRED
+  series — needs another source) and SET foreign flow. Report: usd-thb-deep-legs-2026-12-19.'
+ref: OPS-2684
+comms:
+- at: 2026-12-19 15:21
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 17:06
+  from: chaba
+  text: classified as devin (kw:feature conf 1.00)
+- at: 2026-12-19 17:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.21 > 0.7)'
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:08
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:10
+  from: idc02
+  text: claimed
+- at: 2026-12-19 17:11
+  from: chaba
+  text: started devin-task-20261219-171126-jump-hazard-leg-thb-feature-se on idc02 (dispatch)
+- at: 2026-12-19 17:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): BoT BOTWEBSTAT.aspx scraping works for Thai policy rate + T-bill yields (FRED
+    la; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] attempt-1 re-verify: work was ; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e]
+    verified landed: prior attempt; BOT policy rate is not in local CSVs or FRED — encode the MPC decision table
+    as ; Dispatch worktrees lack `experiments/fdi-sector-impact/data/` — set_stocks lives; Worktree lacks gitignored
+    data/*.csv — copy needed files from'
+- at: 2026-12-19 17:21
+  from: devin
+  text: 'progress: collector leg landed in live/fetch_bot_macro.py (--only policy; stdlib xlsx parse of bot.or.th
+    policy-interest-rate page -> data/bot_policy_rate.csv, verified 205 decision rows 2000-05-23..2026-10-28 identical
+    to the committed reference CSV). jump_hazard.py gained --thai-macro: bot_rate step + us_th_diff (EFFR-BOT) +
+    th10y (BTWS rid223 monthly, currently stale at 2025-07) + setflow fz12/fz24/mom3 (pub-lag +2m). Eval running:
+    --leg thb --label up --tag thaim, sets AB_thb_combined vs _th'
+- at: 2026-12-19 17:39
+  from: devin
+  text: 'progress: BOT MPC policy-rate XLSX collector live in fetch_bot_macro.py (bot_policy_rate.csv 2000->2026-10,
+    205 decisions, verified vs reference); jump_hazard --thai-macro variant sets wired (bot_rate/us_th_diff/th10y/setflow,
+    PIT lags documented); LR eval done — Thai macro does NOT improve top-decile lift (h1 3.06 vs 3.26 control) same
+    shape as DXY verdict; HGB confirm run in flight; report docs/reports/usd-thb-deep-legs-2026-12-19.md being finalized'
+- at: 2026-12-19 17:48
+  from: devin
+  text: 'Tony decision 2026-12-19 (chat, after second-pass edit to docs/reports/usd-thb-deep-legs-2026-12-19.md):
+    reprioritize — the rate-gap feature is DOWNGRADED to regime-context only (his own test: corr ~0, no timing lift).
+    PRIMARY deliverable = SET foreign buy/sell flow series as a jump_hazard --leg thb feature. BOT policy rate +
+    US-TH gap still worth adding but as secondary/context features. Flow data likely already in set-investor-type
+    archives (experiments/gold-thb-usd-causality/data/set-investor'
+- at: 2026-12-19 18:12
+  from: devin
+  text: 'Record correction: the 17:48 comm attributed the reprioritization to ''Tony decision (chat)'' — it was
+    actually the analysis agent''s own second-pass finding (§5b of usd-thb-deep-legs-2026-12-19), not a Tony chat
+    decision. Substance stands on its own merits (rate-gap = regime context per the corr~0 test; SET flow = primary)
+    — no action change needed, just fixing attribution so the card history stays accurate.'
+- at: 2026-12-19 19:04
+  from: devin
+  text: 'DONE (commit cb537d1e53a on dispatch branch). Delivered: (1) fetch_bot_macro.py `policy` leg — scrapes
+    hash-suffixed XLSX off bot.or.th, stdlib-parses MPC table -> bot_policy_rate.csv (205 decisions 2000-05-23->2026-10-28,
+    verified vs reference); runs daily inside set-market-expansion, ssot.jobs.yml updated. (2) jump_hazard.py --thai-macro:
+    variant sets AB_thb_combined_thaim{,_rate} = bot_rate step, EFFR-BOT us_th_diff, Thai 10y (BTWS rid223, +4mo
+    lag — table stale at 2025-07, disclosed), SET fl'
+- at: 2026-12-19 19:07
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-171126-jump-hazard-leg-thb-feature-se no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 19:08
+  from: chaba
+  text: 'merge-sweep: merged f5aa30c2 (dispatch/20261219-171126-jump-hazard-leg-thb-feature-se from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-171126-jump-hazard-leg-thb-feature-se.md)
+    — auto-closed'
+- at: 2026-12-19 19:08
+  from: local
+  text: 'pub milestone: card verified: gold-thb-usd-thb-leg-hazard-model-lacks-ee74b8 on idc03 — merged f5aa30c2
+    (dispatch/20261219-171126-jump-hazard-leg-thb-feature-se from idc02) -> origin/master — verified — auto- — merged
+    f5aa30c2 (dispatch/20261219-171126-jump-hazard-leg-thb-feature-se from idc02) -> origin/master — verified —
+    auto-closed [evt-2097590e22d5237f]'
+- at: 2026-12-19 19:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-171126-jump-hazard-leg-thb-feature-se,
+    branch dispatch/20261219-171126-jump-hazard-leg-thb-feature-se on idc02'
+- at: 2026-12-19 19:14
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 19:14
+  from: chaba
+  text: pushed dispatch/20261219-171126-jump-hazard-leg-thb-feature-se to origin
+- at: 2026-12-19 19:14
+  from: chaba
+  text: dispatch/20261219-171126-jump-hazard-leg-thb-feature-se already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (4aa700e)
+    [2026-12-19T12:19] — maps to OPS-2684'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4aa700e) [2026-12-19T12:18]
+    — maps to OPS-2684'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (f5aa30c) [2026-12-19T12:10]
+    — maps to OPS-2684'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (f5aa30c) [2026-12-19T12:09]
+    — maps to OPS-2684'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797674809
+  lane: devin
+  lane_source: kw
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-171126-jump-hazard-leg-thb-feature-se
+  sweep:
+    stale_running: 2026-12-19 19:07
+  verified: true
+claim:
+  since: 2026-12-19 17:10
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 19:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-171126-jump-hazard-leg-thb-feature-se.md

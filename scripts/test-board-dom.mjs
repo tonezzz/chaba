@@ -216,7 +216,10 @@ function boot(storeInit = {}) {
 }
 
 const tick = () => new Promise(r => setImmediate(r));
-const AUTO_RE = /^(cms|logs|gev|vcast|disk|job)-auto-|-auto-health$/;
+// mirrors the regexes embedded in render-board.py / render-board2.py
+const AUTO_RE = /^(cms|logs|gev|vcast|disk|hw|runner|audit|cast|eye|job|deploymap|backup)-auto-|-auto-health$|^timer-alert-|^job-chronic-|^jobrun-regress-/;
+const OPS_DISK_RE = /^(disk|hw)-auto-/;
+const isOpsDisk = c => OPS_DISK_RE.test(c.id || '') || ((c.tags || []).includes('ops-disk'));
 
 let pass = 0, fail = 0;
 const DEBUG = process.env.BOARD_TEST_DEBUG === "1";
@@ -224,11 +227,16 @@ const ok = (cond, name) => { if (cond) { pass++; console.log('  ok', name); } el
 
 const cardsByCol = col => payload.cards.filter(c => (c.column || 'backlog') === col);
 const autoByCol = col => cardsByCol(col).filter(c => AUTO_RE.test(c.id));
+const diskByCol = col => autoByCol(col).filter(isOpsDisk);
+const restByCol = col => autoByCol(col).filter(c => !isOpsDisk(c));
 const normByCol = col => cardsByCol(col).filter(c => !AUTO_RE.test(c.id));
 const colIds = payload.columns.map(c => c.id);
 const domCards = doc => doc.querySelectorAll('.board-card');
 const domCardIds = doc => domCards(doc).map(e => e.dataset.id);
 const togs = doc => doc.querySelectorAll('.auto-tog');
+// the ops-disk toggle also carries .auto-tog — pick the automation one by text
+const autoTog = (doc, col) => togs(doc).find(t => t.dataset.col === col && /automation \(/.test(t.textContent));
+const diskTog = (doc, col) => togs(doc).find(t => t.dataset.col === col && /ops-disk \(/.test(t.textContent));
 
 // ---------- 1. default collapsed grouping --------------------------------
 {
@@ -238,47 +246,77 @@ const togs = doc => doc.querySelectorAll('.auto-tog');
   for (const col of colIds) {
     const want = normByCol(col).map(c => c.id);
     ok(want.every(id => ids.includes(id)), `col ${col}: all ${want.length} human cards rendered`);
-    const autos = autoByCol(col);
+    // ops-disk cards render OPEN by default (own surfaced group);
+    // the rest of the automation pile stays collapsed
+    const disks = diskByCol(col);
+    ok(disks.every(c => ids.includes(c.id)), `col ${col}: ${disks.length} ops-disk cards surfaced`);
+    const autos = restByCol(col);
     ok(autos.every(c => !ids.includes(c.id)), `col ${col}: ${autos.length} auto cards hidden (collapsed)`);
+    if (disks.length) {
+      const dt = diskTog(doc, col);
+      ok(dt && dt.textContent.includes(`ops-disk (${disks.length})`),
+         `col ${col}: header "ops-disk (${disks.length})" — got "${dt && dt.textContent.trim()}"`);
+      ok(dt.textContent.includes('▾'), `col ${col}: ops-disk open caret`);
+    }
     if (autos.length) {
-      const tog = togs(doc).find(t => t.dataset.col === col);
+      const tog = autoTog(doc, col);
       ok(tog && tog.textContent.includes(`automation (${autos.length})`),
          `col ${col}: header "automation (${autos.length})" — got "${tog && tog.textContent.trim()}"`);
       ok(tog.textContent.includes('▸'), `col ${col}: collapsed caret`);
     }
   }
-  const wantAll = payload.cards.filter(c => !AUTO_RE.test(c.id)).length;
+  const wantAll = payload.cards.filter(c => !AUTO_RE.test(c.id)).length
+    + payload.cards.filter(c => AUTO_RE.test(c.id) && isOpsDisk(c)).length;
   if (DEBUG && ids.length !== wantAll) {
-    const want = new Set(payload.cards.filter(c => !AUTO_RE.test(c.id)).map(c => c.id));
+    const want = new Set(payload.cards.filter(c => !AUTO_RE.test(c.id) || isOpsDisk(c)).map(c => c.id));
     console.log('  extra:', ids.filter(i => !want.has(i)));
     console.log('  dupes:', ids.filter((i, n) => ids.indexOf(i) !== n));
     console.log('  rendered', ids.length, 'want', wantAll);
   }
-  ok(ids.length === wantAll, 'total rendered == human cards only');
+  ok(ids.length === wantAll, 'total rendered == human + ops-disk cards only');
 }
 
 // ---------- 2. toggle expands + persists ----------------------------------
 {
   const { doc, store } = boot();
   await tick(); await tick();
-  const col = colIds.find(c => autoByCol(c).length);
-  togs(doc).find(t => t.dataset.col === col).click();
+  const col = colIds.find(c => restByCol(c).length);
+  autoTog(doc, col).click();
   const ids = domCardIds(doc);
-  const autos = autoByCol(col);
+  const autos = restByCol(col);
   ok(autos.every(c => ids.includes(c.id)), `toggle: ${autos.length} auto cards now in DOM for ${col}`);
   ok(JSON.parse(store['board-auto-open'] || '{}')[col] === true,
      `toggle persisted autoOpen.${col}=true to localStorage`);
-  const tog = togs(doc).find(t => t.dataset.col === col);
+  const tog = autoTog(doc, col);
   ok(tog.textContent.includes('▾'), 'expanded caret after toggle');
+}
+
+// ---------- 2b. ops-disk group toggles + persists ---------------------------
+{
+  const { doc, store } = boot();
+  await tick(); await tick();
+  const col = colIds.find(c => diskByCol(c).length);
+  if (col === undefined) {
+    ok(true, 'ops-disk toggle: no disk cards in fixture — skipped');
+  } else {
+    const disks = diskByCol(col);
+    ok(disks.every(c => domCardIds(doc).includes(c.id)),
+       `ops-disk open by default: ${disks.length} cards in DOM for ${col}`);
+    diskTog(doc, col).click();
+    ok(disks.every(c => !domCardIds(doc).includes(c.id)),
+       'ops-disk toggle collapses the group');
+    ok(JSON.parse(store['board-disk-open'] || '{}')[col] === false,
+       'ops-disk toggle persisted diskOpen=false to localStorage');
+  }
 }
 
 // ---------- 3. persisted state survives reload ----------------------------
 {
-  const col = colIds.filter(c => autoByCol(c).length).pop();
+  const col = colIds.filter(c => restByCol(c).length).pop();
   const { doc } = boot({ 'board-auto-open': JSON.stringify({ [col]: true }) });
   await tick(); await tick();
   const ids = domCardIds(doc);
-  const autos = autoByCol(col);
+  const autos = restByCol(col);
   ok(autos.every(c => ids.includes(c.id)), `boot with persisted state: ${col} group starts expanded`);
 }
 
@@ -286,9 +324,9 @@ const togs = doc => doc.querySelectorAll('.auto-tog');
 {
   const { doc, store } = boot();
   await tick(); await tick();
-  // pick a column with auto cards not already open
-  const col = colIds.find(c => autoByCol(c).length && !domCardIds(doc).includes(autoByCol(c)[0].id));
-  const target = autoByCol(col)[0];
+  // pick a column with collapsed (non-ops-disk) auto cards
+  const col = colIds.find(c => restByCol(c).length && !domCardIds(doc).includes(restByCol(c)[0].id));
+  const target = restByCol(col)[0];
   const side = doc.querySelectorAll('.side-card').find(e => e.dataset.id === target.id);
   ok(!!side, `sidebar lists collapsed auto card ${target.id}`);
   side.click();
@@ -305,8 +343,8 @@ const togs = doc => doc.querySelectorAll('.auto-tog');
 {
   const { doc } = boot();
   await tick(); await tick();
-  const col = colIds.find(c => autoByCol(c).length);
-  const target = autoByCol(col)[0];
+  const col = colIds.find(c => restByCol(c).length);
+  const target = restByCol(col)[0];
   const filter = doc.getElementById('card-filter');
   filter.value = target.id;
   filter.fire('input');
@@ -320,11 +358,20 @@ const togs = doc => doc.querySelectorAll('.auto-tog');
   const { doc } = boot();
   await tick(); await tick();
   for (const col of colIds) {
-    const autos = autoByCol(col);
-    const tog = togs(doc).find(t => t.dataset.col === col);
-    if (!autos.length) { ok(!tog, `col ${col}: no group header when 0 auto cards`); continue; }
-    const m = tog && tog.textContent.match(/automation \((\d+)\)/);
-    ok(m && +m[1] === autos.length, `col ${col}: badge count ${autos.length} correct`);
+    const autos = restByCol(col);
+    const disks = diskByCol(col);
+    const tog = autoTog(doc, col);
+    if (!autos.length) { ok(!tog, `col ${col}: no automation header when 0 auto cards`); }
+    else {
+      const m = tog && tog.textContent.match(/automation \((\d+)\)/);
+      ok(m && +m[1] === autos.length, `col ${col}: badge count ${autos.length} correct`);
+    }
+    const dtog = diskTog(doc, col);
+    if (!disks.length) { ok(!dtog, `col ${col}: no ops-disk header when 0 disk cards`); }
+    else {
+      const m = dtog && dtog.textContent.match(/ops-disk \((\d+)\)/);
+      ok(m && +m[1] === disks.length, `col ${col}: ops-disk count ${disks.length} correct`);
+    }
   }
 }
 

@@ -1,0 +1,153 @@
+id: vi-quality-value-pit-fundamentals-audit-11cc80
+title: vi-quality-value PIT fundamentals audit — verify no lookahead before first quarterly mark
+column: done
+updated: 2026-12-18 19:39
+tags:
+- trading
+- audit
+- vi-quality-value
+- pit
+spec: 'Audit task, NOT a strategy change — vi-quality-value is incubate-paper with its first real quarterly mark
+  due ~March 2026. Before that mark lands, verify the signal isn''t built on lookahead. Frozen rules stay frozen;
+  this is evidence-quality work.
+
+
+  Scope — answer these concretely with file/line or query evidence:
+
+
+  1. PIT universe: what universe definition feeds the VI/TH quality-value panels? Is it point-in-time (members as-of
+  each rebalance date) or a current-snapshot constituent list applied retroactively? Quantify the bias if snapshot:
+  how many names entered/left the universe over the backtest window, and does the backtest exclude names that were
+  later delisted?
+
+
+  2. Fundamentals timing: for each metric in the quality/value score (earnings yield, FCF yield, ROE, etc. — read
+  the actual spec in the registry/scripts), when was the underlying financial data published vs the period it describes?
+  Flag any metric where the panel could contain restated or future-dated filings.
+
+
+  3. Survivorship: does the price/fundamentals join drop names that stopped trading? Count delisted/missing-name
+  months in the panel vs the eligible universe.
+
+
+  4. Score sensitivity sanity: recompute the quarterly portfolio returns excluding the top-3 and bottom-3 contributors
+  — does the edge survive, or is it a handful of names?
+
+
+  Done when: docs/reports/vi-quality-value-pit-audit-2026-12-18.md (+ JSON artifact if useful) landed with a per-question
+  verdict (clean / biased-X% / unmeasurable), and a one-line recommendation: keep incubating / fix-then-restart-evidence
+  / retire. If a material lookahead is found, post a card request to Tony BEFORE changing anything — do not silently
+  adjust the strategy.
+
+
+  Constraints: read-only research; cite data sources and the exact scripts/panels inspected; if a needed dataset
+  doesn''t exist, say so rather than approximating.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  queued_at: 1797588947
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691218-183739-audit-task-not-a-strategy-chan
+  sweep:
+    stale_running: 2026-12-18 18:49
+  verified: true
+note: Spawned from survivor stress-test planning — protects vi-quality-value's first quarterly mark (~March) from
+  a biased-signal verdict.
+ref: AUD-0125
+comms:
+- at: 2026-12-18 17:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.87 > 0.7)'
+- at: 2026-12-18 17:16
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 17:19
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.05 > 0.75)'
+- at: 2026-12-18 17:35
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 18:11
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 18:36
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 18:37
+  from: chaba
+  text: started devin-task-25691218-183739-audit-task-not-a-strategy-chan on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 18:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): VI survivorship/PIT audit was already done by same-day sibling cards (edge-exhau;
+    [edge-exhaust-program] VI expansion armed 2026-12-15 (Tony directive). Three lay; [god-vi-quality-value] primer
+    injected 8 lesson(s): VI survivorship/PIT audit wa; [strategy-scoreboard-unified-benchmark-re-f75fd8] done:
+    scripts/vi-scoreboard.py; The card''s answered request was the real spec — the first scope answer (2026-10-;
+    The month-end rebalance quirk (`resample("ME").last()` yields'
+- at: 2026-12-18 18:44
+  from: devin
+  text: 'PIT audit done — docs/reports/vi-quality-value-pit-audit-2026-12-18.{md,json} + scripts/vi-qv-pit-audit.py
+    on dispatch branch. Verdicts: (1) live universe = current top-80 snapshot scored as-of each refresh = PIT-correct
+    forward; insample current80 leg biased (69/147 union names excluded incl 10 dead; 25-42 candidates/qtr outside
+    snapshot; bound already +32.2pp->+10.4pp). (2) fundamentals clean: asOfDate+150d lag > SET annual deadline;
+    live scorer latest-filed only. (3) survivorship bounded: 12 '
+- at: 2026-12-18 18:49
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-183739-audit-task-not-a-strategy-chan no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 18:50
+  from: chaba
+  text: 'merge-sweep: merged cd3e2878 (dispatch/25691218-183739-audit-task-not-a-strategy-chan from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-183739-audit-task-not-a-strategy-chan.md)
+    — auto-closed'
+- at: 2026-12-18 18:50
+  from: local
+  text: 'pub milestone: card verified: vi-quality-value-pit-fundamentals-audit-11cc80 on idc03 — merged cd3e2878
+    (dispatch/25691218-183739-audit-task-not-a-strategy-chan from tony-dell) -> origin/master — verified — a — merged
+    cd3e2878 (dispatch/25691218-183739-audit-task-not-a-strategy-chan from tony-dell) -> origin/master — verified
+    — auto-closed [evt-8bcd96ae80baa7a8]'
+- at: 2026-12-18 18:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-183739-audit-task-not-a-strategy-chan,
+    branch dispatch/25691218-183739-audit-task-not-a-strategy-chan on tony-dell'
+- at: 2026-12-18 18:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 18:52
+  from: chaba
+  text: pushed dispatch/25691218-183739-audit-task-not-a-strategy-chan to origin
+- at: 2026-12-18 18:52
+  from: chaba
+  text: dispatch/25691218-183739-audit-task-not-a-strategy-chan already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-18 19:39
+  from: devin
+  text: 'Related finding from OPS-0112 stress report (A3, already merged): PIT-leg sector concentration is the real
+    risk — top-3 sectors (ENERG/PROP/TRANS) = 65% of selection slots across 16 sectors; scorer choice swings PIT
+    Sharpe 0.09→0.48. If the audit comes back clean, the shadow-variant race should include a sector-cap variant
+    as a candidate scorer/universe change — flagging here so it lands in the audit verdict discussion rather than
+    a separate card.'
+claim:
+  since: 2026-12-18 18:36
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-183739-audit-task-not-a-strategy-chan.md

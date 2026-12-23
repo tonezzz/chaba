@@ -1,0 +1,59 @@
+title: Google Photos Takeout — Gold Trading Slip Extraction & Register
+subtitle: Card process-google-photos-takeout-export-ext-7bb71b (OPS-1732)
+icon: archive
+
+report:
+  status: completed
+  completed_at: "2026-12-05"
+  summary: |
+    Continuation of the 2026-12-04 Takeout pipeline (46 idx + 46 med packs,
+    fleet extraction to gdrive:takeout-nest/). The overnight classification
+    pass (tools/classify.py, Gemini vision via LiteLLM) had already produced
+    per-album verdict JSONL under gdrive:takeout-nest/classified/index/ —
+    1,484 images classified, 331 slip hits, of which 39 rows / 33 unique
+    files are gold_shop (YLG) slips.
+
+    This session ran a second VLM pass (OpenRouter google/gemini-2.5-flash-lite,
+    mn01 ~/.config/secrets/openrouter.env) over the 33 unique slips extracting
+    side / weight (บาททอง = BG) / price USD-per-BG / status / order id, then:
+
+    - Copied slips into gdrive:Gold Trading Slips/Buy Slips (สลิปซื้อทอง)/ = 21 files
+      and Sell Slips (สลิปขายทอง)/ = 12 files, named
+      YYYY-MM-DD_{side}_{status}_{weight}BG_{price}USD_<orig>.JPG
+    - Added sheet "Takeout Slips 2025-2026" to the PnL xlsx (original
+      "Gold Trading Summary" sheet untouched — formulas preserved)
+    - Appended appendix section + 34-row table to the Gold Trading Report docx
+    - Published machine register: gdrive:takeout-nest/classified/gold-slip-register.json
+
+    Findings: 17 executed buy fills (14 in Oct 2025 @1846–1998 USD/BG,
+    ~20.6 BG / ~$41.7k; 3 in Nov–Dec 2026 @1731–1838 USD/BG, 15 BG / ~$26.7k),
+    13 pending orders (8×10 BG sell limits Dec 2025 @2028–2065, 5 small Aug-2026
+    orders), 3 failed buy attempts (Oct 2025). The 8 pending 10-BG sells are
+    almost certainly re-placed/amended orders on the same position, not 80 BG
+    of distinct sells — pending slips show order state at screenshot time only.
+    Only the 2025-12-01 @2028.29 sell matches the existing PnL ledger
+    (10 BG sell); ledger Dec buys @1990 and sells @2030/2015.68 have no
+    matching slips — they likely came from the manual 2026 Tony Investment.xlsx.
+
+    Caveats: weight unit verified as บาททอง (BG) via weight×price=total
+    consistency; VLM-extracted fields should be spot-checked against slip
+    images before ledger integration. FX settlement columns (เรทวันแลก/กำไร FX)
+    cannot be filled from slips alone — new sheet holds raw slip data only.
+    Bank-transfer slips paying for gold cannot be identified from classifier
+    metadata alone (recipient names vary) — possible residual gap.
+
+  artifacts:
+    - gdrive:Gold Trading Slips/Buy Slips (สลิปซื้อทอง)/ — 21 images
+    - gdrive:Gold Trading Slips/Sell Slips (สลิปขายทอง)/ — 12 images
+    - gdrive:Gold Trading Slips/ตารางสรุปรายการเทรดทองคำและกำไรขาดทุน (Gold Trading Summary & PnL).xlsx — new sheet
+    - gdrive:Gold Trading Slips/รายงานสรุปรายการเทรดทองคำ (Gold Trading Report).docx — appendix
+    - gdrive:takeout-nest/classified/gold-slip-register.json — 33-row register
+
+lessons:
+  - rclone copyto over Drive files that were uploaded via web import fails with
+    "can't update google document type" — retry with
+    --drive-import-formats <ext> (xlsx/docx); file mime stays Office-native.
+  - YLG gold slips quote weight in บาททอง (BG) and price USD/BG; VLMs label the
+    unit "grams" — always sanity-check weight×price=total before trusting units.
+  - Slip "pending" status is screenshot-time state; pending limit orders are
+    often amendments of one position — do not sum pending weights as trades.

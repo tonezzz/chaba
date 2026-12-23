@@ -1,0 +1,330 @@
+id: royal-establishment-group-factor-study-a-59329d
+title: 'Royal/establishment-group factor study: are SCB/SCG-type firms measurably more reliable?'
+column: done
+updated: 2026-12-20 09:42
+priority: medium
+tags:
+- set
+- groups
+- research
+- governance
+spec: 'Tony directive 2026-12-15: ''I also believe that SCB and other royal companies group are honest and reliable,
+  perhaps we can take a look and evaluate this group too.'' Test the hypothesis with numbers — ''royal/establishment-linked''
+  as a measurable group attribute.
+
+
+  DEPENDENCY: consumes the group registry (OPS-2525 corporate-group-registry card) for membership + controller_type
+  tags; if registry not merged when this runs, seed the royal/establishment cluster manually from known names (SCB,
+  SCG, and Crown-Property-adjacent large caps) and mark confidence.
+
+
+  HYPOTHESES to test (all vs matched non-royal peers):
+
+  H1 GOVERNANCE PREMIUM: do royal/establishment firms trade at persistent valuation premium (P/E, P/B vs sector
+  peers)? Is the premium stable or cyclical?
+
+  H2 RISK PROFILE: lower volatility, smaller drawdowns, fewer fraud/governance incidents, lower NPL/fraud history
+  vs family groups? (event-count + return-distribution comparison)
+
+  H3 POLITICAL INSULATION or SENSITIVITY: different reaction to political events vs other groups (cross-feed OPS-2463
+  event calendar when it lands; else test vs known event dates manually).
+
+  H4 EARNINGS QUALITY: smoother earnings (consistency subscore), lower accruals red flags.
+
+
+  METHOD: group firms vs sector-matched peers + vs family-group firms; monthly returns 2005-2026; report full comparison
+  matrix, honest n (the cluster may be small — if n<8 firms, say so and treat as exploratory). ALSO generate vi-assess
+  drafts for SCB.BK + SCG.BK + uncovered royal-cluster members so Tony can verdict them.
+
+
+  DONE WHEN: comparison report docs/reports/royal-group-factor-<date>.{md,json} answering each H with numbers, drafts
+  generated, lessons updated. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-15 12:34
+    conflict_sig: e08f94a80087|docs/reports/assessments/IRPC.BK-2026-12-15.md, docs/reports/assessments/SCC.BK-2026-12-15.md,
+      docs/reports/assessments/index-2026-12-15.md
+    merge_err: 2026-12-15 16:29
+  result: 'exit=0 ocal/share/devin-dispatch/tasks/20261215-231916-tony-directive-2026-12-15-i-al/transcript.json
+    | devin-task-20261215-231916-tony-directive-2026-12-15-i-al.service: Consumed 38.781s CPU time over 2min 14.986s
+    wall clock time, 1G memory peak.'
+  runner: tony-omen
+  task_id: 20261215-231916-tony-directive-2026-12-15-i-al
+  verified: true
+ref: OPS-2526
+comms:
+- at: 2026-12-15 11:50
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 11:50
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 11:50
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 11:50
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 11:50
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 11:53
+  from: chaba
+  text: started devin-task-20261215-115306-tony-directive-2026-12-15-i-al on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 11:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): [technology-shock-event-study-catalog-pro-28b3f5] DONE attempt 2 (con01):
+    96-eve; [vi-forensic-flags-auto-red-flag-scorecar-07ea70] Follow-up study done (scripts/; runbook docs/kb/auto-chaba-1787273973554.md:
+    Made the 12 GiB zram swap persisten; runbook docs/kb/memory-audit.md: Memory audit — KK misses, confident-gate
+    incide; Assessment front-matter is free-form key: value — optional machine fields (verdi; When two dispatches
+    backfill the same registry rows under dif'
+- at: 2026-12-15 11:54
+  from: devin
+  text: 'started: exploring data sources; OPS-2525 group registry not merged yet — will seed royal/establishment
+    cluster manually with confidence tags per spec'
+- at: 2026-12-15 12:32
+  from: devin
+  text: 'DONE. Report docs/reports/royal-group-factor-2026-12-15.{md,json} + group-map CSV + scripts/royal-group-study.py
+    committed (0aa8ad1). Cluster: 17 names / 5 control groups (royal_direct SCB+SCC+SCGP, royal_adjacent Central,
+    state PTT/EGAT/MOF, watch BBL) vs 23 sector peers. Verdicts: H1 no uniform premium (sector-mix artifact; property
+    rich, banks/energy cheaper); H2 lower risk supported (vol 20.7 vs 22.7, maxDD -58 vs -63); H3 NOT insulated
+    — underperformed peers on 6/8 stress events; H4 mixed ('
+- at: 2026-12-15 12:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-115306-tony-directive-2026-12-15-i-al no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 12:35
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-115306-tony-directive-2026-12-15-i-al conflicts with origin/master: docs/reports/assessments/IRPC.BK-2026-12-15.md,
+    docs/reports/assessments/SCC.BK-2026-12-15.md, docs/reports/assessments/index-2026-12-15.md — merge aborted,
+    card stays for human resolution'
+- at: 2026-12-15 12:35
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-115306-tony-directive-2026-12-15-i-al:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 12:37
+  from: tony-omen
+  text: 'finished (ok): exit=0 20261215-115306-tony-directive-2026-12-15-i-al/transcript.json | devin-task-20261215-115306-tony-directive-2026-1'
+- at: 2026-12-15 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 12:37
+  from: chaba
+  text: pushed dispatch/20261215-115306-tony-directive-2026-12-15-i-al to origin
+- at: 2026-12-15 12:37
+  from: chaba
+  text: 'auto-merge conflicts: docs/reports/assessments/IRPC.BK-2026-12-15.md, docs/reports/assessments/SCC.BK-2026-12-15.md,
+    docs/reports/assessments/index-2026-12-15.md — card stays in review for manual resolution'
+- at: 2026-12-15 12:37
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-115306-tony-directive-2026-12-15-i-al,
+    branch dispatch/20261215-115306-tony-directive-2026-12-15-i-al'
+- at: 2026-12-15 16:29
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261215-115306-tony-directive-2026-12-15-i-al failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-gm0_jnly'',
+    ''origin/master'']'' timed out after 60 seconds — 2 commit(s) not in origin/master: work stranded, not merged'
+- at: 2026-12-15 20:04
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.68 > 0.7)'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:22
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.24 > 0.75)'
+- at: 2026-12-15 20:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 20:59
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~269s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~231s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'mn01 defers: staggered release window (~40s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'con01 defers: staggered release window (~89s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~164s left)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~127s left)'
+- at: 2026-12-15 21:48
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 21:51
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-15 22:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 23:18
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 23:19
+  from: chaba
+  text: started devin-task-20261215-231916-tony-directive-2026-12-15-i-al on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 23:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [royal-establishment-group-factor-study-a-59329d] merge-sweep: landing devin-tas;
+    [royal-establishment-group-factor-study-a-59329d] primer injected 8 lesson(s): [; [technology-shock-event-study-catalog-pro-28b3f5]
+    DONE attempt 2 (con01): 96-eve; [jh-trade-eval-regime-position-p-l-backte-295e78] First full run shipped (jh_tra;
+    [vi-forensic-flags-auto-red-flag-scorecar-07ea70] Follow-up study done (scripts/; runbook docs/kb/auto-chaba-1787273973554.md:
+    Made the 12 GiB '
+- at: 2026-12-15 23:21
+  from: devin
+  text: 'attempt 2: cherry-picked attempt-1 commits onto current HEAD, resolved the 3 add/add assessment conflicts
+    (kept richer IRPC/SCC drafts, regenerated index as 13-draft union). All deliverables intact: docs/reports/royal-group-factor-2026-12-15.{md,json},
+    group-map CSV, scripts/royal-group-study.py, 10 vi-assess drafts. Findings unchanged: H1 no uniform premium,
+    H2 lower risk supported, H3 NOT insulated (underperformed on 6/8 stress events), H4 mixed (SCB cleanest).'
+- at: 2026-12-15 23:25
+  from: tony-omen
+  text: 'finished (ok): exit=0 ocal/share/devin-dispatch/tasks/20261215-231916-tony-directive-2026-12-15-i-al/transcript.json
+    | devin-task-20261'
+- at: 2026-12-15 23:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 23:25
+  from: chaba
+  text: pushed dispatch/20261215-231916-tony-directive-2026-12-15-i-al to origin
+- at: 2026-12-15 23:25
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 124.6s)
+- at: 2026-12-15 23:25
+  from: chaba
+  text: auto-merged cda394c7 (dispatch/20261215-231916-tony-directive-2026-12-15-i-al) → origin/master
+- at: 2026-12-15 23:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-231916-tony-directive-2026-12-15-i-al,
+    branch dispatch/20261215-231916-tony-directive-2026-12-15-i-al'
+- at: 2026-12-15 23:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 09:42
+  from: chaba
+  text: '[strand-conflict:e08f94a80087|docs/reports/assessments/index-2026-12-15.md] merge-sweep: dispatch/20261215-115306-tony-directive-2026-12-15-i-al
+    conflicts with origin/master: docs/reports/assessments/index-2026-12-15.md — merge aborted. The card is already
+    done+verified; resolve by hand or re-dispatch'
+claim:
+  since: 2026-12-15 23:18
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-115306-tony-directive-2026-12-15-i-al: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/reports/assessments/IRPC.BK-2026-12-15.md, docs/reports/assessments/SCC.BK-2026-12-15.md,
+    docs/reports/assessments/index-2026-12-15.md. Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261215-115306-tony-directive-2026-12-15-i-al
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 12:35
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 23:34
+  note: verified — evidence checks green, closing itself

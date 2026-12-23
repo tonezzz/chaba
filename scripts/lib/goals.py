@@ -20,10 +20,15 @@ a goal that cannot fail carries no information):
     file-exists <path>                         ~ and cwd-relative paths OK
     git-ancestor <branch> <base>               git merge-base --is-ancestor
     ws <url>                                   ws:// or wss:// handshake -> 101
+    ssot-check <path> [has <dotted.key>]      YAML parses to a mapping;
+                                              optional key must resolve
 
-Shared by scripts/ci/card-pipeline.py (verify stage) and
-scripts/report/report-watch.py (done-card re-probe). No network imports
-beyond urllib/socket/ssl — keep it dependency-free.
+Shared by scripts/ci/card-pipeline.py (verify stage),
+scripts/report/report-watch.py (done-card re-probe) and the dispatch
+verify-closeout contract (scripts/board/verify-closeout.py — card
+goal-driven-auto-closeout-pipeline). No network imports
+beyond urllib/socket/ssl — keep it dependency-free (yaml is imported
+lazily inside the ssot-check runner only).
 """
 from __future__ import annotations
 
@@ -38,7 +43,8 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-KINDS = ("http", "command", "file-exists", "git-ancestor", "ws")
+KINDS = ("http", "command", "file-exists", "git-ancestor", "ws",
+         "ssot-check")
 CMD_TIMEOUT = 120
 NET_TIMEOUT = 15
 
@@ -106,6 +112,14 @@ def parse_check(check: str) -> tuple:
         if not rest.startswith(("ws://", "wss://")):
             raise ValueError("ws url must start ws:// or wss://")
         return ("ws", rest)
+
+    if kind == "ssot-check":
+        # 'ssot-check <path>' or 'ssot-check <path> has <dotted.key>'
+        m = re.fullmatch(r"(\S+)(?:\s+has\s+(\S+))?", rest)
+        if not m:
+            raise ValueError(
+                "ssot-check needs 'ssot-check <path> [has <dotted.key>]'")
+        return ("ssot-check", m.group(1), m.group(2))
 
     raise ValueError(f"unknown check kind '{kind}' — expected one of: "
                      + ", ".join(KINDS))
@@ -234,6 +248,34 @@ def _ws(url: str) -> tuple[bool, str]:
     return ok, f"ws handshake {url} -> {line[:120]}"
 
 
+def _ssot_check(path: str, key: str | None, cwd: Path) -> tuple[bool, str]:
+    """SSOT YAML sanity: file parses to a mapping (optionally a dotted
+    key resolves non-null). Read-only — the verify: contract's declared
+    'ssot_check' done-condition kind."""
+    import yaml  # lazy — goals.py stays dependency-free for --selftest
+    p = Path(os.path.expanduser(path))
+    if not p.is_absolute():
+        p = cwd / p
+    if not p.is_file():
+        return False, f"{p} missing"
+    try:
+        data = yaml.safe_load(p.read_text())
+    except Exception as e:
+        return False, f"{p} does not parse: {e}"
+    if not isinstance(data, dict):
+        return False, f"{p} parses but is not a mapping"
+    if key:
+        node = data
+        for part in key.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return False, f"{p}: key '{key}' unresolved at '{part}'"
+            node = node[part]
+        if node is None:
+            return False, f"{p}: key '{key}' is null"
+    return True, f"{p} parses to a mapping" + (
+        f"; '{key}' resolves" if key else "")
+
+
 def run_goal(goal: dict, cwd: Path | str = ".") -> dict:
     """Execute one goal -> {id, ok, evidence, at}.
 
@@ -260,6 +302,8 @@ def run_goal(goal: dict, cwd: Path | str = ".") -> dict:
         ok, ev = _git_ancestor(spec[1], spec[2], cwd)
     elif kind == "ws":
         ok, ev = _ws(spec[1])
+    elif kind == "ssot-check":
+        ok, ev = _ssot_check(spec[1], spec[2], cwd)
     else:  # pragma: no cover - parse_check restricts kinds
         return {"id": gid, "ok": None, "evidence": f"unhandled {kind}",
                 "at": at}
@@ -322,6 +366,23 @@ def _selftest() -> None:
         r = run_goal({"id": "c", "check": "command exit 3 expect exit 4"})
         assert r["ok"] is False
         r = run_goal({"id": "b", "check": "not a check"})
+        assert r["ok"] is None
+
+    # ssot-check: mapping parse + optional dotted key
+    with tempfile.TemporaryDirectory() as td:
+        good = Path(td) / "good.yml"
+        good.write_text("top:\n  nested:\n    k: 1\n")
+        bad = Path(td) / "bad.yml"
+        bad.write_text("- just\n- a\n- list\n")
+        r = run_goal({"id": "s", "check": f"ssot-check {good}"}, cwd=td)
+        assert r["ok"] is True, r
+        r = run_goal({"id": "s", "check": f"ssot-check {good} has top.nested.k"})
+        assert r["ok"] is True, r
+        r = run_goal({"id": "s", "check": f"ssot-check {good} has top.missing"})
+        assert r["ok"] is False
+        r = run_goal({"id": "s", "check": f"ssot-check {bad}"})
+        assert r["ok"] is False
+        r = run_goal({"id": "s", "check": "ssot-check"})
         assert r["ok"] is None
     print("goals selftest ok")
 

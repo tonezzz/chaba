@@ -22,9 +22,11 @@ TIMEOUT = int(os.environ.get("GPU_WORKER_TIMEOUT", "120"))
 
 # The processor hardcodes Phi-3-mini-4k-instruct-q4; yomi submits
 # qwen2.5:7b-instruct. Map both onto models that exist in local ollama.
+# 2026-12-05 zoo dedupe removed qwen2.5:7b — alias now lands on
+# llama3.2:3b (surviving GPU-fast chat model; litellm chain tail).
 MODEL_ALIASES = {
     "Phi-3-mini-4k-instruct-q4": "phi3:latest",
-    "qwen2.5:7b-instruct": "qwen2.5:7b",
+    "qwen2.5:7b-instruct": "llama3.2:3b",
 }
 
 

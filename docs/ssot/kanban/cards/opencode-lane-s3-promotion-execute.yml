@@ -1,0 +1,304 @@
+id: opencode-lane-s3-promotion-execute
+title: 'Execute decision C: promote opencode lane S0→S3 for free read-only/report dispatch'
+column: done
+updated: 2026-12-19 13:46
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- cost
+spec: 'Tony decided option C on opencode-lane-promotion-decision (answered 2026-12-15 19:57): hybrid — promote the
+  opencode lane only to S3 (read_only + report task classes on free/local models); branch_code/artifact_write stays
+  on devin permanently, no S4/S5 evaluation.
+
+
+  Evidence base: docs/ssot/jobs/devnest/2026-12-15-opencode-lane-promotion-decision-analysis.yml — ~20% of last-30d
+  devin dispatch sessions (≈230-315/30d, ~0.8-1.1B tokens/mo order-of-magnitude) are read-only/report-shaped and
+  S3-eligible.
+
+
+  Current state: lane sits at S0 on idc02 after the 2026-12-14 evidence reset (OPS-2102); prior S2 run-dir evidence
+  was destroyed (untracked) — this is a clean re-pilot. Stage is host-local at ~/.local/state/opencode-lane/stage.json
+  per host; prior stall + repair history in opencode-lane-s2-stuck-promotion-blocked (done) and docs/kb/auto-kb-20261125-opencode-lane-gate-runbook.md.
+  Gate code: scripts/devnest/lane_gate.py + opencode_profiles.py.
+
+
+  Work: (a) sanity-check lane_gate.py review path post-fix (resolve_independent_reviews FileNotFoundError was repaired
+  in the S2-stall card); (b) S0→S1: run supervised read-only canary jobs on real report-class cards (heartbeat file
+  required, S1 quota 15, concurrency 1); (c) S1→S2: 5-job pilot — EACH job needs an independent_devin verification
+  session (~5 devin sessions of cost; this was budgeted into decision C); (d) S2→S3: satisfy promote_gate (10-20
+  sampled jobs @≥80% verified per lane_gate rules); (e) repeat per host that serves free_lane dispatches — check
+  the runner map before assuming one host''s stage.json covers the fleet.
+
+
+  Guardrails: do NOT route gate/promotion traffic through the live lane while qualifying (host-local evidence is
+  append-only — pollution is permanent); mutating commands must stay denied at S3 (the October rollback was real
+  — mutating commands escaped a read-only profile); keep branch_code envelopes off opencode entirely (classifier-staging-impossible-envelopes
+  is done — verify staging still behaves).
+
+
+  Done-when: stage.json current_stage=S3 on each free_lane-serving host; ≥1 real free_lane read-only/report card
+  completes with executor=opencode and verified comms; dated *-promotion-review.{json,md} pair committed under evals/opencode-lane/;
+  card comms carry the evidence.'
+ref: OPS-2610
+comms:
+- at: 2026-12-15 20:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 16:28
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-18 16:28
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.66 > 0.7)'
+- at: 2026-12-18 16:29
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:29
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 16:31
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 16:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.28 > 0.75)'
+- at: 2026-12-18 16:32
+  from: chaba
+  text: started devin-task-20261218-163233-tony-decided-option-c-on-openc on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 16:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts,
+    ; `lane_gate.py review` run from the dispatch worktree both writes the dated promo; `lane_gate.py review` is
+    safe to run every attempt: it writes the dated report p; `lane_gate.py review` writes its dated `*-promotion-review.{json,md}`
+    into the C; Lane stage is host-local state + committed reviews; the durable truth is `evals/; [opencode-lane-promotion-decision]
+    primer injected 8 lesson(s'
+- at: 2026-12-18 16:33
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-163233-tony-decided-option-c-on-openc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 16:33
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 17:03'
+- at: 2026-12-18 16:35
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 17:03
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 17:05
+  from: chaba
+  text: started devin-task-20261218-170507-tony-decided-option-c-on-openc on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts,
+    ; `lane_gate.py review` run from the dispatch worktree both writes the dated promo; [opencode-lane-s3-promotion-execute]
+    primer injected 8 lesson(s): Lane stage is ; `lane_gate.py review` is safe to run every attempt: it writes the
+    dated report p; `lane_gate.py review` writes its dated `*-promotion-review.{json,md}` into the C; Lane stage
+    is host-local state + committed reviews; the durab'
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-163233-tony-decided-option-c-on-openc no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-18 17:06
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-18 18:06'
+- at: 2026-12-18 17:18
+  from: tony
+  text: retry requested
+- at: 2026-12-18 17:19
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 17:21
+  from: chaba
+  text: started devin-task-20261218-172058-tony-decided-option-c-on-openc on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 17:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts,
+    ; `lane_gate.py review` run from the dispatch worktree both writes the dated promo; [opencode-lane-s3-promotion-execute]
+    primer injected 8 lesson(s): Lane stage is ; `lane_gate.py review` is safe to run every attempt: it writes the
+    dated report p; `lane_gate.py review` writes its dated `*-promotion-review.{json,md}` into the C; Lane stage
+    is host-local state + committed reviews; the durab'
+- at: 2026-12-18 17:21
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 17:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 17:52'
+- at: 2026-12-18 17:24
+  from: tony
+  text: retry requested
+- at: 2026-12-18 17:26
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 17:27
+  from: chaba
+  text: started devin-task-20261218-172737-tony-decided-option-c-on-openc on tony-omen (dispatch executor=claude)
+- at: 2026-12-18 17:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts,
+    ; `lane_gate.py review` run from the dispatch worktree both writes the dated promo; [opencode-lane-s3-promotion-execute]
+    primer injected 8 lesson(s): Lane stage is ; `lane_gate.py review` is safe to run every attempt: it writes the
+    dated report p; `lane_gate.py review` writes its dated `*-promotion-review.{json,md}` into the C; Lane stage
+    is host-local state + committed reviews; the durab'
+- at: 2026-12-18 17:28
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261218-172737-tony-decided-option-c-on-openc.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 17:28
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-18 17:58'
+- at: 2026-12-18 17:50
+  from: con01
+  text: claimed
+- at: 2026-12-18 17:50
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-18 17:51
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261218-172737-tony-decided-option-c-on-openc on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-18 17:51
+  from: chaba
+  text: started devin-task-20261218-175130-tony-decided-option-c-on-openc on con01 (dispatch executor=claude)
+- at: 2026-12-18 17:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts,
+    ; `lane_gate.py review` run from the dispatch worktree both writes the dated promo; [opencode-lane-s3-promotion-execute]
+    primer injected 8 lesson(s): Lane stage is ; `lane_gate.py review` is safe to run every attempt: it writes the
+    dated report p; `lane_gate.py review` writes its dated `*-promotion-review.{json,md}` into the C; Lane stage
+    is host-local state + committed reviews; the durab'
+- at: 2026-12-18 17:55
+  from: devin
+  text: 'dispatch 20261218-175130 (con01) progress: (a) review path verified — lane_gate.py review ran clean vs
+    snapshot of idc02 state (no FileNotFoundError), decision=hold 1/5 jobs; dated pair committed evals/opencode-lane/reports/2026-12-18-promotion-review.{json,md}.
+    (e) fleet map confirmed: idc02 is the ONLY staged free_lane host (STAGED_LANE_HOST=idc02 + prepare_profile_dispatch
+    HOST==idc02; tony-dell has no lane state). (b-d) NOT advanced: epoch-7 climb ran on idc02 10:52-10:55Z during
+    this sessio'
+- at: 2026-12-18 17:56
+  from: devin
+  text: 'raised request 7-qualification-epochs-on-idc02-all-fail-afcfd1: 7 qualification epochs on idc02 all failed
+    today (6x requalify + epoch-7 just poisoned on missing_artifact x3 across thr'
+- at: 2026-12-18 18:03
+  from: con01
+  text: 'finished (ok): exit=0 ish S0→S3 alone. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261218-175130-tony-decided-option'
+- at: 2026-12-18 18:03
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 18:03
+  from: chaba
+  text: pushed dispatch/20261218-175130-tony-decided-option-c-on-openc to origin
+- at: 2026-12-18 18:03
+  from: tony
+  text: 'answered 7-qualification-epochs-on-idc02-all-fail-afcfd1: Hold card — you are driving the re-pilot on idc02;
+    a later dispatch verifies + continues once a climb lands'
+- at: 2026-12-18 18:03
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 18:03
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-18 18:03
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 18:05
+  from: chaba
+  text: 'merge-sweep: merged 17e46605 (dispatch/20261218-175130-tony-decided-option-c-on-openc from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-175130-tony-decided-option-c-on-openc.md)
+    — auto-closed'
+- at: 2026-12-18 18:05
+  from: local
+  text: 'pub milestone: card verified: opencode-lane-s3-promotion-execute on idc03 — merged 17e46605 (dispatch/20261218-175130-tony-decided-option-c-on-openc
+    from con01) -> origin/master — verified — auto- — merged 17e46605 (dispatch/20261218-175130-tony-decided-option-c-on-openc
+    from con01) -> origin/master — verified — auto-closed [evt-da479b90b695e7ea]'
+- at: 2026-12-18 18:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-175130-tony-decided-option-c-on-openc,
+    branch dispatch/20261218-175130-tony-decided-option-c-on-openc on con01'
+- at: 2026-12-19 12:30
+  from: devin
+  text: 'S3 REACHED on idc02 (2026-12-19 05:29Z). Epoch-15 climb: 3/5 verified at S0 gate (lite-free x2 + haiku
+    mcp-safety) -> S1 (watched canary) -> S2 (second promotion) -> pilot round 5: all 5 jobs on or-claude-haiku-5.5,
+    5/5 independent reviews PASS -> lane_gate review promote -> stage.json current_stage=S3. Two verifier live-drift
+    defects fixed en route (f8287eafda5 opsread loadavg + mddb cms statsPending, 41ef6067005+15808984fe8 host-logs
+    drain churn floor, 35c6f229065 gscap key=value image_dir). S'
+- at: 2026-12-19 13:46
+  from: devin
+  text: 'Post-S3 digging (2026-12-19): (1) fleet coverage confirmed idc02-only — dispatch_repos.STAGED_LANE_HOST
+    pins all staged free_lane envelopes there; other opencode_hosts don''t need climbs. (2) Paid-gate hole found+fixed:
+    _paid_dispatch only checked PAID_MODELS frozenset, so executor=opencode + model=litellm/or-claude-haiku-5.5
+    bypassed paid_approved + daily-cap. Now _model_is_paid() treats all litellm/or-* (except or-free-*) and openrouter/
+    (except :free) as billable — dfc44204cd9, deployed to idc'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797589691
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1 evin-task-20261218-172737-tony-decided-option-c-on-openc.service: Failed with result ''exit-code''.
+    | devin-task-20261218-172737-tony-decided-option-c-on-openc.service: Consumed 3.851s CPU time over 4.479s wall
+    clock time, 239.1M memory peak.'
+  sweep:
+    stale_running: 2026-12-18 17:05
+    zero_commit: 2026-12-18 17:21
+    session_gone: 2026-12-18 17:51
+  result: 'exit=0 ish S0→S3 alone. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261218-175130-tony-decided-option-c-on-openc/transcript.json
+    | devin-task-20261218-175130-tony-decided-option-c-on-openc.service: Consumed 1min 1.180s CPU time.'
+  runner: con01
+  task_id: 20261218-175130-tony-decided-option-c-on-openc
+  verified: true
+claim:
+  since: 2026-12-18 17:50
+requests:
+- id: 7-qualification-epochs-on-idc02-all-fail-afcfd1
+  ask: 7 qualification epochs on idc02 all failed today (6x requalify + epoch-7 just poisoned on missing_artifact
+    x3 across three different free-tier models). S1+ also requires your watched canary and the runner is quiesced.
+    How should this card proceed?
+  status: answered
+  at: 2026-12-18 17:56
+  from: devin
+  options:
+  - Hold card — you are driving the re-pilot on idc02; a later dispatch verifies + continues once a climb lands
+  - Keep auto-retrying dispatches to drive S0-S3 (will keep poisoning until a free-tier model passes fixtures)
+  - Relax S0 fixture contracts or admit a paid model for qualification, then re-dispatch
+  - You complete S1 watch + promotion manually; card becomes verify-only
+  suggested: Hold card — you are driving the re-pilot on idc02; a later dispatch verifies + continues once a climb
+    lands
+  answer: Hold card — you are driving the re-pilot on idc02; a later dispatch verifies + continues once a climb
+    lands
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 18:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-175130-tony-decided-option-c-on-openc.md

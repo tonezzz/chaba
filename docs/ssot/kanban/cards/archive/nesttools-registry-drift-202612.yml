@@ -1,0 +1,154 @@
+id: nesttools-registry-drift-202612
+title: NestTools registry drift — missing ada-voice rows (wp writer, wp_update, wiki_read, printer…) + read-labeled
+  mutators
+column: done
+updated: 2026-12-16 04:28
+brief: 'SEC-1901 audit side-finding: ssot.tools.yml (inventoried 2026-11-18) misses live ada-voice tools added since
+  (wp merged writer, wp_update confirmed-mutating, wiki_read/search, printer, gesture_controls, ada_consult, ada_fleet_jobs,
+  map_embed, wp_read) and labels several mutating tools policy=read.'
+priority: medium
+tags:
+- nesttools
+- ssot
+- registry
+- drift
+spec: 'Side-finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901). Registry coverage note says ''re-run inventory before trusting counts'' — the 2026-11-27 tools catalog
+  (docs/kb/ada-tools-commands.md, ada-voice@c9a2f01) shows drift.
+
+
+  MISSING ROWS (live surface, no registry entry):
+
+  - `wp` — merged boards-WP writer (action=post|record|place|...) — MUTATING, declared read in catalog.
+
+  - `wp_update` — tools.d, manifest policy=confirmed — MUTATING, absent entirely.
+
+  - `wp_read`, `wiki_read`, `wiki_search` — board-api/wp reads.
+
+  - `printer` (exec — CUPS diagnostics + safe repair actions), `gesture_controls` (exec), `ada_capabilities`, `ada_consult`
+  (exec, 180s), `ada_fleet_jobs`, `map_embed` (exec read).
+
+
+  MISLABELED policy=read BUT MUTATES (manifest rationale ''member-visible/reversible''): board.kanban (mutates via
+  board-api door — safe but wrong label), cms.wp_post, cms.cpt_post, cms.chat_page, cms.place_report, cms.trip_calendar,
+  places.lookup(public=), audio.voice_fx, media.yt (cast), media.vcast_gesture (mode=), comms.chat_send (photo=/doc=),
+  memory.asset_save, ha.confidence (status/safety write carve-out), agent.persona (set/reset).
+
+
+  FIX: re-inventory ada-voice surface into ssot.tools.yml (or extend scripts/mcp-inventory/tools-commands-catalog
+  to emit registry diffs); relabel mutating reads as `mixed` or add a `mutates: true` flag so phase-3 generators
+  (OPS-1891) don''t mis-declare policy to new lanes.
+
+
+  DONE WHEN: every live ada-voice tool has a registry row with correct policy/mutates marking, and drift CI (phase
+  4) would catch the next addition.'
+ref: OPS-1916
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 20:48
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-08 20:48
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.45 > 0.7)'
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.50 > 1.5)'
+- at: 2026-12-08 20:49
+  from: mn01
+  text: claimed
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:50
+  from: chaba
+  text: started devin-task-20261208-205019-side-finding-from-docs-reports on mn01 (dispatch)
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): ada-voice''s real per-tool surface lives in docs/kb/ada-tools-commands.md
+    (genera; [nesttools-door-wp-cms-writes] primer injected 8 lesson(s): WP writes from ada-v; [nesttools-parity-registry-drift]
+    DONE — all declared_not_live/live_undeclared g; [nesttools-write-door-bypass-audit] audit in progress: 53 non-read
+    rows extracte; [nesttools-parity-registry-drift] primer injected 8 lesson(s): verify_contains/v; Catalog `surfaces:`
+    can drift from live `/api/tools` (comms.h'
+- at: 2026-12-08 20:50
+  from: devin
+  text: dispatch started — inventorying ada-voice surface vs ssot.tools.yml, will backfill missing rows and fix
+    read-labeled mutators
+- at: 2026-12-08 21:19
+  from: devin
+  text: 'registry drift remediated: ssot.tools.yml re-inventoried vs live idc03 ada-voice (37 manifest tools — every
+    live name resolves to a row). Real gaps were only wp_read/wp_update — staged drops never deployed; added as
+    status:staged rows. 23 read-policy rows that mutate via arg/action-scoped writes now carry new vocab mutates:true
+    (not relabeled mixed — policy must stay manifest vocabulary). gen-tool-surfaces.py carries mutates into decl
+    stubs, ocb tools.json, manifest comments; artifacts regenerat'
+- at: 2026-12-08 21:19
+  from: devin
+  text: 'done — deliverables: dispatch-outcome-20261208-205019-side-finding-from-docs-reports.md (worktree root),
+    job trail docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-registry-drift.yml. Drift gate declared as ssot.jobs.yml
+    tool-surfaces-drift-check — needs render-jobs.py --host idc03 --install after merge to arm the timer. --check
+    verified 0 failures on tony_omen+tony_dell.'
+- at: 2026-12-08 21:21
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-205019-side-finding-from-docs-reports/transcript.json
+    | devin-task-20261208-205019'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'session-end checkpoint 1e54678b: 13 leftover file(s) committed'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: pushed dispatch/20261208-205019-side-finding-from-docs-reports to origin
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 21:21
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 21:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-205019-side-finding-from-docs-reports no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'merge-sweep: merged fe4e4bf9 (dispatch/20261208-205019-side-finding-from-docs-reports from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-205019-side-finding-from-docs-reports.md)
+    — auto-closed'
+- at: 2026-12-08 21:23
+  from: local
+  text: 'pub milestone: card verified: nesttools-registry-drift-202612 on idc03 — merged fe4e4bf9 (dispatch/20261208-205019-side-finding-from-docs-reports
+    from mn01) -> origin/master — verified — auto-c — merged fe4e4bf9 (dispatch/20261208-205019-side-finding-from-docs-reports
+    from mn01) -> origin/master — verified — auto-closed [evt-23bec232ad88f318]'
+- at: 2026-12-08 21:23
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-205019-side-finding-from-docs-reports,
+    branch dispatch/20261208-205019-side-finding-from-docs-reports on mn01'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-205019-side-finding-from-docs-reports/transcript.json | devin-task-20261208-205019-side-finding-from-docs-reports.service:
+    Consumed 2min 13.360s CPU time over 29min 29.752s wall clock time, 813.4M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-08 21:22
+claim:
+  since: 2026-12-08 20:49
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:23
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-205019-side-finding-from-docs-reports.md

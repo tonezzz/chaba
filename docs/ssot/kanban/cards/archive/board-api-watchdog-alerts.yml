@@ -1,0 +1,50 @@
+id: board-api-watchdog-alerts
+title: board-api watchdog alerts land here
+column: done
+updated: 2026-12-22 08:04
+tags:
+- ops
+- watchdog
+- board-api
+note: Permanent comms sink for the board-api accept-loop liveness watchdog (card board-api-accept-loop-wedge-auto-restart-7dd2f1).
+  When the in-process watchdog decides no door can be served it drops a record in ~/.local/state/board-api-watchdog/alerts.jsonl
+  and exits nonzero; systemd Restart=on-failure brings the service back and the startup drain posts ONE comms entry
+  per wedge here (req-stamped, deduped). Do not dispatch — this card is an alert sink, not work. If it is missing,
+  alerts fall back to focus-inbox entries.
+comms:
+- at: 2026-11-26 22:30
+  from: devin
+  text: sink card created by dispatch 20261126-221314 — target of BOARD_API_ALERT_CARD (default in scripts/board/board-api.py)
+- at: 2026-12-01 11:34
+  from: chaba
+  text: 'board-api accept-loop watchdog fired: liveness probe failed 3 consecutive checks — auto-restart at 2026-12-01
+    11:33'
+  req: watchdog-1796099593-3841173
+- at: 2026-12-02 18:22
+  from: chaba
+  text: 'board-api accept-loop watchdog fired: liveness probe failed 3 consecutive checks — auto-restart at 2026-12-02
+    18:21'
+  req: watchdog-1796210505-2541727
+- at: 2026-12-02 18:29
+  from: chaba
+  text: 'board-api accept-loop watchdog fired: liveness probe failed 3 consecutive checks — auto-restart at 2026-12-02
+    18:28'
+  req: watchdog-1796210930-2896086
+- at: 2026-12-04 13:46
+  from: chaba
+  text: 'board-api accept-loop watchdog fired: liveness probe failed 3 consecutive checks — auto-restart at 2026-12-03
+    04:26'
+  req: watchdog-1796246792-3183433
+- at: 2026-12-04 13:46
+  from: chaba
+  text: 'board-api accept-loop watchdog fired: liveness probe failed 3 consecutive checks — auto-restart at 2026-12-04
+    01:38'
+  req: watchdog-1796323088-226997
+- at: 2026-12-12 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+- at: 2026-12-22 08:04
+  from: chaba
+  text: 'board-api accept-loop watchdog fired: board-api-watchdog: unhealthy 3 consecutive probes: commit_outbox_pending=14
+    — auto-restart at 2026-12-21 03:37'
+  req: watchdog-1797799041-4167579

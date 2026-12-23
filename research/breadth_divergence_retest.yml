@@ -1,0 +1,167 @@
+# Breadth-divergence episode-level re-test — PRE-REGISTRATION
+# (card lab-breadth-divergence-retest; Tony-approved follow-up chat
+# 2026-12-19 to docs/reports/breadth-sweep-2026-12-19.md B2 survivors)
+#
+# ALL specs below are fixed BEFORE any scoring run. The scoring script
+# (experiments/fdi-sector-impact/research/breadth_divergence_retest.py)
+# implements exactly this file; deviations found mid-run are documented
+# in the report, not silently patched.
+#
+# Parent context: the breadth sweep found B2a (divergence-top) and B2b
+# (catch-up mirror) surviving the DAILY-state era-matched placebo, but
+# the pre-registered episode-start robustness was weak (B2a n=110
+# p=0.38; B2b n=77 p=0.068) — signal days cluster into episodes and the
+# daily placebo pool does not reproduce clustering. This re-test is the
+# honest significance test the sweep's caveat demanded.
+
+meta:
+  card: lab-breadth-divergence-retest
+  registered_at: "2026-12-19"
+  parent_prereg: research/breadth_sweep.yml
+  parent_report: docs/reports/breadth-sweep-2026-12-19.md
+  data: >
+    Identical to breadth_sweep: set_breadth_daily.csv (regenerated
+    2026-12-19 on idc02 by live/derive_set_breadth.py over the same
+    291 set_pit_stocks panels, $DATA_DIR mirror), SET index from
+    set_pit_stocks/SET.csv, set_pit_stocks_tr panels for T4.
+  conventions: >
+    Inherited verbatim from breadth_sweep.py / anomaly_sweep.py:
+    breadth-valid = n_stocks>=100; states computed on the SET calendar;
+    fwd-21d excess = sum of SET log returns t+1..t+21 minus the
+    unconditional mean of all valid same-F windows; era split =
+    median date of each test's own sample; stats = t-test + era means.
+
+episode_definition:
+  signal_days: >
+    Positions (SET-calendar trading-day index) where the B2 state
+    holds AND breadth is valid — identical masks to
+    breadth_sweep.run_breadth_index_tests (B2a: near52w & nb10<0;
+    B2b: dist52<-0.10 & |ret21|<=0.10 & nb10>0).
+  primary_clustering: >
+    Gap-based single-linkage: sort signal-day positions; a NEW episode
+    starts when the gap to the previous signal day exceeds G=21
+    trading days. Episode start = first signal day of the cluster;
+    episode span = [first signal day, last signal day]. Rationale:
+    the forward window is 21td, so consecutive episode STARTS are
+    always >21td apart and their forward windows never overlap —
+    episodes are the independent-observation unit.
+  sensitivity_clustering: >
+    Contiguous-run starts (breadth_sweep.episode_starts, min_len=3) —
+    the sweep's own robustness variant, reported as secondary for
+    comparability with the published n=110/77 numbers.
+
+placebo:
+  primary_anchor: >
+    k = n_episode_starts anchors drawn WITHOUT replacement from the
+    breadth-valid pool, subject to PAIRWISE separation >21 trading
+    days (matched spacing — reproduces the real design's independence
+    structure; iid daily draws would understate placebo variance).
+    Exclusion: +-21 trading days around every episode SPAN
+    [ep_first-21, ep_last+21] so no placebo forward window overlaps a
+    real episode's signal span or its 21d forward tail. B=2000,
+    seed=11. p = (1 + #{placebo <= real})/(B+1) for B2a (hypothesized
+    negative) and (1 + #{placebo >= real})/(B+1) for B2b (positive).
+  fallback_anchor: >
+    If the separated-anchor pool cannot yield k draws (pool too
+    small), fall back in order: (1) iid anchors with the same span
+    exclusion (sweep convention), (2) if still < max(30,k), report
+    n_pool_cand and mark p_placebo NaN with note — never silently
+    shrink k.
+  secondary_circular_shift: >
+    Robustness: circularly shift the daily boolean state mask by a
+    uniform random lag, recompute episodes under the SAME gap rule on
+    the shifted mask, stat = mean fwd-21d excess at shifted episode
+    starts landing on valid days. B=2000, seed=11. Preserves the
+    clustering/autocorrelation structure exactly — the honest null
+    for clustered signals (per dispatch primer lesson).
+
+tests:
+
+  - id: T1_episode_level
+    for: [B2a_divergence_top, B2b_catchup_mirror]
+    spec: >
+      Collapse each signal's days to episode starts (primary
+      gap-21 clustering; contiguous-run min_len=3 as sensitivity).
+      Stat = mean fwd-21d excess at episode-start days. Report n,
+      mean, median, t, p_placebo (primary anchor + circular-shift),
+      era-split means. THIS IS THE HEADLINE TEST.
+
+  - id: T2_incremental_value
+    for: [B2a_divergence_top, B2b_catchup_mirror]
+    spec: >
+      Does breadth add anything beyond mechanical distance-from-high?
+      2x2 decomposition on breadth-valid days (dist52 defined):
+        A = the B2 state itself (near52w & nb10<0  /  dist52<-10% &
+            flat & nb10>0)
+        B = same distance/flatness gate, OPPOSITE breadth sign
+            (near52w & nb10>=0  /  dist52<-10% & flat & nb10<=0)
+        C = nb10 same-sign-as-signal but distance gate FAILED
+        D = remainder
+      Report mean fwd-21d excess per cell (daily + episode-start for
+      A and B). PRIMARY CONTRAST: episode-start anchor test of A's
+      episode starts vs a placebo pool RESTRICTED to cell-B days
+      (same matched-spacing + span-exclusion machinery) — i.e. are
+      divergence episode starts worse/better than other days in the
+      SAME distance regime? Plus descriptive: STATE-C near52w-alone
+      (B2a) episode test vs full pool, and a dist52-decile table
+      (per decile: mean exc | nb10<0 vs nb10>=0, daily obs,
+      descriptive only — no per-decile p).
+      Reading rule (pre-registered): if A-starts differ from B-pool
+      AND the distance-alone state (near52w regardless of nb10)
+      does NOT reproduce A's effect -> breadth carries incremental
+      information. If near52w-alone ~ A -> the signal is redundant
+      with distance-from-high.
+
+  - id: T3_nonoverlapping_days
+    for: [B2a_divergence_top, B2b_catchup_mirror]
+    spec: >
+      Kill-autocorrelation variant independent of episode logic:
+      sort signal days, greedily accept a day when it is >=21 trading
+      days after the last accepted (forward windows then never
+      overlap). Stat = mean fwd-21d excess; same matched-spacing
+      placebo as T1 (exclusion around episode spans of the ORIGINAL
+      signal). Report n, mean, p, era split; compare vs T1.
+
+  - id: T4_overlay_gate
+    gate: >
+      Run ONLY IF T1 primary p_placebo < 0.05 AND era-consistent
+      (both halves same sign as hypothesis) for B2a — the
+      bad-months question only makes sense for the negative
+      divergence-top signal. If B2a fails the gate, T4 is reported
+      as GATED-OUT, not silently dropped.
+    spec: >
+      Reuse the gauntlet V0 machinery verbatim (anomaly_sweep
+      load_panel tr=True, mfs.load_universe, ga.elig_matrix,
+      ga.score_panels H2_near52w, ga.filter_rebal monthend,
+      mfs.simulate_np, SIM_START 2001-10-01, cost_side=0.0035):
+      for each monthly holding window, predictor = B2a state on the
+      entry date (last td of prior month). PRIMARY: mean sim
+      next-month SIMPLE return and mean sim excess-vs-SET, state-ON
+      vs state-OFF months; permutation p (permute ON/OFF labels
+      across covered months, B=2000, two-sided) + era split.
+      SECONDARY: same split using fraction-of-holding-month-days in
+      B2a state >= 0.5; and the raw SET-index next-month excess for
+      reference. Months whose predictor date is not breadth-valid
+      are EXCLUDED (not counted as OFF).
+
+verdicts:
+  criteria: >
+    Per signal, exactly one of:
+    - PROMOTE-TO-OVERLAY-STUDY: T1 primary p<0.05 AND era-consistent
+      AND T2 conditional contrast p<0.05 (breadth adds beyond
+      distance). T4 result then informs the overlay study.
+    - MONITOR: T1 p in [0.05, 0.15) OR era-inconsistent with correct
+      sign, OR T1 survives but T2 incremental value is ambiguous.
+    - KILL: T1 NULL (p>=0.15 or wrong sign/era-flip), OR T1 survives
+      but T2 shows the effect is fully reproduced by the
+      distance-only state (redundant with known factor).
+  multiplicity: >
+    ~8 scored cells this run (2 signals x T1/T2/T3 + T4 gated);
+    report raw p; Bonferroni context 0.05/8 = 0.00625 noted.
+
+outputs:
+  prereg: research/breadth_divergence_retest.yml  # committed BEFORE scoring
+  script: experiments/fdi-sector-impact/research/breadth_divergence_retest.py
+  data_out: experiments/fdi-sector-impact/data/breadth_divergence_retest_*.json|csv (gitignored)
+  report: docs/reports/breadth-divergence-retest-2026-12-19.md
+  register: docs/ssot/idea-register.yml (set-breadth-divergence-timing findings + stage/verdict)

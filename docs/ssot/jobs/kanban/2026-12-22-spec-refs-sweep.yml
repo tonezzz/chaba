@@ -1,0 +1,132 @@
+title: spec-refs scheduled sweep — weekly spec-refs-verify evidence on lint-flagged live cards
+subtitle: mechanical verification lands as card comms; stamping stays a human/agent judgment call
+icon: 🧭
+id: 2026-12-22-spec-refs-sweep
+status: done
+owner: devin-dispatch
+project: chaba
+card: kanban-spec-freshness-scheduled-sweep
+evidence:
+  card: KNB-2997
+  symptom: >
+    The spec_freshness lint (docs/ssot/ssot.programs.yml config.lint,
+    90d spec_verified) warned on every live-column card whose spec/brief
+    cites live infra — 401 warnings on 2026-12-22, all 'missing' stamps,
+    growing faster than humans stamp. Verification tooling existed
+    (scripts/spec-refs-verify.py, PR #387) but nothing ran it on a
+    cadence, so evidence never accumulated where stamping happens.
+changes:
+  scripts/ops/spec-refs-sweep.py:
+    - >
+      New sweep driver. Lazy-loads spec-refs-verify.py via importlib
+      (hyphenated filename — same pattern as board-api._spec_refs_mod),
+      builds the declared-truth corpora once (ansible inventory +
+      host_vars + HA SSOT hosts; docs/ssot+ansible unit declarations +
+      <job-id>.timer convention; HA entity ids; --live adds tailscale
+      status), then walks docs/ssot/kanban/cards/*.yml.
+    - >
+      Flagged set mirrors the lint exactly: column in
+      spec-refs-verify LIVE_COLUMNS (backlog/doing/review/lab) +
+      extract_refs(spec+brief) non-empty + spec_verified missing or
+      older than config.spec_freshness_days. Done-column cards are
+      exempt — same rule as card_schema.py.
+    - >
+      Per flagged card: POST /comment 'spec-refs-verify YYYY-MM-DD:
+      N refs, X ok, Y stale, Z missing [VERDICT]' + unresolved-ref
+      detail + stamp pointer. Summary: one comment per run on the
+      standing digest card spec-refs-sweep (auto-created review/triage
+      via /card on first run, reopened if closed — fix-guard's
+      merge-fix-guard pattern). NEVER writes spec_verified, never
+      moves cards, never edits YAML — board-api is the only write door.
+    - >
+      Resilience: 0.4s spacing between writes (SPEC_REFS_DELAY), 4x
+      retry on board-api lock saturation, abort after 3 consecutive
+      transport failures, --dry-run/--limit/--corpus/--api-base for
+      verification runs.
+  docs/ssot/infrastructure/ssot.jobs.yml:
+    - >
+      New job spec-refs-sweep: idc03, systemd, on_calendar Mon 06:30,
+      persistent, timeout 20m, cwd + exec on the served checkout
+      (%h/CascadeProjects/chaba-tony-dell — writer tree = freshest
+      cards), condition_path gates the unit until the script lands
+      post-merge, emit_run: true.
+  "systemd/generated/idc03/spec-refs-sweep.service + .timer, docs/ssot/generated/jobs.idc03.yml":
+    - >
+      render-jobs.py + render-jobs-catalog.py output (committed render
+      artifacts per convention).
+  scripts/ssot-validate-all.mjs:
+    - >
+      kanban_schema_lint spec_freshness now exempts column: done —
+      parity with card_schema.py (PR #386). The write door was exempted
+      2026-12-19 but the CI lint was not, so the validator kept warning
+      on ~350 done-column cards (spec is history, not a live contract).
+      Verified: spec_freshness warnings 408 -> 58, zero on done cards.
+semantics:
+  evidence_not_stamp: >
+    The sweep posts mechanical verdicts; it cannot judge whether a
+    'stale'/'missing' ref is a real problem or a legit historical
+    reference (SYS-0004 precedent). Stamping stays a judgment call via
+    POST /card-set {set:{spec_verified}} — the comment text says so.
+  flagged_set_is_the_lint_set: >
+    The sweep targets exactly the cards the lint would warn on (live
+    columns + infra refs + missing/stale stamp). Cards with fresh
+    spec_verified are skipped — their evidence is <90d old by
+    definition. First run: 252 live cards scanned, 58 flagged, 125
+    refs (124 ok / 0 stale / 1 missing).
+  digest_card: >
+    spec-refs-sweep is a standing review/triage card — one summary
+    comment per weekly run (counts + triage list of cards with
+    unresolved refs, capped at 30 lines). Comms rotation (KNB-0083)
+    bounds growth.
+verification:
+  dry_run: >
+    python3 scripts/ops/spec-refs-sweep.py --live --dry-run on the
+    dispatch worktree — 252 live cards, 58 flagged, evidence lines
+    rendered for all, summary correct (57 stampable / 1 triage:
+    embed-path-boot-persistence-ada-memory-s-e962c1 missing
+    embed-probe.service).
+  lint_parity: >
+    node scripts/ssot-validate-all.mjs after the mjs done-exemption —
+    0 errors, spec_freshness warnings 408 -> 58, all on live columns.
+  render: >
+    render-jobs.py --check: OK 565 jobs, 8 hosts; generated units +
+    jobs.idc03.yml catalog committed.
+  real_run: >
+    Full live run (58 evidence comments + digest summary) executed
+    from the dispatch worktree against board-api — see card comms /
+    dispatch outcome for posted counts.
+  install: >
+    Installed 2026-12-22 ~13:53 +07 on idc03 by dispatch
+    kanban-spec-freshness-scheduled-sweep-spec-gap via
+    `python3 scripts/render-jobs.py --host idc03 --ids spec-refs-sweep
+    --install` on the served checkout (~/CascadeProjects/chaba-tony-
+    dell). Units at ~/.config/systemd/user/spec-refs-sweep.{service,
+    timer}; timer enabled+active — `systemctl --user list-timers`
+    shows NEXT Mon 2026-12-28 06:31:06 +07 (OnCalendar Mon 06:30 +
+    RandomizedDelaySec=5min, Persistent). jobs-render-drift reports
+    no spec-refs-sweep drift on idc03.
+  first_run: >
+    `systemctl --user start spec-refs-sweep.service` 2026-12-22 13:54
+    +07: rc=0, Result=success, ExecMainStatus=0 (15.9s CPU). Journal:
+    'spec-refs-sweep 2026-12-22 13:54: 61 flagged, 61 evidence
+    comments, 0 failed, summary -> spec-refs-sweep' + emit_run
+    telemetry ok (job-runs.jsonl, mddb 200). Flagged count rose 58->61
+    since the 12:32 manual run — new infra-citing cards keep arriving,
+    which is exactly the burn-down this job feeds.
+notes:
+  - >
+    Owner-shape decision (spec item 1): option (a) — a declared
+    ssot.jobs.yml job, not folded into an existing digest and not a
+    weekly reminder card. Rationale: the sweep needs the served
+    checkout's freshest card tree + board-api write access, both
+    already true on idc03; a dedicated job keeps cadence, emit_run
+    telemetry and failure backoff independent of digest-job health.
+  - >
+    The '401 warnings' figure in the card spec was inflated: ~350 were
+    done-column cards the CI lint failed to exempt (PR #386 only
+    patched the write door). After the mjs parity fix the true live
+    baseline is 58 — the sweep's real workload.
+  - >
+    Kill switch: SPEC_REFS_DELAY/--limit for throttled verification
+    runs; removing the ssot.jobs.yml entry + re-render uninstalls.
+    Digest card id override: SPEC_REFS_DIGEST env.

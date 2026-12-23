@@ -60,6 +60,7 @@ class DoorTestBase(unittest.TestCase):
         m = self.mod
         self._saved = {k: getattr(m, k) for k in
                        ("wp_api", "_gemini_thai", "_mddb_post", "_crn",
+                        "_lesson_write_env",
                         "INBOX_DIR", "_th_cache", "_TH_CACHE_PATH",
                         "ATTACH_DIR")}
         self.tmp = Path(tempfile.mkdtemp())
@@ -68,6 +69,14 @@ class DoorTestBase(unittest.TestCase):
         # isolate the lesson-translation cache per test (KNB-1076)
         m._TH_CACHE_PATH = self.tmp / "lesson-th-cache.json"
         m._th_cache = {}
+        # hermetic lesson writes: pin the WP path regardless of the
+        # host's WIKI_EDUCATION_WRITE flag, and stub the MDDB mirror —
+        # without these, do_lesson hits the live wiki/MDDB on any host
+        # whose env file enables them (observed: chaba-lessons docs +
+        # Education:Object Storage page polluted by fixture topics,
+        # card merge-test-gate-timeout)
+        m._lesson_write_env = lambda: ("off", {})
+        m._mddb_post = lambda *a, **k: []
 
     def tearDown(self):
         for k, v in self._saved.items():

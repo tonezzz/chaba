@@ -1,0 +1,49 @@
+{
+  "card": "foreign-flow-signal-on-set-do-net-buys-s-b67e07",
+  "ref": "OPS-2625",
+  "date": "2026-12-18",
+  "script": "experiments/gold-thb-usd-causality/research/set_foreign_flow_index.py",
+  "data": {
+    "flow": "set-foreign-trade.csv monthly 1995-01..2026-11, 383 obs gap-free",
+    "indexes_monthly_returns": {"SET": 322, "SET50": 287, "SET100": 252},
+    "sector_mom12_ledger": "~/set-eval/paper/ledger_sector_sector-mom12_mom12_regime6m.csv -> data/ (239 rows, 137 invested, 2007-01..2026-11)",
+    "investor_type_wayback": "unusable: 28 daily rows + 5 summary dates, 2022-05..2023-03 scattered snapshots"
+  },
+  "alignment": "pub lag primary: flow month t knowable end of t+1 -> earns t+2; opt lag i->i+1 reference only; trailing incomplete month dropped",
+  "t1_leadlag": {
+    "contemporaneous_corr_SET": {"net_int": 0.5567, "mom3": 0.3219, "fz12": 0.5450, "fz24": 0.5552},
+    "forward_corr_SET_k+1..+3": "0.03..0.12 small; placebo pctile 0.000 for mom3/net_int but |r|<=0.12",
+    "incremental_ols": "ret_{t+2} ~ ret_{t+1}+ret_t+flow_t: all flow |t|<=1.5 on SET/SET50/SET100 -> forward corr is return autocorrelation, not flow info",
+    "verdict": "flow coincides (k=0 ~0.55) and chases (k<0 up to 0.42 mom3); does NOT lead index returns"
+  },
+  "t2_deciles": {
+    "cells": 24,
+    "best_pub_cell": {"index": "SET100", "feature": "mom3", "p_beat": 0.0, "note": "non-monotone decile profile -> discounted as noise"},
+    "all_other_pub": "p_beat 0.09..0.50; opt-lag best is unrealistic alignment",
+    "verdict": "no reliable threshold/decile rule at index level"
+  },
+  "t3_regime6m_x_flow": {
+    "set_2x2_pub": {
+      "up_pos": {"n": 113, "mean_fwd_ret": 0.00828},
+      "up_neg": {"n": 72, "mean_fwd_ret": 0.00525},
+      "down_pos": {"n": 58, "mean_fwd_ret": 0.01494},
+      "down_neg": {"n": 78, "mean_fwd_ret": -0.00315}
+    },
+    "ols_interaction": {"SET": {"fz24_t": 2.41, "reg_x_fz_t": -2.03}, "SET50": {"fz24_t": 1.00, "reg_x_fz_t": -1.06}, "SET100": {"fz24_t": 0.51, "reg_x_fz_t": -0.37}},
+    "verdict": "flow effect concentrated in down regimes on SET only; does not replicate on SET50/SET100 -> suggestive, unusable by gated book (already flat in down regimes)"
+  },
+  "t4_mom12_veto_overlay": {
+    "baseline_recon_max_abs_err": 3e-05,
+    "baseline": {"total_ret": 3.5829, "cagr": 0.0794, "sharpe": 0.548, "maxdd": -0.4407},
+    "variants": {
+      "V1_fz24_lt_-1": {"total_ret": 3.6131, "sharpe": 0.562, "maxdd": -0.3927, "n_vetoed_invested": 10, "delta_total": 0.0302, "delta_sharpe": 0.014, "placebo_p": [0.06, 0.18]},
+      "V2_mom3_lt_0": {"total_ret": 2.257, "sharpe": 0.585, "maxdd": -0.2261, "n_vetoed_invested": 67, "delta_total": -1.3259, "delta_sharpe": 0.037, "placebo_p": [0.0, 0.0], "note": "too broad, gives back return"},
+      "V3_netint_le_0": {"total_ret": 3.9758, "cagr": 0.0839, "sharpe": 0.711, "maxdd": -0.2494, "n_vetoed_invested": 61, "n_kept_invested": 76, "vetoed_mean_port_ret": 0.00053, "kept_mean_port_ret": 0.02468, "delta_total": 0.3928, "delta_sharpe": 0.163, "placebo_p": [0.0, 0.0], "era_split": {"pre2017": {"vetoed": 0.01061, "kept": 0.03242}, "post2017": {"vetoed": -0.00802, "kept": 0.01141}}, "episodes": 28}
+    },
+    "incremental_to_price_momentum": "2x2 among invested months (SET trail3 x flow sign): (+mom,+flow)+3.43%/mo, (+mom,-flow)+2.37%, (-mom,+flow)-1.15%, (-mom,-flow)-4.06%; corr(flow,trail3)=0.23",
+    "caveats": "in-sample on regime6m-selected window; mark-only sector-weight ledger; monthly flow coarse, vetoes cluster (~28 episodes); candidate paper variant not deploy"
+  },
+  "verdict": "index-level timing NULL (flow coincident/chase, no lead); flow-confirmation veto V3 on sector-mom12 = candidate overlay, spec'd as paper variant --flow-veto netint pending forward OOS",
+  "overlay_spec": "live/set_sector_paper.py --flow-veto netint: at month-end M read flow month M-1 net_int=(buy-sell)/(buy+sell); <=0 -> force flat for earn month M+1; cost 0.15% x |dw| full-book transition; needs monthly setmktstat CSV refresh or daily collector accrual",
+  "reports": ["docs/reports/set-foreign-flow-index-timing-2026-12-18.md", "docs/reports/set-foreign-flow-index-timing-2026-12-18.json"]
+}

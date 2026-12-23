@@ -1,0 +1,37 @@
+id: timer-alert-idc02-ansible-disk-remediate
+title: Timer ansible-disk-remediate on idc02 failing
+column: done
+updated: 2026-12-19 05:51
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-18 05:33) of `ansible-disk-remediate.service` on `idc02` result=exit-code — investigate journal:
+  `journalctl --user -u ansible-disk-remediate.service` on the host. See CMS `timer-timeline-idc02`.'
+ref: MED-0057
+comms:
+- at: 2026-12-18 08:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 08:50
+  from: devin
+  text: '[still suspicious] Last run (12-18 05:33) of `ansible-disk-remediate.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-disk-remediate.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-18 13:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 05:51
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-19 05:39 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-19 05:51
+  from: tony
+  text: closed by tony
+spec: 'Investigate the failure of the user systemd timer `ansible-disk-remediate.service` on host `idc02` which
+  exited with an error code on 2026-12-18 05:33. Target host: idc02. Target repository: chaba. Constraints: examine
+  the user journal via `journalctl --user -u ansible-disk-remediate.service` on idc02 and consult the CMS `timer-timeline-idc02`
+  for context without inventing unstated paths or corrective actions. Done-condition: the journal failure cause
+  is identified and documented in the card comms or the timer execution is successfully debugged and verified on
+  idc02.'
+action:
+  status: done

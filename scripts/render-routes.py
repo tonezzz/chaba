@@ -7,7 +7,10 @@ served by the edge as /apps/routes.json and mirrored into HA www dirs as
 /local/routes.json for dashboard cards — see `consumers:` in the SSOT.
 
 Also validates: duplicate ids, prefix shadowing, upstream hygiene.
-Usage: render-routes.py [--check]   (--check = validate only, no write)
+Usage: render-routes.py [--check] [--caddy[=<surface>]]
+  --check           validate only, no write
+  --caddy           emit every Caddy surface in CADDY_SURFACES
+  --caddy=<surface> emit one surface (tony-dell-web, idc02-web-srv)
 """
 import json
 import re
@@ -105,6 +108,7 @@ def validate(registry: dict) -> list[str]:
 # registry. Routes marked `custom: true` keep a hand-tuned block here.
 
 CADDY_OUT = REPO / "stacks/web/Caddyfile.generated"
+IDC02_WEBSRV_OUT = REPO / "ansible/files/idc02/web-srv/Caddyfile"
 
 CADDY_PREAMBLE = """{
 	admin localhost:2018
@@ -136,6 +140,10 @@ http://:80 {
 http://127.0.0.1:8080 {
 	bind 127.0.0.1
 	root * /srv/public
+
+	handle /health {
+		respond "ok" 200
+	}
 
 	# Ensure PWA shell and catalog metadata are always revalidated
 	@pwa_shell path_regexp (\\.(html|json|yml)|/)$
@@ -169,6 +177,63 @@ CADDY_POSTAMBLE = """
 }
 """
 
+# idc02 web-srv shares the same loopback-bound :8080 site head as
+# tony-dell-web (both sit behind a tailscale-serve/edge front that owns
+# the tailnet IP) — the preamble is emitted verbatim for both surfaces.
+# Derived from CADDY_PREAMBLE so :80/global/pwa/sw.js edits stay shared.
+CADDY_IDC02_PREAMBLE = CADDY_PREAMBLE
+
+# tony-omen web is the same route surface on a wildcard :8080 head: its
+# container is bridge-networked and publishes 127.0.0.1:8080 ->
+# container-IP:8080, so a container-loopback bind would be unreachable
+# through the published port (and no tailscale-serve owns omen :8080).
+# Derived from CADDY_PREAMBLE so :80/global/pwa/sw.js edits stay shared.
+CADDY_OMEN_PREAMBLE = CADDY_PREAMBLE.replace(
+    "\nhttp://127.0.0.1:8080 {\n\tbind 127.0.0.1\n",
+    "\n:8080 {\n", 1)
+
+# Edge-policy blocks emitted inside the app site for surfaces that list
+# them in `extra` — deliberately NOT registry routes: a retired-app
+# tombstone has no upstream/static root for check-routes.py to probe.
+CADDY_YOLO_TOMBSTONE = """
+	@retired_yolo path /apps/yolo /apps/yolo/*
+	handle @retired_yolo {
+		respond "Computer-vision YOLO has been retired." 410
+	}
+"""
+
+# Caddyfile emission targets — keys match `edges:` names in
+# ssot.routes.yml. A route is emitted on a surface when it has no
+# `edges:` key or the surface is listed.
+CADDY_SURFACES = {
+    # emit target is the gitignored scratch file; the committed/deployed
+    # copy is stacks/web/Caddyfile (tony-dell mount; tony-omen converges
+    # the dedicated tony-omen-web surface below instead).
+    "tony-dell-web": {
+        "out": CADDY_OUT,
+        "preamble": CADDY_PREAMBLE,
+        "postamble": CADDY_POSTAMBLE,
+        "extra": [CADDY_YOLO_TOMBSTONE],
+    },
+    # emit target IS the ansible payload — caddy-converge.yml
+    # caddy_extra_targets copies it to ~/web-srv/caddy/Caddyfile.
+    "idc02-web-srv": {
+        "out": IDC02_WEBSRV_OUT,
+        "preamble": CADDY_IDC02_PREAMBLE,
+        "postamble": CADDY_POSTAMBLE,
+        "extra": [CADDY_YOLO_TOMBSTONE],
+    },
+    # emit target IS the ansible payload — caddy-converge.yml copies it
+    # to ~/chaba-bench/stacks/web/Caddyfile on the bridge-networked web
+    # container (wildcard :8080 head — see CADDY_OMEN_PREAMBLE).
+    "tony-omen-web": {
+        "out": REPO / "ansible/files/tony-omen/web/Caddyfile",
+        "preamble": CADDY_OMEN_PREAMBLE,
+        "postamble": CADDY_POSTAMBLE,
+        "extra": [CADDY_YOLO_TOMBSTONE],
+    },
+}
+
 # Hand-tuned blocks for routes flagged `custom: true` — preserved verbatim
 # from the manual Caddyfile (mixed sub-handles, multi-pattern routes).
 CUSTOM_BLOCKS = {
@@ -188,6 +253,19 @@ CUSTOM_BLOCKS = {
 	handle_path /apps/yt-corpus/* {
 		root * /srv/media/yt-corpus
 		file_server browse
+	}
+""",
+    "guac": """
+	handle /apps/guac {
+		redir * /apps/guac/ 308
+	}
+	# Guacamole webapp lives at the upstream /guacamole context. handle_path
+	# strips /apps/guac, then rewrite re-prefixes /guacamole so all app
+	# assets and the websocket-tunnel endpoint stay same-origin. Caddy
+	# reverse_proxy upgrades the guacd websocket automatically.
+	handle_path /apps/guac/* {
+		rewrite * /guacamole{uri}
+		reverse_proxy 127.0.0.1:8090
 	}
 """,
     "api-status-data": """
@@ -295,6 +373,28 @@ CUSTOM_BLOCKS = {
 		header Cache-Control "public, max-age=3600"
 	}
 """,
+    "authelia-pilot": """
+	# Authelia forward-auth pilot (card authelia-totp-sso-pilot, 2026-12-05):
+	# password + TOTP required before the static pilot page is served.
+	# Rollback = delete this block (instant revert, no other route touched).
+	# Portal: https://tony-dell.taila0626a.ts.net:8446 (tailscale serve -> :9091)
+	handle /apps/authelia-pilot {
+		redir * /apps/authelia-pilot/ 308
+	}
+	# NOTE: `handle` (not handle_path) so {uri} keeps the full path for
+	# X-Forwarded-Uri; header_up pins the edge-visible scheme/host because
+	# the :80->:8080 hop rewrites Host and reports scheme http.
+	handle /apps/authelia-pilot/* {
+		forward_auth 127.0.0.1:9091 {
+			uri /api/authz/forward-auth
+			copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+			header_up X-Forwarded-Proto "https"
+			header_up X-Forwarded-Host "tony-dell.taila0626a.ts.net"
+		}
+		root * /srv/public
+		file_server
+	}
+""",
     "docs": """
 	@root path /
 	handle @root {
@@ -336,16 +436,16 @@ CUSTOM_BLOCKS = {
 }
 
 HLS_BLOCK = """
-	header Access-Control-Allow-Origin "*"
-	header Access-Control-Allow-Headers "Origin, Range"
-	header Access-Control-Expose-Headers "Content-Length, Content-Range"
-	header Cache-Control "no-cache, no-store"
-	@m3u8{r} path *.m3u8
-	header @m3u8{r} Content-Type "application/vnd.apple.mpegurl"
-	@ts{r} path *.ts
-	header @ts{r} Content-Type "video/mp2t"
-	@vtt{r} path *.vtt
-	header @vtt{r} Content-Type "text/vtt"
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Headers "Origin, Range"
+		header Access-Control-Expose-Headers "Content-Length, Content-Range"
+		header Cache-Control "no-cache, no-store"
+		@m3u8{r} path *.m3u8
+		header @m3u8{r} Content-Type "application/vnd.apple.mpegurl"
+		@ts{r} path *.ts
+		header @ts{r} Content-Type "video/mp2t"
+		@vtt{r} path *.vtt
+		header @vtt{r} Content-Type "text/vtt"
 """
 
 AUTH_WRITE_BLOCK = """		@anon_write_{r} {
@@ -425,15 +525,17 @@ def _emit_route(r: dict) -> str:
     return ""
 
 
-def emit_caddy(registry: dict) -> str:
-    parts = [CADDY_PREAMBLE]
+def emit_caddy(registry: dict, surface: str = "tony-dell-web") -> str:
+    s = CADDY_SURFACES[surface]
+    parts = [s["preamble"]]
     for r in registry["routes"]:
-        if r.get("edges") and "tony-dell-web" not in r["edges"]:
+        if r.get("edges") and surface not in r["edges"]:
             continue
         block = _emit_route(r)
         if block:
             parts.append(block)
-    parts.append(CADDY_POSTAMBLE)
+    parts += s.get("extra", [])
+    parts.append(s["postamble"])
     return "\n".join(parts)
 
 
@@ -450,9 +552,19 @@ def main():
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     print(f"wrote {OUT} ({len(payload['routes'])} routes, "
           f"{len(errs)} warnings)")
-    if "--caddy" in sys.argv:
-        CADDY_OUT.write_text(emit_caddy(registry))
-        print(f"wrote {CADDY_OUT}")
+    caddy = next((a for a in sys.argv
+                  if a == "--caddy" or a.startswith("--caddy=")), None)
+    if caddy:
+        only = caddy.partition("=")[2] or None
+        if only and only not in CADDY_SURFACES:
+            print(f"unknown caddy surface {only!r}; known: "
+                  f"{', '.join(CADDY_SURFACES)}", file=sys.stderr)
+            return 2
+        for name, s in CADDY_SURFACES.items():
+            if only and name != only:
+                continue
+            s["out"].write_text(emit_caddy(registry, name))
+            print(f"wrote {s['out']}")
     return 0
 
 

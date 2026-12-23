@@ -1,0 +1,137 @@
+id: opencode-lane-promote-con01-lane-stage-s-f4f0d3
+title: 'opencode-lane: promote con01 lane stage S0->S3 (qualification program)'
+column: backlog
+updated: 2026-12-23 06:33
+priority: medium
+tags:
+- kanban
+- opencode
+- lane
+- promotion
+spec: 'Goal: con01''s opencode lane reaches S3 so queue-staged free_lane/paid_frontier envelopes admit there (lane_gate.admit:
+  envelope stage floor <= current stage, unattended read_only/report classes, quota available).
+
+
+  Path (evals/opencode-lane/PROCEDURE.md — the graduated routing ladder, per-host stage.json):
+
+  - S0->S1: supervised read-only canary on con01 — requires OPENCODE_LANES=1 (DONE 2026-12-19 via playbooks/runner-lane.yml),
+  concurrency=1, human watches (human_minutes recorded), fresh heartbeat files. >=1 canary job, 100% verified, 0
+  denials, 0 escalations.
+
+  - S1->S2: five-job read-only pilot, every artifact independently verified by Devin (verifier.type: independent_devin).
+  5/5 landed+verified.
+
+  - S2->S3: 10-20 job sampled production-read-only lane, concurrency cap 2. >=80% verified over >=10 jobs, 0 denials.
+
+  - Promotion itself is operator-gated: `python3 scripts/devnest/lane_gate.py review` produces the report+recommendation;
+  `promote` applies it. Do NOT copy idc02''s stage.json — the per-host ledger (jobs_completed, metrics, history)
+  is the qualification evidence; seeding it falsifies promotion (runbook: zeroing jobs_completed is an avoid-action).
+
+
+  Prereqs: litellm key env on con01 (~/.config/secrets/litellm-chaba.env exists; litellm-keys.env per-alias vars
+  may be needed for llm_key_alias — verify at first canary), opencode-models-sync healthy (active+enabled, last
+  Result=success 2026-12-19), KNB-2779 merged so staged cards can actually route to con01.
+
+
+  Open decision for Tony (record answer on this card): organic promotion only (recommended — the ladder exists to
+  prove the host) vs operator-assisted fast-track (e.g. restore-from-review semantics adapted for a second host
+  — needs a lane_gate code path that doesn''t exist today).'
+note: Program card — NOT a single dispatch. con01 has OPENCODE_LANES=1 + opencode v2.4.5 + opencode.json (verified
+  2026-12-19) but ~/.local/state/opencode-lane/stage.json does not exist -> lane_gate defaults S0 (shadow_replay
+  only). Staged free_lane envelopes effectively need S3 (S1 demands supervised runs, S2 demands independent_devin
+  verifiers — unattended lane envelopes deny at both). Depends on KNB-2779 (staged-window pool) for claims to route
+  here at all.
+ref: KNB-2780
+comms:
+- at: 2026-12-19 23:53
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 23:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 02:09
+  from: devin
+  text: 'progress from spec-gap dispatch (2026-12-20): con01 lane is now S1 — S0 qualified for real (5/5 fixtures
+    run, 4/5 verified, review=promote, committed evals/opencode-lane/reports/2026-12-20-promotion-review.*). Also
+    unblocked the model route: all litellm chat models were disabled:true in con01 opencode.json (verify auto-disabled
+    during ada-key budget streak) — re-enabled the idc02 set. Next rung needs your watched S1 canary: envelope evals/opencode-lane/jobs/s1-opsread-con01-20261220.yaml
+    is pref'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card opencode-lane-promote-con01-lane-stage-s-f4f0d3 (backlog, KNB-2780) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card opencode-lane-promote-con01-lane-stage-s-f4f0d3 (backlog, KNB-2780) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 14:10
+  from: devin
+  text: 'spec-gap dispatch verification (2026-12-22, ran ON con01): lane state S1 confirmed; lane_gate review =
+    HOLD (jobs 0 < required 1, verified rate 0.0) — the only missing rung-2 evidence is the watched S1 canary. admit()
+    probe against a queue-staged-shaped envelope (stage floor S1, unattended, ops-readonly): at S1 denies supervised_required;
+    at hypothetical S2 denies weak_verifier; at S3 admits clean — S3 is the required serving stage, matching the
+    pin-map. Host prereqs all green: OPENCODE_LANES=1+'
+- at: 2026-12-22 14:11
+  from: devin
+  text: 'raised request con01-s1-canary-or-fasttrack: con01 opencode lane is at S1 and fully provisioned — the only
+    gate to S2 is ONE human-watched canary (envelope evals/ope'
+- at: 2026-12-22 16:15
+  from: devin
+  text: 'visibility bump from spec-gap-spe dispatch (4th remainder attempt, 2026-12-22 ~16:15): both uncovered spec
+    items (con01 consumer proof + >=2-host done-condition) remain gated SOLELY on request con01-s1-canary-or-fasttrack
+    — still open. Verified this run: con01 S1 unchanged, s1+s2 envelopes all lint-clean, idc02 quota fix live (OPS-3027).
+    The ~5min watched canary is the single unblock for the whole chain (S1->S2->S3->claim). Until it runs, each
+    spec-gap dispatch will keep re-verifying and re-card'
+- at: 2026-12-22 19:49
+  from: devin
+  text: 'visibility from spec-gap r4 dispatch (2026-12-22 ~19:50): staged OPS-3061 opencode-lane-con01-consumer-proof
+    — a real queued free_lane card pinned target_host=con01 with a queue-time staged lane_envelope (ops-readonly/report,
+    gemini-3.5-flash-lite). /queue already shows con01 deferring it supervised_required (no attempt burned). After
+    your watched canary -> S2 pilot -> S3 promote, OPS-3061 claims automatically on the next runner scan and its
+    verified artifact IS the consumer proof closing both s'
+- at: 2026-12-23 02:15
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-23 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (008df64) [2026-12-22T14:28]
+    — maps to KNB-2780'
+- at: 2026-12-23 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: CI Gate - master (008df64) [2026-12-22T14:28]
+    — maps to KNB-2780'
+- at: 2026-12-23 06:33
+  from: tony
+  text: 'answered con01-s1-canary-or-fasttrack: Choose operator-assisted fast-track instead — needs a new lane_gate
+    code path (does not exist today), your call per spec'
+- at: 2026-12-23 06:33
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+requests:
+- id: con01-s1-canary-or-fasttrack
+  ask: 'con01 opencode lane is at S1 and fully provisioned — the only gate to S2 is ONE human-watched canary (envelope
+    evals/opencode-lane/jobs/s1-opsread-con01-20261220.yaml is prefiled; run on con01: lane_gate.py heartbeat s1-opsread-con01-20261220
+    then opencode_profiles.py run <envelope> --supervised --human-observer tony — needs ~5min of your watch for
+    human_minutes attestation). After that the 5-job S2 pilot envelopes are already staged and S3 promotion unlocks
+    real free_lane claims on con01 (verified: staged envelope admits clean at S3, denies supervised_required at
+    S1). How do you want to proceed?'
+  status: answered
+  at: 2026-12-22 14:11
+  from: devin
+  options:
+  - 'Run the watched S1 canary now — organic ladder (recommended: the ladder exists to prove the host; canary is
+    ~5min)'
+  - Choose operator-assisted fast-track instead — needs a new lane_gate code path (does not exist today), your call
+    per spec
+  - Hold — leave con01 at S1, revisit later
+  suggested: 'Run the watched S1 canary now — organic ladder (recommended: the ladder exists to prove the host;
+    canary is ~5min)'
+  escalated_at: 2026-12-23 02:15
+  answer: Choose operator-assisted fast-track instead — needs a new lane_gate code path (does not exist today),
+    your call per spec
+awaiting_action: true

@@ -1,0 +1,2073 @@
+{
+  "schema_version": "trading-strategy-respec/v1",
+  "generated_at": "2026-12-14T09:38:45+00:00",
+  "card": "liq-momentum-demote-or-respec",
+  "decision_request": "liquidity-gated-momentum-captured-20-66-5e535d",
+  "answer": "respec-then-decide",
+  "method": "canonical basket engine (score_wave1.run_monthly_score, month-end close, top-10 EW, 0.15% x turnover) + canonical position-episode Oracle (oracle_replay); only the liquidity gate varies; mom6 = 126d close-to-close",
+  "universe_caveat": "current SET constituents only \u2014 survivorship bias; capture ratios are relative to the same positions' hindsight oracle so the gate comparison stays valid, absolute returns do not",
+  "variants": {
+    "mom6-ungated": {
+      "gate": "none",
+      "param": null
+    },
+    "mom6-liq10m": {
+      "gate": "floor",
+      "param": 10000000
+    },
+    "mom6-liq20m": {
+      "gate": "floor",
+      "param": 20000000
+    },
+    "mom6-liq50m": {
+      "gate": "floor",
+      "param": 50000000
+    },
+    "mom6-liq100m": {
+      "gate": "floor",
+      "param": 100000000
+    },
+    "mom6-liq200m": {
+      "gate": "floor",
+      "param": 200000000
+    },
+    "mom6-liqrel-q25": {
+      "gate": "rel_pct",
+      "param": 0.25
+    }
+  },
+  "results": {
+    "mom6-ungated": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 371.57,
+          "cagr_pct": 15.24,
+          "sharpe": 0.74,
+          "maxdd_pct": -42.95,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": 353.25,
+          "final_holdings": "AWC,BANPU,BGRIM,BJC,CBG,CENTEL,CRC,KCE,PLANB,SPRC",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 82.09,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 152.0,
+            "p10": 60.7
+          },
+          "position_lots": 870,
+          "position_episodes": 358,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 348,
+          "actual_return_pct": {
+            "mean": 21.94,
+            "median": -1.72,
+            "p25": -7.53,
+            "p75": 6.55
+          },
+          "mfe_pct": {
+            "mean": 97.13,
+            "median": 8.68,
+            "p25": 3.41,
+            "p75": 18.91
+          },
+          "mae_pct": {
+            "mean": -10.92,
+            "median": -7.98,
+            "p25": -13.47,
+            "p75": -3.77
+          },
+          "hindsight_capture_pct": {
+            "mean": -47.66,
+            "median": -13.41,
+            "p25": -72.12,
+            "p75": 39.14
+          },
+          "constrained_capture_pct": {
+            "mean": -42.14,
+            "median": 63.18,
+            "p25": 2.63,
+            "p75": 86.28
+          },
+          "hindsight_regret_pp": {
+            "mean": 99.77,
+            "median": 16.8,
+            "p25": 9.82,
+            "p75": 27.52
+          },
+          "constrained_regret_pp": {
+            "mean": 13.14,
+            "median": 4.3,
+            "p25": 1.86,
+            "p75": 7.33
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 121.71,
+            "median": 14.48
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 60.08,
+            "median": 7.82
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-ungated-set100_stocks-JTS-e00195",
+              "start_date": "2020-06-30",
+              "end_date": "2022-06-30",
+              "ticker": "JTS",
+              "universe": "set100_stocks",
+              "actual_return_pct": 6076.1202,
+              "oracle_return_pct": 31825.8644,
+              "regret_pp": 25749.7442
+            },
+            {
+              "episode_id": "mom6-ungated-set100_stocks-RCL-e00274",
+              "start_date": "2020-09-30",
+              "end_date": "2021-11-30",
+              "ticker": "RCL",
+              "universe": "set100_stocks",
+              "actual_return_pct": 619.0768,
+              "oracle_return_pct": 1192.0336,
+              "regret_pp": 572.9568
+            },
+            {
+              "episode_id": "mom6-ungated-set100_stocks-CCET-e00081",
+              "start_date": "2024-01-31",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set100_stocks",
+              "actual_return_pct": 102.7486,
+              "oracle_return_pct": 384.9056,
+              "regret_pp": 282.157
+            },
+            {
+              "episode_id": "mom6-ungated-set100_stocks-DELTA-e00112",
+              "start_date": "2020-07-31",
+              "end_date": "2021-08-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 412.9949,
+              "oracle_return_pct": 624.0366,
+              "regret_pp": 211.0417
+            },
+            {
+              "episode_id": "mom6-ungated-set100_stocks-DELTA-e00114",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 183.28,
+          "cagr_pct": 9.99,
+          "sharpe": 0.58,
+          "maxdd_pct": -39.42,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": 160.1,
+          "final_holdings": "AWC,BANPU,BEM,BJC,CBG,CRC,KBANK,KCE,KKP,TCAP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 69.07,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 377.4,
+            "p10": 195.5
+          },
+          "position_lots": 870,
+          "position_episodes": 302,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 292,
+          "actual_return_pct": {
+            "mean": 5.58,
+            "median": -0.99,
+            "p25": -6.45,
+            "p75": 6.34
+          },
+          "mfe_pct": {
+            "mean": 23.36,
+            "median": 7.16,
+            "p25": 2.62,
+            "p75": 19.59
+          },
+          "mae_pct": {
+            "mean": -9.28,
+            "median": -6.12,
+            "p25": -11.3,
+            "p75": -2.63
+          },
+          "hindsight_capture_pct": {
+            "mean": -40.14,
+            "median": -12.99,
+            "p25": -72.06,
+            "p75": 38.24
+          },
+          "constrained_capture_pct": {
+            "mean": -91.14,
+            "median": 63.42,
+            "p25": -45.91,
+            "p75": 86.56
+          },
+          "hindsight_regret_pp": {
+            "mean": 23.97,
+            "median": 14.03,
+            "p25": 7.84,
+            "p75": 24.11
+          },
+          "constrained_regret_pp": {
+            "mean": 4.35,
+            "median": 3.45,
+            "p25": 1.37,
+            "p75": 5.84
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 29.55,
+            "median": 12.56
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 20.47,
+            "median": 5.89
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-ungated-set50_stocks-DELTA-e00120",
+              "start_date": "2020-04-30",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 893.6603,
+              "oracle_return_pct": 1660.2246,
+              "regret_pp": 766.5643
+            },
+            {
+              "episode_id": "mom6-ungated-set50_stocks-CCET-e00080",
+              "start_date": "2024-01-31",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set50_stocks",
+              "actual_return_pct": 102.7486,
+              "oracle_return_pct": 384.9056,
+              "regret_pp": 282.157
+            },
+            {
+              "episode_id": "mom6-ungated-set50_stocks-GULF-e00133",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-ungated-set50_stocks-KTC-e00180",
+              "start_date": "2017-11-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -82.8873,
+              "oracle_return_pct": 146.8149,
+              "regret_pp": 229.7022
+            },
+            {
+              "episode_id": "mom6-ungated-set50_stocks-DELTA-e00121",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            }
+          ]
+        }
+      }
+    },
+    "mom6-liq10m": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 135.56,
+          "cagr_pct": 8.15,
+          "sharpe": 0.46,
+          "maxdd_pct": -46.59,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": 117.24,
+          "final_holdings": "AWC,BANPU,BGRIM,BJC,CBG,CENTEL,CRC,KCE,PLANB,SPRC",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 83.95,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 152.6,
+            "p10": 74.8
+          },
+          "position_lots": 870,
+          "position_episodes": 366,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 356,
+          "actual_return_pct": {
+            "mean": 2.61,
+            "median": -2.1,
+            "p25": -8.05,
+            "p75": 6.51
+          },
+          "mfe_pct": {
+            "mean": 21.35,
+            "median": 8.1,
+            "p25": 3.27,
+            "p75": 18.55
+          },
+          "mae_pct": {
+            "mean": -10.69,
+            "median": -7.68,
+            "p25": -13.62,
+            "p75": -3.44
+          },
+          "hindsight_capture_pct": {
+            "mean": -49.72,
+            "median": -14.52,
+            "p25": -88.5,
+            "p75": 38.79
+          },
+          "constrained_capture_pct": {
+            "mean": -56.9,
+            "median": 62.59,
+            "p25": -8.01,
+            "p75": 84.88
+          },
+          "hindsight_regret_pp": {
+            "mean": 25.28,
+            "median": 16.23,
+            "p25": 9.48,
+            "p75": 27.1
+          },
+          "constrained_regret_pp": {
+            "mean": 5.27,
+            "median": 4.03,
+            "p25": 1.61,
+            "p75": 7.19
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 27.88,
+            "median": 13.58
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 19.83,
+            "median": 7.51
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq10m-set100_stocks-JTS-e00194",
+              "start_date": "2021-11-30",
+              "end_date": "2022-06-30",
+              "ticker": "JTS",
+              "universe": "set100_stocks",
+              "actual_return_pct": 70.2199,
+              "oracle_return_pct": 612.4918,
+              "regret_pp": 542.2719
+            },
+            {
+              "episode_id": "mom6-liq10m-set100_stocks-DELTA-e00116",
+              "start_date": "2020-07-31",
+              "end_date": "2021-08-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 412.9949,
+              "oracle_return_pct": 624.0366,
+              "regret_pp": 211.0417
+            },
+            {
+              "episode_id": "mom6-liq10m-set100_stocks-DELTA-e00118",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq10m-set100_stocks-CCET-e00086",
+              "start_date": "2024-07-31",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set100_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 239.7428,
+              "regret_pp": 193.6766
+            },
+            {
+              "episode_id": "mom6-liq10m-set100_stocks-GULF-e00153",
+              "start_date": "2019-01-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set100_stocks",
+              "actual_return_pct": -55.5933,
+              "oracle_return_pct": 131.4879,
+              "regret_pp": 187.0812
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 162.4,
+          "cagr_pct": 9.22,
+          "sharpe": 0.54,
+          "maxdd_pct": -39.42,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": 139.22,
+          "final_holdings": "AWC,BANPU,BEM,BJC,CBG,CRC,KBANK,KCE,KKP,TCAP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 69.53,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 377.4,
+            "p10": 195.5
+          },
+          "position_lots": 870,
+          "position_episodes": 304,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 294,
+          "actual_return_pct": {
+            "mean": 5.23,
+            "median": -1.3,
+            "p25": -6.5,
+            "p75": 6.49
+          },
+          "mfe_pct": {
+            "mean": 22.76,
+            "median": 7.0,
+            "p25": 2.49,
+            "p75": 19.19
+          },
+          "mae_pct": {
+            "mean": -9.35,
+            "median": -6.13,
+            "p25": -11.26,
+            "p75": -2.67
+          },
+          "hindsight_capture_pct": {
+            "mean": -43.16,
+            "median": -13.14,
+            "p25": -73.94,
+            "p75": 37.94
+          },
+          "constrained_capture_pct": {
+            "mean": -164.98,
+            "median": 63.46,
+            "p25": -39.39,
+            "p75": 86.53
+          },
+          "hindsight_regret_pp": {
+            "mean": 23.69,
+            "median": 13.58,
+            "p25": 7.63,
+            "p75": 24.03
+          },
+          "constrained_regret_pp": {
+            "mean": 4.56,
+            "median": 3.45,
+            "p25": 1.37,
+            "p75": 5.87
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 28.92,
+            "median": 12.4
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 20.4,
+            "median": 5.96
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq10m-set50_stocks-DELTA-e00119",
+              "start_date": "2020-04-30",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 893.6603,
+              "oracle_return_pct": 1660.2246,
+              "regret_pp": 766.5643
+            },
+            {
+              "episode_id": "mom6-liq10m-set50_stocks-GULF-e00133",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq10m-set50_stocks-KTC-e00180",
+              "start_date": "2017-11-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -82.8873,
+              "oracle_return_pct": 146.8149,
+              "regret_pp": 229.7022
+            },
+            {
+              "episode_id": "mom6-liq10m-set50_stocks-DELTA-e00120",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq10m-set50_stocks-CCET-e00078",
+              "start_date": "2024-07-31",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set50_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 239.7428,
+              "regret_pp": 193.6766
+            }
+          ]
+        }
+      }
+    },
+    "mom6-liq20m": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 83.37,
+          "cagr_pct": 5.7,
+          "sharpe": 0.36,
+          "maxdd_pct": -47.21,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": 65.05,
+          "final_holdings": "AWC,BANPU,BGRIM,BJC,CBG,CENTEL,CRC,KCE,PLANB,SPRC",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 84.42,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 162.4,
+            "p10": 79.8
+          },
+          "position_lots": 870,
+          "position_episodes": 368,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 358,
+          "actual_return_pct": {
+            "mean": 1.61,
+            "median": -2.44,
+            "p25": -7.62,
+            "p75": 5.91
+          },
+          "mfe_pct": {
+            "mean": 19.84,
+            "median": 7.89,
+            "p25": 2.98,
+            "p75": 18.2
+          },
+          "mae_pct": {
+            "mean": -10.8,
+            "median": -7.79,
+            "p25": -13.63,
+            "p75": -3.43
+          },
+          "hindsight_capture_pct": {
+            "mean": -54.65,
+            "median": -15.25,
+            "p25": -85.12,
+            "p75": 37.67
+          },
+          "constrained_capture_pct": {
+            "mean": -55.34,
+            "median": 62.48,
+            "p25": -11.63,
+            "p75": 85.15
+          },
+          "hindsight_regret_pp": {
+            "mean": 24.63,
+            "median": 16.22,
+            "p25": 9.83,
+            "p75": 26.93
+          },
+          "constrained_regret_pp": {
+            "mean": 5.08,
+            "median": 4.02,
+            "p25": 1.6,
+            "p75": 7.01
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 26.24,
+            "median": 13.17
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 18.24,
+            "median": 7.47
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq20m-set100_stocks-DELTA-e00119",
+              "start_date": "2020-07-31",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 291.7735,
+              "oracle_return_pct": 643.3959,
+              "regret_pp": 351.6224
+            },
+            {
+              "episode_id": "mom6-liq20m-set100_stocks-JTS-e00194",
+              "start_date": "2022-01-31",
+              "end_date": "2022-06-30",
+              "ticker": "JTS",
+              "universe": "set100_stocks",
+              "actual_return_pct": -17.894,
+              "oracle_return_pct": 243.6726,
+              "regret_pp": 261.5666
+            },
+            {
+              "episode_id": "mom6-liq20m-set100_stocks-DELTA-e00120",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq20m-set100_stocks-CCET-e00088",
+              "start_date": "2024-07-31",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set100_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 239.7428,
+              "regret_pp": 193.6766
+            },
+            {
+              "episode_id": "mom6-liq20m-set100_stocks-GULF-e00154",
+              "start_date": "2019-01-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set100_stocks",
+              "actual_return_pct": -55.5933,
+              "oracle_return_pct": 131.4879,
+              "regret_pp": 187.0812
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 169.44,
+          "cagr_pct": 9.49,
+          "sharpe": 0.55,
+          "maxdd_pct": -39.42,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": 146.25,
+          "final_holdings": "AWC,BANPU,BEM,BJC,CBG,CRC,KBANK,KCE,KKP,TCAP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 69.53,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 377.4,
+            "p10": 195.5
+          },
+          "position_lots": 870,
+          "position_episodes": 304,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 294,
+          "actual_return_pct": {
+            "mean": 5.33,
+            "median": -0.99,
+            "p25": -6.42,
+            "p75": 6.52
+          },
+          "mfe_pct": {
+            "mean": 22.82,
+            "median": 7.1,
+            "p25": 2.46,
+            "p75": 19.19
+          },
+          "mae_pct": {
+            "mean": -9.32,
+            "median": -6.17,
+            "p25": -11.34,
+            "p75": -2.79
+          },
+          "hindsight_capture_pct": {
+            "mean": -42.88,
+            "median": -12.76,
+            "p25": -75.33,
+            "p75": 37.94
+          },
+          "constrained_capture_pct": {
+            "mean": -159.66,
+            "median": 63.46,
+            "p25": -25.16,
+            "p75": 86.58
+          },
+          "hindsight_regret_pp": {
+            "mean": 23.61,
+            "median": 13.58,
+            "p25": 7.63,
+            "p75": 24.03
+          },
+          "constrained_regret_pp": {
+            "mean": 4.58,
+            "median": 3.45,
+            "p25": 1.37,
+            "p75": 5.87
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 28.94,
+            "median": 12.6
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 20.58,
+            "median": 6.46
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq20m-set50_stocks-DELTA-e00118",
+              "start_date": "2020-04-30",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 893.6603,
+              "oracle_return_pct": 1660.2246,
+              "regret_pp": 766.5643
+            },
+            {
+              "episode_id": "mom6-liq20m-set50_stocks-GULF-e00132",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq20m-set50_stocks-KTC-e00180",
+              "start_date": "2017-11-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -82.8873,
+              "oracle_return_pct": 146.8149,
+              "regret_pp": 229.7022
+            },
+            {
+              "episode_id": "mom6-liq20m-set50_stocks-DELTA-e00119",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq20m-set50_stocks-CCET-e00077",
+              "start_date": "2024-07-31",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set50_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 239.7428,
+              "regret_pp": 193.6766
+            }
+          ]
+        }
+      }
+    },
+    "mom6-liq50m": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 15.98,
+          "cagr_pct": 1.36,
+          "sharpe": 0.18,
+          "maxdd_pct": -50.14,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": -2.35,
+          "final_holdings": "AWC,BANPU,BGRIM,BJC,CBG,CENTEL,CRC,KCE,PLANB,SPRC",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 84.6,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 226.3,
+            "p10": 145.7
+          },
+          "position_lots": 870,
+          "position_episodes": 373,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 363,
+          "actual_return_pct": {
+            "mean": 0.11,
+            "median": -2.39,
+            "p25": -7.8,
+            "p75": 5.39
+          },
+          "mfe_pct": {
+            "mean": 16.25,
+            "median": 7.51,
+            "p25": 2.46,
+            "p75": 16.73
+          },
+          "mae_pct": {
+            "mean": -10.57,
+            "median": -7.14,
+            "p25": -12.9,
+            "p75": -3.14
+          },
+          "hindsight_capture_pct": {
+            "mean": -52.96,
+            "median": -20.66,
+            "p25": -91.89,
+            "p75": 32.97
+          },
+          "constrained_capture_pct": {
+            "mean": -79.2,
+            "median": 61.27,
+            "p25": -30.09,
+            "p75": 83.94
+          },
+          "hindsight_regret_pp": {
+            "mean": 22.06,
+            "median": 14.88,
+            "p25": 8.83,
+            "p75": 25.3
+          },
+          "constrained_regret_pp": {
+            "mean": 4.39,
+            "median": 3.54,
+            "p25": 1.51,
+            "p75": 6.44
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 22.16,
+            "median": 13.05
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 15.13,
+            "median": 7.32
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq50m-set100_stocks-GULF-e00156",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set100_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq50m-set100_stocks-DELTA-e00131",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq50m-set100_stocks-KTC-e00224",
+              "start_date": "2018-01-31",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set100_stocks",
+              "actual_return_pct": -88.0567,
+              "oracle_return_pct": 61.9064,
+              "regret_pp": 149.9631
+            },
+            {
+              "episode_id": "mom6-liq50m-set100_stocks-DELTA-e00130",
+              "start_date": "2020-11-30",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 92.4948,
+              "oracle_return_pct": 235.8323,
+              "regret_pp": 143.3375
+            },
+            {
+              "episode_id": "mom6-liq50m-set100_stocks-CCET-e00090",
+              "start_date": "2024-09-30",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set100_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 186.7721,
+              "regret_pp": 140.7059
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 117.69,
+          "cagr_pct": 7.37,
+          "sharpe": 0.46,
+          "maxdd_pct": -39.42,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": 94.51,
+          "final_holdings": "AWC,BANPU,BEM,BJC,CBG,CRC,KBANK,KCE,KKP,TCAP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 70.47,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 380.2,
+            "p10": 208.7
+          },
+          "position_lots": 870,
+          "position_episodes": 308,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 298,
+          "actual_return_pct": {
+            "mean": 2.56,
+            "median": -1.3,
+            "p25": -6.6,
+            "p75": 6.52
+          },
+          "mfe_pct": {
+            "mean": 18.02,
+            "median": 6.97,
+            "p25": 2.44,
+            "p75": 17.87
+          },
+          "mae_pct": {
+            "mean": -9.35,
+            "median": -6.2,
+            "p25": -11.53,
+            "p75": -2.63
+          },
+          "hindsight_capture_pct": {
+            "mean": -43.51,
+            "median": -12.99,
+            "p25": -75.33,
+            "p75": 38.55
+          },
+          "constrained_capture_pct": {
+            "mean": -177.44,
+            "median": 66.66,
+            "p25": -18.55,
+            "p75": 87.44
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.24,
+            "median": 13.69,
+            "p25": 7.63,
+            "p75": 23.07
+          },
+          "constrained_regret_pp": {
+            "mean": 4.15,
+            "median": 3.25,
+            "p25": 1.36,
+            "p75": 5.61
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 23.79,
+            "median": 12.18
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 16.08,
+            "median": 6.62
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq50m-set50_stocks-GULF-e00134",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq50m-set50_stocks-KTC-e00182",
+              "start_date": "2017-11-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -82.8873,
+              "oracle_return_pct": 146.8149,
+              "regret_pp": 229.7022
+            },
+            {
+              "episode_id": "mom6-liq50m-set50_stocks-DELTA-e00120",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq50m-set50_stocks-DELTA-e00119",
+              "start_date": "2020-11-30",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 92.4948,
+              "oracle_return_pct": 235.8323,
+              "regret_pp": 143.3375
+            },
+            {
+              "episode_id": "mom6-liq50m-set50_stocks-CCET-e00077",
+              "start_date": "2024-09-30",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set50_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 186.7721,
+              "regret_pp": 140.7059
+            }
+          ]
+        }
+      }
+    },
+    "mom6-liq100m": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 44.74,
+          "cagr_pct": 3.44,
+          "sharpe": 0.27,
+          "maxdd_pct": -42.85,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": 26.41,
+          "final_holdings": "AWC,BANPU,BGRIM,BJC,CBG,CENTEL,CRC,KCE,PLANB,SPRC",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 78.16,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 322.1,
+            "p10": 202.1
+          },
+          "position_lots": 870,
+          "position_episodes": 345,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 335,
+          "actual_return_pct": {
+            "mean": 0.65,
+            "median": -1.3,
+            "p25": -8.51,
+            "p75": 6.03
+          },
+          "mfe_pct": {
+            "mean": 16.28,
+            "median": 7.52,
+            "p25": 2.55,
+            "p75": 18.0
+          },
+          "mae_pct": {
+            "mean": -10.22,
+            "median": -7.05,
+            "p25": -13.52,
+            "p75": -2.82
+          },
+          "hindsight_capture_pct": {
+            "mean": -48.78,
+            "median": -11.6,
+            "p25": -84.19,
+            "p75": 36.14
+          },
+          "constrained_capture_pct": {
+            "mean": -70.68,
+            "median": 63.42,
+            "p25": 7.17,
+            "p75": 86.34
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.61,
+            "median": 14.98,
+            "p25": 8.78,
+            "p75": 25.21
+          },
+          "constrained_regret_pp": {
+            "mean": 4.12,
+            "median": 3.25,
+            "p25": 1.33,
+            "p75": 6.05
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 22.26,
+            "median": 13.24
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 14.58,
+            "median": 7.73
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq100m-set100_stocks-GULF-e00147",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set100_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq100m-set100_stocks-KTC-e00211",
+              "start_date": "2017-11-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set100_stocks",
+              "actual_return_pct": -82.8873,
+              "oracle_return_pct": 146.8149,
+              "regret_pp": 229.7022
+            },
+            {
+              "episode_id": "mom6-liq100m-set100_stocks-DELTA-e00129",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq100m-set100_stocks-DELTA-e00128",
+              "start_date": "2021-03-31",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 53.3321,
+              "oracle_return_pct": 164.0337,
+              "regret_pp": 110.7016
+            },
+            {
+              "episode_id": "mom6-liq100m-set100_stocks-DELTA-e00130",
+              "start_date": "2024-07-31",
+              "end_date": "2025-02-28",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -24.4917,
+              "oracle_return_pct": 81.6062,
+              "regret_pp": 106.0979
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 66.85,
+          "cagr_pct": 4.79,
+          "sharpe": 0.34,
+          "maxdd_pct": -40.78,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": 43.66,
+          "final_holdings": "AWC,BANPU,BEM,BJC,CBG,CRC,KBANK,KCE,KKP,TCAP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 68.97,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 420.0,
+            "p10": 260.8
+          },
+          "position_lots": 870,
+          "position_episodes": 305,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 295,
+          "actual_return_pct": {
+            "mean": 1.69,
+            "median": -0.3,
+            "p25": -7.6,
+            "p75": 6.51
+          },
+          "mfe_pct": {
+            "mean": 16.93,
+            "median": 7.11,
+            "p25": 2.46,
+            "p75": 18.27
+          },
+          "mae_pct": {
+            "mean": -9.65,
+            "median": -6.25,
+            "p25": -12.08,
+            "p75": -2.56
+          },
+          "hindsight_capture_pct": {
+            "mean": -45.81,
+            "median": -4.59,
+            "p25": -76.54,
+            "p75": 37.59
+          },
+          "constrained_capture_pct": {
+            "mean": -141.96,
+            "median": 64.75,
+            "p25": -3.75,
+            "p75": 86.75
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.16,
+            "median": 14.37,
+            "p25": 7.59,
+            "p75": 23.74
+          },
+          "constrained_regret_pp": {
+            "mean": 4.02,
+            "median": 2.99,
+            "p25": 1.17,
+            "p75": 5.61
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 22.85,
+            "median": 12.61
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 15.01,
+            "median": 6.05
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq100m-set50_stocks-GULF-e00130",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq100m-set50_stocks-KTC-e00179",
+              "start_date": "2017-11-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -82.8873,
+              "oracle_return_pct": 146.8149,
+              "regret_pp": 229.7022
+            },
+            {
+              "episode_id": "mom6-liq100m-set50_stocks-DELTA-e00115",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq100m-set50_stocks-DELTA-e00114",
+              "start_date": "2021-03-31",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 53.3321,
+              "oracle_return_pct": 164.0337,
+              "regret_pp": 110.7016
+            },
+            {
+              "episode_id": "mom6-liq100m-set50_stocks-DELTA-e00116",
+              "start_date": "2024-07-31",
+              "end_date": "2025-02-28",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -24.4917,
+              "oracle_return_pct": 81.6062,
+              "regret_pp": 106.0979
+            }
+          ]
+        }
+      }
+    },
+    "mom6-liq200m": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 9.69,
+          "cagr_pct": 0.85,
+          "sharpe": 0.15,
+          "maxdd_pct": -48.34,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": -8.63,
+          "final_holdings": "BANPU,BGRIM,CRC,HANA,KBANK,KCE,KKP,KTB,SPRC,TOP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 72.87,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 505.0,
+            "p10": 339.7
+          },
+          "position_lots": 870,
+          "position_episodes": 322,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 312,
+          "actual_return_pct": {
+            "mean": 0.21,
+            "median": -1.32,
+            "p25": -8.24,
+            "p75": 6.5
+          },
+          "mfe_pct": {
+            "mean": 14.95,
+            "median": 5.86,
+            "p25": 1.92,
+            "p75": 17.82
+          },
+          "mae_pct": {
+            "mean": -10.55,
+            "median": -6.38,
+            "p25": -14.73,
+            "p75": -2.82
+          },
+          "hindsight_capture_pct": {
+            "mean": -59.39,
+            "median": -13.13,
+            "p25": -101.58,
+            "p75": 37.99
+          },
+          "constrained_capture_pct": {
+            "mean": -75.02,
+            "median": 68.36,
+            "p25": -7.57,
+            "p75": 87.3
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.25,
+            "median": 14.16,
+            "p25": 7.9,
+            "p75": 26.05
+          },
+          "constrained_regret_pp": {
+            "mean": 3.97,
+            "median": 3.27,
+            "p25": 1.34,
+            "p75": 5.27
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 21.46,
+            "median": 12.12
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 14.1,
+            "median": 6.4
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq200m-set100_stocks-GULF-e00127",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set100_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq200m-set100_stocks-DELTA-e00113",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq200m-set100_stocks-KTC-e00188",
+              "start_date": "2018-04-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set100_stocks",
+              "actual_return_pct": -92.1683,
+              "oracle_return_pct": 39.1919,
+              "regret_pp": 131.3602
+            },
+            {
+              "episode_id": "mom6-liq200m-set100_stocks-CBG-e00082",
+              "start_date": "2019-10-31",
+              "end_date": "2021-03-31",
+              "ticker": "CBG",
+              "universe": "set100_stocks",
+              "actual_return_pct": 52.6567,
+              "oracle_return_pct": 177.6698,
+              "regret_pp": 125.0131
+            },
+            {
+              "episode_id": "mom6-liq200m-set100_stocks-DELTA-e00112",
+              "start_date": "2021-03-31",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 53.3321,
+              "oracle_return_pct": 164.0337,
+              "regret_pp": 110.7016
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 25.93,
+          "cagr_pct": 2.13,
+          "sharpe": 0.21,
+          "maxdd_pct": -43.71,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": 2.75,
+          "final_holdings": "BANPU,COM7,CRC,GPSC,KBANK,KCE,KKP,KTB,KTC,TOP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 67.21,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 553.1,
+            "p10": 358.7
+          },
+          "position_lots": 870,
+          "position_episodes": 294,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 284,
+          "actual_return_pct": {
+            "mean": 0.52,
+            "median": -1.93,
+            "p25": -7.22,
+            "p75": 5.42
+          },
+          "mfe_pct": {
+            "mean": 15.54,
+            "median": 5.96,
+            "p25": 1.64,
+            "p75": 18.02
+          },
+          "mae_pct": {
+            "mean": -10.07,
+            "median": -5.89,
+            "p25": -12.72,
+            "p75": -2.63
+          },
+          "hindsight_capture_pct": {
+            "mean": -58.21,
+            "median": -21.96,
+            "p25": -100.54,
+            "p75": 35.06
+          },
+          "constrained_capture_pct": {
+            "mean": -117.78,
+            "median": 67.25,
+            "p25": -46.45,
+            "p75": 91.11
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.17,
+            "median": 14.16,
+            "p25": 7.91,
+            "p75": 22.32
+          },
+          "constrained_regret_pp": {
+            "mean": 3.86,
+            "median": 2.99,
+            "p25": 1.01,
+            "p75": 5.64
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 21.69,
+            "median": 12.12
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 13.96,
+            "median": 6.13
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liq200m-set50_stocks-GULF-e00123",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liq200m-set50_stocks-DELTA-e00114",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liq200m-set50_stocks-KTC-e00173",
+              "start_date": "2018-04-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -92.1683,
+              "oracle_return_pct": 39.1919,
+              "regret_pp": 131.3602
+            },
+            {
+              "episode_id": "mom6-liq200m-set50_stocks-CBG-e00073",
+              "start_date": "2019-10-31",
+              "end_date": "2021-03-31",
+              "ticker": "CBG",
+              "universe": "set50_stocks",
+              "actual_return_pct": 52.6567,
+              "oracle_return_pct": 177.6698,
+              "regret_pp": 125.0131
+            },
+            {
+              "episode_id": "mom6-liq200m-set50_stocks-PTTGC-e00220",
+              "start_date": "2025-07-31",
+              "end_date": "2026-11-30",
+              "ticker": "PTTGC",
+              "universe": "set50_stocks",
+              "actual_return_pct": 65.3257,
+              "oracle_return_pct": 183.1799,
+              "regret_pp": 117.8542
+            }
+          ]
+        }
+      }
+    },
+    "mom6-liqrel-q25": {
+      "set100_stocks": {
+        "role": "primary",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 42.55,
+          "cagr_pct": 3.3,
+          "sharpe": 0.26,
+          "maxdd_pct": -46.24,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 18.32,
+            "cagr_pct": 1.55,
+            "sharpe": 0.18,
+            "maxdd_pct": -45.02
+          },
+          "excess_total_vs_benchmark_pct": 24.22,
+          "final_holdings": "AWC,BANPU,BGRIM,BJC,CBG,CENTEL,CRC,KCE,PLANB,SPRC",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 81.84,
+          "n_names": 100,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 267.6,
+            "p10": 152.2
+          },
+          "position_lots": 870,
+          "position_episodes": 361,
+          "position_path_rows": 27050
+        },
+        "oracle": {
+          "episodes": 351,
+          "actual_return_pct": {
+            "mean": 0.57,
+            "median": -1.37,
+            "p25": -7.53,
+            "p75": 5.63
+          },
+          "mfe_pct": {
+            "mean": 16.26,
+            "median": 7.26,
+            "p25": 2.46,
+            "p75": 15.67
+          },
+          "mae_pct": {
+            "mean": -10.04,
+            "median": -6.62,
+            "p25": -12.63,
+            "p75": -2.82
+          },
+          "hindsight_capture_pct": {
+            "mean": -52.61,
+            "median": -13.56,
+            "p25": -86.96,
+            "p75": 35.67
+          },
+          "constrained_capture_pct": {
+            "mean": -50.22,
+            "median": 62.31,
+            "p25": -5.52,
+            "p75": 82.92
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.3,
+            "median": 14.2,
+            "p25": 8.62,
+            "p75": 24.93
+          },
+          "constrained_regret_pp": {
+            "mean": 4.25,
+            "median": 3.29,
+            "p25": 1.52,
+            "p75": 5.95
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 21.88,
+            "median": 12.5
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 14.47,
+            "median": 7.35
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liqrel-q25-set100_stocks-GULF-e00158",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set100_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set100_stocks-DELTA-e00137",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set100_stocks-KTC-e00224",
+              "start_date": "2018-01-31",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set100_stocks",
+              "actual_return_pct": -88.0567,
+              "oracle_return_pct": 61.9064,
+              "regret_pp": 149.9631
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set100_stocks-DELTA-e00136",
+              "start_date": "2020-11-30",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set100_stocks",
+              "actual_return_pct": 92.4948,
+              "oracle_return_pct": 235.8323,
+              "regret_pp": 143.3375
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set100_stocks-CCET-e00098",
+              "start_date": "2024-09-30",
+              "end_date": "2025-06-30",
+              "ticker": "CCET",
+              "universe": "set100_stocks",
+              "actual_return_pct": 46.0662,
+              "oracle_return_pct": 186.7721,
+              "regret_pp": 140.7059
+            }
+          ]
+        }
+      },
+      "set50_stocks": {
+        "role": "sensitivity",
+        "metrics": {
+          "window": [
+            "2016-01-04",
+            "2026-12-11"
+          ],
+          "years": 10.93,
+          "total_ret_pct": 5.43,
+          "cagr_pct": 0.48,
+          "sharpe": 0.13,
+          "maxdd_pct": -46.15,
+          "exposure_pct": 98.5,
+          "benchmark": {
+            "total_ret_pct": 23.18,
+            "cagr_pct": 1.92,
+            "sharpe": 0.2,
+            "maxdd_pct": -43.62
+          },
+          "excess_total_vs_benchmark_pct": -17.76,
+          "final_holdings": "BANPU,COM7,CRC,GPSC,KBANK,KCE,KKP,KTB,KTC,TOP",
+          "n_rebalances": 87,
+          "avg_rebal_turnover_pct": 67.21,
+          "n_names": 51,
+          "cost_model": "0.15% x portfolio turnover at rebalance",
+          "rebalance": "month-end close; new weights earn next day",
+          "pick_median_turnover_m_thb": {
+            "median": 529.1,
+            "p10": 311.8
+          },
+          "position_lots": 870,
+          "position_episodes": 294,
+          "position_path_rows": 27060
+        },
+        "oracle": {
+          "episodes": 284,
+          "actual_return_pct": {
+            "mean": 0.25,
+            "median": -2.57,
+            "p25": -8.32,
+            "p75": 6.47
+          },
+          "mfe_pct": {
+            "mean": 15.83,
+            "median": 6.65,
+            "p25": 2.0,
+            "p75": 18.21
+          },
+          "mae_pct": {
+            "mean": -10.27,
+            "median": -6.46,
+            "p25": -13.12,
+            "p75": -3.02
+          },
+          "hindsight_capture_pct": {
+            "mean": -61.86,
+            "median": -21.96,
+            "p25": -96.06,
+            "p75": 34.53
+          },
+          "constrained_capture_pct": {
+            "mean": -136.09,
+            "median": 64.53,
+            "p25": -9.83,
+            "p75": 91.45
+          },
+          "hindsight_regret_pp": {
+            "mean": 21.95,
+            "median": 14.75,
+            "p25": 8.53,
+            "p75": 24.35
+          },
+          "constrained_regret_pp": {
+            "mean": 4.21,
+            "median": 3.42,
+            "p25": 1.06,
+            "p75": 5.88
+          },
+          "hindsight_oracle_return_pct": {
+            "mean": 22.2,
+            "median": 12.04
+          },
+          "constrained_oracle_return_pct": {
+            "mean": 15.05,
+            "median": 7.21
+          },
+          "top_hindsight_regret": [
+            {
+              "episode_id": "mom6-liqrel-q25-set50_stocks-GULF-e00111",
+              "start_date": "2018-10-31",
+              "end_date": "2020-04-30",
+              "ticker": "GULF",
+              "universe": "set50_stocks",
+              "actual_return_pct": -50.4694,
+              "oracle_return_pct": 180.6891,
+              "regret_pp": 231.1585
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set50_stocks-DELTA-e00100",
+              "start_date": "2022-08-31",
+              "end_date": "2023-05-31",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": -81.1635,
+              "oracle_return_pct": 123.2503,
+              "regret_pp": 204.4138
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set50_stocks-CBG-e00059",
+              "start_date": "2020-01-31",
+              "end_date": "2021-03-31",
+              "ticker": "CBG",
+              "universe": "set50_stocks",
+              "actual_return_pct": 44.9164,
+              "oracle_return_pct": 177.6698,
+              "regret_pp": 132.7534
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set50_stocks-KTC-e00165",
+              "start_date": "2018-04-30",
+              "end_date": "2018-07-31",
+              "ticker": "KTC",
+              "universe": "set50_stocks",
+              "actual_return_pct": -92.1683,
+              "oracle_return_pct": 39.1919,
+              "regret_pp": 131.3602
+            },
+            {
+              "episode_id": "mom6-liqrel-q25-set50_stocks-DELTA-e00099",
+              "start_date": "2021-03-31",
+              "end_date": "2021-11-30",
+              "ticker": "DELTA",
+              "universe": "set50_stocks",
+              "actual_return_pct": 53.3321,
+              "oracle_return_pct": 164.0337,
+              "regret_pp": 110.7016
+            }
+          ]
+        }
+      }
+    }
+  },
+  "oracle_headline": {
+    "mom6-ungated": {
+      "episodes": 348,
+      "actual_median_pct": -1.72,
+      "oracle_median_pct": 14.48,
+      "capture_median_pct": -13.41,
+      "capture_mean_pct": -47.66,
+      "set50_sensitivity": -12.99
+    },
+    "mom6-liq10m": {
+      "episodes": 356,
+      "actual_median_pct": -2.1,
+      "oracle_median_pct": 13.58,
+      "capture_median_pct": -14.52,
+      "capture_mean_pct": -49.72,
+      "set50_sensitivity": -13.14
+    },
+    "mom6-liq20m": {
+      "episodes": 358,
+      "actual_median_pct": -2.44,
+      "oracle_median_pct": 13.17,
+      "capture_median_pct": -15.25,
+      "capture_mean_pct": -54.65,
+      "set50_sensitivity": -12.76
+    },
+    "mom6-liq50m": {
+      "episodes": 363,
+      "actual_median_pct": -2.39,
+      "oracle_median_pct": 13.05,
+      "capture_median_pct": -20.66,
+      "capture_mean_pct": -52.96,
+      "set50_sensitivity": -12.99
+    },
+    "mom6-liq100m": {
+      "episodes": 335,
+      "actual_median_pct": -1.3,
+      "oracle_median_pct": 13.24,
+      "capture_median_pct": -11.6,
+      "capture_mean_pct": -48.78,
+      "set50_sensitivity": -4.59
+    },
+    "mom6-liq200m": {
+      "episodes": 312,
+      "actual_median_pct": -1.32,
+      "oracle_median_pct": 12.12,
+      "capture_median_pct": -13.13,
+      "capture_mean_pct": -59.39,
+      "set50_sensitivity": -21.96
+    },
+    "mom6-liqrel-q25": {
+      "episodes": 351,
+      "actual_median_pct": -1.37,
+      "oracle_median_pct": 12.5,
+      "capture_median_pct": -13.56,
+      "capture_mean_pct": -52.61,
+      "set50_sensitivity": -21.96
+    }
+  }
+}

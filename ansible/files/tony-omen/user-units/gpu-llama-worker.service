@@ -1,0 +1,18 @@
+# Managed by chaba/ansible (tony-omen-gpu-llama-worker.yml). Do not edit on host.
+[Unit]
+Description=GPU llama worker for tony-dell gpu-queue (OpenAI-compatible :8008 shim)
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=GPU_WORKER_HOST=100.75.102.88
+Environment=GPU_WORKER_PORT=8008
+Environment=GPU_WORKER_UPSTREAM=http://127.0.0.1:11434
+Environment=GPU_WORKER_TIMEOUT=120
+ExecStart=/usr/bin/python3 /home/tony/.local/bin/gpu-llama-worker.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

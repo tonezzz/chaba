@@ -441,6 +441,25 @@ nodes:
     references:
       - docs/ssot/infrastructure/ssot.audit.hosts.yml
     children: []
+  - id: deploy-map-audit
+    layer: L1-producer
+    purpose: Deploy-map vs systemctl conformance — would a deploy silently
+      skip a service? Diffs each deploy path's declared unit map
+      (deploy-ada.sh host_config, deploy-diff.sh DEPLOY_POINTS,
+      deploy-mn-ha-dev.sh, promote-lane lanes, ssot.jobs rendered units)
+      against systemctl --user reality per deploy-target host; read-only,
+      deploymap-auto-<host> cards on drift. Live-vs-SSOT drift stays with
+      audit-hosts (card deploy-map-conformance-report / OPS-2485)
+    generator: scripts/deploy/deploy-map-audit.py --cards via
+      deploy-map-audit.timer (con01, daily 07:10 Asia/Bangkok)
+    cadence: 24h
+    output: reports/deploy-map-audit
+    artifact_pattern: "*.yml"
+    meta: reports/deploy-map-audit/meta.deploy-map-audit.yml
+    references:
+      - docs/ssot/infrastructure/ssot.jobs.yml
+      - docs/ssot/kanban/cards/deploy-map-conformance-report.yml
+    children: []
   - id: disk-trend
     layer: L1-producer
     purpose: Per-host df trend — SSH samples to ~/var/chaba/health/disk-trend.jsonl,
@@ -535,7 +554,7 @@ nodes:
     children: []
   - id: mcp-fleet
     layer: L2-domain
-    purpose: Cross-host MCP inventory drift — configured vs declared, with unreachable hosts kept visible
+    purpose: 'THE scheduled MCP-health verdict (card nesttools-mcp-health-verdict) — cross-host MCP inventory drift (configured vs declared, unreachable hosts kept visible), per-agent-lane tool coverage (ssot.tools.yml rows vs live lane surfaces, meta.extra.lanes), AND per-host live-call probe results (verify-all-mcp-servers.py --json run by the producer -> live_probe data + live-probe-* findings, meta.extra.live_probe). Open findings are consumed by scripts/mcp-fleet-findings.py (card nesttools-fleet-findings-triage-loop) into deduped board-api cards + /inbox digest. Question->tool ownership map lives at ssot.mcp.yml fleet_observation.verdict_ownership'
     generator: python3 scripts/mcp-inventory.py --consolidate
     cadence: 24h
     output: reports/mcp-fleet
@@ -557,6 +576,25 @@ nodes:
       - mcp-inventory/idc02
       - mcp-inventory/idc03
       - mcp-inventory/michael-ha
+  - id: nesttools-parity
+    layer: L2-domain
+    purpose: NestTools per-lane parity scorecard — coverage / parity / utilization across agent lanes against the ssot.tools.yml catalog of record
+    generator: python3 scripts/nesttools/parity-scorecard.py run
+    cadence: on-demand + weekly timer candidate
+    output: reports/nesttools-parity
+    artifact_pattern: "????-??-??.json"
+    meta: reports/nesttools-parity/meta.yml
+    publish:
+      sink: wiki-reports
+      wiki_title: Reports:NestTools-Parity
+      event_kind: report
+      visibility: private
+      via: board-api /publish
+    references:
+      - docs/ssot/infrastructure/ssot.tools.yml
+      - docs/kb/agent-tool-federation.md
+      - evals/nesttools-parity/fixtures.yml
+    children: []
   - id: fleet
     layer: L2-domain
     purpose: Cross-host rollup — delta trend + resource min/max over window
@@ -576,6 +614,7 @@ nodes:
       - health-monitor
       - host-loads
       - disk-trend
+      - deploy-map-audit
   # --- Audit domain ---
   - id: audit-suite
     layer: L2-domain
@@ -769,7 +808,7 @@ nodes:
     children: []
   - id: nest-lanes/heavy-a
     layer: L1-producer
-    purpose: Heavy lane — gemma-3-4b prod advisory on idc02:8777
+    purpose: Heavy lane — gemma-3-4b prod advisory on con01:8777 (relocated idc02->con01 2026-12-05)
     generator: manual — probed + meta written by scripts/ada/nest-overview.py
     cadence: 1h
     meta: reports/nest/meta.lane-heavy-a.yml
@@ -923,6 +962,7 @@ nodes:
     children:
       - fleet
       - mcp-fleet
+      - nesttools-parity
       - audit-suite
       - ada-memory-report
       - overnight-assessment

@@ -1,0 +1,61 @@
+id: 2026-12-13-disk-remediate-var-tmp-sweeps
+title: disk-remediate T1 — /var/tmp podman pull-staging + pytest basetemp orphans + snap report
+card: disk-remediate-sweep-var-tmp-podman-pull-be06c1
+date: 2026-12-13
+runner: con01 dispatch worktree (edit-only; --check verified against tony-omen)
+status: implemented, check-mode verified
+
+context: >-
+  Follow-up to docs/ssot/jobs/infrastructure/
+  2026-12-13-omen-root-fs-deleted-open-evidence.yml: omen / hit 72% because
+  /var/tmp held ~28G — 13 orphaned /var/tmp/container_images_storage*
+  podman pull-staging dirs (~27G, killed tei CUDA pulls 2026-12-07) plus
+  ~3.4G stale pytest-of-tony/pytest-N basetemps. The T1 podman hygiene in
+  c128579383a covers graphroot images on /home only; pull-staging leaks
+  on / are a different class.
+
+changes (ansible/playbooks/disk-remediate.yml): |
+    vars:
+      - disk_podman_pulltmp_max_age_days: 7   # staging dir older than this = orphaned pull
+      - disk_pytest_keep_newest: 3            # pytest-N basetemps kept per pytest-of-* dir
+    report-only probes (always run, incl. --check):
+      - "Probe stale podman pull-staging dirs": count+KiB of
+        /var/tmp/container_images_storage* older than the age gate
+      - "Probe disabled snap revisions" (become): count+KiB of
+        /var/lib/snapd/snaps/<name>_<rev>.snap for `snap list --all`
+        disabled revisions — surfaced in the assessment debug line
+    T1 deletes (needs_fix + disk_remediate_apply + not check_mode, tags [fix]):
+      - "Remove stale podman pull-staging dirs": find -mtime +7d
+        -exec rm -rf; age-gate makes in-flight pulls safe (live staging
+        dir mtime is fresh); tmpfiles R! already cleans on boot so 7d is
+        conservative
+      - "Prune stale pytest basetemps inside pytest-of-* dirs": keeps
+        pytest-current symlink (untouched — find -type d never matches it)
+        + newest N pytest-* dirs by mtime per pytest-of-* dir; complements
+        the existing whole-dir 14d age-gate which never reached inside
+        still-fresh pytest-of-* dirs
+
+posture: >-
+  Consistent with existing tasks — deletes are pressure-gated
+  (needs_fix) AND apply-gated; snap revisions stay report-only
+  (package-manager mutation, not cache cleanup); podman volumes stay
+  report-only. Header policy comment updated to name the new T1 class.
+
+verify:
+  - "scripts/ansible-run.sh playbooks/disk-remediate.yml --check --diff
+    --limit tony-omen → ok=20 changed=0 failed=0 unreachable=0;
+    probes live: pull-staging 0 dirs ~0MiB (27G already manually
+    cleaned, / now 44%/54.7GiB avail), disabled snaps 9 revs ~1476MiB"
+  - "pytest basetemp retention shell logic tested locally: keeps newest
+    3 + pytest-current symlink, removes older pytest-N"
+  - "ansible-playbook --syntax-check: clean"
+
+rollback: >-
+  Revert the playbook commit; no host state was mutated (check mode
+  only, and the apply path is gated on disk_remediate_apply=true).
+
+lessons:
+  - "check mode can't exercise the fix tasks (not ansible_check_mode in
+    when) — test new shell bodies locally before relying on --check"
+  - "pytest-current is a symlink: find -type d naturally excludes it;
+    no special-case needed in retention scripts"

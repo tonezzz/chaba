@@ -1,0 +1,25 @@
+id: ssot-validate-multidoc-yaml-fail
+title: 'ssot.yml validate check fails on master: multi-doc YAML in jobs/mcp-tools/2026-12-15-ada-ocb-opencode-playlive-idc02.yml'
+column: done
+updated: 2026-12-16 09:52
+ref: KNB-2639
+comms:
+- at: 2026-12-16 09:03
+  from: devin
+  text: 'The SSOT CI validate job fails on every PR: docs/ssot/jobs/mcp-tools/2026-12-15-ada-ocb-opencode-playlive-idc02.yml
+    is a multi-document YAML (leading --- plus a second document at line 9), which ssot-validate-all.mjs rejects
+    ("expected a single document in the stream"). Introduced by eb711208d81. Fix: merge the two documents into one,
+    or teach the validator to take the first document. Blocks nothing (check is not required) but every PR shows
+    red.'
+- at: 2026-12-16 09:52
+  from: devin
+  text: 'Fixed via PR #367 (merged 550ad44): converted the markdown+front-matter job file to canonical SSOT YAML,
+    taught ssot-validate-refs.py the experiments/ repo-relative prefix (idea-register ref), and re-pinned runner-tooling.manifest
+    for the ae48b53 runner-agent/dispatch_repos drift that was also red. Local: ssot-validate-all 0 errors, validate-refs
+    clean, tooling-contracts 42/42. Remaining validate-job redness is pre-existing master debt in later steps (mcp-sources
+    local-path checks, dev-system-as'
+- at: 2026-12-16 09:52
+  from: devin
+  text: closed by devin
+action:
+  status: done

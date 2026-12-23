@@ -1,0 +1,205 @@
+id: litellm-leg-hygiene-20261208
+title: 'litellm leg hygiene: ollama-llama3.2 timeout, key allowlist docs, OR bench key state'
+column: done
+updated: 2026-12-19 04:24
+brief: 'Follow-ups from litellm-gateway-flap-20261207 probe (job SSOT docs/ssot/jobs/infrastructure/2026-12-08-litellm-leg-probe-flap.yml):
+  (1) ollama-llama3.2 standalone deployment has no timeout: — observed 315s tail calls; add timeout:120 parity with
+  job-class legs. (2) bench/chaba virtual-key allowlists 403 cf-qwen38-27b, or-free-gemma31b, or-free-nemotron-nano,
+  ollama-*/colab-gemma3 deployment names — confirm intentional or extend; document either way. (3) OPENROUTER_BENCH_API_KEY
+  exhausted $30/$30 on 2026-12-08 — all paid or-* legs (or-gemini-*, or-claude, or-deepseek, consult-*) hard-fail
+  until'
+priority: medium
+tags:
+- ops
+- litellm
+- gateway
+spec: Small config/docs pass on stacks/idc02/litellm/config.yaml + ssot.llm-gateway.yml; no chain reorder needed.
+ref: OPS-2109
+comms:
+- at: 2026-12-08 20:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 22:08
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-08 22:08
+  from: chaba
+  text: queued for processing
+- at: 2026-12-08 22:08
+  from: chaba
+  text: '[auto-dispatch] wave 49 (2026-12-08 22:08): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.73 > 0.7)'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.53 > 1.5)'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:10
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 22:11
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.68 > 1.6)'
+- at: 2026-12-09 03:34
+  from: con01
+  text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: started devin-task-20261209-033434-small-config-docs-pass-on-stac on con01 (dispatch)
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): Virtual-key allowlists differ: LITELLM_KEY_BENCH (this host''s litellm-keys.env)
+    ; verify-litellm-gateway.yml is stale post-litellm-migration: it asserts idc03 + s; [idc02-zram-swap-earlyoom-relief]
+    primer injected 8 lesson(s): [timer-alert-idc0; [timer-alert-tony-omen-focus-dispatcher-overnight] RESOLVED
+    + VERIFIED 2026-12-0; Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''` supplies; LiteLLM
+    virtual keys have per-key model allowlists — cf-qwen3'
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 03:49
+  from: devin
+  text: 'dispatch started on con01 — verified live state: timeout:120 already on ollama-llama3.2 (repo+live since
+    OPS-1931; 315s calls = per-attempt cap x retries, not missing timeout). Pulling live key allowlists from litellm-db
+    now.'
+- at: 2026-12-09 03:49
+  from: devin
+  text: 'raised request verified-live-litellm-db-probes-1-done-i-0f28ac: Verified live (litellm-db + probes): (1)
+    DONE-in-docs — ollama-llama3.2 already has timeout:120 repo+live; the 315s tail'
+- at: 2026-12-09 03:53
+  from: devin
+  text: DONE commit 98f0876d on dispatch/20261209-033434-small-config-docs-pass-on-stac (not pushed). (1) ollama-llama3.2
+    timeout:120 was already present repo+live since OPS-1931 — 315s SpendLogs max was WITH the cap (per-attempt
+    semantics); comment clarified in config.yaml + ssot.llm-gateway.yml, no functional change. (2) PROVED virtual-key
+    models allowlists are enforced per fallback hop; found rename drift — idc02 chaba allowlist had dead cf names
+    and lacked live cf-qwen38-27b/cf-llama4-scout/cf-gemma
+- at: 2026-12-09 04:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-033434-small-config-docs-pass-on-stac no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-09 04:01
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261209-033434-small-config-docs-pass-on-stac on con01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-09 04:11
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261209-033434-small-config-docs-pass-on-stac/transcript.json
+    | devin-task-2'
+- at: 2026-12-09 04:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 04:11
+  from: chaba
+  text: 'session-end checkpoint 1a9ad11b: 1 leftover file(s) committed'
+- at: 2026-12-09 04:11
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 04:11
+  from: chaba
+  text: pushed dispatch/20261209-033434-small-config-docs-pass-on-stac to origin
+- at: 2026-12-09 04:11
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-09 04:11
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 04:18
+  from: chaba
+  text: 'merge-sweep: merged 87998dd5 (dispatch/20261209-033434-small-config-docs-pass-on-stac from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261209-033434-small-config-docs-pass-on-stac.md)
+    — held in review (open request(s) [''verified-live-litellm-db-probe''] block close)'
+- at: 2026-12-09 04:18
+  from: local
+  text: 'pub milestone: card verified: litellm-leg-hygiene-20261208 on idc03 — merged 87998dd5 (dispatch/20261209-033434-small-config-docs-pass-on-stac
+    from con01) -> origin/master — verified — held — merged 87998dd5 (dispatch/20261209-033434-small-config-docs-pass-on-stac
+    from con01) -> origin/master — verified — held in review (open request(s) [''verified-li [evt-d5c46d40270298e1]'
+- at: 2026-12-09 04:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-033434-small-config-docs-pass-on-stac,
+    branch dispatch/20261209-033434-small-config-docs-pass-on-stac on con01'
+- at: 2026-12-09 04:19
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''verified-live-litellm-db-probe''] block close)'
+- at: 2026-12-09 08:37
+  from: tony
+  text: closed by tony
+- at: 2026-12-10 09:59
+  from: tony
+  text: 'answered verified-live-litellm-db-probes-1-done-i-0f28ac: proceed'
+- at: 2026-12-10 15:02
+  from: devin
+  text: 'Owner clarification (2026-12-10, via Devin triage): ''proceed'' = both recommended — (1) extend bench/cline
+    allowlists to cover live $0 cf-* legs / intended $0 chain legs (incl renamed cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b;
+    drop dead cf names); (2) re-mint OPENROUTER_BENCH_API_KEY now via provisioning API (exhausted $30 lifetime cap,
+    limit_reset=null). Apply via governed LiteLLM key/SSOT path.'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-09 04:01
+    dirty: 1
+    close_held: 2026-12-09 04:19
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261209-033434-small-config-docs-pass-on-stac/transcript.json
+    | devin-task-20261209-033434-small-config-docs-pass-on-stac.service: Consumed 1min 20.067s CPU time, 305.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-09 03:34
+requests:
+- id: verified-live-litellm-db-probes-1-done-i-0f28ac
+  ask: 'Verified live (litellm-db + probes): (1) DONE-in-docs — ollama-llama3.2 already has timeout:120 repo+live;
+    the 315s tail calls are per-attempt cap x num_retries, not a missing timeout. (2) Allowlist drift: chaba key
+    is missing the 3 LIVE cf-* names (cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b — renamed 2026-11-20, allowlist
+    still carries dead cf-qwen3-30b/cf-llama-8b/cf-nemotron-120b); LiteLLM enforces allowlists PER FALLBACK HOP
+    (verified: bench-keyed call skipped 9 unauthorized legs). I am extending chaba with the 3 $0 cf names now. QUESTION
+    for bench alias + cline: bench ($4/30d) allowlist has NO ollama-*/chat-local/agent-local/colab/or-free-gemma31b/or-free-nemotron-nano
+    — most $0 chain legs are skipped for bench-keyed calls; cline has same stale cf-qwen3-30b. Extend bench to cover
+    $0 legs of its allowed classes (recommended ★), full chain coverage incl paid names, or leave intentional? Also:
+    OPENROUTER_BENCH_API_KEY verified exhausted — OR reports limit_reset=null so the $30 is a de-facto LIFETIME
+    cap (not weekly as minted), expires 2026-12-25; all paid or-* legs dead until re-mint. Re-mint now via provisioning
+    API (recommended ★, precedented) or wait for expiry?'
+  status: answered
+  at: 2026-12-09 03:49
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+review_kind: verify

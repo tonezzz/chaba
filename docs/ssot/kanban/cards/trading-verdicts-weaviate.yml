@@ -1,0 +1,197 @@
+id: trading-verdicts-weaviate
+title: 'Weaviate trading-verdicts collection: semantic graveyard search over all strategy verdicts'
+column: done
+updated: 2026-12-18 22:05
+brief: 'Index every trading verdict report (edge-exhaust-*, vi-eval-*, bench-*, candlestick, gold-regime, MAI, sector-mom12,
+  VI-TH/US) into a new Weaviate collection ''trading-verdicts'' with fields: strategy name, mechanism description,
+  universe, verdict (survivor/dead/mirage), key metrics, failure mode, date. Purpose: before proposing ANY new strategy
+  or skill, agents semantic-search ''has anything like this died?'' — the retrieval layer skill-gym slice 6 needs.
+  Feeds proposer model + prevents re-running dead families under new names.'
+priority: high
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- weaviate
+- rag
+- graveyard
+- skill-gym
+spec: 'On idc03 (weaviate at 100.123.163.11:8084). Reuse mcp-weaviate hybrid search pattern (BM25+MiniLM). Sources:
+  docs/reports/edge-exhaust/*.md, docs/reports/vi-eval-*.md, card comms verdicts, ~/set-eval/paper/*.json summaries
+  on tony-dell (scp the JSONs). Write scripts/board/trading-verdicts-index.py (ingest + upsert by strategy slug).
+  Expose via existing search_kb-style tool or a small /trading-search endpoint. Verify: query ''momentum small cap''
+  returns mom6 RETIRE + MAI dual-mom DEMOTE; query ''quality scoring'' returns vi-eval pillar findings.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+  status: done
+  runner: idc03
+  attempts: 1
+  task_id: 20261218-213325-on-idc03-weaviate-at-100-123-1
+  result: 20261218-213325-on-idc03-weaviate-at-100-123-1 finished (inactive) — see `devin-dispatch logs 20261218-213325-on-idc03-weaviate-at-100-123-1`
+  verified: true
+ref: OPS-2581
+comms:
+- at: 2026-12-15 17:27
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 17:27
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 17:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.90 > 0.7)'
+- at: 2026-12-15 17:33
+  from: devin
+  text: 'SCOPE EXPANSION (Tony, 2026-12-15): index BOTH directions — bad cases AND good cases / best practices.
+    Not just a graveyard: the collection is a full evidence base.
+
+
+    POSITIVE exemplars to include:
+
+    - sector-mom12-pit: +362.7%/Sharpe 0.56 survivor, BoP gating, what made it survive
+
+    - dividend-owner factor: +16.3%/yr net, IC 0.207, no 2025 decay, 100% positive IC dates
+
+    - gold regime: sellmax5 +36.9k, thb_state-conditioned edge (+17.2/day when mtf<=-2)
+
+    - vi-th-pit-book: rank scorer +32.8pp excess vs '
+- at: 2026-12-15 17:41
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-15 20:58
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 23:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.04 > 0.7)'
+- at: 2026-12-16 02:00
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 02:01
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 05:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.74 > 0.7)'
+- at: 2026-12-16 09:31
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-16 09:40
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-16 10:27
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-16T03:55:58Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-16 11:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.54 > 0.7)'
+- at: 2026-12-16 17:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.77 > 0.7)'
+- at: 2026-12-16 20:31
+  from: chaba
+  text: 'idc03 defers: disk headroom 1943MB < 2048MB floor'
+- at: 2026-12-16 21:11
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.73 > 0.7)'
+- at: 2026-12-17 01:58
+  from: chaba
+  text: 'idc03 defers: disk headroom 1295MB < 2048MB floor'
+- at: 2026-12-17 09:55
+  from: chaba
+  text: 'idc03 defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-18 08:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.19 > 0.7)'
+- at: 2026-12-18 14:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-18 20:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.50 > 0.7)'
+- at: 2026-12-18 21:32
+  from: idc03
+  text: claimed
+- at: 2026-12-18 21:33
+  from: chaba
+  text: started devin-task-20261218-213325-on-idc03-weaviate-at-100-123-1 on idc03 (dispatch executor=devin)
+- at: 2026-12-18 21:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON
+    art; Job-side report commits on exec checkouts need the vi-paper-commit.sh pattern (p; Probing via `litellm-chaba.env`
+    `LITELLM_KEY` works directly against `http://100; Wiki Reports:Trading-Strategy-Evaluation-Program was blanked
+    a THIRD time (revid; `wave1-scorecards.json` regen drops status=retire strategies — preserve a retire; [liq-momentum-demote-or-respec]
+    primer injected 8 lesson(s): '
+- at: 2026-12-18 21:51
+  from: devin
+  text: 'DONE: TradingVerdict collection live on weaviate idc02:8084 — 159 objects ingested (edge-exhaust MD, vi-eval
+    JSON, strategy-registry, trading card comms, set-eval paper ledgers). Verify queries pass: momentum small cap
+    -> mom6 RETIRE + mai-dual-momentum needs-more-OOS/DEMOTE; quality scoring -> vi-eval pillar findings. Exposed
+    via MCP search_trading_verdicts tool + scripts/board/trading-verdicts-index.py serve /trading-search endpoint.
+    Runbook docs/ssot/jobs/trading/2026-12-18-trading-verdicts-w'
+- at: 2026-12-18 21:53
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-18 21:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 21:57
+  from: chaba
+  text: pushed dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1 to origin
+- at: 2026-12-18 21:57
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-18 21:57
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-18 21:57
+  from: chaba
+  text: auto-merged 06ef830e (dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1) → origin/master
+- at: 2026-12-18 21:57
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-213325-on-idc03-weaviate-at-100-123-1,
+    branch dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1'
+- at: 2026-12-18 21:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 21:58
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-18 21:58
+  from: chaba
+  text: pushed dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1 to origin
+- at: 2026-12-18 21:58
+  from: chaba
+  text: dispatch/20261218-213325-on-idc03-weaviate-at-100-123-1 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-18 21:58
+  from: local
+  text: 'pub milestone: card finish: trading-verdicts-weaviate on idc03 — finished (inactive) → review — finished
+    (inactive) → review [evt-eeabca7a639d271f]'
+- at: 2026-12-18 21:58
+  from: local
+  text: 'pub milestone: card verified: trading-verdicts-weaviate on idc03 — merged + verified — auto-close follows
+    — merged + verified — auto-close follows [evt-f40a1ec120e1ee3f]'
+- at: 2026-12-18 22:05
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-18 21:32
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:04
+  note: verified — evidence checks green, closing itself

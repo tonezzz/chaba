@@ -1,0 +1,11 @@
+[Unit]
+Description=Shared data tier — nightly mirror of gitignored lab datasets for dispatch worktrees (job:chaba-data-sync, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=3600
+Nice=10
+ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/chaba-data-sync.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-data-sync --host tony_omen --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

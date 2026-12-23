@@ -1,0 +1,275 @@
+id: speaker-auto-learn-quarantine
+title: speaker-ID auto-learn has no quarantine — polluted profiles self-reinforce
+column: done
+updated: 2026-12-23 09:15
+brief: '2026-12-22/23 incidents: Ada TTS bleed identified as kk@0.90 and auto-learned; after kk profile cleanup,
+  Tony''s voice scored kk@0.66 at 06:05 and auto-learned AGAIN (third event). Mechanism: once a centroid is polluted,
+  borderline audio matches it more easily, each accepted print pollutes further — flywheel. Drain-window fix (1203954d)
+  covers TTS bleed only; it does not cover genuine-voice misIDs against a polluted profile. kk profile was deleted
+  2026-12-23 pending clean re-enroll.'
+priority: high
+tags:
+- ada-voice
+- speaker-id
+- contamination
+spec: 'Options: (a) probation prints — first N prints per profile (or prints from sessions with speaker_flip/ambiguity
+  events) don''t merge into the centroid used for identification; (b) auto-learn requires score>=threshold AND no
+  competing profile within MARGIN; (c) per-profile contamination flag that disables auto-learn until manual re-enroll.
+  Needs design — speaker_id.py _identify_scored_core + enroll() own-voice guards are the touch points.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797990458
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-23 06:45
+    close_held: 2026-12-23 07:00
+    spec_cov_carded: speaker-auto-learn-quarantine-spec-gap
+  runner: tony-omen
+  task_id: 20261223-084910-options-a-probation-prints-fir
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261223-084910-options-a-probation-prints-fir/transcript.json |
+    devin-task-20261223-084910-options-a-probation-prints-fir.service: Consumed 41.965s CPU time over 1min 47.046s
+    wall clock time, 1.2G memory peak.'
+  verified: true
+comms:
+- at: 2026-12-23 06:19
+  from: chaba
+  text: classified as devin (fallback conf 0.06)
+- at: 2026-12-23 06:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 06:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-profiles-live-write-race'' (backlog/queued shares clean,
+    learn, profile, speaker)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-liveliness-alert'' (review/idle shares accepted, incident,
+    self)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares touch)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares scored)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares identified)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-visualizer-wip'' (backlog/idle shares audio)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares threshold)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.40 > 0.7)'
+- at: 2026-12-23 06:20
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-23 06:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:29
+  from: tony-dell
+  text: claimed
+- at: 2026-12-23 06:30
+  from: chaba
+  text: started devin-task-25691223-063031-options-a-probation-prints-fir on tony-dell (dispatch)
+- at: 2026-12-23 06:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): mn01 has no GitHub creds for tonezzz/ada-voice — only the chaba deploy key.
+    Push; "Only en/th supported" was never the MDDB store — verify the store layer first; ; A card''s "likely also
+    affects X" hypothesis needs a live check: timer-sentinel r; Card spec named tony-dell as ada-voice edit point,
+    but dispatch ran on tony-macb; OpenCode profile sessions must never receive the devin-executor RAILS block —
+    it; [phone-remote-screen-icon-tony-dell] `sudo -n` on tony-dell c'
+- at: 2026-12-23 06:33
+  from: devin
+  text: 'design pass started — read speaker_id.py on tony-dell edit point: confirmed auto_learn() has NO foreign-profile
+    check (enroll() does), identify margin already gates the label but not the mutation. drafting options analysis
+    + recommendation'
+- at: 2026-12-23 06:33
+  from: devin
+  text: 'raised request design-written-docs-ssot-jobs-ada-2026-1-40f961: Design written: docs/ssot/jobs/ada/2026-12-23-speaker-auto-learn-quarantine-design.yml.
+    Verified: auto_learn() has NO fo'
+- at: 2026-12-23 06:37
+  from: tony
+  text: 'answered design-written-docs-ssot-jobs-ada-2026-1-40f961: Hybrid (recommended): foreign-print gate in auto_learn
+    + quarantine flag + contested-session suppression'
+- at: 2026-12-23 06:37
+  from: chaba
+  text: answer delivered to running session 25691223-063031-options-a-probation-prints-fir on tony-dell
+- at: 2026-12-23 06:42
+  from: devin
+  text: 'design done — docs/ssot/jobs/ada/2026-12-23-speaker-auto-learn-quarantine-design.yml. Root cause verified
+    in ada-voice speaker_id.py: auto_learn() checks only OWN prints (no foreign-profile scan) while enroll() already
+    refuses foreign-matching audio — that asymmetry is the flywheel. Recommended+approved hybrid: (1) foreign-print
+    gate inside auto_learn (refuse when best_other>=own or >=0.60), (2) per-profile quarantined flag auto-set on
+    refusal streaks + speaker_profiles quarantine/release, (3) c'
+- at: 2026-12-23 06:44
+  from: chaba
+  text: 'merge-sweep: devin-task-25691223-063031-options-a-probation-prints-fir no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-23 06:45
+  from: chaba
+  text: 'merge-sweep: merged 432dac7f (dispatch/25691223-063031-options-a-probation-prints-fir from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691223-063031-options-a-probation-prints-fir.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-25691223-063031-options-a-probation-prints-fir.md
+    declares not-done/partial: "Implement the chosen option")'
+- at: 2026-12-23 06:45
+  from: local
+  text: 'pub milestone: card verified: speaker-auto-learn-quarantine on idc03 — merged 432dac7f (dispatch/25691223-063031-options-a-probation-prints-fir
+    from tony-dell) -> origin/master — verified — h — merged 432dac7f (dispatch/25691223-063031-options-a-probation-prints-fir
+    from tony-dell) -> origin/master — verified — held in review (spec coverage incomplete  [evt-c1a15319f10f554d]'
+- at: 2026-12-23 06:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691223-063031-options-a-probation-prints-fir,
+    branch dispatch/25691223-063031-options-a-probation-prints-fir on tony-dell'
+- at: 2026-12-23 06:45
+  from: chaba
+  text: 'merge-sweep: dispatch/25691223-063031-options-a-probation-prints-fir already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691223-063031-options-a-probation-prints-fir.md) — held
+    in review (spec coverage incomplete — dispatch-outcome-25691223-063031-options-a-probation-prints-fir.md declares
+    not-done/partial: "Implement the chosen option")'
+- at: 2026-12-23 06:45
+  from: local
+  text: 'pub milestone: card verified: speaker-auto-learn-quarantine on idc03 — dispatch/25691223-063031-options-a-probation-prints-fir
+    already in origin/master — verified — held in review (spec cover — dispatch/25691223-063031-options-a-probation-prints-fir
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-78dc275e9d66c102]'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 06:49
+  from: chaba
+  text: pushed dispatch/25691223-063031-options-a-probation-prints-fir to origin
+- at: 2026-12-23 06:49
+  from: chaba
+  text: dispatch/25691223-063031-options-a-probation-prints-fir already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-23 07:00
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691223-063031-options-a-probation-prints-fir.md
+    declares not-done/partial: "Implement the chosen option")'
+- at: 2026-12-23 07:00
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as speaker-auto-learn-quarantine-spec-gap
+    (1 item(s): Implement the chosen option)'
+- at: 2026-12-23 07:56
+  from: devin
+  text: 'spec-gap remainder (speaker-auto-learn-quarantine-spec-gap) resolved 2026-12-23 ~08:05 +07: the uncovered
+    item Implement the chosen option is delegated to OPS-3106 (speaker-auto-learn-quarantine-impl, queued, repo
+    ada-voice) — hybrid decision now recorded in its comms so its dispatch needs no archaeology. This card stays
+    in review until OPS-3106 lands + verifies; that is the honest state (implementation genuinely not merged yet).'
+- at: 2026-12-23 08:47
+  from: chaba
+  text: classified as devin (fallback conf 0.06)
+- at: 2026-12-23 08:47
+  from: tony
+  text: queued for processing
+- at: 2026-12-23 08:47
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 08:49
+  from: chaba
+  text: started devin-task-20261223-084910-options-a-probation-prints-fir on tony-omen (dispatch)
+- at: 2026-12-23 08:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [speaker-auto-learn-quarantine] primer injected 8 lesson(s): mn01 has no GitHub
+    ; "A repo:chaba card whose touch points live in ada-voice resolves to design doc +; "Only en/th supported" was
+    never the MDDB store — verify the store layer first; ; "ada-voice push guard is host-scoped: con01/mn01/idc03/kk-mac/tony-omen
+    cannot p; Dispatch worktrees are the recurring fleet disk whale: ~100G merged-clean on ton; OpenCode profile
+    sessions must never receive the devin-execut'
+- at: 2026-12-23 08:50
+  from: devin
+  text: 're-dispatch verified end-to-end: hybrid impl 2585d2b merged to ada-voice origin/main (6cd77e1b), deploy-ada.sh
+    ran 08:37 on idc03 — ada-ha-tony restarted 08:37:28 on new code, speaker_profiles quarantine/release actions
+    live, journal shows auto-learn firing under foreign-gate (own=0.61 accepted clean). No quarantine/refusal events
+    yet (expected). Card spec (design) fully satisfied — writing outcome + closing trail.'
+- at: 2026-12-23 08:50
+  from: devin
+  text: 'closure verification DONE — full chain confirmed live: design doc (hybrid, Tony-approved 06:33) → OPS-3106
+    impl 2585d2b merged 6cd77e1b → deploy-ada.sh 08:37 on idc03 → ada-ha-tony restarted 08:37:28 running quarantine
+    code; journal shows auto-learn accepting clean prints under the foreign-gate (own=0.61). Deliverables: dispatch-outcome-20261223-084910-options-a-probation-prints-fir.md
+    + as_built block added to docs/ssot/jobs/ada/2026-12-23-speaker-auto-learn-quarantine-design.yml (commit 6665bf'
+- at: 2026-12-23 08:57
+  from: tony-omen
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261223-084910-options-a-probation-prints-fir/transcript.json
+    | devin-task-2026122'
+- at: 2026-12-23 08:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 08:57
+  from: chaba
+  text: pushed dispatch/20261223-084910-options-a-probation-prints-fir to origin
+- at: 2026-12-23 08:57
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 08:57
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 08:57
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 08:57
+  from: chaba
+  text: auto-merged eb94d431 (dispatch/20261223-084910-options-a-probation-prints-fir) → origin/master
+- at: 2026-12-23 08:57
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-084910-options-a-probation-prints-fir,
+    branch dispatch/20261223-084910-options-a-probation-prints-fir'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3095
+claim:
+  since: 2026-12-23 08:47
+requests:
+- id: design-written-docs-ssot-jobs-ada-2026-1-40f961
+  ask: 'Design written: docs/ssot/jobs/ada/2026-12-23-speaker-auto-learn-quarantine-design.yml. Verified: auto_learn()
+    has NO foreign-profile check (enroll() does) — that asymmetry is the flywheel. Which option set should the implementation
+    card build?'
+  status: answered
+  at: 2026-12-23 06:33
+  from: devin
+  options:
+  - 'Hybrid (recommended): foreign-print gate in auto_learn + quarantine flag + contested-session suppression'
+  - 'b only: foreign-print gate in auto_learn'
+  - 'c only: quarantine flag auto-set on refusal streaks'
+  - 'a full: per-print probation prints (schema v3)'
+  suggested: 'Hybrid (recommended): foreign-print gate in auto_learn + quarantine flag + contested-session suppression'
+  answer: 'Hybrid (recommended): foreign-print gate in auto_learn + quarantine flag + contested-session suppression'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 09:01
+  note: verified — evidence checks green, closing itself

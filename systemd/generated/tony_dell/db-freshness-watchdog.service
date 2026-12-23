@@ -1,0 +1,9 @@
+[Unit]
+Description=DB table freshness watchdog — reader-green/writer-dead guard (30min) (job:db-freshness-watchdog, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/db-freshness-watchdog.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job db-freshness-watchdog --host tony_dell --unit %n
+Environment="DBFW_PG_SSH=idc03"

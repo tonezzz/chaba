@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/audit-cloudflare-tokens.yml",
+  "slug": "ansible-playbooks-audit-cloudflare-tokens-yml",
+  "audited_at": "2026-12-05T08:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Read-only capability audit of Cloudflare API tokens held in each host's secrets_vault['cloudflare.env'] slot: probes zone read + workers scripts read per token, prints a capability matrix, alerts on dead tokens.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Explicitly read-only and safe to schedule — matches the read-only-diagnosis exclusion in ssot.ansible-change-procedure.yml (no mutation path at all).",
+    "Secrets hygiene correct: tokens resolved from the declared secrets_vault slot (same pattern as cloudflare-dns-converge.yml / verify-llm-keys.yml), every token-touching task is no_log, only last-4 suffixes printed, values never logged — satisfies the 'no secret values in logs/artifacts' gate.",
+    "Explicit host list (idc02:idc03:tony-dell:tony-omen) matches the live cloudflare.env slots in ssot.secrets.yml minus retired idc01 — deliberate scoping, not a blanket run.",
+    "Documents its own probe limits honestly (read probes can't prove write scopes; /user/tokens/verify rejected for cfat_) — good SSOT-grade commentary with a real incident ref (cfat_ death 2026-10-26).",
+    "Explains expected under-scoping (cfut_ workers-only) so single-probe failures don't false-alarm.",
+    "ansible-playbook --syntax-check: clean."
+  ],
+  "drift_or_risk": "None found.",
+  "followups": [],
+  "evidence": "ansible --syntax-check pass; secrets_vault slot + host_vars secrets-config.yml cloudflare.env entries verified for all four targeted hosts; ssot.secrets.yml cloudflare.env host list cross-checked."
+}

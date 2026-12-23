@@ -1,0 +1,249 @@
+id: chaba-phone-adb-tcpip-persistence
+title: 'chaba-phone: restore durable adb endpoint across reboots (ep=none blind spot after ~22:55 reboot)'
+column: done
+updated: 2026-12-23 10:00
+priority: high
+tags:
+- phone-node
+- watchdog
+- adb
+spec: 'Found 2026-12-23 (decision doc docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml):
+  after the ~22:55 +07 reboot, adb :5555 stayed closed ~10h — persist.adb.tcp.port and service.adb.tcp.port are
+  both empty on-device, so `adb tcpip 5555` does not survive reboot. During that window phone-watchdog on idc03
+  ran with ep=none: the v3.9/v3.10 widget thaw could NOT fire, so a locked+frozen Termux would have been remotely
+  unrecoverable. Recovery required physical unlock (BOOT_COMPLETED -> Termux boot chain -> sshd).
+
+
+  GOAL: a durable remote adb path that survives reboot without USB. Candidate paths (verify on-device, pick what
+  works):
+
+  1. USB once: `adb tcpip 5555` + investigate whether `setprop persist.adb.tcp.port 5555` is settable (needs root
+  or an engineering/userdebug path — likely NOT on production MagicOS; document if dead).
+
+  2. Android 11+ Wireless debugging (TLS adb): enable on phone (Settings UI — may be TONY-ONLY step, ask via request
+  if needed), `adb pair` once from idc03 over tailnet, keep pairing keys; then watchdog discovers the TLS port via
+  its existing port scan and `adb connect`s. Verify the setting survives reboot on MagicOS 9.
+
+  3. Native chaba-phone app (separate uid): spec an on-device adb-independent recovery channel — e.g. the app could
+  run `setprop service.adb.tcp.port 5555`? (no — system prop, app uid cannot) — more realistically the app FGS/heartbeat
+  already gives liveness; evaluate whether app can exec `adbd` restart or whether a Termux-side helper under a NON-frozen
+  uid (com.termux.api cgroup) can poke adb. Only pursue if 1/2 fail.
+
+
+  DONE WHEN: after a deliberate `adb reboot`, phone-watchdog regains an adb endpoint (ep!=none) and a widget-thaw
+  poke is verified WITHOUT physical access, OR a documented decision that manual `adb tcpip 5555` per reboot is
+  acceptable (then write it into the phone runbook docs/kb/).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797991268
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-090832-found-2026-12-23-decision-doc-
+  sweep:
+    stale_running: 2026-12-23 09:58
+  verified: true
+comms:
+- at: 2026-12-23 09:01
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-23 09:01
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 09:01
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-hands-off-revival'' (backlog/queued shares adb, boot,
+    debugging, endpoint, fire, magico)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    durable, helper, pairing, reboot, termux)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares blind, documented,
+    pick, spot)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares engineering,
+    runbook, survive)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    reboot, stayed, tailnet)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-path-boot-persistence-ada-memory-s-e962c1'' (backlog/idle
+    shares boot, persistence, reboot)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, endpoint,
+    native)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.23 > 0.7)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 09:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-23 09:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.74 > 1.5)'
+- at: 2026-12-23 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:03
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:07
+  from: tony-omen
+  text: claimed
+- at: 2026-12-23 09:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 09:08
+  from: chaba
+  text: started devin-task-20261223-090832-found-2026-12-23-decision-doc- on tony-omen (dispatch executor=devin)
+- at: 2026-12-23 09:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): "a clean phone reboot should restore sshd via termux-boot BOOT_COMPLETED ->
+    if :; [chaba-phone-find-a-non-foreground-keepal-8426bb] DONE — done-when (a) satisfied; [chaba-phone-find-a-non-foreground-keepal-8426bb]
+    investigation consolidation: d; [phone-node-chaba] chaba-phone outage alert: tailnet path is up but ssh :8022
+    ha; "wireless-debugging TLS is the only adb path that survives reboot, but ONLY if t; [phone-watchdog-v33-live-verify-deploy]
+    DONE — verdict NEGATI'
+- at: 2026-12-23 09:10
+  from: devin
+  text: 'investigating: found wireless-debugging TLS adb ALREADY live on idc03 (ep=100.92.65.6:35179, paired via
+    existing adbkey, no pair code needed on MagicOS). Watchdog v3.11 port-scan discovered it at 09:09. Next: deliberate
+    adb reboot to verify TLS endpoint survives reboot pre-unlock.'
+- at: 2026-12-23 09:10
+  from: devin
+  text: 'pre-reboot state verified: ep=100.92.65.6:35179 (TLS), adb_wifi_enabled=1, sys.boot_completed=1, widget-thaw
+    helper+token present on /data/local/tmp, com.termux+widget+api running. Issuing adb reboot now to test whether
+    TLS endpoint returns WITHOUT physical access.'
+- at: 2026-12-23 09:20
+  from: devin
+  text: 'adb reboot test in progress: phone rebooted ~09:11, ~15min post-boot still pre-unlock dark (wifi up, no
+    TLS adb port on LAN or tailnet IP, no tailscale) — confirms TLS adb is ALSO unlock-gated on MagicOS. Asked operator
+    to unlock once; will verify endpoint+widget thaw after unlock.'
+- at: 2026-12-23 09:49
+  from: devin
+  text: 'DONE — verified live. adb reboot test passed: TLS wireless-debugging is the durable adb path. After reboot+one
+    unlock, adbd TLS self-returned on new port 39493 (no pair needed, adb_wifi_enabled survived=1), watchdog v3.11
+    self-discovered it at 09:48:28 (ep!=none, EPFILE updated), widget-thaw helper fired remotely rc=0 + stamp refreshed.
+    adb tcpip/persist props documented DEAD (ro.adb.secure=1). Deliverables: docs/ssot/jobs/infrastructure/2026-12-23-phone-adb-tcpip-persistence-decision.yml
+    + runb'
+- at: 2026-12-23 09:50
+  from: chaba
+  text: 'raised request job-input-chaba-phone-adb-tcpip-persistence-1797994201: Job needs your input: Please unlock
+    the chaba-phone once (any unlock — swipe/PIN) so I can finish the adb-persistence ve'
+- at: 2026-12-23 09:50
+  from: chaba
+  text: 'needs input: Please unlock the chaba-phone once (any unlock — swipe/PIN) so I can finish the adb-persistence
+    verification.'
+- at: 2026-12-23 09:53
+  from: tony
+  text: 'answered job-input-chaba-phone-adb-tcpip-persistence-1797994201: answer — Answer — reply in chat'
+- at: 2026-12-23 09:53
+  from: chaba
+  text: answer delivered to running session 20261223-090832-found-2026-12-23-decision-doc- on tony-omen
+- at: 2026-12-23 09:53
+  from: ada
+  text: 'answer received — resuming: answer — Answer — reply in chat'
+- at: 2026-12-23 09:53
+  from: chaba
+  text: comment delivered to running session 20261223-090832-found-2026-12-23-decision-doc- on tony-omen
+- at: 2026-12-23 09:55
+  from: chaba
+  text: 'resume failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
+    slot — job holds for a human'
+- at: 2026-12-23 09:57
+  from: ada
+  text: 'answer received — resuming: answer — Answer — reply in chat'
+- at: 2026-12-23 09:57
+  from: chaba
+  text: comment delivered to running session 20261223-090832-found-2026-12-23-decision-doc- on tony-omen
+- at: 2026-12-23 09:58
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-090832-found-2026-12-23-decision-doc- no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'merge-sweep: merged 9efc52ed (dispatch/20261223-090832-found-2026-12-23-decision-doc- from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-090832-found-2026-12-23-decision-doc-.md)
+    — auto-closed'
+- at: 2026-12-23 09:59
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-adb-tcpip-persistence on idc03 — merged 9efc52ed (dispatch/20261223-090832-found-2026-12-23-decision-doc-
+    from tony-omen) -> origin/master — verified — a — merged 9efc52ed (dispatch/20261223-090832-found-2026-12-23-decision-doc-
+    from tony-omen) -> origin/master — verified — auto-closed [evt-f2c124b3a67f87a2]'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-090832-found-2026-12-23-decision-doc-,
+    branch dispatch/20261223-090832-found-2026-12-23-decision-doc- on tony-omen'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-090832-found-2026-12-23-decision-doc- already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-090832-found-2026-12-23-decision-doc-.md)
+    — auto-closed'
+- at: 2026-12-23 09:59
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-adb-tcpip-persistence on idc03 — dispatch/20261223-090832-found-2026-12-23-decision-doc-
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261223-090832-found-2026-12-23-decision-doc-
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-a9ad8479111d5ed4]'
+- at: 2026-12-23 09:59
+  from: chaba
+  text: 'resume failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
+    slot — job holds for a human'
+ref: OPS-3120
+claim:
+  since: 2026-12-23 09:07
+requests:
+- id: job-input-chaba-phone-adb-tcpip-persistence-1797994201
+  ask: 'Job needs your input: Please unlock the chaba-phone once (any unlock — swipe/PIN) so I can finish the adb-persistence
+    verification.'
+  status: answered
+  at: 2026-12-23 09:50
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
+  answer: answer — Answer — reply in chat
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 09:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-090832-found-2026-12-23-decision-doc-.md

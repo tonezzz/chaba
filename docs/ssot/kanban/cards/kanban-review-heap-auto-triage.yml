@@ -1,0 +1,181 @@
+id: kanban-review-heap-auto-triage
+title: 'Review-column auto-triage: self-closing job cards, batched digests, disk-alert lane'
+column: done
+updated: 2026-12-21 11:44
+brief: Review column hit 85 cards (was 68 in ~30min) — almost all machine-filed job-health/regression/drift/disk
+  alerts nobody reviews. Real items drown. Producers must file cards that close themselves.
+priority: high
+program: chaba-ci
+tags:
+- kanban
+- automation
+- process-debt
+spec: 'Context (verified 2026-12-19): review column composition ~15 job-run regressions, ~10 ansible converge digests
+  (one per host per run), ~8 runner bootstrap alerts, disk alerts (idc02 86%, kk-mac critical, tony-omen critical,
+  tony-dell sdb degrading). Card schema already supports auto_done_when — use it. WORK: (1) JOB-HEALTH CARDS — find
+  the producers that file ''Job health sweep''/''Job-run regression''/''Chronic job failure'' cards (scripts/board
+  or jobs that POST /card); add auto_done_when conditions so a card auto-closes when the underlying job reports
+  green for N consecutive runs (e.g. 24h). Where auto_done_when can''t express it, the producer files a paired recovery-check
+  or the sweep itself closes stale cards. (2) DRIFT DIGESTS — the per-host ansible converge digest cards (OPS-1767..1773
+  pattern) should batch into ONE weekly digest card listing all hosts, not one card per host per run. Find the digest
+  producer and change its filing granularity. (3) DISK/DRIVE ALERTS — route disk-space and drive-health alerts to
+  a dedicated surface: either a requests-block card for Tony (disk alerts need human hands) or a dedicated ''ops-disk''
+  tag/lane the renderer surfaces separately — NOT the generic review pile. (4) BACKFILL — apply the same auto-close
+  retroactively where feasible: job-health cards whose job is currently green get auto_done_when stamped or are
+  closed with a comms note ''auto-triage backfill''. DONE WHEN: review column contains only cards needing human
+  judgment; a fresh job failure still files a card; digests arrive batched; PR merged + producers redeployed via
+  normal sync.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797688826
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691219-222437-context-verified-2026-12-19-re
+  result: 'exit=0 ks/25691219-222437-context-verified-2026-12-19-re/transcript.json | devin-task-25691219-222437-context-verified-2026-12-19-re.service:
+    Consumed 10min 7.626s CPU time over 28min 17.325s wall clock time, 1.9G memory peak, 1G memory swap peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-19 23:05
+    spec_cov_carded: kanban-review-heap-auto-triage-spec-gap
+ref: KNB-2760
+comms:
+- at: 2026-12-19 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1359MB < 2048MB floor'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.38 > 0.7)'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:02
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-19 by tony: spec-refs-verify 2026-12-19: refs ok (hosts/units/entities
+    declared)'
+- at: 2026-12-19 21:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:23
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 22:24
+  from: chaba
+  text: started devin-task-25691219-222437-context-verified-2026-12-19-re on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 22:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): [disk-auto-idc03-root] primer injected 8 lesson(s): Board request answers
+    do NOT; wiki-webroot converge is controller-local (hosts: localhost): run it on tony-del; Deploy note: hosts
+    need the new file via their chaba checkout sync (chaba-repo-s; [merge-sweep-auto-close-pending-approved-apply]
+    primer injected 8 lesson(s): Boa; Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip;
+    ansible-run.sh ledger is per-host — a gated apply from tony-m'
+- at: 2026-12-19 22:24
+  from: devin
+  text: 'dispatch started: exploring producers (job-health/regression/drift/disk) + auto_done_when schema'
+- at: 2026-12-19 22:34
+  from: devin
+  text: 'COORDINATION from disk-alert-ownership-tony-dell-sdb-idc02 dispatch (OPS-2762) — exact producer map for
+    spec item (3) DISK/DRIVE ALERTS:
+
+
+    PRODUCERS (both hardcode column:review + review_kind:triage):
+
+    1. scripts/ada/disk-trend-watch.py :: upsert_alert_card (~L481-522) — files disk-auto-<host>-<mount> cards.
+    generated=disk-trend-watch.
+
+    2. scripts/ada/hw-census-watch.py :: upsert_alert_card (~L249-289) — files hw-auto-<host>-<dev> cards. generated=hw-census-watch.
+
+
+    REQUIRED CHANGE for requests-bloc'
+- at: 2026-12-19 22:44
+  from: devin
+  text: 'implementation done in dispatch worktree: job_green check kind in kanban-act + producers stamping autonomy:t2/auto_done_when
+    (job-run-distill, job-health-sweep chronic pins); converge-check now files ONE converge-digest-fleet card +
+    retires per-host cards; disk/hw alerts tagged ops-disk + render-board/render-board2 surface them in own open-by-default
+    group; AUTO_RE widened (hw/job-chronic/jobrun-regress/deploymap/backup/timer-alert). Backfill stamped 27 open
+    cards via card YAML. Tests: 24 kanban'
+- at: 2026-12-19 22:52
+  from: devin
+  text: 'DONE pending merge — PR https://github.com/tonezzz/chaba/pull/389 (branch dispatch/25691219-222437-context-verified-2026-12-19-re,
+    3 commits). Delivered: (1) job_green:<job>@<host>[:N] auto_done_when check in kanban-act + board-api /card +
+    /card-set admit auto_done_when/autonomy; job-run-distill + job-health-sweep chronic pins stamp autonomy:t2 (job-auto-health
+    blobs already self-close; unit:/sweep: pseudo-keys stay producer-close). (2) converge-check files ONE converge-digest-fleet
+    card instead'
+- at: 2026-12-19 22:56
+  from: tony-dell
+  text: 'finished (ok): exit=0 ks/25691219-222437-context-verified-2026-12-19-re/transcript.json | devin-task-25691219-222437-context-verified-2'
+- at: 2026-12-19 22:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 22:56
+  from: chaba
+  text: pushed dispatch/25691219-222437-context-verified-2026-12-19-re to origin
+- at: 2026-12-19 22:56
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 22:56
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 22:56
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 22:56
+  from: chaba
+  text: auto-merged 78c45335 (dispatch/25691219-222437-context-verified-2026-12-19-re) → origin/master
+- at: 2026-12-19 22:56
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-222437-context-verified-2026-12-19-re,
+    branch dispatch/25691219-222437-context-verified-2026-12-19-re'
+- at: 2026-12-19 23:05
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691219-222437-context-verified-2026-12-19-re.md
+    declares not-done/partial: "(4) BACKFILL — auto_done_when stamped retroactively; green j", "DONE WHEN: review
+    column contains only cards needing human j")'
+- at: 2026-12-19 23:05
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as kanban-review-heap-auto-triage-spec-gap
+    (2 item(s): (4) BACKFILL — auto_done_when stamped retroactively; green job-health cards closed with ''auto-triage
+    backfill'' comms; DONE WHEN: review column contains only cards needing human judgment; fresh job failure still
+    files a card; digests arrive batched; PR merged + producers redeployed via normal sync)'
+- at: 2026-12-21 11:44
+  from: devin
+  text: 'manual closeout verification: implementation merged in 78c45335; backfill remainder completed by kanban-review-heap-auto-triage-spec-gap;
+    final DONE-WHEN verified by kanban-review-heap-auto-triage-spec-gap-spec-gap (done). Residual review volume
+    is real fleet incident state, chiefly the mddb-cms wedge, not unclosable machine noise.'
+- at: 2026-12-21 11:44
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691219-222437-context-verified-2026-12-19-re — nothing to
+    verify'
+- at: 2026-12-21 11:44
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 11:44
+  from: chaba
+  text: session diamond-alde… hidden on tony-dell
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-19 22:23
+review_kind: verify

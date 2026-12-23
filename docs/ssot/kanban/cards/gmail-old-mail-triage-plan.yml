@@ -1,0 +1,624 @@
+id: gmail-old-mail-triage-plan
+title: Old-mail triage plan — tier A/B/C classification, sample-first backfill, digest engine
+column: done
+updated: 2026-12-22 10:32
+brief: '74,800 msgs total; 68,798 >1yr, 66,380 >2yr, 10,746 unread>1yr. Inbox healthy (479). Bulk is marketing/newsletters/notifications.
+  Plan: classify every sender into tier A(records)/B(reference)/C(noise) via ssot.apps.mail-triage.yml; tier C gets
+  digest-then-trash like the Netdata lane (OPS-1733 = Phase B first slice). DECISION (Tony 2026-12-19): SAMPLE-FIRST
+  backfill — produce per-sender/per-domain report for approval before any bulk trash.'
+priority: medium
+tags:
+- gmail
+- mail
+- triage
+spec: 'ASSESSMENT (measured 2026-12-19 via gmail-index count pass):
+
+  - 74,800 total; >180d: 69,695; >1yr: 68,798; >2yr: 66,380; unread>1yr: 10,746; inbox: 479.
+
+  - 2yr-boundary sender sample (2000-msg scan, /tmp/gmail-old-sample.jsonl on tony-dell, still running): dominated
+  by digitaltrends, aliexpress, medium, redditmail, quora, microsoft notices, kaggle, youtube, grammarly, aiprm,
+  clickup = tier-C noise.
+
+
+  TIERS:
+
+  - A Records (keep forever): bank statements, receipts/invoices, accounts/security, personal. Existing Archive/Finance|Work|Personal
+  labels.
+
+  - B Reference (keep, optional rollups): research/newsletters worth searching later.
+
+  - C Noise (digest -> trash): marketing digests, social, forums, expired promos, notification storms. Estimated
+  ~55-60k msgs.
+
+
+  PHASES:
+
+  A. ssot.apps.mail-triage.yml — sender-domain -> {tier, topic} rules as data (supersedes hardcoded RULES in gmail-mail-archive.py
+  over time). ~2h.
+
+  B. Generalize gmail-netdata-digest.py -> gmail-mail-digest.py: per-topic x per-cadence rollups, email+TG delivery,
+  marker labels, trash-after-digest. OPS-1733 is the first slice. ~1d.
+
+  C. BACKFILL — SAMPLE-FIRST per Tony: run per-sender/per-domain census over older_than:730d (and optionally older_than:365d),
+  produce approval report (counts, tier suggestion, sample subjects) BEFORE any trash. Then execute approved trash
+  list in overnight paced batches.
+
+  D. Steady state: daily digest job + existing archive job.
+
+
+  DONE WHEN: triage SSOT exists; sample report delivered and approved; approved tier-C mail digested+trashed; no
+  tier-A/B losses (spot-check receipts/statements survive).'
+ref: OPS-2680
+comms:
+- at: 2026-12-19 14:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 14:59
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-19 14:59
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:59
+  from: devin
+  text: 'CENSUS SAMPLE COMPLETE (2000 msgs >2yr, /tmp/gmail-old-sample.jsonl on tony-dell): top senders redditmail
+    342, quora 246, digitaltrends 172, google.com 121, aiprm 76, kasikornasset 73, kaggle 68, microsoft ~107, aliexpress
+    ~100, analyticsvidhya 55, exactmetrics 54, accounts.google 51, grammarly 49, youtube 47, medium 46. Rough tier-C
+    share ~70% of sample; tier-A present but minority (kasikornasset research, mea.or.th bank, booking/grab transactional).
+    Confirms sample-first approach — rules need '
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.51 > 1.5)'
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:59
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:01
+  from: chaba
+  text: started devin-task-20261219-150132-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 15:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB Integration
+    Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup h; `local-bin-census-report.py`
+    classify() keys on INVENTORY hostnames (dashes: ton; Research mail is filed to Archive/Finance/Investments after
+    7d (OPS-2211) — inge; [nesttools-gmail-gdrive-door-for-non-ada-bb4c2c] Decision pinned by Tony (2026-1; [netdata-mail-digest-lane]
+    primer injected 8 lesson(s): [netd'
+- at: 2026-12-19 15:02
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-150132-assessment-measured-2026-12-19.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 15:02
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 15:32'
+- at: 2026-12-19 15:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-19 15:03
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:34
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 15:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-150132-assessment-measured-2026-12-19 no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 15:34
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed: con01,
+    tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: started devin-task-20261219-153459-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; runbook docs/kb/ssot-mddb-integration-assessment.md:
+    SSOT-MDDB Integration Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup
+    h; `local-bin-census-report.py` classify() keys on INVENTORY hostnames (dashes: ton; Research mail is filed
+    to Archive/Finance/Investments after 7'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 16:35'
+- at: 2026-12-19 15:58
+  from: tony
+  text: retry requested
+- at: 2026-12-19 16:02
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:03
+  from: chaba
+  text: started devin-task-20261219-160308-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; runbook docs/kb/ssot-mddb-integration-assessment.md:
+    SSOT-MDDB Integration Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup
+    h; `local-bin-census-report.py` classify() keys on INVENTORY hostnames (dashes: ton; Research mail is filed
+    to Archive/Finance/Investments after 7'
+- at: 2026-12-19 16:03
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-160308-assessment-measured-2026-12-19.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 16:03
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 16:33'
+- at: 2026-12-19 16:36
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 16:37
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 16:37
+  from: chaba
+  text: started devin-task-20261219-163732-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 16:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; runbook docs/kb/ssot-mddb-integration-assessment.md:
+    SSOT-MDDB Integration Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup
+    h; `local-bin-census-report.py` classify() keys on INVENTORY hostnames (dashes: ton; Research mail is filed
+    to Archive/Finance/Investments after 7'
+- at: 2026-12-19 16:38
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 17:38'
+- at: 2026-12-19 17:12
+  from: tony
+  text: retry requested
+- at: 2026-12-19 17:14
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:15
+  from: chaba
+  text: started devin-task-20261219-171523-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; [gmail-old-mail-triage-plan]
+    finished (failed): exit=1 evin-task-20261219-160308; runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB
+    Integration Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup h; `local-bin-census-report.py`
+    classify() keys on INVENTORY hos'
+- at: 2026-12-19 17:17
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-171523-assessment-measured-2026-12-19.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 17:17
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 17:47'
+- at: 2026-12-19 17:47
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 17:49
+  from: chaba
+  text: started devin-task-20261219-174854-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; [gmail-old-mail-triage-plan]
+    finished (failed): exit=1 evin-task-20261219-160308; runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB
+    Integration Asses; The corpus scan is cheap and worth repeating every pass: it found 2 latent dup h; `local-bin-census-report.py`
+    classify() keys on INVENTORY hos'
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'merge-sweep: zero-commit x3 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 17:49
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 18:49'
+- at: 2026-12-19 18:12
+  from: tony
+  text: retry requested
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:17
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:18
+  from: chaba
+  text: started devin-task-20261219-181823-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; [gmail-old-mail-triage-plan]
+    finished (failed): exit=1 devin-task-20261219-17152; [gmail-old-mail-triage-plan] finished (failed): exit=1
+    evin-task-20261219-160308; runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB Integration Asses;
+    The corpus scan is cheap and worth repeating every pass: it f'
+- at: 2026-12-19 18:20
+  from: chaba
+  text: 'merge-sweep: zero-commit x4 consecutive — no delivered work — branch head == base tip — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen (column -> backlog)'
+- at: 2026-12-19 18:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 18:52'
+- at: 2026-12-19 18:36
+  from: tony
+  text: retry requested
+- at: 2026-12-19 18:38
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:39
+  from: chaba
+  text: started devin-task-20261219-183927-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; [gmail-old-mail-triage-plan]
+    finished (failed): exit=1 devin-task-20261219-17152; [gmail-old-mail-triage-plan] finished (failed): exit=1
+    evin-task-20261219-160308; runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDDB Integration Asses;
+    The corpus scan is cheap and worth repeating every pass: it f'
+- at: 2026-12-19 18:41
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-183927-assessment-measured-2026-12-19.service: Failed with
+    result ''exit-code''. | devin-task- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 19:11'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~224s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~63s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:11
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:12
+  from: chaba
+  text: started devin-task-20261219-191245-assessment-measured-2026-12-19 on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; [gmail-old-mail-triage-plan]
+    finished (failed): exit=1 devin-task-20261219-17152; [gmail-old-mail-triage-plan] finished (failed): exit=1
+    devin-task-20261219-18392; [gmail-old-mail-triage-plan] finished (failed): exit=1 evin-task-20261219-160308;
+    runbook docs/kb/ssot-mddb-integration-assessment.md: SSOT-MDD'
+- at: 2026-12-19 19:13
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-191245-assessment-measured-2026-12-19.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:13
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 20:13'
+- at: 2026-12-19 19:19
+  from: chaba
+  text: 'merge-sweep: zero-commit x5 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-19T07:39: 8 host(s) reported, stressed:
+    con01, tony-macbook, tony-omen'
+- at: 2026-12-19 19:48
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:52
+  from: devin
+  text: 'routing edited: executor=devin by devin: preemptive: claude executor failed twice on sibling card OPS-1733
+    (exit=1 in seconds); route to proven devin lane'
+- at: 2026-12-19 19:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 19:52
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:52
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:53
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 19:53
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 21:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.84 > 0.7)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-20 00:11
+  from: idc02
+  text: claimed
+- at: 2026-12-20 00:12
+  from: chaba
+  text: started devin-task-20261220-001238-assessment-measured-2026-12-19 on idc02 (dispatch executor=devin)
+- at: 2026-12-20 00:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-15013; [gmail-old-mail-triage-plan]
+    finished (failed): exit=1 devin-task-20261219-17152; [gmail-old-mail-triage-plan] finished (failed): exit=1
+    devin-task-20261219-18392; [gmail-old-mail-triage-plan] finished (failed): exit=1 evin-task-20261219-160308;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 evin-t'
+- at: 2026-12-20 00:13
+  from: devin
+  text: 'attempt-1 (idc02/devin) running. Prior failures were claude-executor provider exits in seconds — not work
+    failures. Plan this session: Phase A ssot.apps.mail-triage.yml from archive RULES + 2000-msg census sample;
+    Phase C census script + bounded systematic sample over older_than:730d on tony-dell -> approval report for Tony.
+    Phase B (~1d) overlaps digest-engine-multi-source card — will mark partial.'
+- at: 2026-12-20 00:20
+  from: devin
+  text: 'Phase A landed in worktree: docs/ssot/apps/ssot.apps.mail-triage.yml (sender+domain rules -> tier A/B/C
+    + topic, first-match-wins, default=B so unmatched never auto-trashes) + scripts/ops/gmail-mail-triage.py classifier
+    (21/21 fixtures pass; boundary sample = 81%C/14%B/4%A). Phase C census running on tony-dell: in:anywhere older_than:365d
+    = 68,799 ids, stride-12 systematic sample = 5,734 metadata fetches, shuffled order so partial stays date-uniform.
+    ETA ~40-60min; approval report follows.'
+- at: 2026-12-20 00:40
+  from: devin
+  text: 'PHASE C CENSUS DONE — headline correction: tier-C is ~6.1k live msgs, NOT 55-60k. Reason: ~65% of all >1yr
+    mail is SENT/self mail (tonezzzz@gmail.com own archive) — the earlier 2yr-boundary sample was inbox-scoped so
+    it only saw newsletter noise. Method: all 68,799 ids listed, stride-12 systematic sample = 5,734 metadata fetches
+    on tony-dell, tiered by new ssot.apps.mail-triage.yml. Received >1yr: A~3.2k / B~13.8k / C~6.1k live (+~880
+    already trashed). Zero C mail in inbox. Approval report: docs'
+- at: 2026-12-20 00:40
+  from: devin
+  text: 'raised request census-done-docs-reports-2026-12-20-gmai-efdd73: Census done (docs/reports/2026-12-20-gmail-old-mail-census.md):
+    tier-C received mail >1yr is only ~6,100 live msgs acros'
+- at: 2026-12-20 00:49
+  from: devin
+  text: 'DONE (attempt 1, idc02/devin) — commits b01f108 + a9be235 on dispatch branch. Phase A: ssot.apps.mail-triage.yml
+    + gmail-mail-triage.py classifier (21/21 fixtures). Phase C: full census older_than:365d = 68,799 ids, stride-12
+    sample 5,734 rows on tony-dell -> approval report docs/reports/2026-12-20-gmail-old-mail-census.md. KEY CORRECTION:
+    tier-C is ~6.1k live msgs not 55-60k — ~65% of >1yr mail is SENT/self archive. Approval request raised (recommended:
+    marker label + paced trash). Phase B (~1d'
+- at: 2026-12-20 00:49
+  from: chaba
+  text: 'patch-relay: dispatch/20261220-001238-assessment-measured-2026-12-19 from idc02 — 23828B bundle in patch-inbox
+    (gmail-old-mail-triage-plan-a9be23590a.bundle); merge-sweep will land it'
+- at: 2026-12-20 00:49
+  from: chaba
+  text: 'merge-sweep: merged c2bf5ab4 (dispatch/20261220-001238-assessment-measured-2026-12-19 from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-001238-assessment-measured-2026-12-19.md)
+    — held in review (open request(s) [''census-done-docs-reports-2026-''] block close)'
+- at: 2026-12-20 00:49
+  from: local
+  text: 'pub milestone: card verified: gmail-old-mail-triage-plan on idc03 — merged c2bf5ab4 (dispatch/20261220-001238-assessment-measured-2026-12-19
+    from idc02) -> origin/master — verified — held — merged c2bf5ab4 (dispatch/20261220-001238-assessment-measured-2026-12-19
+    from idc02) -> origin/master — verified — held in review (open request(s) [''census-done [evt-b5575ec5db2c9370]'
+- at: 2026-12-20 00:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-001238-assessment-measured-2026-12-19,
+    branch dispatch/20261220-001238-assessment-measured-2026-12-19 on idc02'
+- at: 2026-12-20 00:52
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''census-done-docs-reports-2026-''] block close)'
+- at: 2026-12-20 00:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 00:57
+  from: chaba
+  text: "branch push failed: remote: \nremote: Create a pull request for 'dispatch/20261220-001238-assessment-measured-2026-12-19'
+    on GitHub by visiting:        \nremote:      https://github.com/tonezzz/chaba/pull/new/dispatch/2026"
+- at: 2026-12-20 00:57
+  from: chaba
+  text: push failed → session head relayed to the board host as a bundle (gmail-old-mail-triage-plan-a9be23590a.bundle,
+    23828B) — merge-sweep will land it from patch-inbox
+- at: 2026-12-20 00:57
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 00:57
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 00:57
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 00:57
+  from: chaba
+  text: auto-merged 60cf23ec (dispatch/20261220-001238-assessment-measured-2026-12-19) → origin/master
+- at: 2026-12-20 08:30
+  from: tony
+  text: 'answered census-done-docs-reports-2026-12-20-gmai-efdd73: Approve — marker label Triage/Trash-2026-12 then
+    paced overnight trash batches (30-day Gmail recovery + spot-checks)'
+- at: 2026-12-20 08:30
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 08:36
+  from: chaba
+  text: 'answer-sweep: executed ''Approve — marker label Triage/Trash-2026-12 then paced overn'' -> queued for processing'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.05 > 0.7)'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-20 08:37
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:38
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-20 08:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 08:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-20 09:05
+  from: idc02
+  text: claimed
+- at: 2026-12-20 09:06
+  from: chaba
+  text: started devin-task-20261220-090638-assessment-measured-2026-12-19 on idc02 (dispatch executor=devin)
+- at: 2026-12-20 09:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gmail-old-mail-triage-plan] Phase A landed in worktree: docs/ssot/apps/ssot.app;
+    [gmail-old-mail-triage-plan] primer injected 8 lesson(s): runbook docs/kb/ssot-m; [gmail-old-mail-triage-plan]
+    branch push failed: remote: remote: Create a pull r; [gmail-old-mail-triage-plan] finished (failed): exit=1
+    devin-task-20261219-15013; [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-task-20261219-17152;
+    [gmail-old-mail-triage-plan] finished (failed): exit=1 devin-'
+- at: 2026-12-20 09:10
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-090638-assessment-measured-2026-12-19/transcript.json
+    | devin-t'
+- at: 2026-12-20 09:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 09:10
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-20 09:10
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-090638-assessment-measured-2026-12-19,
+    branch dispatch/20261220-090638-assessment-measured-2026-12-19'
+- at: 2026-12-20 09:20
+  from: chaba
+  text: 'merge-sweep: dispatch/20261220-001238-assessment-measured-2026-12-19 already in origin/master — via patch-relay
+    gmail-old-mail-triage-plan-a9be23590a.bundle (runner can''t push) — marked verified (exit_code=0; 672 file(s)
+    changed vs base) — held in review (multi-item spec but no dispatch-outcome doc for 20261220-090638-assessment-measured-2026-12-19
+    on origin — coverage unverifiable: "ASSESSMENT (measured 2026-12-19 via gmail-index count pass)", "TIERS", "PHASES",
+    "DONE WHEN")'
+- at: 2026-12-20 09:21
+  from: local
+  text: 'pub milestone: card verified: gmail-old-mail-triage-plan on idc03 — dispatch/20261220-001238-assessment-measured-2026-12-19
+    already in origin/master — via patch-relay gmail-old-mail-triage — dispatch/20261220-001238-assessment-measured-2026-12-19
+    already in origin/master — via patch-relay gmail-old-mail-triage-plan-a9be23590a.bundle (runner can''t pu [evt-2d4ffce55d006b8d]'
+- at: 2026-12-20 11:52
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 10:32
+  from: devin
+  text: 'PHASE C EXECUTED 2026-12-22 (Tony decision: summarize-then-trash, coverage = digest emails + census report
+    + 30d Trash recovery): sent 6 summary emails to tonezzzz@gmail.com — 1 overall + 5 per-group (google-video 2177,
+    microsoft 999, quora 155, shopping 167, newsletters-media 2084). Collected exact live ids for all 45 approved
+    senders = 5,582 msgs (lower than census est — several aliexpress tail senders already empty). Applied marker
+    label Triage/Trash-2026-12 then batchModify->TRASH. Tier-A sp'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797730616
+  task_class: report_triage
+  executor: devin
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261219-191245-assessment-measured-2026-12-19.service: Failed with result ''exit-code''.
+    | devin-task-20261219-191245-assessment-measured-2026-12-19.service: Consumed 3.881s CPU time over 4.160s wall
+    clock time, 244.7M memory peak.'
+  sweep:
+    stale_running: 2026-12-19 15:34
+    zero_commit: 2026-12-19 19:19
+    close_held: 2026-12-20 00:52
+  runner: idc02
+  task_id: 20261220-090638-assessment-measured-2026-12-19
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-090638-assessment-measured-2026-12-19/transcript.json
+    | devin-task-20261220-090638-assessment-measured-2026-12-19.service: Consumed 22.113s CPU time, 320.6M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-20 09:05
+spec_verified: '2026-12-19'
+requests:
+- id: census-done-docs-reports-2026-12-20-gmai-efdd73
+  ask: 'Census done (docs/reports/2026-12-20-gmail-old-mail-census.md): tier-C received mail >1yr is only ~6,100
+    live msgs across 65 senders (youtube 2.1k, reddit 792, ms-events 576, quora 636, digitaltrends/medium/aiprm/grammarly/cloudhq/kaggle/etc)
+    — the 55-60k estimate was off because ~65% of old mail is your own SENT archive. Approve the tier-C trash list?
+    Borderline items (unknown.email SMS notices ~2.5k, personal gmails) stay tier B either way.'
+  status: answered
+  at: 2026-12-20 00:40
+  from: devin
+  options:
+  - Approve — marker label Triage/Trash-2026-12 then paced overnight trash batches (30-day Gmail recovery + spot-checks)
+  - Approve tiers but hold trash until gmail-mail-digest.py (Phase B) lands
+  - Adjust first — unknown.email SMS notices and/or personal gmails need my call before any trash
+  - Defer backfill — keep census report + rules only
+  suggested: Approve — marker label Triage/Trash-2026-12 then paced overnight trash batches (30-day Gmail recovery
+    + spot-checks)
+  answer: Approve — marker label Triage/Trash-2026-12 then paced overnight trash batches (30-day Gmail recovery
+    + spot-checks)
+  executed: 2026-12-20 queue
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 11:52
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,191 @@
+id: log-shipper-unit-description-keyword-selfmatch-spec-gap
+title: 'log-shipper-unit-description-keyword-selfmatch: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-22 20:14
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-191159-found-2026-12-22-during-host-l covered only part of
+  log-shipper-unit-description-keyword-selfmatch''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of log-shipper-unit-description-keyword-selfmatch — spec_coverage gap declared by dispatch 20261222-191159-found-2026-12-22-during-host-l
+  (outcome doc dispatch-outcome-20261222-191159-found-2026-12-22-during-host-l.md).
+
+  Parent card: docs/ssot/kanban/cards/log-shipper-unit-description-keyword-selfmatch.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - verified by shipper journal delta + spot-check export
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/ada/log-shipper.py GREP runs against the raw journald MESSAGE, which for systemd lifecycle lines embeds
+  the unit name AND description: "Finished rika-wx-alert.service - RK# weather alert poll", "Failed to start mddb-cms-wedge-watchdog.service
+  - ... alert + gated auto-restart", "Starting timer-sentinel.service - Timer sentinel — fires timer-alert-* cards".
+  Any keyword in the description (alert, fail, timeout, warn, restart...) makes EVERY Started/Finished/Consumed
+  line of that unit shippable. High-frequency timers amplify it: rika-wx-alert (every 60s on idc03) alone ~= 1.5-4k
+  docs/day; wedge-watchdogs and timer-sentinel lifecycle similar fleet-wide.
+
+
+  Fix direction (choose carefully — real failures must keep shipping): strip the " - <description>" suffix and/or
+  match keywords only against the message body before the unit trailer; or add DROP patterns for pure bookkeeping
+  shapes ("^Starting \S+\.service", "^Finished \S+\.service", "Consumed .* CPU time") while keeping "Failed to start"
+  / "Failed with result". Also audit remaining top signatures from the attribution doc (kernel AER correctable ~3.5k/day
+  on omen, tailscaled open-conn-track ~2-3k/day fleet) as DROP candidates.
+
+
+  Done-when: steady-state lifecycle lines (Started/Finished/Consumed) no longer reach host-logs for keyword-named
+  units, while genuine failure lines from the same units still ship — verified by shipper journal delta + a spot-check
+  export.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797945213
+  lane: devin
+  lane_source: fallback
+  attempts: 1
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261222-192934-remainder-of-log-shipper-unit-/transcript.json
+    | devin-task-20261222-192934-remainder-of-log-shipper-unit-.service: Consumed 4min 510ms CPU time, 466.0M memory
+    peak, 0B memory swap peak.'
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  sweep:
+    zero_commit: 2026-12-22 20:13
+comms:
+- at: 2026-12-22 19:28
+  from: chaba
+  text: classified as devin (fallback conf 0.45)
+- at: 2026-12-22 19:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    bookkeeping, description, grep, keyword, lifecycle, match)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares direction, high)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares result,
+    tailscaled)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, wide)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares poll)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares weather)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    pure)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares finished)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: auto-carded from log-shipper-unit-description-keyword-selfmatch's spec_coverage gap — dispatch 20261222-191159-found-2026-12-22-during-host-l
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-191159-found-2026-12-22-during-host-l.md)
+    carry the context
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.96 > 0.7)'
+- at: 2026-12-22 19:28
+  from: con01
+  text: claimed
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 19:29
+  from: chaba
+  text: started devin-task-20261222-192934-remainder-of-log-shipper-unit- on con01 (dispatch)
+- at: 2026-12-22 19:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): "systemd unit names/descriptions containing alert/fail/timeout make every
+    lifecy; [log-shipper-unit-description-keyword-selfmatch] DONE+DEPLOYED. classify() now s; jobs-render-drift''s
+    old WARN deferral assumed audit-fleet-services covered missi; timer-alert cards keep re-queueing this same stale
+    runner-agent redeploy spec; t; [board-api-wedge-watchdog-v2] primer injected 8 lesson(s): ssot.jobs.yml `name:`;
+    [dispatch-auto-re-arm-retry-capped-cards-734426] primer injec'
+- at: 2026-12-22 19:33
+  from: devin
+  text: 'remainder run started on con01. Found mddb-ops :11026 wedged (accept backlog ~1250, all endpoints time
+    out — same class as the 2026-12-14 cms wedge; cms-wedge-watchdog does NOT cover :11026). Working the verification
+    legs: shipper journal delta via journalctl first, then spot-check export once :11026 reads again.'
+- at: 2026-12-22 19:58
+  from: devin
+  text: 'DONE — verification delivered. Shipper journal delta (real before/after @17:11 deploy): idc03 1830->1079
+    (-41%), idc02 1767->1229 (-30%), tony-omen 2005->1052 (-48%) matched/h on clean runs. Spot-check export: ran
+    installed idc03 copy''s own _journal()/_doc() -> 1623 exact ingest payloads: 0 Starting/Finished/Consumed docs,
+    109 failure docs ship (Failed to start embed-lane-news/kanban-commit, code=killed, timeouts). mddb-side /v1/export
+    impossible — :11026 wedged all session (restarted 19:34 via '
+- at: 2026-12-22 20:10
+  from: con01
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261222-192934-remainder-of-log-shipper-unit-/transcript.json
+    | devin-task'
+- at: 2026-12-22 20:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 20:10
+  from: chaba
+  text: pushed dispatch/20261222-192934-remainder-of-log-shipper-unit- to origin
+- at: 2026-12-22 20:10
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-22 20:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.75 > 0.7)'
+- at: 2026-12-22 20:13
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.19 > 1.5)'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'merge-sweep: merged 33b5c499 (dispatch/20261222-192934-remainder-of-log-shipper-unit- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-192934-remainder-of-log-shipper-unit-.md)
+    — auto-closed'
+- at: 2026-12-22 20:14
+  from: local
+  text: 'pub milestone: card verified: log-shipper-unit-description-keyword-selfmatch-spec-gap on idc03 — merged
+    33b5c499 (dispatch/20261222-192934-remainder-of-log-shipper-unit- from con01) -> origin/master — verified —
+    auto- — merged 33b5c499 (dispatch/20261222-192934-remainder-of-log-shipper-unit- from con01) -> origin/master
+    — verified — auto-closed [evt-3a95427ff1658f77]'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-192934-remainder-of-log-shipper-unit-,
+    branch dispatch/20261222-192934-remainder-of-log-shipper-unit- on con01'
+ref: OPS-3059
+claim:
+  since: 2026-12-22 19:28
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 20:14
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-192934-remainder-of-log-shipper-unit-.md

@@ -1,0 +1,325 @@
+id: trading-trendline-phase2-t3-sensitivities
+title: Trendline Phase 2 — score T3 pivot-trendline + declared sensitivity cells
+column: done
+updated: 2026-12-20 06:00
+spec_verified: '2026-12-19'
+brief: 'Tony directive 2026-12-19 ''all candidates'': run the remaining registered trendline work — T3 pivot-trendline
+  (phase-2 gate now met: T1 survived as incubate-forward AND the Donchian overlay produced incubate-paper cells
+  on OPS-2708) plus the declared-but-unrun sensitivity cells from the phase-0 freeze.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: 'SCOPE (all pre-registered in strategy-registry.json — verify entries before scoring):
+
+  1. T3 trend-pivot-trendline: canonical definition frozen in phase-0 (5-bar fractal pivots, 2-pivot anchor, break
+  entry, pivot-low exit; phase_gate field). Gate assessment: phase-1 T1 verdict INCUBATE-FORWARD (not falsified)
+  + OPS-2708 overlay winners = gate met; record the gate-met rationale in the scorecard header before scoring.
+
+  2. Declared sensitivities from pending_pre_registrations: decile cohort (+6/+2 cells) and pre-2016 index window
+  (+18/+6) — run for the T1 cells that matter (tradeable expressions; skip cells already falsified if the freeze
+  allows scoping — but Tony said ALL candidates, so default = run the full declared sensitivity set unless freeze
+  text forbids).
+
+  CONTRACT (unchanged): trendline_eval.py machinery; PIT universe; 0.15%/side; split-half 2021-01-01; NW-t lag 5;
+  per-cell DSR vs trials (currently 1159); scored window hard-capped 2026-12-18 — holdout 2026-12-19->2027-06-30
+  untouched; every scored parameterization increments cumulative_scored_variants.
+
+  DATA: exec checkout with lab data (tony-dell ~/CascadeProjects/chaba — dispatch worktrees lack gitignored set_pit_stocks_tr
+  panels); build worktree .venv if needed (phase-1 did: pandas/numpy).
+
+  DELIVERABLES: docs/reports/trading-strategy-eval/trendline-god-family-phase2-<date>.{md,json} scorecards + family
+  roll-up update; registry status updates per verdict (reject/incubate-forward/candidate); reconcile pending_pre_registrations;
+  wiki per-God page updates for any survivor.
+
+  Done-when: T3 scored + all declared sensitivities resolved (scored or explicitly waived with reason), trials reconciled,
+  verdicts on card. Research-only.'
+ref: OPS-2723
+comms:
+- at: 2026-12-19 18:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 18:30
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-19 18:30
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.37 > 1.5)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.58 > 0.7)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:31
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:35
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 18:37
+  from: chaba
+  text: started devin-task-20261219-183656-scope-all-pre-registered-in-st on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 18:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; [trading-trendline-god-family-phase1-score] primer injected 8 lesson(s): Dispatc; Dispatch worktrees for
+    this program need NO data copy when the task is a verdict; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 18:37
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-183656-scope-all-pre-registered-in-st.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 18:37
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 19:07'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~147s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~224s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~67s left)'
+- at: 2026-12-19 18:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:08
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:09
+  from: chaba
+  text: started devin-task-20261219-190943-scope-all-pre-registered-in-st on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; [trading-trendline-god-family-phase1-score] primer injected 8 lesson(s): Dispatc; Dispatch worktrees for
+    this program need NO data copy when the task is a verdict; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 19:10
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-190943-scope-all-pre-registered-in-st.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:10
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 20:10'
+- at: 2026-12-19 19:24
+  from: tony
+  text: retry requested
+- at: 2026-12-19 19:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:26
+  from: chaba
+  text: started devin-task-20261219-192627-scope-all-pre-registered-in-st on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; [trading-trendline-god-family-phase1-score] primer injected 8 lesson(s): Dispatc; Dispatch worktrees for
+    this program need NO data copy when the task is a verdict; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 19:26
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261219-192627-scope-all-pre-registered-in-st.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 19:27
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 19:57'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-19 19:57
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 19:58
+  from: chaba
+  text: started devin-task-20261219-195813-scope-all-pre-registered-in-st on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 19:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; [trading-trendline-god-family-phase1-score] primer injected 8 lesson(s): Dispatc; Dispatch worktrees for
+    this program need NO data copy when the task is a verdict; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 19:58
+  from: tony-omen
+  text: 'finished (failed): exit=1  devin-task-20261219-195813-scope-all-pre-registered-in-st.service: Failed with
+    result ''exit-code''. | devin-task- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-19 19:59
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-19 20:59'
+- at: 2026-12-19 20:03
+  from: tony
+  text: retry requested
+- at: 2026-12-19 20:04
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 20:05
+  from: chaba
+  text: started devin-task-20261219-200549-scope-all-pre-registered-in-st on tony-omen (dispatch executor=claude)
+- at: 2026-12-19 20:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; [trading-trendline-god-family-phase1-score] primer injected 8 lesson(s): Dispatc; Dispatch worktrees for
+    this program need NO data copy when the task is a verdict; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 20:07
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-200549-scope-all-pre-registered-in-st no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 20:08
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no (column -> backlog)'
+- at: 2026-12-19 20:09
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-19 20:39'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:41
+  from: idc02
+  text: claimed
+- at: 2026-12-19 20:41
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 20:42
+  from: chaba
+  text: started devin-task-20261219-204155-scope-all-pre-registered-in-st on idc02 (dispatch executor=claude)
+- at: 2026-12-19 20:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on mn01 lack all gitignored caches — pull set_pit_stocks
+    + vi; [trading-trendline-god-family-phase1-score] primer injected 8 lesson(s): Dispatc; Dispatch worktrees for
+    this program need NO data copy when the task is a verdict; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; Dispatch
+    worktrees lack the live `experiments/gold-thb-usd-ca'
+- at: 2026-12-19 20:45
+  from: devin
+  text: 'attempt 2 started on idc02 — data tier OK (290 set_pit_stocks_tr panels, data end 2026-12-18=cap), venv
+    built (pandas 3.1.2). Plan: add frozen T3 pivot engine to trendline_eval.py, phase-2 driver scores T3 canonical
+    x3 idx + decile basket x8 + pre-2016 index x24 = 35 cells (trials 1159->1194), then registry+wiki+roll-up.'
+- at: 2026-12-19 20:52
+  from: devin
+  text: 'DONE (attempt 3). T3 pivot-trendline scored per phase-0 freeze: INCUBATE-FORWARD (weak) — idx-mai +101.8%/Sharpe
+    0.73/NWt+3.25 untradable; set50/set100 NWt<0. All declared sensitivities resolved: T1 decile x6 + pre-2016 x18,
+    T2 decile x2 + pre-2016 x6 — verdicts unchanged (T1/T4 incubate-forward, T2 reject). trials.cumulative 1159->1194
+    (+35 cells, ordinals 1160-1194); pending_pre_registrations fully consumed. Deliverables: docs/reports/trading-strategy-eval/trendline-phase2/
+    (scorecards+35 ledg'
+- at: 2026-12-19 20:58
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261219-204155-scope-all-pre-registered-in-st/transcript.json
+    | devin-task'
+- at: 2026-12-19 20:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 20:58
+  from: chaba
+  text: pushed dispatch/20261219-204155-scope-all-pre-registered-in-st to origin
+- at: 2026-12-19 20:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 20:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-19 20:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 20:58
+  from: chaba
+  text: auto-merged fd4fb2d6 (dispatch/20261219-204155-scope-all-pre-registered-in-st) → origin/master
+- at: 2026-12-19 20:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-204155-scope-all-pre-registered-in-st,
+    branch dispatch/20261219-204155-scope-all-pre-registered-in-st'
+- at: 2026-12-19 21:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (9af4d24) [2026-12-19T14:02]
+    — maps to OPS-2723'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797685682
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  sweep:
+    stale_running: 2026-12-19 20:07
+    zero_commit: 2026-12-19 20:08
+    zero_commit_streak: 1
+  verified: true
+  runner: idc02
+  task_id: 20261219-204155-scope-all-pre-registered-in-st
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261219-204155-scope-all-pre-registered-in-st/transcript.json
+    | devin-task-20261219-204155-scope-all-pre-registered-in-st.service: Consumed 1min 41.629s CPU time, 1.3G memory
+    peak, 0B memory swap peak.'
+claim:
+  since: 2026-12-19 20:41
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 21:04
+  note: verified — evidence checks green, closing itself

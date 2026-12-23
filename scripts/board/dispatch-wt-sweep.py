@@ -34,6 +34,17 @@ pushed ref is logged to the card's comms. When origin can't be reached
 or the push fails, the tree is KEPT — an unproven head is never
 silently lost.
 
+Dirty-ended early warning (card dispatch-dirty-worktree-guard): the
+salvage above covers committed HEAD only — uncommitted files die with
+`worktree remove --force`. The normal close-out checkpoints leftovers,
+but a run that ends abnormally (incomplete/failed/killed unit, runner
+restart, lost claim) never reaches it, and merge-sweep only watches
+cards still awaiting merge. Every sweep pass therefore also scans ALL
+dispatch worktrees (any age): a tree that is dirty, has no active
+devin-task unit, and whose task dir proves the run ended >1h ago earns
+one card comm naming the stranded file count. At reap time the loss is
+disclosed again in the salvage comm — warn early, admit at the end.
+
 Scheduled path (card OPS-1036): runner-agent's wt_sweep_pass invokes
 sweep(..., apply=True) once per RUNNER_WT_SWEEP_S (default 24h) on every
 runner host — no separate unit needed, the pass rides the already-
@@ -56,6 +67,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Any one of these in the task dir proves the dispatch machinery ran and
@@ -122,6 +134,103 @@ def evidence_dir(task_id: str) -> Path | None:
     if any((d / f).is_file() for f in EVIDENCE_FILES):
         return d
     return None
+
+
+# A run that ended this recently may still be inside the runner's
+# close-out (checkpoint+merge) — don't warn on it yet.
+DIRTY_WARN_GRACE_S = 3600
+
+
+def task_dir(task_id: str, task_root: Path | None) -> Path | None:
+    d = (task_root or (Path.home()
+                       / ".local/share/devin-dispatch/tasks")) / task_id
+    return d if d.is_dir() else None
+
+
+def ended_epoch(td: Path) -> float | None:
+    """Epoch the dispatch run ended, or None when unproven.
+
+    exit_code (devin-dispatch wrapper stamp, incl. followups) first —
+    its mtime is the end moment; meta.finished_at (devin-dispatch-watch
+    stamp) covers runs whose wrapper never wrote exit_code, the exact
+    abnormal-end gap this warning exists for."""
+    try:
+        ec = td / "exit_code"
+        if ec.is_file():
+            return ec.stat().st_mtime
+    except OSError:
+        pass
+    try:
+        meta = json.loads((td / "meta.json").read_text())
+        ts = str(meta.get("finished_at") or "").strip()
+        if ts:
+            dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+    except Exception:
+        pass
+    return None
+
+
+def dirty_count(wt: Path) -> int | None:
+    r = sh(["git", "-C", str(wt), "status", "--porcelain=v1",
+            "--untracked-files=normal"], timeout=30)
+    if r.returncode != 0:
+        return None
+    return sum(1 for ln in r.stdout.splitlines() if ln.strip())
+
+
+def dirty_ended(wt: Path, tid: str, task_root: Path | None
+                ) -> tuple[int, float, Path] | None:
+    """(dirty files, ended epoch, task dir) when the run provably ended
+    leaving uncommitted work past the grace window; else None.
+    Keep-on-doubt: no task dir, no end stamp, live unit, fresh end, or
+    an unreadable tree all return None — a warning must never fire on
+    a maybe-still-running dispatch."""
+    td = task_dir(tid, task_root)
+    if td is None:
+        return None
+    ended = ended_epoch(td)
+    if ended is None or time.time() - ended < DIRTY_WARN_GRACE_S:
+        return None
+    if unit_active(tid):
+        return None
+    dirty = dirty_count(wt)
+    if not dirty:
+        return None
+    return dirty, ended, td
+
+
+def warn_dirty_ended(wt: Path, tid: str, tag: str, task_root: Path | None,
+                     apply: bool) -> None:
+    """Print the WARN line always; post the card comm once per task
+    (marker file in the durable task dir) and only under --apply."""
+    de = dirty_ended(wt, tid, task_root)
+    if not de:
+        return
+    dirty, ended, td = de
+    age_h = (time.time() - ended) / 3600
+    print(f"  WARN  {tag} — run ended {age_h:.0f}h ago with {dirty} "
+          f"uncommitted file(s); close-out checkpoint never ran, "
+          f"reap will drop them")
+    if not apply or (td / "dirty-warned").exists():
+        return
+    try:
+        (td / "dirty-warned").write_text(
+            f"{time.time():.0f} dirty={dirty} ended={ended:.0f}\n")
+    except OSError:
+        pass
+    cid = card_for_task(task_root, tid)
+    note_salvage(
+        cid,
+        f"dispatch-dirty-worktree-guard: {wt.name} ended {age_h:.0f}h "
+        f"ago still dirty — {dirty} uncommitted file(s) have NO "
+        f"checkpoint (close-out never ran). dispatch-wt-sweep reaps "
+        f"the tree ~3d after last touch and `worktree remove --force` "
+        f"drops them; salvage covers committed HEAD only. Commit/"
+        f"push manually or extract from {td} transcript if the work "
+        f"matters.")
 
 
 def repo_root(wt: Path) -> Path | None:
@@ -225,6 +334,10 @@ def sweep(base: Path, days: float, task_root: Path, apply: bool) -> int:
         age_h = (now - wt.stat().st_mtime) / 3600
         tag = f"{wt.name} (age {age_h:.0f}h)"
 
+        # Dirty-ended warning runs at ANY age — the forensic window
+        # below only governs reaping, not the early warning.
+        warn_dirty_ended(wt, tid, tag, task_root, apply)
+
         if wt.stat().st_mtime > cutoff:
             print(f"  KEEP  {tag} — inside {days}d forensic window")
             continue
@@ -271,6 +384,10 @@ def sweep(base: Path, days: float, task_root: Path, apply: bool) -> int:
             note_salvage(card_for_task(task_root, tid), note)
 
         branch = head_branch(wt)
+        # Reap-time disclosure: the salvage push covers committed HEAD
+        # only — count the uncommitted files about to die with the tree
+        # so the loss is on the card, not silent.
+        dropped = dirty_count(wt)
         r = sh(["git", "-C", str(root), "worktree", "remove", "--force",
                 str(wt)], timeout=120)
         if r.returncode != 0:
@@ -278,6 +395,16 @@ def sweep(base: Path, days: float, task_root: Path, apply: bool) -> int:
             rc = 1
             continue
         line = f"  GONE  {tag}"
+        if dropped:
+            line += f" — dropped {dropped} uncommitted file(s)"
+            troot = str(task_root or (Path.home() / ".local/share"
+                                      / "devin-dispatch" / "tasks"))
+            note_salvage(
+                card_for_task(task_root, tid),
+                f"dispatch-wt-sweep reaped {wt.name}: dropped {dropped} "
+                f"uncommitted file(s) (salvage covers committed HEAD "
+                f"only). Recover from {troot}/{tid} transcript if "
+                f"needed.")
         if branch:
             b = sh(["git", "-C", str(root), "branch", "-D", branch],
                    timeout=30)

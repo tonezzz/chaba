@@ -11,7 +11,16 @@ on:
       - "docs/ssot/infrastructure/ssot.jobs.yml"
       - "evals/opencode-lane/**"
       - "stacks/idc03/litellm/**"
+      - "stacks/idc02/litellm/**"
+      - "systemd/**"
       - "systemd/generated/**"
+      - "stacks/**/*.service"
+      - "stacks/**/*.container"
+      - "stacks/**/stack.yml"
+      - "docs/ssot/infrastructure/ssot.services.yml"
+      - "docs/ssot/infrastructure/ssot.audit.hosts.yml"
+      - "docs/ssot/infrastructure/ssot.home-assistant.lanes.yml"
+      - "docs/ssot/infrastructure/ssot.home-assistant.instances.yml"
       - "package.json"
       - ".github/workflows/repo-lint.yml"
   pull_request:
@@ -24,7 +33,16 @@ on:
       - "docs/ssot/infrastructure/ssot.jobs.yml"
       - "evals/opencode-lane/**"
       - "stacks/idc03/litellm/**"
+      - "stacks/idc02/litellm/**"
+      - "systemd/**"
       - "systemd/generated/**"
+      - "stacks/**/*.service"
+      - "stacks/**/*.container"
+      - "stacks/**/stack.yml"
+      - "docs/ssot/infrastructure/ssot.services.yml"
+      - "docs/ssot/infrastructure/ssot.audit.hosts.yml"
+      - "docs/ssot/infrastructure/ssot.home-assistant.lanes.yml"
+      - "docs/ssot/infrastructure/ssot.home-assistant.instances.yml"
       - "package.json"
       - ".github/workflows/repo-lint.yml"
 
@@ -62,7 +80,11 @@ jobs:
   tooling-contracts:
     runs-on: ubuntu-latest
     steps:
+      # unit-map-drift needs the base commit to diff a PR's unit changes
+      # against, so fetch full history here (other gates only read HEAD).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -91,6 +113,24 @@ jobs:
       - name: OpenCode model drift check
         run: >-
           python3 scripts/devnest/sync-opencode-models.py
-          --from-config stacks/idc03/litellm/config.yaml
+          --from-config stacks/idc02/litellm/config.yaml
           --opencode stacks/idc02/jack-ide/opencode/opencode.json
           --check
+      # ssot.jobs.yml -> generated-unit / jobs-catalog drift gate (card
+      # jobs-render-drift-gate-wiring / OPS-1813; surfaced 2026-12-19 when
+      # the opencode-models-sync path fix landed 3x but the generated
+      # manifests were never regenerated — CI never caught it because the
+      # checker only ran as a scheduled board audit). --repo-only skips
+      # live ssh probes; a PR that edits ssot.jobs.yml without regenerating
+      # systemd/generated/<host>/ fails here before merge.
+      - name: Jobs render drift (repo-only)
+        run: python3 scripts/ops/jobs-render-drift.py --repo-only
+      # Service-unit rename/repoint guard: a
+      # PR that renames/deletes/repoints a service unit which a deploy map
+      # names must update a deploy-map source AND the SSOT in the same PR.
+      # Source-only — no ssh, no hosts. The daily deploy-map-audit.py lane
+      # compares the maps to live systemctl; this one fails before merge.
+      - name: Unit map drift (source guard)
+        run: >-
+          python3 scripts/ops/unit-map-drift.py
+          --base "${{ github.event.pull_request.base.sha || github.event.before }}"

@@ -116,6 +116,75 @@ class Admit(unittest.TestCase):
         self.assertTrue(any(r.startswith("wrong_stage")
                             for r in d["reasons"]))
 
+    def _s1_floor_env(self, **kw):
+        """Valid S1-floor report envelope — admits anywhere the lane
+        has reached S1+ (OPS-2626 floor semantics)."""
+        env = mk_env(task_class="report", stage="S1",
+                     target_host="idc02", profile="ops-readonly",
+                     unattended=True, executor="opencode",
+                     mcp_allowlist=[],
+                     allowed_paths=["evals/opencode-lane/out/"],
+                     artifact={"path": "evals/opencode-lane/out/t.json",
+                               "schema": "ops-readonly contract"},
+                     verifier={"type": "held_out_py",
+                               "ref": ("evals/opencode-lane/profiles/"
+                                       "ops-readonly/fixture/verify.py")},
+                     heartbeat={"required": False})
+        env.update(kw)
+        return env
+
+    def _admit_s3(self, env):
+        return mod.admit(env, probe=PROBE_OK, host="idc02",
+                         stage_state=stage_state("S3"), inflight=0,
+                         env_get=lambda k, d=None:
+                         "1" if k == "OPENCODE_LANES" else d)
+
+    def test_lower_stage_envelope_admits_at_higher_lane(self):
+        # OPS-2626: envelope stage is a floor — an S1-built envelope
+        # runs on an S3 lane; every other check still applies.
+        d = self._admit_s3(self._s1_floor_env())
+        self.assertTrue(d["admit"], d["reasons"])
+
+    def test_higher_stage_envelope_still_denied(self):
+        # the floor only widens downward: an S3 envelope can't run on
+        # an S1 lane
+        d = admit(self._s1_floor_env(stage="S3"), stage="S1")
+        self.assertFalse(d["admit"])
+        self.assertTrue(any(r.startswith("wrong_stage")
+                            for r in d["reasons"]))
+
+    def test_floor_envelope_class_checked_against_current_stage(self):
+        # an S0 shadow_replay envelope does NOT ride the floor into
+        # S3's class set
+        d = self._admit_s3(mk_env(task_class="shadow_replay",
+                                  stage="S0", target_host="idc02",
+                                  profile="ops-readonly",
+                                  unattended=True,
+                                  mcp_allowlist=[],
+                                  allowed_paths=["evals/shadow/task/"]))
+        self.assertFalse(d["admit"])
+        self.assertIn("class_not_in_stage:shadow_replay", d["reasons"])
+
+    def test_s1_denies_unattended_runs(self):
+        # OPS-2626: S1 is the supervised canary — an unattended
+        # envelope would record human_minutes=0 and poison the
+        # every-record human-watch promote gate.
+        env = self._s1_floor_env(unattended=True)
+        d = mod.admit(env, probe=PROBE_OK, host="idc02",
+                      stage_state=stage_state("S1"), inflight=0,
+                      env_get=lambda k, d=None:
+                      "1" if k == "OPENCODE_LANES" else d)
+        self.assertFalse(d["admit"])
+        self.assertTrue(any(r.startswith("supervised_required")
+                            for r in d["reasons"]))
+        env["unattended"] = False
+        d2 = mod.admit(env, probe=PROBE_OK, host="idc02",
+                       stage_state=stage_state("S1"), inflight=0,
+                       env_get=lambda k, d=None:
+                       "1" if k == "OPENCODE_LANES" else d)
+        self.assertFalse(any(r.startswith("supervised_required")
+                             for r in d2["reasons"]))
+
     def test_production_class_never_admitted(self):
         for s in mod.STAGE_ORDER:
             d = admit(mk_env(task_class="production", stage=s), stage=s)
@@ -392,6 +461,103 @@ class ReviewAndMetrics(unittest.TestCase):
                             [self._rec(stage="S1", human_minutes=1)])
         self.assertEqual(result["decision"], "promote")
 
+    def test_s1_admission_denials_not_stage_evidence(self):
+        # OPS-2626: a denied envelope never executed (wall_s=0, no
+        # artifact) — it must not count toward jobs, verified rate, or
+        # the every-canary human-watch requirement.
+        canary = self._rec(stage="S1", human_minutes=1)
+        denial = self._rec(stage="S1", ok=False,
+                           fail="wrong_stage:job=S3 lane=S1;"
+                                "supervised_required:x",
+                           wall_s=0.0, input_tokens=0,
+                           output_tokens=0, artifact_landed=False,
+                           verifier_pass=False, human_minutes=0)
+        r = mod.review(stage_state("S1"), [canary, denial])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["admission_denials_excluded"], 1)
+        # ...but an EXECUTED failure still counts against the gate
+        ran_fail = self._rec(stage="S1", ok=False, fail="unverified_exit",
+                             human_minutes=0)
+        r2 = mod.review(stage_state("S1"), [canary, ran_fail])
+        self.assertEqual(r2["decision"], "hold")
+        self.assertEqual(r2["admission_denials_excluded"], 0)
+
+    def test_provider_death_not_stage_evidence(self):
+        # ops-lane-gate-provider-auth-evidence: an opencode run that
+        # dies on a provider.auth 403 records wall_s~18 but zero
+        # tokens — infra, not stage evidence. It must not count toward
+        # jobs or the verified rate, and must be reported separately
+        # from admission denials.
+        good = [self._rec() for _ in range(5)]
+        death = self._rec(ok=False, fail="provider_auth",
+                          input_tokens=0, output_tokens=0,
+                          cache_read_tokens=0, cache_write_tokens=0,
+                          wall_s=18.2)
+        r = mod.review(stage_state("S0"), good + [death])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["aggregate"]["jobs"], 5)
+        self.assertEqual(r["infra_failures_excluded"], 1)
+        self.assertEqual(r["admission_denials_excluded"], 0)
+
+    def test_banked_provider_death_excluded_by_zero_tokens(self):
+        # records banked BEFORE provider_* classification carry
+        # failure_reason=missing_artifact — the zero-token rule (not
+        # the reason string) is what excludes them
+        good = [self._rec() for _ in range(5)]
+        banked = self._rec(ok=False, fail="missing_artifact",
+                           input_tokens=0, output_tokens=0,
+                           cache_read_tokens=0, cache_write_tokens=0,
+                           wall_s=18.4)
+        r = mod.review(stage_state("S0"), good + [banked])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["infra_failures_excluded"], 1)
+
+    def test_executed_failure_with_tokens_still_counts(self):
+        # the model really ran (tokens flowed) then failed — that IS
+        # stage evidence and must keep counting against the gate
+        good = [self._rec() for _ in range(4)]
+        ran_fail = self._rec(ok=False, fail="missing_artifact",
+                             wall_s=95.0)
+        r = mod.review(stage_state("S0"), good + [ran_fail])
+        self.assertEqual(r["aggregate"]["jobs"], 5)
+        self.assertEqual(r["aggregate"]["verified"], 4)
+        self.assertEqual(r["infra_failures_excluded"], 0)
+
+    def test_executed_unit_rules(self):
+        # opencode zero-token + wall_s>0 = provider death signature
+        self.assertFalse(mod._executed(self._rec(
+            ok=False, fail="missing_artifact", input_tokens=0,
+            output_tokens=0, wall_s=18.0)))
+        # provider_* reason excluded even when tokens flowed (mid-run
+        # provider death after partial work)
+        self.assertFalse(mod._executed(self._rec(
+            ok=False, fail="provider_quota")))
+        # the persisted provider_error field alone must NOT exclude a
+        # record whose stronger failure_reason says it executed
+        self.assertTrue(mod._executed(self._rec(
+            ok=False, fail="tool_denial:mcp_raw", tool_denials=1,
+            provider_error="provider_auth")))
+        # non-token-reporting executors keep the wall_s rule — l0/devin
+        # arms legitimately record zero tokens
+        self.assertTrue(mod._executed(self._rec(
+            ok=False, fail="missing_artifact", executor="devin",
+            input_tokens=0, output_tokens=0, wall_s=18.0)))
+        # verifier pass is always evidence
+        self.assertTrue(mod._executed(self._rec(ok=True)))
+
+    def test_denial_and_infra_counted_separately(self):
+        good = [self._rec() for _ in range(5)]
+        denial = self._rec(ok=False, fail="wrong_stage:job=S3 lane=S1",
+                           wall_s=0.0, input_tokens=0,
+                           output_tokens=0, artifact_landed=False,
+                           verifier_pass=False)
+        death = self._rec(ok=False, fail="provider_no_route",
+                          input_tokens=0, output_tokens=0, wall_s=12.0)
+        r = mod.review(stage_state("S0"), good + [denial, death])
+        self.assertEqual(r["decision"], "promote", r["reasons"])
+        self.assertEqual(r["admission_denials_excluded"], 1)
+        self.assertEqual(r["infra_failures_excluded"], 1)
+
     def test_s1_rejects_invalid_human_watch_values(self):
         for value in (float("nan"), float("inf"), -1, True, "watched"):
             with self.subTest(value=value):
@@ -650,10 +816,85 @@ class Restore(unittest.TestCase):
         self.assertIn("error", r)
 
 
+class FastTrack(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.old = os.environ["OPENCODE_LANE_STATE"]
+        os.environ["OPENCODE_LANE_STATE"] = self.td.name
+        mod.save_stage(stage_state("S1", done=2))
+        self.ap = Path(self.td.name) / "attestation.json"
+        self.ap.write_text(json.dumps(
+            {"decision": "promote", "promote_to": "S3",
+             "operator": "tony", "card": "c-test",
+             "basis": "operator decision on file"}))
+
+    def tearDown(self):
+        os.environ["OPENCODE_LANE_STATE"] = self.old
+        self.td.cleanup()
+
+    def track(self, stage="S3", operator="tony",
+              reason="operator overrode the ladder", att=None):
+        return mod.fast_track(stage, operator, reason,
+                              self.ap if att is None else att)
+
+    def test_promotes_with_attested_evidence(self):
+        r = self.track()
+        self.assertEqual(r["fast_tracked"], "S3")
+        self.assertEqual(r["from"], "S1")
+        st = mod.load_stage()
+        self.assertEqual(st["current_stage"], "S3")
+        h = st["history"][-1]
+        self.assertEqual(h["by"], "tony")
+        self.assertEqual(h["to"], "S3")
+        self.assertIn("attestation_sha256", h["fast_track"])
+        self.assertTrue(h["fast_track"]["attestation_sha256"])
+        # stage counters are preserved — the jump falsifies nothing
+        self.assertEqual(st["jobs_completed"], {"S1": 2})
+
+    def test_refuses_without_operator_reason_or_attestation(self):
+        self.assertIn("error", self.track(operator=" "))
+        self.assertIn("error", self.track(reason=""))
+        self.assertIn("error",
+                      self.track(att=Path(self.td.name) / "nope.json"))
+        self.assertEqual(mod.load_stage()["current_stage"], "S1")
+
+    def test_refuses_attestation_mismatch(self):
+        for patch in ({"decision": "hold"},
+                      {"promote_to": "S2"},
+                      {"operator": "devin"}):
+            ev = json.loads(self.ap.read_text())
+            ev.update(patch)
+            self.ap.write_text(json.dumps(ev))
+            self.assertIn("error", self.track(), patch)
+        self.assertEqual(mod.load_stage()["current_stage"], "S1")
+
+    def test_refuses_non_promotion_and_unsafe_states(self):
+        self.assertIn("error", self.track(stage="S1"))   # same stage
+        self.assertIn("error", self.track(stage="S0"))   # demotion
+        st = mod.load_stage()
+        st["current_stage"] = "S3"
+        mod.save_stage(st)
+        self.assertIn("error", self.track(stage="S3"))   # not later
+        self.assertIn("error", self.track(stage="S2"))   # demotion
+        mod.save_stage(stage_state("S1"))
+        st = mod.load_stage()
+        st["qualification"] = {"at": "x"}
+        mod.save_stage(st)
+        self.assertIn("error", self.track())
+        mod.save_stage(stage_state("S1"))
+        mod.kill_file().write_text("{}")
+        self.assertIn("error", self.track())
+        mod.kill_file().unlink()
+        mod.inflight_dir().mkdir()
+        (mod.inflight_dir() / "job.json").write_text("{}")
+        self.assertIn("error", self.track())
+        self.assertEqual(mod.load_stage()["current_stage"], "S1")
+
+
 class EnvelopeLibrary(unittest.TestCase):
     def test_five_s0_envelopes_parse_and_lint(self):
         jobs = sorted((REPO / "evals/opencode-lane/jobs").glob("s0-*.yaml"))
-        self.assertEqual(len(jobs), 5)
+        self.assertGreaterEqual(len(jobs), 5)
         for j in jobs:
             env = mod.load_envelope(j)
             self.assertEqual(mod.lint_envelope(env), [], j.name)

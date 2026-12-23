@@ -1,0 +1,51 @@
+title: 'Lab: signal-processing sweep — 6 aerospace/telemetry methods vs panels; PE-vol + XAU-surprise weak survivors, rest NULL/DESCRIPTIVE'
+subtitle: >-
+  Pre-registered 6-method sweep (AR-surprise, BOCPD, CUSUM, permutation
+  entropy, wavelet atlas, spectral) over SET50/XAUUSD/USDTHB + breadth;
+  same era-matched placebo discipline as anomaly/breadth sweeps
+icon: flask
+
+decision:
+  summary: >
+    Card lab-signal-processing-sweep (Tony-approved chat 2026-12-19 —
+    "what else from NASA science about signals and error noise can we
+    explore against our database?"). Pre-registration
+    research/signal_sweep.yml committed BEFORE scoring (02e54fc);
+    one pre-full-run calibration amendment (S3 CUSUM constants,
+    0be63d6, documented in-file). Scorer
+    experiments/fdi-sector-impact/research/signal_sweep.py, B=1000
+    placebo, seed=7, ~45s runtime. Report:
+    docs/reports/signal-sweep-2026-12-19.md.
+  verdict: >
+    2 weak survivors + 1 descriptive atlas; 4 NULL families.
+    SURVIVES: (a) SET50 low permutation-entropy tercile -> +0.28%/5d,
+    +0.46%/21d forward |return|, p=0.001/0.002 era-stable — clears
+    Bonferroni, candidate regime covariate (idea-register
+    perm-entropy-vol-regime); (b) XAUUSD AR(5)-surprise reversal
+    -0.19%/5d, p=0.017 era-stable — single cell, fails Bonferroni
+    (xau-ar-surprise-reversal). DESCRIPTIVE: wavelet scale atlas —
+    5d reversal lives at 16-64d scales, 21d momentum at 64-512d,
+    TOM at 2-4d. NULL: S1 siblings (SET50 surprise = continuation
+    not reversal), S2 BOCPD drift (n=1-3 breaks, underpowered; CPD
+    finds 0/68 manual zigzag legs — different object), S3 CUSUM
+    timing-lift (p=0.63), S6 spectral (best p=0.007 fails
+    era-consistency).
+  methods: >
+    S1 rolling-OLS AR(5) surprise (exact, cumsum normal equations).
+    S2 REAL Adams-MacKay BOCPD, NIG predictive, H=1/250 — first impl
+    had cp-term bug (P0==hazard identically), caught on synthetic
+    step test pre-run. S3 CUSUM k=0.02/h=0.50 calibrated to ~60d
+    spacing intent. S4 PE m=3 tau=1 60d (saturates ~0.98 as
+    predicted). S5 pywt.swt db4 levels 1-8 (maximal overlap). S6 FFT
+    periodogram (Lomb-Scargle equivalent on regular grid) vs 21d-
+    block permutation null.
+followups:
+  - "perm-entropy-vol-regime: test PE-tercile as covariate in the FLAT-regime ledger / regime overlay before any promotion talk."
+  - "xau-ar-surprise-reversal: non-overlapping event study if pursued; XAU-only, check overlap vs set-5d-reversal (verdict-dead on SET)."
+  - "BOCPD USDTHB break 2025-12-29 preceded the documented 2026 leg by ~8 months — early-warning footnote, n=1, not a signal."
+artifacts:
+  report: docs/reports/signal-sweep-2026-12-19.md
+  prereg: research/signal_sweep.yml
+  scorer: experiments/fdi-sector-impact/research/signal_sweep.py
+  data: experiments/fdi-sector-impact/data/signal_sweep_summary.json
+updated: 2026-12-19

@@ -1,0 +1,27 @@
+{
+ "unit": "ansible/playbooks/con01-base.yml",
+ "purpose": "Codify the small remaining hand-managed surface on con01 (Contabo DR VPS): /etc/cron.d/staticroute eth0 route workaround, sudoers.d fragments (90-tony, zz-chaba-breakglass) with visudo validation, and .bak/~ junk sweep in user config dirs. Read-only report by default.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Scope guard asserts inventory_hostname=='con01' AND apply requires ansible_limit non-empty + con01_base_apply=true — matches the gated-apply var contract",
+  "Hard safety gate: sudoers install is blocked while the account password is LOCKED (' L ' in passwd -S) — encodes the idc03 lockout lesson directly in the playbook",
+  "visudo -cf %s validate on every sudoers fragment; owner/mode correct (root:root 0440)",
+  "Read-only default emits a canonical DRIFT-AUDIT line (playbook=... drift=yes|no detail=...) that converge-check can parse",
+  "Registered in converge-check.py CONVERGES for con01 with matching apply var con01_base_apply",
+  "Deliberate non-scope documented in header (sshd, logind, ~47 user units belong to other surfaces); staticroute codification notes the CRLF/bashism fixes vs the live file",
+  "All referenced files exist: ansible/files/con01/{cron.d-staticroute,sudoers-90-tony,sudoers-zz-chaba-breakglass}; con01 is in inventory hosts.yml and ssot.host-software.yml capabilities"
+ ],
+ "drift_or_risk": [
+  "sudo -n -l / sudo -n true probes run as the login user; on a locked-password account sudo -n fails as desired — the playbook correctly treats rc!=0 as the desired state, but the 'Report effective sudo grants' output will be empty until the password is unlocked (documented in header)"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "yaml.safe_load OK; ls-verified all ansible/files/con01 sources; cross-checked converge-check.py CONVERGES registration, inventory hosts.yml con01 group, ssot.host-software.yml con01 capabilities, ssot.audit.hosts.yml con01 expected services",
+ "at": "2026-12-08T22:45:00+07:00",
+ "actor": "devin"
+}

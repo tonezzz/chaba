@@ -1,0 +1,166 @@
+id: ops-jev-lane-con01
+title: Enable JEV_LANE=1 on con01 runner-agent (last host missing lane classification)
+column: done
+updated: 2026-12-19 11:20
+priority: medium
+spec: 'Fleet check 2026-12-15: JEV_LANE=1 already set on tony-dell, idc02, idc03, tony-omen, mn01 runner/dispatch
+  units. con01 runner-agent.service lacks it — only host gap. Add drop-in ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf
+  with Environment=JEV_LANE=1, daemon-reload; oneshot timer picks it up next tick. Part of pace option B (auto lane
+  classification -> free lanes off Devin quota).'
+ref: OPS-2553
+comms:
+- at: 2026-12-15 14:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 14:57
+  from: chaba
+  text: ansible-run playbook /tmp/con01-jev-lane.yml limit=con01 apply=True check=False rc=0 dur=30s git=d30edf9392d
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (36a26a8) [2026-12-15T08:12]
+    — maps to OPS-2553'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (73086cb) [2026-12-15T08:02]
+    — maps to OPS-2553'
+- at: 2026-12-18 08:34
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-18 08:36
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as devin (fallback conf 0.10)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:40
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.53 > 1.2)'
+- at: 2026-12-19 11:04
+  from: con01
+  text: claimed
+- at: 2026-12-19 11:05
+  from: chaba
+  text: started devin-task-20261219-110530-fleet-check-2026-12-15-jev-lan on con01 (dispatch)
+- at: 2026-12-19 11:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): jev-lane.conf lives at `~/.config/systemd/user/runner-agent.service.d/jev-lane.c;
+    render-jobs.py --install installs LOCALLY only — for remote hosts scp systemd/ge; [give-ada-ocb-opencode-on-idc02-the-playl-bf9ac0]
+    primer injected 8 lesson(s): s; [timer-alert-idc03-chaba-host-ready-check] finished (failed): profile admission
+    ; [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-; [timer-alert-idc03-chaba-host-ready-check]
+    finished (failed):'
+- at: 2026-12-19 11:06
+  from: devin
+  text: 'verified on con01: drop-in ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf already live since
+    2026-12-15 14:56 ([Service] Environment=JEV_LANE=1); systemctl --user show runner-agent.service Environment
+    includes JEV_LANE=1; timer enabled+active, last runs Result=success. Adding SSOT declare-verify note + job trail;
+    no host change needed.'
+- at: 2026-12-19 11:07
+  from: devin
+  text: 'done — already applied 2026-12-15 by the fleet-check ansible-run (rc=0); verified live on con01: jev-lane.conf
+    [Service] Environment=JEV_LANE=1 in merged unit env, timer active Result=success, this dispatch itself claimed
+    under JEV_LANE=1. No host change needed. Deliverables on dispatch branch: ssot.audit.hosts.yml con01 runner-agent.service
+    declaration (declare-verify), job trail docs/ssot/jobs/ops/2026-12-19-jev-lane-con01-verify.yml, dispatch-outcome
+    md.'
+- at: 2026-12-19 11:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-110530-fleet-check-2026-12-15-jev-lan no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 11:10
+  from: chaba
+  text: 'merge-sweep: merged 055a01d9 (dispatch/20261219-110530-fleet-check-2026-12-15-jev-lan from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-110530-fleet-check-2026-12-15-jev-lan.md)
+    — auto-closed'
+- at: 2026-12-19 11:10
+  from: local
+  text: 'pub milestone: card verified: ops-jev-lane-con01 on idc03 — merged 055a01d9 (dispatch/20261219-110530-fleet-check-2026-12-15-jev-lan
+    from con01) -> origin/master — verified — auto- — merged 055a01d9 (dispatch/20261219-110530-fleet-check-2026-12-15-jev-lan
+    from con01) -> origin/master — verified — auto-closed [evt-076b35f5c8acd748]'
+- at: 2026-12-19 11:10
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-110530-fleet-check-2026-12-15-jev-lan,
+    branch dispatch/20261219-110530-fleet-check-2026-12-15-jev-lan on con01'
+- at: 2026-12-19 11:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 11:16
+  from: chaba
+  text: pushed dispatch/20261219-110530-fleet-check-2026-12-15-jev-lan to origin
+- at: 2026-12-19 11:16
+  from: chaba
+  text: dispatch/20261219-110530-fleet-check-2026-12-15-jev-lan already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 11:20
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+action:
+  sweep:
+    stalled_claim: 2026-12-18 08:34
+    stale_running: 2026-12-19 11:08
+  type: dispatch
+  status: done
+  queued_at: 1797645624
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-110530-fleet-check-2026-12-15-jev-lan
+  verified: true
+claim:
+  since: 2026-12-19 11:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 11:10
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-110530-fleet-check-2026-12-15-jev-lan.md

@@ -1,0 +1,235 @@
+id: bge-cutover-three-probe-eval
+title: BGE vs Gemini embed — 3 cheap probes before retire/cutover decision on mddb-embed :11028
+column: done
+updated: 2026-12-19 23:34
+brief: 'Decide the fate of mddb-embed :11028 (idc02, 20.6GB, bge-m3 shadow bank) with fresh evidence: run 3 cheap
+  probes, then recommend retire / overflow-lane / cutover.'
+priority: medium
+program: chaba-ci
+tags:
+- mddb
+- embed
+- bge
+- eval
+- research
+spec: 'Context (verified 2026-12-19): embed spaces are gemini-embedding-2 768d (PRODUCTION Ada memory_search, AI-Studio
+  free lane primary after mddb-embed-free-first, OR capped fallback) vs bge-m3 1024d local ollama via embed-pool-shim
+  :11436. Numbers on file: BGE dense-only MRR .655-.767 vs Gemini .855 (docs/ssot/jobs/ada/2026-11-05-bge-m3-space-eval.md,
+  2026-11-07-bge-hybrid-judged-union.md); BGE+reranker-v2-m3 top-10 hits MRR .938/r@5 .262 BUT live rerank_ms 1078-1412
+  = ~3x over the ~500ms voice budget (docs/ssot/jobs/ada/2026-11-24-bge-serving-cutover-decision.yml). Leader :11023
+  embeddings OFF since 2026-12-07 (storm); :11027 cms plane embeds bge-m3 in production; :11028''s ONLY consumers
+  are shadow/eval scripts (bge-hybrid-*, bge-lessons-shadow, bge-education-shadow, colab packs). PROBES: (1) DISTILLED-BGE
+  — card bge-m3-distillation-pilot is archived done; locate its checkpoint (fine-tuned BGE-M3 on Gemini teacher
+  vectors, teacher data /tmp/embedeval/vec-gemini.jsonl 8,109 docs on idc03 may be gone — regenerate only if cheap),
+  eval dense-only vs Gemini on the same 48-query judged set (qrels-bge-hybrid.json). This is THE decision-relevant
+  number: if distilled dense MRR >= .85, cutover becomes real without reranker. (2) TEI-RERANK-LATENCY — re-measure
+  bge-reranker-v2-m3 served via TEI (docs/reports/tei-eval-2026-12-07/ has prior partials) on idle GPU vs the 1.4s
+  ollama number; also score lighter rerankers (bge-reranker-base, jina-reranker) and top-5-vs-top-10 depth on the
+  saved GPU ranks from the Nov ablation. (3) FREE-LANE-OVERFLOW — resolve the open design in embed-free-lane-daily-budget:
+  route bulk/index embeds to local bge-m3 pool when Gemini daily quota is spent, query embeds keep Gemini priority.
+  Decide where the budget lives (mddbd job-type distinction vs proxy token-bucket) and write the recommendation
+  into ssot.jobs.yml note or a short decision doc. DELIVERABLE: docs/reports/bge-cutover-probes-YYYY-MM-DD.md with
+  the 3 probe results + a clear recommendation: RETIRE :11028 (stop mddb-embed.service + embed-lane-banks.timer
+  on idc02, keep DB ~7d rollback per host-hygiene) / KEEP-AS-OVERFLOW (re-purpose bank as quota-overflow lane, update
+  SSOT roles) / CUTOVER-CANDIDATE (only if probe 1 passes — then card the serving-architecture work). Do NOT retire
+  or reconfigure anything in this card — recommendation only; execution gets its own card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797677550
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691219-231006-context-verified-2026-12-19-em
+  result: 'exit=0 5691219-231006-context-verified-2026-12-19-em/transcript.json | devin-task-25691219-231006-context-verified-2026-12-19-em.service:
+    Consumed 2min 11.433s CPU time over 12min 10.198s wall clock time, 1.7G memory peak, 507.1M memory swap peak.'
+  verified: true
+ref: MEM-2709
+comms:
+- at: 2026-12-19 17:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 17:52
+  from: devin
+  text: 'spec_verified 2026-12-19 (verified in-session before filing): :11028 mddb-embed live on idc02 20.6GB bge-m3
+    via embed-pool-shim :11436; :11023 embeddings OFF since 2026-12-07 per stacks/idc03/mddb/mddb.container comment;
+    :11027 cms bge-m3 confirmed in stacks/idc03/mddb-cms env; eval docs 2026-11-05/11-07/11-24 all exist on master;
+    :11028 consumers are shadow/eval scripts only (grep-verified scripts/ada, scripts/embed, scripts/education,
+    scripts/colab/packs). No spec_verified stamp door exists — '
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.75 > 1.5)'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:53
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~190s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~224s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~62s left)'
+- at: 2026-12-19 18:44
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: spec infra refs verified in-session 2026-12-19 before
+    filing'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:24
+  from: devin
+  text: 'cross-link from disk-alert-ownership dispatch: idc02 / is at 86%/42G free growing ~6.9G/day (~6d runway).
+    Your :11028 retire decision frees ~20.6G (measured: ~/.config/containers/mddb-embed/data) — now the single largest
+    reclaim lever on the host. Reclaim plan carded as OPS-2772 idc02-reclaim-plan-86-248g-290g-42g-free-14bd39.'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 23:09
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 23:10
+  from: chaba
+  text: started devin-task-25691219-231006-context-verified-2026-12-19-em on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 23:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb /health provider circuits describe gemini-ollama-proxy :11435 — since
+    the 2; [mddb-embed-throughput-idc03] CORRECTED DIAGNOSIS (20:45 ICT, live log evidence); embed-pool-shim :11436
+    504s on 1500-char batches when upstreams are cold/degrade; embed-pool-shim :11436 on idc03 is the single funnel
+    for ALL mddb embed traffic ; mddb-vector-reindex + embed-probe live on idc03 only; idc02''s embed producer is
+    ; ALL remote free pools are now daily-capped, not just OpenRout'
+- at: 2026-12-19 23:18
+  from: devin
+  text: 'probe progress: (1) distillation pilot already ran 2026-11-08 as linear closed-form map — recorded MRR
+    .871/r@5 .235 on the same qrels-bge-hybrid set (gate was >=.85); teacher vecs preserved at idc03:~/data/embedeval-distill
+    but qrels + map weights lost with /tmp/embedeval. (2) live re-measure on omen GPU now near-idle: bge-reranker-v2-m3
+    fp16 = 45ms/pair (vs 96 contended 12-09, ~110-140ms/pair effective in the 1.4s CPU soak); bge-reranker-base
+    = 13ms/pair; jina loading. (3) KEY LIVE FINDING: pr'
+- at: 2026-12-19 23:22
+  from: devin
+  text: 'DONE — report docs/reports/bge-cutover-probes-2026-12-19.md + decision record docs/ssot/jobs/ada/2026-12-19-bge-cutover-probe-decision.yml
+    (committed on dispatch branch). RECOMMENDATION: RETIRE :11028. Key finding: the card premise is stale — prod
+    :11023 already serves bge-m3 via embed-pool-shim (provider=bge-m3 in /v1/stats; gemini proxy ok_total=2, zero
+    embed traffic). Probe1: distilled map recorded MRR .871 passes >=.85 gate but targeted gemini space + artifacts
+    lost. Probe2: TEI-GPU impossib'
+- at: 2026-12-19 23:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691219-231006-context-verified-2026-12-19-em/transcript.json | devin-task-25691219-231006-context-verified-2026-'
+- at: 2026-12-19 23:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 23:27
+  from: chaba
+  text: pushed dispatch/25691219-231006-context-verified-2026-12-19-em to origin
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 23:27
+  from: chaba
+  text: auto-merged 159f82c9 (dispatch/25691219-231006-context-verified-2026-12-19-em) → origin/master
+- at: 2026-12-19 23:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-231006-context-verified-2026-12-19-em,
+    branch dispatch/25691219-231006-context-verified-2026-12-19-em'
+- at: 2026-12-19 23:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-19 23:09
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 23:34
+  note: verified — evidence checks green, closing itself

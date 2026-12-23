@@ -1,0 +1,35 @@
+title: Ada Hub DONE-WHEN acceptance — Tony's device pass verified, spec item closed
+subtitle: spec-gap-of-spec-gap-spec-gap remainder; the last uncovered item was the literal phone+macbook acceptance, now answered by Tony on the board
+icon: check-circle
+id: 2026-12-22-ada-hub-donewhen-acceptance
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-hub-persona-media-pwa-spec-gap-spec-gap-spec-gap
+
+context: >
+  Fourth-generation spec-gap card covering only the DONE WHEN of
+  ada-hub-persona-media-pwa. The 2026-12-22 14:44 dispatch
+  (20261222-144442) machine-verified every clause headlessly and raised
+  board request done-when-needs-your-hands-on-pass-every-024dd6 on
+  ada-hub-persona-media-pwa-spec-gap-spec-gap for the literal device
+  pass. Tony answered 2026-12-22 15:35 +07: "Verified — all flows work
+  on my devices" (selected option, not free text). This dispatch
+  recorded the acceptance, re-sanity-checked the live edges, and closed
+  the spec item. No code changes.
+
+acceptance:
+  - "board request done-when-needs-your-hands-on-pass-every-024dd6 on ada-hub-persona-media-pwa-spec-gap-spec-gap: status=answered, answer='Verified — all flows work on my devices' at 2026-12-22 15:35 +07 — covers open /apps/ada/ on phone+macbook, persona switch, KK track with viz, Immich recents"
+  - "prior headless evidence (dispatch-outcome-20261222-144442): navidrome getAlbumList2/getAlbum/stream.view 206/getCoverArt/search3 via edge; immich search/metadata+albums+thumbs via /apps/immich proxy; ws 403-no-key/ready+session per lane; 0 real-secret hits in served source; all URLs tailnet"
+  - "this dispatch live re-check ~15:50 +07: tony-dell /apps/ada/ 200 app.js 26024B; idc02 /apps/ada/ 200; /apps/immich/api/server/ping pong; /apps/viz/ 200; persona /api/health 200 x3 on idc03 (ada-tony/ada-michael/ada-kk); navidrome rest endpoint alive (auth-gated as expected)"
+
+residual:
+  - "ada-kk edge route still 404 on tony-dell (OPS-3014 stale Caddyfile inode — running config predates the route; non-fatal, voice ws dials idc03 directly, and Tony's device pass succeeded regardless)"
+  - "OPS-3014 container recreate still pending on tony-dell + idc02 web containers before next caddy reload (tracked on web-srv-caddy-stale-bind-mount)"
+  - "ada-kk Gemini provider cap noted in the request was a caveat, not a blocker — Tony's 'all flows work' answer is the acceptance of record"
+
+lessons:
+  - "spec-gap chains bottom out when the uncovered item is a human acceptance gate — the right move is verify-everything-else + raise a board request with clickable options early, then the NEXT spec-gap dispatch just records the answer; do not re-verify what Tony already accepted"
+  - "board request answers arrive on the PARENT card's requests[], not the auto-carded child's — check parent comms/requests before assuming the human gate is still open"

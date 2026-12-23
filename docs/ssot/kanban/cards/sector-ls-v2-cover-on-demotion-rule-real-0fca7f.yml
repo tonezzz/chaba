@@ -1,0 +1,164 @@
+id: sector-ls-v2-cover-on-demotion-rule-real-0fca7f
+title: Sector-LS v2 — cover-on-demotion rule, real borrow cost, gated-LS paper ledger variant
+column: done
+updated: 2026-12-18 15:49
+tags:
+- trading-strategy-eval
+- set
+- sector-rotation
+- long-short
+- sbl
+spec: 'Follow-up to OPS-2602 (LS eval, merged) + OPS-2618 (feasibility, attached report). Tony confirmed SBL access
+  via TTB Wealth (SEC-licensed SBL principal+agent). Before the gated dollar-neutral fine-sector mom12 LS is tradeable,
+  upgrade the model and start forward evidence:
+
+
+  1. COVER-ON-DEMOTION: eval assumed static eligibility; reality — a stock dropping out of SET100 mid-hold becomes
+  non-shortable -> forced cover. PIT membership (set_constituents_pit.csv) already tracks this; add rule + count
+  how often it would have triggered historically.
+
+  2. REAL BORROW COST: replace flat 0.45%/month short-leg cost with 3.5%/yr on outstanding borrow notional + per-roll
+  spread + 15% WHT note; borrow on-call recall can''t be modeled — flag as operational risk. Re-run net stats; expect
+  slight improvement.
+
+  3. PAPER LEDGER VARIANT: extend live/set_sector_paper.py (or sibling) with a gated-LS mark-only variant alongside
+  the long-only ledger so forward OOS evidence accumulates for the structure that tested better (Sharpe 0.75 vs
+  0.55).
+
+  4. EXECUTION RULES to encode: no shorting ATO/ATC, no borrow across XD/XR/XW (check T-1), uptick rule after >=10%
+  down close.
+
+
+  Deliverable: docs/reports/set-sector-ls-v2-<date>.md + updated ledger; registry candidate if v2 confirms v1.
+
+
+  Note: dispatch after fleet frees; pin executor=devin at creation (needs tony-dell data).'
+ref: OPS-2621
+comms:
+- at: 2026-12-15 21:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 14:45
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-18 14:45
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 14:45
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:45
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 14:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.91 > 0.75)'
+- at: 2026-12-18 14:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.37 > 0.7)'
+- at: 2026-12-18 14:46
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:47
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:49
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:52
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 15:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-18 15:20
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 15:21
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-18 15:22
+  from: chaba
+  text: started devin-task-20261218-152204-follow-up-to-ops-2602-ls-eval- on tony-macbook (dispatch executor=devin)
+- at: 2026-12-18 15:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [edge-exhaust-sector-mom12-pit] primer injected 8 lesson(s): Dispatch worktrees
+    ; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs; sector-mom12 ungated monthly
+    ledger regenerates via `live/set_sector_paper.py` w; sector-mom12 was ALREADY membership-PIT-gated; the real
+    gap was EoP-vs-BoP roste; [config-drift-audit] tony-macbook apport-autoreport.service: confirmed failing —;
+    [devin-session-audit-coverage] primer injected 8 lesson(s): ['
+- at: 2026-12-18 15:37
+  from: devin
+  text: 'v2 done: stock-level LS sim + real borrow + cover-on-demotion + CA/uptick rules. Result: +205%/Sharpe 0.53/maxDD
+    -28.3% — v1 Sharpe edge does NOT survive (par with LO 0.55, better drawdown). 73 real covers (drag -7.9%, covering
+    helped); uptick never bound. Registry stays candidate; LS paper ledger wired into set-sector-paper job (install
+    pending merge+repo-sync). Report: docs/reports/set-sector-ls-v2-2026-12-18.md'
+- at: 2026-12-18 15:37
+  from: devin
+  text: 'DONE: committed 10711f7 on dispatch/20261218-152204-follow-up-to-ops-2602-ls-eval-. Deliverables: docs/reports/set-sector-ls-v2-2026-12-18.{md,json}
+    + ls-v2-*.csv + set-sector-ls-v2-ledger/ seed; engine research/set_sector_ls_v2.py + live/set_sector_ls_paper.py;
+    registry sector-mom12-ls updated (stays candidate — v1 Sharpe edge did not survive: 0.53 vs LO 0.55, maxDD -28.3%
+    vs -44.1%). Job card note: ssot.jobs.yml exec changed — install on tony-dell must wait for merge + repo-sync,
+    then render-j'
+- at: 2026-12-18 15:38
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261218-152204-follow-up-to-ops-2602-ls-eval-/transcript.json
+    | devin-task-20261218-152204'
+- at: 2026-12-18 15:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 15:38
+  from: chaba
+  text: pushed dispatch/20261218-152204-follow-up-to-ops-2602-ls-eval- to origin
+- at: 2026-12-18 15:38
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-18 15:38
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'merge-sweep: merged e027d3f3 (dispatch/20261218-152204-follow-up-to-ops-2602-ls-eval- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-152204-follow-up-to-ops-2602-ls-eval-.md)
+    — auto-closed'
+- at: 2026-12-18 15:49
+  from: local
+  text: 'pub milestone: card verified: sector-ls-v2-cover-on-demotion-rule-real-0fca7f on idc03 — merged e027d3f3
+    (dispatch/20261218-152204-follow-up-to-ops-2602-ls-eval- from tony-macbook) -> origin/master — verified — merged
+    e027d3f3 (dispatch/20261218-152204-follow-up-to-ops-2602-ls-eval- from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-d5bd66c6b54cdabf]'
+- at: 2026-12-18 15:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-152204-follow-up-to-ops-2602-ls-eval-,
+    branch dispatch/20261218-152204-follow-up-to-ops-2602-ls-eval- on tony-macbook'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797579905
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-152204-follow-up-to-ops-2602-ls-eval-
+  result: 'exit=0 /devin-dispatch/tasks/20261218-152204-follow-up-to-ops-2602-ls-eval-/transcript.json | devin-task-20261218-152204-follow-up-to-ops-2602-ls-eval-.service:
+    Consumed 4min 27.867s CPU time over 15min 39.326s wall clock time, 646.1M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-18 15:21
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 15:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-152204-follow-up-to-ops-2602-ls-eval-.md

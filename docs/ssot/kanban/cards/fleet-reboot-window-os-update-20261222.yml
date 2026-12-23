@@ -1,0 +1,232 @@
+id: fleet-reboot-window-os-update-20261222
+title: Fleet reboot window — 5 hosts pending kernel/lib updates from os-update run
+column: done
+updated: 2026-12-22 17:21
+brief: 'OPS-2973 applied 233+127+102+81+25+21+18 package updates across 7 hosts cleanly, but 5 require reboot to
+  activate: tony-dell, tony-omen, idc03, idc02, con01. Verified live: idc03 reboot-required (7 pkgs), tony-dell
+  (3 pkgs). idc03 hosts board-api + the kanban writer — reboot timing matters.'
+priority: high
+tags:
+- reboot
+- ops
+- tony-decision
+spec: 'Decision needed from Tony: when to reboot the 5 pending hosts. Constraints: idc03 = kanban writer + board-api
+  (reboot stalls card mutations ~2-5min; kanban-commit timer + board-api.service must come back — verify post-reboot);
+  idc02 = mddb planes + ada-ops; con01 = DR/absorber; tony-dell/omen = workstations (reboot kills any active session
+  — check dispatch/doing cards first: currently only OPS-2973-related work, now done). SAFE ORDER suggestion: con01+idc02
+  first (no writer role), then tony-dell/omen (evenings), idc03 LAST with a comms note. Each reboot: verify /var/run/reboot-required
+  clears + critical units active (board-api, mddb, tailscale) before moving to next host.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797907035
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-22 09:35
+    session_gone: 2026-12-22 09:35
+  runner: idc02
+  task_id: 20261222-093852-decision-needed-from-tony-when
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261222-093852-decision-needed-from-tony-when/transcript.json
+    | devin-task-20261222-093852-decision-needed-from-tony-when.service: Consumed 10min 43.796s CPU time, 456.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-22 09:21
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-22 09:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 09:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares 20261222,
+    233, pkg, reboot)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-os-update-vitals-20261222'' (backlog/idle shares 20261222,
+    reboot, required, var)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    currently, reboot)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mutation,
+    safe, writer)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares order, writer)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares require, stall)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''advisor-benchmark-loop-multi-venue-sugge-accdcd'' (backlog/idle
+    shares suggestion)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares applied)'
+- at: 2026-12-22 09:22
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.82 > 0.7)'
+- at: 2026-12-22 09:22
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 09:22
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: spec-refs-verify 2026-12-22: 6 refs ok (declared truth)'
+- at: 2026-12-22 09:22
+  from: chaba
+  text: started devin-task-25691222-092241-decision-needed-from-tony-when on tony-dell (dispatch)
+- at: 2026-12-22 09:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch sessions on idc02 can still reach LAN hosts via tailscale SSH (`ssh
+    ton; Dispatch worktrees are the recurring fleet disk whale: ~100G merged-clean on ton; Dispatch worktrees on
+    con01 have no SET lab data (gitignored panels live only on; idc02 sshd is sftp-only for tony and currently refuses
+    tony-dell''s IP on :22; om; tony-omen dispatch failures on trading-eval cards are environmental: the lab CSV;
+    [checkout-divergence-alarm-wiring] primer injected 8 lesson(s'
+- at: 2026-12-22 09:23
+  from: devin
+  text: 'Tony approved in chat 2026-12-22: executing rolling reboot NOW (not tonight). Order per spec: con01 → idc02
+    → tony-dell → tony-omen → idc03 last. Executing from tony-macbook session.'
+- at: 2026-12-22 09:23
+  from: devin
+  text: 'dispatch 25691222-092241 (tony-dell) here — saw 09:23 comm: Tony approved rolling reboot NOW, executing
+    from tony-macbook session. This dispatch is a stale duplicate of that decision; standing down on execution to
+    avoid double-reboot. Will do read-only verification that the rollout is progressing and report state.'
+- at: 2026-12-22 09:27
+  from: devin
+  text: 'verify: con01 rebooted 09:25:40 (+07), /var/run/reboot-required cleared, 0 failed units, tailscaled+ssh
+    active, timers scheduled. Rollout progressing per approved order — monitoring remaining 4 (idc02 → tony-dell
+    → tony-omen → idc03).'
+- at: 2026-12-22 09:35
+  from: chaba
+  text: 'merge-sweep: devin-task-25691222-092241-decision-needed-from-tony-when no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 09:35
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691222-092241-decision-needed-from-tony-when on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-22 09:37
+  from: chaba
+  text: runner tony-dell unreachable 3 passes — requeued
+- at: 2026-12-22 09:37
+  from: local
+  text: 'pub alert: card stalled: fleet-reboot-window-os-update-20261222 on idc03 — runner tony-dell unreachable
+    — requeued — runner tony-dell unreachable — requeued [evt-bc3f15e2a330c9fd]'
+- at: 2026-12-22 09:37
+  from: idc02
+  text: claimed
+- at: 2026-12-22 09:39
+  from: chaba
+  text: started devin-task-20261222-093852-decision-needed-from-tony-when on idc02 (dispatch)
+- at: 2026-12-22 09:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch sessions on idc02 can still reach LAN hosts via tailscale SSH (`ssh
+    ton; Dispatch worktrees are the recurring fleet disk whale: ~100G merged-clean on ton; Dispatch worktrees on
+    con01 have no SET lab data (gitignored panels live only on; idc02 sshd is sftp-only for tony and currently refuses
+    tony-dell''s IP on :22; om; tony-omen dispatch failures on trading-eval cards are environmental: the lab CSV;
+    [checkout-divergence-alarm-wiring] primer injected 8 lesson(s'
+- at: 2026-12-22 09:40
+  from: devin
+  text: 'attempt-2 verify (idc02 runner): rollout in progress under tony-macbook session. con01 rebooted 09:25:40
+    OK, idc02 09:29:57 OK (mddb/weaviate containers back up, 0 failed units), tony-omen 09:39:20 OK. tony-dell ssh
+    still timing out ~09:42 (mid-reboot or slow sshd — tailscale shows active via relay). idc03 still pending last-in-order
+    as planned. Monitoring; will record trail in docs/ssot/jobs.'
+- at: 2026-12-22 09:42
+  from: devin
+  text: 'Rolling reboot executed via ansible playbooks/host-reboot.yml (approved by Tony in chat). DONE clean: con01
+    (k 6.8.0-151→155), idc02 (151→155, :11025 verified listening, no reboot-required), tony-omen (7.0.0-44→48, nvidia-smi
+    verified), idc03 (151→155, board-api active + watchdog + 4 mddb ports up, no reboot-required). BLOCKED: tony-dell
+    — ansible reboot issued ~09:4x, host never returned to SSH; tailscale flapping (active but tx/rx ~0, tailscale
+    ping timeout). ~20min post-reboot, all TCP ports '
+- at: 2026-12-22 09:49
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-22 10:19'
+- at: 2026-12-22 10:02
+  from: devin
+  text: 'attempt-2 FINAL: all 5 hosts rebooted + verified. con01 09:25:40, idc02 09:29:57, tony-omen 09:39:20, idc03
+    09:40:32, tony-dell 09:48:56 (~16min boot). idc03 writer stack green: chaba-board-api active, /cards+/health
+    200, kanban timers armed. Defects found+fixed live: (1) idc03 5 socket units raced tailscaled at boot -> restarted,
+    :4000 verified 200, watchdog green — recurrence carded SYS-2981; (2) tony-dell ollama-tailnet-fwd.socket same
+    race -> fixed, :11446 verified end-to-end; (3) tony-dell '
+- at: 2026-12-22 10:08
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261222-093852-decision-needed-from-tony-when/transcript.json
+    | devin-task-20'
+- at: 2026-12-22 10:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 10:08
+  from: chaba
+  text: pushed dispatch/20261222-093852-decision-needed-from-tony-when to origin
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 10:08
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 10:08
+  from: chaba
+  text: auto-merged e665607a (dispatch/20261222-093852-decision-needed-from-tony-when) → origin/master
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-093852-decision-needed-from-tony-when,
+    branch dispatch/20261222-093852-decision-needed-from-tony-when'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 10:13
+  from: devin
+  text: 'RESOLVED — tony-dell recovered ~18min post-reboot (slow boot, likely fsck on large disk; consistent with
+    degrading-sdb alert but it came back). Ran host-postboot.yml --limit tony-dell: tailscale-up pass, runner-agent
+    started, gpu-queue 200. Must-fails are STALE EXPECTATIONS not outages: weaviate.service.parked, mddb.container
+    in migrated-off/ (follower of retired idc01), mn-ha-dev migrated-off — verify drift carded as AUD-2988. yomi-api
+    401 = auth-required (responding), caddy upstreams refused ='
+- at: 2026-12-22 10:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261222-093852-decision-needed-from-tony-when — nothing to
+    verify'
+- at: 2026-12-22 10:13
+  from: tony
+  text: closed by tony
+- at: 2026-12-22 10:13
+  from: chaba
+  text: session dapper-sword… hidden on idc02
+- at: 2026-12-22 17:21
+  from: devin
+  text: 'no-op: duplicate dispatch (attempt-1) — Tony approved in chat 09:23 and sibling session 20261222-093852
+    executed all 5 reboots; card already done. Independent re-verify at 17:20 +07: all hosts up on new kernels,
+    reboot-required cleared everywhere except idc03 stale flag (running newest 6.8.0-155, no newer installed — cosmetic).
+    idc03 writer stack green: chaba-board-api + mddb* + caddy-edge user services running, kanban-commit.timer firing
+    normally. Outcome doc: dispatch-outcome-25691222-092241-d'
+ref: OPS-2977
+claim:
+  since: 2026-12-22 09:37
+spec_verified: '2026-12-22'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 10:12
+  note: verified — evidence checks green, closing itself

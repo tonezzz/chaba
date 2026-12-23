@@ -1,0 +1,164 @@
+id: classifier-staging-impossible-envelopes
+title: Queue-time classifier stages opencode envelopes for work the lane can never execute
+column: done
+updated: 2026-12-18 09:06
+priority: high
+tags:
+- process
+- dispatch
+- opencode-lane
+spec: 'Fix the staging logic in scripts/board/board_views.py build_staged_action (and/or the classifier that feeds
+  it) so impossible envelopes are never created: (1) classify the work type first — branch-code-class changes (anything
+  requiring writes outside evals/opencode-lane/out + reports/) must NOT get an opencode envelope at all, since the
+  lane caps at read_only/report below S5 and branch-code is status:disabled; route them executor=devin or leave
+  executor-unset with a visible note instead. (2) Optionally: while the lane is unpromoted below S3 (check is a
+  manual/operator input since lane state is per-host on idc02 — a static config flag is fine), suppress staging
+  for read_only/report too, or accept that those envelopes wait visibly without burning attempts (the no-burn defer
+  already handles this — verify). (3) Regression test: a code-change card queued end-to-end must NOT carry action.lane_envelope
+  afterward. Evidence bundle for the failure shape: card devin-lane-rate-limit-governance comms (KNB-2301 investigation).
+  DONE when: queuing a code-class card produces no opencode envelope, and queuing a genuine report-class card still
+  stages correctly.'
+note: 'Root cause of the 2026-12-12/13 admission-refusal plague. The queue-time classifier stamps executor=opencode
+  + stage:S3 lane_envelopes onto cards INCLUDING branch-code-class work, which the lane cannot execute at ANY stage
+  below S5 (and branch-code is deliberately disabled). An envelope pin overrides all other routing, so the card
+  becomes permanently unexecutable and burns retry backoffs at admission: wrong_stage:job=S3 lane=S2 + weak_verifier.
+  2026-12-13: 5 cards manually rescued (dev-kanban-re'
+ref: OPS-2338
+comms:
+- at: 2026-12-13 17:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 17:30
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-13 17:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 17:30
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 17:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.48 > 0.7)'
+- at: 2026-12-13 17:30
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:31
+  from: chaba
+  text: started devin-task-20261213-173104-fix-the-staging-logic-in-scrip on tony-macbook (dispatch executor=devin)
+- at: 2026-12-13 17:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ansible-audit-board-idc02] finished (failed): profile admission
+    ; [queue-lane-envelope-devin-fallback] primer injected 8 lesson(s): Free_lane-clas; lane_envelope stage/lane
+    mismatch (S3 envelope staged on an S2 free_lane card) m; lane_envelope stage/lane mismatch (S3 envelope on an
+    S2 free_lane card) makes ev; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c] finished (failed): profile admi;
+    [dev-kanban-report-accuracy-opinion-0ce90e] finished (failed)'
+- at: 2026-12-13 17:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-173104-fix-the-staging-logic-in-scrip no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 17:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    finish report ''failed''; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the
+    session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:33
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:33
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 17:33
+  from: chaba
+  text: started devin-task-25691213-173347-fix-the-staging-logic-in-scrip on tony-dell (dispatch executor=devin)
+- at: 2026-12-13 17:51
+  from: devin
+  text: 'attempt 2 in progress: work-type gate implemented — dispatch_repos.lane_code_intent (verb+code-surface
+    proximity + explicit class markers + negation guard) refuses plan with reason code-intent -> devin fallback;
+    board_views.build_staged_action mirrors it for envelope-draft. No-burn defer for S3-vs-S2 verified (_staged_lane_defer,
+    transient wrong_stage/quota). 57 staging tests + 172 contract/starvation + 83 classify tests green; committing
+    next.'
+- at: 2026-12-13 17:54
+  from: devin
+  text: 'DONE (attempt 2, commit 68cf1f25c49 + outcome doc d251028a8c2 on dispatch branch). Work-type gate: dispatch_repos.lane_code_intent
+    refuses _lane_envelope_plan with reason code-intent -> executor=devin fallback + comms note; board_views.build_staged_action
+    mirrors it for envelope-draft. Spec pt2 verified: _staged_lane_defer already holds S3-vs-S2 cards queued with
+    no attempt burned — no code needed. Pt3 regression tests added; 57+172+83 tests green. Trail: docs/ssot/jobs/board/2026-12-13-classifi'
+- at: 2026-12-13 17:55
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691213-173347-fix-the-staging-logic-in-scrip/transcript.json | devin-task-25691213-173347-fix-the-staging-logic-'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 17:55
+  from: chaba
+  text: pushed dispatch/25691213-173347-fix-the-staging-logic-in-scrip to origin
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 67985149130)
+
+    error: unable to write file .dispatch-scratch/nestroot/doc-pilot/audio/music-bed-ducked-v1.wav
+
+    error: unable to write file .dispatch-scratch/nestroot/doc — close will block until merged'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 18:04
+  from: chaba
+  text: 'merge-sweep: merged 0927d437 (dispatch/25691213-173347-fix-the-staging-logic-in-scrip from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-173347-fix-the-staging-logic-in-scrip.md)
+    — auto-closed'
+- at: 2026-12-13 18:04
+  from: local
+  text: 'pub milestone: card verified: classifier-staging-impossible-envelopes on idc03 — merged 0927d437 (dispatch/25691213-173347-fix-the-staging-logic-in-scrip
+    from tony-dell) -> origin/master — verified — a — merged 0927d437 (dispatch/25691213-173347-fix-the-staging-logic-in-scrip
+    from tony-dell) -> origin/master — verified — auto-closed [evt-675606cda66cc095]'
+- at: 2026-12-13 18:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-173347-fix-the-staging-logic-in-scrip,
+    branch dispatch/25691213-173347-fix-the-staging-logic-in-scrip on tony-dell'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-173104-fix-the-staging-logic-in-scrip (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 18:47'
+- at: 2026-12-14 08:46
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-173104-fix-the-staging-logic-in-scrip ended 14h ago
+    still dirty — 4 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-173104-fix-the-staging-logic-in-scrip
+    transcript if the work matters.'
+- at: 2026-12-18 09:06
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261213-173104-fix-the-staging-logic-in-scrip: dropped 4 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261213-173104-fix-the-staging-logic-in-scrip
+    transcript if needed.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 17:32
+    zero_commit: 2026-12-13 17:32
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: finish report ''failed'';
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
+  runner: tony-dell
+  result: 'exit=0 5691213-173347-fix-the-staging-logic-in-scrip/transcript.json | devin-task-25691213-173347-fix-the-staging-logic-in-scrip.service:
+    Consumed 6min 58.865s CPU time over 21min 11.885s wall clock time, 1.1G memory peak, 678.3M memory swap peak.'
+claim:
+  since: 2026-12-13 17:33
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 18:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-173347-fix-the-staging-logic-in-scrip.md

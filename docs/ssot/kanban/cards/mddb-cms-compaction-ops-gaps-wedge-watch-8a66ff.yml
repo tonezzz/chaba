@@ -1,0 +1,153 @@
+id: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff
+title: mddb-cms compaction ops gaps — wedge-watchdog warmup false-positive + lane gate unreachable on skewed banks
+column: done
+updated: 2026-12-19 10:50
+priority: medium
+spec: 'Two gaps surfaced by the manual mddb-cms compact on 2026-12-18 (card idc03-disk-full-mddb-growth): (1) mddb-cms-wedge-watchdog
+  restarted the service 6min after a successful compact+swap — during vector-index warmup the /health endpoint answers
+  200 before API routes register, so the probe read a healthy-starting instance as wedged (SIGTERM->SIGKILL, ~40s
+  extra downtime, my verification probes hit the gap as 404s). Fix: watchdog should require N consecutive failed
+  probes or a warmup grace (e.g. skip restart within X min of unit start / while vector-index loading logs are recent).
+  (2) ansible compact lane gate requires df avail > 1.2xDB+10GiB — on mddb-cms (78.5G file, ~9.6G live) that needed
+  ~104G free on a 290G disk = permanently unreachable, so every scheduled cms compact skipped-with-reason while
+  the bank re-bloated to disk-full. Fix options: ratio-aware gate (skip only if avail < estimated live size + margin
+  — e.g. use last compact output size or stats), a documented force/bypass var for approved manual runs, or relax
+  assert to >1.0xDB since compact-to can never exceed input. Related: OPS-0002 merge-sweep tmp leak is the other
+  disk-growth source.'
+ref: MEM-0071
+comms:
+- at: 2026-12-18 11:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:41
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:35
+  from: con01
+  text: claimed
+- at: 2026-12-19 10:36
+  from: chaba
+  text: started devin-task-20261219-103554-two-gaps-surfaced-by-the-manua on con01 (dispatch executor=devin)
+- at: 2026-12-19 10:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc03-disk-full-mddb-growth] progress: mddb-ops was FAILED since ~04:34 (daily-;
+    The old 1.2x-FILE headroom gate self-blocks exactly when compaction matters most; ansible `command` tasks skip
+    in --check mode; read-only probes need `check_mode:; mddbd exposes no freelist/live-bytes metric (checked mddb-fork
+    handlers + /metri; mddb /v1/health during startup returns 503 warming_up from the early listener wh; [con01-mddb-follower-compaction]
+    DONE + verified live (devin '
+- at: 2026-12-19 10:37
+  from: devin
+  text: 'progress: gap (2) compact-lane gate already fixed+verified by mddb-scheduled-compaction (9a80ffd, est-live
+    headroom + force/kill-switch, cms baseline seeded 10.29G). Working gap (1): adding warmup grace to cms-wedge-watchdog
+    (unit-age + vector-index-progress signals) so post-restart warmup cant trigger a false auto-restart.'
+- at: 2026-12-19 10:39
+  from: devin
+  text: 'DONE (dispatch 20261219-103554, branch dispatch/20261219-103554-two-gaps-surfaced-by-the-manua, 2 commits,
+    not pushed). Gap1 FIXED: cms-wedge-watchdog.py gained warmup_status() — suppresses alert/restart/milestones
+    while unit age < MDDB_CMS_WARMUP_GRACE_S=900s (ExecMainStart* fallbacks for systemd 255) OR /v1/vector-stats
+    reports index progress (bounded by MDDB_CMS_WARMUP_MAX_S=5400s); failures still count so post-warmup breakage
+    restarts immediately. Drill-verified on con01 (stub+transient unit'
+- at: 2026-12-19 10:48
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-103554-two-gaps-surfaced-by-the-manua/transcript.json
+    | devin-t'
+- at: 2026-12-19 10:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 10:48
+  from: chaba
+  text: pushed dispatch/20261219-103554-two-gaps-surfaced-by-the-manua to origin
+- at: 2026-12-19 10:48
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 10:48
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 10:50
+  from: chaba
+  text: 'merge-sweep: merged 1896db07 (dispatch/20261219-103554-two-gaps-surfaced-by-the-manua from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-103554-two-gaps-surfaced-by-the-manua.md)
+    — auto-closed'
+- at: 2026-12-19 10:50
+  from: local
+  text: 'pub milestone: card verified: mddb-cms-compaction-ops-gaps-wedge-watch-8a66ff on idc03 — merged 1896db07
+    (dispatch/20261219-103554-two-gaps-surfaced-by-the-manua from con01) -> origin/master — verified — auto- — merged
+    1896db07 (dispatch/20261219-103554-two-gaps-surfaced-by-the-manua from con01) -> origin/master — verified —
+    auto-closed [evt-937dc0fdac88e67b]'
+- at: 2026-12-19 10:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-103554-two-gaps-surfaced-by-the-manua,
+    branch dispatch/20261219-103554-two-gaps-surfaced-by-the-manua on con01'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797645645
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-103554-two-gaps-surfaced-by-the-manua
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-103554-two-gaps-surfaced-by-the-manua/transcript.json
+    | devin-task-20261219-103554-two-gaps-surfaced-by-the-manua.service: Consumed 46.653s CPU time, 373.5M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-19 10:35
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-103554-two-gaps-surfaced-by-the-manua.md

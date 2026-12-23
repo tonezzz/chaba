@@ -1,0 +1,63 @@
+id: set50-factsheet-forward-collect
+title: SET50 prospective collector — daily live-API refresh + filing sync (VI Phase 0)
+column: done
+updated: 2026-12-21 04:21
+brief: 'Parent: vi-value-investor (Phase 0). Sibling: set50-factsheet-wayback-history (Wayback backfill, done pending
+  merge). The 2026-12-13 live-API breakthrough (Playwright page-context fetch through Incapsula) made prospective
+  collection trivial: fetch_set_bulk.py already pulls 17 endpoints x 52 tickers (~15min) and parse_set_factsheets.py
+  builds a 3.8k-row fundamentals panel covering Q3-2023..present. This card turns that one-shot harvest into a scheduled
+  job so the VI panel accumulates forward daily instead of aging out of the API''s ~3yr trailing window.'
+priority: medium
+tags:
+- set
+- thai
+- value-investing
+- automation
+spec: "PREREQ (blocker): canonicalize code — live/{fetch_set_bulk,fetch_set_weblink,parse_set_factsheets,fetch_set_factsheets_wayback,nuxt_extract.js,consolidate_set_factsheets}.py
+  are UNTRACKED on tony-dell exec checkout ~/CascadeProjects/chaba; worktree branch feat/set50-factsheets-wayback
+  (macbook) holds older committed versions of 3 of them. Reconcile (dell copies are live/newest) and merge to master;
+  jobs run from exec checkout which only sees origin/master. NOTE: live/fetch_set_pages_live.py (HTML page-scraper
+  prototype) was built then DELETED 2026-12-13 — API approach strictly supersedes it, do not recreate.\n\nJOB (ssot.jobs.yml,
+  host tony_dell, dispatch systemd, emit_run, persistent, timeout 60m):\n  id: set50-factsheet-collect\n  on_calendar:
+  '*-*-* 18:30:00'   # after SET 16:30 ICT close + filing uploads; adjust if API lags\n  exec: cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality
+  && xvfb-run -a .venv/bin/python live/fetch_set_bulk.py all >> %h/set-eval/set50-collect.log 2>&1 && .venv/bin/python
+  live/parse_set_factsheets.py >> %h/set-eval/set50-collect.log 2>&1 && cp data/set50_factsheets/fundamentals_panel.jsonl
+  data/set50_factsheets/panels/2026-12-13.jsonl\n  (mkdir -p data/set50_factsheets/panels first run)\n\nWHY the
+  dated-panel archive matters: api/<T>/*.json are overwritten each run and the API returns only a ~3yr trailing
+  window per statement — without dated snapshots, periods age out and forward history is lost. fundamentals_panel.jsonl
+  rows carry kind=fs|ratio|highlight|growth|corpaction|divhist|board|info; highlight+ratio rows ARE the daily valuation
+  series (PE/PB/yield/mcap), fs rows the fundamentals. Downstream VI panel = concat+dedup over panels/*.jsonl.\n\nfiles
+  phase runs daily too (manifest-resumable, only new weblink zips download; ~187MB already banked). If daily proves
+  heavy, split: api daily + files weekly.\n\nDONE-WHEN: ssot.jobs.yml entry rendered+deployed on tony_dell; scripts
+  committed on master; first scheduled run verified (api mtimes fresh, panels/<date>.jsonl exists, fundamentals_panel
+  row count ~3.8k); scripts/audit-hosts.py --host tony-dell clean."
+ref: OPS-2250
+comms:
+- at: 2026-12-13 09:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 09:22
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-13 09:22
+  from: devin
+  text: 'IMPLEMENTED 2026-12-13 ~09:30 ICT (devin, macbook session): branch feat/set50-factsheets-wayback merged
+    to master (5 commits — wayback harvester + consolidate + live-API suite fetch_set_bulk/fetch_set_weblink/parse_set_factsheets/parse_set_filings_xlsx
+    + set50_collect_daily.sh + ssot.jobs.yml entry + rendered units). Canonical code now on origin/master; tony-dell
+    exec checkout synced (untracked->tracked clean, one .local collision on parse_set_filings_xlsx resolved by committing
+    the newer 09:14 '
+- at: 2026-12-13 09:31
+  from: devin
+  text: 'CLOSE-OUT COMPLETE 2026-12-13 ~09:55 ICT: all code on origin/master (feat/set50-factsheets-wayback merged
+    — wayback harvester, consolidate, live-API suite, daily wrapper, jobs.yml entry, rendered units). tony-dell
+    synced: set50_collect_daily.sh now runs fetch_set_bulk all --refresh (parallel session''s fix — plain ''all''
+    skips existing API JSONs; my 09:33 manual run predated it, showed skip=870). DUPLICATE RETIRED: set-factsheet-harvest
+    weekly job re-removed from ssot.jobs.yml + generated units de'
+- at: 2026-12-13 09:31
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

@@ -19,6 +19,7 @@ from PIL import Image
 
 import doc_archive
 import drive_client
+import gmail_client
 
 
 # ----------------------------
@@ -134,6 +135,44 @@ class FakeMddb:
                           "content_md": content_md, "meta": meta})
         self.docs.append({"key": key, "lang": "en", "meta": meta,
                           "contentMd": content_md})
+
+
+class FakeGmail:
+    """In-memory Gmail: profile/messages/labels/send."""
+
+    def __init__(self):
+        self.messages = {}   # id -> full message dict (format=full shape)
+        self.labels = [{"id": "INBOX", "name": "INBOX", "type": "system"}]
+        self.sent = []       # send() kwargs
+
+    def profile(self):
+        return {"emailAddress": "ada@example.test", "messagesTotal": 3}
+
+    def list_labels(self):
+        return self.labels
+
+    def list_messages(self, q=None, unread=False, label=None,
+                      max_results=20, pace_s=0.2):
+        return [gmail_client.summarize(m)
+                for m in list(self.messages.values())[:max_results]]
+
+    def get_message(self, message_id, full=False, text_max=65536):
+        m = self.messages[message_id]
+        out = gmail_client.summarize(m)
+        out["internalDate"] = m.get("internalDate", "1")
+        if full:
+            out["text"] = gmail_client.body_text(m.get("payload") or {})[
+                :text_max]
+        return out
+
+    def send(self, to, subject="", body="", cc=None, bcc=None):
+        if not to:
+            raise ValueError("send needs a 'to' address")
+        if not body:
+            raise ValueError("send needs a 'body'")
+        self.sent.append({"to": to, "subject": subject, "body": body,
+                          "cc": cc, "bcc": bcc})
+        return {"id": f"sent-{len(self.sent)}", "threadId": "t1"}
 
 
 # ----------------------------
@@ -422,3 +461,125 @@ def test_photos_picker_flow(env):
     assert body["picked"] is True
     assert body["items"][0]["baseUrl"] == "https://lh3/x"
     assert body["items"][0]["filename"] == "beach.jpg"
+
+
+# ----------------------------
+# /v1/gmail/* — search / read / send door
+# ----------------------------
+def _gmail_msg(mid, subject="Hello", sender="a@b.c", text=None):
+    payload = {"mimeType": "multipart/alternative", "headers": [
+        {"name": "From", "value": sender},
+        {"name": "To", "value": "ada@example.test"},
+        {"name": "Subject", "value": subject},
+        {"name": "Date", "value": "Mon, 15 Dec 2026 10:00:00 +0700"}]}
+    if text is not None:
+        payload["parts"] = [
+            {"mimeType": "text/plain",
+             "body": {"data": base64.urlsafe_b64encode(
+                 text.encode()).decode()}},
+            {"mimeType": "text/html",
+             "body": {"data": base64.urlsafe_b64encode(
+                 b"<p>html</p>").decode()}}]
+    else:
+        payload["mimeType"] = "text/plain"
+        payload["body"] = {"data": base64.urlsafe_b64encode(
+            b"plain body").decode()}
+    return {"id": mid, "threadId": f"t-{mid}", "labelIds": ["INBOX"],
+            "snippet": "snippet", "internalDate": "1", "payload": payload}
+
+
+def test_gmail_endpoints(env, monkeypatch, tmp_path):
+    client, drive, _ = env
+    fake = FakeGmail()
+    fake.messages["m1"] = _gmail_msg("m1", text="hello body")
+    fake.messages["m2"] = _gmail_msg("m2", subject="Second")
+    app = doc_archive.app
+    app.dependency_overrides[doc_archive.get_gmail] = lambda: fake
+    # token file must "exist" for get_gmail — bypass via override above.
+
+    r = client.get("/v1/gmail/profile", headers=AUTH)
+    assert r.status_code == 200
+    assert r.json()["emailAddress"] == "ada@example.test"
+
+    r = client.get("/v1/gmail/labels", headers=AUTH)
+    assert r.status_code == 200
+    assert r.json()["labels"][0]["id"] == "INBOX"
+
+    r = client.get("/v1/gmail/messages", headers=AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["count"] == 2
+    assert {m["id"] for m in body["messages"]} == {"m1", "m2"}
+    assert body["messages"][0]["subject"] in ("Hello", "Second")
+
+    # metadata only by default — no 'text' key
+    r = client.get("/v1/gmail/messages/m1", headers=AUTH)
+    assert r.status_code == 200
+    assert "text" not in r.json()
+    assert r.json()["subject"] == "Hello"
+
+    # full=true decodes the text/plain part
+    r = client.get("/v1/gmail/messages/m1?full=true", headers=AUTH)
+    assert r.status_code == 200
+    assert r.json()["text"] == "hello body"
+
+    # missing message -> FakeGmail raises KeyError; real client maps 404.
+    # send round-trip
+    r = client.post("/v1/gmail/send", headers=AUTH,
+                    json={"to": "x@y.z", "subject": "Hi", "body": "yo"})
+    assert r.status_code == 200
+    assert r.json()["sent"] is True
+    assert fake.sent[0]["to"] == "x@y.z"
+
+    # validation: missing to / body -> 400
+    r = client.post("/v1/gmail/send", headers=AUTH,
+                    json={"to": "", "body": "yo"})
+    assert r.status_code == 400
+    r = client.post("/v1/gmail/send", headers=AUTH,
+                    json={"to": "x@y.z", "body": ""})
+    assert r.status_code == 400
+
+    # auth: gmail endpoints require the api key like everything else
+    assert client.get("/v1/gmail/profile").status_code == 401
+
+    app.dependency_overrides.pop(doc_archive.get_gmail, None)
+
+
+def test_gmail_not_configured(env, monkeypatch, tmp_path):
+    """503 when GMAIL_TOKEN_FILE points at a missing file."""
+    client, _, _ = env
+    missing = str(tmp_path / "no-token.json")
+    monkeypatch.setattr(doc_archive, "GMAIL_TOKEN_FILE", missing)
+    doc_archive._gmail = None
+    r = client.get("/v1/gmail/profile", headers=AUTH)
+    assert r.status_code == 503
+
+
+def test_gmail_client_send_raw(monkeypatch, tmp_path):
+    """send() builds RFC822 raw -> base64url messages/send body."""
+    captured = {}
+
+    def fake_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["body"] = json.loads(req.data)
+        return io.BytesIO(b'{"id": "m9", "threadId": "t9"}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    g = gmail_client.Gmail(token_file="/nonexistent")
+    # stub token exchange
+    g._token = "tok"
+    out = g.send("a@b.c, d@e.f", subject="S", body="B", cc="c@d.e")
+    assert out["id"] == "m9"
+    raw = base64.urlsafe_b64decode(captured["body"]["raw"] + "==").decode()
+    assert raw.startswith("To: a@b.c,d@e.f\r\nCc: c@d.e\r\nSubject: S\r\n")
+    assert raw.endswith("\r\n\r\nB")
+
+
+def test_gmail_client_body_text():
+    """body_text prefers text/plain, falls back to stripped html."""
+    plain = _gmail_msg("x", text="plain wins")
+    assert gmail_client.body_text(plain["payload"]) == "plain wins"
+    html_only = {"mimeType": "text/html", "body": {
+        "data": base64.urlsafe_b64encode(b"<p>hi <b>there</b></p>").decode()}}
+    assert "hi" in gmail_client.body_text(html_only)
+    assert "<p>" not in gmail_client.body_text(html_only)

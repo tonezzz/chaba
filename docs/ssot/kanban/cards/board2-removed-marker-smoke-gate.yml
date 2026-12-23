@@ -1,0 +1,55 @@
+id: board2-removed-marker-smoke-gate
+title: 'smoke gate: assert removed board2 markers stay absent'
+column: done
+updated: 2026-12-23 09:09
+priority: medium
+tags:
+- board2
+- ci
+spec: '2026-12-23 incident: commit 3a859522 (popup-modal refactor on a stale base) silently resurrected the removed
+  card-cycle-control dock in render-board2.py — no git conflict, removal lost. Add a cheap guard in the render/deploy
+  path: after render-board2.py writes index.html, grep for removed-feature markers (e.g. id="control", renderControl,
+  cp-head) and fail/warn; or a pytest-style check on the generated file. Alternative/complement: dispatch merge
+  checklist requiring rebase-on-latest-master. Keep it minimal — one grep gate in kanban-commit or render script.'
+ref: KNB-3115
+comms:
+- at: 2026-12-23 08:56
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vault-yml-multi-writer-conflict-secrets-c36908'' (backlog/idle
+    shares conflict, generated, git, master, rebase)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares board2,
+    popup)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares generated, removed)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares master,
+    pytest)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares latest, lost)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares removal)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    grep)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares complement)'
+- at: 2026-12-23 09:09
+  from: tony
+  text: closed by tony
+action:
+  status: done

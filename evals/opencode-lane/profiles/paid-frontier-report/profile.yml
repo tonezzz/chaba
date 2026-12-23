@@ -1,0 +1,90 @@
+# Task-scoped OpenCode agent profile — paid-frontier-report
+# (card ops-paid-frontier-unattended-profile / OPS-2555).
+#
+# Billable report-class lane: strong-tier model on the LiteLLM
+# gateway. NEVER auto-classified — a card reaches this profile only via
+# an explicit action.lane=paid_frontier pin AND action.paid_approved,
+# and only while the runner's daily paid spend is under
+# PAID_FRONTIER_DAILY_CAP_USD (default $10). Read-only tools; the
+# deliverable is a markdown report artifact the runner lands — the
+# agent holds no write/bash/network tools, so "writes confined to
+# reports" is enforced by construction, not by permission rules.
+id: paid-frontier-report
+version: 1
+status: enabled
+unattended: true
+description: >-
+  Paid report-class lane on litellm/or-claude-fable-5.1. Explicit-pin
+  only (action.lane=paid_frontier + action.paid_approved) with a
+  runner-side daily USD cap. Read-only repo access; emits ONE markdown
+  report as its final message.
+task_classes: [report]
+stages: [S1, S2, S3]
+target_host:
+  required: true
+  allowed: [idc02, con01]  # the staged-dispatch lane pool (KNB-2727)
+model:
+  tier: strong            # envelope model must be in STRONG_MODELS
+  default: litellm/or-claude-fable-5.1
+  allowed: [litellm/or-claude-fable-5.1]
+providers: [litellm]
+agent:
+  mode: primary
+tools:
+  read: true
+  grep: true
+  glob: true
+  list: true
+  todoread: true
+  todowrite: true
+  bash: false              # no shell — report authoring needs file reads only
+  write: false
+  edit: false
+  patch: false
+  task: false
+  webfetch: false
+permission:
+  edit: deny
+  webfetch: deny
+  external_directory: deny
+  doom_loop: ask
+  bash:
+    '*': deny
+mcp:
+  allowed: []
+  denied: []
+  upstream:
+    name: mcp-debug-readonly
+    proxy: ~/.config/devin/mcp-scripts/mcp-allowlist.py
+    command:
+    - /bin/bash
+    - ~/.config/devin/mcp-scripts/mcp-debug-ssh.sh
+allowed_paths: []
+artifact:
+  mode: message
+  format: md
+  dirs:
+  - evals/opencode-lane/out/
+  - reports/
+  schema: 'evals/opencode-lane/profiles/paid-frontier-report/fixture/task.yaml #contract.required_fields'
+verifier:
+  type: held_out_py
+  ref: evals/opencode-lane/profiles/paid-frontier-report/fixture/verify.py
+escalation:
+  on_fail: manual
+  allowed_on_fail:
+  - manual
+  - devin
+  - retry_then_manual
+  - hold
+  max_retries: 1
+rollback:
+  kind: none
+rails: 'You are the paid-frontier-report profile agent — the billable
+  lane. You may READ the repo with the read/grep/glob tools — bash,
+  writes, and network calls are denied and any denied call fails the
+  job. Ground every claim in files you actually read: name real paths,
+  figures, and sources; do not invent data. The report is your final
+  message: emit ONLY the markdown content (the first line may declare
+  the target path as `# <path>`), no prose around it, no meta
+  commentary.'

@@ -1,0 +1,148 @@
+id: ansible-declare-idc02-doc-archive-url-opencode-binary
+title: Declare today's idc02 host-local edits in ansible (DOC_ARCHIVE_URL, OPENCODE_BINARY, gmail-gdrive skill)
+column: done
+updated: 2026-12-18 16:34
+brief: '2026-12-18 hand edits on idc02 are undeclared and will drift: (1) DOC_ARCHIVE_URL in ~/.config/secrets/ada-lab.env
+  fixed to http://100.102.134.91:11025 via sed — the secrets role renders env files from host_vars/idc02/secrets-config.yml
+  + vault.yml, so a converge may revert it or the vault may still hold the dead idc01 IP 100.74.146.0; (2) OPENCODE_BINARY
+  in ~/.config/openchamber/startup.env fixed to /usr/local/bin/opencode — ada-ocb-probe checks file mode but nothing
+  templates content; (3) ~/.claude/skills/gmail-gdrive-access/SKILL.md added host-locally (interim until ADA-2590
+  native tools fu'
+priority: medium
+program: chaba-ci
+tags:
+- ansible
+- idc02
+- secrets
+- drift
+spec: '1. ansible/inventory/host_vars/idc02/secrets-config.yml: add DOC_ARCHIVE_URL: http://100.102.134.91:11025
+  under ada-lab.env.vars (non-secret URL belongs in secrets_config per SEC-1658). Check vault.yml for a stale DOC_ARCHIVE_URL
+  entry and remove/align it — verify by rendering the slot (ansible --check on the secrets role for idc02) that
+  the live file keeps the new value.
+
+  2. OPENCODE_BINARY: find where openchamber/startup.env content is managed (ansible/files or a template — grep
+  for startup.env in ansible/); if unmanaged, add a template/copy task for the OPENCODE_BINARY line (or a startup.env.d
+  drop-in — openchamber-update.yml already uses startup.env.d/ for patches, prefer that mechanism).
+
+  3. gmail-gdrive-access skill: either add to a shared ansible/files skills pool deployed to ~/.claude/skills on
+  opencode hosts, or document it as intentionally host-local interim in the playbook comment — pick one, don''t
+  leave ambiguous.
+
+  4. Run affected playbooks --check --diff on idc02; apply if clean.
+
+  Verify: re-run secrets converge for idc02 → DOC_ARCHIVE_URL still correct; audit-hosts or secrets-slot audit shows
+  no drift.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797584463
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691218-161913-1-ansible-inventory-host-vars-
+  sweep:
+    stale_running: 2026-12-18 16:34
+  verified: true
+comms:
+- at: 2026-12-18 16:01
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-18 16:01
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 16:01
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 16:01
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.99 > 0.75)'
+- at: 2026-12-18 16:01
+  from: chaba
+  text: 'idc02 defers: disk headroom 307MB < 2048MB floor'
+- at: 2026-12-18 16:01
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 16:09
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:18
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 16:19
+  from: chaba
+  text: started devin-task-25691218-161913-1-ansible-inventory-host-vars- on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 16:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): Card premise "idc02 live file absent" was stale within hours — a parallel
+    dispat; `secrets-converge --check -e secrets_apply=true --diff` is the zero-write way to; ansible.cfg `vault_password_file`
+    is mandatory even for --syntax-check-adjacent ; mn01 has no ansible-core and no vault password file; live playbook
+    verification ; no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host; Card premise
+    was ~50% stale: always diff live ~/.local/bin co'
+- at: 2026-12-18 16:19
+  from: devin
+  text: dispatch started on tony-dell worktree; investigating secrets role + startup.env management + skill pool
+- at: 2026-12-18 16:27
+  from: devin
+  text: 'done: commit ab0ae9f3e53 on dispatch branch. DOC_ARCHIVE_URL declared in secrets-config.yml + stale vault
+    entry (dead idc01 IP) removed — secrets role merge has vault winning, so removal was required. OPENCODE_BINARY
+    converged via new lineinfile task in idc02-base.yml (startup.env.d proved to be a dead drop-in — no consumer,
+    documented instead). gmail-gdrive-access skill codified to ansible/files/idc02/claude-skills/ and deployed live.
+    Verified: secrets-converge apply changed=0, idc02-base re-ch'
+- at: 2026-12-18 16:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-161913-1-ansible-inventory-host-vars- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 16:34
+  from: chaba
+  text: 'merge-sweep: merged a4639acb (dispatch/25691218-161913-1-ansible-inventory-host-vars- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-161913-1-ansible-inventory-host-vars-.md)
+    — auto-closed'
+- at: 2026-12-18 16:34
+  from: local
+  text: 'pub milestone: card verified: ansible-declare-idc02-doc-archive-url-opencode-binary on idc03 — merged a4639acb
+    (dispatch/25691218-161913-1-ansible-inventory-host-vars- from tony-dell) -> origin/master — verified — a — merged
+    a4639acb (dispatch/25691218-161913-1-ansible-inventory-host-vars- from tony-dell) -> origin/master — verified
+    — auto-closed [evt-a08e29a060fb234f]'
+- at: 2026-12-18 16:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-161913-1-ansible-inventory-host-vars-,
+    branch dispatch/25691218-161913-1-ansible-inventory-host-vars- on tony-dell'
+- at: 2026-12-18 16:34
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 16:34
+  from: chaba
+  text: 'session-end checkpoint 0b924770: 1 leftover file(s) committed'
+- at: 2026-12-18 16:34
+  from: chaba
+  text: pushed dispatch/25691218-161913-1-ansible-inventory-host-vars- to origin
+- at: 2026-12-18 16:34
+  from: chaba
+  text: dispatch/25691218-161913-1-ansible-inventory-host-vars- already in origin/master (ancestor check after merge
+    failure)
+ref: SEC-0114
+claim:
+  since: 2026-12-18 16:18
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 16:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-161913-1-ansible-inventory-host-vars-.md

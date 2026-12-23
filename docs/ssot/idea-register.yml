@@ -1,0 +1,1528 @@
+# =============================================================================
+# IDEA REGISTER — systematic evaluation pipeline (card OPS-2448, v1 2026-12-15)
+# =============================================================================
+#
+# Tony directive 2026-12-14: "for every idea I input, I wish to have a system
+# to cross it with all of our recorded ideas for expanding... evaluate/test
+# everything systematically. Computing is cheap and batch work is efficient —
+# explore in big pictures, test in batches, define tools to test them in
+# batch."
+#
+# This file is the single registry of research ideas and where each stands.
+# It answers "what are we exploring?" — render it with:
+#     python3 scripts/idea-status.py            # stage x domain table
+#     python3 scripts/idea-status.py --json
+#
+# WORKFLOW (the connective tissue):
+#   1. Tony inputs an idea (chat or voice).
+#   2. Agent files a card using docs/ssot/templates/research-idea.yml and
+#      runs  python3 scripts/idea-crosscheck.py "<idea text>"  — the output's
+#      related:/contradicts:/already-tested: lines are reported back in chat
+#      BEFORE any build starts. Dispatch primers for research cards run the
+#      same crosscheck as step zero.
+#   3. Dispatch tests the cheapest version first (data audit -> screen ->
+#      verdict). Screens register as configs under
+#      experiments/gold-thb-usd-causality/screens/hypotheses/*.yml — new cheap
+#      tests are CONFIGS, not new scripts (harness v1; full harness is v2).
+#   4. Verdict is recorded on the card AND as a lesson; the register entry's
+#      stage + findings[] are updated in the same commit.
+#   5. Survivors get a mark-only ledger (paper/shadow book — the vi-paper
+#      pattern generalized). Promotion to real allocation requires
+#      pre-registered criteria declared BEFORE the ledger starts.
+#   6. Parked ideas carry revisit_after — scripts/idea-status.py resurfaces
+#      parked-past-due items so "waiting-on-time" ideas cannot die silently
+#      (the OPS-2408 failure class).
+#
+# SCHEMA (per ideas[] entry):
+#   id               slug, stable
+#   idea             one-line statement of the idea
+#   domain           coarse bucket for the stage x domain view
+#                    (set | gold | vi | macro | global | brokerage | meta)
+#   source           chat | voice | card
+#   stage            captured | data-audit | screening | verdict-survives |
+#                    verdict-dead | parked | ledger | promoted | retired
+#   hypothesis       falsifiable one-liner — what would prove it wrong
+#   data_needs       data sources required (free-first)
+#   cards            kanban card ids carrying the work
+#   lessons          lesson ids (lesson-<hash>) capturing knowledge
+#   screens          harness configs under experiments/.../screens/hypotheses/
+#   findings         research artifacts produced — EACH lists which downstream
+#                    artifacts it confirms / contradicts / invalidates, so a
+#                    merged finding propagates to the artifacts that depend
+#                    on it (scope addition 2026-12-14, weakness audit:
+#                    OPS-2446 invalidated the property->construction lead
+#                    assumption inside SYNTEC/CK/QH verdict triggers and the
+#                    propagation was manual — it will recur without this)
+#   revisit_after    parked only — ISO date or trigger phrase; status view
+#                    flags dates < today
+#   updated          ISO date of last stage/findings change
+#
+# experiment_counts tracks running totals of tests per family so reports can
+# carry FDR-style disclosure ("this is test k of ~N in family F"). The screens
+# harness appends one runs/*.json per execution; idea-status.py reports both
+# the declared count and observed run count. tests:null = not yet metered.
+#
+# FINDINGS-TO-ARTIFACT LINKS: findings[].confirms / .contradicts /
+# .invalidates name downstream artifacts (reports, assessments, verdict
+# triggers, other register ideas) whose status this finding changes. When a
+# finding lands, grep this file for the artifact name and update the pointed-
+# at entry — that is the propagation step that used to be manual.
+# =============================================================================
+
+title: Idea Register — systematic evaluation pipeline
+version: 1
+updated: 2026-12-15
+
+stages:
+  - captured         # recorded, not yet examined
+  - data-audit       # checking data availability/coverage
+  - screening        # cheap tests running or queued
+  - verdict-survives # positive verdict recorded; awaiting ledger/promotion decision
+  - verdict-dead     # tested, negative verdict recorded (kept so it isn't retried blind)
+  - parked           # deliberately deferred — revisit_after set
+  - ledger           # surviving variant running mark-only (paper/shadow) evidence
+  - promoted         # passed pre-registered criteria -> real allocation
+  - retired          # dropped without formal verdict (superseded / no longer relevant)
+
+ideas:
+
+  - id: sector-rotation
+    idea: Trade SET sector/group rotation — does sector momentum predict forward sector returns, and does it match global or sector-level drivers?
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: Fine-grained SET sector/group trailing momentum predicts next-month group returns, conditioned on the SET trend regime (bull-only edge).
+    data_needs: [SET sector/group daily prices, PIT constituents]
+    cards:
+      - set-sector-rotation-eval-does-sector-mom-de7df9   # OPS-2369 eval
+      - schedule-set-sector-paper-py-monthly-rer-95dd93   # monthly paper rerun
+      - god-sector-rotation-contract                      # God contract consumer
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/set-sector-rotation-2026-12-14.md
+        summary: >-
+          H1 sector momentum WEAK-POSITIVE (fine groups t~2.0-2.2, hit
+          ~59-60%, positive 13-15/20y; survives 0.15% cost marginally).
+          H2 regime YES — mom12 spread +17.4%/yr with SET-6m>0 vs -5.3%
+          with <=0. H3 fine (~15 groups) beats coarse (~7). H4 cross-group
+          lead-lag NOT SUPPORTED (observed ~1.3x arithmetic baseline).
+        confirms: [SET-6m regime gate on sector momentum]
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/set-sector-paper-sector-mom12-regime6m-2026-12-14.json
+        summary: Paper-ledger variant (mom12 + 6m regime) running mark-only via live/set_sector_paper.py.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-15
+        ref: docs/reports/set-sector-ls-2026-12-15.md
+        summary: >-
+          Dollar-neutral LS variant (OPS-2602): hypothesis REJECTED —
+          down-regime mom12 spread is -5.25%/yr gross, negative net at
+          all cost levels; FLAT gate is not a long-only-beta artifact.
+          But gated LS is better risk-adjusted than LO gated
+          (+405.8%/Sharpe 0.75/maxDD -25.8% vs +358.3%/0.55/-44.1%);
+          registered as candidate sector-mom12-ls pending short-leg
+          execution feasibility (Thai short-sale restriction).
+        confirms: [SET-6m regime gate on sector momentum]
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: industry-linkage
+    idea: Economically-linked SET groups/stocks move in sequence with a lag — leaders pull followers (the SYNTEC/CK thesis generalized).
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: Directed lead-lag exists between economically-linked SET clusters at monthly horizon after controlling for market, own-momentum, and co-movement — specifically at STOCK level, not just group indices.
+    data_needs: [PIT SET50+SET100 daily prices, economic cluster map, SET filings for stock-level test]
+    cards:
+      - industry-cluster-lead-lag-backtest-does-d97b7f   # OPS-2446 wave-1
+      - industry-linkage-wave-2-downstream-chain-b6825e # OPS-2459 wave-2
+      - corporate-group-linkage-wave-3-do-listed-fefd7e # OPS-2524 wave-3 (doing)
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/industry-linkage-2026-12-14.md
+        summary: >-
+          Wave-1 (24 clusters, 483 directed pairs, BH-FDR): property_dev->
+          construction DEAD at group level (co-move rho=0.75, no sequence);
+          matched-null test marginal (lag-2 p=0.038 driven by ~4/12 pairs).
+          Group-level price lead-lag version of the property->construction
+          assumption is NOT SUPPORTED; stock-level order/earnings version
+          explicitly untested.
+        confirms: []
+        contradicts:
+          - group-level price lead-lag reading of the property->construction channel
+        invalidates:
+          - "property/construction end-markets-turning-up-first lead assumption inside SYNTEC.BK-2026-12-13.md change-my-mind trigger (group-price version only — stock-level order-book version remains open)"
+          - "same group-price lead assumption in CK.BK-2026-12-13.md / QH.BK-2026-12-13.md verdict triggers"
+      - at: 2026-12-15
+        ref: docs/reports/industry-linkage-wave2-2026-12-15.md
+        summary: >-
+          Wave-2 downstream fit-out chain (fitout_mep/electrical_dist/
+          it_dist/interior_mat/home_retail): DEAD at group level under both
+          ever-member and strict-PIT modes — groups co-move, do not
+          sequence. Survivors: conmat->property_dev pc=+0.259 (t=4.6,
+          null pctile 1.000) and banks->property_dev +0.241 — candidates
+          for contract-intel event-matching (OPS-2449), not price lead-lag.
+          Structural: strict PIT SET50/100 membership leaves small-cap
+          downstream names untestable — needs wider SET roster.
+        confirms: [conmat->property_dev, banks->property_dev corrected wave-1 arrows]
+        contradicts: [downstream fit-out chain as price lead-lag]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: seasonal
+    idea: Calendar anomalies — gold strength into Chinese New Year, oil winter seasonality, turn-of-month effects.
+    domain: macro
+    source: card
+    stage: parked
+    hypothesis: Gold earns positive abnormal returns in the pre-CNY window and oil shows winter seasonality, net of costs, replicating across years.
+    data_needs: [XAU/USD daily, oil daily, CNY calendar]
+    cards:
+      - seasonal-anomalies-re-test-scheduled-202-d26e37   # OPS-2408 scheduled re-test
+    lessons:
+      - lesson-832ac00dad2b   # first pass Education:Seasonal-Anomalies-And-Sector-Linkages
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/seasonal-gold-year-end.yml
+    findings:
+      - at: 2026-12-14
+        ref: lesson-832ac00dad2b
+        summary: >-
+          First pass: oil Nov-Feb winter hypothesis REJECTED (winter -0.9%
+          vs rest +4.2%, 6/13y; Nov actually worst month). Gold pre-CNY
+          window +1.87% avg, 10/13y positive — weak hint only, needs one
+          more CNY cycle (14 obs) before any verdict.
+        confirms: []
+        contradicts: [oil winter-seasonality hypothesis]
+        invalidates: []
+      - at: 2026-12-15
+        ref: experiments/gold-thb-usd-causality/screens/runs/seasonal-gold-year-end-20261215T050931Z.json
+        summary: >-
+          Cheap harness screen (builtin.single_series, months [12,1] on
+          XAU, horizons 5/20/60d, cost 15bps): screen-grade POSITIVE —
+          survive on all 3 cells (hit 62-74%, t 5.8-17.2, positive in
+          ~81% of years, replicates both halves). Caveats: overlapping
+          forward windows inflate t; Dec-Jan is a broader window than
+          pre-CNY. Supports keeping the parked 2027-12 re-test — does
+          NOT replace it.
+        confirms: [seasonal hypothesis merits the scheduled deep re-test]
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-sweep-2026-12-19.md
+        summary: >-
+          Anomaly sweep H10 (XAU monthly, 2011+, pre-registered):
+          JANUARY is the effect, not Dec-Jan — Jan mean +3.99%/mo vs
+          +0.17% others (diff +3.81%, p_placebo=0.0025, 11/15y positive,
+          era-consistent +4.3/+3.0%); Dec alone NULL (+0.68%/mo,
+          era-inconsistent); Dec-Jan composite +2.16%/mo p=0.0095.
+          n=15 Januaries is thin — supports the parked 2027-12
+          deep re-test, now January-focused. H8 (SET Apr-May Songkran
+          + Oct fiscal-start): NULL both contrasts (p=0.48/0.60,
+          era-inconsistent) — SET calendar seasonality does not
+          extend to those months.
+        confirms: [XAU has a real January seasonal — narrow the parked hypothesis from Dec-Jan/CNY to January]
+        contradicts: [SET Apr-May/Oct seasonal hypotheses]
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          OPS-1743 gauntlet on H10 with the spliced 1991+ XAU series
+          (n=426mo, ~34 Januaries vs sweep's 15): Jan-vs-rest diff
+          falls to +1.49%/mo (p_placebo=0.035) and is ERA-CONCENTRATED
+          — pre-2011 diff -2.3%/mo (negative), post-2011 +3.5%/mo.
+          XAU-THB n.s. (+1.18%/mo p=0.21). VERDICT MONITOR: the
+          2027-12 deep re-test stands with the era caveat — treat as
+          recent-regime effect, not law. Gold-book note: even at
+          +3.5%/mo it's ~+THB110-120k on the 51BG book — watch-note
+          material for January, not a position change.
+        confirms: []
+        contradicts: [January effect as era-stable XAU law]
+        invalidates: []
+    revisit_after: '2027-12'   # one more CNY cycle -> 14 observations (OPS-2408); now also January-focused per 2026-12-19 sweep
+    updated: 2026-12-19
+
+  - id: event-calendar
+    idea: Scheduled event classes (central-bank decisions, index reviews, expos) recur on published calendars — pre-compute watch windows and test whether pre-event CAR drift vs placebo is tradeable.
+    domain: macro
+    source: card
+    stage: verdict-survives
+    hypothesis: >-
+      Scheduled classes recur tightly enough (interval CV <= ~0.2) to
+      pre-compute advance-monitoring windows, AND at least one class
+      shows pre-event CAR distinct from an all-days placebo after
+      multiple-testing correction.
+    data_needs: [SET sector-basket EOD, US sector-ETF EOD, primary-source event calendars]
+    cards:
+      - lab-event-calendar-analysis
+      - lab-backtest-harness-preposition
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-15
+        ref: docs/reports/event-calendar-2026-12-15.md
+        summary: >-
+          8 classes scored (360 CAR cells, 2555 obs; placebo = all-days
+          CAR grid per basket + month-matched subset, bootstrap mean
+          tests). Timing PROVEN for 4 classes: bot_mpc 58.1+-8.8d
+          CV=0.15, set_index_review 182.1+-2.1d CV=0.011, motor_show
+          367.1+-5.4d CV=0.015 (week_R=0.99), fomc 46.1+-6.4d CV=0.14 —
+          concrete watch windows emitted (e.g. FOMC ~2027-01-24 ->
+          watch 01-13..01-30; SET review ~2027-06-15 -> 06-08..06-17;
+          BOT MPC announced 2026-12-23 -> 12-10..12-31). Anticipation
+          drift NULL for every scheduled class after cell correction
+          (FOMC m60_0 XLU +3.07% vs placebo +2.74%, p=0.13 — apparent
+          FOMC drift is unconditional volatility). One survivor of the
+          opposite sign: boi_approval pre-windows anomalously CALM
+          (construction m5_0 |CAR| 0.66% vs placebo 2.27%, month-matched
+          p=0.004; banks same direction) — consistent with BOI batches
+          being anticipated/leaked; falsifiable forward test = signed
+          pre-BOI-window returns vs placebo. fdi_* catalog classes:
+          irregular timing (CV 0.84-1.61) as expected for unscheduled
+          announcements; CAR cells fail correction at current density.
+        confirms: [advance-monitoring watch windows for bot_mpc / set_index_review / motor_show / fomc]
+        contradicts: [pre-event CAR drift as a tradeable edge for scheduled macro classes]
+        invalidates: []
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-scheduled-event-preposition-backtest.md
+        summary: >-
+          Trade-level verdict on the scheduled-event lane: NULL. Generic
+          backtester (experiments/fdi-sector-impact/backtest.py) scored
+          50 pre-registered rules (4 TH classes x 5 baskets x 2 entry
+          timings + 10 fomc->TH secondary) vs 200-draw era-matched
+          placebo at ~0.70% RT cost. 2 nominal survivors
+          (bot_mpc_autos_pre n=14, motor_show_electronics_pre n=8) both
+          fail scrutiny — sub-noise bench excess and single-event
+          driven; zero survive Bonferroni. Stronger asymmetric result:
+          19/50 rules significantly UNDERPERFORM placebo (bot_mpc
+          median p_beat~0.995) — scheduled-event windows are adversely
+          selected for long entries after costs. Lane retired cheaply;
+          harness remains for re-score as calendar accumulates. Follow-up
+          hypothesis if pursued: short/underweight into scheduled events
+          (needs own pre-registration; SET shorting constraints).
+        confirms: []
+        contradicts: [pre-positioning (long) rules around scheduled events as a tradeable edge]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-18
+
+  - id: event-window-fade
+    idea: Scheduled-event windows are adversely selected for longs (OPS-0077) — is the edge on the short/fade side, or harvestable as an avoid-long overlay on the existing book?
+    domain: macro
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Fading [t-5, t0+5] scheduled-event windows produces positive net
+      P&L after short-side costs (comm+spread, STT on buy-back, ~1%/yr
+      borrow) OR skipping those windows improves a buy-and-hold
+      basket's Sharpe vs era-matched placebo — pre-registered, all
+      rules reported, Bonferroni at family alpha.
+    data_needs: [SET sector-basket EOD, SET indexes, scheduled-event calendars, MOC release dates]
+    cards:
+      - lab-event-window-fade-study
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-event-window-fade-backtest.md
+        summary: >-
+          VERDICT NOT TRADEABLE. 50 pre-registered fade/avoid rules
+          (4 TH classes x 5 baskets x {short,avoid} + 10 fomc->TH
+          secondary) vs 200-draw era-matched placebo. Adverse selection
+          REPLICATES from the short side (mirror p_beat symmetry vs
+          OPS-0077) but is RELATIVE not absolute: pooled event-window
+          gross ~breakeven (SET -0.26%, operations -0.61%, others
+          positive) while same-era random windows drifted strongly
+          positive — fading a ~flat window loses to ~0.7% RT + borrow.
+          3 nominal survivors all set_index_review n=10, p_beat
+          0.079-0.087, fail Bonferroni; edge carried by two selloff
+          windows and not event-specific (SET50 bench also down).
+          Avoid-overlay leg (union of 4 classes, merged flat stretches):
+          best delta-Sharpe +0.004 vs +0.1 gate — NO overlay card
+          proposed; per-window avoid edges -0.09% to -1.20% (cost
+          drag). TH expressibility note: BCAP SET50 inverse ETFs
+          (1I01BSET50 -1X / 2I01BSET50 -2X) live since 2025-09-26 and
+          SET short-sale rules cover SET100/ETF/DR — but only SET50
+          TRI is expressible and its windows are sub-cost anyway.
+          Harness kept (direction: short|avoid + avoid_overlay.py)
+          for re-score as calendar accumulates.
+        confirms: []
+        contradicts: [event-window fade as a tradeable edge — short OR avoid-overlay, given TH short constraints and cost stack]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-18
+
+  - id: vi-us
+    idea: Extend the VI value/forensic scoring edge to US-listed names via EDGAR fundamentals — shadow book accumulates mark-only evidence until promotion criteria are met.
+    domain: vi
+    source: card
+    stage: ledger
+    hypothesis: VI score/gate ranks US names well enough that shadow-book picks beat the US benchmark net of costs over 4+ quarters.
+    data_needs: [SEC EDGAR companyfacts, US price bars, TNS Global/foreign-stock rail for eventual access]
+    cards:
+      - vi-us-expansion                              # OPS-2275 rails research
+      - vi-us-extension-design-pilot-scoring-for-761d8c  # OPS-2407 design+pilot
+      - vi-us-build-edgar-adapter-universe-secto-3c0d75  # OPS-2425 EDGAR build
+      - vi-us-shadow-book-start-accumulating-us-7dcd7a   # OPS-2440 shadow book
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-13
+        ref: docs/reports/vi-us-expansion-research-2026-12-13.md
+        summary: Rails research — TNS Global/TTB Wealth etc. can reach US stocks for Thai residents; no minimum, ~24h trading.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/vi-us-extension-2026-12-14.md
+        summary: Design+pilot GO — field mapping to EDGAR companyfacts defined; pilot surfaced degenerate-score flags.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/vi-us-scores-2026-12-14.md
+        summary: 85 US names scored; 3 gate-passers (CMCSA/BKNG/T) seeded the shadow book.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/vi-us-paper-2026-12-14.md
+        summary: US shadow book (mark-only, mirrors vi-paper.py) accumulating evidence alongside the Thai book.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: etoro
+    idea: Catalogue eToro's tradeable universe and run our screens so a ready watchlist exists when account access returns.
+    domain: brokerage
+    source: card
+    stage: parked
+    hypothesis: A screened eToro watchlist exists before account access returns, so trading can start immediately on reactivation.
+    data_needs: [eToro instrument catalog (public endpoints/pages), account access for live validation]
+    cards:
+      - etoro-universe-instrument-catalog-evalua-7b8e56   # OPS-2433
+    lessons: []
+    screens: []
+    findings: []
+    revisit_after: 'on eToro account access return'   # external gate, not a date
+    updated: 2026-12-14
+
+  - id: bovespa-overlay
+    idea: Use Bovespa (Brazil) as a SET timing overlay — it closes after SET and embeds overnight global information; msci_em/ftse are secondary survivors.
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: Bovespa/MSCI-EM/FTSE same-day returns improve SET entry timing as a regime overlay on the sector paper ledger (joint significance survives controls).
+    data_needs: [bovespa/msci_em/ftse daily bars — ingested via fetch_global_indexes.py]
+    cards:
+      - set-timing-overlay-variant-bovespa-msci-928c46  # OPS-2438
+      - global-markets-wave-2-china-japan-india-b8d2e8 # OPS-2427 parent screen
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/global-markets-wave2-2026-12-14.md
+        summary: >-
+          Wave-2 wide-net screen (24 series): bovespa strongest survivor
+          (t_partial 7.6, joint t=3.0 — closes after SET, embeds overnight
+          info), msci_em joint t=4.19, ftse 3.1. US->SET lead-lag real but
+          modest (corr 0.26, overlay-grade). Asian indexes honest null.
+          50 tests, Bonferroni |t|~3.3 flagged.
+        confirms: [bovespa, msci_em, ftse as SET timing overlays]
+        contradicts: [Asian-index -> SET lead-lag]
+        invalidates: []
+      - at: 2026-12-14
+        ref: docs/reports/global-indexes-2026-12-14.md
+        summary: Wave-1 US/macro studies — H-A US->SET lead-lag modest; H-B global regime adds signal to sector momentum; H-C DXY improves XAU model.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          OPS-1743 gauntlet on H9 (SPX prior-session -> SET open,
+          intraday capture only): conditioning improves vs
+          always-intraday (+51/+120/+99pp over 12.7y, both eras +)
+          but SET's return is an overnight premium — every variant
+          stays absolute-negative (Sharpe -0.9 to -1.6) and dies at
+          any per-side cost. Non-causal cc-conditioned ref +265%
+          proves the signal is real; the open->close slice is the
+          wrong harvest window. VERDICT KILL as tradable overlay;
+          SPX direction remains valid as a sentiment/risk input.
+        confirms: []
+        contradicts: [US-index lead-lag as a daily-horizon SET timing strategy]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: dxy-gold
+    idea: Add DXY as a feature/correlate for gold (XAU) returns — the USD leg alone misses broad-dollar moves.
+    domain: gold
+    source: card
+    stage: ledger
+    hypothesis: Adding DXY to the XAU/USD-THB model raises daily XAU-return R2 meaningfully (observed +3.5pp) and survives walk-forward.
+    data_needs: [DXY daily bars — data/dxy.csv via fetch_global_indexes.py]
+    cards:
+      - gold-lab-add-dxy-as-feature-correlate-va-65ee7e  # OPS-2439
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/global-indexes-2026-12-14.md
+        summary: >-
+          H-C: DXY is a real additional correlate for XAU — adding it to the
+          USD/THB leg lifts daily XAU-return R2 0.170 -> 0.205 (+3.5pp;
+          dxy-only R2=0.130, beta -0.90). VIX adds ~nothing, US10Y marginal,
+          SPX weak. Variant added to gold-lab framework.
+        confirms: [DXY as XAU correlate]
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+  - id: mid-cap
+    idea: Extend the VI edge into the mid-cap tier (SET liquidity ranks ~81-150) where pricing may be less efficient — and cover mid-caps with forensic flags.
+    domain: vi
+    source: card
+    stage: verdict-dead
+    hypothesis: The VI score ranks mid-cap names well enough that the backtest edge (quintile spread, gate picks) survives expansion from top-80 to ranks 81-150.
+    data_needs: [Yahoo fundamentals-timeseries + chart bars for ranks 81-150, siamchart turnover ranking]
+    cards:
+      - vi-mid-cap-universe-expansion-score-flag-080f5f  # OPS-2406
+      - vi-score-recalibrate-phase-0-absolute-sc-e87e5a # OPS-2411 prerequisite IF revisited
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/vi-midcap-universe-2026-12-14.md
+        summary: >-
+          VERDICT NO — the edge does not extend. Score fails in tier:
+          negative quintile spread at every horizon, gate picks ~0%/qtr,
+          replay universe 80->150 flips excess +19.7pp -> -10.3pp.
+          Coverage was never the constraint (67/70 mid-cap names scored).
+          Negative recorded so the idea is not retried blind; documented
+          revisit path = Phase-0 score recalibration per tier (OPS-2411).
+        confirms: []
+        contradicts: [mid-cap extension of the VI edge as-is]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-14
+
+  - id: verdict-calibration
+    idea: Are our verdicts and scores calibrated predictors? Logged verdicts' forward returns and the theory-vs-reality forecast ledger should show skill above base rates.
+    domain: meta
+    source: card
+    stage: ledger
+    hypothesis: Verdicts logged today show positive forward-return separation by verdict class once +3m/+6m/+12m horizons mature; forecast-ledger scores beat naive baselines.
+    data_needs: [verdict log + assessments, vi-paper/vi-us-paper ledgers, forecast ledger scores, matured horizons]
+    cards:
+      - market-theory-reality-ledger-8f4d2a                  # OPS-2434 forecast ledger
+      - verdict-triage-ranking-order-assessment-15a1c7       # OPS-2487 triage order
+      - market-calls-auto-score                             # BEN-2435 auto-scoring
+      - vi-score-recalibrate-phase-0-absolute-sc-e87e5a      # OPS-2411 score recalibration
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/vi-verdict-report-2026-12-14.md
+        summary: >-
+          Verdict-vs-forward-returns tracker live (2 watch verdicts
+          open: SYNTEC.BK, TOA.BK; +3m/+6m/+12m columns mature over
+          time). Advisory only — feeds no scoring yet. This IS the
+          calibration instrument; evidence accumulates passively.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-15
+
+  - id: news-sentiment
+    idea: Use news sentiment (GDELT tone + live Google-News lexicon) as a regime filter / sizing context for gold, SET, and THB strategies.
+    domain: macro
+    source: card
+    stage: screening
+    hypothesis: Extreme-negative sentiment states predict elevated forward volatility (regime/sizing signal), not directional returns — live-construct re-test required before any use.
+    data_needs: [GDELT timeline-tone backfill (have), live news_sentiment lexicon series, per-asset mapping]
+    cards:
+      - sentiment-backfill-backtest                          # OPS-2290 directional? NO
+      - god-news-event-overlay                               # OPS-2456 overlay/gate eval
+      - news-sentiment-auto-eval
+      - news-sentiment-thai-coverage
+      - news-sentiment-xau-thai
+      - gold-lab-news-sentiment-v2
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-14
+        ref: docs/reports/news-sentiment-overlay-eval-2026-12-14.md
+        summary: >-
+          Overlay eval (2021->2026 GDELT): directional signal NO (prior
+          card); vol-regime weak-positive for xau/set (bottom-decile
+          sentiment -> fwd vol +20-25% xau, abs_neg10 -> +35% set);
+          divergence hint thb/mai; gates NULL — context-only candidate,
+          needs live-construct re-test (GDELT tone != live lexicon).
+        confirms: [sentiment as vol-regime context for xau/set]
+        contradicts: [sentiment as directional signal, sentiment as entry gate]
+        invalidates: []
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-gdelt-backfill-event-news.md
+        summary: >-
+          GDELT artlist backfill added +9,2k candidates around 251
+          catalog/class events (6-host shard, ~10% of plan under brutal
+          throttle); event-news study re-run at 46 scored events (was
+          16): verdict stays NULL — no CAR-predictive power from
+          aggregated chatter. One negative pre_n-vs-signhit cell
+          (p=0.016) flagged as multiple-comparison noise. d_placebo
+          pre_n leg is tautological for event-targeted fetches —
+          CAR-side placebo is the only honest test.
+        confirms: [news chatter does not predict event CARs at n=46]
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-18
+
+  - id: moc-trade-release
+    idea: MOC monthly trade prints (exports y/y surprises, partner/commodity breadth) predict Thai export-exposed sectors and USD/THB — and the government data is cheap to collect/catalog for the trade project.
+    domain: macro
+    source: chat
+    stage: verdict-dead
+    hypothesis: >-
+      Export y/y surprises vs a trailing-mean consensus predict
+      positive CARs in electronics/autos/food/petrochem baskets and
+      THB appreciation (negative USDTHB CAR) over 0-63d windows.
+    data_needs: [MOC monthly trade API (tradereport.moc.go.th), SET EOD, USDTHB]
+    cards:
+      - lab-macro-release-events
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-16
+        ref: docs/reports/moc-trade-release-events-2026-12-16.md
+        summary: >-
+          Data lane BUILT and cheap: tradereport.moc.go.th public JSON
+          API -> 95 months (2019-01..2026-11) exports/imports USD+THB,
+          271 partners, 12 HS chapters, official release dates (58
+          monthly releases 2022-01..2026-10; lag ~25d not the spec's
+          guessed 5-8d). CAR study 9933 obs, 8 event sets x 7 panels:
+          VERDICT NULL — corr(surprise_pp, CAR) ~0 everywhere, all |t|<2
+          on n>=28 sets; USDTHB appreciation hint (surprise+ p63 -0.96%)
+          not significant. Interpretation: the print is ~25d stale at
+          release — port/news flow leaks it earlier; the tradeable
+          object is a nowcast, not the print. Collector + catalog +
+          event class remain as infrastructure for a future nowcast
+          variant.
+        confirms: [government trade data is collectible/keyless via tradereport API]
+        contradicts: [official monthly trade print surprise as a stock/FX signal]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-16
+
+  - id: set-foreign-flow
+    idea: SET foreign-investor net flow is positioning data with zero publication lag — flow surprises may lead (or mark exits before) basket returns where event/news signals returned NULL.
+    domain: set
+    source: card
+    stage: verdict-survives
+    hypothesis: >-
+      Months with foreign net-intensity z-score (trailing 24m) > +1.5
+      precede positive next-1/3-month basket excess returns vs
+      circular-shifted-flow placebo (smart money leads); z < -1.5
+      precedes negative drift; and flow adds value as a regime filter
+      on top of momentum rather than as a standalone timer. NULL is a
+      valid verdict — flow would then be coincident, not predictive.
+    data_needs: [SET monthly foreign buy/sell (setmktstat CSV, have), SET daily EOD (siamchart archive, have)]
+    cards:
+      - lab-set-foreign-flow-signal
+      - foreign-flow-signal-on-set-do-net-buys-s-b67e07   # OPS-2625 sibling (monthly alignment)
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-18
+        ref: docs/reports/set-foreign-flow-2026-12-18.md
+        summary: >-
+          VERDICT: cross-sectional signal survives, no standalone rule
+          survives costs. Data audit: historical DAILY investor-type
+          flow is not public (set.or.th API = trailing ~5d daily +
+          monthly only; 403 to non-browser; wayback ~6 snapshots) —
+          monthly fallback 383 obs 1995-01..2026-11; forward daily
+          collector committed. 272 pre-registered episode-level cells
+          vs circular-shifted-flow placebo B=500: 7 Bonferroni
+          survivors, all cross-sectional — foreign-buy fz12>1.5 ->
+          tourism/estates/operations +3.6..+7.2% 3m excess vs SET;
+          foreign-sell -> petrochem_utilities -4.1..-4.7% (most
+          consistent cell). Index level NULL; H1c regime-gate NULL
+          (sell-in-uptrend -> +0.9%, momentum dominates). LONG/FLAT
+          strategies net of 0.70% RT all <= SET50 BH and inside their
+          own placebo — flow is a coincident risk-appetite/regime
+          input for sector rotation, not a timer. Split-artifact fix
+          mattered: unadjusted siamchart closes put a fake -77%
+          basket-month (DELTA split) into 13/20 initial survivors.
+        confirms: [foreign flow as cross-sectional regime input for SET sector rotation]
+        contradicts: [foreign flow as index-level timing signal, flow-gated momentum overlay, standalone flow book net of costs]
+        invalidates: []
+      - at: 2026-12-18
+        ref: docs/reports/set-foreign-flow-index-timing-2026-12-18.md
+        summary: >-
+          OPS-2625 sibling (monthly index alignment). Index-level
+          timing NULL confirmed harder: corr(flow,ret) k=0 ~0.55
+          contemporaneous, forward k=+1..3 <=0.12 fully explained by
+          return autocorrelation (incremental OLS |t|<=1.5); no
+          decile/threshold rule survives (24 cells, best pub cell
+          non-monotone). regime6m x flow interaction SET-only,
+          non-replicating. BUT on the real sector-mom12 ledger a
+          flow-confirmation veto (flat when knowable month M-1
+          net_int<=0) improved total 3.58->3.98x, Sharpe 0.548->0.711,
+          maxDD -44%->-25%, circular-shift placebo p<0.003, both eras,
+          incremental to price momentum (2x2 separation within each
+          trail3 state) -> spec'd as paper variant
+          --flow-veto netint pending forward OOS. Investor-type
+          wayback coverage confirmed unusable (28 rows/5 dates).
+        confirms: [foreign flow as incremental confirmation input on top of regime6m for sector-mom12 (paper-candidate)]
+        contradicts: []
+        invalidates: []
+    revisit_after: '~24 months accrued daily flow rows (collector: research/fetch_set_investor_type.py) or a free historical daily source'
+    updated: 2026-12-18
+  - id: set-pead
+    idea: SET earnings-announcement surprise predicts 5-60d drift (post-earnings-announcement drift) — strongest anomaly prior in the literature, untested on SET.
+    domain: set
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Stocks in the top surprise tercile (actual EPS vs Yahoo
+      estimate) outperform the bottom tercile by a positive,
+      placebo-clean CAR spread over days 1-60 after the announcement,
+      harvestable LONG-only at close of t0 net of 0.70% RT costs.
+      NULL is a valid verdict.
+    data_needs: [SET EOD prices (have), SET newswire F45 earnings items (have), Yahoo .BK earnings_dates estimates (fetched), xlsx fundamentals panel (have)]
+    cards:
+      - lab-set-pead-study
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-set-pead-study.md
+        summary: >-
+          VERDICT: NULL for tradeable PEAD — real announcement-window
+          signal, no harvestable drift. 1,003 F45 earnings events, 50
+          tickers, 19 cohorts 2022Q1-2026Q2; Yahoo estimate-surprise
+          coverage 74% (746 events, primary per pre-registration).
+          T3-T1 CAR spread +2.51% d0 / +3.58% p5 / +2.75% p20
+          (cohort t 2.8-7.5, perm p<=0.0075) — but concentrated at the
+          announcement: post-entry d1-5 +1.07% n.s., d1-20 +0.25%
+          n.s., d1-60 -2.67% and d21-60 -2.92% significant REVERSAL
+          (after-close events d1-60 -4.11%). Pre-announcement m5_0
+          drift +2.93% p<0.001 (anticipation/momentum, not harvestable
+          ex-ante). Backtest close-of-t0 entry, 0.70% RT: H20 T3 +4.6%
+          vs SET50 +4.4% (+0.3%); H60 T3 +16.7% vs +8.0% (+8.6%) but
+          shifted-date placebo earns same-or-more (per-trade gross
+          +2.10% vs +1.54%, 73% of shifts beat real, p_beat=0.44) and
+          label-perm n.s. (0.16) — the H60 excess is stock-selection
+          momentum, not announcement-date PEAD. Scripts:
+          research/pead_{build_events,event_study,backtest}.py; data in
+          experiments/fdi-sector-impact/data/pead_*.
+        confirms: []
+        contradicts: [PEAD as a harvestable 5-60d drift anomaly on SET]
+        invalidates: []
+    revisit_after: 'only if a same-day (pre-close) execution path or intraday announcement feed makes the d0-d5 window tradeable — current close-of-t0 entry forfeits it'
+    updated: 2026-12-18
+  - id: set-lowvol-anomaly
+    idea: Long bottom-quintile 63d Parkinson-vol basket on the PIT all-listed SET universe earns a persistent low-volatility-anomaly premium vs SET50 — the only surviving signal of the microstructure factor sweep.
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: >-
+      Monthly-rebalanced EW basket of the lowest-Parkinson-vol quintile
+      of eligible PIT names beats SET50 buy-and-hold by a positive,
+      placebo-clean, era-consistent margin that survives realistic
+      implementation costs (>=1.5% RT) and tradable-size names
+      (>=50M THB/day liquidity floors). Falsified if the premium lives
+      only in stale-price/frozen names, concentrates below ~30
+      holdings, fails forward paper sign-tracking, or dies under
+      realistic spreads.
+    data_needs: [set_pit_stocks_tr TR panel (have, rebuilt daily), set50.csv bench (have), set_pit_sectors.csv + set_constituents_pit.csv for membership stats (have)]
+    cards:
+      - lab-set-microstructure-study     # OPS-1734 parent verdict (lowvol_quintile survivor)
+      - lab-lowvol-paper-promotion       # OPS-1743 implementability + forward paper
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/set-microstructure-study-2026-12-19.md
+        summary: >-
+          VERDICT (parent): lowvol_quintile = bottom-quintile 63d
+          Parkinson-vol, monthly rebalance, EW, PIT 290-name universe
+          2001-10->2026-12: +702.7pp excess vs SET50 BH (+1154.6% vs
+          +451.9%), positive all 3 eras (+253/+25/+18.5pp),
+          p_beat=0/500 random-basket placebo every era, survives
+          50M (+532pp) and 100M (+293pp) THB/day liquidity floors.
+          Mirror highvol_decile -538.7pp p_beat=1.0. Amihud illiq
+          E1-decayed NULL; margin-pledged NULL both directions;
+          short-interest deferred (API-gated).
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/lowvol-promotion-2026-12-19.md
+        summary: >-
+          IMPLEMENTABILITY (Leg A): basket = ~41 names/rebalance
+          (24-49), 242 distinct names over 288 rebalances; median pick
+          turnover 8.6M THB/day but p10 0.36M and a stale tail
+          (current basket holds TWZ pvol=0.0/~0 turnover — frozen-name
+          picks exist); 28% SET50 / 41% SET100 members, sector-
+          diversified, no market-cap column so size read via turnover
+          only. COST: premium survives 1.5% RT (+253.6pp; 1.0% RT
+          +510.8pp) though E2 era thins to +2.3pp at 1.5%. CONCENTRATION
+          (the kill shot for naive vehicles): top-20 retains only
+          32.1% of quintile excess; needs ~30+ names (top30 66%,
+          top50 146%); extreme tail is TOXIC — top5 = -284.8pp
+          (frozen/stale names). VEHICLE: no SET low-vol ETF exists
+          (verified — SET's own low-vol is a top-40 inverse-vol-weighted
+          research theme, not a listed product); direct basket of
+          ~40-50 positions is the only expression. CAPACITY: no bind
+          at ~1M THB book scale (6.8% participation at p10 pick);
+          thin tail binds ~5-10M THB.
+        confirms: [low-vol premium is real but needs ~30-50 name breadth — it is a basket factor, not a 20-name tilt]
+        contradicts: [top-20 concentrated low-vol vehicle]
+        invalidates: []
+      - at: 2026-12-19
+        ref: /home/tony/set-eval/paper/ledger_{oos,oos-liq50m,oos-liq100m}_lowvolq.csv
+        summary: >-
+          FORWARD PAPER (Leg B, live since 2026-12-19): job
+          set-lowvol-paper (tony_dell, daily 08:10, condition_path
+          gated until merge) marks three whole-history-recomputed
+          ledgers — unfloored quintile + 50M/100M THB/day floored
+          variants — vs SET50 BH. Entry = 2026-11-30 month-end, picks
+          verified PIT-identical to the backtest's last rebalance
+          (46/46 names); marking forward from 2026-12-01. First 12
+          sessions: unfloored +0.21% vs bench -2.39% (+2.6pp).
+        confirms: []
+        contradicts: []
+        invalidates: []
+    promotion_gate: >-
+      PRE-REGISTERED (card lab-lowvol-paper-promotion spec, before any
+      of this evidence): promote to advisory/book-tilt ONLY IF
+      (a) premium survives 1.5% RT costs [PASS — +253.6pp full-window
+      excess], (b) top-20 concentration retains >50% of quintile
+      excess [FAIL — 32.1%; ~30 names needed for >50%], (c) forward
+      paper tracks backtest sign after 3-6 months [PENDING — ledger
+      started 2026-12-19]. VERDICT 2026-12-19: gate NOT met -> stays
+      research finding + this register entry; no advisory, no book
+      tilt, no real trades. Revisit only if (i) forward paper
+      contradicts the backtest sign decisively (kill), or (ii) a
+      liquid expression emerges — NOTE the floored variants are thin:
+      liq50m/liq100m quintiles average only ~15/~10 names (min 2/1),
+      and the unfloored concentration curve says sub-30-name baskets
+      retain a minority of the premium, so the floor-survival result
+      needs its own concentration check before any book-tilt talk.
+    revisit_after: '2027-03-19 (3 months of forward paper) — evaluate gate (c); kill earlier if forward sign decisively contradicts'
+    updated: 2026-12-19
+
+  - id: set-cross-sectional-anomalies
+    idea: Cross-sectional anomalies on the PIT all-listed SET universe — 5d reversal, 21d momentum, 52w-high nearness, MAX/lottery — do any survive placebo + era splits net of costs?
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered batch (lab-anomaly-sweep, research/anomaly_sweep.yml):
+      monthly decile sorts on set_pit_stocks_tr (289 names, delisted
+      included), excess vs SET, permuted-signal placebo B=400. H1a
+      5d-reversal, H1b/H2 21d-momentum + 52w-high, H5 MAX — which
+      (if any) are real and tradeable net of ~0.7% RT?
+    data_needs: [set_pit_stocks_tr panel (have), set_pit_stocks SET bench (have)]
+    cards:
+      - lab-anomaly-sweep   # OPS batch, attempt 2
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening, pre-registered): THREE survivors.
+          (a) 5d REVERSAL — bottom-5d-decile beats top by +0.85%/5d
+          spread vs SET, p=0.0025, era-consistent (+0.91/+0.78%);
+          21d horizon REFUTES reversal and flips to momentum
+          (+0.86%/21d winner-minus-loser). (b) 52W-HIGH nearness —
+          George-Hwang confirmed: near-high decile +1.69%/21d excess,
+          spread +2.83%, era-consistent. (c) MAX/lottery NULL
+          (p=0.51). Caveats: decile EW includes illiquid names,
+          residual beta tilt on long-short legs, gross-vs-cost not
+          yet netted — next step is the microstructure-engine
+          net-of-cost + liquidity-floor backtest before any ledger.
+        confirms: [short-term reversal and 12m-ish momentum both real on TH all-listed]
+        contradicts: [MAX/lottery anomaly on SET]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-index-calendar-timing
+    idea: Index-level calendar timing on SET/SET50 — turn-of-month window and day-of-week asymmetry (Mon-negative/Fri-positive) as execution-timing overlays.
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-anomaly-sweep): TOM 4-day window mean beats
+      random-window placebo; weekday means differ (ANOVA). Tradeable
+      only as index-level timing (futures/ETF/unit trust), not
+      standalone alpha.
+    data_needs: [SET/SET50/MAI/SETHD index daily (have 1975+/2001+/2002+/2011+)]
+    cards:
+      - lab-anomaly-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-sweep-2026-12-19.md
+        summary: >-
+          VERDICT: TOM survives on mean-based placebo — +0.44%/4d
+          window SET (p=0.001), +0.57% SET50 (t=3.4), weak MAI/SETHD;
+          all-stock EW basket also +12bp/day -> broad effect, NOT the
+          mega-cap artifact feared (refines calendar_effects_scan's
+          NULL which used a per-window exceedance test). DOW survives:
+          Mon -13.6bp, Fri +16.4bp, F=17.1 p=0.0005, era-consistent.
+          Caveat: ~12 switches/yr index timing — margin vs costs and
+          vs the existing regime-gated books needs a dedicated study.
+        confirms: [turn-of-month and day-of-week effects are real on SET/SET50]
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          OPS-1743 gauntlet on the two sweep survivors. H3 TOM:
+          tradeable-window replication +0.50%/4d SET (t=3.5), +0.61%
+          SET50 (t=3.4, era-decaying +1.07->+0.15%); net +3-4%/yr at
+          0.25% RT but TOM-only UNDERPERFORMS SET50 buy-and-hold
+          (~9.2%/yr) — value is execution-timing overlay only.
+          VERDICT MONITOR. H4 DOW: standalone rotations die at any
+          nonzero cost; as month-end-entry overlay it is WRONG-SIGNED
+          (post-month-end Mondays earn +16bp — TOM dominates the
+          unconditional -13.6bp Monday) worth -0.73%/yr. VERDICT
+          KILL as strategy/overlay; raw weekday asymmetry remains a
+          microstructure fact for cost models only.
+        confirms: []
+        contradicts: [day-of-week as a timing signal on SET]
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/breadth-sweep-2026-12-19.md
+        summary: >-
+          B5 TOM-overlay interaction on the H2 52w-high paper sim
+          (breadth-sweep card): KILL. Compressing the monthly rebalance
+          into the TOM window (tom3/tom4 variants, gauntlet-identical
+          machinery, V0 Sharpe reproduced at 1.308) gives delta-Sharpe
+          -1.696/-1.349 net and -0.454/-0.210 even gross — every
+          variant loses to holding the full month. The index-level
+          TOM effect does NOT transfer to a stock-selection book:
+          the 52w-high edge accrues over the whole month and the
+          extra monthly turnover costs ~0.7%/mo. Refines this entry's
+          'execution-timing overlay' caveat — overlay value is
+          index/ETF-level only, not inside cross-sectional alpha.
+        confirms: []
+        contradicts: [TOM timing as an overlay on the SET 52w-high stock book]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-5d-reversal
+    idea: 5-day short-term reversal on SET — buy the loser decile, short/avoid the winner decile, weekly rebalance.
+    domain: set
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Pre-registered (anomaly-survivor-validation): the sweep's
+      +0.85%/5d loser-decile spread survives beta-neutralization AND
+      a share-count portfolio sim at >=10M THB/day liquidity floors
+      net of costs in >=2/3 eras. Falsified if net excess <=0 at the
+      base cost level or fails both liquidity floors.
+    data_needs: [SET PIT stock panels, TR prices, turnover — all present]
+    cards:
+      - lab-anomaly-sweep            # discovery (H1a)
+      - lab-anomaly-survivor-validation  # OPS-1743 gauntlet
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          VERDICT KILL. G1 PASS — residual retains 98% of the spread
+          (+0.83%/5d, t=3.44, both eras): the reversal is real, NOT a
+          beta artifact. But the portfolio sim is catastrophic:
+          -370.8pp excess over 24.6y, all 3 eras negative; turnover
+          1.77/rebalance (~31%/yr cost at base, ~66%/yr at 1.5% RT)
+          vs ~19%/yr gross. FAILS both 10M and 50M liquidity floors,
+          negative at every cost level, capacity binds >1M THB NAV.
+          Lesson: weekly full-decile turnover cannot be monetized at
+          SET retail costs; only an institutional-grade execution
+          stack could harvest it.
+        confirms: []
+        contradicts: [5d reversal as a harvestable SET anomaly]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-52w-high-momentum
+    idea: 52-week-high momentum on SET — long the top decile of names nearest their 52w high, monthly rebalance (George-Hwang). 21d-momentum sibling monitored alongside.
+    domain: set
+    source: card
+    stage: ledger
+    hypothesis: >-
+      Pre-registered (anomaly-survivor-validation): the near-52w-high
+      decile retains its spread after beta-neutralization, survives
+      share-count sim at liquidity floors net of costs, retains
+      premium at top-20 concentration, and stays positive in >=2/3
+      eras. Promoted to mark-only paper ledger; real allocation still
+      needs the paper evidence.
+    data_needs: [SET PIT stock panels, TR prices, turnover — all present]
+    cards:
+      - lab-anomaly-sweep            # discovery (H1b/H2)
+      - lab-anomaly-survivor-validation  # OPS-1743 gauntlet
+      - lab-set-52w-high-paper       # forward mark-only paper ledger
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/anomaly-survivor-validation-2026-12-19.md
+        summary: >-
+          VERDICT PROMOTE-TO-PAPER (H2). All gates pass: residual
+          retains 97% of +2.83%/21d spread (t=5.72) and the premium
+          sits in LOW-beta winners (decile beta 0.73 vs 1.20); month-
+          end top-decile sim +12,802pp excess (CAGR 22.9% vs ~5.5%,
+          Sharpe 1.31), eras +1196/+302/+105pp all positive;
+          survives 0.75%/side cost (+3,340pp); top-20 retains 97%.
+          CAVEATS: unfloored basket depends on sub-50M names — the
+          10M-floored variant earns +1,999pp (~14 names), 50M floor
+          ~+24pp; era decay real (E3 ~+4pp/yr). H1b 21d-momentum
+          sibling VERDICT MONITOR (fails 50M floor, dies at 1.5% RT,
+          era decay) — H2 is the better expression of the same
+          phenomenon. Paper card lab-set-52w-high-paper tracks both
+          floored and unfloored variants forward.
+        confirms: [52w-high momentum is implementable on SET PIT universe]
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/breadth-sweep-2026-12-19.md
+        summary: >-
+          B6 BOT rate-regime interaction (breadth-sweep card): NULL.
+          Rising vs falling policy-rate regimes show no difference in
+          near-52w-high decile fwd-21d excess (interaction +0.16pp,
+          label-permutation p=0.81; spread +0.93pp p=0.49; era
+          interaction flips sign). Rate-regime conditioning of the
+          momentum book is not supported. Same study's B5: TOM
+          execution overlay on this sim is a KILL (delta-Sharpe
+          -1.35 to -1.70 net) — see set-index-calendar-timing.
+        confirms: []
+        contradicts: [BOT policy-rate regime as a conditioning variable for SET momentum]
+        invalidates: []
+      - at: 2026-12-19
+        ref: docs/reports/set-52whigh-paper-2026-12-19.md
+        summary: >-
+          FORWARD PAPER LAUNCHED (card lab-set-52w-high-paper):
+          live/set_52whigh_paper.py tracks two whole-history-
+          recomputed ledgers from the 2026-11-30 completed month-end
+          (marking forward from 2026-12-01) — unfloored top-decile
+          (23 names, 223 eligible) and 10M THB/day floored (12 names,
+          118 eligible, strict subset), vs SET index BH, gauntlet-
+          verbatim masking. Dispatch-verified backtest on the shared
+          tier: +12,808pp unfloored (gauntlet +12,802 — conventions
+          confirmed) / +1,909pp floored (gauntlet +1,999; delta =
+          open-month rebalance convention + data vintage). All 3 eras
+          positive both variants; floored E1 nearly flat (+113pp) —
+          thin-name edge is early-era concentrated. First 12 forward
+          sessions: unfloored +2.71pp / floored +2.22pp vs SET -2.00%.
+          Job set-52whigh-paper declared (tony_dell daily 08:30,
+          condition_path pre-merge pattern) + units rendered;
+          production ledgers land ~/set-eval/paper/ post-merge.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    promotion_gate: >-
+      PRE-REGISTERED (card lab-set-52w-high-paper spec): the paper
+      ledger arbitrates whether the thin-name edge survives forward —
+      unfloored vs 10M-floored divergence IS the measurement (the
+      gauntlet showed +12,802pp unfloored vs +1,999pp floored; 50M
+      floor ~zero). Promote toward advisory/book-tilt ONLY IF after
+      3-6 months of forward marks (i) the floored variant keeps
+      positive excess vs SET, (ii) unfloored does not diverge
+      catastrophically below floored (thin-name decay signature),
+      and (iii) realized turnover stays near the ~1.1-1.2/rebalance
+      backtest level. Real allocation still needs the paper evidence
+      plus a capacity/vehicle answer for a ~14-23 name basket.
+    revisit_after: '2027-03-19 (3mo forward-mark checkpoint)'
+    updated: 2026-12-19
+
+  - id: set-breadth-divergence-timing
+    idea: SET index breadth divergence/catch-up signals — index near 52w-high with deteriorating 10d advance-decline breadth warns of reversal; index depressed-but-flat with improving breadth marks catch-up.
+    domain: set
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      Pre-registered (lab-breadth-factor-sweep, research/
+      breadth_sweep.yml): on breadth-valid days (n_stocks>=100 of the
+      291-name lab PIT universe), STATE-A near52w & nb10<0 ->
+      negative fwd-21d index excess; STATE-B dist52w<-10% & |ret21|
+      <=10% & nb10>0 -> positive fwd-21d excess. Both survived the
+      era-matched anchor placebo (B=2000) + era-split rule — but see
+      the overlap caveat in findings.
+    data_needs: [set_breadth_daily.csv (have, derived), SET index (have)]
+    cards:
+      - lab-breadth-factor-sweep
+      - lab-breadth-divergence-retest
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/breadth-divergence-retest-2026-12-19.md
+        summary: >-
+          VERDICT (final): KILL both states. Episode-level re-test
+          (pre-registered research/breadth_divergence_retest.yml,
+          gap-21 clustering + matched-spacing placebo + circular-
+          shift robustness, B=2000): B2a gap-21 episodes n=32
+          +0.19%/21d WRONG SIGN p=0.64 (circ 0.63); B2b n=37
+          -0.28%/21d WRONG SIGN p=0.34 (circ 0.53). B2b's attractive
+          contiguous/thinned anchor p (0.017/0.0025) collapse under
+          the clustering-preserving placebo (0.25/0.18) — confirmed
+          daily-state autocorrelation artifact. T2 decomposition:
+          distance-from-high gate ~irrelevant (near52w-alone episodes
+          +2.53% BULLISH p~1.0; flat-alone NULL) — nb10 sign carries
+          the effect in ALL distance regimes, motivating the simpler
+          breadth-momentum hypothesis (separate card
+          lab-breadth-momentum-nb10). T4 overlay gated out — no
+          promote-to-overlay-study.
+        confirms: []
+        contradicts: [breadth divergence/catch-up as index-timing signals on SET]
+        invalidates: [B2a/B2b screening survivors from breadth-sweep-2026-12-19]
+      - at: 2026-12-19
+        ref: docs/reports/breadth-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening): TWO survivors, both index-level
+          timing. B2a divergence-top: -0.74%/21d fwd excess vs SET,
+          t=-5.27, p=0.005, era-consistent (-0.68/-0.79%). B2b
+          catch-up mirror: +0.93%/21d, p=0.0005, era-consistent
+          (+1.46/+0.40%). CAVEAT: signal days cluster into episodes;
+          episode-start robustness is weaker (B2a n=110 p=0.38,
+          B2b n=77 p=0.068, signs still consistent) — daily-state
+          p-values are biased by within-episode autocorrelation.
+          Sibling breadth tests all NULL: thrust continuation
+          (B1a/B1b era-flip), contrarian extremes (B3, and tail-hi
+          actually shows post-hoc CONTINUATION +1.44%/21d worth a
+          fresh pre-reg), turnover-value regime (B4 era-flip).
+          Next step before promotion talk: episode-level /
+          non-overlapping re-test + incremental-value check vs the
+          index's own distance-from-high; possible use as regime
+          overlay on the 52w-high book.
+        confirms: []
+        contradicts: [breadth-thrust continuation prior on SET]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: set-breadth-momentum-nb10
+    idea: >-
+      10-day net advance-decline breadth sign (nb10 = mean of
+      (advancers-decliners)/n_stocks over trailing 10td) predicts
+      next-21d SET index excess return — breadth MOMENTUM, not
+      divergence. nb10<0 -> negative fwd exc, nb10>0 -> positive,
+      in ALL distance-from-52w-high regimes.
+    domain: set
+    source: card
+    stage: captured
+    hypothesis: >-
+      MOTIVATED POST-HOC by the B2 retest 2x2 decomposition
+      (docs/reports/breadth-divergence-retest-2026-12-19.md): the
+      distance gate added ~nothing while nb10 sign separated
+      ~1.3-2.2pp of fwd-21d excess in every dist52 decile. NOT yet a
+      tested hypothesis — daily cell means are autocorrelation-
+      suspect; MUST be pre-registered with the episode-level +
+      circular-shift placebo discipline before any belief.
+    data_needs: [set_breadth_daily.csv (have), SET index (have)]
+    cards:
+      - lab-breadth-momentum-nb10
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/breadth-divergence-retest-2026-12-19.md
+        summary: >-
+          Origin evidence (descriptive only, autocorrelation-
+          suspect): 2x2 cells — nb10<0: -0.74% (near52w) / -0.64%
+          (elsewhere); nb10>=0: +0.59% / +0.21%; nb10>0: +0.93% /
+          +0.82%. near52w-alone episodes +2.53%/21d (bullish);
+          flat-alone NULL. Distance gate ~irrelevant.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: corporate-political-event-classes
+    idea: >-
+      Event-study sweep of untested corporate + political classes on SET —
+      exec changes, product launches, M&A, buybacks, rights issues,
+      dividend announcements (Tony ask 2026-12-19: "have we explored them
+      all yet?"). CAR [-1,+1]/[-1,+5]/[-1,+21] vs matched placebo.
+    domain: set
+    source: card
+    stage: verdict-survives
+    hypothesis: >-
+      Pre-registered per-class directions (buyback bullish, rightsIssue
+      bearish-dilution, dividend bullish, exec/product/M&A two-sided,
+      political tiny-n). Survives = CAR distinct from same-t0 matched
+      non-event placebo after era-split, per prereg.yml rules.
+    data_needs: [SET newswire filings 2022-2026 (API floor), pit_th panels, hand-built political calendars]
+    cards:
+      - lab-corporate-political-events
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/event-study-corporate-political-2026-12-19.md
+        summary: >-
+          8 classes scored on 266,712 SET filings (2022-01..2026-12,
+          API's full reach) + 2 political calendars. BUYBACK PROMOTE —
+          strongest corporate-event anomaly yet: +2.86% announce-day,
+          +5.28%/21d, era-stable, both placebos (n=106). MA PROMOTE but
+          regime-conditional: -3.44%/21d concentrated 2024-26 (e1~0).
+          Dividend-announcement MONITOR confirms xdate verdict via
+          independent anchor; post-hoc no-div subgroup -1.43%/5d
+          (p<0.001, n=218) — hypothesis-generating. Rights-issue KILL
+          fragile/NULL-leaning. Exec-change powered NULL (n=1365).
+          Product-launch NULL but data-limited (filings can't see real
+          launches). Political NULLs structural (n=6/8, no outcome
+          variance). Store +3,629 records; taxonomy updated.
+        confirms: [buyback announcement drift is real and tradeable-sized on SET]
+        contradicts: [rights-issue dilution drift; exec-change signal; naive M&A bullishness]
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: news-event-chatter-car
+    idea: >-
+      Aggregated pre/post-window news chatter around catalog events
+      (volume, lexicon sentiment, burst, first-seen lead) correlates with
+      event CAR magnitude / sign-hit / continuation beyond a matched
+      non-event placebo — crowd anticipates or momentum-follows.
+    domain: macro
+    source: card
+    stage: verdict-dead
+    hypothesis: >-
+      At least one chatter metric (pre_n, pre_sent, slope, burst, lead)
+      correlates with |CAR_m5_0| or sign_hit, or post-window sentiment
+      drift predicts p5/p20 continuation, with placebo comparison —
+      falsified if all correlations stay non-significant at n>=40 scored
+      events.
+    data_needs: [news_candidates pool (have, 16.7k), catalog+class events (have), SET/US price panels (have), news_sentiment lexicon]
+    cards:
+      - lab-event-news-window-study
+      - lab-gdelt-news-backfill
+      - lab-news-event-stock-study
+    lessons: []
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/news-event-chatter-car-window.yml
+    findings:
+      - at: 2026-12-16
+        ref: docs/reports/2026-12-16-event-news-window-study.md
+        summary: >-
+          research/event_news_study.py end-to-end: 7,422 url-deduped
+          candidates x 192 events -> 538 links -> per-window aggregates
+          -> market-model CARs vs 400 placebo rows. 16 events scored
+          (pool-age-limited): all correlations non-significant, event
+          |CAR| vs placebo p=0.81 — underpowered NULL; pre_n placebo
+          "win" flagged tautological (event-term matching clusters
+          near event dates by construction).
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-18
+        ref: docs/reports/2026-12-18-gdelt-backfill-event-news.md
+        summary: >-
+          GDELT artlist backfill +9,246 candidates (6-host shard, ~10%
+          of plan under brutal throttle); re-run at 46 scored events:
+          verdict stays NULL — no CAR-predictive power from aggregated
+          chatter. One negative pre_n-vs-signhit cell (rho=-0.50,
+          p=0.016, n=23) is multiple-comparison noise; the CAR-side
+          placebo legs (absCAR, car_p20) are the honest tests and both
+          null. Report verdict: "a verdict, not a failure."
+        confirms: []
+        contradicts: [pre/post news chatter volume+sentiment as a CAR predictor at n=46]
+        invalidates: []
+      - at: 2026-12-20
+        ref: experiments/gold-thb-usd-causality/screens/runs/news-event-chatter-car-window-20261219T205809Z.json
+        summary: >-
+          Screens-harness eval (dispatch 25691220-035409; subprocess
+          wrap of research/event_news_study.py via new
+          event_news_study_json parser): 20 cells, 0 survivors on the
+          canonical RSS pool — n_scored=26, NOT the n=46 verdict run:
+          the +9,246 GDELT merge never reached the canonical store
+          (stranded in a cleaned dispatch worktree; follow-up carded).
+          Script verdict string reads "weak-positive" but is driven by
+          a disqualified n=6 post_slope correlation and the
+          tautological d_placebo/pre_n leg — parser suppresses both;
+          every honest CAR-side cell is null. verdict-dead stands.
+        confirms: [chatter adds no measurable predictive power over event CARs]
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-20
+
+  - id: news-event-promoted-car
+    idea: >-
+      Promoted general-news events (feeds -> candidates -> human/agent
+      promote -> catalog/news_events_{th,us}.jsonl) mapped to sector
+      baskets or single tickers produce market-model CARs whose sign
+      agrees with declared direction (dir_map) more often than chance —
+      the assessment lane, not a chatter predictor.
+    domain: macro
+    source: card
+    stage: screening
+    hypothesis: >-
+      sign_hit rate across basket x window cells exceeds 50% once the
+      promoted catalog reaches ~30 events; at n=5 the lane is
+      underpowered and monthly news-event-rescore accumulates n.
+    data_needs: ["catalog/news_events_{th,us}.jsonl (have)", "SET+US price panels (have)", "sector_map.yml (have)"]
+    cards:
+      - lab-news-event-stock-study
+      - lab-news-event-feeds-review
+    lessons: []
+    screens:
+      - experiments/gold-thb-usd-causality/screens/hypotheses/news-event-promoted-car-signhit.yml
+    findings:
+      - at: 2026-12-20
+        ref: docs/ssot/event-taxonomy.yml
+        summary: >-
+          Lane fully wired and live on idc03: news-event-feeds (daily
+          06:05, 13 theme + per-stock RSS -> candidates + card digest),
+          news-event-study (daily 06:35, price refresh + CAR recompute),
+          news-event-rescore (monthly, window-study history),
+          primary-source-boi (15m). Catalog holds 5 promoted events
+          (Motor Expo 2026 TH, RBA gold sale US, 3 FDI/BOI promotes);
+          taxonomy class news_event verdict NULL — explicitly
+          thin-n/underpowered, needs volume. Seeds + single-ticker
+          baskets (GLD, AUDUSD=X) verified in
+          catalog/news_events_{th,us}.jsonl; xau lexicon sell-side fix
+          landed (commit 2531c48e2ff). Register entry added by
+          dispatch 25691220-033240 — prior evals ran through dedicated
+          event-study machinery (research/event_news_study.py,
+          news_event_study.py), not the screens harness: CAR hypotheses
+          do not fit run_screen.py plugins. No survivors -> nothing
+          feeds set_stock_screen/overlay gates.
+        confirms: []
+        contradicts: []
+        invalidates: []
+      - at: 2026-12-20
+        ref: experiments/gold-thb-usd-causality/screens/runs/news-event-promoted-car-signhit-20261219T205806Z.json
+        summary: >-
+          Screens-harness eval (dispatch 25691220-035409; subprocess
+          wrap of news_event_study.py via new news_event_es_cells
+          parser — CAR hypotheses now fit the harness as wrapped
+          bespoke scripts, correcting the earlier "does not fit"
+          note): 27 basket x window sign_hit cells, 0 survivors.
+          Pooled hit_rate 0.744 (32/43) but every cell n<10 —
+          underpowered by design at 5 promoted events; hypothesis
+          needs ~30. Stage stays screening; monthly rescore
+          accumulates n. No survivors -> nothing feeds
+          set_stock_screen/overlay gates.
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-20
+
+  - id: perm-entropy-vol-regime
+    idea: Low permutation-entropy (structured) regimes on SET50 precede higher forward realized vol — PE as a regime covariate for the FLAT/regime overlay.
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-signal-processing-sweep, research/
+      signal_sweep.yml S4): rolling 60d permutation entropy (m=3,
+      tau=1) bottom tercile -> higher next-5d/21d |forward return|
+      vs top tercile, era-matched label-permutation placebo.
+      NULL is a valid verdict; saturation caveat pre-registered
+      (PE~0.98 ceiling).
+    data_needs: [SET50 daily close (have)]
+    cards:
+      - lab-signal-processing-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/signal-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening): SET50 low-PE tercile -> +0.28%/5d and
+          +0.46%/21d forward |return| spread vs high-PE, p=0.001/0.002,
+          era-stable — clears Bonferroni (~14 cells). Signed-return
+          cell also nominally survives (-0.43%/21d, p=0.025) but sign
+          is economically odd and likely vol-confounded — treat as
+          weak. XAUUSD/USDTHB cells era-inconsistent NULL. PE
+          saturates ~0.98 (m=3 ceiling confirmed); the low tail is
+          where all signal lives. Next step: test as covariate in the
+          FLAT-regime ledger / regime overlay — does conditioning on
+          PE-tercile improve an existing book's vol timing?
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: xau-ar-surprise-reversal
+    idea: AR(5)-residual surprise on XAUUSD predicts 5d reversal (top surprise quintile -> negative fwd excess).
+    domain: gold
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-signal-processing-sweep S1): rolling
+      504d AR(5) residual surprise quintiles on daily log returns;
+      top-vs-bottom signed-surprise spread on next-5d forward excess
+      return, reversal direction, label-permutation placebo B=1000.
+    data_needs: [xau_usd.csv daily close (have)]
+    cards:
+      - lab-signal-processing-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/signal-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening, WEAK single cell): XAUUSD signed-
+          surprise top-vs-bottom -> -0.19%/5d fwd excess, p_less=0.017,
+          era-stable (-0.15/-0.22%) — the only prereg-direction
+          survivor in S1. Does NOT clear Bonferroni (0.017 > 0.0036).
+          Sibling series break the pattern: SET50 shows significant
+          CONTINUATION instead (+0.63%/21d, p=0.011 — surprise =
+          short-horizon momentum on equities), USDTHB NULL. |surprise|
+          -> |fwd| on SET50 is plain vol clustering (noted, not
+          claimed). Next step if pursued: non-overlapping event study
+          + check overlap with the existing 5d-reversal ledger entry
+          (set-5d-reversal is verdict-dead on SET — this is XAU-only).
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+# Running totals of tests per family — FDR disclosure source. The screens
+# harness appends runs/*.json per execution; declared counts below come from
+# the reports' own multiple-testing notes. approx:true = estimate, not exact.
+experiment_counts:
+  anomaly-sweep:
+    tests: 12
+    approx: false
+    basis: "12 pre-registered hypotheses, one batch (lab-anomaly-sweep); per-hypothesis placebo reps B=20-2000"
+    updated: 2026-12-19
+  anomaly-survivor-validation:
+    tests: 7
+    approx: false
+    basis: "6 survivors x <=6 pre-registered gauntlet gates (beta/liq/cost/capacity/concentration/era) + 3 H9 overlay variants + 4 H10 series variants; gates are robustness checks, selection risk lived in anomaly-sweep"
+    updated: 2026-12-19
+  moc-trade-release:
+    tests: 448
+    approx: true
+    basis: "8 event sets x 7 panels x 8 CAR windows (9933 event-level obs)"
+    updated: 2026-12-16
+  industry-linkage:
+    tests: 1943
+    approx: false
+    basis: "wave-1 483 directed pairs + wave-2 930 ever-mode + 530 pit-mode pairs"
+    updated: 2026-12-15
+  set-sector-rotation:
+    tests: 120
+    approx: true
+    basis: "eval grid: ~15 fine + ~7 coarse groups x lookbacks x horizons x regime splits + paper variants"
+    updated: 2026-12-14
+  seasonal:
+    tests: 5
+    approx: true
+    basis: "first pass 2 windows (oil, gold-CNY) + harness screen 3 cells (Dec-Jan XAU)"
+    updated: 2026-12-15
+  event-calendar:
+    tests: 360
+    approx: true
+    basis: "8 classes x baskets x 5 CAR windows x 2 placebo kinds (all-days + month-matched), bootstrap mean tests B=4000"
+    updated: 2026-12-15
+  gold-thb-causality:
+    tests: 1
+    approx: false
+    basis: "harness pair-corr XAU->USDTHB lag-1 (honest null, t=-0.42)"
+    updated: 2026-12-15
+  vi-us:
+    tests: 90
+    approx: true
+    basis: "85 names scored + EDGAR pilot v1/v2 + validation runs"
+    updated: 2026-12-14
+  global-indexes:
+    tests: 110
+    approx: true
+    basis: "wave-1 3 hypotheses over ~24-series corr grids + wave-2 50-test screen"
+    updated: 2026-12-14
+  gold-lab:
+    tests: 6
+    approx: true
+    basis: "DXY/VIX/US10Y/SPX correlate variants (H-C)"
+    updated: 2026-12-14
+  mid-cap:
+    tests: 6
+    approx: true
+    basis: "3 horizons quintile spreads + 3 replay universe variants"
+    updated: 2026-12-14
+  verdict-calibration:
+    tests: 0
+    approx: false
+    basis: "not yet metered — verdict/forecast ledgers accumulate evidence passively"
+    updated: 2026-12-15
+  news-sentiment:
+    tests: 40
+    approx: true
+    basis: "overlay eval cells across 4 assets x horizons x states"
+    updated: 2026-12-14
+  news-event-study:
+    tests: 95
+    approx: true
+    basis: "window study 4 hypotheses x ~10 chatter-metric/CAR correlation+placebo cells (n=16 then n=46 GDELT re-run) + promoted-event sign_hit cells (5 events x baskets x 8 windows, obs-level not independent tests) + 2 screens-harness configs 2026-12-20 (20 chatter cells on canonical pool n_scored=26 + 27 sign_hit cells, both 0 survivors)"
+    updated: 2026-12-20
+  etoro:
+    tests: 0
+    approx: false
+    basis: "catalog stage only — no tests run"
+    updated: 2026-12-14
+  bovespa-overlay:
+    tests: 10
+    approx: true
+    basis: "overlay variants on sector paper ledger"
+    updated: 2026-12-14
+  set-foreign-flow:
+    tests: 272
+    approx: false
+    basis: "17 baskets x {fz24,fz12} x {buy,sell} x h{1,3}m x lag{0,1} episode-level cells + 6 strategy legs x 200 shifted-placebo Sharpes + regime interaction"
+    updated: 2026-12-18
+  set-pead:
+    tests: 48
+    approx: true
+    basis: "3 surprise variants x 10 CAR windows (cohort-t + perm each) + 2 holds x 4 trade variants + 2 holds x 3 placebo families x 200 boots + after-close split"
+    updated: 2026-12-18
+  set-lowvol:
+    tests: 21
+    approx: true
+    basis: "parent study 9 pit variants (incl 2 liquidity floors, 500-boot placebo each) + implementability pass: 8 fixed-topK concentration cells + 4 cost-sensitivity cells (deterministic re-sims, no new placebo)"
+    updated: 2026-12-19
+  breadth-sweep:
+    tests: 20
+    approx: true
+    basis: "6 pre-registered hypotheses: B1 4 anchor cells, B2 4 (daily+episode), B3 3, B4 4 monthly cells, B5 6 portfolio variants, B6 3 regime contrasts; B=2000 placebo each"
+    updated: 2026-12-19
+  breadth-divergence-retest:
+    tests: 8
+    approx: true
+    basis: "2 signals x {T1 episode anchor+circular-shift x2 clusterings, T2 conditional+distance-alone, T3 thinned+circular-shift} + gated T4 (not run); B=2000"
+    updated: 2026-12-19
+  signal-sweep:
+    tests: 14
+    approx: true
+    basis: "6 pre-registered hypotheses: S1 3 series x 2 horizons x 3 cells, S2 3 series x 2 horizons drift + zigzag validation, S3 2 CUSUM thresholds + B2a ref, S4 3 series x 2 horizons x 2 targets, S6 3 series x 2 targets; S5 descriptive; B=1000 placebo each"
+    updated: 2026-12-19

@@ -1,0 +1,57 @@
+job: dispatch-zero-commit-retry
+title: >-
+  Zero-commit dispatch classification + bounded auto-retry in merge-sweep
+  (ops-dispatch-zero-commit-retry) — an exit=0 session that commits
+  nothing is now a named failure class, not a generic gate failure
+date: 2026-12-19
+domain: board
+card: ops-dispatch-zero-commit-retry
+summary: >-
+  Evidence (chat 2026-12-19): lab-book-advisory-overlay dispatched on
+  con01 exited 0 in ~7min/41s CPU with zero commits — 'branch head is
+  just an old base commit', merge-sweep counted it a failed attempt and
+  the card parked in review needing a manual do=retry. That is a
+  detectable, mechanical failure class. merge-sweep's verified gate
+  already detected it (gate returns zero_commit=True); this change
+  gives the class its own retry semantics instead of sharing the
+  generic failure text.
+changes:
+  - >-
+    scripts/board/merge-sweep.py — fail_attempt() gained a `salvage`
+    flag and a consecutive-streak counter
+    (action.sweep.zero_commit_streak, stamped beside the existing
+    sweep.zero_commit timestamp the QC scoreboard reads). Under the
+    attempt cap a zero-commit now requeues with a loud
+    'zero-commit retry n/N' comm; at MERGE_SWEEP_ZERO_COMMIT_STREAK
+    (default 2) consecutive zero-commits — or at the attempt cap, or
+    when salvage evidence exists — the card parks status=failed with
+    'zero-commit xN … likely provider/session error, needs
+    investigation' plus a one-line fleet-vitals cross-check read from
+    the newest ~/.local/state/fleet-vitals.jsonl snapshot (never a
+    live probe — the sweep stays cheap). Non-zero-commit failures
+    reset the streak; a verified stamp pops it so a reopened card
+    counts fresh. _merge_head computes salvage as dirty>0 or
+    wt_exists with an unreadable status (dirty=None) — dirty>0 never
+    reaches the gate (sweep_card flags+returns earlier), so the
+    reachable case is the ambiguous probe.
+  - >-
+    tests/board/test_merge_sweep.py — six new cases: retry comm +
+    streak stamp, cap park with investigation comm, consecutive-
+    streak escalation under the cap, non-zero failure resetting the
+    streak, merge-conflict NOT classified zero-commit, and the
+    salvage guard via direct fail_attempt.
+notes: >-
+  Single-writer choice: kanban-dispatch's merge_pending_one treats
+  close_out's empty_session as a plain noop and leaves the card for
+  merge-sweep — kept that way deliberately. merge-sweep is the only
+  actor that runs the verified gate, so it owns the zero-commit
+  streak; an early requeue in kanban-dispatch would flip status to
+  queued before the sweep could count the streak and would break
+  consecutive-failure detection. The detector line
+  ('session produced no commits — NOT verified') still comes from
+  dispatch_repos.close_out_notes.
+verify: >-
+  python3 -m unittest tests.board.test_merge_sweep — 75 tests OK
+  (6 new). Simulated zero-commit dispatch (exit_code=0, wt head ==
+  base) auto-requeues with status=queued, column=backlog,
+  'zero-commit retry 1/2' comm.

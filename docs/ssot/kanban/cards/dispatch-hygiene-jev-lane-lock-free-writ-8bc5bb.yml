@@ -1,0 +1,118 @@
+id: dispatch-hygiene-jev-lane-lock-free-writ-8bc5bb
+title: Dispatch hygiene — JEV_LANE lock-free write, ops_event dead collection, push-probe under flock
+column: done
+updated: 2026-12-16 09:18
+tags:
+- dispatch
+- kanban-dispatch
+- hygiene
+- bugfix
+spec: 'Audit 2026-12-15 (dispatch pipeline review). DEPENDS on the claim-cycle race card landing first (same file).
+
+
+  S7 kanban-dispatch.py:1181-1210 — JEV_LANE=1 path mutates a.lane/lane_source/model on a card loaded BEFORE any
+  lock and save_card()s lock-free: read-modify-write stomp vs board-api writes. Fix: move classification persist
+  inside _with_lock with fresh re-read.
+
+
+  S8 kanban-dispatch.py:626-640 — ops_event still POSTs collection ''ada-ha-events-tony'' though comment says events
+  moved to mddb-ops (''pre-split residue''). kanban_retry audit lines may land in a dead collection — invisible
+  to ops digest. Fix: repoint collection or verify mddb-ops alias resolves; drop stale comment.
+
+
+  S9 kanban-dispatch.py:1836 vs 1698-1699 — push_capable can run ~45s git push --dry-run INSIDE the card flock when
+  _PUSH_PROBE_CACHE misses (TTL 300s, repo not in prescan warm set). Recreates the 2026-11-17 lock-convoy on slow
+  path. Fix: fail-closed defer (skip claim + note) on cache miss under lock instead of probing.
+
+
+  Acceptance: JEV_LANE path persists under lock; ops_event lands in live collection (verify one retry event visible
+  in digest); no network probe inside flock (add cache-miss defer + test).'
+ref: OPS-2615
+comms:
+- at: 2026-12-15 20:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-15 20:18
+  from: devin
+  text: depends on OPS-2613 (same file kanban-dispatch.py) — dispatch after it merges
+- at: 2026-12-16 08:59
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-16 08:59
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-16 08:59
+  from: tony
+  text: queued for processing
+- at: 2026-12-16 08:59
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-16 08:59
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.08 > 0.75)'
+- at: 2026-12-16 09:00
+  from: tony-dell
+  text: claimed
+- at: 2026-12-16 09:00
+  from: chaba
+  text: started devin-task-25691216-090039-audit-2026-12-15-dispatch-pipe on tony-dell (dispatch executor=devin)
+- at: 2026-12-16 09:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): Card premise "idc02 live file absent" was stale within hours — a parallel
+    dispat; The `write`/`read`/`edit` file tools intermittently resolved paths to a stale si; board-api `POST /request`
+    returns "board write lock saturated — retry" under flo; [test-embed-pool-render-stale-dead-hosts] primer injected
+    8 lesson(s): The chaba; A new pytest file under tests/ contributes nothing to the chaba merge gate unles; Board
+    write lock saturates under kanban-commit races — retry '
+- at: 2026-12-16 09:09
+  from: devin
+  text: 'done — S7 fixed (lane classification now persists via _with_lock fresh re-read, existing lane wins), S9
+    fixed (push_capable_locked tri-state; cache miss under flock defers instead of 45s probe; evaluate/_flag_unclaimable
+    use cache-only probe), S8 verified no-change (ops_event already on live mddb-ops :11025/ada-ha-events-tony —
+    probe doc round-tripped; adjacent ops-digest limit=100 arbitrary-page bug carded OPS-2641). 10 new tests in
+    test_claim_cycle_races.py; merge-gate suite 245 green. Commit '
+- at: 2026-12-16 09:11
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691216-090039-audit-2026-12-15-dispatch-pipe/transcript.json | devin-task-25691216-090039-audit-2026-12-15-disp'
+- at: 2026-12-16 09:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-16 09:11
+  from: chaba
+  text: pushed dispatch/25691216-090039-audit-2026-12-15-dispatch-pipe to origin
+- at: 2026-12-16 09:11
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 81.0s)
+- at: 2026-12-16 09:11
+  from: chaba
+  text: auto-merged 963821c1 (dispatch/25691216-090039-audit-2026-12-15-dispatch-pipe) → origin/master
+- at: 2026-12-16 09:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691216-090039-audit-2026-12-15-dispatch-pipe,
+    branch dispatch/25691216-090039-audit-2026-12-15-dispatch-pipe'
+- at: 2026-12-16 09:18
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797386359
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691216-090039-audit-2026-12-15-dispatch-pipe
+  result: 'exit=0 25691216-090039-audit-2026-12-15-dispatch-pipe/transcript.json | devin-task-25691216-090039-audit-2026-12-15-dispatch-pipe.service:
+    Consumed 3min 54.125s CPU time over 8min 45.779s wall clock time, 1.3G memory peak, 716.3M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-16 09:00
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-16 09:18
+  note: verified — evidence checks green, closing itself

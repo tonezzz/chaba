@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/devin-session-prune-now.yml",
+ "slug": "ansible-playbooks-devin-session-prune-now-yml",
+ "audited_at": "2026-12-12T21:47:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "On-demand door for the declared Devin session prune/hide jobs: runs scripts/devin/session-prune.py directly on tony-dell+tony-omen with tunable prune_mode (prune|hide) and prune_days (default 14, matching the ssot.jobs units).",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Host targeting verified against ssot.jobs.yml: the playbook's hardcoded `hosts: tony-dell,tony-omen` exactly matches the two declared jobs that own this script — devin-session-prune (tony_omen Sun 03:00, tony_dell Sun 02:30) and devin-session-hide (hourly, both hosts). No third host runs session-prune jobs, so the literal list is the correct scope; mn01/idc03 correctly absent.",
+  "Script path is the canonical exec checkout: prune_repo=/home/tony/CascadeProjects/chaba matches the per-host job-execution checkout convention (AGENTS.md exec-checkout sync) that the systemd units' %h/CascadeProjects/chaba also use — playbook and timers converge on the same code.",
+  "Defaults match the declared units: prune_days=14 and --days semantics identical to both devin-session-prune units; hide mode maps to --hide-finished identical to devin-session-hide; the header documents that guards are unchanged (quick_check gate, needs-input/live-lock/dirty-worktree/unmerged-branch keeps, interactive sessions never touched) — verified the referenced script exists at scripts/devin/session-prune.py.",
+  "Right-sized for an on-demand operator tool: gather_facts:false, become:false (per-user sessions.db, no privilege needed), single command task + JSON parse + summary debug; --limit examples documented; ansible-playbook --syntax-check clean.",
+  "Referenced from the declaring SSOT itself: both devin-session-hide job notes in ssot.jobs.yml name this playbook as the on-demand deep-clean door — SSOT and playbook point at each other."
+ ],
+ "drift_or_risk": [
+  "MINOR: hosts are a literal list, not an inventory group — if a third host ever gains a devin-session-prune job the playbook silently won't cover it. Acceptable today (exact parity with ssot.jobs), but a `devin_session_hosts` group would make the coupling explicit; noted, not blocking.",
+  "MINOR: `changed_when: true` unconditionally — the hide path is a no-op when nothing is hidden, so reruns report changed even when the DB was untouched; cosmetic for a manual tool.",
+  "MINOR: no --check/--diff dry-run story (it is a mutating command task), but the script's own guards plus the hide mode being delete-free give a safe preview path (`-e prune_mode=hide`); consistent with procedure for a bounded manual op."
+ ],
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; ansible-lint (name[template] warning only); verified scripts/devin/session-prune.py exists, ssot.jobs.yml devin-session-prune/devin-session-hide entries (tony_omen + tony_dell, --days 14, --hide-finished) match playbook defaults and host list; job notes explicitly reference this playbook."
+}

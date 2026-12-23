@@ -1,0 +1,135 @@
+id: trading-trendline-god-family-phase1-score
+title: Trendline God family Phase 1 — score 32 frozen cells + verdict
+column: done
+updated: 2026-12-19 16:39
+spec_verified: '2026-12-19'
+brief: 'Follow-on to OPS-2660 (done 2026-12-19): Phase 0 froze T1 Donchian (24 cells), T2 regression-channel (8),
+  T4 index alias (+0 dedup), T3 pivot phase-2 gated — registered-before-score, trials pending +32. This card runs
+  the actual scoring.'
+priority: high
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- set
+- research
+spec: 'Run experiments/trading-strategy-eval/trendline_eval.py per docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md
+  (freeze record = the contract; README has commands). Data: set_pit_stocks TR panels + index CSVs on the exec checkout
+  where lab data lives (tony-dell ~/CascadeProjects/chaba or copy archive — dispatch primer warned worktrees lack
+  gitignored lab data).
+
+  SCOPE: canonical 32 cells ONLY in phase 1 (trend-donchian 24 + trend-regression-channel 8); sensitivities (decile
+  cohort, pre-2016 window) only if canonical results justify — each scored parameterization increments multiple_testing.cumulative_scored_variants
+  (1119 -> 1151 expected) and pending_pre_registrations must be reconciled.
+
+  OUTPUT: scorecard-schema scorecards per cell + family roll-up docs/reports/trading-strategy-eval/trendline-god-family-phase1-<date>.{md,json};
+  split-half at 2021-01-01; NW-t lag 5; per-cell-ordinal DSR vs trials; scored window hard-capped 2026-12-18 (forward
+  holdout 2026-12-19->2027-06-30 untouchable).
+
+  VERDICT per wave-2 seven-point contract -> recommendation per candidate: reject / incubate-forward / candidate-for-paper.
+  Survivors get status updates in strategy-registry.json + wiki per-God pages; T3 stays gated unless T1/T2 show
+  life.
+
+  Done-when: scorecards + registry trials incremented + verdicts recorded on this card. Research-only, advisory.'
+ref: OPS-2692
+comms:
+- at: 2026-12-19 16:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 16:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 16:18
+  from: chaba
+  text: classified as devin (fallback conf 0.17)
+- at: 2026-12-19 16:18
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 16:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.43 > 0.7)'
+- at: 2026-12-19 16:18
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:20
+  from: con01
+  text: claimed
+- at: 2026-12-19 16:22
+  from: chaba
+  text: started devin-task-20261219-162151-run-experiments-trading-strate on con01 (dispatch)
+- at: 2026-12-19 16:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; Dispatch worktrees for this program need NO data copy when the task is a verdict; Dispatch worktrees
+    lack the gitignored experiment `data/` — point `--data` at th; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; [trading-corporate-action-total-return] primer injected 8 lesson(s): Dispatch wo; Dispatch worktrees lack
+    `experiments/fdi-sector-impact/data/`'
+- at: 2026-12-19 16:23
+  from: devin
+  text: 'Phase 1 started on con01 worktree. Env: built worktree .venv (pandas 3.1.2/numpy 2.5.5 — no host venv had
+    pandas). Data: $DATA_DIR/gold-thb-usd-causality/data has set_pit_stocks_tr (290 TR panels), set_pit_stocks raw,
+    set50/set100/mai index CSVs. Registry baseline trials=1119, pending_pre_registrations=+32 confirmed. Running
+    --selftest then canonical 32-cell score.'
+- at: 2026-12-19 16:32
+  from: devin
+  text: 'DONE — phase-1 scored all 32 canonical cells (trend-donchian 24 + trend-regression-channel 8), trials 1119->1151.
+    Verdicts: T1 trend-donchian INCUBATE-FORWARD (weak) — not falsified, no excess vs bench (all tradeable NW-t<0,
+    ~40-60% maxDD cut, best Sharpe 0.31 ~= bench); T4 inherits T1 (+0 dedup); T2 trend-regression-channel REJECT
+    (falsified all tradeable exprs, NW-t -1.71..-0.49, DSR=0); T3 stays phase-2 gated. Sensitivities not run (no
+    cell near promotion bar). Deliverables: docs/reports/trad'
+- at: 2026-12-19 16:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-162151-run-experiments-trading-strate no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 16:34
+  from: chaba
+  text: 'merge-sweep: merged e7c997cf (dispatch/20261219-162151-run-experiments-trading-strate from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-162151-run-experiments-trading-strate.md)
+    — auto-closed'
+- at: 2026-12-19 16:34
+  from: local
+  text: 'pub milestone: card verified: trading-trendline-god-family-phase1-score on idc03 — merged e7c997cf (dispatch/20261219-162151-run-experiments-trading-strate
+    from con01) -> origin/master — verified — auto- — merged e7c997cf (dispatch/20261219-162151-run-experiments-trading-strate
+    from con01) -> origin/master — verified — auto-closed [evt-ae44f1453fca0d6e]'
+- at: 2026-12-19 16:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-162151-run-experiments-trading-strate,
+    branch dispatch/20261219-162151-run-experiments-trading-strate on con01'
+- at: 2026-12-19 16:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 16:39
+  from: chaba
+  text: pushed dispatch/20261219-162151-run-experiments-trading-strate to origin
+- at: 2026-12-19 16:39
+  from: chaba
+  text: dispatch/20261219-162151-run-experiments-trading-strate already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797671899
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-162151-run-experiments-trading-strate
+  sweep:
+    stale_running: 2026-12-19 16:34
+  verified: true
+claim:
+  since: 2026-12-19 16:20
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 16:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-162151-run-experiments-trading-strate.md

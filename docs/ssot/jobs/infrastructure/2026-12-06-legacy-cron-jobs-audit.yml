@@ -1,0 +1,115 @@
+title: Legacy cron stragglers audit — AUD-1874 findings (dell beacon+adobe-stock, omen snap-boot-verify, con01 staticroute)
+subtitle: Per-entry keep/codify/retire verdicts; cron -> ssot.jobs.yml / ansible end-state
+date: 2026-12-06
+hosts: [tony-dell, tony-omen, con01]
+card: legacy-cron-jobs-audit
+ref: AUD-1874
+
+summary: >
+  Phase-3 audit (AUD-1874) flagged unmanaged cron entries on three hosts.
+  Live verification on 2026-12-06 resolved every entry: two dead entries
+  removed live, two live adobe-stock jobs migrated cron -> ssot.jobs.yml
+  systemd units (installed + verified on tony-dell), one dead @reboot
+  verifier retired from tony-omen-services.yml + live crontab, and the
+  con01 staticroute workaround codified verbatim-ish into ansible
+  (files/con01/cron.d-staticroute + con01-base.yml task). The four
+  surviving tony-omen cron entries were already ansible-declared in
+  tony-omen-services.yml and have no ssot.jobs.yml equivalents — no
+  double-scheduling found.
+
+entries:
+  tony_dell_tony_dell_sh_beacon:
+    entry: "* * * * * /home/tony/chaba/tony-dell.sh"
+    verdict: RETIRED (live removal done 2026-12-06)
+    evidence: >
+      Script POSTed {"name":"Tony Dell","status":"online"} every 60s to
+      https://chaba.h3.gizmo-thailand.com/api/report?token=<hardcoded>.
+      The chaba.h3 site is static-only on Plesk now — POST /api/report
+      returns 404 (verified live), so every run exited 22 and output was
+      discarded (no MTA). Superseded by the fleet device-telemetry
+      beacon: device-telemetry.timer (5min, ~/.local/share/
+      device-telemetry/agent.py) is live on tony-dell and feeds the HA
+      hosts view via telemetry-ha-push (ssot.jobs.yml job:device-telemetry).
+      The old /api/report consumer (proxy-server.mjs host badges) is
+      documented-only; no host still posts to it.
+    action: >
+      Crontab line removed; /home/tony/chaba/tony-dell.sh deleted (dead
+      credential hygiene — hardcoded REPORT_TOKEN for a dead endpoint).
+      ~/chaba/ kept for .docs-mcp cache. Backup of prior crontab at
+      /tmp/crontab.bak-20261206 on tony-dell.
+
+  tony_dell_adobe_stock_lane_watcher:
+    entry: "*/15 * * * * python3 .../adobe-stock/lane-watcher.py"
+    verdict: CODEDIFIED -> ssot.jobs.yml job:adobe-stock-lane-watcher
+    evidence: >
+      Live pipeline piece — polls
+      ~/.local/state/adobe-stock-lane-watcher/pending.json and auto-lands
+      finished renders; idle-ticks logged '0 checked, 0 pending'. No
+      systemd equivalent existed (only adobe-stock-reindex-sync, a
+      different job). Crontab '#Ansible:' markers were orphaned — no
+      playbook declared them.
+    action: >
+      ssot.jobs.yml entry added (tony_dell, systemd, every 15m,
+      timeout 20m); units rendered + installed to
+      ~/.config/systemd/user on tony-dell 2026-12-06, both timers
+      enabled and verified (manual start Result=success; NEXT elapses
+      scheduled). Cron line removed after units verified — no coverage
+      gap.
+
+  tony_dell_adobe_stock_inbox_processor:
+    entry: "*/5 * * * * python3 .../adobe-stock/inbox-processor.py"
+    verdict: CODEDIFIED -> ssot.jobs.yml job:adobe-stock-inbox-processor
+    evidence: >
+      Consumes ~/adobe-work/inbox/*.json written by picker-server.service
+      (systemd, active). Cron.log tail showed historical failures from a
+      deleted worktree path; current path runs clean (manual run exit 0,
+      empty inbox = silent no-op). Log writes go to processor.log, so
+      the cron stdout redirect was redundant under systemd/journald.
+    action: >
+      Same as lane-watcher: ssot.jobs.yml entry (every 5m, timeout 15m),
+      units installed + verified on tony-dell, cron line removed.
+      tony-dell user crontab is now empty.
+
+  tony_omen_five_cron_entries:
+    entries:
+      - "0 3 system-maintenance.mjs — LIVE (log fresh daily), already declared in tony-omen-services.yml; no ssot.jobs.yml/systemd equivalent -> KEEP as declared cron"
+      - "0 3 backup-configs.sh — LIVE but ends 'Failed to sync: directory not found' (rclone target gone; known path drift to chaba-tony-dell noted 2026-12-01, unchanged); already declared -> KEEP, drift noted"
+      - "0 2 * * 0 verify-docs.sh — LIVE weekly (ran today 02:00), declared -> KEEP"
+      - "*/30 BrowserMetrics *.pma find -delete — LIVE hygiene, declared -> KEEP"
+      - "@reboot snap-boot-verify-ops1323.sh — DEAD: self-removing OPS-1323 post-boot verifier fired its one PASS 2026-12-01 19:30 and deleted its own script; entry could only fail -> RETIRED"
+    action: >
+      tony-omen-services.yml: snap-boot-verify removed from the
+      state=present cron loop, new state=absent task added (cron module
+      keys on the '#Ansible: snap-boot-verify' marker so marker+job are
+      removed together), drift-verdict regex extended to flag any
+      resurrection. Live crontab entry removed 2026-12-06 — four declared
+      entries remain. No double-scheduling: none of the five had
+      ssot.jobs.yml or systemd-timer equivalents (checked generated
+      jobs.tony_omen.yml + systemctl --user list-timers).
+
+  con01_staticroute:
+    entry: "/etc/cron.d/staticroute @reboot root ip route replace ..."
+    verdict: CODEDIFIED -> ansible/files/con01/cron.d-staticroute + con01-base.yml
+    evidence: >
+      Load-bearing: eth0 (169.58.241.208/17, Contabo VPS) currently has
+      NO scope-link subnet route — only `default via 169.58.128.1`.
+      The hand-installed file had CRLF endings, a bashism `&>/dev/null`
+      under SHELL=/bin/sh (dash), and no boot-race guard — it likely
+      never executed correctly.
+    action: >
+      Codified with fixes (LF, POSIX >/dev/null 2>&1, bounded wait for
+      eth0's default route, empty-substitution guard) — same route
+      semantics. con01-base.yml gained stat/report/deploy tasks and the
+      staticroute checksum joins the drift verdict. Apply remains gated
+      on con01_base_apply + unlocked account password (standing gate).
+
+verification:
+  - "render-jobs.py --check: OK 354 jobs, 8 hosts"
+  - "dell: systemctl --user list-timers shows both adobe-stock timers; manual service start Result=success ExecMainStatus=0; crontab empty"
+  - "omen: crontab -l shows exactly the 4 declared entries; snap-boot-verify gone"
+  - "con01: sh -n on codified command OK; substitution dry-run P='' G='169.58.128.1' -> guard correctly skips malformed replace"
+  - "ansible-playbook --syntax-check clean for con01-base.yml + tony-omen-services.yml (tony-dell-base fails only on missing ansible.posix collection on con01 — pre-existing env gap, comment-only change)"
+
+followups:
+  - "backup-configs.sh rclone 'directory not found' sync failure on omen — separate card if the backup target should be restored or the sync step dropped"
+  - "con01 eth0 missing scope-link route is live NOW — the codified @reboot fix only applies at next boot/apply; root-cause in netplan/networkd config is a separate investigation"

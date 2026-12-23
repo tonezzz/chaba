@@ -1,0 +1,133 @@
+id: 2026-12-21-phone-watchdog-launcher-reset-experiment
+title: chaba-phone — explicit launcher start (generic HOME intent) DOES reorder tasks behind secure keyguard where KEYCODE_HOME failed (v3.8 trailing-reset candidate viable)
+date: 2026-12-21
+card: phone-watchdog-explicit-launcher-reset-experiment
+dispatch: 20261221-131301-controlled-experiment-only-do-
+status: verified-positive for the reorder mechanism — explicit activity start works behind keyguard; integration caveat = must be trailing (pokes re-raise Termux)
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 (phone-watchdog.service + .timer backstop) live on idc03;
+  deployed copy archived as 2026-12-21-phone-watchdog-v37-deployed.sh.
+  Experiment driver: 2026-12-21-phone-launcher-exp.sh (deployed
+  idc03 ~/phone-launcher-exp.sh); raw log:
+  2026-12-21-phone-watchdog-launcher-reset-experiment.log.
+
+launcher_resolution: |
+  Read-only, gathered 13:15-13:20 +07 while phone Awake+unlocked:
+    pm resolve-activity -a android.intent.action.MAIN -c android.intent.category.HOME
+      -> com.hihonor.android.launcher/.unihome.UniHomeLauncher
+         (packageName=com.hihonor.android.launcher, isDefault=true,
+          versionCode=16040221, targetSdk=35, launchMode=LAUNCH_SINGLE_TASK)
+    `cmd shortcut resolve-activity` -> "Unknown command" on this build
+    (not available; pm resolve-activity used instead).
+  Termux packages present: com.termux 0.118.3 (versionCode 1002,
+  targetSdk 28, installerPackageName=null = sideload, signature set
+  hash 7c3fcce), com.termux.boot, com.termux.api — NO com.termux.widget.
+  Baseline pre-window: Awake+locked (mDreamingLockscreen=true),
+  mFocusedApp=topResumed=com.termux/.app.TermuxActivity (production
+  residual already in place — no recreation poke needed), all
+  uid_10218 cgroup.freeze=0, ssh :8022 ok, phoneapp :8000 200.
+
+window: |
+  Waited for natural lock per safety gate: phone stayed Awake+unlocked
+  (Tony active, ai.cognition.devin focused) 13:15:20 -> 13:32:02 +07;
+  locked at 13:32:02 (mDreamingLockscreen=true, transient
+  TermuxFileReceiverActivity = production poke mid-flight). Script
+  pre-flight passed 13:32:14 (Asleep+locked). phone-watchdog.timer +
+  service stopped 13:32:17-18 +07 (both confirmed inactive; timer
+  stopped too because OnUnitActiveSec backstop would restart the
+  service mid-window). CYCLE#1 ran 13:32:18 -> 13:32:29 +07:
+    13:32:18  production poke = `input keyevent KEYCODE_WAKEUP;
+              <exact deployed v3.7 NONFOCUS_THAW>` (verified
+              byte-identical to deployed line 229)
+    13:32:20  +2s
+    13:32:21  ONE launcher start, generic HOME intent:
+              `am start -f 0x10000000 -a android.intent.action.MAIN
+               -c android.intent.category.HOME`
+              -> rc=0, "Starting: Intent { act=MAIN cat=[HOME]
+              flg=0x10000000 }" + "Warning: Activity not started,
+              its current task has been brought to the front"
+    13:32:21-29  sampling every ~1.5-2s (6 samples), ssh/phoneapp
+              probe at 13:32:20 (ok/200), NO further pokes
+    13:32:29  spec'd abort: pid_23155 cgroup.freeze=1 across 3
+              consecutive samples -> trap restored service+timer
+  Service+timer restart issued 13:32:29; v3.7 daemon start logged
+  13:32:29, adb wake 13:32:29, ssh fail->ok 13:32:36, start-all.sh
+  ran 13:32:37. Post-restore observation to ~13:36: service+timer
+  active, freeze recovered (pid_23155 later re-froze as a background
+  termux process while phone Awake+unlocked — non-critical, pid_5347
+  stayed 0), ssh ok, phoneapp 200. Tony unlocked the phone ~13:33+
+  and used it normally (in-use gate skipped pokes).
+
+result: |
+  POSITIVE for the reorder hypothesis. Timeline from the log:
+    - C1_SAMPLE#1 (13:32:21, <1s after LAUNCH): mFocusedApp AND
+      topResumedActivity = com.hihonor.android.launcher/.unihome.
+      UniHomeLauncher t2 — TermuxActivity displaced from both fields.
+    - C1_SAMPLE#2-#6 (through Dozing -> Asleep): launcher stayed
+      mFocusedApp + topResumedActivity in ALL samples — the reorder
+      persisted ~8s across the Awake->Asleep transition.
+    - mDreamingLockscreen=true in EVERY sample including post-launch
+      — the secure keyguard stayed engaged; the launcher start did
+      NOT dismiss or bypass it.
+    - am start needed no component: the generic HOME intent resolved
+      to the default UniHomeLauncher and brought its existing task
+      (t2) forward — "its current task has been brought to the
+      front". The explicit-component variant (0x10200000) was never
+      needed and remains untested.
+  Abort context: the freeze gate fired on pid_23155 (a non-critical
+  com.termux process) once the phone went Asleep with pokes stopped
+  — that IS the CachedFreezer behavior production pokes exist to
+  prevent, i.e. expected, not an experiment fault. Node-critical
+  pid_5347 stayed cgroup.freeze=0 throughout; last ssh probe ok,
+  phoneapp 200.
+
+safety: |
+  Clean run, one spec'd abort (freeze streak) honored immediately.
+  No wm dismiss-keyguard, no unlock/bypass, no force-sleep, no phone
+  file edits, ~/.local/bin/phone-watchdog.sh untouched (sha256
+  80f20a6c0175e45d before/after). Watchdog downtime 13:32:17-13:32:29
+  (~12s) plus restore; trap fired on script exit. Pre-flight refused
+  nothing — phone was already locked. Post-restore: v3.7 daemon
+  start confirmed in log, service+timer active, 4min clean
+  observation incl. Tony's natural unlock + active use.
+
+interpretation_for_v38: |
+  Explicit launcher start is a VIABLE zero-install task-reset
+  mechanism — it does what KEYCODE_HOME could not: reorder
+  topResumed/mFocused to the launcher behind the secure keyguard.
+  Two integration caveats, both already documented by prior cards:
+  (a) TIMING — every FileReceiver poke re-raises TermuxActivity
+      (v3.5 finding: the receiver's service-open default), so a
+      launcher reset only "wins" as a TRAILING action after the last
+      poke — e.g. fired on the locked->unlocked transition or on
+      poke-stop, not interleaved per-poke. The home-exp doc reached
+      the same conclusion for KEYCODE_HOME; this experiment shows the
+      explicit-start variant shares it.
+  (b) UNVERIFIED TAIL — the window ended ~8s in (safety abort) and
+      production pokes resumed before Tony unlocked, so persistence
+      AT the unlock moment is unproven. What is proven: launcher was
+      topResumed/mFocused continuously from <1s post-start through
+      the Asleep transition with keyguard engaged. A v3.8
+      unlock-transition detector (fast mDreamingLockscreen poll ->
+      single launcher start) is the natural next design; whether
+      Termux:Widget is still needed depends on whether the widget
+      path also solves the thaw-without-raise-Termux problem, which
+      this experiment did not test.
+  Net: explicit launcher reset can replace KEYCODE_HOME as the
+  reset primitive; Termux:Widget remains a separate (still
+  signature-unverified — com.termux installerPackageName=null,
+  signing hash 7c3fcce) candidate for the thaw side, not required
+  for the reorder side.
+
+verification: |
+  Reproduce: deploy 2026-12-21-phone-launcher-exp.sh to idc03 ~/, run
+  `bash phone-launcher-exp.sh 3 <log>` while phone is locked/asleep;
+  it self-restores phone-watchdog.service+.timer via trap on any
+  exit. Evidence: this file + .log + .sh siblings; card comms on
+  phone-watchdog-explicit-launcher-reset-experiment. Key log lines:
+  CYCLE#1 LAUNCH rc=0 generic HOME; C1_SAMPLE#1-#6 mFocusedApp +
+  topResumedActivity = UniHomeLauncher t2, mDreamingLockscreen=true;
+  ABORT on pid_23155 freeze streak 13:32:29; RESTORE same second.

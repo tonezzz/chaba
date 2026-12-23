@@ -1,0 +1,189 @@
+id: deploy-prove-code-landed-20261214
+title: Deploys report success without deploying — prove the code landed (guards + leftovers from the Ada-1756 deploy)
+column: done
+updated: 2026-12-18 15:21
+brief: 'Shipping the ADA-1756 fix to the live Ada assistants took three attempts and every one exited 0. Four separate
+  silent failures: idc03''s ada-voice checkout pulled from a stale peer checkout on tony-dell (not GitHub), deploy-ada.sh''s
+  idc03 map named a unit that does not exist and omitted the real ones, two live ada-voice services were in no deploy
+  map at all, and the deploy script that ran was itself a stale copy. Each reported success.'
+priority: high
+tags:
+- deploy
+- verification
+- host-hygiene
+- ada
+spec: 'Goal: make a deploy that did not deploy impossible to mistake for one that did, and clean up what this incident
+  left behind.
+
+
+  Evidence (2026-12-14, all verified read-only):
+
+  1. idc03 ~/CascadeProjects/ada-voice origin was ssh://tony-dell/home/tony/CascadeProjects/ada-voice at a7ac89a
+  (a non-bare peer checkout), so `git pull --ff-only` was a no-op while deploy-ada.sh exited 0. Repointed to GitHub
+  + ff a7ac89a->c68d877 inline (no ansible playbook governs that checkout - checked playbooks + host_vars).
+
+  2. scripts/deploy-ada.sh idc03 map listed ada-ha-michael.service (absent on idc03) and omitted ada-ai-kraut.service
+  (:8003, the real Michael backend), ada-ha-ada (:8006), ada-chaba (:8008), ada-tg-relay-mn. Fixed: PR #360 b401a8b40b0
+  (map + LoadState=not-found ''MISSING'' guard), PR #361 2785b6076d7 (added the last two).
+
+  3. The deploy was run from /home/tony/tony-projects/scripts/deploy-ada.sh - a chaba checkout on branch disk-emergency-clean-t1
+  (5931b54, 2026-12-10, dirty), i.e. a stale copy of the deploy script itself. Rule adopted: pull the chaba exec
+  checkout and run from it.
+
+
+  Changes to implement:
+
+  1. Post-deploy assertion in deploy-ada.sh: after restart, compare the RUNNING service''s loaded code identity
+  (installed file sha256 or unit ExecStart working tree HEAD) against the sha the deploy intended, and fail loudly
+  on mismatch (''deployed <want>, running <have>''). A deploy that changed nothing must say ''already at <sha>''
+  explicitly, never just exit 0.
+
+  2. Unit-map self-check (daily job or --check mode): compare systemctl --user list-units ''ada-*'' + enabled unit
+  files on each deploy target against that host''s map in deploy-ada.sh AND the SSOT declared units; report unmapped-live
+  and mapped-missing. The map drift survived multiple deploys precisely because nothing compared it to reality.
+
+  3. Checkout-origin audit: flag any runtime checkout whose origin is not the canonical GitHub repo (this caught
+  idc03 only by accident). Same class as card ansible-stale-checkouts.
+
+  4. Hygiene leftovers from this incident: remove the dangling ~/.config/systemd/user/default.target.wants/ada-ha-michael.service
+  symlink (-> a unit that does not exist, from 2026-09-21) on idc03; decide whether ada-ha-michael should exist
+  anywhere (repo copy lives at stacks/mn01/ada-ha-michael.service) or the leftover should be archived.
+
+
+  Done-condition: a deliberately-no-op deploy exits non-zero; an unmapped live unit is reported daily; each deploy
+  target''s map matches systemctl reality and the SSOT; the dangling symlink is gone and the ada-ha-michael naming
+  question is settled.'
+ref: ADA-2461
+comms:
+- at: 2026-12-14 20:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 20:57
+  from: chaba
+  text: 'Item 2 of the spec (unit-map self-check vs systemctl + SSOT) is now its own card: OPS-2485 deploy-map-conformance-report
+    — daily read-only report of MAPPED-MISSING / LIVE-UNMAPPED units per deploy target, plus folding checkout-origin
+    canonicality into the existing OPS-1737 repo-sync report. This card keeps items 1 (post-deploy code-identity
+    assertion), 3 (checkout-origin audit code) and 4 (hygiene leftovers).'
+- at: 2026-12-18 14:25
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-18 14:25
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 14:25
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.62 > 0.7)'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.21 > 0.75)'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 14:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 15:04
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 15:06
+  from: chaba
+  text: started devin-task-20261218-150610-goal-make-a-deploy-that-did-no on tony-omen (dispatch executor=devin)
+- at: 2026-12-18 15:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): Live systemd units drift from stacks/ unit files — idc03 ada-embed-bench.service;
+    Units migrated idc03→tony-omen 2026-11-18 lost ALL drop-ins (stagger + gates) — ; ansible `command` tasks skip
+    in --check mode; read-only probes need `check_mode:; condition_path on a LIST of ExecStart scripts skips the
+    whole oneshot cleanly (R; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ;
+    jobs-render-drift''s old WARN deferral assumed audit-fleet-ser'
+- at: 2026-12-18 15:08
+  from: devin
+  text: 'picked up. Scope per card comms: item1 post-deploy code-identity assertion + no-op loud-fail in deploy-ada.sh,
+    item3 origin-canonicality gate in deploy-ada.sh (daily report side lives in OPS-2485), item4 idc03 dangling
+    ada-ha-michael wants-symlink removal (verified dangling; SSOT already records the KNB-1098 rename -> ada-ai-kraut,
+    mn01 keeps its own standby copy).'
+- at: 2026-12-18 15:11
+  from: devin
+  text: 'done — commit bc4bc7196d1 on dispatch branch. deploy-ada.sh now: (1) FAILs pre-pull when ada-voice origin
+    is not canonical github.com/tonezzz/ada-voice; (2) verifies every restarted service runs the deployed HEAD via
+    /proc cwd + rev-parse (deployed<want>, running<have> on mismatch); (3) no-op deploy exits rc=3 after printing
+    already at <full-sha>; (4) MISSING map units now fail; (5) all continues past per-host failures. Verified live
+    on idc03: restart run verified all 9 services at c68d877 (NOTE'
+- at: 2026-12-18 15:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-150610-goal-make-a-deploy-that-did-no no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 15:20
+  from: chaba
+  text: 'merge-sweep: merged 532143de (dispatch/20261218-150610-goal-make-a-deploy-that-did-no from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-150610-goal-make-a-deploy-that-did-no.md)
+    — auto-closed'
+- at: 2026-12-18 15:20
+  from: local
+  text: 'pub milestone: card verified: deploy-prove-code-landed-20261214 on idc03 — merged 532143de (dispatch/20261218-150610-goal-make-a-deploy-that-did-no
+    from tony-omen) -> origin/master — verified — a — merged 532143de (dispatch/20261218-150610-goal-make-a-deploy-that-did-no
+    from tony-omen) -> origin/master — verified — auto-closed [evt-773bc9ad746604af]'
+- at: 2026-12-18 15:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-150610-goal-make-a-deploy-that-did-no,
+    branch dispatch/20261218-150610-goal-make-a-deploy-that-did-no on tony-omen'
+- at: 2026-12-18 15:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 15:20
+  from: chaba
+  text: pushed dispatch/20261218-150610-goal-make-a-deploy-that-did-no to origin
+- at: 2026-12-18 15:20
+  from: chaba
+  text: dispatch/20261218-150610-goal-make-a-deploy-that-did-no already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-18 15:21
+  from: chaba
+  text: 'merge-sweep: dispatch/20261218-150610-goal-make-a-deploy-that-did-no already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261218-150610-goal-make-a-deploy-that-did-no.md) — auto-closed'
+- at: 2026-12-18 15:21
+  from: local
+  text: 'pub milestone: card verified: deploy-prove-code-landed-20261214 on idc03 — dispatch/20261218-150610-goal-make-a-deploy-that-did-no
+    already in origin/master — verified — auto-closed — dispatch/20261218-150610-goal-make-a-deploy-that-did-no
+    already in origin/master — verified — auto-closed [evt-c324fb1bce3b6579]'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797578751
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-150610-goal-make-a-deploy-that-did-no
+  sweep:
+    stale_running: 2026-12-18 15:19
+  verified: true
+claim:
+  since: 2026-12-18 15:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 15:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-150610-goal-make-a-deploy-that-did-no.md

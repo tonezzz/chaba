@@ -1,0 +1,468 @@
+{
+ "schema_version": "multiple-testing-census/v1",
+ "card": "edge-exhaust-registry-multiple-testing",
+ "ref": "BEN-2540",
+ "method": "Bailey & Lopez de Prado (2014) deflated Sharpe; E[max SR] = sqrt(1/(T-1)) * G(N), G(N)=(1-g)Phi^-1(1-1/N)+g Phi^-1(1-1/(Ne)); DSR>=0.95 clears at 5%",
+ "counting_convention": "trial = distinct scored parameterization; re-scores of same rules on corrected data count once",
+ "census": [
+  {
+   "family": "registry-god-strategies",
+   "variants": 50,
+   "scored_runs": 90,
+   "sources": "strategy-registry.json 9 entries + wave1-scorecards.json; incl. respec-liqgate 7-variant gate grid x2 universes, set-momentum-pit bake-off 17 runs (mom6/mom12/mom12m1/momvol/lowvol x SET50/SET100 + horizon filters), sector-rotation coarse+fine x mom1/3/6/12, god-pit floors, mean-reversion 5+2"
+  },
+  {
+   "family": "eval_mtf_gold_grid",
+   "variants": 15,
+   "scored_runs": 30,
+   "sources": "eval_mtf.py VARIANTS (15) x close/next-open fills where run; 2026-12-12 dispatch scored first 7"
+  },
+  {
+   "family": "gold-paper-books",
+   "variants": 6,
+   "scored_runs": 8,
+   "sources": "gold-eval books: insample, insample-hyst, insample-vol + oos/oos-hyst/oos-mtf-verify/oos-sm2t15mh730/oos-vol (vi-scoreboard-2026-12-15.json)"
+  },
+  {
+   "family": "gold-research-evals",
+   "variants": 80,
+   "scored_runs": 120,
+   "sources": "trended_grid 15 cells + trended_knn_grid 24 + flow/score_window/sentiment/walkforward/vah/bias/validate_mm_dir ~30 + jump-hazard family ~20 (baseline + laneA 8 + laneB 4 LLM + laneC 3 DL + ensembles + THB/DXY legs)"
+  },
+  {
+   "family": "signal-screens",
+   "variants": 702,
+   "scored_runs": 1746,
+   "sources": "signal_screen daily 464 cells + intraday 128 + gold-intraday 32 + candlestick screen 78 cells (42 PIT-daily + 36 1h top-30 liquid, card edge-exhaust-candlestick-screen) = 702 unique cells; regime-calendar 889 re-slices + screen_robust costs/ensemble/stability 171 re-measurements + candlestick v1/v2/consolidated re-scores (counted in runs, not variants)"
+  },
+  {
+   "family": "spectral-band-screen",
+   "variants": 1680,
+   "scored_runs": 2400,
+   "sources": "spectral_screen.py (card signal-geom-spectral-screen): 7 series (SET, MAI, XAUUSD, USDTHB, XAUTHB, DXY, SET-EW PIT bench) x 6 wavelet/bandpass bands x 2 flavors (mom/rev) x 4 horizons x 2 sides = 672 evt cells + 168 vol cells per decomposition; zero-phase DWT + causal Butterworth passes = 1680 variants; allday timing cells + SOPWAV forecasts counted in runs"
+  },
+  {
+   "family": "vi-quant-backtests",
+   "variants": 45,
+   "scored_runs": 60,
+   "sources": "vi-backtest v1/v2/v3-benchfix/midcap150 (4 scorers) + replay-ablation 16 variants + midcap replays 3 + us-replay + edgar pilots 2 + flags/divstudy/mom-interact/sector-decay/div-decomp/us-validation ~15 + phase0 run1/run2 scorers"
+  },
+  {
+   "family": "shadow-books",
+   "variants": 0,
+   "scored_runs": 12,
+   "sources": "vi-paper SHADOW_VARIANTS 6 + vi-us book + set-eval oos books 5 \u2014 forward trackers of already-counted variants; counted in runs only (no new in-sample selection surface yet)"
+  },
+  {
+   "family": "misc-research-evals",
+   "variants": 185,
+   "scored_runs": 220,
+   "sources": "session-intraday ~40 cells (self-reported), hurst gates ~18, news-sentiment-overlay ~70 cells + ~5 overlay variants, liquidity-premium-disentangle 2, global-indexes/markets waves ~20, industry/fdi/corporate-linkage ~15, impulse-response ~10, etoro/bank-credit/contract-intel ~10"
+  }
+ ],
+ "totals": {
+  "variants": 2763,
+  "scored_runs": 4686
+ },
+ "survivors": [
+  {
+   "id": "mai-dual-momentum",
+   "sr_ann": 0.626,
+   "freq": 252,
+   "n_obs": 2804,
+   "skew": -1.322,
+   "kurt": 24.12,
+   "note": "wave1-scorecards.json + recomputed from ledger_mai-dual-momentum.csv eq column; fat tails (exkurt 21.1)",
+   "by_n_trials": [
+    {
+     "n_trials": 50,
+     "e_max_sharpe_ann": 0.6825,
+     "required_sharpe_ann": 1.2077,
+     "dsr": 0.4274,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 150,
+     "e_max_sharpe_ann": 0.8006,
+     "required_sharpe_ann": 1.3298,
+     "dsr": 0.2859,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 500,
+     "e_max_sharpe_ann": 0.9153,
+     "required_sharpe_ann": 1.4485,
+     "dsr": 0.1745,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 1000,
+     "e_max_sharpe_ann": 0.976,
+     "required_sharpe_ann": 1.5114,
+     "dsr": 0.1286,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 2000,
+     "e_max_sharpe_ann": 1.0336,
+     "required_sharpe_ann": 1.5711,
+     "dsr": 0.0935,
+     "clears_5pct": false
+    }
+   ],
+   "verdict_at_N1000": {
+    "dsr": 0.1286,
+    "clears": false,
+    "required_sharpe_ann": 1.5114
+   }
+  },
+  {
+   "id": "sector-mom12-regime6m",
+   "sr_ann": 0.55,
+   "freq": 12,
+   "n_obs": 239,
+   "skew": 0.0,
+   "kurt": 3.0,
+   "note": "monthly mark-only ledger, 2007-01->2026-12; moments unavailable (ledger on tony-dell) -> normal assumed",
+   "by_n_trials": [
+    {
+     "n_trials": 50,
+     "e_max_sharpe_ann": 0.5111,
+     "required_sharpe_ann": 0.8865,
+     "dsr": 0.5683,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 150,
+     "e_max_sharpe_ann": 0.5996,
+     "required_sharpe_ann": 0.9762,
+     "dsr": 0.4132,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 500,
+     "e_max_sharpe_ann": 0.6854,
+     "required_sharpe_ann": 1.0634,
+     "dsr": 0.2745,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 1000,
+     "e_max_sharpe_ann": 0.7309,
+     "required_sharpe_ann": 1.1096,
+     "dsr": 0.2117,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 2000,
+     "e_max_sharpe_ann": 0.7741,
+     "required_sharpe_ann": 1.1535,
+     "dsr": 0.1607,
+     "clears_5pct": false
+    }
+   ],
+   "verdict_at_N1000": {
+    "dsr": 0.2117,
+    "clears": false,
+    "required_sharpe_ann": 1.1096
+   }
+  },
+  {
+   "id": "sector-global-overlay",
+   "sr_ann": 0.53,
+   "freq": 12,
+   "n_obs": 239,
+   "skew": 0.0,
+   "kurt": 3.0,
+   "note": "set_timing_overlay_paper composite gate; same caveat",
+   "by_n_trials": [
+    {
+     "n_trials": 50,
+     "e_max_sharpe_ann": 0.5111,
+     "required_sharpe_ann": 0.8865,
+     "dsr": 0.5333,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 150,
+     "e_max_sharpe_ann": 0.5996,
+     "required_sharpe_ann": 0.9762,
+     "dsr": 0.3791,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 500,
+     "e_max_sharpe_ann": 0.6854,
+     "required_sharpe_ann": 1.0634,
+     "dsr": 0.2457,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 1000,
+     "e_max_sharpe_ann": 0.7309,
+     "required_sharpe_ann": 1.1096,
+     "dsr": 0.1868,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 2000,
+     "e_max_sharpe_ann": 0.7741,
+     "required_sharpe_ann": 1.1535,
+     "dsr": 0.1399,
+     "clears_5pct": false
+    }
+   ],
+   "verdict_at_N1000": {
+    "dsr": 0.1868,
+    "clears": false,
+    "required_sharpe_ann": 1.1096
+   }
+  },
+  {
+   "id": "stock-mom6-PIT-SET50",
+   "sr_ann": 0.22,
+   "freq": 252,
+   "n_obs": 2750,
+   "skew": 0.0,
+   "kurt": 3.0,
+   "note": "set-eval insample_mom6 / summary_pit-set50_mom6.json; normal assumed",
+   "by_n_trials": [
+    {
+     "n_trials": 50,
+     "e_max_sharpe_ann": 0.6892,
+     "required_sharpe_ann": 1.1879,
+     "dsr": 0.0606,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 150,
+     "e_max_sharpe_ann": 0.8084,
+     "required_sharpe_ann": 1.3073,
+     "dsr": 0.026,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 500,
+     "e_max_sharpe_ann": 0.9242,
+     "required_sharpe_ann": 1.4232,
+     "dsr": 0.01,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 1000,
+     "e_max_sharpe_ann": 0.9856,
+     "required_sharpe_ann": 1.4847,
+     "dsr": 0.0057,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 2000,
+     "e_max_sharpe_ann": 1.0437,
+     "required_sharpe_ann": 1.5429,
+     "dsr": 0.0033,
+     "clears_5pct": false
+    }
+   ],
+   "verdict_at_N1000": {
+    "dsr": 0.0057,
+    "clears": false,
+    "required_sharpe_ann": 1.4847
+   }
+  },
+  {
+   "id": "gold-paper-base-insample",
+   "sr_ann": 0.6876,
+   "freq": 252,
+   "n_obs": 2977,
+   "skew": -0.669,
+   "kurt": 12.86,
+   "note": "recomputed this dispatch: paper_trade.run() 2015-06-01->2026-10-31, cost_rt=0.0012, daily equity = N0+cum realized+open mtm; beats nothing \u2014 buy-hold XAU/THB Sharpe 0.743",
+   "by_n_trials": [
+    {
+     "n_trials": 50,
+     "e_max_sharpe_ann": 0.6624,
+     "required_sharpe_ann": 1.1562,
+     "dsr": 0.5339,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 150,
+     "e_max_sharpe_ann": 0.777,
+     "required_sharpe_ann": 1.2727,
+     "dsr": 0.3813,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 500,
+     "e_max_sharpe_ann": 0.8883,
+     "required_sharpe_ann": 1.3859,
+     "dsr": 0.2489,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 1000,
+     "e_max_sharpe_ann": 0.9472,
+     "required_sharpe_ann": 1.4459,
+     "dsr": 0.1902,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 2000,
+     "e_max_sharpe_ann": 1.0031,
+     "required_sharpe_ann": 1.5028,
+     "dsr": 0.1432,
+     "clears_5pct": false
+    }
+   ],
+   "verdict_at_N1000": {
+    "dsr": 0.1902,
+    "clears": false,
+    "required_sharpe_ann": 1.4459
+   }
+  },
+  {
+   "id": "gold-sm2-mh730-insample",
+   "sr_ann": 0.7452,
+   "freq": 252,
+   "n_obs": 2977,
+   "skew": -0.57,
+   "kurt": 15.09,
+   "note": "best ACTIVE eval_mtf variant (5 roundtrips); sellmax2/sm2-trail25 hit 0.752 but are degenerate (1 roundtrip ~ buy-hold)",
+   "by_n_trials": [
+    {
+     "n_trials": 50,
+     "e_max_sharpe_ann": 0.6624,
+     "required_sharpe_ann": 1.1552,
+     "dsr": 0.6102,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 150,
+     "e_max_sharpe_ann": 0.777,
+     "required_sharpe_ann": 1.2717,
+     "dsr": 0.4572,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 500,
+     "e_max_sharpe_ann": 0.8883,
+     "required_sharpe_ann": 1.3849,
+     "dsr": 0.3144,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 1000,
+     "e_max_sharpe_ann": 0.9472,
+     "required_sharpe_ann": 1.4449,
+     "dsr": 0.2474,
+     "clears_5pct": false
+    },
+    {
+     "n_trials": 2000,
+     "e_max_sharpe_ann": 1.0031,
+     "required_sharpe_ann": 1.5018,
+     "dsr": 0.1917,
+     "clears_5pct": false
+    }
+   ],
+   "verdict_at_N1000": {
+    "dsr": 0.2474,
+    "clears": false,
+    "required_sharpe_ann": 1.4449
+   }
+  }
+ ],
+ "vi_rho": [
+  {
+   "id": "vi-score-TH-fwd12m",
+   "n_eff_scenario": "pooled-n",
+   "n_eff": 1377,
+   "rho": 0.1835,
+   "n_trials": 45,
+   "z_obs": 6.879812819448116,
+   "e_max_z": 2.235640178621579,
+   "z_bar": 3.8804938055730513,
+   "clears_5pct": true
+  },
+  {
+   "id": "vi-score-TH-fwd12m",
+   "n_eff_scenario": "dates-x-names-raw",
+   "n_eff": 1064,
+   "rho": 0.1835,
+   "n_trials": 45,
+   "z_obs": 6.0456214213583594,
+   "e_max_z": 2.235640178621579,
+   "z_bar": 3.8804938055730513,
+   "clears_5pct": true
+  },
+  {
+   "id": "vi-score-TH-fwd12m",
+   "n_eff_scenario": "eff-5-independent-years",
+   "n_eff": 380,
+   "rho": 0.1835,
+   "n_trials": 45,
+   "z_obs": 3.603743990614828,
+   "e_max_z": 2.235640178621579,
+   "z_bar": 3.8804938055730513,
+   "clears_5pct": false
+  },
+  {
+   "id": "vi-score-US-fwd12m",
+   "n_eff_scenario": "pooled-n",
+   "n_eff": 1574,
+   "rho": 0.0411,
+   "n_trials": 45,
+   "z_obs": 1.6299513116795326,
+   "e_max_z": 2.235640178621579,
+   "z_bar": 3.8804938055730513,
+   "clears_5pct": false
+  },
+  {
+   "id": "vi-score-US-fwd12m",
+   "n_eff_scenario": "dates-x-names-raw",
+   "n_eff": 1064,
+   "rho": 0.0411,
+   "n_trials": 45,
+   "z_obs": 1.3395046673806148,
+   "e_max_z": 2.235640178621579,
+   "z_bar": 3.8804938055730513,
+   "clears_5pct": false
+  },
+  {
+   "id": "vi-score-US-fwd12m",
+   "n_eff_scenario": "eff-5-independent-years",
+   "n_eff": 380,
+   "rho": 0.0411,
+   "n_trials": 45,
+   "z_obs": 0.7984674459468221,
+   "e_max_z": 2.235640178621579,
+   "z_bar": 3.8804938055730513,
+   "clears_5pct": false
+  }
+ ],
+ "registry_rule_recommendation": {
+  "rule": "every new strategy/variant must be registered in strategy-registry.json BEFORE its first score; each scored variant increments registry trials.cumulative; promotion requires DSR>=0.95 against trials.cumulative at its own T",
+  "bar_annualized_sharpe_at_N": {
+   "50": {
+    "T_2800_daily": 1.177,
+    "T_240_monthly": 0.885
+   },
+   "150": {
+    "T_2800_daily": 1.296,
+    "T_240_monthly": 0.974
+   },
+   "500": {
+    "T_2800_daily": 1.41,
+    "T_240_monthly": 1.061
+   },
+   "1000": {
+    "T_2800_daily": 1.471,
+    "T_240_monthly": 1.107
+   },
+   "2000": {
+    "T_2800_daily": 1.529,
+    "T_240_monthly": 1.151
+   }
+  }
+ }
+}

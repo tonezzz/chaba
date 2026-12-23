@@ -1,0 +1,152 @@
+title: fleet devin-lane semaphore — serialize executor=devin claims, staggered release after holds (OPS-2527)
+subtitle: global concurrency cap + per-host jitter + per-day soak metrics for the shared Devin API quota
+icon: 🚦
+id: 2026-12-15-devin-lane-semaphore
+status: done
+owner: devin-dispatch
+project: chaba
+card: devins-lane-serialization-global-concurr-9b0ff1
+evidence:
+  card: OPS-2527
+  directive: >
+    Tony 2026-12-15: 'what if we test by doing devin lane one by one,
+    and hold out when hit the limit.' Fleet-shared Devin API quota
+    trips ~30min holds; every host's local cooldown expired
+    independently -> thundering herd on resume -> re-trip (OPS-2463
+    hit the retry cap; OPS-2439/2448/2459/2460 cycled).
+  live_before_snapshot: >
+    2026-12-15 12:35 ICT — GET /brake on idc03 board-api showed an
+    ACTIVE devin hold armed by tony-macbook at 12:17 ICT
+    (sig=RateLimit, ttl=1800s, until 12:47 ICT). GET /devin-lane
+    returned 404 — endpoint not yet deployed (code committed on
+    dispatch/20261215-115801-tony-directive-2026-12-15-what,
+    commit 25e3b0b3994).
+changes:
+  scripts/board/board-api.py:
+    - >
+      New /devin-lane endpoint (GET status, POST ops
+      acquire/check/release/presence) under READY_LOCK with the same
+      503-on-lock-busy + fail-open contract as /brake. State file
+      $READY_STATE_DIR/devin-lane.json.
+    - >
+      Gate order per acquire: (1) devin-family brake hold ->
+      rate_limit_hold with retry_after; (2) staggered release —
+      brake_until + sha1(host) offset in [60,300)s -> stagger; (3)
+      global live-lease cap -> cap. BOARD_API_DEVIN_CAP default 1,
+      0 = uncapped; BOARD_API_DEVIN_GATE=0 disables gating entirely
+      (still records). Leases keyed f"{host}|{key}" — NOT owner
+      scoped, so kanban-dispatch + runner-agent on one host observing
+      the same session count once. DEVIN_LANE_MAX_LEASES=500 bound.
+    - >
+      do_brake mirrors devin-family arm/clear into lane state via
+      _devin_lane_brake_sync (hold_since survives TTL extensions so
+      hold_s measures the whole outage; on lapse the reconcile banks
+      hold_s into the ICT-day bucket). Sync wrapped in try/except —
+      brake ops never fail on lane-state write errors.
+    - >
+      Presence op reconciles a host+owner's reported active set:
+      refreshes TTLs, adopts pre-gate running sessions (counted as
+      'adopted', distinct from gate-granted 'claims'), drops leases
+      the owner stopped reporting ('ended').
+    - >
+      Per-ICT-day stats buckets (14d retention): claims, adopted,
+      denied_hold, denied_stagger, denied_cap, completed, failed,
+      ended, rate_limits, hold_s — the soak comparison metric.
+  scripts/board/runner-agent.py:
+    - >
+      devin_lane_acquire inside claim_pass BEFORE /action do=claim —
+      deny leaves the card queued with a defer note, no attempt
+      burned. _claim_uses_devin mirrors claim_executor+start_task
+      route resolution (opencode/claude/nlm/script/servable
+      kk_mac_local stay ungated; ''/'devin' and kk_mac/claude
+      fallbacks are gated).
+    - >
+      devin_lane flag stamped on state entries at claim; releases in
+      finish_pass (ok=True done / False failed-queued / None ended),
+      abandon/requeue paths, and _enter_awaiting (parked
+      job_awaiting claims hold no session -> never reported, lease
+      TTL expires naturally). Presence heartbeat in main loop.
+    - >
+      All client calls fail open: DEVIN_LANE_ON=0 (RUNNER_DEVIN_LANE),
+      transport error, non-200, or pre-endpoint 404 -> behave exactly
+      as before.
+  scripts/board/kanban-dispatch.py:
+    - >
+      claim_pass_gate ends with devin_lane_gate_reason() after the
+      local ratelimit_reason — this dispatcher only runs devin units
+      so a lane deny defers the whole pass. devin_lane_slots() caps
+      per-cycle claims at cap-inflight before mark_start (no attempt
+      burned).
+    - >
+      start_pending acquires BEFORE dispatch start; deny ->
+      _lane_defer_revert under the card flock re-reads the card and
+      un-starts it (attempts-1, status->queued, runner/task_id/
+      claim.session cleared, column doing->backlog, defer note).
+      Release on dispatch failure moved OUTSIDE the card flock
+      (phase B) — network under flock is the convoy rule.
+      finish_one releases collected in phase A, flushed phase B.
+    - >
+      Phase A0 presence heartbeat from prescan: only status==running
+      cards claimed by this host WITH a task_id (a 'starting' card
+      has no session yet). ratelimit_record now posts family=devin
+      to /brake — every local cooldown here is a devin-family event.
+semantics:
+  serialization: >
+    cap=1 default = strictly serial devin sessions fleet-wide;
+    raise via BOARD_API_DEVIN_CAP env on the board-api unit.
+    Non-devin lanes (opencode/paid_frontier/script/kk_mac/claude/
+    nlm) are untouched — the semaphore only gates claims that resolve
+    to the devin-dispatch path.
+  stagger: >
+    After a brake hold lapses, each host becomes eligible at
+    brake_until + sha1(host) mod window — deterministic per host,
+    different per host, no synchronized release. Window tunable via
+    BOARD_API_DEVIN_STAGGER_MIN_S/MAX_S (60/300 defaults).
+  measurement: >
+    GET /devin-lane?host=<h> returns {gate, cap, inflight,
+    would_deny, retry_after_s, brake, stats, leases[]} — stats is
+    the per-day dict for the 3-days-before/after soak comparison.
+    Early verdict (documented in dispatch-outcome): mechanism live
+    pending deploy; soak window starts at first armed hold after
+    merge.
+verification:
+  - >
+    python3 -m unittest tests.board.test_devin_lane_gate — 22 tests:
+    cap serialization, idempotent refresh, cross-owner single
+    lease, hold->stagger->grant progression, per-host offset
+    determinism, clear_all hold_s banking, presence adopt/drop,
+    daily counters, TTL expiry, gate-disabled, check/status ops,
+    client fail-open + deny mapping + _claim_uses_devin predicate +
+    claim_pass gate ordering + _lane_defer_revert un-burn.
+  - >
+    Regression: test_fleet_rate_limit_brake, test_claim_order,
+    test_runner_agent_{lane,retry,primer,remote_cap,gate,reconcile},
+    test_runner_defer_spam, test_blocked_by_dangling,
+    test_kanban_dispatch_{rails,rearm,card_index},
+    test_build_task_regressions, test_dispatch_close_out,
+    test_dispatch_runner_resilience, test_board_api_{main,mutations,
+    reads} — all OK.
+  - >
+    claim_pass suites patched to stub FLEET_BRAKE_ENABLED+
+    DEVIN_LANE_ON: they previously read the live
+    ~/.local/share/runner-agent/fleet-brake-cache.json and flaked
+    during real holds (observed 2026-12-15 with an active devin
+    hold).
+known_limits:
+  - >
+    Deploy path: board-api runs from the served checkout on idc03;
+    runner-agent self-updates via sync-runner-tools.sh pin (manifest
+    bumped in the same commit); kanban-dispatch runs from the exec
+    checkout. Feature activates on merge + normal pull/restart —
+    no manual deploy in this dispatch.
+  - >
+    48h soak comparison not runnable in-session: stats accrue from
+    first hold after deploy. GET /devin-lane stats{day} gives
+    claims/denied_*/completed/failed/rate_limits/hold_s per ICT day;
+    compare 3 days before vs after. If serial-1 stalls >2h
+    continuously that is the OPS-2523 paid_frontier trigger.
+  - >
+    cap counts LEASES not provider-side sessions: a session whose
+    owner died without release/presence stops counting at TTL
+    (DEVIN_LANE_LEASE_TTL_S=900, max 21600) — conservative direction
+    is under-count only after TTL, never over-count.

@@ -1,0 +1,8 @@
+[Unit]
+Description=MDDB ops-bank restart every 6h (OPS-3039 experiment) — bbolt freelist/RSS hygiene (job:mddb-ops-daily-restart, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/ops-daily-restart.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-ops-daily-restart --host idc03 --unit %n

@@ -1,0 +1,169 @@
+id: bank-tx-index-structured-transaction-tab-60b800
+title: bank-tx-index — structured transaction table over pdf-index.db + alert JSONL
+column: done
+updated: 2026-12-19 04:24
+spec: 'Trigger: Tony asked kasikorn income >THB20,000 — took 20min of Graph spelunking when pdf-index.db already
+  had all decrypted statements. Deliverables: (1) txns table + indexer script in scripts/ops/, (2) query CLI, (3)
+  refresh wiring (post-index hook or timer), (4) AGENTS.md quick-ref line, (5) verification: known txns (e.g. 76,510.19
+  TIKI 2025-02-05, 26,750 APX 2025-04-29, 8,277 duty 2025-01-24, 47,000 boards 2025-02-24) must appear in query
+  output.'
+note: 'Money questions (income >X, transaction lists) currently require raw-mail searches — the answer lives in
+  ~/bank-harvest/pdf-index.db (FTS docs) + gdrive:bank-alerts JSONL but there is no transaction-level query surface.
+  Build bank-tx-index.py: parse KBank e-statement text (and other banks as format allows) + KPLUS/alert bodies into
+  a txns SQLite table (date, account, description, debit, credit, balance, source). Wire refresh into existing harvest/index
+  path on tony-dell. Add bank-tx.py query hel'
+ref: OPS-2063
+comms:
+- at: 2026-12-07 17:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 17:09
+  from: devin
+  text: 'BUILT+VERIFIED (commit aa9e670). scripts/ops/bank-tx-index.py parses pdf-index.db statement text + ~/bank-alerts/*.jsonl
+    -> ~/bank-harvest/txns.db (6,379 rows: 3,088 stmt + 3,291 alert). scripts/ops/bank-tx.py = query CLI (income/expense/list/sql).
+    Wired into monthly bank-statement-harvest ExecStart chain in ssot.jobs.yml; AGENTS.md documents path. Verified:
+    all known gear payments found (47,000 boards 02-24, 76,510.19 TIKI 02-05, 26,750 APX 04-29, 2,341.41 VAT 06-25);
+    income>20k query returns r'
+- at: 2026-12-07 19:13
+  from: devin
+  text: 'ada-ocb verification (live opencode run idc02): before knowledge note = no access; after finance/bank-transactions-location
+    in ada-ha-bank-general = unhinted run found tony-dell path, used mcp-debug mcp_adaptive for remote bank-tx.py,
+    answered May-2025 income>20k correctly (THB 58,000). txns.db reachable fleet-wide.'
+- at: 2026-12-07 19:36
+  from: devin
+  text: 'Extended to all finance surfaces: finance/data-sources-catalog in ada-ha-bank-general now catalogs txns.db,
+    pdf-index.db, gmail-bank.jsonl+gmail-index.py, hotmail-meta.jsonl+hotmail-graph.py, bank-alerts, gdrive bank-statements
+    + takeout-nest gold ledgers/slips, idc03 finance digest. Live ada-ocb tests on idc02 all PASS unhinted: (1)
+    Kasikorn income>20k May-2025 = THB 58k via mcp-debug bank-tx.py; (2) YLG gold — agent read slip register, downloaded+parsed
+    PnL xlsx across hosts, answered 25.6 BG '
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (39862f2) [2026-12-07T10:10]
+    — maps to OPS-2063'
+- at: 2026-12-08 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (39862f2) [2026-12-07T10:09]
+    — maps to OPS-2063'
+- at: 2026-12-09 06:02
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-09 06:06
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+- at: 2026-12-10 10:22
+  from: chaba
+  text: classified as devin (kw:wiring conf 1.00)
+- at: 2026-12-10 10:22
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-10 10:22
+  from: chaba
+  text: '[auto-dispatch] wave 51 (2026-12-10 10:22): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:23
+  from: con01
+  text: claimed
+- at: 2026-12-10 10:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.96 > 0.7)'
+- at: 2026-12-10 10:23
+  from: chaba
+  text: started devin-task-20261210-102353-trigger-tony-asked-kasikorn-in on con01 (dispatch)
+- at: 2026-12-10 10:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-omen-chaba-pytest-suite] FIXED 2026-12-05 ~14:1x ICT: nightly
+    ; runbook docs/kb/experiments/notebooklm-ssot-query-test-plan.md: Test plan: Noteb; [timer-alert-collector]
+    [still suspicious] Last successful sweep never ran (thre; runbook docs/kb/gold-trading-ylg.md: Gold trading
+    — YLG Gold Wallet (Tony) — Cat; runbook docs/kb/overnight-assessment-dot-format.md: DOT format (for Graphviz)
+    — ; `txns.db` schema uses `posted_date`/`counterparty`/`credit`/`'
+- at: 2026-12-10 10:26
+  from: devin
+  text: 'dispatch re-check: scripts + CLI + AGENTS.md all landed (39862f2), but merge 89da67ae1 silently reverted
+    the ssot.jobs.yml refresh wiring — restoring exec chain + re-rendering unit now.'
+- at: 2026-12-10 10:28
+  from: devin
+  text: 'DONE (dispatch 20261210-102353, commits a1c04d4+b1857c4). Found: indexer+CLI+AGENTS.md landed 2026-12-07
+    (39862f2) and txns.db verified live (6,379 rows) — BUT merge 89da67ae1 silently reverted the bank-statement-harvest
+    refresh wiring in ssot.jobs.yml (and rendered+live units followed). Restored exec chain + OPS-2063 note verbatim,
+    regenerated systemd/generated/tony_dell/bank-statement-harvest.service, trail at docs/ssot/jobs/ops/2026-12-10-bank-tx-refresh-wiring-merge-loss.yml.
+    Verified on ton'
+- at: 2026-12-10 10:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-102353-trigger-tony-asked-kasikorn-in no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-10 10:31
+  from: chaba
+  text: 'merge-sweep: merged 0b0972df (dispatch/20261210-102353-trigger-tony-asked-kasikorn-in from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261210-102353-trigger-tony-asked-kasikorn-in.md)
+    — auto-closed'
+- at: 2026-12-10 10:31
+  from: local
+  text: 'pub milestone: card verified: bank-tx-index-structured-transaction-tab-60b800 on idc03 — merged 0b0972df
+    (dispatch/20261210-102353-trigger-tony-asked-kasikorn-in from con01) -> origin/master — verified — auto- — merged
+    0b0972df (dispatch/20261210-102353-trigger-tony-asked-kasikorn-in from con01) -> origin/master — verified —
+    auto-closed [evt-8a30c49e93b958d8]'
+- at: 2026-12-10 10:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-102353-trigger-tony-asked-kasikorn-in,
+    branch dispatch/20261210-102353-trigger-tony-asked-kasikorn-in on con01'
+- at: 2026-12-10 10:34
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 10:34
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:34
+  from: chaba
+  text: pushed dispatch/20261210-102353-trigger-tony-asked-kasikorn-in to origin
+- at: 2026-12-10 10:34
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 10:34
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261210-102353-trigger-tony-asked-kasikorn-in - not something
+    we can merge — close will block until merged'
+- at: 2026-12-11 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (614d242) [2026-12-10T03:36]
+    — maps to OPS-2063'
+- at: 2026-12-11 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (b64d115) [2026-12-10T03:34]
+    — maps to OPS-2063'
+- at: 2026-12-11 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (f3f7e4a)
+    [2026-12-10T03:34] — maps to OPS-2063'
+- at: 2026-12-11 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (f3f7e4a) [2026-12-10T03:33]
+    — maps to OPS-2063'
+- at: 2026-12-11 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (0b0972d) [2026-12-10T03:32]
+    — maps to OPS-2063'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  sweep:
+    stalled_claim: 2026-12-09 06:02
+    stale_running: 2026-12-10 10:31
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  verified: true
+claim:
+  since: 2026-12-10 10:23
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261210-102353-trigger-tony-asked-kasikorn-in.md

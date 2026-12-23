@@ -57,6 +57,50 @@ def ev(**kw):
     return base
 
 
+def _mw_api(calls, state, pageid=1, revid=2, existing=None):
+    """MediaWiki Action-API fake for the wiki sinks: login + csrf +
+    edit + the OPS-2450 post-write readback (prop=revisions whose
+    rvprop carries 'size'). `state['text']` records the last submitted
+    wikitext; set `state['readback']` to simulate a blank/corrupt
+    stored revision. `existing` answers the pre-write page fetch the
+    lesson meta-merge makes (None -> missing page)."""
+    def fake(params, post=False):
+        calls.append((dict(params), post))
+        if params.get("type") == "login":
+            return {"query": {"tokens": {"logintoken": "lt"}}}
+        if params.get("action") == "login":
+            return {"login": {"result": "Success"}}
+        if params.get("meta") == "tokens":
+            return {"query": {"tokens": {"csrftoken": "ct"}}}
+        if params.get("action") == "edit":
+            state["text"] = params.get("text", "")
+            return {"edit": {"result": "Success", "pageid": pageid,
+                             "newrevid": revid}}
+        if params.get("prop") == "revisions":
+            rvprop = str(params.get("rvprop") or "")
+            if "size" in rvprop:
+                text = state.get("readback", state.get("text", ""))
+                return {"query": {"pages": {str(pageid): {
+                    "pageid": pageid,
+                    "title": params.get("titles") or "Page",
+                    "revisions": [{"revid": revid,
+                                   "size": len(text.encode("utf-8")),
+                                   "slots": {"main": {"*": text}}}]}}}}
+            if existing is None:
+                return {"query": {"pages": {"-1": {"missing": ""}}}}
+            return {"query": {"pages": {str(pageid): {
+                "pageid": pageid, "title": "Page",
+                "revisions": [{"slots": {"main": {"*": existing}}}]}}}}
+        return {}
+    return fake
+
+
+def _edit_call(calls):
+    """The action=edit call out of a recorded _mw_api call list — the
+    post-write readback is a query, not an edit."""
+    return [c for c in calls if c[0].get("action") == "edit"][-1]
+
+
 class PubTestBase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -151,6 +195,34 @@ class EventSchemaTest(PubTestBase):
         self.assertEqual(e["media"], ["m.png"])
         self.rejects(lambda: pub.validate_event(
             ev(sinks=[])), "sinks must be a non-empty list")
+
+    def test_document_kinds_keep_page_sized_bodies(self):
+        # card lesson-body-max-20000-silent-truncation-190549: lesson/
+        # report/news bodies are document payloads — the old silent
+        # BODY_MAX cut lost lesson tails on re-file.
+        big = "<p>" + "x" * (pub.BODY_MAX + 5000) + "</p>"
+        for k in ("lesson", "report", "news"):
+            e = pub.validate_event(ev(
+                kind=k, body=big,
+                evidence=["https://x"] if k == "news" else []))
+            self.assertEqual(e["body"], big.strip())
+
+    def test_document_body_hard_cap_is_loud(self):
+        # past DOC_BODY_MAX the write fails loudly (400) instead of
+        # silently keeping a truncated payload
+        big = "x" * (pub.DOC_BODY_MAX + 1)
+        for k in ("lesson", "report", "news"):
+            self.rejects(lambda: pub.validate_event(
+                ev(kind=k, body=big,
+                   evidence=["https://x"] if k == "news" else [])),
+                "exceeds")
+
+    def test_notification_kinds_still_truncate(self):
+        # progress/milestone/alert bodies are advisory comms lines —
+        # the quiet 20k bound stays for them
+        big = "x" * (pub.BODY_MAX + 100)
+        e = pub.validate_event(ev(kind="progress", body=big))
+        self.assertEqual(len(e["body"]), pub.BODY_MAX)
 
 
 class RoutingTest(PubTestBase):
@@ -510,21 +582,11 @@ class NoiseTest(PubTestBase):
 
     def test_mediawiki_sink_login_edit_and_metadata(self):
         calls = []
-
-        def fake_api(params, post=False):
-            calls.append((dict(params), post))
-            if params.get("type") == "login":
-                return {"query": {"tokens": {"logintoken": "login-token"}}}
-            if params.get("action") == "login":
-                return {"login": {"result": "Success", "lgusername": "Ada"}}
-            if params.get("meta") == "tokens":
-                return {"query": {"tokens": {"csrftoken": "csrf-token"}}}
-            return {"edit": {"result": "Success", "pageid": 7,
-                              "newrevid": 8}}
+        state = {}
 
         sink = pub.MediaWikiSink(
             "https://wiki.example/api.php", "ada", "secret",
-            api=fake_api)
+            api=_mw_api(calls, state, pageid=7, revid=8))
         e = pub.validate_event(ev(
             kind="news", title="Thailand AI update", body="A test story.",
             evidence=["https://example/source"], confidence="verified",
@@ -537,12 +599,75 @@ class NoiseTest(PubTestBase):
         result = sink.publish(e)
         self.assertEqual(result["pageid"], 7)
         self.assertEqual(result["revid"], 8)
-        edit = calls[-1][0]
+        self.assertEqual(result["readback"]["revid"], 8)
+        edit_call = _edit_call(calls)
+        edit = edit_call[0]
         self.assertEqual(edit["title"], "News/Countries/Thailand/AI/Test")
         self.assertIn("Thailand AI update", edit["text"])
         self.assertIn("Quick summary:", edit["text"])
         self.assertIn("Category:News/Geography/Thailand", edit["text"])
-        self.assertTrue(calls[-1][1])
+        self.assertTrue(edit_call[1])
+        # OPS-2450: a post-write readback query ran after the edit
+        rb = [c for c in calls
+              if "size" in str(c[0].get("rvprop") or "")]
+        self.assertTrue(rb)
+
+    def test_mediawiki_sink_desk_category_follows_meta_desk(self):
+        calls = []
+        state = {}
+
+        sink = pub.MediaWikiSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=_mw_api(calls, state, pageid=7, revid=8))
+        e = pub.validate_event(ev(
+            kind="news", title="Market digest", body="Items.",
+            evidence=["https://example/source"], confidence="verified",
+            visibility="public", meta={
+                "wiki_title": "News/Desks/Markets/2026-12-13",
+                "summary": "Daily market news digest.",
+                "desk": "Markets", "topic": "markets",
+            }))
+        sink.publish(e)
+        text = _edit_call(calls)[0]["text"]
+        self.assertIn("Category:News/Desks/Markets", text)
+        self.assertIn("|desk=Markets", text)
+        self.assertNotIn("News/Desks/DevNest", text)
+
+    def test_mediawiki_sink_blank_readback_fails_write(self):
+        # OPS-2450 regression: edit returns Success but the stored
+        # revision is empty — publish must fail loudly, not report
+        # delivered (the Reports:Trading-Strategy-Evaluation-Program
+        # blanking incidents, revids 1650/1658/1664).
+        calls = []
+        state = {"readback": ""}
+        sink = pub.MediaWikiSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=_mw_api(calls, state, pageid=7, revid=8))
+        e = pub.validate_event(ev(
+            kind="news", title="Blank test", body="body",
+            evidence=["https://example/source"], confidence="verified",
+            visibility="public", meta={
+                "wiki_title": "News/Countries/Thailand/AI/Blank",
+                "summary": "blank readback test."}))
+        with self.assertRaises(pub.WikiReadbackError):
+            sink.publish(e)
+
+    def test_mediawiki_sink_markerless_readback_fails_write(self):
+        # readback returns *different* content — event marker missing
+        # and expect_text diverges -> loud failure.
+        calls = []
+        state = {"readback": "some other page entirely\n"}
+        sink = pub.MediaWikiSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=_mw_api(calls, state, pageid=7, revid=8))
+        e = pub.validate_event(ev(
+            kind="news", title="Divergent test", body="body",
+            evidence=["https://example/source"], confidence="verified",
+            visibility="public", meta={
+                "wiki_title": "News/Countries/Thailand/AI/Divergent",
+                "summary": "divergent readback test."}))
+        with self.assertRaises(pub.WikiReadbackError):
+            sink.publish(e)
 
     def test_mediawiki_sink_is_public_only(self):
         sink = pub.MediaWikiSink(
@@ -614,6 +739,15 @@ class HtmlToWikitextTest(unittest.TestCase):
         self.assertNotIn("bad()", wt)
         self.assertNotIn(".x{}", wt)
 
+    def test_img_becomes_labeled_link(self):
+        wt = pub.html_to_wikitext(
+            '<p>see<img src="https://x/y/chart.png" alt="cost chart">'
+            " below</p><img src='https://x/y/d.png'/>")
+        self.assertIn("[https://x/y/chart.png cost chart]", wt)
+        self.assertIn("[https://x/y/d.png d.png]", wt)
+        self.assertIn("see", wt)
+        self.assertIn("below", wt)
+
 
 class LessonWikiTitleTest(unittest.TestCase):
     def test_readable_title(self):
@@ -631,20 +765,11 @@ class LessonWikiTitleTest(unittest.TestCase):
 class WikiLessonSinkTest(PubTestBase):
     """WikiLessonSink — protected Education: namespace adapter."""
 
-    def _sink(self, calls):
-        def fake_api(params, post=False):
-            calls.append((dict(params), post))
-            if params.get("type") == "login":
-                return {"query": {"tokens": {"logintoken": "lt"}}}
-            if params.get("action") == "login":
-                return {"login": {"result": "Success"}}
-            if params.get("meta") == "tokens":
-                return {"query": {"tokens": {"csrftoken": "ct"}}}
-            return {"edit": {"result": "Success", "pageid": 9,
-                             "newrevid": 10}}
+    def _sink(self, calls, state=None):
         return pub.WikiLessonSink(
             "https://wiki.example/api.php", "ada", "secret",
-            api=fake_api)
+            api=_mw_api(calls, state if state is not None else {},
+                        pageid=9, revid=10))
 
     def _ev(self, body="<p>Block storage <strong>basics</strong>.</p>",
             **meta):
@@ -660,7 +785,7 @@ class WikiLessonSinkTest(PubTestBase):
         calls = []
         r = self._sink(calls).publish(self._ev())
         self.assertEqual(r["pageid"], 9)
-        edit = calls[-1][0]
+        edit = _edit_call(calls)[0]
         self.assertEqual(edit["title"], "Education:Cloud Object Storage")
         self.assertIn("{{แม่แบบ:Education", edit["text"])
         self.assertIn("|level=working", edit["text"])
@@ -676,14 +801,14 @@ class WikiLessonSinkTest(PubTestBase):
         self._sink(calls).publish(
             self._ev(format="wikitext",
                      body="already '''wiki''' text"))
-        self.assertIn("already '''wiki''' text", calls[-1][0]["text"])
+        self.assertIn("already '''wiki''' text", _edit_call(calls)[0]["text"])
 
     def test_title_derives_from_topic(self):
         calls = []
         e = self._ev()
         del e["meta"]["wiki_title"]
         self._sink(calls).publish(e)
-        self.assertEqual(calls[-1][0]["title"],
+        self.assertEqual(_edit_call(calls)[0]["title"],
                          "Education:Cloud Object Storage")
 
     _OLD_PAGE = (
@@ -693,33 +818,21 @@ class WikiLessonSinkTest(PubTestBase):
         "|status=learned\n|updated=2026-01-01\n|no_th=1\n"
         "|event_id=ev-old\n}}\n\nold body\n[[Category:Education]]\n")
 
-    def _sink_with_page(self, calls, page_wikitext):
+    def _sink_with_page(self, calls, page_wikitext, state=None):
         """fake_api additionally answers the existing-page fetch the
         meta-merge makes (page_wikitext=None -> missing page)."""
-        def fake_api(params, post=False):
-            calls.append((dict(params), post))
-            if params.get("type") == "login":
-                return {"query": {"tokens": {"logintoken": "lt"}}}
-            if params.get("action") == "login":
-                return {"login": {"result": "Success"}}
-            if params.get("meta") == "tokens":
-                return {"query": {"tokens": {"csrftoken": "ct"}}}
-            if params.get("prop") == "revisions":
-                if page_wikitext is None:
-                    return {"query": {"pages": {"-1": {"missing": ""}}}}
-                return {"query": {"pages": {"1": {
-                    "title": "Education:Cloud Object Storage",
-                    "revisions": [{"slots": {
-                        "main": {"*": page_wikitext}}}]}}}}
-            return {"edit": {"result": "Success", "pageid": 9,
-                             "newrevid": 10}}
         return pub.WikiLessonSink(
             "https://wiki.example/api.php", "ada", "secret",
-            api=fake_api)
+            api=_mw_api(calls, state if state is not None else {},
+                        pageid=9, revid=10, existing=page_wikitext))
 
     def _queries(self, calls):
+        # pre-write existing-page fetches only — the OPS-2450
+        # post-write readback also uses prop=revisions (rvprop carries
+        # 'size') and is not what this counts.
         return [c[0] for c in calls
-                if c[0].get("prop") == "revisions"]
+                if c[0].get("prop") == "revisions"
+                and "size" not in str(c[0].get("rvprop") or "")]
 
     def test_sparse_meta_inherits_existing_state(self):
         calls = []
@@ -727,7 +840,7 @@ class WikiLessonSinkTest(PubTestBase):
         for k in ("learned_at", "next_review", "status", "level"):
             e["meta"].pop(k, None)
         self._sink_with_page(calls, self._OLD_PAGE).publish(e)
-        text = calls[-1][0]["text"]
+        text = _edit_call(calls)[0]["text"]
         self.assertIn("|learned_at=2026-01-01", text)
         self.assertIn("|next_review=2026-02-01", text)
         self.assertIn("|status=learned", text)
@@ -740,7 +853,7 @@ class WikiLessonSinkTest(PubTestBase):
                      learned_at="2026-11-07", level="intro",
                      lesson_source="chat", no_th=True)
         self._sink_with_page(calls, self._OLD_PAGE).publish(e)
-        text = calls[-1][0]["text"]
+        text = _edit_call(calls)[0]["text"]
         self.assertIn("|next_review=2026-12-31", text)
         self.assertIn("|learned_at=2026-11-07", text)
         self.assertIn("|status=open", text)
@@ -752,7 +865,7 @@ class WikiLessonSinkTest(PubTestBase):
         for k in ("learned_at", "next_review", "status"):
             e["meta"].pop(k, None)
         self._sink_with_page(calls, self._OLD_PAGE).publish(e)
-        self.assertIn("|no_th=1", calls[-1][0]["text"])
+        self.assertIn("|no_th=1", _edit_call(calls)[0]["text"])
 
     def test_no_th_exemption_dropped_when_thai_lands(self):
         calls = []
@@ -760,7 +873,7 @@ class WikiLessonSinkTest(PubTestBase):
         for k in ("learned_at", "next_review", "status"):
             e["meta"].pop(k, None)
         self._sink_with_page(calls, self._OLD_PAGE).publish(e)
-        self.assertIn("|no_th=\n", calls[-1][0]["text"])
+        self.assertIn("|no_th=\n", _edit_call(calls)[0]["text"])
 
     def test_full_meta_skips_existing_page_fetch(self):
         calls = []
@@ -768,7 +881,47 @@ class WikiLessonSinkTest(PubTestBase):
                      no_th=True)
         self._sink_with_page(calls, self._OLD_PAGE).publish(e)
         self.assertFalse(self._queries(calls))
-        self.assertIn("|learned_at=2026-11-07", calls[-1][0]["text"])
+        self.assertIn("|learned_at=2026-11-07", _edit_call(calls)[0]["text"])
+
+    def test_on_delivered_gets_merged_meta(self):
+        # card lessons-mddb-mirror-thin: /publish lesson events routed to
+        # wiki-education must still reach the chaba-lessons mirror; the
+        # hook sees the post-merge event so sparse re-files keep the
+        # preserved provenance the wiki page stored.
+        calls = []
+        seen = []
+
+        sink = pub.WikiLessonSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=_mw_api(calls, {}, pageid=9, revid=10,
+                        existing=self._OLD_PAGE),
+            on_delivered=lambda ev: seen.append(ev) or
+            {"status": "delivered", "key": "lesson-x"})
+        e = self._ev()
+        for k in ("learned_at", "next_review", "status", "level"):
+            e["meta"].pop(k, None)
+        r = sink.publish(e)
+        self.assertEqual(r["mddb"]["status"], "delivered")
+        self.assertEqual(len(seen), 1)
+        # merged meta — learned_at/next_review/status came from the page
+        self.assertEqual(seen[0]["meta"]["learned_at"], "2026-01-01")
+        self.assertEqual(seen[0]["meta"]["next_review"], "2026-02-01")
+        self.assertEqual(seen[0]["meta"]["status"], "learned")
+
+    def test_on_delivered_failure_is_receipt_not_exception(self):
+        calls = []
+
+        def boom(ev):
+            raise RuntimeError("mddb down")
+
+        sink = pub.WikiLessonSink(
+            "https://wiki.example/api.php", "ada", "secret",
+            api=_mw_api(calls, {}, pageid=9, revid=10),
+            on_delivered=boom)
+        r = sink.publish(self._ev())
+        self.assertEqual(r["pageid"], 9)          # wiki write unaffected
+        self.assertEqual(r["mddb"]["status"], "failed")
+        self.assertIn("mddb down", r["mddb"]["reason"])
 
     def test_missing_page_no_merge(self):
         calls = []
@@ -776,7 +929,7 @@ class WikiLessonSinkTest(PubTestBase):
         for k in ("learned_at", "next_review", "status"):
             e["meta"].pop(k, None)
         self._sink_with_page(calls, None).publish(e)
-        text = calls[-1][0]["text"]
+        text = _edit_call(calls)[0]["text"]
         self.assertIn("|next_review=\n", text)
         self.assertNotIn("2026-02-01", text)
 
@@ -819,20 +972,11 @@ class WikiReportSinkTest(PubTestBase):
     """WikiReportSink — protected Reports: namespace adapter
     (card wiki-member-knowledge-surface-migrate-wp-3a1cf2)."""
 
-    def _sink(self, calls):
-        def fake_api(params, post=False):
-            calls.append((dict(params), post))
-            if params.get("type") == "login":
-                return {"query": {"tokens": {"logintoken": "lt"}}}
-            if params.get("action") == "login":
-                return {"login": {"result": "Success"}}
-            if params.get("meta") == "tokens":
-                return {"query": {"tokens": {"csrftoken": "ct"}}}
-            return {"edit": {"result": "Success", "pageid": 11,
-                             "newrevid": 12}}
+    def _sink(self, calls, state=None):
         return pub.WikiReportSink(
             "https://wiki.example/api.php", "ada", "secret",
-            api=fake_api)
+            api=_mw_api(calls, state if state is not None else {},
+                        pageid=11, revid=12))
 
     def _ev(self, body="<p>Rolling usage <strong>ledger</strong>.</p>",
             **meta):
@@ -848,7 +992,7 @@ class WikiReportSinkTest(PubTestBase):
         calls = []
         r = self._sink(calls).publish(self._ev())
         self.assertEqual(r["pageid"], 11)
-        edit = calls[-1][0]
+        edit = _edit_call(calls)[0]
         self.assertEqual(edit["title"],
                          "Reports:Usage-Ledger/rolling-14d")
         self.assertIn("{{แม่แบบ:Report", edit["text"])
@@ -864,14 +1008,14 @@ class WikiReportSinkTest(PubTestBase):
         self._sink(calls).publish(
             self._ev(format="wikitext",
                      body="already '''wiki''' text"))
-        self.assertIn("already '''wiki''' text", calls[-1][0]["text"])
+        self.assertIn("already '''wiki''' text", _edit_call(calls)[0]["text"])
 
     def test_title_derives_from_report_meta(self):
         calls = []
         e = self._ev()
         del e["meta"]["wiki_title"]
         self._sink(calls).publish(e)
-        self.assertEqual(calls[-1][0]["title"],
+        self.assertEqual(_edit_call(calls)[0]["title"],
                          "Reports:Usage-Ledger/rolling-14d")
 
     def test_gates(self):
@@ -906,11 +1050,13 @@ class BoardApiWiringTest(PubTestBase):
         self._saved = {k: getattr(m, k) for k in
                        ("wp_api", "PUB_STATE_DIR", "PUB_TG_URL",
                         "WIKI_ENV_FILE", "WIKI_API_CALL",
+                        "WIKI_UPLOAD_CALL",
                         "_wiki_login", "_wiki_api_call")}
         m.PUB_STATE_DIR = self.tmp / "pub-state"
         m.PUB_TG_URL = "http://127.0.0.1:1/send"   # closed port
         m.WIKI_ENV_FILE = self.tmp / "no-wiki.env"  # absent by default
         m.WIKI_API_CALL = None
+        m.WIKI_UPLOAD_CALL = None
 
     def tearDown(self):
         for k, v in self._saved.items():
@@ -1163,6 +1309,98 @@ class BoardApiWiringTest(PubTestBase):
         else:
             raise AssertionError("expected UpstreamError")
 
+    def _wiki_primary_capture(self, sent, page_wikitext=None):
+        """wiki-primary rig + mddb capture. Returns (restore, mddb_docs)."""
+        real = self.ba.pub.WikiLessonSink
+        self._wiki_primary_rig(sent, page_wikitext)
+        mddb_docs = []
+        real_mddb = self.ba._mddb_post
+        self.ba._mddb_post = lambda p, payload, timeout=30: \
+            mddb_docs.append(payload) or {}
+
+        def restore():
+            self.ba.pub.WikiLessonSink = real
+            self.ba._mddb_post = real_mddb
+        return restore, mddb_docs
+
+    def test_do_lesson_wiki_primary_large_body_not_truncated(self):
+        # regression for lesson-body-max-20000-silent-truncation-190549:
+        # lesson bodies over publication.BODY_MAX were silently cut by
+        # validate_event before the wiki write — permanent tail loss.
+        self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
+        self.ba.wp_api = lambda *a, **kw: []
+        self.ba._gemini_thai = lambda c: None
+        sent = []
+        restore, mddb_docs = self._wiki_primary_capture(sent)
+        try:
+            big = "<p>" + ("lesson body " * 4000) + "tail-marker</p>"
+            self.ba.do_lesson(
+                {"topic": "big lesson body", "content": big,
+                 "no_th": True}, "devin")
+        finally:
+            restore()
+        self.assertGreater(len(big), pub.BODY_MAX)
+        ev = sent[-1]
+        self.assertEqual(ev["body"], big.strip())
+        self.assertTrue(ev["body"].endswith("tail-marker</p>"))
+        # the MDDB mirror leg got the full body too (it always did —
+        # it reads `content`, not the validated event)
+        self.assertGreater(len(mddb_docs[-1]["contentMd"]),
+                           pub.BODY_MAX)
+
+    def test_do_lesson_wiki_primary_wikitext_format(self):
+        # format=wikitext: op:get source=wiki output re-files verbatim —
+        # no html round-trip, Thai section lands as wiki markup.
+        self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
+        self.ba.wp_api = lambda *a, **kw: []
+        self.ba._gemini_thai = lambda c: "<p>แปล</p>"
+        sent = []
+        restore, mddb_docs = self._wiki_primary_capture(sent)
+        wt = "== Heading ==\n\nSome [[link]] and ''italic'' text.\n"
+        try:
+            self.ba.do_lesson(
+                {"topic": "wt lesson", "content": wt,
+                 "format": "wikitext"}, "devin")
+        finally:
+            restore()
+        ev = sent[-1]
+        self.assertEqual(ev["meta"]["format"], "wikitext")
+        self.assertTrue(ev["body"].startswith("== Heading =="))
+        self.assertIn("=== ไทย ===", ev["body"])
+        self.assertNotIn("<h3>", ev["body"])
+        # mirror stores wikitext verbatim — no html_to_wikitext pass
+        cmd = mddb_docs[-1]["contentMd"]
+        self.assertIn("== Heading ==", cmd)
+        self.assertIn("แปล", cmd)
+        self.assertNotIn("<p>แปล</p>", cmd)
+
+    def test_do_lesson_wikitext_thai_free_keeps_body(self):
+        # Thai-free wikitext re-file with no_th: body stays byte-exact
+        self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
+        self.ba.wp_api = lambda *a, **kw: []
+        self.ba._gemini_thai = lambda c: "<p>SHOULD-NOT-RUN</p>"
+        sent = []
+        restore, _docs = self._wiki_primary_capture(sent)
+        wt = "first\n\n\nsecond  \nthird\n"
+        try:
+            self.ba.do_lesson(
+                {"topic": "wt exact", "content": wt,
+                 "format": "wikitext", "no_th": True}, "devin")
+        finally:
+            restore()
+        self.assertEqual(sent[-1]["body"], wt.strip())
+
+    def test_do_lesson_bad_format_rejected(self):
+        # format validates before the Thai leg — no upstream calls
+        try:
+            self.ba.do_lesson(
+                {"topic": "t", "content": "<p>x</p>",
+                 "format": "markdown"}, "devin")
+        except ValueError as e:
+            self.assertIn("format", str(e))
+        else:
+            raise AssertionError("expected format ValueError")
+
     def test_lesson_read_default_follows_write_mode(self):
         # flag=wiki -> bare op=list reads Education:, not the WP archive
         self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
@@ -1210,7 +1448,10 @@ class BoardApiWiringTest(PubTestBase):
         self.assertEqual(s["kinds"], ["report"])
         self.assertEqual(s["surface"], "private")
 
-    def _fake_wiki_api(self, calls, namespaces=()):
+    def _fake_wiki_api(self, calls, namespaces=(), state=None):
+        if state is None:
+            state = {}
+
         def fake(params, post=False):
             calls.append((dict(params), post))
             if params.get("siprop") == "namespaces":
@@ -1224,8 +1465,19 @@ class BoardApiWiringTest(PubTestBase):
             if params.get("meta") == "tokens":
                 return {"query": {"tokens": {"csrftoken": "ct"}}}
             if params.get("action") == "edit":
+                state["text"] = params.get("text", "")
                 return {"edit": {"result": "Success", "pageid": 20,
                                  "newrevid": 21}}
+            if params.get("prop") == "revisions" and \
+                    "size" in str(params.get("rvprop") or ""):
+                # OPS-2450 post-write readback — serves the last edit
+                # (state['readback'] simulates a blank/corrupt store)
+                text = state.get("readback", state.get("text", ""))
+                return {"query": {"pages": {"20": {
+                    "pageid": 20, "title": "Page",
+                    "revisions": [{"revid": 21,
+                                   "size": len(text.encode("utf-8")),
+                                   "slots": {"main": {"*": text}}}]}}}}
             return {}
         self.ba.WIKI_API_CALL = fake
 
@@ -1237,7 +1489,7 @@ class BoardApiWiringTest(PubTestBase):
             {"title": "แม่แบบ:Education", "wikitext": "{| x |}"},
             "devin")
         self.assertEqual(r["action"], "success")
-        edit = calls[-1][0]
+        edit = _edit_call(calls)[0]
         self.assertEqual(edit["title"], "แม่แบบ:Education")
         # template writes never consult the namespace table
         self.assertFalse(any(c[0].get("siprop") == "namespaces"
@@ -1314,10 +1566,21 @@ class BoardApiWiringTest(PubTestBase):
         calls = []
         self.ba._wiki_login = lambda api, env: (sentinel, "ct")
 
+        state = {}
+
         def fake_api(api_url, opener, params, post=False):
             calls.append((opener, dict(params), post))
             if params.get("action") == "edit":
+                state["text"] = params.get("text", "")
                 return {"edit": {"result": "Success", "pageid": 1}}
+            if params.get("prop") == "revisions" and \
+                    "size" in str(params.get("rvprop") or ""):
+                text = state.get("text", "")
+                return {"query": {"pages": {"1": {
+                    "pageid": 1, "title": "แม่แบบ:Education",
+                    "revisions": [{"revid": 1,
+                                   "size": len(text.encode("utf-8")),
+                                   "slots": {"main": {"*": text}}}]}}}}
             return {}
         self.ba._wiki_api_call = fake_api
         r = self.ba.do_wiki_page(
@@ -1326,6 +1589,180 @@ class BoardApiWiringTest(PubTestBase):
         edits = [c for c in calls if c[1].get("action") == "edit"]
         self.assertTrue(edits)
         self.assertIs(edits[0][0], sentinel)
+
+    def test_wiki_page_blank_readback_fails(self):
+        # OPS-2450 regression: edit Success + empty stored revision
+        # must surface as an upstream failure, not 'success' — the
+        # master trading-eval page was blanked three times this way.
+        self._wiki_env()
+        calls = []
+        state = {"readback": ""}
+        self._fake_wiki_api(calls, state=state)
+        try:
+            self.ba.do_wiki_page(
+                {"title": "แม่แบบ:Education", "wikitext": "{| x |}"},
+                "devin")
+        except self.ba.UpstreamError as e:
+            self.assertIn("readback", str(e).lower())
+        else:
+            raise AssertionError("expected UpstreamError")
+
+    def test_wiki_page_markers_verified(self):
+        self._wiki_env()
+        calls = []
+        state = {}
+        self._fake_wiki_api(calls, state=state)
+        r = self.ba.do_wiki_page(
+            {"title": "แม่แบบ:Education", "wikitext": "{| x |}",
+             "markers": ["{|"]}, "devin")
+        self.assertEqual(r["action"], "success")
+        self.assertEqual(r["readback"]["revid"], 21)
+        # stored content diverges -> marker + text checks fail loudly
+        state["readback"] = "totally different content"
+        try:
+            self.ba.do_wiki_page(
+                {"title": "แม่แบบ:Education", "wikitext": "{| x |}",
+                 "markers": ["{|"]}, "devin")
+        except self.ba.UpstreamError as e:
+            self.assertIn("marker", str(e))
+        else:
+            raise AssertionError("expected UpstreamError")
+        # markers must be a list of short strings
+        try:
+            self.ba.do_wiki_page(
+                {"title": "แม่แบบ:Education", "wikitext": "x",
+                 "markers": "notalist"}, "devin")
+        except ValueError as e:
+            self.assertIn("markers", str(e))
+        else:
+            raise AssertionError("expected markers ValueError")
+
+    def test_wiki_page_panel_templates_allowed(self):
+        # card wiki-rich-docs-standard-charts-media: the Panel UI
+        # templates from wiki-panel-ui-standard.md §3 are writable via
+        # the door — pinned names, not a generic Template: backdoor.
+        self._wiki_env()
+        calls = []
+        self._fake_wiki_api(calls)
+        for t in ("Template:Panel", "Template:PanelChart",
+                  "แม่แบบ:Panel"):
+            r = self.ba.do_wiki_page(
+                {"title": t, "wikitext": "<div>{{{body|}}}</div>"},
+                "devin")
+            self.assertEqual(r["action"], "success")
+        # an unlisted Template: name is still refused
+        try:
+            self.ba.do_wiki_page(
+                {"title": "Template:Vandal", "wikitext": "x"}, "devin")
+        except ValueError as e:
+            self.assertIn("not allowed", str(e))
+        else:
+            raise AssertionError("expected template refusal")
+
+    def _fake_wiki_upload_api(self, calls, state=None):
+        """_wiki_api_call fake covering login + the imageinfo readback
+        do_wiki_upload runs after action=upload."""
+        if state is None:
+            state = {}
+
+        def fake(params, post=False):
+            calls.append((dict(params), post))
+            if params.get("type") == "login":
+                return {"query": {"tokens": {"logintoken": "lt"}}}
+            if params.get("action") == "login":
+                return {"login": {"result": "Success"}}
+            if params.get("meta") == "tokens":
+                return {"query": {"tokens": {"csrftoken": "ct"}}}
+            if params.get("prop") == "imageinfo":
+                size = state.get("size", 0)
+                return {"query": {"pages": {"50": {
+                    "pageid": 50, "title": "File:X.svg",
+                    "imageinfo": [{"size": size,
+                                   "mime": "image/svg+xml",
+                                   "url": "https://wiki.example/x.svg"}]}}}}
+            return {}
+        self.ba.WIKI_API_CALL = fake
+
+    def test_wiki_upload_success(self):
+        self._wiki_env()
+        calls = []
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+        state = {"size": len(svg)}
+        self._fake_wiki_upload_api(calls, state=state)
+        ups = []
+        self.ba.WIKI_UPLOAD_CALL = lambda params, fn, data: (
+            ups.append((params, fn, data))
+            or {"upload": {"result": "Success"}})
+        r = self.ba.do_wiki_upload(
+            {"filename": "Chart-Test.svg", "text": svg.decode(),
+             "description": "test chart"}, "devin")
+        self.assertEqual(r["file_title"], "File:Chart-Test.svg")
+        self.assertEqual(r["size"], len(svg))
+        params, fn, data = ups[0]
+        self.assertEqual(params["action"], "upload")
+        self.assertEqual(params["filename"], "Chart-Test.svg")
+        self.assertEqual(params["token"], "ct")
+        self.assertEqual(data, svg)
+        # File: prefix in the request is normalized, not doubled
+        calls.clear()
+        ups.clear()
+        state["size"] = len(svg)
+        r = self.ba.do_wiki_upload(
+            {"title": "File:Chart-Test2.svg", "content_b64":
+             __import__("base64").b64encode(svg).decode()}, "devin")
+        self.assertEqual(r["file_title"], "File:Chart-Test2.svg")
+        # byte-identical re-upload -> result Warning + warnings dict
+        # carrying nochange (real MediaWiki shape, verified live
+        # 2026-12-19) — still verified by the imageinfo readback
+        calls.clear()
+        ups.clear()
+        self.ba.WIKI_UPLOAD_CALL = lambda params, fn, data: {
+            "upload": {"result": "Warning",
+                       "warnings": {"exists": "Chart-Test3.svg",
+                                    "nochange": {"timestamp": "t"}}}}
+        state["size"] = len(svg)
+        r = self.ba.do_wiki_upload(
+            {"filename": "Chart-Test3.svg", "text": svg.decode()},
+            "devin")
+        self.assertEqual(r["file_title"], "File:Chart-Test3.svg")
+
+    def test_wiki_upload_rejects_bad_input(self):
+        self._wiki_env()
+        calls = []
+        self._fake_wiki_upload_api(calls)
+        self.ba.WIKI_UPLOAD_CALL = lambda *a: {"upload": {"result": "Success"}}
+        for body in (
+                {"filename": "Reports:x.png", "text": "x"},
+                {"filename": "evil.php", "text": "x"},
+                {"filename": "noext", "text": "x"},
+                {"filename": "x.svg"},                      # no content
+                {"filename": "x.svg", "content_b64": "!!!"},
+                {"filename": "a\nb.svg", "text": "x"}):
+            try:
+                self.ba.do_wiki_upload(body, "devin")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(f"{body} should be refused")
+        self.assertFalse(calls)   # nothing reached the wiki
+
+    def test_wiki_upload_readback_mismatch_fails(self):
+        # OPS-2450 analog: upload Success but stored size differs ->
+        # loud upstream failure, not 'success'.
+        self._wiki_env()
+        calls = []
+        state = {"size": 999}
+        self._fake_wiki_upload_api(calls, state=state)
+        self.ba.WIKI_UPLOAD_CALL = lambda *a: {
+            "upload": {"result": "Success"}}
+        try:
+            self.ba.do_wiki_upload(
+                {"filename": "Chart-Bad.svg",
+                 "text": "<svg></svg>"}, "devin")
+        except self.ba.UpstreamError as e:
+            self.assertIn("size mismatch", str(e))
+        else:
+            raise AssertionError("expected UpstreamError")
 
     def test_report_wp_read_modes(self):
         posts = []

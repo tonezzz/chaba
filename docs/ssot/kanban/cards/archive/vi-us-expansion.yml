@@ -1,0 +1,222 @@
+id: vi-us-expansion
+title: 'VI-US expansion research: TNS Global / foreign-stock rails for Thai residents'
+column: done
+updated: 2026-12-21 04:21
+brief: 'Tony 2026-12-13: POATANG/TNS can trade foreign stocks — explore as possible US-equity leg for VI project.'
+priority: medium
+program: vi-value-investor
+spec: 'RESEARCH CARD (no build yet). Scope:
+
+
+  1. TNS Global Investment / Thanachart Think+ Global (app, dev=TTB Wealth Securities): markets claimed US+CN+HK+VN
+  expanding to 10 countries; stocks/ETFs/US fractional shares; no minimum; ~24h trading; free transfer fees in/out;
+  US tax filing svc ~1000 THB.
+
+
+  2. Fee table is JS-rendered at global-investment.thanachartsec.com (incl /market/us subpage w/ commission+min+currency+settlement
+  cols) — scrape via Playwright or read in-app; also FX buy/sell spread table on same site.
+
+
+  3. Account path: existing TNS acct 2039791 -> activate global-investment account; docs=ID card+house reg copy+bank
+  book+3mo statements+W-8BEN for US; ~3 business days per broker norms.
+
+
+  4. Alternatives comparison for TH residents: Interactive Brokers, Trading212, Webull (via ttb Touch), AASTOCKS,
+  Phillip — min deposit, commission, FX spread, fractional shares, data/export quality.
+
+
+  5. VI-project fit: US equities = far easier data (alphavantage MCP already wired + free fundamentals APIs vs SET
+  scraping); if SET VI screen proves out, US leg is mostly plumbing. Assess whether TNS Global portfolio/trade data
+  is exportable (CSV/email confirms) for future ingestion like settrade-email card.
+
+
+  6. Output: comparison table + recommendation -> lesson post (split rule) + card comms.'
+ref: OPS-2275
+comms:
+- at: 2026-12-13 10:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:41
+  from: devin
+  text: 'RECON DONE 2026-12-13: TNS Global = Nuxt SPA at global-investment.thanachartsec.com; commission/FX tables
+    render client-side from API gateway (uat-gateway.thanachartsec.net in bundle). Wayback snapshot 2026-06-18 confirms
+    ''9 countries'' + fee-table shell; Dec-2025 promo claimed 10 countries, no minimum, 24h trading, free transfers,
+    US fractional shares, US tax filing ~1000 THB. BLOCKER: entire *.thanachartsec.com unreachable (TCP timeout)
+    from BOTH tony-macbook and tony-dell — site outage or netw'
+- at: 2026-12-13 12:51
+  from: devin
+  text: 'CORRECTION+FINDINGS 2026-13: POATANG = Krungthai Bank app (NOT Thanachart — earlier TNS Global research
+    was wrong-product; kept as alt-rail only). Paotang investment arm = NEXT INVEST / ''เป๋าลงทุน'' (Pao Invest)
+    + WealthFolio aggregator: covers หุ้นไทย+หุ้นต่างประเทศ, funds, gov bonds, corp bonds, gold; min ~100 THB; ~2min
+    onboarding; W-8BEN fee waived for US stocks (norm 2,000 THB/3yr). In-wallet: Gold Wallet, USD Digital Bond,
+    municipal bonds, stock warrants 24h. Krungthai DR80 = 49 foreign und'
+- at: 2026-12-13 12:54
+  from: devin
+  text: 'KEY ANSWER 2026-13: NEXT INVEST foreign execution = บล.กรุงไทย เอ็กซ์สปริง (KTX) via KTX Inter Trade platform.
+    Coverage 35 markets / 27 countries / 20,000+ securities (US, HK, VN...). One onboarding -> up to 4 accts: Cash
+    Balance, Cash T+2, TFEX, foreign securities. Benefits: W-8BEN free, real-time data free, no min commission,
+    free funding via Krungthai NEXT, same-day USD/HKD deposit, in-system real-time FX. KTX = top-3 TH retail foreign-trading
+    share, >12B THB AUM, targeting #1. vs TNS Global '
+- at: 2026-12-13 12:58
+  from: devin
+  text: 'KTX API CRACKED 2026-13 — public market data accessible without login.
+
+
+    RECIPE (verified live): POST https://appservice.krungthaixspring.com/ktzwebsmart/<endpoint> JSON body {token,
+    platform:''web''} + header Authorization: ''KTZmico b0cwSVVYZEsxcmVMSityK1Y1cmpBemNTSSttUlU1aFRqTWZoN0puQmlvVEd
+    iSWlEZCsxNEo1ZWpEL1ltTFhCbQ=='' (literal space inside token — it is part of the credential, from public JS bundle).
+
+    token = base64( AES-128-CBC-PKCS7 encrypt(''{0D2668F3-A06C-42DA-8A92-AF2C5882EBA9}|<epoch_ms>'','
+- at: 2026-12-13 13:09
+  from: devin
+  text: 'CLOSE-OUT 2026-13: intermarkets trading UI is NOT in main.js — ktzwebsmart root is API-only (error.html),
+    trading frontend = separate app surface (mobile KTX Inter Trade / likely authed web terminal). Fee schedule
+    still unfound: candidates = lazy chunks not yet enumerated OR behind login OR in downloadable guide PDF linked
+    from help article (Cloudflare-gated but jina.ai reader bypasses it: r.jina.ai/https://help.krungthaixspring.com/hc/th/articles/21009282486553).
+    STATE: API recipe verified+docu'
+- at: 2026-12-13 13:56
+  from: chaba
+  text: classified as devin (fallback conf 0.07)
+- at: 2026-12-13 13:56
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 13:56
+  from: chaba
+  text: '[auto-dispatch] wave 54 (2026-12-13 13:56): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 13:56
+  from: chaba
+  text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
+    — claims held ~12m'
+- at: 2026-12-13 13:57
+  from: chaba
+  text: 'con01 defers: provider rate-limited (rate limit on devin-task-20261213-133308-goal-assemble-point-in-time-se)
+    — claims held ~12m'
+- at: 2026-12-13 13:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 13:57
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~11m'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
+    — claims held ~11m'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-13 13:59
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.02 > 0.75)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:09
+  from: idc02
+  text: claimed
+- at: 2026-12-13 14:10
+  from: chaba
+  text: started devin-task-20261213-141022-research-card-no-build-yet-sco on idc02 (dispatch)
+- at: 2026-12-13 14:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ylg-gold-wallet-sell-spread-measure] primer injected 8 lesson(s): [paper-trade-;
+    runbook docs/kb/mddb-future-priority-3.md: Priority 3: Integration and Expansion; [bank-tx-index-structured-transaction-tab-60b800]
+    primer injected 8 lesson(s): [; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s):
+    The; [nesttools-restrict-devin-mcp-ha-michael-484d06] primer injected 8 lesson(s): Op; [thai-assets-lab-data-integration]
+    primer injected 8 lesson(s'
+- at: 2026-12-13 14:16
+  from: devin
+  text: 'RESEARCH PASS 2 (dispatch idc02): thanachartsec.com still down from 3 vantage points incl jina.ai reader
+    — real outage, fee table unrecoverable (SPA+API, not in Wayback). Alternatives data collected: IBKR/Trading212/Webull-TH/KTX/Phillip
+    verified from primary sources. Writing comparison report now.'
+- at: 2026-12-13 14:20
+  from: devin
+  text: 'RESEARCH COMPLETE 2026-12-13 (dispatch idc02). Deliverable: docs/reports/vi-us-expansion-research-2026-12-13.md
+    + jobs doc docs/ssot/jobs/trading/2026-12-13-vi-us-expansion-research.yml (commit 4f8510d012c on dispatch branch).
+    FINDINGS: (1) TNS Global site still down everywhere incl jina.ai — fee table unrecoverable, promo terms only;
+    re-scrape post-recovery. (2) Alternatives verified from primary sources: NEXT INVEST/KTX = top pick (no-min
+    commission mktg, free W-8BEN+funding, same-day USD, con'
+- at: 2026-12-13 14:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-141022-research-card-no-build-yet-sco no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 14:22
+  from: chaba
+  text: 'merge-sweep: merged f65c0aa6 (dispatch/20261213-141022-research-card-no-build-yet-sco from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-141022-research-card-no-build-yet-sco.md)
+    — auto-closed'
+- at: 2026-12-13 14:22
+  from: local
+  text: 'pub milestone: card verified: vi-us-expansion on idc03 — merged f65c0aa6 (dispatch/20261213-141022-research-card-no-build-yet-sco
+    from idc02) -> origin/master — verified — auto- — merged f65c0aa6 (dispatch/20261213-141022-research-card-no-build-yet-sco
+    from idc02) -> origin/master — verified — auto-closed [evt-f9487ba4f87e2436]'
+- at: 2026-12-13 14:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-141022-research-card-no-build-yet-sco,
+    branch dispatch/20261213-141022-research-card-no-build-yet-sco on idc02'
+- at: 2026-12-13 14:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 14:23
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 14:23
+  from: chaba
+  text: pushed dispatch/20261213-141022-research-card-no-build-yet-sco to origin
+- at: 2026-12-13 14:23
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-141022-research-card-no-build-yet-sco - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 14:22
+  verified: true
+claim:
+  since: 2026-12-13 14:09
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 14:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-141022-research-card-no-build-yet-sco.md

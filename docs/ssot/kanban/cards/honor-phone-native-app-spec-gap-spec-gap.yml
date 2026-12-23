@@ -1,0 +1,228 @@
+id: honor-phone-native-app-spec-gap-spec-gap
+title: 'honor-phone-native-app-spec-gap: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-23 00:28
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-214529-remainder-of-honor-phone-nativ covered only part of
+  honor-phone-native-app-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of honor-phone-native-app-spec-gap — spec_coverage gap declared by dispatch 20261222-214529-remainder-of-honor-phone-nativ
+  (outcome doc dispatch-outcome-20261222-214529-remainder-of-honor-phone-nativ.md).
+
+  Parent card: docs/ssot/kanban/cards/honor-phone-native-app-spec-gap.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 6. WAKE-WORD (phase 2): push-to-talk first, then Porcupine or server VAD
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of honor-phone-native-app — spec_coverage gap declared by dispatch 20261222-210941-parent-eval-ops-0061-honor-pho
+  (outcome doc dispatch-outcome-20261222-210941-parent-eval-ops-0061-honor-pho.md).
+
+  Parent card: docs/ssot/kanban/cards/honor-phone-native-app.yml — read its spec and comms for full context; deliver
+  ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 3. IDENTITY GATE: BiometricPrompt BIOMETRIC_STRONG + ~3s voice clip -> speaker_id match_file; fingerprint=gate,
+  voice=who
+
+  - 4. PHONE-CMD CHANNEL: app polls board-api itself (same phone-cmd contract), cam/mic/location capture even if
+  Termux dies
+
+  - 5. LOCATION: background updates -> heartbeat to /job honor-x5d (same sink as Termux agent)
+
+  - 6. WAKE-WORD (phase 2): push-to-talk first, then Porcupine or server VAD
+
+
+  --- parent spec (context) ---
+
+  Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'') for
+  the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and unlock
+  what Termux/PWA cannot do.
+
+
+  WHY NATIVE (verified constraints): Android 15 blocks mic/camera for backgrounded apps — only a FOREGROUND_SERVICE
+  with microphone/camera types + while-in-use permission makes background capture legal. BiometricPrompt for the
+  identity gate. Wake-word needs a foreground service anyway.
+
+
+  SCOPE — single APK, sideloaded (no Play Store, no GMS needed):
+
+  1. VOICE LOOP: mic -> WebSocket to existing ada-voice/voice-miniapp backend on idc03/omen (reuse existing protocol,
+  NO new backend). AudioRecord 16kHz PCM out, PCM/Opus in -> AudioTrack. Measure vs PWA baseline (ADA-0816 voice-miniapp):
+  turn latency speech-end->first-audio, round-trip, screen-off behavior.
+
+  2. FOREGROUND SERVICE ''ChabaService'': persistent notification, types microphone|camera|location, survives doze;
+  boot receiver restarts after reboot; prompts battery-optimization exemption on first run.
+
+  3. IDENTITY GATE (per OPS-0061 plan): BiometricPrompt BIOMETRIC_STRONG on launch for high-security actions; then
+  ~3s voice clip -> ada-voice speaker_id match_file (existing pipeline, ~0.45 threshold, never during TTS playback).
+  Fingerprint = enrolled-member gate, voice = who (Tony/KK/Kaewta/Guest persona routing).
+
+  4. PHONE-CMD CHANNEL: app polls board-api itself (same ''phone-cmd:'' contract as nest-agent.py) so cam/mic/location
+  capture works even if Termux dies — the native app becomes the resilient layer that replaces the Termux dependency
+  for anti-theft.
+
+  5. LOCATION: FusedLocationProvider background updates -> heartbeat to /job honor-x5d (same sink as Termux agent).
+
+  6. WAKE-WORD (phase 2 of app): push-to-talk first; then Picovoice Porcupine (tiny, on-device, free tier) or server-side
+  VAD on streamed audio — P35 is too weak for openWakeWord.
+
+
+  NON-GOALS v1: on-device LLM (P35/MT6768 can''t), Play Store, iOS.
+
+
+  MILESTONES: M1 voice loop + latency benchmark vs PWA; M2 foreground service + boot + battery whitelist; M3 biometric+voice
+  gate; M4 wake-word; M5 phone-cmd cam/mic/location capture.
+
+
+  REPO: propose new repo ~/CascadeProjects/chaba-phone (Kotlin, Gradle, minSdk 28) — NOT inside chaba SSOT repo.
+  Decision flagged for Tony.
+
+
+  OPEN: does the voice backend accept a raw-PCM WS client from Android, or does the app need a thin relay? Check
+  ada-voice realtime_provider + voice-miniapp server.py protocol first task.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797958726
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  attempts: 1
+  task_id: 20261223-000015-remainder-of-honor-phone-nativ
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261223-000015-remainder-of-honor-phone-nativ/transcript.json
+    | devin-task-20261223-000015-remainder-of-honor-phone-nativ.service: Consumed 4min 27.422s CPU time, 427.0M
+    memory peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-22 23:58
+  from: chaba
+  text: classified as devin (fallback conf 0.11)
+- at: 2026-12-22 23:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, background,
+    biometric, honor, native, x5d)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    porcupine, server, vad, wake, word)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app-spec-gap'' (review/done shares 0061, 210941,
+    honor, native, parent, pho)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares block, even, inside, permission)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares baseline, goal, latency,
+    metric, routing, threshold)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    reboot, store, termux)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    block, boot, foreground, reboot)'
+- at: 2026-12-22 23:58
+  from: chaba
+  text: auto-carded from honor-phone-native-app-spec-gap's spec_coverage gap — dispatch 20261222-214529-remainder-of-honor-phone-nativ
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-214529-remainder-of-honor-phone-nativ.md)
+    carry the context
+- at: 2026-12-22 23:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.89 > 0.7)'
+- at: 2026-12-22 23:59
+  from: idc02
+  text: claimed
+- at: 2026-12-22 23:59
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 00:00
+  from: chaba
+  text: started devin-task-20261223-000015-remainder-of-honor-phone-nativ on idc02 (dispatch)
+- at: 2026-12-23 00:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [honor-phone-native-app] dispatch 21:09 progress: parent-eval state check
+    done —; [needs-you-standalone-surface] DISPATCH SCOPE UPDATE 2026-12-22 ~20:25: items 1+; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [honor-phone-native-app-spec-gap] primer injected 8 lesson(s):
+    [needs-you-standa; [honor-phone-native-app] primer injected 8 lesson(s): [honor-phone-devnest-edge-; [honor-phone-devnest-edge-eval]
+    SINGLE-PLANE CONTROL for all '
+- at: 2026-12-23 00:07
+  from: devin
+  text: 'dispatch 000015 started on idc02. Scope = spec item 6 WAKE-WORD only. State found: PTT shipped in v0.4.0;
+    WakeWord.kt is a scaffold; decision card chaba-phone-porcupine-wake-word-decision still open (Porcupine AccessKey
+    vs server-VAD). Plan: vendor ai.picovoice:porcupine-android:3.0.1 (Maven Central, verified), implement real
+    PorcupineWakeWord detector fed from VoiceSession captureLoop behind PORCUPINE_KEY, add explicit 3-mode input
+    selector (open-mic/server-VAD | PTT | wake-word), build on omen'
+- at: 2026-12-23 00:17
+  from: devin
+  text: 'DONE — item 6 WAKE-WORD delivered. chaba-phone branch dispatch/20261223-wake-word-porcupine (901ea78, vc6/0.5.0)
+    based on v040 branch: real Porcupine detector (ai.picovoice:porcupine-android:3.0.1) fed from VoiceSession capture,
+    3-mode mic input open|ptt|wake with wake-window state machine (15s base, +8s per server speech_started, +3s
+    TTS tail, 60s cap), never fed during TTS. Server-VAD branch = explicit Open mic mode (already live). Build-verified
+    on omen assembleDebug. NOT runtime-verified: ne'
+- at: 2026-12-23 00:23
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261223-000015-remainder-of-honor-phone-nativ/transcript.json
+    | devin-task-2'
+- at: 2026-12-23 00:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 00:23
+  from: chaba
+  text: pushed dispatch/20261223-000015-remainder-of-honor-phone-nativ to origin
+- at: 2026-12-23 00:23
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 00:23
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 00:23
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 00:23
+  from: chaba
+  text: auto-merged 2a13f281 (dispatch/20261223-000015-remainder-of-honor-phone-nativ) → origin/master
+- at: 2026-12-23 00:23
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-000015-remainder-of-honor-phone-nativ,
+    branch dispatch/20261223-000015-remainder-of-honor-phone-nativ'
+- at: 2026-12-23 00:28
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3089
+claim:
+  since: 2026-12-22 23:59
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 00:28
+  note: verified — evidence checks green, closing itself

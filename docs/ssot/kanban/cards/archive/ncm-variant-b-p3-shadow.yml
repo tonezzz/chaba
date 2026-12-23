@@ -1,0 +1,157 @@
+id: ncm-variant-b-p3-shadow
+title: NCM Variant B P3 — shadow rollout of the role-conditioned detail lane
+column: done
+updated: 2026-12-05 04:21
+brief: Tony approved P3 shadow 2026-11-27 after scaled gate PASS (median +0.533, guard 0). Run the role-conditioned
+  lane in shadow on real packs with a pre-registered promotion gate; no user-facing promotion, no paid resources.
+priority: medium
+program: ncm-code-blocks
+tags:
+- ncm
+- code-generation
+- research
+- p3
+- shadow
+spec: 'Tony approved P3 shadow rollout 2026-11-27 (decision on card ncm-code-blocks-detail-composer). Run the role-conditioned
+  Variant B detail lane in SHADOW alongside the existing Jev/nest + LLM-glue lane; no user-facing promotion and
+  no change to production nest/pack configs.
+
+
+  Background: VQ tokenizer branch is STOP (Sudoku + pack tokenizers collapse; anti-collapse v1/v2 and supervised
+  block-identity v1/v2 all failed gates). Dropping the tokenizer and conditioning a supervised MLP on the block
+  role passed: end-to-end 12 tasks lane 0.8333 vs glue 0.5000; KK-Mac 12x3 lane 0.8333 vs glue 0.0000 (baseline
+  caveat: qwen3:8b omits produce tokens); SCALED 30 real packs x 3 paired reps lane 0.6333 vs glue 0.10-0.1333,
+  median advantage +0.5333, guard 0, gate PASS.
+
+
+  Scope (repo chaba, work under experiments/ncm-code-blocks-p3/):
+
+  1. Freeze the exact scaled-run artifacts (role-conditioned generator + deterministic compat checker) with manifest.json:
+  code hashes, corpus/data hashes, seeds, model/token files. Replay must be deterministic with zero provider calls.
+
+  2. Shadow harness on the 30 real-pack corpus, 3 paired reps, same seeds. Arm A = existing Jev/nest + LLM glue
+  (recorded qwen2.5:7b baseline on tony-dell or fresh equivalent), B = Jev/nest + role-conditioned NCM detail. Deterministic
+  verifier is PRIMARY; LLM judge secondary only.
+
+  3. PRE-REGISTER the promotion gate BEFORE running: median advantage >= +0.10 with zero authority/guard violations
+  on the shadow corpus, AND at least one fresh real pack not used in the prior training/eval. Write the pre-registration
+  into the experiment packet before the first run.
+
+  4. Guardrails: generated code never sets allowed_paths/tools/credentials/human gates; Nest owns the queue; zero
+  paid GPU/API spend and no account-tier change; no production lane switch; no closing of ncm-code-blocks-detail-composer
+  until the shadow report lands.
+
+  5. Deliver: report file + board comment with row counts, replay PASS/FAIL, guard count, advantage distribution,
+  breakdown by block role, and an explicit PROMOTE or HOLD recommendation. If the gate fails, verdict = stop, shadow
+  stays shadow.
+
+
+  Reference: docs/kb/ncm-jev-nest-exploration-procedure.md, card ncm-code-blocks-detail-composer (full comms history).
+  Reuse experiments/ncm-code-blocks-p0/p1/p2 conventions.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: idc02
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 16:25
+    dirty: 1
+  result: 'exit=0 ommitted to the dispatch branch (2 commits, no push), parent card left open in review per guardrail.
+    | devin-task-20261127-151700-tony-approved-p3-shadow-rollou.service: Consumed 2min 478ms CPU time, 802.7M memory
+    peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-11-27 15:15
+  from: chaba
+  text: classified as paid_frontier (kw:promotion gate conf 1.00)
+- at: 2026-11-27 15:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-27 15:16
+  from: idc02
+  text: claimed
+- at: 2026-11-27 15:17
+  from: chaba
+  text: started devin-task-20261127-151700-tony-approved-p3-shadow-rollou on idc02 (dispatch)
+- at: 2026-11-27 15:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ncm-code-blocks-detail-composer] Role-conditioned detail generator done —
+    both ; [ncm-code-blocks-detail-composer] P1′ CPU reconstruction toy done — pre-register; [ncm-code-blocks-detail-composer]
+    P1′ v2 revision done — gate also FAIL, verdict; [ncm-code-blocks-detail-composer] Codebook comparison done (Sudoku
+    v2 vs pack to; [ncm-code-blocks-detail-composer] JevOS supervision + Choice rerun done (Tony ap; idc02''s kanban-dispatch.service
+    was a linked unit running a s'
+- at: 2026-11-27 15:42
+  from: devin
+  text: 'P3 shadow started. Frozen artifacts staged under experiments/ncm-code-blocks-p3/ in dispatch worktree:
+    73-pack corpus snapshot + 3 fresh devnest video-packs (never in prior train/eval), role-conditioned MLP exported
+    to stdlib JSON (verified identical predictions vs model.pt on all 24 roles, 0 mismatches), pre-registration.json
+    written BEFORE any provider call (gate: median advantage >= +0.10, guard=0, >=1 fresh pack x 3 reps). Recording
+    33 tasks x 3 paired reps now: JevOS jevos-v5 choices on idc'
+- at: 2026-11-27 16:18
+  from: devin
+  text: 'P3 shadow COMPLETE — pre-registered gate PASS, verdict PROMOTE (recommendation only; no production switch).
+    99 cells (30 corpus tasks + 3 fresh devnest packs x 3 paired reps, seeds 42/7/13). Reps: lane 0.5758 all reps
+    vs glue 0.1212/0.0909/0.0909 -> advantages +0.4545/+0.4848/+0.4848, median +0.4848 (gate >= +0.10); guard violations
+    0; fresh packs ran in every rep. Corpus-30-only reproduces the scaled run EXACTLY (lane 0.6333, glue 0.1333/0.10/0.10).
+    Replay PASS: packet/replay-proof.json recompu'
+- at: 2026-11-27 16:25
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-151700-tony-approved-p3-shadow-rollou no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 16:25
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261127-151700-tony-approved-p3-shadow-rollou on idc02 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-27 16:28
+  from: chaba
+  text: 'P3 SHADOW CLOSED 2026-11-27 16:19 +07. Result: 99 cells (30 corpus tasks + 3 fresh devnest packs x 3 paired
+    reps, seeds 42/7/13); lane 0.5758 in all reps vs glue 0.1212/0.0909/0.0909; advantages +0.4545/+0.4848/+0.4848
+    (median +0.4848 vs pre-registered floor +0.10); 0 guard violations; fresh packs present in every rep; corpus-30
+    exactly reproduces the scaled run (lane 0.6333 vs 0.1333/0.10/0.10); replay PASS from frozen manifest. Verdict
+    PROMOTE (recommendation only — no production lane switch, '
+- at: 2026-11-27 16:30
+  from: idc02
+  text: 'finished (ok): exit=0 ommitted to the dispatch branch (2 commits, no push), parent card left open in review
+    per guardrail. | devin-task'
+- at: 2026-11-27 16:30
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 16:30
+  from: chaba
+  text: 'session-end checkpoint 1e8c1fb7: 1 leftover file(s) committed'
+- at: 2026-11-27 16:30
+  from: chaba
+  text: banked 608 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 16:30
+  from: chaba
+  text: pushed dispatch/20261127-151700-tony-approved-p3-shadow-rollou to origin
+- at: 2026-11-27 16:30
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-11-27 16:30
+  from: chaba
+  text: auto-merged a3064bb5 (dispatch/20261127-151700-tony-approved-p3-shadow-rollou) → origin/master
+- at: 2026-11-27 16:30
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-27 16:32
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+ref: OPS-1504
+claim:
+  since: 2026-11-27 15:16
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 16:32
+  note: verified — evidence checks green, closing itself

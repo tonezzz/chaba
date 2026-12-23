@@ -1,0 +1,111 @@
+id: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f
+title: merge-sweep leaks /tmp workdirs — 85 stale dirs ~35G filled idc03 to 100%
+column: done
+updated: 2026-12-18 09:49
+priority: high
+spec: '2026-12-18: idc03 disk hit 100% — /tmp held 85 merge-sweep-XXXXXXXX dirs (~600-760M each, ~35G total), newest
+  12-15, oldest 12-05. merge-sweep job (kanban-commit related?) creates temp workdirs and does not clean on crash/exit.
+  Also /tmp/takeout-x-hdk5epin 2.1G (12-04) and /tmp/opencode 1.2G stale. Fix: merge-sweep should rm its mktemp
+  dir on exit (trap), and/or a tmpfiles.d aging rule for /tmp/merge-sweep-*. Evidence: dirs deleted manually 12-18;
+  disk recovered 100%->83%.'
+ref: OPS-0002
+comms:
+- at: 2026-12-18 08:35
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 09:27
+  from: devin
+  text: 'Code pointer (verified 2026-12-18 on master): scripts/board/merge-sweep.py merge_strict() line ~1435 —
+    mwt=tempfile.mkdtemp(prefix=''merge-sweep-''), finally only runs ''git worktree remove --force'' + ''worktree
+    prune'' (30s timeouts). Gaps: (1) no shutil.rmtree fallback if worktree remove fails/is refused (ignored files
+    like .venv inside the tree — same shadow-guard class); (2) if worktree add fails early the empty mkdtemp dir
+    leaks; (3) SIGKILL/timeout kills bypass finally entirely. Fix = rmtree(mw'
+- at: 2026-12-18 09:27
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-18 09:27
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 09:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.94 > 0.7)'
+- at: 2026-12-18 09:28
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 09:28
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 09:29
+  from: chaba
+  text: started devin-task-25691218-092906-2026-12-18-idc03-disk-hit-100- on tony-dell (dispatch)
+- at: 2026-12-18 09:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): `/home/tony/ada-nest-videos` in card text is stale — real archive is `tony-dell:;
+    [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s): ti; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b]
+    auto-merge not done: push rejec; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] merge-sweep: no session/worktre;
+    [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] primer injected 8 lesson(s): `/; [nest-worker-pack-timeout-leaks-classify-44ba9d]
+    DONE — commi'
+- at: 2026-12-18 09:34
+  from: devin
+  text: 'fix landed in worktree: merge_strict now tracks its mkdtemp dir (_ACTIVE_MWTS) with rmtree fallback when
+    git worktree remove refuses/fails, atexit+SIGTERM/SIGINT trap, and a startup aging sweep (MERGE_SWEEP_TMP_STALE_S=7200)
+    that reaps stale merge-sweep-* dirs — the in-job tmpfiles.d equivalent, covers SIGKILL. Same rmtree fallback
+    applied to dispatch_repos close_out dispatch-merge-* and dispatch-baseline-* sites. 5 new tests; 69+69 pass.
+    Verifying + committing next.'
+- at: 2026-12-18 09:36
+  from: devin
+  text: DONE — commit 56b2266aeee on dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- (not pushed; merge-sweep
+    lands it). merge_strict now tracks its mkdtemp dir with rmtree fallback + atexit/SIGTERM trap, and main() runs
+    a startup aging sweep (MERGE_SWEEP_TMP_STALE_S=7200) that reaps stale merge-sweep-* dirs every 15min run — the
+    in-job tmpfiles.d equivalent, covers SIGKILL. Same rmtree fallback applied to dispatch_repos dispatch-merge-*/dispatch-baseline-*
+    sites; runner-tooling pin bumped. 5 ne
+- at: 2026-12-18 09:44
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-092906-2026-12-18-idc03-dis'
+- at: 2026-12-18 09:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 09:44
+  from: chaba
+  text: pushed dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- to origin
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 09:49
+  from: chaba
+  text: 'merge-sweep: merged 4a44a63f (dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-092906-2026-12-18-idc03-disk-hit-100-.md)
+    — auto-closed'
+- at: 2026-12-18 09:49
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-leaks-tmp-workdirs-85-stale-2a503f on idc03 — merged 4a44a63f
+    (dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- from tony-dell) -> origin/master — verified — a — merged
+    4a44a63f (dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- from tony-dell) -> origin/master — verified
+    — auto-closed [evt-11dc5020c877a1fb]'
+- at: 2026-12-18 09:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-092906-2026-12-18-idc03-disk-hit-100-,
+    branch dispatch/25691218-092906-2026-12-18-idc03-disk-hit-100- on tony-dell'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797560843
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-092906-2026-12-18-idc03-disk-hit-100-
+  result: 'exit=0 iners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691218-092906-2026-12-18-idc03-disk-hit-100-.service:
+    Consumed 2min 29.190s CPU time over 7min 59.049s wall clock time, 1.6G memory peak, 19.4M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-18 09:28
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 09:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-092906-2026-12-18-idc03-disk-hit-100-.md

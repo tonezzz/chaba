@@ -1,0 +1,88 @@
+title: ada-dev lane repoint — nesttools parity scorecard probes tony-omen, not dead idc03
+subtitle: Card ada-dev-lane-down-since-1127 — the "down" lane was migrated, not dead; scorecard now follows it
+icon: radar
+
+date: 2026-12-06
+card: ada-dev-lane-down-since-1127
+domain: mcp-tools
+status: done
+verified_live: true
+
+context:
+  finding: >-
+    nesttools-parity scorecard (built same day, card
+    nesttools-parity-bench) scored ada-dev coverage 0/71 with all 12
+    parity fixtures probe_error — it probed idc03:8005 loopback, where
+    the unit has been inactive+disabled since 2026-11-27.
+  root_cause: >-
+    NOT an outage. SYS-0151 migrated ada-dev + ada-kk-dev idc03 ->
+    tony-omen on 2026-11-18; OPS-1511/MEM-1511 (owner decision
+    2026-11-27, job docs/ssot/jobs/infrastructure/
+    2026-11-27-idc03-swap-workload-reclaim.yml) then stop+disabled the
+    idc03 twins to reclaim swap on the overloaded 4-core box. The lane
+    is alive on tony-omen — restarting it on idc03 would resurrect a
+    twin an owner decision explicitly retired; marking the lane retired
+    in ssot.tools.yml would falsify the registry.
+  decision: >-
+    Option (c), neither (a) nor (b): repoint the scorecard's ada-dev
+    probes to the lane's real host. Same port (8005), same env file
+    name, same tool surface — only the host and bind address changed.
+    Card's restart/retire framing predated the migration evidence.
+
+live_verification_2026_12_06:
+  idc03:
+    - "ada-dev.service: inactive + disabled (confirmed)"
+    - "tailscale serve still mounts /apps/ha/ada-dev -> 127.0.0.1:8005 (dead backend, 502s — harmless, removal pending)"
+  tony-omen:
+    - "ada-dev.service: active + enabled, ActiveEnterTimestamp 2026-12-06 14:51 +07"
+    - "uvicorn binds 100.75.102.88:8005 ONLY — 127.0.0.1 refuses; no tailscale-serve mount for the lane"
+    - "GET http://100.75.102.88:8005/api/health -> ok:true (from omen host)"
+    - "GET /api/tools with ada-dev.env ADA_API_KEY -> 150 tools"
+    - "POST /api/tools/call get_home_state -> handled error 'HOME_ASSISTANT_TOKEN is not set' — dev lane has no HA backend by design"
+  scenario_runner:
+    - "ada-scenario-smoke.service was ACTIVATING and executing scenarios during verification — the deployed gate (~/.local/share/ada-scenario-runner/scenario-provider-gate.py) supports --live-url and probes the omen lane correctly; NOT gated by the dead idc03 unit"
+    - "NOTE: repo copy scripts/ada/scenario-provider-gate.py is STALE vs deployed — no --live-url arg; drift worth a card if not already known"
+
+changes:
+  - "scripts/nesttools/parity-scorecard.py — ADA_UNITS entries now carry optional host+bind; probe_ada_tools/_ada_call resolve per-unit (ada-dev -> ssh tony-omen, curl http://100.75.102.88:8005). util_ada_voice generalized to util_ada_calllogs(host); ada-dev gets a real 14d call-log census on tony-omen (shared with ada-kk-dev — per-lane split still needs session->lane attribution). Fixed latent crash: OUT_DIR.mkdir before partial-cache write (run on a host without reports/nesttools-parity/ died with FileNotFoundError)."
+  - "evals/nesttools-parity/fixtures.yml — header documents ADA_UNITS resolution; ada-dev ha-read + ha-write-gate probes -> kind:none reason no_ha_backend_on_dev_lane (matches ada-ocb no_ha_surface_on_bridge precedent; verified live the lane answers handled-error, not ok)"
+  - "docs/ssot/infrastructure/ssot.tools.yml — agent_lanes.ada-dev description idc03 -> tony-omen :8005 with migration refs"
+  - "docs/ssot/infrastructure/ssot.services.yml — ada-dev host idc03->tony-omen, host_port 100.75.102.88:8005, status records SYS-0151/OPS-1511 + do-not-reenable warning, note records tailnet-IP-only bind"
+  - "docs/ssot/infrastructure/ssot.routes.yml — services.ada-dev repointed (host tony-omen, tailnet http://100.75.102.88:8005); idc03-serve /apps/ha/ada-dev mount annotated RETIRED-backend (live mount still configured — removal pending); /ada-ws/dev public edge chain annotated dead-end + open repoint-vs-retire decision"
+  - "stacks/web/public/apps/routes.json — regenerated via scripts/render-routes.py"
+  - "docs/ssot/jobs/mcp-tools/2026-12-06-nesttools-parity-scorecard.yml — fixed pre-existing YAML syntax error (unparseable since commit 0da8e38a61a)"
+
+verification:
+  command: >-
+    python3 scripts/nesttools/parity-scorecard.py run --lanes ada-dev
+    --date verify-ada-dev-repoint
+  result: >-
+    ada-dev coverage 88.7% (63/71), live_status ok — was 0% (0/71).
+    Parity: 9 pass / 1 fail / 3 no_surface — was 12 probe_error.
+    Utilization: 2526 calls / 14d on tony-omen call-logs.
+    Artifact: reports/nesttools-parity/verify-ada-dev-repoint.{json,md}
+    (gitignored, host-local).
+  residual_gaps_are_real_drift_not_probe_failure: >-
+    8 declared_not_live (avatar.facial_expression, cms.chat_page,
+    cms.cpt_post, cms.place_report, cms.wp_post, host.status,
+    memory.asset_save, places.lookup) + 11 live_undeclared — same
+    registry-drift class already carded under
+    nesttools-parity-registry-drift; now correctly attributed to the
+    live lane instead of masked by probe_error.
+  parity_fail_memory_search: >-
+    ada_memory_search returned degraded:true mddb timeout — SAME root
+    cause as the ada-voice parity fail; already carded
+    (ada-memory-search-mddb-timeout). Not a new finding.
+
+open_items:
+  - "idc03 tailscale serve still mounts /apps/ha/ada-dev -> dead :8005 — one-line removal (`tailscale serve` off) whenever; harmless 502 today"
+  - "public edge /ada-ws/dev/* (idc02 caddy -> idc03 mount) is a dead chain — repoint to omen or retire the public dev-lane URL: Tony's call, low urgency (dev lane is tailnet-facing by design)"
+  - "stacks/web/public/apps/roster/index.html still links https://idc03.taila0626a.ts.net/apps/ha/ada-dev — stale consumer reference"
+  - "repo copy of scenario-provider-gate.py lacks --live-url (deployed copy has it) — check whether a sync job owns that file before editing"
+  - "next full `parity-scorecard.py run` (all lanes) will show real ada-dev numbers; consider `publish` to refresh Reports:NestTools-Parity"
+
+lessons:
+  - "A 'lane down' scorecard finding can mean 'lane moved' — check stacks/*/ada-dep-gate + jobs/*swap-workload* before restarting anything; SYS-0151/OPS-1511 had already answered this card's question."
+  - "ada-dev on tony-omen binds the tailnet IP only (uvicorn --host 100.75.102.88) — loopback probes fail even when the unit is active; per-unit bind addr is required, not just host."
+  - "parity-scorecard.py `run` crashed on a host without reports/nesttools-parity/ — OUT_DIR.mkdir must precede the partial-cache write; fixed in this change."
+  - "fixtures.yml probe port/env fields are documentation only — the runner resolves host+bind+port from ADA_UNITS; keep the single source of truth in the script."

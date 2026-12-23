@@ -1,0 +1,104 @@
+id: ops-mom6-legs-strip-set-factor-paper
+title: Strip mom6 legs from set-factor-paper job (verdict RETIRE confirmed)
+column: done
+updated: 2026-12-19 06:03
+brief: edge-exhaust-mom6-pit-verify verdict = RETIRE (Tony confirmed 2026-12-15). The daily set-factor-paper job
+  still runs 3 set_pit_factor_paper.py --score mom6 legs (insample/oos/oos-liqgate) whose OOS book has ~1 day and
+  no decision value. Remove the mom6 scoring legs from the job definition; KEEP fetch_set_pit_stocks --refresh —
+  it is the only daily updater of set_pit_stocks/ which set-sector-paper depends on.
+priority: medium
+tags:
+- trading
+- ops
+- cleanup
+- mom6
+spec: Find the set-factor-paper job in ssot.jobs.yml (repo) — remove the mom6 --score invocations, keep the fetch
+  refresh step. Check for systemd unit on tony-dell referencing mom6 (systemctl --user cat set-factor-paper*). Update
+  job def, verify next run skips mom6, commit via dispatch worktree.
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797570801
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691218-123026-find-the-set-factor-paper-job-
+  sweep:
+    stale_running: 2026-12-18 12:35
+  verified: true
+ref: OPS-2589
+comms:
+- at: 2026-12-15 18:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 12:13
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 12:29
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 12:30
+  from: chaba
+  text: started devin-task-25691218-123026-find-the-set-factor-paper-job- on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 12:30
+  from: chaba
+  text: 'primer injected 8 lesson(s): condition_path on a LIST of ExecStart scripts skips the whole oneshot cleanly
+    (R; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s): T; "Only kraut/tony have
+    a gate" understated it: the gate was an untracked ad-hoc d; Card spec named tony-dell as ada-voice edit point,
+    but dispatch ran on tony-macb; Dispatch worktrees sharing a host can hold another session''s uncommitted ssot.jo;
+    Drift flags flap transiently: chaba-repo-sync updates the che'
+- at: 2026-12-18 12:32
+  from: devin
+  text: 'progress: ssot.jobs.yml set-factor-paper stripped to fetch-only (mom6 legs removed, fetch_set_pit_stocks
+    --refresh kept); units+catalog re-rendered; verifying + committing'
+- at: 2026-12-18 12:34
+  from: devin
+  text: 'DONE — commit 379aec8c80d on dispatch/25691218-123026-find-the-set-factor-paper-job-. set-factor-paper
+    exec is now fetch-only (fetch_set_pit_stocks.py --refresh kept — sole daily updater of set_pit_stocks/ for set-sector-paper);
+    3 mom6 --score legs removed per RETIRE verdict. Regenerated tony_dell units + jobs.*.yml catalogs (also cleared
+    pre-existing catalog drift). Verified: render-jobs --check OK (512 jobs), YAML+SSOT gates pass, 48 render/drift
+    tests pass, systemd-analyze verify clean, rende'
+- at: 2026-12-18 12:35
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-123026-find-the-set-factor-paper-job- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 12:36
+  from: chaba
+  text: 'merge-sweep: merged 58631ed6 (dispatch/25691218-123026-find-the-set-factor-paper-job- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-123026-find-the-set-factor-paper-job-.md)
+    — auto-closed'
+- at: 2026-12-18 12:36
+  from: local
+  text: 'pub milestone: card verified: ops-mom6-legs-strip-set-factor-paper on idc03 — merged 58631ed6 (dispatch/25691218-123026-find-the-set-factor-paper-job-
+    from tony-dell) -> origin/master — verified — a — merged 58631ed6 (dispatch/25691218-123026-find-the-set-factor-paper-job-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-01b4f46e830ebcad]'
+- at: 2026-12-18 12:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-123026-find-the-set-factor-paper-job-,
+    branch dispatch/25691218-123026-find-the-set-factor-paper-job- on tony-dell'
+- at: 2026-12-18 12:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 12:38
+  from: chaba
+  text: pushed dispatch/25691218-123026-find-the-set-factor-paper-job- to origin
+- at: 2026-12-18 12:38
+  from: chaba
+  text: dispatch/25691218-123026-find-the-set-factor-paper-job- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (09332fb) [2026-12-18T05:55]
+    — maps to OPS-2589'
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (58631ed) [2026-12-18T05:38]
+    — maps to OPS-2589'
+claim:
+  since: 2026-12-18 12:29
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 12:36
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-123026-find-the-set-factor-paper-job-.md

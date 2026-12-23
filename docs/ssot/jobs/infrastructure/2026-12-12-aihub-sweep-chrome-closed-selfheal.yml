@@ -1,0 +1,119 @@
+title: AI Hub sweep exit-3 streak — Chrome fully closed, not MV3 suspend; self-heal + alert lane
+subtitle: Card aihub-credit-usage-sweep-exit-3-chrome-e-9ad05d — consec=9 exit-3s since 12-06 were a ~55h Chrome outage on tony-dell; sweep now relaunches chrome and files deduped inbox alerts on warn/crit
+card: aihub-credit-usage-sweep-exit-3-chrome-e-9ad05d
+date: 2026-12-12
+host: tony-dell
+status: code-done-awaiting-merge-sync-and-7-green-sweeps
+refs:
+  - OPS-2195
+  - scripts/ops/aihub-credit-usage-sweep.py
+  - stacks/web/public/apps/ai-hub-extension/page-dump-bridge.mjs
+  - scripts/ops/job-health-sweep.py (ALERT_EXIT_MARKERS, ~line 84)
+  - docs/ssot/infrastructure/ssot.jobs.yml (aihub-credit-usage-sweep, expected_alert_exit)
+
+summary: >
+  Diagnosis: job-runs.jsonl on tony-dell shows rc=1 warns through
+  Dec 09, then rc=3 with capture_wait_seconds ~= 420 (full timeout)
+  from Dec 10 02:43 to Dec 12 08:48. systemd-cgls scope evidence:
+  app-com.google.Chrome-656508 ended Dec 10 01:32; the next chrome
+  scope app-com.google.Chrome-1612140 started Dec 12 08:52. The bridge
+  (ai-hub-page-dump.service) stayed up the whole time with
+  pendingCommands: [] and healthy recentResults — Chrome itself was
+  closed ~55h while the LXQt session stayed up. The extension's
+  chrome.alarms "aiHubCommandTick" (periodInMinutes: 1) works fine
+  whenever Chrome runs, so this was never an MV3 service-worker
+  suspend. First post-recovery sweep (Dec 12 14:41) went rc=1 warn
+  (devin_usage remaining_balance_usd=3.55) with capture_wait 80.2s —
+  self-recovered as soon as the browser returned.
+
+root_cause_detail: >
+  Two gaps made a closed browser expensive: (1) nothing noticed or
+  fixed the missing browser — the sweep just timed out and exit-3'd
+  every 6h for 55h; (2) warn/crit exits counted as failed activations
+  in job-health-sweep even though ssot.jobs.yml declares
+  expected_alert_exit: true — findings were being reported as broken
+  jobs, which is what produced the consec=9 noise.
+
+fix_sweep: >
+  scripts/ops/aihub-credit-usage-sweep.py:
+  - Consumption wait refactored into wait_for_consumption(); on
+    timeout, if chrome_running() is False (and not --no-heal), calls
+    relaunch_chrome() then waits a second --relaunch-wait window
+    (default 120s — sized so 420s timeout + heal + eval stays under
+    the unit's 10m TimeoutStartSec) before exit 3.
+  - chrome_running() scans /proc for a chrome *browser* process
+    (argv without --type=, excluding crashpad/native-messaging);
+    handles the session-restored shape where the whole cmdline sits
+    in argv[0] (NUL->space normalization).
+  - session_env() harvests DISPLAY/WAYLAND_DISPLAY/XAUTHORITY/
+    DBUS_SESSION_BUS_ADDRESS/XDG_* from the graphical session leader
+    (lxqt-session/gnome-shell/etc) — the sweep unit has no session env.
+  - relaunch_chrome() prefers a transient systemd-run --user unit
+    (Restart=on-failure, StartLimitBurst=3, --collect) and falls back
+    to setsid; skips cleanly when no graphical session env exists.
+    runenv merges session env so systemd-run --user finds the user bus.
+  - _file_findings_alerts() runs on worst in {1,2}: posts deduped
+    (ALERT_REPEAT_S=12h, state in ~/.local/state/aihub-sweep/
+    alerts.json) entries to board-api /inbox (label
+    "aihub-credit-usage-sweep <slug> <status>", priority high on
+    crit) and prints the exact ALERT_EXIT_MARKERS substrings
+    ("alert filed:", "alert muted", "recovered (silent)") so
+    job-health-sweep's alert_exit_ok() counts the run as a successful
+    alerting activation. Conditions that clear print "recovered
+    (silent)" and are removed from alerts.json. A failed inbox post
+    prints no marker — unreachable alert lane still counts as a real
+    failure.
+
+fix_bridge: >
+  stacks/web/public/apps/ai-hub-extension/page-dump-bridge.mjs:
+  - Extension watchdog (WD_TICK_MS=60s): heartbeat is marked on
+    extension-only endpoints — GET /config (the extension's
+    loadConfig() runs every pollCommands tick), POST /commands/ack,
+    POST /page-dump. GET /commands is deliberately NOT a heartbeat:
+    the sweep itself polls it every 10s during its wait window, which
+    would mask a dead extension. GET /status and /health are
+    diagnostic-only.
+  - When lastExtensionPoll is older than EXT_DEAD_MS (10min) AND no
+    chrome browser process exists, relaunchChrome() fires (10min
+    RELAUNCH_GAP_MS). Chrome up but extension silent logs an hourly
+    "wedged" line only — an MV3 suspend is not fixable bridge-side.
+  - relaunchChrome()/chromeRunning()/sessionEnv() mirror the sweep's
+    logic (same /proc argv normalization, same systemd-run --user +
+    setsid fallback, CHROME_BIN env override). Env knobs:
+    EXT_DEAD_MS, WATCHDOG_TICK_MS, CHROME_BIN.
+  - /status response gains a watchdog block: lastExtensionPoll,
+    extensionAlive, chromeRunning, deadAfterMs, tickMs, relaunches.
+
+verification: >
+  py_compile clean; node --check clean. Live probes against tony-dell:
+  chrome_running()->True, session_env()->DISPLAY=:0 x11,
+  systemd-run --user works over ssh (test unit ran and collected),
+  board-api /health 200 in 60ms. Bridge smoke-tested on scratch HOME
+  with EXT_DEAD_MS=3000/WATCHDOG_TICK_MS=1000: /status watchdog block
+  correct, /config GET flips extensionAlive, dead+no-chrome triggers
+  relaunch attempt which skips cleanly with "no graphical session
+  env" on con01. Alert path unit-simulated: file -> dedup mute ->
+  recovery lines match ALERT_EXIT_MARKERS exactly; dedup state and
+  board_post failure semantics verified.
+
+deploy: >
+  Dispatch cannot deploy. After merge: tony-dell's exec checkout
+  ~/CascadeProjects/chaba picks the sweep up via chaba-repo-sync.timer
+  (15-min cadence on dell). The bridge needs ansible
+  playbooks/aihub-bridge.yml --limit tony-dell (copies the .mjs) +
+  systemctl --user restart ai-hub-page-dump.service — until then the
+  deployed Dec-4 bridge just lacks the watchdog (sweep self-heal
+  still works standalone). Extension needs no code change;
+  background.js untouched.
+
+done_when: >
+  7 consecutive green sweeps. First eligible run is the next calendar
+  tick (02/6:41 +07) after merge + repo-sync. Warn/crit exits count
+  green via the alert markers; only real exit-3s (chrome unhealable
+  or extension wedged with chrome up) still flag.
+
+followups:
+  - If chrome relaunch proves flaky, consider a systemd user unit or
+    chrome-remote-desktop-style autostart for the browser itself.
+  - Wedged-extension case (chrome up, polls dead >10min) is log-only;
+    if it ever fires, next step is a chrome restart, not just relaunch.

@@ -36,11 +36,16 @@
 set -uo pipefail
 REPO="${KANBAN_REPO:-$HOME/CascadeProjects/chaba-tony-dell}"
 # Kept in sync with git-safe-pull.sh's default GENERATED_RE plus the
-# board statics path: the writer checkout also has non-kanban producers
-# (dev-system assess, host-roles writers) whose files collide on every
-# autostash pop — a narrow kanban-only regex left those "for manual
-# merge" and wedged the tree + spammed the ops-guard card each cycle.
-GENERATED_RE='^(docs/ssot/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/)'
+# writer checkout's own producer paths (board statics, education/lesson
+# report dirs). Narrowed 2026-12-07 (OPS-2018): the ^docs/ssot/ blanket
+# upstream-wins'd hand-edited SSOT source on pull races — silent local
+# loss (data-census manifest, job entries). Producer-owned paths only
+# now; hand-edited files surface as visible conflicts instead.
+# ansible/inventory/**/vault*.yml mirrors the safe-pull default (card
+# vault-yml-multi-writer-conflict-secrets-c36908): ansible-vault files
+# are producer-owned snapshots — upstream-wins + .local-conflict-*
+# sidecar beats a whole-file-ciphertext stall.
+GENERATED_RE='^(docs/ssot/generated/|docs/ssot/jobs/|docs/ssot/focus-inbox/|docs/ssot/kanban/cards/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/|ansible/inventory/.*/vault[^/]*\.yml$)'
 # Auto-writer ownership boundary (incidents 4af10b4c5c and 56aac6476c):
 # this sweep owns GENERATED board state only. It must never commit code or
 # the hand-maintained SSOT prose — both used to ride in from a stale writer
@@ -145,14 +150,19 @@ fail_tick() {
 
 reset_tick() {
     # Clean tick: drop the counter; if the ended streak had alerted, leave
-    # a recovery comms line on the alert card (committed locally, rides
-    # the next tick's push — the served board reads local state anyway).
+    # a recovery comms line on the alert card — and close the card itself.
+    # The guard card is a machine alert: once a tick runs clean its
+    # condition is gone, so column:review -> done keeps review for real
+    # work (card review-heap-tranche-2-machine-alert-producers). The
+    # python only rewrites the card when something actually changed —
+    # an open alert card, or a recovered streak worth a comms line — so
+    # steady-state clean ticks cost one flock + one file read.
     local n=0
     [ -f "$STREAK_FILE" ] && n=$(cat "$STREAK_FILE" 2>/dev/null)
     [[ "$n" =~ ^[0-9]+$ ]] || n=0
     rm -f "$STREAK_FILE"
-    [ "$n" -ge "$ALERT_AFTER" ] || return 0
-    RECOVER_N="$n" python3 - "$REPO" "$ALERT_CARD_ID" <<'PY'
+    RECOVER_N="$n" RECOVER_AFTER="$ALERT_AFTER" \
+        python3 - "$REPO" "$ALERT_CARD_ID" <<'PY'
 import fcntl
 import os
 import subprocess
@@ -163,7 +173,8 @@ from pathlib import Path
 import yaml
 
 repo, cid = Path(sys.argv[1]), sys.argv[2]
-n = os.environ["RECOVER_N"]
+n = int(os.environ["RECOVER_N"])
+after = int(os.environ["RECOVER_AFTER"])
 sys.path.insert(0, str(repo / "scripts/board"))
 import card_io
 card_path = repo / "docs/ssot/kanban/cards" / f"{cid}.yml"
@@ -178,16 +189,32 @@ try:
         comms = card.get("comms")
         if not isinstance(comms, list):
             card["comms"] = comms = []
-        comms.append(
-            {"at": now, "from": "chaba",
-             "text": f"recovered after {n} consecutive failed ticks"})
-        card.update(id=cid, updated=now)
-        card_io.atomic_dump_card(card_path, card)
-    render = repo / "scripts/render-board.py"
-    if render.exists():
-        subprocess.run([sys.executable, str(render)], cwd=repo,
-                       check=False, timeout=60,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        changed = False
+        if card.get("column") == "review":
+            card["column"] = "done"
+            comms.append(
+                {"at": now, "from": "chaba",
+                 "text": (f"recovered after {n} consecutive failed "
+                          "ticks — guard cleared"
+                          if n >= after else
+                          "guard cleared — clean tick")})
+            changed = True
+        elif n >= after:
+            comms.append(
+                {"at": now, "from": "chaba",
+                 "text": f"recovered after {n} consecutive failed "
+                         "ticks"})
+            changed = True
+        if changed:
+            card.update(id=cid, updated=now)
+            card_io.atomic_dump_card(card_path, card)
+    if changed:
+        render = repo / "scripts/render-board.py"
+        if render.exists():
+            subprocess.run([sys.executable, str(render)], cwd=repo,
+                           check=False, timeout=60,
+                           stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
 except Exception as e:  # recovery note must never crash the loop
     print(f"kanban-commit: recovery note failed: {e}", file=sys.stderr)
 PY
@@ -321,6 +348,24 @@ git_lock_retry() {
 # clear it now so this tick commits normally. Live locks are untouched.
 recover_stale_index_lock || true
 
+# Focus-inbox retention (card focus-inbox-render-handoff-flood,
+# 2026-12-07): inbox entries are transient by design — nothing used to
+# remove them (~9k top-level files in ~10 weeks, incl. ~3.6k repost
+# duplicates from the renderer dedup bug). Age sweep runs every tick
+# (filename-date only, sub-second); the content-dedupe pass runs once a
+# day — it parses only filename-slug groups with >1 member, so steady
+# state costs ~0. Deletions are staged by the `git add` loop below and
+# ride the normal generated-paths commit. Best-effort: a sweep failure
+# must never wedge the board commit.
+python3 scripts/board/focus-inbox-sweep.py \
+    --inbox docs/ssot/focus-inbox >/dev/null 2>&1 || true
+_inbox_dedupe_stamp="$gitdir/focus-inbox-dedupe-$(date +%F)"
+if [ ! -f "$_inbox_dedupe_stamp" ]; then
+    python3 scripts/board/focus-inbox-sweep.py \
+        --inbox docs/ssot/focus-inbox --dedupe >/dev/null 2>&1 \
+        && touch "$_inbox_dedupe_stamp" || true
+fi
+
 for d in docs/ssot/kanban/ docs/ssot/focus-inbox/ stacks/web/public/apps/board/ docs/reports/education-maintenance/ docs/reports/lesson-audit/; do
     [ -d "$d" ] && git_lock_retry git add "$d" ":(exclude)${PROTECTED_PATH}" >/dev/null 2>&1 || true
 done
@@ -378,7 +423,7 @@ if [ -n "$bad_scope" ] || [ -n "$bad_prose" ]; then
 fi
 
 if git diff --cached --quiet -- "${COMMIT_PATHS[@]}"; then
-    rm -f "$STREAK_FILE"   # healthy tick, nothing pending — silent reset
+    reset_tick   # clean tick — also closes a lingering alert card
     exit 0
 fi
 
@@ -445,12 +490,20 @@ while [ $attempt -lt "$PUSH_RETRIES" ]; do
     # somebody notices (2026-11-07: board-api served 14-min-stale code
     # across a merge, OPS-1107). try-restart is a no-op where the unit
     # isn't running.
+    # Watch the whole Python surface board-api imports from, not just
+    # board-api.py: it pulls card_io/dispatch_repos/board_notify/
+    # host_status/publication/opencode_command/board_views/
+    # verify_contract/card_schema siblings plus scripts/lib deps
+    # (goals etc.) — a merge touching ONLY one of those left the door
+    # silently stale (2026-12-19 spec_verified door shipped alongside
+    # a card_schema.py edit; single-file watch got lucky). *.py keeps
+    # shell/docs churn from bouncing the write door.
     if [ -n "$pre_pull_head" ] \
         && [ "$pre_pull_head" != "$(git rev-parse HEAD 2>/dev/null)" ] \
         && ! git diff --quiet "$pre_pull_head" HEAD \
-            -- scripts/board/board-api.py; then
+            -- 'scripts/board/*.py' 'scripts/lib/*.py'; then
         systemctl --user try-restart chaba-board-api.service 2>/dev/null \
-            && echo "kanban-commit: board-api.py changed in pull — restarted chaba-board-api" \
+            && echo "kanban-commit: board python changed in pull — restarted chaba-board-api" \
             || true
     fi
     push_log="$(git push origin master 2>&1)"; rc=$?

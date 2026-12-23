@@ -1,0 +1,116 @@
+title: lesson-polish pass 2026-12-20 — 18 overdue re-files + 4 R3 pointer fixes
+subtitle: standing lesson-polish-run dispatch; the 2026-12-19 next_review
+  cohort surfacing 1 day late + first R3:no-pointer flags since 12-15
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-20
+dispatch: 20261220-074310-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-20 run; flagged list refreshed
+  in-session via op:list content=1 — 369 lessons, up from 357)
+
+summary: |
+  Re-audited 369 lessons via POST /lesson {op:list, content:1} — 22
+  polish flags, ALL actionable: 18x R1:overdue (the
+  2026-12-19 next_review cohort surfacing 1 day late, same weekly
+  pattern as 12-13..12-19) + 4x R3:no-pointer
+  (lesson-b6fffead92d4 trend-lines, lesson-e8406617e9e8
+  market-calendar-regime-signal-map, lesson-eba2d10704e4
+  library-benchmarking-under-contention, lesson-fc16e6297d6c
+  set-buy-zone-screen-evidence-verdict — all filed 2026-12-19,
+  next_review 2026-12-26). 0 R4/orphan, 0 level-invalid, 0
+  no-next-review. R2 thin x4 and R5 consider-thai x64 left
+  untouched per scope (R5 64->62 as a bonus — see below).
+
+  Actions: 18x R1 re-filed verbatim wikitext, next_review staggered
+  2026-12-27..2027-01-02 via sha1(slug)%7 off today+7
+  (anti-mass-alignment, same rule as 12-03/12-08/12-10..12-19).
+  4x R3 fixed with an additive SSOT/KB pointer line placed BEFORE
+  the FIRST ---- / === ไทย === tail (pointers tail-appended after
+  Thai get dropped on re-file); next_review=2026-12-26 preserved
+  (no override passed).
+
+  no_th handling identical to prior passes: True on 20
+  Thai-bearing/exempt lessons (verbatim bodies, no re-translate);
+  OMITTED on 2 Thai-free non-exempt so the door's LiteLLM leg could
+  run — BOTH translated clean (th=true, R5 64->62, each gained
+  exactly one === ไทย === section, no doubling):
+  lesson-515caf1d5aa9 (gold-market-drivers, 1604->3591ch),
+  lesson-b08308a3819d (kk-mac Ollama Models — Ada-Ocb Lane Verdict,
+  3901->8751ch).
+
+  Write path note: POST path is /lesson (the spec's /lesson/lesson
+  404s — stale spec text, actual route confirmed in
+  scripts/board/board-api.py REMOTE_WRITE_PATHS). Serial cadence
+  ran ~35-44s per write (median ~36s) — slower than 12-19's ~8.5s
+  but zero 503s/retries; the translate legs were NOT slower this
+  run (35.8s/41.7s vs ~36s baseline — LiteLLM leg evidently fast
+  today or cache-warm).
+
+r3_pointer_fixes:
+- lesson-b6fffead92d4 trend-lines-how-they-are-really-drawn ->
+  docs/ssot/jobs/trading/2026-12-19-trendline-god-family-phase0.yml
+  (OPS-2660 freeze) + experiments/trading-strategy-eval/
+  {strategy-registry.json,trendline_eval.py}
+- lesson-e8406617e9e8 market-calendar-regime-signal-map ->
+  experiments/gold-thb-usd-causality/research/
+  regime_calendar_screen.py + regime_map.py; BEN-2588 comms
+- lesson-eba2d10704e4 library-benchmarking-under-contention ->
+  ansible/lib-bench/lib_bench.py + docs/reports/lib-bench/
+  2026-12-19-run2-{idle,stress}/ + card lib-bench-fleet-library-eval
+  (BEN-2520)
+- lesson-fc16e6297d6c set-buy-zone-screen-evidence-verdict ->
+  docs/reports/set-screen-backtest-2026-12-15.md +
+  set-trail-backtest-2026-12-15.md + live/{set_screen_backtest,
+  set_trail_backtest,dr80_screen,set_stock_screen}.py (job
+  set-stock-screen) + cards set-trading-strategy (OPS-2222) /
+  dr80-us-stock-screen (MED-0122); BEN-2588 comms
+
+r1_overdue_actions: >-
+  18 verbatim wikitext re-files, next_review = today+7+sha1(slug)%7
+  (2026-12-27..2027-01-02). Per-slug slug/topic/(MM-DD) —
+  lesson-049482bc8bc7 Fleet MCP inventory SSOT and reports (12-31) lesson-2113593b0847 vi-quant-hybrid-framework (01-01) lesson-2b34e6957aa1 vortex-indicator-vi-trading-strategy (12-31)
+  lesson-2b82e8a7776e ylg-gold-trade-reconciliation (12-30) lesson-38e0e5554998 LLM Providers/Groq (12-31) lesson-515caf1d5aa9 gold-market-drivers (01-02)
+  lesson-601ae55c3bba ada-nest-tts-eval (12-28) lesson-6c1f4ec69aa2 Gaussian splat image-set evaluation and background masking (12-27) lesson-7fd73f9d7e1f quadlet-env-hardcoding-and-restart-starts-stopped-unit (12-29)
+  lesson-804158548706 multi-timeframe trend analysis (MTFA) (12-27) lesson-827363ef68f3 deploy-ada-over-ssh-run-detached (12-30) lesson-acf36acd8f9f thaivi-value-investing-strategy (12-31)
+  lesson-b08308a3819d kk-mac Ollama Models — Ada-Ocb Lane Verdict (12-30) lesson-c1f2f06ac5ac tg-mn-ha-setup (12-28) lesson-c81fa66280af ada-dev-gap-model-vs-harness (12-28)
+  lesson-c9264eea67c2 chaba-ci-assessment-policy-engine (12-30) lesson-f69cc117848f thaivi-articles-and-approach-comparison (12-28) lesson-feaeaddd9feb rogue DHCP server hunt on LAN (12-28)
+
+verification: |
+  Fresh op:list content=1 after all writes (369 lessons, 0 dup
+  slugs): 0 R1/R3/R4 polish flags (signature ''); 65 flagged rows =
+  R5 x62 + R2 thin x4 (both out of scope; R5 64->62 because the 2
+  Thai-free non-exempt lessons gained === ไทย === sections).
+  Structural check on all 22 acted-on slugs via op:list: 18/18
+  next_review = staggered 2026-12-27..2027-01-02 exactly per
+  today+7+sha1(slug)%7 (distribution 12-27 x2, 12-28 x5,
+  12-29 x1, 12-30 x4, 12-31 x4, 2027-01-01 x1, 2027-01-02 x1); R3 lessons kept next_review=2026-12-26;
+  level/status/topic/source/learned_at unchanged on all 22; R3
+  pointers verified BEFORE the first === ไทย ===; Thai-bearing
+  lessons retain their prior section counts; both translate-leg
+  lessons gained exactly one === ไทย ===. All 22 writes
+  action='updated', store=wiki delivered (1 smoke + 21 batch,
+  zero retries). Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-20.json.
+  Runner: .scratch/lesson-polish-20261220/{run.py,jobs.json,
+  results.jsonl,verify.py} (worktree scratch, gitignored).
+
+anomalies: |
+  - lesson-e8406617e9e8 carries THREE === ไทย === sections (EN +
+    Thai-A + two appended Thai blobs — compounded no_th-less
+    re-files upstream). Left untouched per additive-only rule;
+    corpus scan found 6 lessons total with >1 Thai section
+    (lesson-1e0a833ba9a6 x2, lesson-549066365c71 x3,
+    lesson-b51c6748dce5 x2, lesson-cec1225f6869 x2,
+    lesson-e8406617e9e8 x3, lesson-f0907411b25a x2) — follow-up
+    card filed for a dedup pass (dropping sections is
+    human-gated).
+  - Spec text says POST .../lesson/lesson; the live route is
+    POST /lesson (404 on /lesson/lesson). Spec is standing and
+    never changes — noted here for the next reader.
+
+notes: |
+  Corpus grew 357->369 lessons since 12-19; the weekly overdue
+  cohort is again the dominant R1 source (18/22 flags). Expect the
+  same cadence next week unless filing cadence slows.

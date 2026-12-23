@@ -1,0 +1,69 @@
+job: wiki-write-readback-verification
+title: >-
+  Enforced non-empty readback on every board-api wiki write (OPS-2450) —
+  /wiki/page door + all MediaWiki publish sinks now prove the stored
+  revision landed before claiming delivered
+date: 2026-12-19
+domain: board
+card: wiki-page-write-readback-verification
+ref: OPS-2450
+summary: >-
+  Incident 2026-12-14: Reports:Trading-Strategy-Evaluation-Program
+  (pageid 519) was blanked three times (revids 1650/1658/1664) by writes
+  that returned edit:Success — 'write accepted' was being treated as
+  'page landed'. Audit found two write surfaces: the guarded
+  POST /wiki/page door (do_wiki_page) and the publication-layer
+  MediaWikiSink.publish, which backs every registered wiki sink
+  (wiki/news, wiki-private, wiki-education lessons, wiki-reports — the
+  Reports: member-report path used by wiki-report-migrate.py). Both now
+  run a mandatory post-write readback through pub.verify_wiki_readback:
+  fetch the revision back on the same authenticated session (pinned by
+  newrevid when present), require size>0 + non-blank wikitext +
+  caller/event markers + full-text match vs submitted wikitext. Failures
+  are loud — UpstreamError (502) at the door, WikiReadbackError
+  (DeliveryError -> failed receipt -> outbox retry/dead-letter) at the
+  sinks. /wiki/page also accepts an optional markers[] body field
+  (<=20 strings <=300 chars); wiki-market-news-digest's desk rollup is
+  the first caller to pass markers. Audit notes: wiki-talk-watch.py
+  appends talk sections (appendtext, not full-page replace — out of
+  scope, documented); wiki-ftp.py is file push, not page write;
+  wiki_benchmark_refresh.py already had caller-side readback +
+  last-good snapshots — the door check is the floor for ALL other
+  writers. Runbook: docs/kb/wiki-write-readback.md.
+changes:
+  - >-
+    scripts/board/publication.py — WikiReadbackError(DeliveryError) +
+    verify_wiki_readback() standard helper; MediaWikiSink.publish now
+    captures the rendered wikitext, verifies readback (revid-pinned,
+    event_id marker, expect_text) and returns a readback receipt.
+  - >-
+    scripts/board/board-api.py — do_wiki_page validates optional
+    markers[] pre-write and runs verify_wiki_readback post-edit on the
+    login session; WikiReadbackError surfaces as UpstreamError (502);
+    response gains a readback{title,pageid,revid,size} block.
+  - >-
+    scripts/ada/wiki-market-news-digest.py — desk rollup POST passes
+    markers ["= Markets =", "Category:News/Desks/Markets"].
+  - >-
+    tests/board/test_publication.py — shared _mw_api fake (login/csrf/
+    edit/readback) + _edit_call selector; all sink fakes and
+    _fake_wiki_api updated for the extra query; new regression tests:
+    blank readback (sink + door), divergent/markerless readback,
+    markers validation.
+  - >-
+    docs/kb/wiki-write-readback.md — runbook: rule, enforcement points,
+    uncovered paths, regression-test map.
+verification:
+  - >-
+    pytest tests/board/test_publication.py — 99 passed (incl. 4 new
+    OPS-2450 regression tests). Full tests/ suite: only failure is
+    tests/board/test_executor_contract.py::
+    test_start_ineligible_falls_back_in_claim — pre-existing
+    environmental flake (live fleet devin rate-limit hold ~28m),
+    unrelated to this diff.
+notes: >-
+  expect_text comparison strips trailing whitespace only; MediaWiki
+  stores wikitext verbatim. If a legit write ever diverges, relax
+  expect_text — never the size/marker checks. Deploy note: board-api
+  runs on idc03 from the served checkout; the readback adds ONE extra
+  api.php query per wiki write (negligible vs the 3-call login dance).

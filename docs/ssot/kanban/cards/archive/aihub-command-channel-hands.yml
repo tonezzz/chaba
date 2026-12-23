@@ -1,0 +1,123 @@
+id: aihub-command-channel-hands
+title: 'ai-hub command channel: add hands (eval_js/click/fill) actions'
+column: done
+updated: 2026-12-16 04:28
+brief: Surfaced during colab-t4 lane build. CDP/playlive path works today on macbook; this is the fleet-wide real-browser
+  answer.
+priority: medium
+spec: 'Extend the AI Hub page-dump bridge command channel beyond navigate_capture: add eval_js (chrome.scripting.executeScript
+  returning JSON), click/fill by selector-or-text, and navigate-only actions. Motivation (2026-12-06): Colab revive
+  needed click-Connect + run-cells in a real signed-in browser; the CDP/playlive lane now covers tony-macbook, but
+  hosts without a CDP Chrome still have eyes-only AI Hub. eval_js alone covers ~90% of driving (all the playwright
+  evaluate() patterns used on Colab shadow DOM). Constraints: keep allow_hosts gate, ack every command, 60s poll
+  cadence is fine for batch ops not interactive. Files: stacks/web/public/apps/ai-hub-extension/background.js (pollCommands/navigateAndCapture),
+  page-dump-bridge.mjs (queue), manifest.json (permissions already cover scripting on allow_hosts).'
+ref: OPS-2026
+comms:
+- at: 2026-12-06 20:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:57
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-08 20:57
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.95 > 0.7)'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.87 > 1.5)'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:57
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:59
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 21:09
+  from: tony-dell
+  text: claimed
+- at: 2026-12-08 21:10
+  from: chaba
+  text: started devin-task-25691208-210948-extend-the-ai-hub-page-dump-br on tony-dell (dispatch)
+- at: 2026-12-08 21:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/colab-t4-connect-lane.md: Colab T4 lane — hands-off revive
+    runbo; tony-macbook SSH is broken fleet-wide (all keys rejected from mn01/omen/dell; no; auth_admin_keep polkit
+    actions are ungrantable on tony-macbook — ''unix-group:adm; [ansible-sshd-hardening-dropins] playbook+SSOT written;
+    --check --diff clean 7/7; 12 tests/board failures on this host are environmental, not code: missing genera;
+    A new pytest file under tests/ contributes nothing to the cha'
+- at: 2026-12-08 21:13
+  from: devin
+  text: picked up — extending command channel with eval_js/click/fill/navigate in background.js + ack passthrough
+    in page-dump-bridge.mjs
+- at: 2026-12-08 21:22
+  from: devin
+  text: 'done — commit 484b5b1 on dispatch branch (not pushed). background.js: new actions navigate/eval_js/click/fill
+    + tab_id/settle_ms/reload targeting, allow_hosts gate kept (live tab URL re-checked), unknown actions acked
+    as errors. eval_js runs via chrome.userScripts.execute USER_SCRIPT world (CSP-exempt, Chrome 135+) with MAIN-world
+    fallback — ISOLATED CSP forbids eval outright. Bridge ack persists data/tab_id (64KB cap). manifest v0.4.5 +userScripts
+    perm +colab host perm; colab added to codified '
+- at: 2026-12-08 21:26
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:31
+  from: chaba
+  text: 'merge-sweep: devin-task-25691208-210948-extend-the-ai-hub-page-dump-br no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-08 21:32
+  from: chaba
+  text: 'merge-sweep: merged 5ba32370 (dispatch/25691208-210948-extend-the-ai-hub-page-dump-br from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691208-210948-extend-the-ai-hub-page-dump-br.md)
+    — auto-closed'
+- at: 2026-12-08 21:32
+  from: local
+  text: 'pub milestone: card verified: aihub-command-channel-hands on idc03 — merged 5ba32370 (dispatch/25691208-210948-extend-the-ai-hub-page-dump-br
+    from tony-dell) -> origin/master — verified — a — merged 5ba32370 (dispatch/25691208-210948-extend-the-ai-hub-page-dump-br
+    from tony-dell) -> origin/master — verified — auto-closed [evt-102d9f61ec30aae1]'
+- at: 2026-12-08 21:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691208-210948-extend-the-ai-hub-page-dump-br,
+    branch dispatch/25691208-210948-extend-the-ai-hub-page-dump-br on tony-dell'
+- at: 2026-12-08 21:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 21:33
+  from: chaba
+  text: pushed dispatch/25691208-210948-extend-the-ai-hub-page-dump-br to origin
+- at: 2026-12-08 21:33
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-08 21:33
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691208-210948-extend-the-ai-hub-page-dump-br - not something
+    we can merge — close will block until merged'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-08 21:31
+  verified: true
+claim:
+  since: 2026-12-08 21:09
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691208-210948-extend-the-ai-hub-page-dump-br.md

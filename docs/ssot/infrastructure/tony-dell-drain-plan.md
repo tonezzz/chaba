@@ -3,6 +3,11 @@
 > **Status:** Phase 1 — inventory + decision table. Approved end-state (Tony,
 > 2026-10-21): dell = **minimal base** (ssh + tailscale + chrome-remote-desktop
 > + heartbeat cron) — a remotely reachable spare box. Everything else moves out.
+> **Amended 2026-12-21:** Tony selected Tailscale + SSH/RDP apps as the phone
+> remote-access standard, avoiding the Chrome Remote Desktop dependency. CRD may
+> remain an out-of-band recovery path, but xrdp is retained and hardened to
+> tailnet-only rather than retired as redundant. Card:
+> `phone-remote-access-tailscale-rdp`.
 > **Date:** 2026-10-21 · **Precedent:** `idc01-to-idc03-migration-plan.md`
 > (same playbook: inventory → waves → soak → decommission).
 > **Context:** root was migrated HDD→NVMe 2026-10-20; free user data already
@@ -49,8 +54,8 @@
 | rclone-gdrive | gdrive FUSE mount serving media corpus | **M → idc02** (with media caddy) — no disk cost (remote mount) |
 | tailscale-serve-8080 | tailnet serve for board | **M → idc03** with web |
 | xfce-seat, xvfb-99 | physical/headless display | **R** — CRD covers remote display |
-| xrdp, xrdp-sesman, xorg-seat | RDP stack | **R** — CRD suffices |
-| chrome-remote-desktop-env | remote desktop | **K** — minimal base |
+| xrdp, xrdp-sesman, xorg-seat | RDP stack | **K/H** — retained as the Tailscale+RDP phone-access path (2026-12-21 amendment); harden tcp/3389 to tailnet-only via `remote-access-xrdp-tailscale.yml` |
+| chrome-remote-desktop-env | remote desktop | **K** — recovery/out-of-band path; no longer the primary phone-access standard |
 | sync-to-hdd (system) | old HDD-backup sync | **R** — obsolete post-NVMe (or repurpose NVMe→HDD backup — Tony call) |
 | tony-dell-wan-failover (system timer) | home multi-WAN failover check | **M → mn01** (always-on home box) |
 | cups, cups-browsed | printing | **R** — spare box doesn't print (Tony veto ok) |
@@ -94,6 +99,14 @@
 3. sync-to-hdd → **REPURPOSED** as NVMe→HDD bootable clone (`/usr/local/bin/nvme-hdd-clone.sh`, weekly `sync-to-hdd.timer`, `--exclude=/etc/fstab` keeps sda5 self-consistent; first seed running 2026-10-21). This replaces the frozen Oct-20 rollback with a refreshed clone — intended. **Amended 2026-12-01:** sda5 was destroyed in the 2026-11-18 sda repartition; target is now sdb1 `/dell-backup/nvme-root-clone/` subdir (restic repos share the fs root), a restore image rather than a bootable partition.
 4. cups → **KEEP** (dell returns to service — printing retained).
 5. idc02 90% explained: `hf-cache-archive-202610` 68G + `mddb-backups-idc01-retired` 64G — archive payload, not a leak. Open: is the retired-idc01 pile redundant with idc03's own 56G mddb-backups?
+
+Update 2026-12-01 (card sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176):
+item 3's sda5 clone target was destroyed by the 2026-11-18 sda
+repartition into rescue-efi/rescue-root/timeshift. The job was
+retargeted to sdb1 `/dell-backup/nvme-root-clone/` — it is now a
+restore image, not a bootable partition (no sda partition is both
+free and big enough; rescue-root is the rescue OS itself). Service
+enablement removed — timer-only, `Persistent=true` catches missed runs.
 
 ## Wave status
 

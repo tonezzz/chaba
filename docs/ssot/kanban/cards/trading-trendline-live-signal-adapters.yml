@@ -1,0 +1,119 @@
+id: trading-trendline-live-signal-adapters
+title: 'Trendline Gods: live signal adapters so TG brief/shadow-alerts see real Donchian state'
+column: done
+updated: 2026-12-19 23:09
+brief: 'Preview run 2026-12-19 revealed the gap: all 4 trendline Gods render ''monitor — declared rule plan (no
+  live signal adapter)'' via plan_declared -> _plan_is_passive folds them into ''11 flat/passive plans''. Names
+  NEVER reach TG; shadow_alerts roster includes them but per-sid dispatch skips (''no shadow-alert adapter''). registry
+  plan: blocks are prose, not machine-evaluable. First TG-visible trendline needs a real daily signal adapter.'
+priority: high
+program: trading-lifecycle
+tags:
+- trading,trendline,tg,daily-loop
+spec: 'Goal: first trendline God emits real daily signal state -> actionable plan lines on transitions + shadow-alert
+  cards. Start with trend-donchian-index (T4, index-only, cheapest): compute daily Donchian state from SET index
+  closes already in the lab data dir (same panels trendline_eval.py/donchian_overlay_eval.py used — check experiments/trading-strategy-eval/
+  for the exact CSVs and the frozen cell params: basket-ew n120-low20 was best; index variant params in registry
+  entry). Deliverables: (1) donchian_index_signal() in daily_loop.py (or shared module) returning {state: flat|long,
+  entry_trigger, exit_trigger, dist_to_channel, as_of} evaluated at each close; (2) PLAN_BUILDERS entry for trend-donchian-index
+  emitting actionable ''what'' on state (e.g. ''ENTER — close above 120d high'' / ''EXIT — close below 20d low''
+  / ''flat — monitor''); NOTE _plan_is_passive folds ''flat''/''monitor'' — that''s correct by design, TG card shows
+  it only on transitions; (3) shadow_alerts.py adapter branch so signal transitions emit staged alert cards (pattern:
+  mai_signal/diff_mai); (4) same pattern then extended to trend-donchian (T1) and trend-pivot-trendline (T3) if
+  the index adapter proves clean — T1 basket needs the trend-funnel cohort which is monthly; keep scope honest,
+  index first. (5) tests or a --dry-run verification showing a synthetic transition renders actionable. Verify:
+  daily_loop.py brief --dry-run on tony-dell exec checkout prints trend-donchian-index plan with real state; shadow_alerts
+  dry run shows adapter not skipped. Data: SET index daily closes live in the gold-lab data dir on tony-dell (experiments/gold-thb-usd-causality/data)
+  — same source regime_inputs uses.'
+ref: OPS-2764
+comms:
+- at: 2026-12-19 21:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 21:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: verified live: ran brief dry-run on tony-dell exec checkout
+    (preview rendered), read plan_declared/_plan_is_passive/shadow_alerts roster+dispatch, registry plan blocks
+    are prose'
+- at: 2026-12-19 21:02
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-19 21:02
+  from: chaba
+  text: classified as devin (kw:roster conf 1.00)
+- at: 2026-12-19 21:02
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 21:02
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:52
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 22:52
+  from: chaba
+  text: started devin-task-25691219-225241-goal-first-trendline-god-emits on tony-dell (dispatch)
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    shadow_alerts'' per-sid `if/elif sid in (...)` adapter dispatch meant widening th; [trading-session-intraday-god-baseline]
+    primer injected 8 lesson(s): [gold-step-; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; tony-dell timers run
+    the exec checkout — dispatch worktrees o'
+- at: 2026-12-19 22:52
+  from: devin
+  text: dispatch started on tony-dell worktree — reading daily_loop/shadow_alerts/registry + donchian_overlay_eval
+    for frozen params
+- at: 2026-12-19 23:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-225241-goal-first-trendline-god-emits no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 23:06
+  from: chaba
+  text: 'merge-sweep: merged b2008fbb (dispatch/25691219-225241-goal-first-trendline-god-emits from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-225241-goal-first-trendline-god-emits.md)
+    — auto-closed'
+- at: 2026-12-19 23:06
+  from: local
+  text: 'pub milestone: card verified: trading-trendline-live-signal-adapters on idc03 — merged b2008fbb (dispatch/25691219-225241-goal-first-trendline-god-emits
+    from tony-dell) -> origin/master — verified — a — merged b2008fbb (dispatch/25691219-225241-goal-first-trendline-god-emits
+    from tony-dell) -> origin/master — verified — auto-closed [evt-884e099f978d3814]'
+- at: 2026-12-19 23:06
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-225241-goal-first-trendline-god-emits,
+    branch dispatch/25691219-225241-goal-first-trendline-god-emits on tony-dell'
+- at: 2026-12-19 23:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 23:09
+  from: chaba
+  text: pushed dispatch/25691219-225241-goal-first-trendline-god-emits to origin
+- at: 2026-12-19 23:09
+  from: chaba
+  text: dispatch/25691219-225241-goal-first-trendline-god-emits already in origin/master (ancestor check after merge
+    failure)
+spec_verified: '2026-12-19'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797688943
+  target_host: tony-dell
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-225241-goal-first-trendline-god-emits
+  sweep:
+    stale_running: 2026-12-19 23:06
+  verified: true
+claim:
+  since: 2026-12-19 22:52
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 23:06
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-225241-goal-first-trendline-god-emits.md

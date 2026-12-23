@@ -1,0 +1,31 @@
+job: conformance-ocb-playbook-registry-debt
+title: ada-ocb playbook registry + dead fact + report-builder dedup
+date: 2026-12-06
+domain: ops
+card: conformance-ocb-playbook-registry-gap
+ref: OPS-1776
+summary: >-
+  Closed the three conformance findings on the ada-ocb playbook family
+  (verdicts ansible-playbooks-ada-ocb-*.json): registered the full ocb
+  family in ssot.ansible-change-procedure playbook_registry (was only
+  ada-ocb-upgrade.yml) plus a curated-not-exhaustive scope note;
+  removed the dead ocb_ssot_raw set_fact from ada-ocb-preflight.yml
+  (its own copy lives in tasks/ada-ocb-assert.yml); extracted the
+  ~65-line benchmark_host_report Jinja duplicated between
+  ada-ocb-preflight.yml and ada-ocb-verify.yml into
+  tasks/ada-ocb-benchmark-report.yml (verify keeps its extra edge_http
+  row via ocb_report_include_edge_check=true).
+
+verification: >-
+  ansible-playbook --syntax-check clean on preflight/verify/plan.
+  Render-verified the extracted task file with a throwaway local
+  inventory (fakepane with seeded ocb_probe + ghostpane unreachable):
+  probed+edge mode emits 9 checks incl. edge_http, no-edge mode 8,
+  unreachable branch unchanged. Deleted the test playbook after.
+
+notes: >-
+  The report check list still mirrors the contract fields asserted by
+  tasks/ada-ocb-assert.yml — full dedup would mean deriving report
+  statuses from the assert definitions; left as cross-referenced
+  comments (header of ada-ocb-benchmark-report.yml) since assert is a
+  hard gate and the report builder is non-fatal evidence.

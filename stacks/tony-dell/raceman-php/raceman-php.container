@@ -1,0 +1,18 @@
+[Unit]
+Description=raceman-php — restored to live truth 2026-11-27
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/chaba-raceman-raceman-php:latest
+ContainerName=raceman-php
+Network=host
+WorkingDir=/app/public
+Volume=/home/tony/CascadeProjects/chaba-raceman:/app
+Volume=/home/tony/.config/containers/raceman/php-fpm.conf:/usr/local/etc/php-fpm.d/zz-raceman.conf
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

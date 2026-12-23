@@ -1,0 +1,13 @@
+[Unit]
+Description=jev-student — confirm-gate classifier (distilbert-multilingual FT, migrated from idc03 2026-11-18)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/jev-student
+ExecStart=%h/CascadeProjects/open-jev/.venv/bin/python -m uvicorn serve:app --host 100.75.102.88 --port 8780
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

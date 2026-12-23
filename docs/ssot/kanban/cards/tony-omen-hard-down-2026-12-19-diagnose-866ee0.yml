@@ -1,0 +1,193 @@
+id: tony-omen-hard-down-2026-12-19-diagnose-866ee0
+title: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
+column: done
+updated: 2026-12-19 15:20
+priority: high
+tags:
+- fleet
+- network
+- self-heal
+spec: 'INCIDENT 2026-12-19 ~12:45+07: tony-omen vanished from ALL networks mid-ACE-Step-install. Evidence: tailscale
+  offline (last seen ~54min at check), LAN ARP INCOMPLETE for 192.168.2.86 from tony-dell (host not answering ARP
+  = absent at L2, not just misconfigured), ssh from macbook/idc03/tony-dell all timeout, LAN ssh sweep found no
+  omen at any live IP, avahi empty. BOTH tailscale0 and physical NIC dead simultaneously => likely suspend/poweroff/kernel-panic/hardware
+  — NOT the mn01-style NM wedge (that signature keeps tailscale alive; the net-wedge-watchdog card net-wedge-watchdog-auto-restart-networkm-35a510
+  would NOT have caught this).
+
+
+  REMOTE RECOVERY EXHAUSTED: no MAC on file anywhere (ansible inventory, ssh config, SSOT, tony-dell logs) so no
+  WoL attempt possible; no IPMI/vPro documented. Needs physical power-button check by Tony.
+
+
+  ON-RETURN CHECKLIST:
+
+  1. journalctl -b -1 -e + -p err — was it panic/OOM/suspend? (OOM suspect: 30G RAM, uv sync + HF download + ollama
+  residents were live)
+
+  2. Capture MAC: cat /sys/class/net/*/address -> record in ansible inventory host_vars + this card; enable WoL
+  in BIOS + NM (ethtool wol g) so tony-dell can magic-packet it
+
+  3. Consider netconsole/kdump if crash recurs
+
+  4. ACE-Step resume: ~/CascadeProjects/ACE-Step-1.5 on tony-omen — venv verified, HF checkpoints partially downloaded
+  (resumable), rerun .venv/bin/python run_kk_test.py (see OPS-2651)
+
+
+  IMPROVEMENT IDEAS: (a) fleet-vitals should page harder on tailnet+LAN simultaneous loss (check whether it fired);
+  (b) pre-stage omen MAC + WoL config NOW while we remember; (c) if suspend is the cause, disable suspend on this
+  always-on worker or set s3idle timeout.'
+ref: OPS-2661
+comms:
+- at: 2026-12-19 13:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 13:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 13:45
+  from: devin
+  text: 'DIAGNOSIS 2026-12-19 (host never went down - uptime 12d22h, network-only event): (1) 12:44-13:42 DNS/internet
+    died while LAN+wifi stayed up - NM dropped to CONNECTED_SITE, HF download died on ''Temporary failure in name
+    resolution'', tailscale control dropped (offline ~58min). Single upstream DNS = router 192.168.2.1 + ISP v6
+    - no fallback = total outage on DNS hiccup. (2) eno1 ethernet PHY is CHRONICALLY FLAPPING: 444 carrier-changed
+    events on 12-18, 671+ today, 16.7k PCIe AER correctable RxErr s'
+- at: 2026-12-19 14:03
+  from: devin
+  text: 'RESOLVED-REMOTE 2026-12-19: omen back ~13:41 (Tony logged in physically). Root cause = DNS/internet loss
+    12:44-13:42 (LAN+wifi stayed up; NM CONNECTED_SITE). FIX APPLIED: fallback DNS 1.1.1.1/8.8.8.8 (+v6 2606:4700:4700::1111)
+    added to NM profiles TONY-WIFI_5G + eno1 via ansible become; wlo1 reapplied, resolvectl confirms. eno1 still
+    flapping (link no, AER storm paused but carrier events continue) - physical cable/NIC check still needed; wifi
+    carries traffic meanwhile. Remaining open items on ca'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-19 14:45
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 14:51
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:58
+  from: con01
+  text: claimed
+- at: 2026-12-19 14:59
+  from: chaba
+  text: started devin-task-20261219-145854-incident-2026-12-19-12-45-07-t on con01 (dispatch executor=devin)
+- at: 2026-12-19 14:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-host-ready-check] ROOT CAUSE: exit 1 is the probe
+    findi; ansible connects to inventory ansible_host (tailnet IP), not the ssh-config alia; ansible connects to
+    inventory ansible_host (tailnet IP), not the ssh-config alia; [checkout-divergence-alarm-wiring] primer injected
+    8 lesson(s): [timer-alert-idc; [conformance-devin-desktop-capability] DONE (option a): devin_desktop capability;
+    A card''s "likely also affects X" hypothesis needs a live chec'
+- at: 2026-12-19 15:00
+  from: devin
+  text: 'dispatch picking up post-recovery items: omen reachable (13d uptime, no crash/suspend/OOM in journal window
+    — confirms DNS-loss diagnosis). Enabling WoL on eno1 + recording MACs in ansible host_vars. Checking fleet-vitals
+    coverage gap + ACE-Step resume.'
+- at: 2026-12-19 15:04
+  from: devin
+  text: 'ON-RETURN ITEMS DONE (dispatch 145854): (1) journalctl window clean — no panic/OOM/suspend, uptime continuous
+    13d => confirms DNS-loss root cause, not hardware. (2) MACs captured + recorded: eno1 b0:22:7a:f0:73:cd (192.168.2.86),
+    wlo1 d0:57:7b:ea:6a:3c -> ansible host_vars wake_on_lan block; NM wake-on-lan=magic set on eno1 + TONY-WIFI_5G
+    profiles, ethtool already showed Wake-on:g. BIOS WoL still needs physical check. (3) fleet-vitals did NOT fire
+    — host-vitals only runs inside daily 07:35 chaba'
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-145854-incident-2026-12-19-12-45-07-t no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 15:10
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261219-145854-incident-2026-12-19-12-45-07-t failed: Command ''[''git'',
+    ''-C'', ''/tmp/merge-sweep-kxqs6dln'', ''merge'', ''--no-ff'', ''--no-edit'', ''068b8d71a63a9ac12f7cfbe4549ca03ea5f3c8fd'']''
+    timed out after 90 seconds — 2 commit(s) not in origin/master: work stranded, not merged'
+- at: 2026-12-19 15:12
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-145854-incident-2026-12-19-12-45-07-t/transcript.json
+    | devin-t'
+- at: 2026-12-19 15:12
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 15:12
+  from: chaba
+  text: pushed dispatch/20261219-145854-incident-2026-12-19-12-45-07-t to origin
+- at: 2026-12-19 15:12
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 15:12
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-19 15:13
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261219-145854-incident-2026-12-19-12-45-07-t failed: Command ''[''git'',
+    ''-C'', ''/tmp/merge-sweep-0s2h__0o'', ''merge'', ''--no-ff'', ''--no-edit'', ''068b8d71a63a9ac12f7cfbe4549ca03ea5f3c8fd'']''
+    timed out after 90 seconds — 2 commit(s) not in origin/master: work stranded, not merged'
+- at: 2026-12-19 15:20
+  from: chaba
+  text: 'merge-sweep: merged 23e107f8 (dispatch/20261219-145854-incident-2026-12-19-12-45-07-t from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-145854-incident-2026-12-19-12-45-07-t.md)
+    — auto-closed'
+- at: 2026-12-19 15:20
+  from: local
+  text: 'pub milestone: card verified: tony-omen-hard-down-2026-12-19-diagnose-866ee0 on idc03 — merged 23e107f8
+    (dispatch/20261219-145854-incident-2026-12-19-12-45-07-t from con01) -> origin/master — verified — auto- — merged
+    23e107f8 (dispatch/20261219-145854-incident-2026-12-19-12-45-07-t from con01) -> origin/master — verified —
+    auto-closed [evt-c6eb1f1e984478f6]'
+- at: 2026-12-19 15:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-145854-incident-2026-12-19-12-45-07-t,
+    branch dispatch/20261219-145854-incident-2026-12-19-12-45-07-t on con01'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797666302
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-145854-incident-2026-12-19-12-45-07-t
+  sweep:
+    stale_running: 2026-12-19 15:08
+    merge_err: 2026-12-19 15:13
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261219-145854-incident-2026-12-19-12-45-07-t/transcript.json
+    | devin-task-20261219-145854-incident-2026-12-19-12-45-07-t.service: Consumed 45.301s CPU time, 261.6M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-19 14:58
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 15:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-145854-incident-2026-12-19-12-45-07-t.md

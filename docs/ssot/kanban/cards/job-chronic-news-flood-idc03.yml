@@ -1,0 +1,43 @@
+id: job-chronic-news-flood-idc03
+title: Chronic job failure — news-flood on idc03
+column: done
+updated: 2026-12-21 02:26
+brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
+  this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
+  triage card. Fix on the host; the pin auto-closes when the job recovers.'
+priority: high
+program: chaba-ci
+review_kind: triage
+auto_done_when:
+- job_green:news-flood@idc03
+autonomy: t2
+tags:
+- ops
+- jobs
+- chronic
+- job-health-sweep
+- idc03
+note: 'news-flood on idc03 chronic: consec=20, failing since 2026-12-20, reasons: consecutive-failures:20. Generated
+  by job-health-sweep — do not dispatch.'
+help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for the failure tail, `systemctl --user
+  list-timers` / `is-enabled <job>.timer` for never-fires cases, and `systemctl --user cat <job>.service` for unit
+  drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
+ref: OPS-2893
+comms:
+- at: 2026-12-21 01:25
+  from: chaba
+  text: auto-card from job-health-sweep chronic pin
+- at: 2026-12-21 01:25
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 01:25
+  from: chaba
+  text: '[job-health-sweep] CHRONIC pin: news-flood on idc03 — consec=20, failing since 2026-12-20, reasons: consecutive-failures:20'
+- at: 2026-12-21 02:26
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-21 02:26
+  from: chaba
+  text: '[job-health-sweep] chronic pin closed — news-flood on idc03 recovered / no longer chronic.'
+action:
+  status: done

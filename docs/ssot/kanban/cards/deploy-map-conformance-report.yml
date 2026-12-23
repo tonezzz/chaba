@@ -1,0 +1,219 @@
+id: deploy-map-conformance-report
+title: Daily deploy-map conformance report — catch the service a deploy would silently skip
+column: done
+updated: 2026-12-21 21:40
+brief: The Ada-1756 deploy skipped Michael's live instance on two consecutive runs while exiting 0, because deploy-ada.sh's
+  idc03 unit map named ada-ha-michael (which does not exist there) and omitted ada-ai-kraut (:8003), ada-ha-ada
+  (:8006), ada-chaba (:8008) and the mn Telegram relay. Nobody compares a deploy map to systemctl reality, so map
+  drift is invisible until a deploy does not deploy. The SSOT layer already has a daily diff (audit-hosts.py via
+  chaba-system-report, 06:45) — and it would not have caught this, because every unit involved was declared and
+  running. What is missing is the deploy-m
+priority: high
+tags:
+- deploy
+- inventory
+- host-hygiene
+- ops
+spec: "Goal: one daily, read-only report that answers \"would a deploy silently skip or corrupt a service on this
+  host?\" — and folds the checkout-origin question into the existing repo-sync report instead of creating a second
+  signal for it.\n\nEvidence (2026-12-14, all verified):\n1. scripts/deploy-ada.sh idc03 map listed ada-ha-michael.service
+  (LoadState=not-found on idc03) and omitted ada-ai-kraut.service (:8003, the real Michael backend), ada-ha-ada
+  (:8006), ada-chaba (:8008) and ada-tg-relay-mn. Fixed by PR #360 (b401a8b40b0: map correction + LoadState=not-found
+  \"MISSING\" guard) and PR #361 (2785b6076d7: last two units). Two deploys had already reported success while skipping
+  :8003 entirely.\n2. The deploy itself ran from a stale chaba checkout (/home/tony/tony-projects, branch disk-emergency-clean-t1,
+  2026-12-10), so even the fixed script was not the script that ran.\n3. Existing owners must be respected (one
+  signal per verdict):\n   - scripts/audit-hosts.py, run daily per host by the chaba-system-report job (06:45 on
+  con01), already diffs LIVE USER UNITS vs SSOT declared units and reports deltas. It cannot see deploy maps, and
+  this incident's units were all declared+running.\n   - ansible-repo-sync-report.timer (OPS-1737, daily 06:45 on
+  idc02, report-only; board card only on attention hosts) already reports stale/dirty/diverged checkouts. It does
+  not check origin canonicality daily; that was a one-off fleet audit (con01 was the only non-bare origin; fixed
+  2026-12-04).\n\nChanges to implement:\n1. New read-only auditor — scripts/deploy/deploy-map-audit.py (naming flexible)
+  — that parses each deploy path's declared unit map. Start with scripts/deploy-ada.sh (the only script with an
+  explicit hard-coded map today); then promote-lane.sh scope selectors and render-jobs.py declared jobs -> rendered
+  unit names. Keep the map parser tolerant (comments, heredocs, MISSING guard).\n2. On each deploy target host,
+  gather `systemctl --user list-unit-files` state + LoadState for the namespaced fleet units the maps cover (ada-*,
+  plus whatever each map scopes). Report three classes, owned here: MAPPED-MISSING (map claims a unit the host does
+  not have — a deploy would print MISSING or skip), LIVE-UNMAPPED (a live/enabled fleet unit no map mentions — deploys
+  neither update nor verify it), MAP-UNPARSEABLE (script changed shape, parser stale). Do NOT re-report live-vs-SSOT
+  drift; link to audit-hosts' report for that.\n3. Publish: quiet on clean; on drift, one card per host (deduped
+  like audit-hosts' emit_audit_card/sweep_audit_cards) plus a section on the system-report page. Same day as, or
+  shortly after, the 06:45 audits (e.g. 07:10 Asia/Bangkok) on the same host family as chaba-system-report so there
+  is one owner per verdict.\n4. Checkout-origin check: fold into the existing ansible-repo-sync-report job (OPS-1737)
+  as an extra finding — any runtime checkout whose `git remote get-url origin` is not the canonical GitHub repo
+  (git@github.com:tonezzz/chaba.git or the host's canonical repo) is an attention host. Do not start a second origin
+  report.\n5. Read-only only. Any remediation (removing a stale unit, fixing an origin) stays behind a separate
+  card/decision; nothing here touches hosts.\n\nDone-condition: a clean fleet run reports nothing and exits 0; a
+  synthetic drift (add a fake map entry, or enable one unmapped ada-* unit on mn-ha-dev) surfaces as a card on the
+  next cycle and names the exact unit and host; the repo-sync report flags a non-canonical origin without a second
+  job existing.\n\nOut of scope: removing stale units (that decision class belongs to host-hygiene cards), editing
+  deploy maps automatically, and anything that writes to a host."
+ref: OPS-2485
+comms:
+- at: 2026-12-14 20:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 14:25
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-18 14:25
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 14:25
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.62 > 0.7)'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 14:26
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.21 > 0.75)'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:28
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 14:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 14:48
+  from: con01
+  text: claimed
+- at: 2026-12-18 14:49
+  from: chaba
+  text: started devin-task-20261218-144854-goal-one-daily-read-only-repor on con01 (dispatch executor=devin)
+- at: 2026-12-18 14:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the
+    hos; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>` ; line-chat-timeline''s
+    live unit runs `~/.local/bin/` copy, not the repo path — re; Drift flags flap transiently: chaba-repo-sync updates
+    the checkout copy, and unt; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome;
+    Live systemd units drift from stacks/ unit files — idc03 ada-'
+- at: 2026-12-18 14:49
+  from: devin
+  text: 'dispatch started: exploring deploy scripts + audit-hosts + repo-sync report'
+- at: 2026-12-18 14:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-144854-goal-one-daily-read-only-repor no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 14:50
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 14:50
+  from: con01
+  text: claimed
+- at: 2026-12-18 14:51
+  from: chaba
+  text: started devin-task-20261218-145141-goal-one-daily-read-only-repor on con01 (dispatch executor=devin)
+- at: 2026-12-18 14:59
+  from: devin
+  text: 'attempt 2 underway: design settled — new scripts/deploy/deploy-map-audit.py (parses deploy-ada.sh host_config,
+    deploy-diff.sh DEPLOY_POINTS, deploy-mn-ha-dev.sh, promote-lane.sh+lanes registry, ssot.jobs rendered units
+    as coverage), probes hosts read-only via ssh systemctl, emits deploymap-auto-<host> cards via board-api (converge-check
+    lifecycle), meta+section on system-report; repo-sync-recover.yml gets canonical-origin class; job deploy-map-audit
+    on con01 07:10 Asia/Bangkok.'
+- at: 2026-12-18 15:06
+  from: devin
+  text: 'DONE (attempt 2, commit 798ff5886c6): scripts/deploy/deploy-map-audit.py + job deploy-map-audit (con01,
+    daily 07:10 Asia/Bangkok) + system-report section + noncanonical-origin class folded into repo-sync-recover.yml.
+    First live run already carded real drift: deploymap-auto-tony-dell (3 MAPPED-MISSING chaba-* units LoadState=not-found
+    + 5 LIVE-UNMAPPED) and deploymap-auto-idc03 (4 LIVE-UNMAPPED ada-*). mn01/idc02/macbook clean. Install gate:
+    merge -> repo-sync -> render-jobs --host con01 --instal'
+- at: 2026-12-18 15:13
+  from: devin
+  text: 'Done pending merge+install. Delivered: scripts/deploy/deploy-map-audit.py (MAPPED-MISSING/LIVE-UNMAPPED/MAP-UNPARSEABLE
+    over deploy-ada.sh, promote-lane, render-jobs, stacks/, systemd/, migrated-units, script+ansible refs; deduped
+    per-host cards + rollup metas), noncanonical-origin folded into repo-sync-recover.yml, job declared con01 07:10
+    Asia/Bangkok + units rendered, reports nodes registered. Live --all run posted real findings: chaba-guest.service
+    MAPPED-MISSING on tony-dell, stale chaba-na'
+- at: 2026-12-18 15:19
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261218-145141-goal-one-daily-read-only-repor/transcript.json
+    | devin-task-2'
+- at: 2026-12-18 15:19
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 15:19
+  from: chaba
+  text: 'session-end checkpoint 142e1d87: 1 leftover file(s) committed'
+- at: 2026-12-18 15:19
+  from: chaba
+  text: pushed dispatch/20261218-145141-goal-one-daily-read-only-repor to origin
+- at: 2026-12-18 15:19
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-18 15:19
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 15:19
+  from: chaba
+  text: 'merge-sweep: merged 546b0e9d (dispatch/20261218-145141-goal-one-daily-read-only-repor from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-145141-goal-one-daily-read-only-repor.md)
+    — auto-closed'
+- at: 2026-12-18 15:19
+  from: local
+  text: 'pub milestone: card verified: deploy-map-conformance-report on idc03 — merged 546b0e9d (dispatch/20261218-145141-goal-one-daily-read-only-repor
+    from con01) -> origin/master — verified — auto- — merged 546b0e9d (dispatch/20261218-145141-goal-one-daily-read-only-repor
+    from con01) -> origin/master — verified — auto-closed [evt-2959f2504f6a1479]'
+- at: 2026-12-18 15:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-145141-goal-one-daily-read-only-repor,
+    branch dispatch/20261218-145141-goal-one-daily-read-only-repor on con01'
+- at: 2026-12-18 21:37
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261218-144854-goal-one-daily-read-only-repor ended 6h ago
+    still dirty — 8 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261218-144854-goal-one-daily-read-only-repor
+    transcript if the work matters.'
+- at: 2026-12-21 21:40
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261218-144854-goal-one-daily-read-only-repor: dropped 8 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261218-144854-goal-one-daily-read-only-repor
+    transcript if needed.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797580207
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-18 14:49
+    zero_commit: 2026-12-18 14:50
+  verified: true
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
+  runner: con01
+  task_id: 20261218-145141-goal-one-daily-read-only-repor
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261218-145141-goal-one-daily-read-only-repor/transcript.json
+    | devin-task-20261218-145141-goal-one-daily-read-only-repor.service: Consumed 4min 59.416s CPU time, 539.9M
+    memory peak, 0B memory swap peak.'
+claim:
+  since: 2026-12-18 14:50
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 15:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-145141-goal-one-daily-read-only-repor.md

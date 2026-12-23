@@ -1,0 +1,40 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "edge-exhaust-sector-mom12-pit",
+ "strategy": "sector-mom12",
+ "stage": 3,
+ "verdict": "pass",
+ "retrofit": true,
+ "metrics": {
+  "cost_model_version": "cost-model-v2",
+  "name_v2_total_ret_pct": 354.12,
+  "name_v2_sharpe": 0.56,
+  "name_v2_maxdd_pct": -37.4,
+  "flat_leg_total_ret_pct": 362.69,
+  "flat_leg_cost_drag_pp_yr": 0.59,
+  "name_v2_cost_drag_pp_yr": 0.68,
+  "name_v2_x2_total_ret_pct": 296.64,
+  "name_v2_x2_sharpe": 0.52,
+  "name_v2_x2_cost_drag_pp_yr": 1.36,
+  "survives_x2_sensitivity": true,
+  "n_fallback_lookups": 0,
+  "cost_panel_coverage": "SET PIT pool (295 names); does NOT cover MAI, US names, or gold instruments",
+  "window": ["2007-01-01", "2026-12-14"]
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/cost_model_v2.py && python3 experiments/gold-thb-usd-causality/research/set_sector_cost_v2.py --out docs/reports/edge-exhaust  # cost panel ~2min; needs gitignored data/ on tony-dell",
+ "data_snapshot": {
+  "window": ["2007-01-01", "2026-12-14"],
+  "sources": [
+   "data/cost-model-v2/cost_panel.pkl (gitignored, tony-dell)",
+   "docs/reports/edge-exhaust/sector-cost-v2-2026-12-15.json"
+  ]
+ },
+ "cost_model_version": "cost-model-v2",
+ "created": "2026-12-15",
+ "notes": "Retrofit: sector-mom12 BoP book re-scored under per-name cost-model-v2 by card trading-cost-model-v2-pername (OPS-2585); filed under the strategy's TRL owner card for lineage. Edge survives honest costs: -8.6pp total return vs flat leg (354.1% vs 362.7%), drag 0.68pp/yr, and still +296.6%/Sharpe 0.52 at 2x costs. Card: trading-cost-model-v2-pername.",
+ "evidence": [
+  "docs/reports/edge-exhaust/cost-model-v2-2026-12-15.md",
+  "docs/reports/edge-exhaust/cost-model-v2-2026-12-15.json",
+  "docs/reports/edge-exhaust/sector-cost-v2-2026-12-15.json"
+ ]
+}

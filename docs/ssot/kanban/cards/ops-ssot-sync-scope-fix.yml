@@ -1,0 +1,116 @@
+id: ops-ssot-sync-scope-fix
+title: 'ssot-mddb-sync: exclude volatile kanban/cards + add circuit-breaker'
+column: done
+updated: 2026-12-18 22:08
+priority: high
+tags:
+- mddb
+- ssot
+- infra
+spec: 'Follow-up to MEM-2534 (MDDB write storm 2026-12-15). sync-ssot-to-mddb.py iterates ALL docs/ssot/**/*.yml
+  (~10,476 files) incl. docs/ssot/kanban/cards/*.yml — every board mutation rewrites card YAML (updated:/comms:)
+  so md5 dedup never skips them -> thousands of re-embeds per run. Fixes: (a) exclude kanban/cards/** from sync
+  scope (cards have their own idx/search surface — verify before excluding); (b) circuit-breaker: abort run after
+  N consecutive /v1/add timeouts instead of urllib3 Retry(total=5) per doc; (c) consider batching or skip-unchanged-by-revision.
+  AFTER this lands: re-enable ssot-mddb-sync.timer on tony-omen (currently stopped+disabled via unit-lifecycle,
+  card MEM-2534) and do a manual sync run to verify add-rate stays sane. Refs: scripts/sync-ssot-to-mddb.py, ansible/playbooks/unit-lifecycle.yml'
+ref: MEM-2548
+comms:
+- at: 2026-12-15 14:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 21:43
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-18 21:43
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 21:43
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: con01
+  text: claimed
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: started devin-task-20261218-214505-follow-up-to-mem-2534-mddb-wri on con01 (dispatch executor=devin)
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/ssot-mddb-option-1.md: Option 1: SSOT YAML → MDDB Sync (Recommen;
+    idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [ops-mddb-write-storm] [mail-ci-cardify]
+    CI failure mail (hotmail): [tonezzz/cha; runbook docs/kb/mddb-migration-summary-technical.md: Technical Details
+    — ``` SSO; runbook docs/kb/mddb-user-guide-overview.md: System Overview — **Primary Compone; runbook docs/kb/ssot-mddb-option-2.md:
+    Option 2: SSOT Documen'
+- at: 2026-12-18 21:49
+  from: devin
+  text: 'scope fix landed in worktree: sync-ssot-to-mddb.py now excludes kanban/cards/ + kanban/card-archive/ (3,411
+    of 10,865 yml — card substrate already surfaced via board2/kanban-cms dev-kanban page/fanout board lane), /v1/add
+    gets timeout=(10,120) + Retry total 5->3, and a circuit-breaker aborts after 10 consecutive failures (SSOT_SYNC_MAX_CONSECUTIVE_FAILURES).
+    Live verification run against MDDB :11027 in progress.'
+- at: 2026-12-18 21:53
+  from: devin
+  text: 'heads-up from ops-mddb-write-storm dispatch: the recurrence already happened — timer refired and service
+    re-wedged 44h (12-17 01:55 -> now). I have now STOPPED+DISABLED ssot-mddb-sync.timer on tony-omen via unit-lifecycle
+    (card ops-mddb-write-storm) and stopped the service; state matches your spec assumption (stopped+disabled).
+    You own re-enable after the script fix + manual verify run.'
+- at: 2026-12-18 21:56
+  from: devin
+  text: 'DONE in dispatch worktree (commit 161bf75): sync-ssot-to-mddb.py excludes kanban/cards/ + kanban/card-archive/
+    (3,411 files — card substrate already surfaced via board2, kanban-cms dev-kanban page, fanout board lane), /v1/add
+    now has timeout=(10,120) (it had NONE — that + Retry(total=5) is what wedged the 38h run), Retry total 5->3,
+    and a circuit-breaker aborts after 10 consecutive failures (SSOT_SYNC_MAX_CONSECUTIVE_FAILURES). Live verification
+    vs MDDB :11027: ~1,121 docs, 175 adds / 946 skips '
+- at: 2026-12-18 22:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-214505-follow-up-to-mem-2534-mddb-wri no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 22:04
+  from: chaba
+  text: 'merge-sweep: merged ead04d97 (dispatch/20261218-214505-follow-up-to-mem-2534-mddb-wri from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-214505-follow-up-to-mem-2534-mddb-wri.md)
+    — auto-closed'
+- at: 2026-12-18 22:04
+  from: local
+  text: 'pub milestone: card verified: ops-ssot-sync-scope-fix on idc03 — merged ead04d97 (dispatch/20261218-214505-follow-up-to-mem-2534-mddb-wri
+    from con01) -> origin/master — verified — auto- — merged ead04d97 (dispatch/20261218-214505-follow-up-to-mem-2534-mddb-wri
+    from con01) -> origin/master — verified — auto-closed [evt-d6e6cda9d1591613]'
+- at: 2026-12-18 22:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-214505-follow-up-to-mem-2534-mddb-wri,
+    branch dispatch/20261218-214505-follow-up-to-mem-2534-mddb-wri on con01'
+- at: 2026-12-18 22:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 22:08
+  from: chaba
+  text: 'session-end checkpoint 5c37d4fa: 1 leftover file(s) committed'
+- at: 2026-12-18 22:08
+  from: chaba
+  text: pushed dispatch/20261218-214505-follow-up-to-mem-2534-mddb-wri to origin
+- at: 2026-12-18 22:08
+  from: chaba
+  text: dispatch/20261218-214505-follow-up-to-mem-2534-mddb-wri already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605036
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-214505-follow-up-to-mem-2534-mddb-wri
+  sweep:
+    stale_running: 2026-12-18 22:04
+  verified: true
+claim:
+  since: 2026-12-18 21:44
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-214505-follow-up-to-mem-2534-mddb-wri.md

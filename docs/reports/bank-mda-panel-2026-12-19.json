@@ -1,0 +1,36 @@
+{
+  "card": "per-bank-credit-detail-harvest-segment-l-657a13",
+  "date": "2026-12-19",
+  "supersedes_feasibility_of": "docs/reports/bank-pilot-2026-12-15.md",
+  "pipeline": {
+    "source": "SET news API filing_urls_pre2023.jsonl -> quarterly MD&A PDFs (คำอธิบายและการวิเคราะห์ของฝ่ายจัดการ)",
+    "fetch": "experiments/gold-thb-usd-causality/live/fetch_set_f45_pdfs.py (playwright cookie-jar; F45 PDFs confirmed dead-end for target series)",
+    "convert": "pdftotext -layout",
+    "parse": "experiments/gold-thb-usd-causality/live/bank_mda_panel.py",
+    "quarter_rule": "filing month Feb->Q4(prev yr), May->Q1, Aug->Q2, Nov->Q3; PIT via news-item filing_date",
+    "pit_safe": true
+  },
+  "panel": {
+    "file": "docs/reports/bank-mda-panel-2026-12-19.csv",
+    "rows": 40,
+    "coverage": "BBL+KBANK x 2021Q4-2026Q3, 0 parse misses, all populated fields 20/20",
+    "bbl_fields": ["loans_total", "sec_prod_commerce", "sec_utilities_services", "sec_housing", "sec_realestate_construction", "sec_agri_mining", "sec_other", "npl_gross", "npl_ratio", "coverage_ratio"],
+    "kbank_fields": ["stage2_ratio", "stage23_ratio", "npl_ratio", "coverage_ratio", "biz_loans", "retail_loans", "biz_loans_prior", "retail_loans_prior"]
+  },
+  "verdicts": {
+    "npl_ratio_coverage": "scrapable",
+    "npl_gross_bbl": "scrapable",
+    "npl_gross_kbank": "dead-end-via-mda (needs NOTES.DOC)",
+    "stage_ratios_kbank": "scrapable",
+    "segment_loans_bbl_sector": "scrapable",
+    "segment_loans_kbank": "scrapable-but-coarse (business/retail only)",
+    "segment_fine_granularity": "manual-seed (NOTES.DOC docx conversion proven; table extraction unfinished)",
+    "npl_formation_flow": "manual-seed",
+    "loan_growth_guidance": "manual-seed"
+  },
+  "notes": {
+    "f45_pdfs": "headline profit/EPS only - dead end for all target series",
+    "brittleness": "Thai skeleton label matching; misses counter is the drift alarm; footnote numbering varies YoY and is not keyed",
+    "raw_data_location": "tony-dell:~/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/set50_factsheets/ (gitignored)"
+  }
+}

@@ -1,0 +1,42 @@
+id: set-sector-mom12-flow-veto-paper-variant-ac91dd
+title: SET sector-mom12 flow-veto paper variant — implement --flow-veto netint + monthly flow data feed
+column: backlog
+updated: 2026-12-19 20:02
+tags:
+- trading-strategy-eval
+- set
+- foreign-flow
+- flows
+- regime
+spec: 'Follow-up from OPS-2625 (docs/reports/set-foreign-flow-index-timing-2026-12-18.md, verdict section T4). In-sample
+  counterfactual on the real sector-mom12 regime6m ledger: forcing flat when knowable month M-1 foreign net_int=(buy-sell)/(buy+sell)
+  <= 0 improved total 3.58->3.98x, Sharpe 0.548->0.711, maxDD -44%->-25%, circular-shift placebo p<0.003, both eras,
+  incremental to price momentum.
+
+
+  Work:
+
+  1. live/set_sector_paper.py: add --flow-veto {none,netint,fz24,mom3} reading data/set-foreign-trade.csv month
+  M-1 (knowable at month-end M); veto -> flat for earn month M+1; cost = existing 0.15% x |dw| with full-book transition
+  = 1.0. Emit second ledger tag (e.g. sector-mom12-v3) alongside the base tag in the set-sector-paper monthly job.
+
+  2. Data feed decision: set-foreign-trade.csv is a manual lab file — either card a monthly setmktstat fetch job
+  or wait for fetch_set_investor_type.py daily collector (~18-24mo accrual). Monthly CSV refresh is the cheaper
+  path.
+
+  3. Forward OOS only — same standard as regime6m itself (in-sample selection bias already flagged in strategy-registry).
+  Do NOT promote to live without forward evidence.
+
+
+  Done-when: paper ledger variant running monthly on tony-dell + first rows land.'
+ref: OPS-0145
+comms:
+- at: 2026-12-18 20:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

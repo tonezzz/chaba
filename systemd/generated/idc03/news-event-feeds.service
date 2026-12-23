@@ -1,0 +1,12 @@
+[Unit]
+Description=News-event candidate feeds — Google News RSS -> candidates + review digest (job:news-event-feeds, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact/news_event_feeds.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 news_event_feeds.py --digest
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job news-event-feeds --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell/experiments/fdi-sector-impact
+Environment="BOARD_API=http://127.0.0.1:8787"
+Environment="NEWS_EVENT_DIGEST_CARD=lab-news-event-stock-study"

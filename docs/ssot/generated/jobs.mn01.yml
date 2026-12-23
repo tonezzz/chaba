@@ -2,17 +2,83 @@ title: Scheduled jobs — mn01
 generated: true  # DO NOT EDIT — rendered by scripts/render-jobs-catalog.py from ssot.jobs.yml
 source: docs/ssot/infrastructure/ssot.jobs.yml
 jobs:
-  - id: job-health-sweep
+  - id: ada-nest-heartbeat-mn01
+    schedule: "every 5m"
+    dispatch: "systemd"
+  - id: ada-standby-sync
+    schedule: "*-*-* 03:15:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-data-sync
+    schedule: "*-*-* 04:50:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-repo-sync
     schedule: "hourly"
     dispatch: "systemd"
     persistent: true
+  - id: data-durability-sync
+    schedule: "*-*-* 04:10:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-dispatch-watch
+    schedule: "*:0/5"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-taskdir-prune
+    schedule: "*-*-* 04:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: dispatch-wt-clean
+    schedule: "Sun *-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: findings-sync
+    schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: fleet-restic-backup
+    schedule: "*-*-* 05:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: google-calendar-token-watch
+    schedule: "*-*-* 07:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: job-health-sweep
+    schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:45:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:52:00"
     dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-sync
+    schedule: "*-*-* *:53:00"
+    dispatch: "systemd"
+    persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
     dispatch: "systemd"
     persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: superseded-branch-audit
+    schedule: "Sun *-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: tool-events-emit-ada-ocb
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-events-emit-devin
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: tool-events-emit-opencode
+    schedule: "every 1h"
+    dispatch: "systemd"

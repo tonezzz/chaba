@@ -1,0 +1,148 @@
+id: gold-jump-hazard-magnitude-tiers
+title: 'jump-hazard: magnitude term-structure (0.5/1.0/1.5/2.5%) + volume features — where does the edge live below
+  the 2.5% tail?'
+column: backlog
+updated: 2026-12-16 06:04
+spec: 'Tony 2026-12-14: ''we have explored the big jumps, how about the mid-size and small size jumps? how can we
+  classify and test our strategies this way too? also don''t forget the volume.''
+
+
+  GOAL: extend research/jump_hazard.py beyond the >2.5% tail into a magnitude term-structure + volume conditioning,
+  on both legs (usd/thb), 35y splice masters.
+
+
+  CLASSIFICATION (3 axes):
+
+  1. Raw exceedance labels at thr = 0.5%/1.0%/1.5%/2.5% (up/dn signed + abs) — P(max fwd move > x) is monotone in
+  x; ''mid'' = score@1.0% - score@2.5%. Current up/dn/abs2 labels are just the top of this.
+
+  2. Vol-standardized: evt_vol''s GPD tail gives P(exceed thr/rv20) for ANY threshold from one fit — the whole term-structure
+  is ~free for evt. LR/HGB need one y column per threshold (label-agnostic machinery already).
+
+  3. Volume: feature vol_ratio_d = volume/60d-median + delta, from data/gc_f_daily_ohlcv.csv (GC=F OHLCV, 2000-08+,
+  spotty zeros early — apply paper_trade''s >=1000-contract floor; NaN pre-2000 like FRED features). Label splits:
+  event-study by volume regime (is the score just a volume detector?); interaction label ''mid move with volume
+  confirmation'' — thin-volume mid moves revert, heavy-volume continue.
+
+
+  TESTING: add_labels is threshold-parameterized already; walk_forward/decile_lift/brier/event_study are label-agnostic.
+  CAVEAT: y_abs2''s q98 threshold is full-sample (mild label leakage, descriptive only) — new tiers should use point-in-time
+  or expanding quantiles. Also verify what refreshes gc_f_daily_ohlcv.csv (tail was 2026-12-07) before production
+  use.
+
+
+  EXPECTATIONS (honest): mid-size base rates ~25-35% of days -> lift mechanically compresses; credit-complex is
+  a tail detector, expect weakening at small/mid; evt_vol should hold up better (surprise-vs-vol); volume likely
+  discriminates most at the small end (same place paper_trade oos-vol overlay showed value). Multiple-comparison
+  caution across tiers x legs x models — keep walk-forward discipline.
+
+
+  SCOPE OPTIONS: (a) evt-only term-structure first — cheap (~30min), GPD gives all thresholds per fit; (b) full
+  matrix LR/HGB/EVT x 4 thresholds x up/dn/abs x 2 legs — hours of compute. Recommend (a) first: if evt''s edge
+  is flat across tiers, LR tiers probably won''t save it; if evt degrades gracefully, then decide if LR adds anything
+  at mid/small. Deliverable: lift/Brier/event-study table per tier per leg + volume-regime splits. OBSERVATIONAL
+  ONLY — no alert/trading changes; feeds the same ~30-60d evidence window decision (~late Jan).'
+ref: OPS-2437
+comms:
+- at: 2026-12-14 19:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:15
+  from: devin
+  text: 'Scope-(a) evt term-structure RUN 2026-12-14 (scratch /tmp/jh_tiers.py on tony-dell, both 35y legs, thr
+    0.5/1.0/1.5/2.5% x h1/h5 x up/dn/abs): KEY FINDING — evt_vol has a structural floor at ~1.5-2%. GPD fits only
+    the top-5% of vol-standardized residuals (u~1.82); score = zeta cap whenever thr/rv20 < u. Measured cap fractions:
+    thr0.5% -> 97% of days capped (flat score), 1.0% -> 78%, 1.5% -> 42%, 2.5% -> 11% (working regime). Result:
+    lift 2.9-4.9 at 2.5% (reproduces production), lift=None/nan at 1'
+- at: 2026-12-14 19:40
+  from: devin
+  text: 'SYSTEMATIC TEST PROTOCOL (agreed with Tony 2026-12-14):
+
+
+    SCORERS: (1) evt-GPD production baseline; (2) evt-GPD @ EVT_Q 0.85/0.80 — lowers GPD threshold u, extends resolution
+    toward ~1.0-1.2%, nearly free, must-check first; (3) empirical residual CDF — score=h*freq(e_train>thr/rv20)+smoothing,
+    resolves any threshold; (4) LR/HGB feature walk-forward per threshold; (5) +-vol_ratio_d ablation (gc_f_daily_ohlcv.csv,
+    >=1000 floor, NaN pre-2000).
+
+
+    GRID: thr{0.5,1.0,1.5,2.5%} x dir{up,dn,abs} x h{1,5} x'
+- at: 2026-12-14 19:46
+  from: devin
+  text: 'PHASE A COMPLETE — empirical-CDF scorer resolves the entire magnitude term-structure. Full grid: 4 scorers
+    x thr{0.5,1.0,1.5,2.5}% x {up,dn,abs} x h{1,5} x {usd,thb} legs, same monthly walk-forward.
+
+
+    HEADLINE (h5 top-decile lift):
+
+    emp-CDF USD: up 1.31/1.80/2.44/4.46 | dn 1.33/1.75/2.36/3.96 | abs 1.11/1.51/2.05/3.88
+
+    emp-CDF THB: up 1.17/1.54/2.20/4.08 | dn 1.20/1.58/2.16/3.31 | abs 1.05/1.34/1.90/3.53
+
+    (thr order 0.5/1.0/1.5/2.5%)
+
+
+    vs production evt-GPD@0.95 which is flat/nan below ~1.5% and caps'
+- at: 2026-12-15 11:44
+  from: devin
+  text: 'Phase B2 v3 relaunched 11:52 (OPS-2437). v2 killed after ~3h with 0/168 cells: HGB-first ordering put 24
+    quarterly-refit cells ahead of the LR grid; under fleet load ~30 each HGB cell was tracking >3h (6 workers x
+    ~0.9 core, OpenMP oversubscription). Fixes: (1) LR grid now dispatches first — 144 cheap cells answer the core
+    question (does credit-complex add mid-tier signal beyond emp-CDF?) in ~2h; HGB 24-cell reduced grid trails overnight;
+    (2) OMP/OPENBLAS/MKL threads capped at 2/worker; (3) hois'
+- at: 2026-12-15 13:25
+  from: devin
+  text: 'PHASE B2 COMPLETE (2026-12-15 13:2x): 216 cells, 0 errors, 20min wall (v3 fixes worked — LR-first + OMP
+    caps; v2''s 3h/0-cell failure was OpenMP oversubscription: 6 workers x unbounded threads on 8 cores). VERDICT:
+    emp-CDF beats EVERY feature model at EVERY tier on both legs — best-LR lift runs 0.1-0.3 below emp throughout.
+    Gold-local set A wins 33/36 LR cells: credit/FRED features add ~nothing at mid tiers (they were tail-regime
+    detectors). Volume features: mean ABV-AB delta = -0.000 — dead at d'
+- at: 2026-12-15 13:49
+  from: devin
+  text: 'MID-TIER EMP COLUMNS LIVE (2026-12-15 13:45): Phase-B productization shipped — jump_hazard.py gains p_emp_t{010,015}_h{1,5}
+    + score_/streak_ columns at fixed 1.0%/1.5% thresholds via emp_walk_forward thr_override (commit efc9b7d4f2c).
+    All 6 production combos reseeded in ~10min — columns verified in jump_hazard_{,thb_}{up,dn,abs2}.csv through
+    2026-12-14; tomorrow''s 06:30 chain extends incrementally. Design guards: mid-tier metrics go to report["emp_mid_tiers"]
+    NOT report["models"] — the |h{h}| ke'
+- at: 2026-12-15 14:10
+  from: devin
+  text: 'RECOMMENDATION BACKTESTS (2026-12-15, full-history OOS score columns, abs2-q98 h5 label ~2.8-3.2% thr):
+    BT1 ensembles — USD: ens3 3.15 BEST (eras 2.07/2.41/2.99 all survive); THB: evt-alone 3.96 best, ens3 3.32 dragged
+    by components (e_16p only 1.76). Leg-dependent ensemble value. BT2 streak gating — helps THB only: evt score>=.9
+    +streak>=10 lifts event rate 0.191->0.220; LR streak_h5 10+ bucket hits 0.325 rate (~4x base). USD: neutral-to-harmful
+    (0.151->0.129, 10+ streaks saturate). BT3 TERM ST'
+- at: 2026-12-15 16:45
+  from: devin
+  text: 'Live-eval machinery landed 2026-12-15 (commit 5acff66438c): research/jh_live_eval.py scores all hazard
+    families (score_h5/evt/emp/ens/ens3 + emp_t010/t015 + p_evt) on trailing live window vs prior vs full history,
+    abs2/h5 label recomputed per add_labels recipe. First run docs/reports/jh-live-eval-2026-12-15.md: live 60d
+    base rate 0.467 (Nov crash cluster) compresses top10 lift to ~1.2 vs 2.8 history — expected saturation, discrimination
+    returns when regime calms. rerun monthly; the late-Jan deci'
+- at: 2026-12-15 17:02
+  from: devin
+  text: 'PIT eval modes shipped (commit on master): jh_live_eval.py now does --asof DATE (any point in time), --mode
+    events (episode-anchored: top-K |ret|>=q98 clusters, scorer max/last/hot-frac in lead-10 rows pre-onset), --mode
+    calendar (~quarterly anchors, regime-survival aggregate). All slicing on stored OOS scores — ms per eval, hundreds
+    of PIT points cheap. FIRST FINDINGS (docs/reports/jh-live-eval-2026-12-15-{events,calendar,asof-2025-06-01}.md
+    committed): (1) gauge fired >=0.9 pre-onset in only 2'
+- at: 2026-12-15 17:13
+  from: devin
+  text: 'Events top-50 run complete (docs/reports/jh-live-eval-2026-12-15-events50.md on master). Recall (frac of
+    top-50 episodes with scorer max>=0.9 in lead-10 rows): USD — score_h5/evt/ens 30.6%, ens3 28.6%, emp 18.4%,
+    mid-tier emp ~17%, p_evt 0%. THB — evt 36.7% best, score_h5 32.7% (highest median max 0.778), emp ~20%. KEY
+    FINDINGS: (1) USD recall era-stable 25-36%/decade; corr(peak|ret|, pre-onset score)=0.04 — jump SIZE does not
+    predict detection, misses are near-random; (2) THB leg corr=0.34 and '
+- at: 2026-12-15 17:43
+  from: devin
+  text: 'AUTOPSY + FIX shipped 2026-12-15. Jan-2026 (11.4% peak, biggest in 35y) diagnosis: NOT feature blindness
+    — gauge was pinned 1.00/streak-20 Jan 10-17, then vol mean-reverted during a parabolic melt-up (gold +19%/20d,
+    ext200 at 15y max pctile 1.00) and scores crashed to 0.20-0.34 Jan 18-27, ten days before the Warsh-headline
+    crash. Vol-regime features are structurally blind to low-vol melt-ups. THB leg stayed hot throughout (XAU/THB
+    vol never cooled) — leg divergence explained. FIX (commit 5127d7e'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (57adc42) [2026-12-15T10:47]
+    — maps to OPS-2437'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (e496705) [2026-12-15T10:18]
+    — maps to OPS-2437'

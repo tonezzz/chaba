@@ -1,0 +1,163 @@
+id: lab-anomaly-survivor-validation
+title: 'Survivor validation: beta-adjust + liquidity-floor + net-of-cost gauntlet for the 6 anomaly-sweep survivors'
+column: done
+updated: 2026-12-19 15:36
+brief: 'Anomaly sweep found 6 era-consistent survivors. Now the promotion gauntlet: does each survive beta adjustment,
+  liquidity floors, realistic costs, and capacity? Same rigor that gated lowvol.'
+priority: high
+tags:
+- lab,trading,anomaly,promotion
+spec: 'Follow-up to lab-anomaly-sweep (OPS-2656, report docs/reports/anomaly-sweep-2026-12-19.md, script research/anomaly_sweep.py,
+  prereg research/anomaly_sweep.yml, data anomaly_sweep_summary.json). 6 survivors need the OPS-1743-style gauntlet
+  before ANY promotion talk.
+
+
+  SURVIVORS TO VALIDATE (from sweep):
+
+  1. H1a 5d REVERSAL: loser-decile +0.85%/5d spread vs SET, p=0.0025, both eras. KNOWN FLAGS from sweep: residual
+  beta tilt (losers≈high-beta), ~30-name EW deciles incl illiquid names, ~18%/yr turnover cost vs ~44%/yr gross
+  at weekly overlap.
+
+  2. H1b/H2 21d MOMENTUM + 52W-HIGH: +2.83%/21d spread, George-Hwang confirmed. Lower turnover (~monthly) — likely
+  the most harvestable.
+
+  3. H3 TURN-OF-MONTH: +0.44%/4d index-level, ~12 switches/yr — needs index-level vehicle check (futures/ETF/unit
+  trust on SET).
+
+  4. H4 DAY-OF-WEEK: Mon−/Fri+ — NOT standalone; validate only as execution-timing overlay value (does avoiding
+  Monday opens improve a simple strategy''s net?).
+
+  5. H10 XAU JANUARY: +3.8%/mo Jan effect, n=15 Januaries THIN — validate on longer XAU history if available (xau_usd.csv
+  starts 2011; check stooq/other for 2000+ gold to thicken n; also test XAU-THB and XAU vs DXY-adjusted variants).
+
+  6. H9 SPX->SET LEAD-LAG: corr 0.246 — validate as OVERLAY (does conditioning SET exposure on prior-SPX improve
+  risk-adjusted return?) not standalone timing.
+
+
+  GAUNTLET PER SURVIVOR (pre-registered gates, write them BEFORE scoring):
+
+  - Beta-adjust: hedge/neutralize vs SET beta (regression residual returns, not raw).
+
+  - Liquidity floor: drop names below X M THB/day turnover (test 10M/50M like OPS-1743).
+
+  - Net-of-cost: realistic per-name spreads for the actual basket (microcap names need >0.70% RT — model 1.0/1.5%
+  sensitivity like lowvol card).
+
+  - Capacity: max THB deployable before edge decays (ADV participation cap ~10-20% of name''s daily value).
+
+  - Concentration curve: does top-N retain the premium (OPS-1743 lesson: diffuse premia need many names).
+
+  - Era-stability RE-CONFIRMED on the adjusted series (the raw survivors were era-consistent; adjustments can break
+  that).
+
+  - Multiple-testing: 6 survivors x ~4 gates — family-wise note in report.
+
+
+  DELIVERABLE: docs/reports/anomaly-survivor-validation-<date>.md scorecard {survivor, gate results, verdict: PROMOTE-TO-PAPER
+  / MONITOR / KILL}; promoted ones get paper-portfolio card follow-up; kills go to idea-register as closed. XAU
+  January result should ALSO produce a one-paragraph ''what it means for the gold book'' note (book study context:
+  51BG position, January window approaching).
+
+
+  Constraints: reuse anomaly_sweep.py + backtest.py; pandas .venv; PIT universe (290 names) mandatory — survivorship
+  mirages already documented; no real trades.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797667558
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-151256-follow-up-to-lab-anomaly-sweep
+  sweep:
+    stale_running: 2026-12-19 15:34
+  verified: true
+comms:
+- at: 2026-12-19 15:06
+  from: chaba
+  text: classified as devin (fallback conf 0.17)
+- at: 2026-12-19 15:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 15:06
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 15:06
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-19 15:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.62 > 1.5)'
+- at: 2026-12-19 15:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.91 > 0.7)'
+- at: 2026-12-19 15:08
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:12
+  from: con01
+  text: claimed
+- at: 2026-12-19 15:13
+  from: chaba
+  text: started devin-task-20261219-151256-follow-up-to-lab-anomaly-sweep on con01 (dispatch)
+- at: 2026-12-19 15:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): Daily-book return[t] is earned t-1→t under pos[t-1]: close-t features need
+    shift; Sibling dispatches may already cover part of an "unused data asset" card — check; VI survivorship/PIT
+    audit was already done by same-day sibling cards (edge-exhau; [set-factor-paper-liqgate] primer injected 8 lesson(s):
+    A card''s "likely also af; flow_eval-style "one real signal" claims need the effective-n check first: ffill;
+    [edge-exhaust-mai-ordinal-basket] primer injected 8 lesson(s)'
+- at: 2026-12-19 15:15
+  from: devin
+  text: 'started: gauntlet validation of 6 anomaly-sweep survivors. Data tier linked (set_pit_stocks_tr 290 names
+    thru 2026-12-18, xau_usd_spliced 1991+ found for H10 thickening). Writing pre-registered gates next, then scoring.'
+- at: 2026-12-19 15:29
+  from: devin
+  text: 'DONE — OPS-1743 gauntlet complete on all 6 sweep survivors (gates pre-registered @ab98b98 before scoring).
+    Verdicts: H2 52w-high momentum PROMOTE-TO-PAPER (all gates pass: +12,802pp excess, Sharpe 1.31, eras all +,
+    survives 0.75%/side, top-20 keeps 97%; honest caveat — unfloored basket leans on sub-50M names, floored variant
+    +1,999pp) -> paper card OPS-2688 lab-set-52w-high-paper filed. MONITOR: H1b 21d momentum (50M floor fails, dies
+    at 1.5% RT), H3 TOM (real but underperforms SET50 BH standalo'
+- at: 2026-12-19 15:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-151256-follow-up-to-lab-anomaly-sweep no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'merge-sweep: merged c14fade7 (dispatch/20261219-151256-follow-up-to-lab-anomaly-sweep from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-151256-follow-up-to-lab-anomaly-sweep.md)
+    — auto-closed'
+- at: 2026-12-19 15:35
+  from: local
+  text: 'pub milestone: card verified: lab-anomaly-survivor-validation on idc03 — merged c14fade7 (dispatch/20261219-151256-follow-up-to-lab-anomaly-sweep
+    from con01) -> origin/master — verified — auto- — merged c14fade7 (dispatch/20261219-151256-follow-up-to-lab-anomaly-sweep
+    from con01) -> origin/master — verified — auto-closed [evt-cc27bf40fe285abc]'
+- at: 2026-12-19 15:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-151256-follow-up-to-lab-anomaly-sweep,
+    branch dispatch/20261219-151256-follow-up-to-lab-anomaly-sweep on con01'
+- at: 2026-12-19 15:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 15:36
+  from: chaba
+  text: pushed dispatch/20261219-151256-follow-up-to-lab-anomaly-sweep to origin
+- at: 2026-12-19 15:36
+  from: chaba
+  text: dispatch/20261219-151256-follow-up-to-lab-anomaly-sweep already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-2682
+claim:
+  since: 2026-12-19 15:12
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 15:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-151256-follow-up-to-lab-anomaly-sweep.md

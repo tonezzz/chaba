@@ -1,0 +1,84 @@
+title: usd_thb.csv stale-since-1206 — root cause was repo-sync-recover WIP-rescue, not the THB source
+subtitle: Card lab-usd-thb-stale-since-1206 (OPS-2328) — diagnosis + refresh + systemic follow-up OPS-2329
+icon: search
+
+report:
+  status: completed
+  completed_at: "2026-12-13"
+  card: lab-usd-thb-stale-since-1206
+  summary: |
+    Card asked which source feeds usd_thb.csv and whether the fetch
+    fails, the source lags, or date parsing drops rows. Answer: none of
+    those. The source is Yahoo THB=X via query1.finance.yahoo.com chart
+    API (collect.py SERIES map, OHLC preserved). The fetch is healthy —
+    the 2026-12-13 06:33 lab run logged `usd_thb.csv: THB=X
+    last=2026-12-11 fetched=30 added=0`, i.e. it SAW the fresh rows.
+
+    Real mechanism: data/*.csv are git-tracked job outputs. At 07:02
+    the Sunday ansible-repo-sync-recover full lane
+    (ssot.jobs.yml id=ansible-repo-sync-recover, Sun 07:00
+    Asia/Bangkok, `-e recover=true`) classified the tony-dell exec
+    checkout `wip-behind` — tracked dirty (daily collect appends) +
+    behind>0 (dispatch merges land constantly). Its rescue path ran
+    `git checkout -b rescue/tony-dell-wip-1797120121`, `git add -u`,
+    commit (Ansible RepoSyncRecover, 25610bb604e, pushed to origin),
+    then `git checkout master` — reverting every rescued file to the
+    last COMMITTED blob. usd_thb.csv / usd_eur.csv were last committed
+    2026-12-07 (blob ends 2026-12-06); xau_usd.csv survived only because
+    OPS-2298 commits had refreshed it upstream to 2026-12-11. Worktree
+    mtimes 07:02:06 match the checkout-master write exactly.
+
+    Nothing was lost: the rescue branch on origin holds the full fresh
+    series (usd_thb.csv through 2026-12-11 incl. the 2026-08-25 hole
+    backfill). Same pattern on prior rescues (Dec-04, Dec-06, Dec-11,
+    plus idc02/con01/mn01/tony-omen/tony-macbook) — any exec checkout
+    with tracked job outputs + dirt is exposed on each full-recover run.
+
+    Refresh performed on tony-dell exec checkout (not committed/pushed —
+    dispatch scope): `python3 collect.py` added=47 each for
+    usd_thb.csv + usd_eur.csv (incl. Aug-25 internal-hole backfill,
+    +79 bars fetched per series; one transient FRED T5YIE timeout,
+    self-heals next run), then `.venv/bin/python analyze.py`,
+    `score_window.py`, `walkforward.py`, `tech_snapshot.py`.
+    Verified: usd_thb.csv/usd_eur.csv/xau_usd.csv all end 2026-12-11
+    (latest FX trading day — Sunday, markets closed); returns.csv +
+    aligned.csv end 2026-12-11; score_window OOS last-30 window now
+    2026-12-06..2026-12-10 (was truncated at 12-06); morning_brief
+    dated 2026-12-11.
+
+    Durable fix filed as OPS-2329 (recommended: exclude
+    experiments/**/data/** from repo-sync-recover's rescue `git add -u`
+    so checkout-master leaves producer outputs dirty in place;
+    alternative: untrack volatile CSVs). Lab README gained a
+    "Data freshness caveat" section so the next investigator checks
+    rescue branches before blaming the source.
+
+  verification: |
+    - ssh tony-dell: tail data/usd_thb.csv -> 2026-12-11 row present
+      (34.07 close); usd_eur.csv -> 2026-12-11; returns.csv/aligned.csv
+      last row 2026-12-11.
+    - git show origin/rescue/tony-dell-wip-1797120121:.../usd_thb.csv
+      tail -> 2026-12-11 (proof the wipe source held the fresh rows).
+    - git status on tony-dell exec: data CSVs dirty vs HEAD again
+      (expected — they are tracked; next full-recover can re-wipe
+      until OPS-2329 lands; daily 06:33 collect re-appends regardless).
+    - journalctl gold-thb-usd-lab.service: per-series added= counts
+      confirm fetch health independent of git state.
+
+lessons:
+  - "Stale lab CSV != stale source: data/*.csv are git-tracked, so
+    git operations (repo-sync-recover rescue->checkout master, safe-pull
+    autostash-pop conflicts) can silently revert them to the last
+    committed blob. Check `git log -1 -- <file>` + rescue branches
+    before debugging the fetch."
+  - "repo-sync-recover wip-behind rescue commits ALL tracked WIP to
+    rescue/<host>-wip-<epoch> (pushed to origin) then checks out
+    master — WIP is preserved on the rescue branch, never lost; look
+    there first when a checkout 'lost' dirty work."
+  - "The Sunday 07:00 full-recover lane lands ~30min after the 06:33
+    gold-lab collect — the daily data appends guarantee wip-behind on
+    any weekend with upstream merges, so tracked lab outputs are
+    wiped every recover run until OPS-2329."
+  - "xau_usd.csv looked fresh only because OPS-2298 commits happened to
+    refresh its committed blob — staleness is per-file 'last commit
+    date', not per-run."

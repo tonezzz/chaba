@@ -1,0 +1,140 @@
+id: conformance-sweep-20261219
+title: 'conformance-sweep 20261219: 5 units vs SSOT (auto-queued)'
+column: done
+updated: 2026-12-19 22:52
+brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
+  record verdicts via conformance-frontier.py, card drift.
+priority: medium
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- audit
+- scheduled
+spec: "SSOT-CONFORMANCE SWEEP — analyze contract (verbatim, do not paraphrase):\nYou are the conformance auditor
+  for the chaba repo. For EACH unit below:\n1. Read the unit's code/files in this worktree.\n2. Load the mapped
+  SSOT rubric file(s) listed for it (paths are\n   repo-relative under docs/ssot/).\n3. VERIFY where applicable:
+  python3 -m py_compile, shellcheck-ish read,\n   run the unit's own tests if cheap, ssot-validate for ssot.*.yml.\n4.
+  Write the verdict JSON (schema in scripts/ops/conformance-frontier.py\n   header) to docs/reports/conformance/verdicts/<slug>.json
+  AND record\n   it: python3 scripts/ops/conformance-frontier.py record <unit>\n   --verdict <conformant|drift|debt|skip>
+  --ref <verdict-file-path>\n   --actor devin [--child <new-unit-path> ...]\n5. drift/debt verdicts MUST file a
+  kanban card via\n   POST https://idc03.taila0626a.ts.net:10000/card (drift findings are real work). Reusable knowledge\n
+  \  -> POST https://idc03.taila0626a.ts.net:10000/lesson or MDDB chaba-lessons.\n6. Budget: ~15 min per unit, max
+  the units listed — quality over\n   coverage; the frontier guarantees eventual full coverage.\nUnits:\n- ansible/playbooks/board-api-devin-cap.yml\n
+  \   paths: ansible/playbooks/board-api-devin-cap.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/data-quality-audit.yml\n    paths:
+  ansible/playbooks/data-quality-audit.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/idc02-ocb-memory-guard.yml\n    paths:
+  ansible/playbooks/idc02-ocb-memory-guard.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/idc02-vcast-yolo-gesture.yml\n    paths:
+  ansible/playbooks/idc02-vcast-yolo-gesture.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/idc03-base.yml\n    paths: ansible/playbooks/idc03-base.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT"
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797690846
+  runner: con01
+  attempts: 1
+  task_id: 20261219-224148-ssot-conformance-sweep-analyze
+  sweep:
+    stale_running: 2026-12-19 22:49
+  verified: true
+ref: AUD-2767
+comms:
+- at: 2026-12-19 21:34
+  from: chaba
+  text: auto-queued by conformance-sweep job (5 pending of 2078)
+- at: 2026-12-19 21:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 21:34
+  from: chaba
+  text: 'tony-omen defers: disk headroom 355MB < 2048MB floor'
+- at: 2026-12-19 21:34
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.57 > 0.7)'
+- at: 2026-12-19 21:34
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:35
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 21:35
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:40
+  from: con01
+  text: claimed
+- at: 2026-12-19 22:41
+  from: chaba
+  text: started devin-task-20261219-224148-ssot-conformance-sweep-analyze on con01 (dispatch executor=devin)
+- at: 2026-12-19 22:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-sweep-20261216] primer injected 8 lesson(s): The nightly conformanc;
+    [fleet-heartbeat-coverage-gap] primer injected 8 lesson(s): ssot.jobs.yml exec c; [lab-report-delivery-digest]
+    primer injected 8 lesson(s): conformance-frontier.p; The nightly conformance-sweep card was generated before
+    its engine (conformance-; `ssot-host-spec-tony-macbook` eval case fails on missing answer tokens even thou;
+    conformance-frontier.py `record --verdict-file <path>` treats'
+- at: 2026-12-19 22:44
+  from: devin
+  text: 'sweep done: 5/5 units audited. Verdicts: board-api-devin-cap=conformant, data-quality-audit=conformant,
+    idc02-ocb-memory-guard=conformant, idc02-vcast-yolo-gesture=conformant, idc03-base=DRIFT (plaintext sudo password
+    tony:Lovewill in header comment ~L29; siblings scrub to <pw>). Drift carded as SEC-2776 (conformance-idc03-base-sudoers-password-scrub).
+    Verdicts committed on dispatch branch under docs/reports/conformance/verdicts/.'
+- at: 2026-12-19 22:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-224148-ssot-conformance-sweep-analyze no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 22:49
+  from: chaba
+  text: 'merge-sweep: merged 4b39a14c (dispatch/20261219-224148-ssot-conformance-sweep-analyze from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-224148-ssot-conformance-sweep-analyze.md)
+    — auto-closed'
+- at: 2026-12-19 22:49
+  from: local
+  text: 'pub milestone: card verified: conformance-sweep-20261219 on idc03 — merged 4b39a14c (dispatch/20261219-224148-ssot-conformance-sweep-analyze
+    from con01) -> origin/master — verified — auto- — merged 4b39a14c (dispatch/20261219-224148-ssot-conformance-sweep-analyze
+    from con01) -> origin/master — verified — auto-closed [evt-29701195d864f41c]'
+- at: 2026-12-19 22:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-224148-ssot-conformance-sweep-analyze,
+    branch dispatch/20261219-224148-ssot-conformance-sweep-analyze on con01'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 22:52
+  from: chaba
+  text: pushed dispatch/20261219-224148-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-19 22:52
+  from: chaba
+  text: dispatch/20261219-224148-ssot-conformance-sweep-analyze already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-19 22:40
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 22:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-224148-ssot-conformance-sweep-analyze.md

@@ -48,9 +48,44 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def progress_path(out_dir: Path) -> Path:
+    """progress.json lives at the PACK root (packs/<name>/progress.json),
+    not under out/ — that is the path runtime_registry.pack_progress and
+    the lease reader look at. out_dir is $PACK_DIR/out."""
+    return out_dir.parent / "progress.json"
+
+
+def write_progress(out_dir: Path, phase: str, done: int, total: int,
+                   unit: str = "prestage") -> None:
+    """Checkpoint contract (docs/kb/colab-mcp-jobs.md): packs/<name>/
+    progress.json, atomic tmp+os.replace. $PACK_DIR is Drive-mounted so
+    the record survives VM preemption; the queue runner surfaces it via
+    queue/lease and packs-index fail events."""
+    import os, time
+    p = progress_path(out_dir)
+    payload = {"unit": unit, "phase": phase, "done": done, "total": total,
+               "ts": time.time()}
+    tmp = p.with_name(".progress.json.tmp")
+    tmp.write_text(json.dumps(payload, sort_keys=True) + "\n",
+                   encoding="utf-8")
+    tmp.replace(p)
+
+
 def stage(out_dir: Path) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     model_dir = out_dir / "model"
+    archive = out_dir / "qwen3-8b-hf-cache.tar.zst"
+    manifest_path = out_dir / "model-manifest.json"
+
+    # resume fast-path: archive+manifest already on Drive from a prior
+    # attempt — verify non-empty and exit instead of re-downloading 15GB.
+    if archive.is_file() and archive.stat().st_size > 0 \
+            and manifest_path.is_file():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        write_progress(out_dir, "done", len(REQUIRED), len(REQUIRED))
+        return manifest
+
+    write_progress(out_dir, "download", 0, len(REQUIRED))
     snapshot_download(
         repo_id=REPO_ID,
         revision=REVISION,
@@ -58,7 +93,7 @@ def stage(out_dir: Path) -> dict:
         allow_patterns=ALLOW_PATTERNS,
     )
     files = {}
-    for name in REQUIRED:
+    for i, name in enumerate(REQUIRED):
         path = model_dir / name
         if not path.is_file() or path.stat().st_size == 0:
             raise RuntimeError(f"required model file missing: {name}")
@@ -66,6 +101,7 @@ def stage(out_dir: Path) -> dict:
             "bytes": path.stat().st_size,
             "sha256": sha256_file(path),
         }
+        write_progress(out_dir, "verify", i + 1, len(REQUIRED))
 
     manifest = {
         "schema": 1,
@@ -78,13 +114,15 @@ def stage(out_dir: Path) -> dict:
     }
     archive = out_dir / "qwen3-8b-hf-cache.tar.zst"
     temporary = archive.with_suffix(archive.suffix + ".incomplete")
+    write_progress(out_dir, "archive", 0, len(REQUIRED))
     compressor = zstandard.ZstdCompressor(level=3)
     with temporary.open("wb") as raw:
         with compressor.stream_writer(raw, closefd=False) as compressed:
             with tarfile.open(fileobj=compressed, mode="w|") as tar:
-                for name in REQUIRED:
+                for i, name in enumerate(REQUIRED):
                     tar.add(str((model_dir / name).resolve()),
                             arcname=name, recursive=False)
+                    write_progress(out_dir, "archive", i + 1, len(REQUIRED))
     if not temporary.is_file() or temporary.stat().st_size == 0:
         temporary.unlink(missing_ok=True)
         raise RuntimeError("model archive is empty")
@@ -92,6 +130,7 @@ def stage(out_dir: Path) -> dict:
     (out_dir / "model-manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n",
         encoding="utf-8")
+    write_progress(out_dir, "done", len(REQUIRED), len(REQUIRED))
     return manifest
 
 

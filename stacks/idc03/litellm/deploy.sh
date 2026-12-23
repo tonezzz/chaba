@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 # deploy.sh — install the LiteLLM gateway stack on idc03.
+# !!! FROZEN-ROLLBACK-DO-NOT-CONVERGE (2026-12-22, card
+# litellm-idc03-stack-frozen-rollback-marker): the gateway moved to idc02
+# (MEM-1879) and serves fleet-wide from there. This script scp's the
+# STALE pre-migration config.yaml to idc03:~/.config/litellm/ and
+# restarts the retired stack — ROLLBACK USE ONLY, after syncing config
+# from stacks/idc02/litellm/ (see stack.yml status_note). Normal
+# convergence: ansible/playbooks/litellm-idc02-migration.yml.
 # Idempotent. Secrets env is generated once on the host, never committed.
 # Usage: ./deploy.sh            (runs over ssh from any tailnet host)
 #        ./deploy.sh --local    (run on idc03 itself)
@@ -8,11 +15,13 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 FILES=(litellm-db.container litellm.container)
 # plain user units — ~/.config/systemd/user (NOT the quadlet dir);
 # .service/.timer dropped in containers/systemd are never loaded
-# kkmac-ollama-tunnel installs disabled — fallback only (direct tailnet
-# bind is primary since 2026-11-19); do NOT enable without repointing
-# the shim upstream back to :11445
-USER_UNITS=(litellm-ledger.service litellm-ledger.timer
-            kkmac-admission-shim.service kkmac-ollama-tunnel.service)
+# litellm-ledger.* are rollback artifacts (job lives on idc02, ssot.jobs.yml);
+# kkmac-* unit files moved to ansible/files/idc03/user-units/ — they are
+# live idc03 infra converged by litellm-idc02-migration.yml, not gateway
+# rollback artifacts. kkmac-ollama-tunnel installs disabled — fallback
+# only (direct tailnet bind is primary since 2026-11-19); do NOT enable
+# without repointing the shim upstream back to :11445
+USER_UNITS=(litellm-ledger.service litellm-ledger.timer)
 
 if [ "${1:-}" = "--local" ]; then
   for f in "${FILES[@]}"; do

@@ -1,0 +1,74 @@
+id: 2026-12-12-tony-omen-live-probe-fail-close
+title: mcp-tony-omen-live-probe-fail — finding acknowledged, root causes fixed, card close-out
+date: 2026-12-12
+card: mcp-tony-omen-live-probe-fail
+ref: OPS-2115
+runner: idc02 devin-dispatch worktree (dispatch/20261212-203157)
+
+context: >-
+  Auto-filed 2026-12-08 by scripts/mcp-fleet-findings.py for the stable
+  finding id mcp-tony-omen-live-probe-fail (kind=live-probe-fail,
+  host=tony_omen, servers=colab-mcp + google-home-lan at filing time;
+  the 2026-12-11 report showed 7/22 in-scope servers failing). This card
+  burned ~15 failed dispatch attempts on an unadmissible S3 lane_envelope
+  (profile admission refused: wrong_stage S3 vs lane S2, weak_verifier,
+  quota_exceeded) until routing was edited to executor=devin on
+  2026-12-12 19:55.
+
+resolution: >-
+  The underlying probe failures were root-caused and fixed earlier the
+  same day under sibling sweep card OPS-2196
+  (mcp-fleet-open-findings-omen-probe-fails-55fbd5, merged a21161d8,
+  verified 17:34) plus follow-on cards OPS-2205/OPS-2206. Evidence is
+  durable in docs/ssot/jobs/infrastructure/
+  2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets.yml and
+  2026-12-12-mn01-containers-conf-drop-log-tag.yml:
+
+    - external-DNS outage on omen (OPS-2188) — resolved; alphavantage,
+      context7, docs-trade, github recovered.
+    - google-home-lan + notebooklm — mn01 quadlets crash-looping on
+      conmon 2.1.13 rejecting '--log-tag' for k8s-file; fixed via
+      LogDriver=journald overrides (OPS-2205) and the fleet-wide
+      containers.conf log_tag removal (OPS-2206).
+    - colab-mcp — generate-mcp-config.py emitted a bare
+      run-colab-mcp.sh name that fails rc=127 off-PATH; generator fixed
+      to emit absolute mcp-scripts paths and omen's live
+      mcp_config.json hand-corrected.
+    - Post-fix re-probe on tony_omen: 22/22 in-scope servers OK.
+
+fleet_acknowledgement: >-
+  fleet_observation.finding_triage in ssot.mcp.yml deliberately gets NO
+  entry for this finding. Convention (OPS-0035/36, comment at
+  ssot.mcp.yml finding_triage): resolved findings are removed from the
+  map — only live findings are triaged there, and the cards keep the
+  decision trail. The card brief's generic 'set state=carded when
+  worked' instruction is superseded by that convention now that the
+  finding is verified cleared. Leaving the finding absent (default
+  open) is also the safer recurrence path: finding ids are stable per
+  host+kind, so if live-probe-fail reappears on tony_omen the next
+  mcp-fleet report re-opens THIS card via board-api (done -> reopen +
+  comment) instead of being silenced by a stale carded/suppressed
+  triage record.
+
+done_condition_map:
+  card_marked_done: >-
+    Dispatcher/merge-sweep marks action done and moves the card to
+    review on verified work; auto-close follows the verified gate.
+  log_entry: >-
+    This job doc is the durable log entry; card comms carry the
+    same summary for board readers.
+  fleet_acknowledged: >-
+    Finding verified cleared by re-probe evidence above; triage map
+    left clean per resolved-findings convention (see
+    fleet_acknowledgement); stable finding id preserves the
+    recurrence -> reopen path.
+
+verification:
+  - "Evidence trail: docs/ssot/jobs/infrastructure/2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets.yml (re-probe 22/22 OK on tony_omen)"
+  - "Follow-on hardening: docs/ssot/jobs/infrastructure/2026-12-12-mn01-containers-conf-drop-log-tag.yml (log_tag landmine defused fleet-wide)"
+  - "Next scheduled mcp-fleet-report (idc03, daily) should emit no mcp-tony-omen-live-probe-fail finding; if it does, board-api reopens this card automatically"
+  - "Consumer contract: scripts/mcp-fleet-findings.py card_state() -> done card reopens to backlog + comments when the finding is open in a FRESH meta"
+
+lessons:
+  - "lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes every opencode-profile claim fail admission — check stage vs lane before queueing auto-filed fleet cards; executor=devin needs no envelope"
+  - "Resolved mcp-fleet findings do NOT get a finding_triage entry — the map is live-findings-only (OPS-0035/36); absent state keeps the done->reopen recurrence path alive"

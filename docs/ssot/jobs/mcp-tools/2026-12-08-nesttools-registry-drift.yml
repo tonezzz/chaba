@@ -1,0 +1,129 @@
+title: NestTools registry drift remediation — mutates flag + staged wp rows + drift gate wiring
+subtitle: kanban card nesttools-registry-drift-202612 (OPS-1916, SEC-1901
+  side-finding) — ssot.tools.yml re-inventoried against the live ada-voice
+  surface; read-policy mutating rows flagged; drift gate scheduled
+icon: wrench
+
+planning:
+  goal: |
+    Side-finding from docs/reports/nesttools-write-door-audit-2026-12-06.md:
+    the 2026-11-27 tools catalog (docs/kb/ada-tools-commands.md,
+    ada-voice@c9a2f01) showed drift vs ssot.tools.yml — missing rows and
+    ~14 read-policy rows that actually mutate via arg/action-scoped writes.
+    DONE WHEN: every live ada-voice tool has a registry row with correct
+    policy/mutates marking, and drift CI (phase 4) would catch the next
+    addition.
+
+processing:
+  status: done
+  last_updated: "2026-12-08"
+
+re_inventory:
+  method: |
+    Live surface verified on the idc03 canonical checkout
+    (~/CascadeProjects/ada-voice — fleet clones drift, per
+    nesttools-checkout-drift): tools.d manifest = 37 live entries; 41
+    *.py modules on disk include staged drops never deployed.
+    Every live manifest name + realtime_provider builtin decl +
+    opencode/ada_mcp.py bridge tool resolves to a registry row — the
+    catalog's "MISSING" names were mostly already covered under canonical
+    names (agent.capabilities, agent.consult, ops.fleet_jobs,
+    device.gesture_controls, host.status, media.map_embed,
+    device.printer, wiki.read, wiki.search; the four cms.* WP writers all
+    surface as `wp` since the 2026-11-24 consolidation).
+  real_gaps:
+    - cms.wp_read — staged drop integrations/ada-voice (manifest
+      policy=read secondary_allowed timeout_s=30), NOT live on
+      idc03/tony-omen/idc02 as of 2026-12-08
+    - cms.wp_update — staged drop (manifest policy=confirmed
+      secondary_allowed timeout_s=30), NOT live; registered so the
+      confirm-before-publish loop is declared before it deploys
+
+changes:
+  registry_file: docs/ssot/infrastructure/ssot.tools.yml
+  registry_notes:
+  - >-
+    vocab.mutates added — marks read-tier rows whose surface can change
+    durable state via arg/action-scoped writes; `policy` stays
+    tools.d-manifest vocabulary (gen-tool-surfaces.py emits it verbatim,
+    POLICY_RANK merge). Chosen over relabeling to `mixed` because mixed
+    is already the provider-row / conditional-gate tier
+    (ha.control_entity, media.cast_to_screen, speaker.enroll) and would
+    overstate these tools' dispatch posture.
+  - >-
+    mutates flag set on 23 read-policy rows — card list (board.kanban,
+    cms.wp_post, cms.cpt_post, cms.chat_page, cms.place_report,
+    cms.trip_calendar, places.lookup, audio.voice_fx, media.yt,
+    media.vcast_gesture, comms.chat_send, memory.asset_save,
+    ha.confidence, agent.persona) plus same-class finds from the
+    re-inventory (board.inbox, speaker.profiles, media.adobe_stock_qc,
+    media.render_video, comms.conv_journal, device.gesture_controls,
+    agent.resolve_action, dev.read, device.printer).
+  - >-
+    cms.wp_read + cms.wp_update rows added with status staged (flip
+    when the drops deploy; SEC-2048 door-ification noted in backend).
+  - >-
+    inventory.sources/coverage updated: 132 rows, 37 live tools.d
+    entries + 4 staged drops.
+  generator_file: scripts/gen-tool-surfaces.py
+  generator_notes:
+  - >-
+    mutates carried into realtime_provider decl stubs, ada-ocb
+    ada-control.tools.json entries, and a '# mutates: true' comment in
+    the generated tools.d manifest (kept out of the manifest spec dict
+    so _manifest_spec_equal never compares it — live manifest.yml has
+    no mutates key; gates stay in-tool/at the door).
+  artifacts_dir: docs/ssot/generated/tool-surfaces/
+  artifact_notes:
+  - >-
+    regenerated for tony_omen + tony_dell; --check 0 failures both
+    hosts. declared_not_live WARNs now asset_save, kk_places, wp_read,
+    wp_update — all staged drops, drift signal not gate verdict.
+  - >-
+    side-fix: committed devin/mcpServers.tony_omen.json had pre-existing
+    artifact drift (absolute script paths vs generated basenames) —
+    regen converged it.
+  drift_gate_files:
+  - docs/ssot/infrastructure/ssot.jobs.yml
+  - systemd/generated/idc03/tool-surfaces-drift-check.service
+  - systemd/generated/idc03/tool-surfaces-drift-check.timer
+  drift_gate_notes:
+  - >-
+    new job tool-surfaces-drift-check (idc03, weekly Sun 06:15,
+    persistent, on_failure ada-report-fail) — runs --check per
+    committed devin-lane host (tony_omen then tony_dell, oneshot
+    chain). Phase-4 tail of nesttools-phase3-generators
+    remaining_phase4 "wire --check into tools-lint/CI". Declare-only
+    in this card: install via render-jobs.py --host idc03 --install
+    after merge. Live devin mcp_config.json is not compared (remote to
+    idc03) — noted in the job note.
+
+verification:
+  - python3 scripts/gen-tool-surfaces.py --check --host tony_omen
+    -> 0 failures, 5 warnings (4 declared_not_live staged + no
+       --mcp-config)
+  - python3 scripts/gen-tool-surfaces.py --check --host tony_dell -> same
+  - python3 scripts/render-jobs.py --host idc03 --ids
+    tool-surfaces-drift-check -> units render clean
+  - yaml.safe_load on both edited SSOT files -> clean
+  - ssh idc03->idc03 cat of canonical ada-voice manifest -> works
+    (job's --ada-voice-host idc03 default is self-read safe)
+
+findings:
+  - id: staged-drops-not-live
+    state: noted
+    detail: |
+      wp_read/wp_update exist only as staged drops in
+      integrations/ada-voice — never deployed to any host's tools.d +
+      manifest. Rows are status:staged so phase-3/4 generators emit them
+      as declared_not_live WARNs (same precedent as asset_save/kk_places)
+      rather than FAILs; the drift gate will keep warning until the drops
+      land, which is the desired tripwire.
+  - id: mutates-is-registry-only
+    state: noted
+    detail: |
+      mutates is deliberately NOT in the tools.d manifest contract —
+      ada-voice's manifest schema has no such key and in-tool/door gates
+      already enforce the writes. The flag exists so phase-3/4
+      generators and future lanes can see "read-tier but mutating"
+      without overloading policy (which must stay manifest vocabulary).

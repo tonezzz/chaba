@@ -1,0 +1,33 @@
+# 99_z_chaba_excludes — chaba local aide scope exclusions (idc02)
+#
+# Card idc02-aide-scope-exclude-volatile-data-d-7b63e1 (ref SEC-2279),
+# deployed by ansible/playbooks/audit-aide-converge.yml.
+#
+# Filename sorts after 99_aide_root (the `/ 0 Full` catch-all). AIDE
+# negative rules ignore the matching directory and its children, pruning
+# these subtrees from the daily scan entirely — no stat/hash walk.
+#
+# Rationale (scope audit 2026-12-13, docs/ssot/jobs/infrastructure/
+# 2026-12-13-idc02-aide-dailyaidecheck-scope-audit.yml): the catch-all
+# hashed ~194G incl. ~78G of volatile/regenerable data — rootless
+# container stores (~26G incl. a live 19.5G mddb.db rewritten
+# continuously), mddb backup archives (~42G), dispatch worktrees
+# (28+ and growing), yt-cache — the first real daily run exceeded 11h
+# at ~108% CPU. These trees either change every run (live DBs → FIM
+# signal useless, always fully rehashed) or are regenerable/ephemeral.
+# Everything else under /home/tony stays under Full coverage.
+#
+# NOTE: must stay mode 0644 — @@x_include EXECUTES files with the x bit.
+
+# rootless podman storage: live DBs + overlay layers (~26G)
+!/home/tony/\\.config/containers(/.*)?$
+!/home/tony/\\.local/share/containers(/.*)?$
+
+# mddb backup archives: mddb-backups, mddb-backups-idc03, mddb-backups-*
+!/home/tony/mddb-backups[^/]*(/.*)?$
+
+# ephemeral dispatch worktrees (dispatch-wt-*, bare dispatch-wt)
+!/home/tony/CascadeProjects/dispatch-wt[^/]*(/.*)?$
+
+# yt-dlp cache (regenerable)
+!/home/tony/web-srv/yt-cache(/.*)?$

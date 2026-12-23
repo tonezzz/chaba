@@ -1,0 +1,106 @@
+title: Ada Hub P4 — hub-native ws voice client, persona handoff, now-playing screens cast
+subtitle: Replaces the persona-PWA iframe on /apps/ada/ Voice tab; adds ada-kk edge route and viz cross-origin fix
+icon: microphone
+id: 2026-12-22-ada-hub-p4-voice-cast
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-hub-persona-media-pwa-spec-gap
+
+context: >
+  Spec-coverage remainder of ada-hub-persona-media-pwa (parent card in
+  review). Prior dispatch 25691222-130512 shipped P0-P3 (hub shell,
+  personas, music, photos, iframe voice/chat). This dispatch delivers P4:
+  hub-native WebSocket voice client, cross-persona handoff, and
+  now-playing -> viz/screens cast, plus the uncovered DONE-WHEN support
+  work (ada-kk edge route was missing — Kaewta's lane 404'd on every
+  edge).
+
+changes:
+  - path: stacks/web/public/apps/ada/voice.js
+    what: >
+      NEW ~600-line hub-native ws voice client. Speaks the ada-voice
+      /ws protocol directly (ported from ada-voice pwa/app.js): PCM16
+      16 kHz mic frames up via ScriptProcessor+downsampler, PCM16 24 kHz
+      playback via AudioWorklet (pcm-player worklet verbatim), JSON
+      control events (ready/transcripts/response_*/speaker*/bark/
+      notify_voice/clear_audio/channel_activity/error), local VAD
+      speech_started|stopped, text turns {type:text}. Socket dials the
+      persona backend DIRECTLY (wss://idc03.../apps/ha/<lane>/ws?
+      device_id=&api_key=) — ws has no CORS so it works on any edge.
+      REST preflight GET /api/auth/status + POST /api/auth/session run
+      same-origin via edge persona routes; handshake rejection surfaces
+      a per-persona unlock card (key stored per-persona in
+      localStorage ada_hub_voice_keys, stable device id
+      ada_hub_device_id for issued-key TOFU binding). Reconnect backoff
+      [1,2,5,10]s, wake lock, mic/sound toggles, speechSynthesis for
+      bark/notify_voice. Cross-persona handoff: persona switch drops the
+      socket and reconnects to the new backend (each keeps own
+      session/memory — hub routes, never merges). Race hardening:
+      attempt-tracking + generation counter so a persona switch
+      mid-connect can't leave a zombie socket or a stale mic feeding
+      the new session; audio init returns local handles committed to
+      shared state only after the stale-check.
+  - path: stacks/web/public/apps/ada/index.html
+    what: Voice tab iframe replaced with native UI (persona chips, unlock card, connect/mic/sound, status, transcript log, text input); .btn.on CSS; voice.js script tag.
+  - path: stacks/web/public/apps/ada/app.js
+    what: >
+      Voice iframe logic removed (frameLoaded.chat only); selectPersona
+      triggers AdaVoice.voicePersonaChanged handoff; NAV_BASE made
+      absolute (navidrome is tony-dell-web only); now-playing cast —
+      pl-cast toggle + auto-cast on every track change POSTs
+      /api/input-bridge/viz {src: absolute navidrome stream URL,
+      theme: spectrum}; cast-off posts {src: silent-wav data-URI,
+      viz:false} because the bridge requires src|tracks on every POST
+      and has no clear semantic; boot exposes
+      adaHubPersonas/adaHubActive/adaHubHealth/adaHubSelect hooks.
+  - path: stacks/web/public/apps/viz/app.js
+    what: crossorigin=anonymous on audio/video elements so director-cast absolute cross-origin stream URLs (navidrome ACAO:*) feed the analyser from any edge origin.
+  - path: docs/ssot/infrastructure/ssot.routes.yml + Caddyfiles
+    what: >
+      New route ada-kk (kind proxy /apps/ha/ada-kk/* -> idc03 serve,
+      ws /ws) — Kaewta's persona lane existed on idc03 but no edge
+      routed it (404 everywhere). Blocks added to stacks/web/Caddyfile
+      (hand-maintained) and regenerated into ansible/files/idc02/
+      web-srv/Caddyfile + ansible/files/tony-omen/web/Caddyfile via
+      scripts/render-routes.py --caddy; routes.json regenerated (58
+      routes).
+  - path: docs/ssot/apps/ssot.apps.ada-hub.yml
+    what: SSOT updated to shipped P4 behavior (voice client protocol, auth model, cast caveat, phases, files).
+
+verification:
+  - "node --check on app.js, voice.js, viz/app.js — clean"
+  - "scripts/render-routes.py --check — 58 routes, only pre-existing shadow warnings"
+  - "LIVE ws probe (idc03, admin env key): wss://idc03.../apps/ha/ada-tony/ws?device_id=&api_key= -> OPEN, ready event, response_started/delta/binary PCM/clear_audio/interrupted all observed; {type:text} turn answered HUB_OK — full protocol path verified end-to-end"
+  - "LIVE: wss://idc03.../ws without key -> HTTP 403 both direct and via tony-dell edge (auth enforced); GET /apps/ha/ada-tony/api/auth/status via edge -> {auth_configured:true}"
+  - "LIVE: input-bridge POST /viz contract read from server.mjs source — src|tracks required, viz flag boolean, viz-now.json persists until replaced; current viz-now verified populated"
+  - "No secrets in page source — all creds user-entered to localStorage (DONE-WHEN requirement)"
+
+residual:
+  - >
+    DONE-WHEN (Tony on phone+macbook, persona switch, KK track with
+    viz, Immich recents) needs a real browser + issued per-persona keys
+    — verified headlessly only to the ws handshake/protocol level.
+    First live use will TOFU-bind each stored key to the hub's
+    ada_hub_device_id; keys already bound to the persona PWA on the
+    same browser need a re-pair or a second issued key (single-device
+    binding is the ada-voice auth model, surfaced in the unlock card).
+  - >
+    ada-kk route is committed but NOT live until merge + caddy reload
+    on tony-dell (and idc02 web-srv container recreate per
+    caddy-converge-stale-bind-mount). Until then the Kaewta voice chip
+    shows unreachable on edges — ws still works because the client
+    dials idc03 directly; only the REST preflight 404s (non-fatal by
+    design).
+  - >
+    client_noul advisory shadow classifier (pwa/jev-client.js, ~135MB
+    model) intentionally not ported — server-side enforcer unchanged,
+    advisory-only signal.
+
+lessons:
+  - "input-bridge POST /viz requires src|tracks on EVERY post and has no clear semantic — cast-off needs a real (silent) src + viz:false, not {viz:false} alone (400s)"
+  - "ws handshake auth failures surface as onclose(1006)/!opened in browsers, not the server's 4401 — detect via pre-open close + /api/auth/status re-check"
+  - "persona ws must dial the backend host directly (wss://idc03...), not the serving edge — works on any edge since ws has no CORS; REST preflight uses same-origin edge paths"
+  - "issued-key device binding is single-device TOFU — a key shared between persona PWA and hub on one browser conflicts; each device needs its own issued key per persona"

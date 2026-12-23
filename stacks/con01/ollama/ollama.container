@@ -1,0 +1,19 @@
+[Unit]
+Description=Ollama local LLM — embed-pool upstream + free-lane compute (con01, MEM-0805/0871)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/ollama/ollama:latest
+ContainerName=ollama
+PublishPort=100.72.146.39:11434:11434
+Volume=ollama-data:/root/.ollama
+Environment=OLLAMA_NUM_PARALLEL=2
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=70
+
+[Install]
+WantedBy=default.target

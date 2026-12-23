@@ -1,0 +1,55 @@
+id: dispatch-repos-conf-ada-pi-alias-drift-tony-dell
+title: tony-dell live dispatch repos.conf missing ada-pi alias — tests/board gate fails
+column: backlog
+updated: 2026-12-22 16:25
+priority: low
+tags:
+- dispatch
+- tests
+- drift
+spec: 'Found 2026-12-22 during dispatch 25691222-161011 (board-api-outbox-sweep-json-error-spam): pytest tests/board/test_dispatch_repo_domains.py::RepoDomainsTest::test_alias_inherits_canonical_meta
+  fails with KeyError ada-pi because scripts/board/dispatch_repos.py repos() reads the LIVE ~/.local/share/devin-dispatch/repos.conf,
+  which on tony-dell lacks the ada-pi alias line present in canonical scripts/devin/dispatch-repos.conf (line 14).
+  Same drift already noted for tony-macbook in runner-auto-tony-macbook comms. Fix: sync the live confs (or make
+  the test/registry read the canonical file) so the merge-gate test stops failing on hosts with stale conf. Note
+  comment in conf: remove alias only when no ada-pi cards remain.'
+ref: OPS-3040
+comms:
+- at: 2026-12-22 16:25
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (doing/running shares
+    outbox, spam)'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares alia, conf)'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares present)'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares domain)'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares pytest)'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-chaba-pytest-suite'' (backlog/done shares
+    pytest)'
+- at: 2026-12-22 16:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-sentinel-unchanged-log-spam-host-logs'' (backlog/queued shares
+    spam)'

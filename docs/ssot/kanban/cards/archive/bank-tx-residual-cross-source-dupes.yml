@@ -1,0 +1,59 @@
+id: bank-tx-residual-cross-source-dupes
+title: 'bank-tx-index: residual cross-source txn duplicates (alerts + overlapping statements + same-PDF anchors)'
+column: done
+updated: 2026-12-23 04:24
+brief: 'Found while verifying a6cc6b90200 (stmt period dedupe + acct 686-2-21705-3) on tony-dell txns.db 2026-12-14.
+  The dedupe works for its target class (same acct+period doc suffix variants). Residual: 176 full-row dupe groups
+  remain, in 3 classes: (1) alert-source ~91 groups — same tx under different alert refs/message IDs (bank re-alerts
+  or re-downloaded emails); (2) statement-source ~85 groups — same tx across overlapping statement periods (monthly
+  vs consolidated/annual) AND same-PDF multi-line anchors (doc=...pdf#L15 vs #L17 — parser emits carry-over/repeated
+  rows twice); (3) thanachart alerts'
+priority: low
+ref: OPS-2365
+comms:
+- at: 2026-12-14 09:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 09:53
+  from: devin
+  text: test connectivity
+- at: 2026-12-14 09:53
+  from: devin
+  text: 'DONE — root cause found + fixed (commit 6b412d94b49 on master). ROOT CAUSE (worse than carded): kasikorn.jsonl
+    mixes K-Cyber legacy alerts (2013+, 786 msgs) with modern K-PLUS alerts, but dispatch sent ALL kasikorn.jsonl
+    through the generic fallback parser -> account='''', doc=msgid-only, description=subject-only. That lossy parse
+    is what made distinct txns look like dupes AND hid real refs. FIX 1 — dispatch: cyber bodies now route to parse_kbank_legacy_alert
+    (generic fallback kept for K-PLUS). Ro'
+- at: 2026-12-14 09:53
+  from: devin
+  text: closed by devin
+- at: 2026-12-14 10:56
+  from: devin
+  text: 'Follow-ups landed: OPS-2387 (K-PLUS modern parser) done — the acct-empty/msgid residual is closed. Also
+    shipped: --*-only flags no longer wipe the other source, regression guard now covers partial rebuilds + cross-source
+    dup watch, parser unit tests added (tests/ops/test_bank_tx_index.py, 16 pass).'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (d31f3f0) [2026-12-14T04:04]
+    — maps to OPS-2365'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (f63c579) [2026-12-14T04:01]
+    — maps to OPS-2365'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (1d03948) [2026-12-14T03:54]
+    — maps to OPS-2365'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (91e680d) [2026-12-14T03:01]
+    — maps to OPS-2365'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (6db0e2f) [2026-12-14T02:58]
+    — maps to OPS-2365'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

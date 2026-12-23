@@ -471,20 +471,46 @@ def _chat_replay(path: Path) -> tuple[str, dict]:
                               "cost_usd": 0.0}
 
 
+def _ada_session_cookie(base: str, api_key: str) -> str | None:
+    """Trade the key for an ada_session cookie so the ws URL carries no
+    api_key — the key in the query string lands in the backend's uvicorn
+    access log (SEC-2888). None on failure; caller falls back to api_key."""
+    try:
+        req = urllib.request.Request(
+            base.rstrip("/") + "/api/auth/session",
+            data=json.dumps({"api_key": api_key}).encode(),
+            headers={"Content-Type": "application/json"})
+        r = urllib.request.urlopen(req, timeout=20)
+        for h in r.headers.get_all("Set-Cookie") or []:
+            m = re.match(r"\s*ada_session=([^;]+)", h)
+            if m:
+                return m.group(1)
+    except Exception:
+        pass
+    return None
+
+
 def _chat_ada_ws(base: str, api_key: str, prompt: str,
                  timeout: int = 300) -> tuple[str, dict]:
-    """Real Ada text lane: WS /ws?mode=text. Runs wherever the lane is
+    """Real Ada text lane: WS /ws. Runs wherever the lane is
     reachable (ada-dev :8005 is loopback on idc03). Gated upstream by
     ADA_REVIEW_ALLOW_LIVE=1 — never invoked by eval defaults."""
     import asyncio
     import websockets  # type: ignore
 
     async def _run() -> str:
-        ws_url = (base.replace("http", "ws").rstrip("/")
-                  + "/ws?api_key=" + api_key + "&mode=text")
+        cookie = _ada_session_cookie(base, api_key)
+        ws_url = base.replace("http", "ws").rstrip("/") + "/ws"
+        hdrs = None
+        if cookie:
+            hdrs = {"Cookie": f"ada_session={cookie}"}
+            ws_url += "?mode=text"
+        else:
+            ws_url += "?api_key=" + api_key + "&mode=text"
         chunks: list[str] = []
         async with websockets.connect(ws_url,
-                                      max_size=8 * 1024 * 1024) as ws:
+                                      max_size=8 * 1024 * 1024,
+                                      additional_headers=hdrs) as ws:
             # wait for ready, then send the review request as one text turn
             while True:
                 raw = await asyncio.wait_for(ws.recv(), timeout=60)

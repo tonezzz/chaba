@@ -1,0 +1,36 @@
+# News-chatter -> event CAR window study — register idea
+# `news-event-chatter-car` (card lab-event-news-window-study /
+# lab-gdelt-news-backfill evidence, stage verdict-dead).
+#
+# Wraps experiments/fdi-sector-impact/research/event_news_study.py —
+# matches the news_candidates pool to catalog/class events, aggregates
+# pre/post-window chatter (volume, lexicon sentiment, burst, lead),
+# and tests chatter metrics vs market-model CARs + placebo windows.
+# Parser event_news_study_json turns data/event_news_study.json's
+# hypotheses block into one cell per test.
+#
+# Pre-registered read (register entry): falsified if all correlations
+# stay non-significant at n>=40 scored events. Known disqualifiers
+# baked into the parser: c_informed/pre_n_vs_day0_n is chatter-vs-
+# chatter (not an outcome test) and d_placebo/pre_n is tautological
+# for event-targeted fetches — both can never survive.
+#
+# NOTE: the GDELT-backfilled candidates (+9,246) were merged into a
+# dispatch worktree pool that did not reach the canonical store —
+# this run scores the canonical RSS pool only (~10.1k candidates,
+# n_scored~26 vs the n=46 verdict run). See card comms.
+#
+# Needs: pandas/numpy/scipy + experiments/fdi-sector-impact/data
+# (news_candidates.jsonl + price panels) — exec hosts only.
+
+id: news-event-chatter-car-window
+family: news-event-study
+idea: news-event-chatter-car
+title: Aggregated news chatter vs event CARs — window study + placebo
+plugin: subprocess
+params:
+  command: [python3, "{repo}/experiments/fdi-sector-impact/research/event_news_study.py"]
+  parser: event_news_study_json
+  output: experiments/fdi-sector-impact/data
+  cwd: "{repo}/experiments/fdi-sector-impact"
+  timeout: 900

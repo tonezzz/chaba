@@ -1,0 +1,66 @@
+title: 'vi-fundamentals-pit-quarterly — quarterly append-only archive of the vi-score fundamentals caches for point-in-time scorer evaluation'
+subtitle: ssot.jobs.yml entry + install record for scripts/vi-fundamentals-pit-snapshot.py (card vi-pit-fundamentals-archive / OPS-3155)
+icon: clock
+
+card: vi-pit-fundamentals-archive
+date: 2026-12-23
+
+question: |
+  Every honest VI scorer backtest hits the same wall: Yahoo
+  quoteSummary/timeseries data is current-snapshot only, so scorer
+  variants (v2 adoption eval, rank-mode shadow variant, any future
+  change) cannot be evaluated point-in-time. The live cache
+  data/vi-score/fundamentals/<SYM>.json already holds the raw
+  quoteSummary + timeseries responses vi-score.py consumes — archive
+  it on a cadence so PIT evaluation becomes possible going forward.
+
+what_it_does: |
+  scripts/vi-fundamentals-pit-snapshot.py copies
+  data/vi-score/fundamentals/*.json verbatim into
+  data/vi-fundamentals-pit/snapshots/<YYYY-MM-DD>/ and writes a
+  manifest.json recording run_at, host, git_sha, per-symbol fetched_at,
+  and fetched_at min/max — snapshot time stays distinct from data
+  vintage. Snapshots are immutable: a same-date rerun refuses without
+  --force. Quarterly OnCalendar 15th of Feb/May/Aug/Nov 05:30
+  Asia/Bangkok, Persistent=true.
+
+freshness_model: |
+  Cache freshness is handled UPSTREAM, not by this job: OPS-3154
+  (2026-12-23) added --fund-max-age to vi-score.py and a stale leg to
+  vi-score-incremental-weekly, so covered names whose fundamentals
+  cache is >75d old get re-fetched and re-scored weekly. At snapshot
+  time caches are at most ~one quarter stale — that staleness IS the
+  point-in-time record (it captures what was knowable at that date,
+  including pre-revision values where Yahoo restates).
+
+baseline: |
+  First snapshot taken manually 2026-12-23: 81 files, 0 unreadable,
+  fetched_at range 2026-12-13..2026-12-23 (vi-paper refreshes share
+  FUND_DIR so most caches were already warm; OR.BK refreshed by the
+  OPS-3154 verification run). Archive root:
+  data/vi-fundamentals-pit/snapshots/ on tony_dell.
+
+data_tier: |
+  data/-local on tony_dell (gitignored by convention, ~1MB per
+  snapshot, ~4MB/yr) — same tier as the caches it copies and every
+  other vi-* market-data store. Not committed to git. If the archive
+  ever needs off-host durability, rsync to idc03 is a one-line
+  addition; not built now (no consumer yet).
+
+consumer_contract: |
+  Future PIT backtests read snapshots/<date>/<SYM>.json — each record
+  is the verbatim {symbol, fetched_at, quoteSummary, timeseries}
+  payload vi-score.compute_metrics() already parses, so scoring a
+  snapshot = point the FUND_DIR env/path at that dir. manifest.json
+  gives the coverage/staleness picture per snapshot date.
+
+verification: |
+  2026-12-23 manual run: snapshot 2026-12-23: 81 files (0 unreadable);
+  fetched_at range 2026-12-13T06:35:16Z .. 2026-12-23T07:19:58Z.
+  Second same-date run correctly refused (exit 1). --force path not
+  exercised (destructive-by-design, left for ops).
+
+install: |
+  render-jobs --host tony_dell --ids vi-fundamentals-pit-quarterly
+  --install (or jobs-units-converge post-merge); condition_path guards
+  the script until chaba-repo-sync lands it post-merge.

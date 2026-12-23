@@ -1,0 +1,191 @@
+= Trendline God T4 — Donchian, Index-Only Variant — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: candidate — phase-1 verdict INCUBATE-FORWARD (inherits T1); phase-2 pre-2016 sensitivity resolved 2026-12-19''' — horizon H2 weeks–H3 months · asset class thai-equity-index. Registry id <code>trend-donchian-index</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+IDENTICAL Donchian rules to trend-donchian (trend-donchian) restricted to the three index expressions idx-set50 / idx-set100 / idx-mai — the cheapest lane of the family (no funnel, no basket machinery). Shares T1's 18 index scored cells (+0 trials dedup) so index evidence can promote independently of the basket legs.
+
+== 2. Edge hypothesis — why it should work ==
+
+Same mechanism as T1 — index-level close-channel breakout — on the expression class with the program's best prior (trend works at index/sector level, e.g. sector-mom12 incumbent).
+
+== 3. When it fails ==
+
+Index legs are price-return (no TR index exists — conservative caveat); SET indexes are not directly tradable instruments in this program; MAI is explicitly signal-quality only (no tradable proxy).
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2016-01-04 → 2026-12-18
+|-
+| Total return || +26.0%
+|-
+| CAGR || +2.1%
+|-
+| Sharpe || 0.30
+|-
+| Max drawdown || -20.6%
+|-
+| Exposure || 35.2%
+|-
+| Benchmark total return || +18.6%
+|-
+| Benchmark Sharpe || 0.18
+|-
+| Rebalances || n/a
+|-
+| Final holdings || n/a
+|-
+| Definition hash || see strategy-registry.json entry
+|-
+| Holdout || 2026-12-19 → 2027-06-30
+|}
+
+== 5. Equity curve (idx-set100 n55-low20 (best tradeable-proxy cell)) ==
+
+<graph-mermaid>
+xychart-beta
+    title "Trendline God T4 — Donchian, Index-Only Variant equity vs benchmark"
+    x-axis [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 1.6
+    line [1.07, 1.14, 1.05, 1.04, 1.06, 1.06, 1.02, 0.98, 1.03, 1.02, 1.26]
+    line [1.22, 1.43, 1.29, 1.32, 1.14, 1.27, 1.27, 1.09, 1.10, 1.00, 1.19]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2016 || +6.6% || +22.3% || 1.07x
+|-
+| 2017 || +4.9% || +14.9% || 1.14x
+|-
+| 2018 || -8.9% || -11.4% || 1.05x
+|-
+| 2019 || -1.4% || +2.0% || 1.04x
+|-
+| 2020 || +2.1% || -14.0% || 1.06x
+|-
+| 2021 || -1.5% || +9.5% || 1.06x
+|-
+| 2022 || -4.8% || -1.1% || 1.02x
+|-
+| 2023 || -3.9% || -14.8% || 0.98x
+|-
+| 2024 || +4.7% || -0.1% || 1.03x
+|-
+| 2025 || -0.9% || -7.3% || 1.02x
+|-
+| 2026 || +23.4% || +16.4% || 1.26x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-20.6%</b> (2016-01-04 → 2026-12-18, 2662 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/trendline-phase1/ledger_trend-donchian_idx-set100_n55-donchian-low-20.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 35.2% of trading days (2662-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2016 || +6.6% || +22.3%
+|-
+| 2017 || +4.9% || +14.9%
+|-
+| 2018 || -8.9% || -11.4%
+|-
+| 2019 || -1.4% || +2.0%
+|-
+| 2020 || +2.1% || -14.0%
+|-
+| 2021 || -1.5% || +9.5%
+|-
+| 2022 || -4.8% || -1.1%
+|-
+| 2023 || -3.9% || -14.8%
+|-
+| 2024 || +4.7% || -0.1%
+|-
+| 2025 || -0.9% || -7.3%
+|-
+| 2026 || +23.4% || +16.4%
+|}
+
+== 10. Signal timeline ==
+
+Daily-close Donchian signals on set50/set100/mai index closes; N ∈ {55,120}, exits low-10/low-20/atr-trail-3.
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+18 shared cells (6 grid × 3 index expressions) — SAME scored variants as T1's index legs, counted once. Phase-2 2026-12-19: pre-2016 index-window sensitivity scored on these shared cells (+18 variants, ordinals 1171-1192) — all set50/set100 cells keep NWt<0; all 6 idx-mai cells positive with 2 clearing DSR≥0.95 (untradable). Per-cell tables: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md and trendline-god-family-phase2-2026-12-19.md
+
+== 13. Oracle comparison ==
+
+N/A — index-only legs are single-instrument mark-only expressions; the basket-position Oracle machinery does not apply (phase-0 freeze). Shares trend-donchian's basket-cell oracle evidence where relevant.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Zero extra trials — pure dedup alias
+* Cheapest possible expression (3 CSVs, no stock panel)
+
+'''Cons'''
+* Not independently tradable — indexes are signal-quality unless an executable proxy is chosen
+* Same weak excess evidence as T1 index legs
+
+== 15. Known failure modes ==
+
+* Price-return understatement of index trend returns (documented, conservative)
+* MAI leg untradable — its strong numbers cannot be harvested directly
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE-FORWARD — inherits trend-donchian's phase-1 verdict on the shared index cells; phase-2 pre-2016 sensitivity resolved without change. No independent paper path; value is as the cheap signal-quality lane if T1's holdout ever earns promotion.'''
+
+Re-score shared cells at T1 holdout end 2027-06-30.
+
+== Index-leg phase-1 summary ==
+
+{| class="wikitable"
+! Expression !! Best cell !! Ret !! Sharpe !! maxDD !! NWt !! DSR !!
+|-
+| idx-set50 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 || 0.002 |
+|-
+| idx-set100 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 || 0.011 |
+|-
+| idx-mai (untradable) || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 || 0.090 |
+|}
+<small>''All 18 cells NWt<0 on set50/set100; only MAI legs positive (untradable). Full table: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md''</small>
+
+== Sources ==
+
+* <code>experiments/trading-strategy-eval/trendline_eval.py</code>
+* <code>experiments/trading-strategy-eval/trendline_eval_phase2.py</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.json</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.md</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

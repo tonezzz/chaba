@@ -1,0 +1,38 @@
+id: vi-paper-rule-faithful-replay
+title: 'VI paper: rule-faithful historical replay of the absolute score+gate selection'
+column: done
+updated: 2026-12-21 04:21
+brief: 'Gap found 2026-12-13: vi-backtest.py validates the RANK-based composite score vs forward returns (Spearman
+  ~0.08, top-quintile +1.2%/3m excess — weak), but vi-paper.py selects on vi-score.py ABSOLUTE Phase-0 score+gate
+  — a different rule never replayed. Current-book check from vi-backtest-v2 obs is UNCOMFORTABLE: SPALI.BK avgScore
+  73 (98th pct) but -8.2% avg fwd_12 excess / 11% win; AEONTS.BK -19.8% / 0% win; only RCL.BK cleanly positive (+3.2%,
+  91st pct). Names underperformance is score-independent — possible value traps the gate should have caught. BUILD:
+  replay mode that at each historical '
+priority: medium
+ref: OPS-2308
+comms:
+- at: 2026-12-13 15:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:06
+  from: devin
+  text: 'DONE — replay built + run. scripts/vi-paper-replay.py replays the LIVE absolute Phase-0 rule (score>=60
+    & px<=0.77*IV; all gate-passers when >=5 else top-quintile; EW; quarterly; 0.4% RT) over vi-backtest PIT obs
+    via real viscore.score/intrinsic_value. RESULT 2022-06..2026-09: +46.1% vs +68.7% EW-universe bench = -22.6pp
+    (CAGR 9.4%, maxDD -12.8%). Attribution: picks +2.70%/qtr vs universe +3.28%/qtr — selection drag, costs only
+    ~2.5% cum. Gate rule fired 17/18 quarters. Sensitivity --neutral-own'
+- at: 2026-12-13 16:06
+  from: devin
+  text: closed by devin
+- at: 2026-12-13 17:44
+  from: devin
+  text: 'CORRECTION to my earlier DONE comment — verdict flipped. The replay''s benchmark used the backtest''s bench_*
+    fields which pool TH+US into ONE mixed-universe mean (vi-backtest.py by_date_vals ignores region). vs that inflated
+    benchmark the rule looked -22.6pp; vs the correct same-region obs-universe mean it BEATS it: TH +46.1% vs +26.4%
+    = +19.7pp excess (2022-06..2026-09). Script now has --region and computes its own region-correct bench. Reports
+    regenerated on master. The ''rule has no edge'' inter'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

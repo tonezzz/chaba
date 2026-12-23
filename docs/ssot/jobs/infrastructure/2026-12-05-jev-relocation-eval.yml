@@ -1,0 +1,110 @@
+title: "Jev stack relocation eval — jevos :8017 + open-jev :8777 off memory-pressured idc02"
+subtitle: "Read-only consumer map + retire-vs-move verdicts + stepwise migration plan (MEM-1812 follow-up, card jev-stack-relocation-eval / OPS-1825)"
+icon: git-branch
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: jev-stack-relocation-eval
+parent_report: docs/ssot/jobs/infrastructure/2026-12-05-idc02-memory-pressure.yml
+
+dig_at: "2026-12-05T15:30+07"
+method: >-
+  Repo grep (scripts/, ssot.jobs.yml, ssot.*.yml) + live read-only probes:
+  journalctl on idc02 open-jev/jevos, systemctl --user show/cat on
+  idc02/idc03/tony-omen/tony-dell/mn01/con01, tailnet /health curls,
+  secrets env-file greps (values not copied). No mutations anywhere.
+
+verified_state:
+  jevos_idc02:
+    unit: "jevos.service active/enabled, ExecStart='jev serve --host 100.123.163.11 --port 8017 --threads 2', MemoryMax=2G"
+    health: "tailnet :8017 /health 200, model jevos-v5 (openvino int8)"
+    stability: "NRestarts=3 (kernel memcg OOM at 10:39 + 2 more since); sits ~1.95G RSS at the 2G ceiling — flapping risk is live, not theoretical"
+  jevos_idc03:
+    unit: "jevos.service active/enabled since 2026-12-05 04:30, ExecStart='jev serve' (NO --host -> binds 127.0.0.1 ONLY), MemoryMax=1.6G, NRestarts=0"
+    health: "127.0.0.1:8017 /health 200 ready; tailnet 100.102.134.91:8017 = connection refused"
+    verdict: "SSOT 'dual-active' note is HALF-TRUE: the process is healthy but unreachable by any tailnet consumer. It is a warm standby, not a serving replica. Making it authoritative needs a one-line unit edit (--host 100.102.134.91)."
+  openjev_idc02:
+    unit: "open-jev.service active/enabled, ExecStart='openjev serve --backend torch --device cpu --host 100.123.163.11 --port 8777 --model models/gemma-3-4b-it', MemoryMax=12G MemorySwapMax=2G"
+    health: "tailnet :8777 /health 200 {ok, gemma-3-4b-it, backend torch, device cpu}"
+    demand: "journal 24h: ~150 POST /v1/systemone from idc03 (100.102.134.91, strict ~15min cadence), 2 from tony-dell, ~2.1k local-idc02 lines (mostly self/health noise). Light but NONZERO and production-path."
+  openjev_omen:
+    unit: "open-jev.service active/enabled on tony-omen :8777, same gemma-3-4b-it torch CPU"
+    health: "tailnet /health 200"
+    demand: "journal 24h: 389 POST /v1/systemone — the saturated lane (KNOWN_GOOD: max-2 concurrency, ~183s/call, 429s under ada-dev command_lane retry pressure; host load 10-13/12c, 12.5G avail, NVIDIA driver broken — NVML mismatch, GPU offload NOT currently viable and gemma-3-4b bf16 ~8G wouldn't fit the 4G GTX1650 anyway)"
+  idc03_capacity:
+    mem: "12.3G used / 3.7G available; load 8.37/9.40/8.71 on 4 vCPU — near-saturated per ssot.host-capacity placement_policy"
+    note: "jevos already resident there (1.6G cap) — flipping consumers to it adds ~ZERO marginal RAM; the 'do not grow' guidance is not violated because nothing new is placed."
+  con01_capacity:
+    measured_now: "8c, 18.7G available, load 8.04/6.40/5.64, 224G disk free, no GPU, EU ~189ms"
+    role: "dr-absorber (replaced retired idc01 DR tier, OPS-0763) — absorbs shed jobs; Cline pilot + mddb-follower#2 + ada-stt + standby edge + devnest model-cache live"
+    gap: "NO jev/open-jev checkout or binary on con01 — relocation requires provisioning (repo checkout + model weights ~8G)"
+  tony_dell: "failover reserve — excluded per spec unless nothing else fits"
+
+consumer_map_8017:
+  - consumer: "scripts/board/dispatch_repos.py JEVOS default http://100.123.163.11:8017 (env override JEVOS_URL) -> classify_lane -> kanban-dispatch.py + runner-agent.py"
+    reach: "FLEET-WIDE — JEV_LANE=1 verified live in runner-agent unit env on idc03, idc02, tony-omen, tony-dell, mn01 (con01 has no JEV_LANE)"
+    pins: "idc02 by hardcoded IP default; JEVOS_URL env override exists but is NOT set in any unit/drop-in found"
+  - consumer: "scripts/jev/lane-classify-probe.py (job jev-lane-probe, hourly on idc02, imports dr.JEVOS)"
+    pins: "idc02 via inherited default"
+  - consumer: "scripts/jev/{code-decision.py:38, code-decision-eval.py:37, loop-gate.py:48}, scripts/ops/decision-arena.py:24, lane-corpus-build.py"
+    pins: "idc02 hardcoded default, JEVOS_URL env override"
+  - consumer: "noul-gate skill (.devin/skills/noul-gate) -> scripts/jev/noul-gate.py"
+    pins: "uses :8777 not :8017 (see below)"
+
+consumer_map_8777_idc02:
+  - consumer: "ADA_COMMAND_LLM_URL=http://100.123.163.11:8777 — live in idc03 secrets: ada-chaba.env + ada-ha-tony.env; live in tony-omen secrets: ada-kk-dev.env"
+    reach: "PRODUCTION command-lane heavy advisory for 3 Ada lanes; matches the observed ~15min POST cadence from idc03"
+    pins: "idc02 by IP in secrets env files (no env override mechanism — file edit + service restart required to repoint)"
+  - consumer: "scripts/jev/noul-gate.py DEFAULT_URL=http://100.123.163.11:8777 (env JEV_NOUL_URL)"
+    reach: "agent-invoked destructive-op gate; used by dispatch sessions incl. this card class"
+    pins: "idc02 default"
+  - consumer: "scripts/ada/nest-overview.py LANES heavy-a -> idc02:8777 (job nest/kanban brief chain on idc03, every 30min)"
+    reach: "CMS lane-health probe — also the thing that would NOTICE a move"
+    pins: "idc02 by name->IP map in script"
+  - consumer: "orch-bench.py --heavy — targets tony-omen:8777, NOT idc02 (ssot.jobs.yml:444 confirms)"
+    pins: "n/a — does not consume idc02 copy"
+  - non_consumer: "ada-ha-tony.env ADA_JEV_URL=http://100.102.134.91:8778 is DEAD — nothing listens on idc03:8778 (jev-student parked to omen). Side finding for a hygiene card, unrelated to this move."
+
+openjev_retire_vs_move:
+  verdict: "MOVE — do NOT retire. 'Dormant' in ssot.model-routing.yml is stale/wrong for the idc02 instance: it carries the production ADA_COMMAND_LLM_URL for ada-chaba + ada-ha-tony (idc03) and ada-kk-dev (omen), plus noul-gate default and the nest-overview heavy-a probe. Demand is light (~150 real POSTs/day) but on the command path."
+  redundancy_note: "Capacity-wise it IS redundant — omen:8777 runs the identical model. But omen is the documented saturated lane (429s under load); repointing idc02's consumers to omen concentrates risk on the worst host. idc03 has no headroom for a 3.4G torch CPU service."
+
+recommendation:
+  jevos: "MOVE to idc03 — it is already deployed, healthy (NRestarts=0, 11h uptime), and the MemoryMax=1.6G footprint is already paid. Marginal cost of making it authoritative ≈ zero RAM; only needs --host rebind + consumer flip. Con01 is the fallback if Tony refuses to put a second critical-path service on the served host."
+  openjev: "MOVE to con01 — most headroom of any candidate (18.7G avail vs omen 12.5G/load-13 and idc03 ~saturated), light demand tolerates ~189ms EU RTT, and it preserves the omen-saturation isolation that justified the idc02 instance existing. Requires one-time provisioning (checkout + ~8G model). Alternative if con01's DR-absorber role is judged conflicting: repoint consumers to omen:8777 and RETIRE the idc02 copy — cheaper but knowingly loads the saturated host; only acceptable if command-lane call volume stays at today's ~6/hr."
+  sequencing: "Do jevos first (near-zero-risk, instance already live), soak, then open-jev as a separate gated step — do not bundle both flips into one change window."
+
+failure_mode:
+  jevos_down: "classify_lane is keyword-first; jevos is only consulted on kw-miss. On exception/low-conf it returns 'devin' (safe multi-step default) — so a jevos outage does NOT misroute, it silently upshifts every ambiguous card to the devin lane fleet-wide (5 runner-agents). Blast radius = cost/latency, not correctness; lane stamps show fallback=N. jev-lane-probe goes red hourly; noul-gate/code-decision/loop-gate degrade to jev-student or error. During the planned flip keep idc02 jevos running until idc03 is verified serving — true dual-run, zero-gap."
+  openjev_down: "ADA_COMMAND_LLM_URL callers get connection errors on the heavy advisory path; depending on backend retry policy this degrades command-lane decisions to student/no-answer. noul-gate falls back through its arm order. ~15min cadence means detection lag is short; blast radius is advisory-quality, not dispatch-blocking."
+
+migration_plan_followup_card:
+  phase_0_prep_idc03:
+    - "Edit idc03 jevos.service ExecStart: 'jev serve' -> 'jev serve --host 100.102.134.91 --port 8017 --threads 2' (mirror idc02 flags; check idc03 unit for --threads parity first). daemon-reload + restart — localhost gap is irrelevant, no tailnet consumer uses idc03 yet."
+    - "Verify: curl http://100.102.134.91:8017/health from tony-dell -> 200 ready; POST a lane_state payload and compare choice/conf vs idc02 answer."
+  phase_1_dual_run_verify:
+    - "Run scripts/jev/lane-classify-probe.py once with JEVOS_URL=http://100.102.134.91:8017; confirm accuracy stats match the idc02 baseline (same model jevos-v5, same corpus)."
+    - "Leave BOTH serving 24-48h; idc02 remains authoritative."
+  phase_2_flip_consumers:
+    - "Set JEVOS_URL=http://100.102.134.91:8017 in runner-agent drop-in env on idc03/idc02/tony-omen/tony-dell/mn01 (env override — instant, no code deploy) OR change the hardcoded default in dispatch_repos.py + the four scripts/jev|ops files and let runner-tools converge propagate. Prefer env drop-ins for speed, code default change as the durable fix in the same card."
+    - "Update jev-lane-probe job (ssot.jobs.yml): retarget host idc02->idc03 and/or set JEVOS_URL env; re-render via render-jobs.py --install on the new host."
+    - "Update ssot.devnest-lanes.yml JEVOS_URL note + ssot.audit.hosts.yml jevos notes (idc02 becomes standby, idc03 becomes primary)."
+  phase_3_verify:
+    - "Watch lane-probe stats-out + card lane stamps 48h: jevos= share should stay ~baseline, fallback= must not spike."
+    - "Consumer proof by surface: dispatch a test card, confirm lane stamp shows jevos-sourced lane."
+  phase_4_retire_idc02_jevos:
+    - "After soak: systemctl --user disable --now jevos.service on idc02 (keep unit file + ~/jev-bench checkout as warm rollback for 7d), reclaim ~2G memcg headroom. Update MEM-1812 follow-up notes."
+  rollback: "stateless service — re-enable idc02 unit and/or flip JEVOS_URL back; no data migration either direction."
+
+  openjev_phase_later:
+    - "Provision con01: clone/copy open-jev checkout + models/gemma-3-4b-it (~8G) to a job/exec checkout; create user unit mirroring idc02's open-jev.service with --host <con01 tailnet IP> --port 8777."
+    - "Dual-run: start on con01, health-check, run noul-gate.py --url http://<con01>:8777 sanity probes."
+    - "Flip consumers one lane at a time: secrets env files (ada-chaba.env, ada-ha-tony.env on idc03; ada-kk-dev.env on omen) ADA_COMMAND_LLM_URL -> con01:8777 + restart affected ada units; noul-gate default/JEV_NOUL_URL; nest-overview.py LANES heavy-a IP."
+    - "Verify 24h, then stop idc02 open-jev.service, reclaim ~3.4G RSS + ~1G swap — the single biggest MEM-1812 win."
+    - "ssot updates: ssot.model-routing.yml (fix stale 'dormant'), ssot.host-capacity.yml lane table, ssot.devnest-lanes.yml, nest-overview LANES."
+
+side_findings:
+  - "idc03 jevos 'dual-active' is localhost-bound — if idc02 jevos dies before the flip there is NO tailnet-reachable jevos. The warm standby is cold to consumers."
+  - "ada-ha-tony.env ADA_JEV_URL=http://100.102.134.91:8778 points at a dead port (idc03 jev-student parked/inactive) — hygiene card candidate."
+  - "idc02 jevos NRestarts=3 now (was 1 at MEM-1812 dig time) — flapping continues; reinforces moving it off the 2G-ceiling box."
+  - "open-jev 'dormant' label in ssot.model-routing.yml is wrong — correct it in the migration card regardless of target."

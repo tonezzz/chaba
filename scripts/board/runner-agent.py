@@ -357,6 +357,20 @@ DEVIN_LANE_MODELS = {
     "free_lane": "swe-2-flash-medium",
 }
 OPENCODE_LANES = os.environ.get("OPENCODE_LANES", "0") == "1"
+
+
+def _staged_lane_hosts() -> set:
+    """Canon host keys allowed to serve a staged lane_envelope —
+    mirrors dispatch_repos.staged_lane_hosts (KNB-2727 /
+    opencode-lane-generalize-staged-dispatch): the queue-time staging
+    window is a POOL (idc02 + con01 since 2026-12-19), not a single
+    host. OPENCODE_STAGED_LANE_HOSTS (comma-separated) overrides the
+    compiled pool so rollback to idc02-only is env-only."""
+    raw = os.environ.get("OPENCODE_STAGED_LANE_HOSTS", "")
+    hosts = {_canon_host(h) for h in raw.split(",") if str(h).strip()}
+    return hosts or {"idc02", "con01"}
+
+
 # claude executor gate (claude-dispatch lane, 2026-11-18 eval):
 # CLAUDE_LANES=1 marks a host that can serve executor=claude cards —
 # needs ~/.local/bin/claude-dispatch + an authed claude install.
@@ -372,6 +386,10 @@ CLAUDE_LANES = os.environ.get("CLAUDE_LANES", "0") == "1"
 # it is disabled until its own card enables it.
 LANE_PROFILES = {
     "free_lane": "ops-readonly",
+    # OPS-2555 mirror of dispatch_repos.LANE_PROFILES — billable
+    # report lane, explicit action.lane=paid_frontier pin +
+    # action.paid_approved only; never auto-classified.
+    "paid_frontier": "paid-frontier-report",
 }
 # Executor contract (opencode-explicit-executor-routing). Mirrors
 # dispatch_repos.EXECUTORS — kept local because this file deploys as a
@@ -462,12 +480,15 @@ LANE_KW = {
     # tests/board/test_codemod_lane_gate.py asserts the two dicts are
     # identical. Bare "spend" removed 2026-11-17
     # (dispatch-lane-classifier-spend-false-manual): context-free spend
-    # mentions in spec bodies forced manual.
-    "manual": ["hardware", "buy", "usb cam", "camera", "physical",
-               "spend money", "paid compute", "real spend", "costs money",
-               "order the", "blocked on tony", "rotation", "rekey",
-               "lease teardown", "sudo-gated", "restore.*macbook",
-               "enroll.*macbook", "macbook.*restore", "macbook.*enroll"],
+    # mentions in spec bodies forced manual. Word-boundary matching +
+    # research-tag exemption since ops-loop-closure-batch FIX 3 /
+    # OPS-2691 — see dispatch_repos for the rationale.
+    "manual": ["hardware", "buy", "usb cam", "camera", "cameras",
+               "physical", "spend money", "paid compute", "real spend",
+               "costs money", "order the", "blocked on tony", "rotation",
+               "rekey", "lease teardown", "sudo-gated",
+               "restore.*macbook", "enroll.*macbook",
+               "macbook.*restore", "macbook.*enroll"],
     "paid_frontier": ["test hook", "stagnation gate", "decision layer",
                       "construct", "register_post_type", "rename", "design a",
                       "implement a", "code fix", "op=list", "add /lesson",
@@ -490,15 +511,30 @@ LANE_KW = {
     "codemod_body": ["delete old", "copies task tests", "nest job"],
     # DEV-0045 reroute: lockstep with dispatch_repos.LANE_KW (host
     # keyword removed — see the rationale there).
-    "devin": ["shims", "wiring", "multi-repo", "backfill", "re-embed",
-              "roster", "protocol", "provision", "feature",
-              "automation", "diagnos", "experiment", "pipeline", "end-to-end",
-              "quadlet", "warm standby", "repoint", "failing", "dep fix",
-              "dependency"],
-    "free_lane": ["install", "try", "launch", "write the", "design doc",
-                  "docs-only", "documentation", "docs/", "checklist", "testable", "unit test", "python helper", "small code", "plan",
-                  "evaluate", "gui", "probe", "report", "fixture"],
+    "devin": ["shims", "wiring", "multi-repo", "backfill*", "re-embed*",
+              "roster*", "protocol*", "provision*", "feature*",
+              "automation*", "diagnos*", "experiment*", "pipeline*",
+              "end-to-end", "quadlet*", "warm standby", "repoint*",
+              "failing", "dep fix", "dependency"],
+    # free_lane/devin entries match via _kw_hit (word-boundary) since
+    # ops-loop-closure-batch FIX 3 — bare substrings used to hit inside
+    # unrelated words ('gui'->guide, 'plan'->airplane/explanation,
+    # 'try'->country/poetry, 'install'->installed). A trailing '*'
+    # keeps deliberate word-prefix stems ('diagnos*' -> diagnose/
+    # diagnosis); exact words stay exact so 'install' no longer hits
+    # 'installed' (the same FP class the manual fix closed).
+    "free_lane": ["install", "installs", "installing", "installation",
+                  "try*", "launch*", "write the", "design doc",
+                  "docs-only", "documentation", "docs/", "checklist*",
+                  "testable", "unit test", "unit tests", "python helper",
+                  "small code", "plan*", "evaluat*", "gui", "probe*",
+                  "report*", "fixture*"],
 }
+# Research-tag exemption — lockstep with dispatch_repos
+# (ops-loop-closure-batch FIX 3 / OPS-2691): lab|research|event-study|
+# anomaly cards can't spend; manual keywords are subject matter.
+RESEARCH_LANE_EXEMPT_TAGS = frozenset(
+    {"lab", "research", "event-study", "anomaly"})
 LANE_COMPARE = r"(vs|versus|or)\s+(\w+\s+)?(lane|option|choice|path|approach)"
 
 # Read-only audit-class lead-in — lockstep with dispatch_repos
@@ -524,9 +560,27 @@ AUDIT_RO_MUTATION_RE = re.compile(
 def _kw_hit(kw: str, text: str) -> bool:
     """Word-boundary keyword match — 'lock' hits 'lock' but not
     block/clock/unlock; phrase words may span any whitespace run.
-    Lockstep with dispatch_repos._kw_hit."""
-    pat = r"\b" + r"\s+".join(re.escape(w) for w in kw.split()) + r"\b"
+    A trailing '*' marks a deliberate word-prefix stem; a kw ending in
+    a non-word char drops the trailing boundary. Lockstep with
+    dispatch_repos._kw_hit."""
+    stem = kw.endswith("*")
+    body = kw[:-1] if stem else kw
+    pat = r"\b" + r"\s+".join(re.escape(w) for w in body.split())
+    if stem:
+        pat += r"\w*"
+    elif re.search(r"\w$", kw):
+        pat += r"\b"
     return re.search(pat, text) is not None
+
+
+def _manual_kw_hit(kw: str, title: str) -> bool:
+    """Manual-lane keyword match — word-boundary via _kw_hit so 'buy'
+    can't substring-hit 'buying'/'buyback' (OPS-2691); entries with
+    regex wildcards ('restore.*macbook') keep pattern semantics.
+    Lockstep with dispatch_repos._manual_kw_hit."""
+    if re.search(r"[\\.^$*+?{}\[\]|()]", kw):
+        return re.search(r"\b" + kw + r"\b", title) is not None
+    return _kw_hit(kw, title)
 
 
 def _codemod_hit(title: str, text: str):
@@ -549,11 +603,15 @@ def classify_lane(card: dict) -> str:
     Lockstep with dispatch_repos.classify_lane: an explicit action.lane
     (no lane_source provenance) wins; manual keywords match the TITLE
     only so spec-body spend/hardware discussion can't force Tony's
-    hands (dispatch-lane-classifier-spend-false-manual, 2026-11-17);
+    hands (dispatch-lane-classifier-spend-false-manual, 2026-11-17),
+    word-boundary via _manual_kw_hit plus the lab|research|event-study|
+    anomaly tag exemption (ops-loop-closure-batch FIX 3 / OPS-2691);
     codemod needs a title hit or >=2 distinct hits via _codemod_hit
-    (OPS-0028). Audit-class lead-in titles route to free_lane at the
-    free_lane slot unless the title carries a mutation verb — lockstep
-    with dispatch_repos.classify_lane (classifier-readonly-audit-class-
+    (OPS-0028). free_lane/devin keywords match via _kw_hit
+    word-boundary with '*' stems — same FIX 3 sweep. Audit-class
+    lead-in titles route to free_lane at the free_lane slot unless the
+    title carries a mutation verb — lockstep with
+    dispatch_repos.classify_lane (classifier-readonly-audit-class-
     reroute)."""
     a = card.get("action") or {}
     declared = str(a.get("lane") or "").strip()
@@ -568,24 +626,39 @@ def classify_lane(card: dict) -> str:
     title = card.get("title", "").lower()
     text = (card.get("title", "") + " " +
             (card.get("brief") or card.get("spec") or "")).lower()
-    if any(k in title for k in LANE_KW["manual"]):
+    # research-tag exemption — lockstep with dispatch_repos.classify_lane
+    # (OPS-2691): lab|research|event-study|anomaly cards can't spend;
+    # manual keywords are subject matter, not purchase intent.
+    kw = None if tags & RESEARCH_LANE_EXEMPT_TAGS else next(
+        (k for k in LANE_KW["manual"] if _manual_kw_hit(k, title)),
+        None)
+    if kw:
         return "manual"
     if re.search(LANE_COMPARE, text):
-        return "paid_frontier"
+        # OPS-2555 lockstep: compare/versus never auto-routes the
+        # billable lane — explicit pin + paid_approved only.
+        return "devin"
     codemod_kw = _codemod_hit(title, text)
     # audit-ro — lockstep: evaluated at the free_lane slot, after
     # manual/compare/paid_frontier/codemod, before devin.
     audit_ro = bool(AUDIT_RO_TITLE_RE.search(title)
                     and not AUDIT_RO_MUTATION_RE.search(title))
+    # data-locality veto — lockstep with dispatch_repos.classify_lane
+    # (OPS-2612): spec Runs-on host pin away from idc02, or host-local
+    # repo data / repo-code compute, keeps free_lane from winning.
+    fl_block = _free_lane_blocked(card)
     # DEV-0045 reroute — lockstep: free_lane before devin.
-    for lane, kws in (("paid_frontier", LANE_KW["paid_frontier"]),
-                      ("codemod", LANE_KW["codemod"]),
+    # OPS-2555 lockstep: paid_frontier removed from auto
+    # classification — explicit action.lane pin + paid_approved only.
+    for lane, kws in (("codemod", LANE_KW["codemod"]),
                       ("free_lane", LANE_KW["free_lane"]),
                       ("devin", LANE_KW["devin"])):
+        if lane == "free_lane" and fl_block:
+            continue
         if lane == "free_lane" and audit_ro:
             return "free_lane"
         kw = codemod_kw if lane == "codemod" else next(
-            (k for k in kws if k in text), None)
+            (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return lane
     return "devin"
@@ -637,6 +710,16 @@ RETRY_BASE_S = int(os.environ.get("RUNNER_RETRY_BACKOFF_S", "1800"))
 RETRY_MAX_S = int(os.environ.get("RUNNER_RETRY_BACKOFF_MAX_S", "21600"))
 RETRY_TTL_S = int(os.environ.get("RUNNER_RETRY_TTL_S",
                                 str(30 * 86400)))
+# Bounded auto re-arm (OPS-2463 evidence 2026-12-15): at RETRY_MAX the
+# card used to be held on this host until a human noticed — OPS-2463
+# froze ~11h. After RETRY_REARM_COOLDOWN_S the gate forgives the
+# ledger (the same fresh slate a deliberate re-arm comms produces)
+# up to RETRY_REARM_MAX times; past that it escalates once —
+# awaiting_action comms + lifecycle alert — and keeps holding. A
+# manual ↺ retry still re-arms instantly and refreshes the budget.
+RETRY_REARM_COOLDOWN_S = int(os.environ.get(
+    "RUNNER_RETRY_REARM_COOLDOWN_S", "10800"))
+RETRY_REARM_MAX = int(os.environ.get("RUNNER_RETRY_REARM_MAX", "2"))
 
 # --- provider rate-limit claim cooldown (dispatch-runner-resilience) --
 # Keep in lockstep with dispatch_repos.RATE_LIMIT_PAT — this vendored
@@ -652,6 +735,40 @@ RATE_LIMIT_PAT = re.compile(
     r"\b429\b|\b529\b|resource.?exhaust|quota (?:exceeded|exhausted)|"
     r"exceed\w*.{0,25}quota|insufficient.?quota|overloaded_error|"
     r"throttl)", re.I)
+
+# --- fleet-shared rate-limit brake (KNB-2301, proposed) ---------------
+# Advisory shared signal via board-api /brake. A local 429 POSTs the
+# family so other runners stop probing; runners read (cached) and
+# merge with the local brake. Unreachable => behave exactly as today
+# (local-only) — never block claims on a dead advisory. Max TTL is
+# capped server-side; manual clear: POST /brake {host,family,clear:true}.
+FLEET_BRAKE_CACHE = STATE_DIR / "fleet-brake-cache.json"
+FLEET_BRAKE_CACHE_S = int(os.environ.get(
+    "RUNNER_FLEET_BRAKE_CACHE_S", "60"))
+FLEET_BRAKE_TIMEOUT_S = int(os.environ.get(
+    "RUNNER_FLEET_BRAKE_TIMEOUT_S", "10"))
+FLEET_BRAKE_ENABLED = os.environ.get(
+    "RUNNER_FLEET_BRAKE", "1") != "0"
+
+# --- fleet devin-lane semaphore (OPS-2527, card
+# devins-lane-serialization-global-concurr-9b0ff1) -------------------
+# Tony directive 2026-12-15: 'test by doing devin lane one by one, and
+# hold out when hit the limit.' The fleet-shared Devin API quota trips
+# ~30min holds; every host's LOCAL cooldown expires independently and
+# the whole queued board claims at once -> thundering herd -> quota
+# trips again. board-api /devin-lane is the authority: a global cap on
+# live devin sessions, the mirrored devin brake (a host whose local
+# cooldown already expired still waits out the fleet window), and a
+# deterministic per-host staggered release so the queue drains one
+# host at a time. Same advisory contract as /brake — unreachable,
+# error, or a pre-endpoint board-api fails OPEN (today's behavior);
+# RUNNER_DEVIN_LANE=0 opts this host out entirely. Non-devin lanes
+# (opencode/claude/script/container/kk_mac/nlm) never call the door.
+DEVIN_LANE_ON = os.environ.get("RUNNER_DEVIN_LANE", "1") != "0"
+DEVIN_LANE_TIMEOUT_S = int(os.environ.get(
+    "RUNNER_DEVIN_LANE_TIMEOUT_S", "10"))
+DEVIN_LANE_TTL_S = int(os.environ.get(
+    "RUNNER_DEVIN_LANE_TTL_S", "900"))
 WD_ON = _env_on("RUNNER_GPU_WATCHDOG")
 WD_NICE = int(os.environ.get("RUNNER_WATCHDOG_NICE", "19"))
 WD_CPU_QUOTA = os.environ.get("RUNNER_WATCHDOG_CPU_QUOTA", "30%")
@@ -868,9 +985,12 @@ Rails: you are processing kanban card '{id}' on runner '{host}'.
       -d '{{"id":"{id}","from":"devin","text":"<short status>"}}'
 - Do NOT push to git remotes unless the card spec explicitly says to.
 - If you need Tony to answer something, raise a board request instead of
-  stalling:
+  stalling — pass options (click-able choices) and suggested (your
+  recommendation, must match an option; the ssot-optimize gate flags
+  open requests without it — a recommended:true dict option or ★ in the
+  label auto-fills suggested):
     curl -s -X POST {api}/request -H 'Content-Type: application/json' \\
-      -d '{{"id":"{id}","from":"devin","ask":"<question>"}}'
+      -d '{{"id":"{id}","from":"devin","ask":"<question>","options":["<choice A>","<choice B>"],"suggested":"<choice A>"}}'
 - If you raised a request and kept working, the answer may arrive while
   you run: board-api appends it to $TASK_DIR/answers.jsonl (one JSON
   object per line: {{"at","card","from","request_id","answer"}}). Check
@@ -1315,6 +1435,41 @@ def unit_active(unit: str) -> bool:
     return r.stdout.strip() in ("active", "activating")
 
 
+def _profile_admit_reject(tid: str) -> str:
+    """Admission-refusal text from the task dir's profile-result.json,
+    else "". A staged-profile unit that dies at lane_gate.admit()
+    exits 2 before any work runs — the journal tail only shows
+    systemd's 'status=2/INVALIDARGUMENT', which reads like an infra
+    failure and hides the real reasons (OPS-2200: S3 job vs S2 lane,
+    weak_verifier, quota_exceeded all collapsed into INVALIDARGUMENT).
+    admit:false with a reasons list is durable evidence — surface it
+    verbatim instead of the exit-code label."""
+    if not tid:
+        return ""
+    try:
+        res = json.loads(
+            (Path.home() / ".local/share/devin-dispatch/tasks" / tid
+             / "profile-result.json").read_text())
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(res, dict):
+        return ""
+    admit = res.get("admit")
+    refused = admit is False or (isinstance(admit, dict)
+                                 and admit.get("admit") is False)
+    if not refused:
+        return ""
+    reasons = res.get("reasons")
+    if not isinstance(reasons, list) or not reasons:
+        reasons = (admit.get("reasons") if isinstance(admit, dict)
+                   else None) or []
+    if not reasons:
+        return ("profile admission refused "
+                "(profile-result.json admit:false, no reasons recorded)")
+    return ("profile admission refused — reasons: "
+            + "; ".join(str(r) for r in reasons))
+
+
 def _exit_capture(unit: str, workdir: str | None, cmd: list) -> str:
     """bash -lc body for runner-* units: run the cmd, then write its
     exit code to _exit_dir()/<unit>.code before exiting.
@@ -1554,14 +1709,21 @@ def wt_sweep_module():
 
 def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     """Local merge step for a finished dispatch claim. Returns
-    (verified: bool|None, comms notes: list[str])."""
+    (verified: bool|None, comms notes: list[str], merge_pending: bool).
+
+    merge_pending=True means the session finished ok but its merge into
+    origin/<base> is UNCONFIRMED (push race exhausted, fetch error,
+    session refs gone, automerge off) — the finish body carries it so
+    board-api can stamp action.merge_pending, the durable 'merge not
+    confirmed' marker merge-sweep's reconcile owns
+    (dispatch-merge-reconcile)."""
     tid = ent.get("tid") or ""
     if not tid:
         unit = ent.get("unit") or ""
         tid = (unit[len("devin-task-"):]
                if unit.startswith("devin-task-") else "")
     if not tid:
-        return None, []
+        return None, [], False
     taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
     try:
         meta = json.loads((taskdir / "meta.json").read_text())
@@ -1569,13 +1731,17 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
         meta = {}
     if meta.get("executor") == "opencode:profile-run":
         ocp = oc_profiles_module()
-        return finish_profile_dispatch(cid, taskdir, meta, card, ocp) if ocp else (False, ["profile verifier unavailable"])
+        if ocp:
+            v, n = finish_profile_dispatch(cid, taskdir, meta, card, ocp)
+        else:
+            v, n = False, ["profile verifier unavailable"]
+        return v, n, False
     if os.environ.get("KANBAN_AUTOMERGE", "1") == "0":
-        return None, []
+        return None, [], True
     dr = dr_module()
     if dr is None:
         return None, ["auto-merge skipped: dispatch_repos module not "
-                      "found on this host — merge by hand"]
+                      "found on this host — merge by hand"], True
     a = _act(card)
     pseudo = {"id": cid,
               "expected_goals": card.get("expected_goals"),
@@ -1593,19 +1759,22 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     if gc:
         notes += gc(res)
     if res.get("merged"):
-        return True, notes
+        return True, notes, False
     if res.get("conflicts") or res.get("test_failures") \
             or res.get("shadows") or (
             res.get("gate") and not res["gate"]["ok"]):
-        return False, notes
-    return None, notes
+        return False, notes, False
+    # transient outcome — the branch may sit unmerged on origin; a noop
+    # session produced nothing to merge, so no marker for it
+    return None, notes, not res.get("noop")
 
 
 def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
     try:
         env = meta["lane_envelope"]
         prof = ocp.load_profile(env["profile"])
-        if prepare_profile_dispatch(card, env["id"], prof, env["model"], ocp) != env:
+        if prepare_profile_dispatch(card, env["id"], prof, env["model"],
+                                    ocp, closeout=True) != env:
             raise ValueError("card contract changed after admission")
         if int((taskdir / "exit_code").read_text()) != 0:
             raise ValueError("profile controller did not exit successfully")
@@ -1882,9 +2051,10 @@ def finish_opencode_lane(cid: str, ent: dict, card: dict) -> tuple:
             m["failure_reason"] = None if m["verifier_pass"] else \
                 ("mutating_command" if audit["mutating_commands"]
                  else "tool_denial" if audit["denials"]
-                 else "missing_artifact" if art_path and not landed
-                 else "unverified_exit" if art_path
-                 else "no_artifact_declared")
+                 else audit.get("provider_error")
+                 or ("missing_artifact" if art_path and not landed
+                     else "unverified_exit" if art_path
+                     else "no_artifact_declared"))
             lg.record_metric(m)
         except Exception:
             pass  # ledger is best-effort; usage.json is the contract copy
@@ -1945,6 +2115,154 @@ def _self_stale_check() -> str:
             "cycle; persistent drift means a stale checkout or an "
             "unpinned source (runner-tooling.manifest.json), not a "
             "missing scp")
+
+
+# ------------------------------------------------- paid_frontier gate --
+# OPS-2555: the billable lane. Reached ONLY by explicit
+# action.lane=paid_frontier + action.paid_approved; auto
+# classification (kw/JEV) never emits it (dispatch_repos +
+# classify_lane mirrors above). Two runtime guards live here:
+#   * _paid_frontier_defer — claim-time board-visible hold (no
+#     attempt burned) when approval is missing or today's paid spend
+#     is at the cap;
+#   * prepare_profile_dispatch re-checks both at start — the hard
+#     gate for author-staged envelopes that bypass claim routing.
+PAID_FRONTIER_DAILY_CAP_USD = float(
+    os.environ.get("PAID_FRONTIER_DAILY_CAP_USD", "10") or 10)
+# Strong-tier paid models — a dispatch resolving one of these is
+# spend-bearing even if the lane field was hand-edited. Mirrors
+# lane_gate.STRONG_MODELS (litellm/openrouter paid aliases).
+PAID_MODELS = frozenset({
+    "litellm/or-claude-fable-5.1", "litellm/claude-fable-5.1",
+    "litellm/gemini-3-pro", "litellm/gpt-5.2-codex",
+    "openrouter/anthropic/claude-fable-5.1",
+    "litellm/or-gemini-3.1-pro-preview"})
+
+
+def _model_is_paid(model: str) -> bool:
+    """Spend-bearing model check. PAID_MODELS covers the named strong
+    tier; the prefix rules cover the long tail — every litellm alias
+    fronting OpenRouter is billable unless it is an explicit or-free-*
+    route, and every direct openrouter/ id is billable unless it carries
+    the :free suffix. Without this, a card pinning e.g.
+    litellm/or-claude-haiku-5.5 (OPS-2102 pilot model) resolved paid
+    spend while _paid_dispatch saw a non-listed id and skipped the
+    approval + daily-cap gate entirely."""
+    m = model or ""
+    if m in PAID_MODELS:
+        return True
+    if m.startswith("litellm/or-"):
+        return not m.startswith("litellm/or-free")
+    if m.startswith("openrouter/"):
+        return ":free" not in m
+    return False
+
+
+def _paid_approved(action: dict) -> bool:
+    """OPS-2555 spend gate: action.paid_approved truthy
+    (true/yes/1) — the explicit budget-approval flag."""
+    v = (action or {}).get("paid_approved")
+    return v is True or str(v or "").strip().lower() in ("true", "yes", "1")
+
+
+def _paid_dispatch(card: dict, model: str = "") -> bool:
+    """True when this dispatch is spend-bearing: lane pinned
+    paid_frontier, or the resolved model is a paid strong-tier id."""
+    a = _act(card)
+    return (str(a.get("lane") or "") == "paid_frontier"
+            or _model_is_paid(model or str(a.get("model") or "")))
+
+
+def _paid_spend_today(ocp=None) -> float:
+    """Today's provider_cost_usd across the lane_gate metrics ledger
+    (opencode lane runs only — devin spend is quota, not USD)."""
+    if ocp is None:
+        ocp = oc_profiles_module()
+    lg = getattr(ocp, "lane_gate", None) if ocp else None
+    if lg is None:
+        return 0.0
+    try:
+        today = datetime.now().strftime("%Y-%m-%d")
+        return round(sum(
+            float(m.get("provider_cost_usd") or 0.0)
+            for m in lg.load_ledger()
+            if str(m.get("at") or "")[:10] == today), 6)
+    except Exception:
+        return 0.0
+
+
+def _paid_frontier_defer(card: dict) -> str:
+    """Claim-time hold reason for a paid_frontier dispatch, "" when the
+    card may proceed. Approval flag first (cheap), then the daily cap
+    against the lane ledger — a capped card stays queued and retries
+    next pass (cap resets at local midnight)."""
+    if not _paid_approved(_act(card)):
+        return ("lane paid_frontier requires action.paid_approved "
+                "(explicit budget approval) — the billable lane never "
+                "runs on a bare pin (no attempt burned)")
+    spent = _paid_spend_today()
+    if spent >= PAID_FRONTIER_DAILY_CAP_USD:
+        return (f"paid_frontier daily cap reached: ${spent:.2f} >= "
+                f"${PAID_FRONTIER_DAILY_CAP_USD:.2f} "
+                "(PAID_FRONTIER_DAILY_CAP_USD) — stays queued until "
+                "the cap window resets (no attempt burned)")
+    return ""
+
+
+def _lane_envelope_conflict(card: dict) -> str:
+    """'' when action.lane_envelope agrees with the card's routing, else
+    the conflict reason (OPS-2612). Defers to
+    dispatch_repos.lane_envelope_conflict when importable; the local
+    fallback mirrors it for single-file deploys — a staged envelope is
+    opencode-bound by default, and the resolved executor is the
+    declared action.executor else the lane tables' pick."""
+    a = _act(card)
+    env = a.get("lane_envelope")
+    if not isinstance(env, dict):
+        return ""
+    dr = dr_module()
+    fn = getattr(dr, "lane_envelope_conflict", None) if dr else None
+    if fn:
+        try:
+            return fn(card)
+        except Exception:
+            pass
+    env_ex = str(env.get("executor") or "opencode").strip() or "opencode"
+    ex = str(a.get("executor") or "").strip()
+    if ex:
+        resolved = ex
+    else:
+        lane = str(a.get("lane") or "").strip()
+        if lane in LANE_MODELS:
+            resolved = "opencode"
+        elif lane == "devin":
+            resolved = "devin"
+        elif lane == "nlm_batch":
+            resolved = "nlm_batch"
+        elif lane == "codemod":
+            resolved = "script"
+        else:
+            resolved = ""
+    if resolved and resolved != env_ex:
+        return (f"routing conflict, needs requeue: "
+                f"lane_envelope.executor={env_ex} vs "
+                f"action.executor={resolved}")
+    return ""
+
+
+def _free_lane_blocked(card: dict) -> str:
+    """Data-locality veto mirror (OPS-2612) — defers to
+    dispatch_repos.free_lane_blocked when importable; '' (no veto)
+    when the module is absent so single-file deploys keep the
+    pre-change classification."""
+    dr = dr_module()
+    fn = getattr(dr, "free_lane_blocked", None) if dr else None
+    if not fn:
+        return ""
+    try:
+        return fn(card)
+    except Exception:
+        return ""
 
 
 def _claimable(card: dict) -> tuple:
@@ -2012,6 +2330,15 @@ def _claimable(card: dict) -> tuple:
         if a.get("lane") == "manual":
             # lane routing: manual = Tony's hands, never claimed
             return "", "manual lane"
+        # Claim-time routing consistency (OPS-2612): a staged
+        # lane_envelope whose executor disagrees with the card's
+        # routing is stale classifier output (e.g. /card-set re-pinned
+        # executor=devin but the opencode envelope survived) — hold
+        # the claim, no attempt burned, board note via
+        # executor_defer_reason.
+        conflict = _lane_envelope_conflict(card)
+        if conflict:
+            return "", conflict
         if ex == "kk_mac_local" and not a.get("kk_mac_tried"):
             # Try-first executor contract: a fresh kk_mac_local card is
             # claimed here only when this host can serve the lane —
@@ -2087,6 +2414,20 @@ def _claimable(card: dict) -> tuple:
                 return "", ("executor=opencode declared but no task "
                             "profile resolves — set action.agent_profile "
                             "or a lane mapped in LANE_PROFILES")
+            if str(a.get("lane") or "") == "paid_frontier":
+                paid_why = _paid_frontier_defer(card)
+                if paid_why:
+                    return "", paid_why
+            # Transient lane-admission probe AT CLAIM (KNB-2727):
+            # claimable() used to never probe lane admission, so an
+            # envelope this host's lane can't admit (wrong_stage /
+            # quota_exceeded / kill_switch / supervised_required /
+            # weak_verifier) was claimed and burned an attempt at
+            # /action. Defer here instead — no attempt spent; contract
+            # denials still claim and fail loudly at start.
+            staged = _staged_lane_defer(a.get("lane_envelope"))
+            if staged:
+                return "", staged
         elif ex in ("", "devin", "kk_mac_local"):
             # the devin path launches devin-dispatch, which drives
             # systemd-run itself — outside the launchd seam's reach. On
@@ -2125,13 +2466,23 @@ def _claimable(card: dict) -> tuple:
             # the try-first fallback, where the same guarantee applies.
             if ex != "devin" and OPENCODE_LANES and opencode_bin():
                 lane0 = str(a.get("lane") or "") or classify_lane(card)
+                if lane0 == "paid_frontier":
+                    paid_why = _paid_frontier_defer(card)
+                    if paid_why:
+                        return "", paid_why
                 if lane0 in LANE_MODELS and \
-                        (card_profile(card) or LANE_PROFILES.get(lane0)) \
-                        and not isinstance(a.get("lane_envelope"), dict):
-                    return "", (f"lane {lane0} routes to the opencode "
-                                "executor but action.lane_envelope is "
-                                "not staged — held for staging or an "
-                                "executor=devin pin")
+                        (card_profile(card) or LANE_PROFILES.get(lane0)):
+                    if not isinstance(a.get("lane_envelope"), dict):
+                        return "", (f"lane {lane0} routes to the "
+                                    "opencode executor but "
+                                    "action.lane_envelope is not staged "
+                                    "— held for staging or an "
+                                    "executor=devin pin")
+                    # staged envelope present — same transient-admit
+                    # probe as the declared-executor branch (KNB-2727)
+                    staged = _staged_lane_defer(a["lane_envelope"])
+                    if staged:
+                        return "", staged
         # runner-push-cred-gap: never claim a repo this host can't push
         # — finishing here strands the branch (ADA-0673). Applies to the
         # OpenCode lane too: its close-out pushes the session branch.
@@ -2148,12 +2499,86 @@ def _claimable(card: dict) -> tuple:
             return "", "script task needs cmd+repo+git"
     elif typ != "dispatch":
         return "", f"unknown type {typ!r}"
+    # OPS-3150 ansible-first gate: strict mode only — warn-mode
+    # visibility lives on the kanban-dispatch/board-api surfaces (the
+    # claim still proceeds during burn-in). A spec citing live infra
+    # with no `ansible:` disposition is not claimable; the reason
+    # feeds /ready verdicts like every other gate here. Fail-open when
+    # dispatch_repos/card_schema can't be resolved on this host.
+    if os.environ.get("KANBAN_ANSIBLE_GATE", "warn") == "strict":
+        dr = dr_module()
+        if dr is not None:
+            agap = dr.ansible_disposition_gap(card)
+            if agap:
+                return "", f"ansible-first gate: {agap}"
     return typ, ""
 
 
 def claimable(card: dict) -> str:
     """task type the card wants if this host may claim it, else ""."""
     return _claimable(card)[0]
+
+
+def _staged_lane_defer(env: dict) -> str:
+    """Board-visible defer (no attempt burned) when THIS host's lane
+    cannot admit the staged envelope right now — or when the envelope
+    is pool-routed and this host isn't in the pool.
+
+    Queue-time staging pins the approved S3 sampling window, but the
+    lane only reaches S3 via promotion and every stage carries a job
+    quota — while the lane sits below the staged stage (or its quota
+    is spent) each claim launched a unit whose admit() denied
+    wrong_stage/quota_exceeded and burned a retry until fail 3/3
+    (OPS-1925/MEM-1900/OPS-2054 idc02 fails, 2026-12-08; lane stuck at
+    S2 pending promotion). Only transient lane-capacity reasons defer —
+    contract denials (class/host/verifier/paths/provider) still fail
+    loudly at claim so real misconfigurations stay visible.
+
+    Pool semantics (KNB-2727): envelope.target_host names a member of
+    the staged-lane pool (_staged_lane_hosts), not necessarily this
+    host — any pool host may claim it. The admit probe rebinds
+    target_host to THIS host first, exactly like
+    prepare_profile_dispatch does before writing lane-envelope.json,
+    so per-host stage/quota state decides admission. A foreign or
+    self-pinned envelope target_host is not pool-routed: '' here and
+    the claim/prepare contract checks decide loudly."""
+    if not isinstance(env, dict):
+        return ""
+    pool = _staged_lane_hosts()
+    hk = _host_key()
+    eth = _canon_host(env.get("target_host"))
+    if hk not in pool:
+        if eth in pool or eth == hk:
+            return ("lane_envelope dispatch is served only by the "
+                    "opencode lane pool ("
+                    + ", ".join(sorted(pool)) + ") — this host is not "
+                    "a member (no attempt burned)")
+        return ""
+    if eth not in pool:
+        return ""
+    env2 = dict(env)
+    env2["target_host"] = HOST
+    try:
+        lg = getattr(oc_profiles_module(), "lane_gate", None)
+        if lg is None:
+            return ""
+        dec = lg.admit(env2, probe={"net": {}}, inflight=0, host=HOST)
+    except Exception:
+        return ""
+    transient = [r for r in (dec.get("reasons") or [])
+                 if str(r).split(":", 1)[0] in
+                 ("wrong_stage", "quota_exceeded", "kill_switch",
+                  # stage-capability gaps that promotion resolves:
+                  # S1 admits supervised runs only, S2 demands
+                  # independent_devin verifiers lane envelopes don't
+                  # carry — both clear at S3 (OPS-2626)
+                  "supervised_required", "weak_verifier")]
+    if dec.get("admit") or not transient:
+        return ""
+    return ("staged lane_envelope cannot be admitted by this host's "
+            "lane right now (" + ", ".join(transient) + ") — the card "
+            "stays queued until the lane stage/quota admits it "
+            "(promotion or requalification); no attempt burned")
 
 
 def executor_defer_reason(card: dict) -> str:
@@ -2169,6 +2594,13 @@ def executor_defer_reason(card: dict) -> str:
             or (a.get("target_host") and _canon_host(a["target_host"]) != _host_key()) \
             or not set(a.get("labels") or []) <= LABELS:
         return ""
+    if (a.get("type") or "dispatch") == "dispatch":
+        # mirror of the _claimable conflict hold (OPS-2612) — surface
+        # the routing conflict on the board instead of looking like
+        # silent starvation
+        conflict = _lane_envelope_conflict(card)
+        if conflict:
+            return conflict + " (no attempt burned)"
     if ex == "claude" and executor_auto(a) \
             and not claude_auto_served(a):
         # auto-routed claude this host can't serve — judged as an
@@ -2192,6 +2624,9 @@ def executor_defer_reason(card: dict) -> str:
                     "hold at start, so the claim is held too: stage "
                     "the envelope or pin executor=devin (no attempt "
                     "burned)")
+        staged = _staged_lane_defer(a["lane_envelope"])
+        if staged:
+            return staged
         # Mirror of the _claimable profile hold — a card that resolves
         # no task profile can never start; surface the reason on the
         # board instead of letting it look like silent starvation.
@@ -2204,6 +2639,10 @@ def executor_defer_reason(card: dict) -> str:
                     "queued for a profile pin or a LANE_PROFILES-mapped "
                     "lane rather than failing 'no task profile' at "
                     "start (no attempt burned)")
+        if str(a.get("lane") or "") == "paid_frontier":
+            paid_why = _paid_frontier_defer(card)
+            if paid_why:
+                return paid_why
     if ex == "claude":
         missing = []
         if not CLAUDE_LANES:
@@ -2632,12 +3071,14 @@ def _defer_norm(reason: str) -> str:
 
 
 def note_defer(card: dict, kind: str, reason: str,
-               awaiting: bool = False) -> None:
+               awaiting: bool = False, verb: str = "defers") -> None:
     """Comment a defer/refuse — at most once per GPU_DEFER_SECS per
     distinct reason per kind (gpu preflight, push guard, executor,
     fleet-unclaimable). `awaiting` also raises the card's triage flag —
     reserved for deterministic gaps a human must fix (a card no
-    declared runner can serve), never for per-host refusals."""
+    declared runner can serve), never for per-host refusals. `verb`
+    is the comms prefix — 'defers' for refusals, 'notes' for gate
+    explanations where the claim still proceeds."""
     cid = card.get("id") or ""
     key = f"{cid}:{kind}"
     try:
@@ -2651,7 +3092,7 @@ def note_defer(card: dict, kind: str, reason: str,
             now - int(ent.get("at", 0)) < GPU_DEFER_SECS:
         return
     body = {"id": cid, "from": "chaba",
-            "text": f"{HOST} defers: {reason}"}
+            "text": f"{HOST} {verb}: {reason}"}
     if awaiting:
         body["awaiting_action"] = True
     api("/comment", body)
@@ -2730,8 +3171,10 @@ def needs_input_question(ent: dict, unit: str = "") -> str:
 
 def _job_doc(job_id: str, status: str, question: str = "",
              detail: str = "") -> dict:
-    """MDDB /add payload — mirrors scripts/devin/job-run.sh exactly
-    (every meta value is a list; the bank's schema expects that shape)."""
+    """Ledger doc fields (collection/key/lang/contentMd/meta) — the
+    shape job-run.sh's mddb_job produces; posted through the board-api
+    /memory write door (SEC-2236). Every meta value is a list; the
+    bank's schema expects that shape."""
     now = datetime.now(timezone.utc).isoformat()
     meta = {"kind": ["job"], "status": [status], "job_id": [job_id],
             "host": [HOST], "ts": [now], "subject": ["job-" + job_id],
@@ -2750,15 +3193,23 @@ def _job_doc(job_id: str, status: str, question: str = "",
 
 def job_ledger_write(job_id: str, status: str, question: str = "",
                      detail: str = "") -> bool:
-    """Best-effort upsert of job/<id> in the dispatch bank. Returns False
-    on failure — never raises, never blocks the lane."""
+    """Best-effort upsert of job/<id> in the dispatch bank via the
+    board-api /memory write door (migrate-agent-lane-mddb-writes,
+    SEC-2236 — ada-ha-bank-devin-handoff is registry-governed
+    write_policy=confirmed, so the service writer asserts confirmed).
+    Returns False on failure — never raises, never blocks the lane."""
     if not JOB_LIFECYCLE_ON or not job_id:
         return False
     try:
-        payload = json.dumps(
-            _job_doc(job_id, status, question, detail)).encode()
+        doc = _job_doc(job_id, status, question, detail)
+        body = {"op": "put", "collection": doc["collection"],
+                "key": doc["key"], "lang": doc["lang"],
+                "contentMd": doc["contentMd"], "meta": doc["meta"],
+                "confirmed": True, "tool": "runner-agent",
+                "from": "chaba"}
+        payload = json.dumps(body).encode()
         req = urllib.request.Request(
-            DISPATCH_JOB_MDDB + "/add", data=payload,
+            API + "/memory", data=payload,
             headers={"Content-Type": "application/json"}, method="POST")
         with urllib.request.urlopen(req, timeout=10) as resp:
             return 200 <= resp.status < 300
@@ -2922,7 +3373,11 @@ def _raise_input_request(cid: str, question: str, rid: str) -> None:
                 {"id": "answer", "label": "Answer — reply in chat",
                  "action": "none"},
                 {"id": "hold", "label": "Hold — leave blocked",
-                 "action": "hold"}]})
+                 "action": "hold"}],
+            # the blocked job's way forward is the answer — record it as
+            # the recommendation (ssot-optimize flags suggested-less
+            # open requests)
+            "suggested": "answer"})
         err = str((resp or {}).get("error") or "")
         if err and "duplicate" not in err.lower():
             print(f"{cid}: board input request failed: {err}")
@@ -2955,6 +3410,13 @@ def _enter_awaiting(cid: str, ent: dict, question: str,
     /action finish — do_finish(ok=False) burns retries and auto-requeues,
     and a blocked job is not a failed job."""
     rid = f"job-input-{cid}-{int(time.time())}"
+    # OPS-2527: the devin session ended when it parked — free the fleet
+    # lease now instead of holding the cap slot until presence stops
+    # refreshing it. Checked BEFORE job_awaiting is stamped (the flag
+    # excludes parked claims from presence). A resume re-acquires
+    # inside start_task.
+    if _st_uses_devin(ent):
+        devin_lane_release(cid)
     ent["job_awaiting"] = {
         "question": question,
         "at": datetime.now(timezone.utc).isoformat(),
@@ -3086,6 +3548,8 @@ def retry_record_failure(cid: str, card: dict | None = None) -> None:
     ent["last_fail"] = int(now)
     ent["next_ok"] = int(now + min(RETRY_MAX_S,
                                   RETRY_BASE_S * (2 ** (fails - 1))))
+    if fails >= RETRY_MAX:
+        ent["cap_at"] = int(now)  # auto re-arm cooldown anchor
     if card is not None:
         ent["rearms"] = _rearm_count(card)
     log[cid] = ent
@@ -3137,11 +3601,59 @@ def retry_gate(card: dict) -> str:
         return ""                      # deliberate re-arm — fresh slate
     fails = int(ent.get("fails") or 0)
     if fails >= RETRY_MAX:
-        note_defer(card, "retry-cap",
-                   f"retry cap: {fails} consecutive failures on this "
-                   "host — held; a manual ↺ retry re-arms",
-                   awaiting=True)
-        return f"retry cap ({fails} fails)"
+        # bounded auto re-arm (OPS-2463): hold for the cooldown, then
+        # forgive the ledger up to RETRY_REARM_MAX times; exhausted ->
+        # escalate once (awaiting_action + alert) and keep holding.
+        cap_at = int(ent.get("cap_at") or ent.get("last_fail") or 0)
+        if RETRY_REARM_COOLDOWN_S > 0 and \
+                time.time() - cap_at < RETRY_REARM_COOLDOWN_S:
+            note_defer(card, "retry-cap",
+                       f"retry cap: {fails} consecutive failures on this "
+                       "host — held; a manual ↺ retry re-arms",
+                       awaiting=True)
+            return f"retry cap ({fails} fails)"
+        auto = int(ent.get("auto_rearms") or 0)
+        if auto >= RETRY_REARM_MAX:
+            if not ent.get("cap_escalated"):
+                ent["cap_escalated"] = True
+                log = _retry_ledger()
+                log[cid] = ent
+                _retry_save(log)
+                api("/comment", {"id": cid, "from": "chaba",
+                                 "text": f"{HOST} retry-cap auto re-arms "
+                                         f"exhausted ({auto}/"
+                                         f"{RETRY_REARM_MAX}) — the card "
+                                         "keeps failing on this host; "
+                                         "needs human review",
+                                 "awaiting_action": True})
+                _notify(cid, "fail",
+                        f"retry-cap auto re-arms exhausted "
+                        f"({auto}/{RETRY_REARM_MAX}) on {HOST} — "
+                        "needs human review")
+            note_defer(card, "retry-cap",
+                       f"retry cap: {fails} consecutive failures on this "
+                       "host — auto re-arms exhausted; a manual ↺ "
+                       "retry re-arms", awaiting=True)
+            return f"retry cap ({fails} fails — auto re-arms exhausted)"
+        # auto re-arm — forgive the ledger: the identical fresh slate a
+        # deliberate re-arm comms produces, bounded by auto_rearms.
+        ent["fails"] = 0
+        ent["auto_rearms"] = auto + 1
+        ent["next_ok"] = 0
+        ent.pop("cap_at", None)
+        ent.pop("cap_escalated", None)
+        ent["rearms"] = _rearm_count(card)
+        log = _retry_ledger()
+        log[cid] = ent
+        _retry_save(log)
+        api("/comment", {"id": cid, "from": "chaba",
+                         "text": f"{HOST} auto re-arm "
+                                 f"{auto + 1}/{RETRY_REARM_MAX} after "
+                                 f"{RETRY_REARM_COOLDOWN_S // 3600}h "
+                                 "retry-cap cooldown — failure ledger "
+                                 "forgiven on this host (a manual ↺ "
+                                 "retry still re-arms)"})
+        return ""
     nxt = int(ent.get("next_ok") or 0)
     if time.time() < nxt:
         return (f"retry backoff until "
@@ -3536,7 +4048,7 @@ def start_kk_mac_lane(card: dict, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -3716,7 +4228,7 @@ def finish_kk_mac_lane(cid: str, ent: dict, card: dict) -> tuple:
 # added 2026-11-12 (option A on the S3-source request). Other profiles
 # that merely declare stages:[S3] (doc-draft, gs-capture-eval,
 # mddb-sequence) stay unadmitted until their own cards approve them.
-S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun"}
+S3_STAGED_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun", "paid-frontier-report"}
 # OPS-1025: ops-remote-read is admitted under its own bounds — the
 # subject may be a declared REMOTE host and the envelope MUST
 # allowlist the mcp_debug read surface (an empty allowlist renders no
@@ -3725,7 +4237,8 @@ S3_REMOTE_READ_PROFILES = {"ops-remote-read"}
 S3_REMOTE_READ_MCP = "mcp_debug"
 
 
-def prepare_profile_dispatch(card, tid, prof, model, ocp):
+def prepare_profile_dispatch(card, tid, prof, model, ocp,
+                             closeout=False):
     a = _act(card)
     raw = a.get("lane_envelope")
     if not isinstance(raw, dict):
@@ -3735,6 +4248,13 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp):
     errs = ocp.lane_gate.lint_envelope(env)
     if errs:
         raise ValueError("; ".join(errs))
+    # Staged-lane pool (KNB-2727): envelope.target_host names a pool
+    # member, not necessarily THIS host — any pool host may serve the
+    # card. Rebind to the serving host before the expected-fields
+    # check so lane-envelope.json records who actually ran it. A
+    # foreign pin stays put and fails the check loudly.
+    if _canon_host(env.get("target_host")) in _staged_lane_hosts():
+        env["target_host"] = HOST
     expected = {"card": card["id"], "profile": prof["id"], "model": model,
                 "provider": model_provider(model), "executor": "opencode",
                 "target_host": HOST, "task_class": a.get("task_class")}
@@ -3755,18 +4275,45 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp):
                else ("read_only", "report"))
     admitted = (S3_STAGED_PROFILES if not remote_read
                 else S3_REMOTE_READ_PROFILES)
-    if (HOST != "idc02" or env.get("stage") != "S3"
+    prof_stages = prof.get("stages") or ["S3"]
+    if (_host_key() not in _staged_lane_hosts()
+            or env.get("stage") not in prof_stages
             or prof["id"] not in admitted
             or not mcp_ok
             or env.get("task_class") not in classes
-            or _canon_host(a.get("target_host")) != _host_key() \
+            # action.target_host may be absent on pool-staged cards
+            # (any pool host claims); a declared pin must still name
+            # THIS host
+            or (str(a.get("target_host") or "").strip()
+                and _canon_host(a["target_host"]) != _host_key()) \
             or env.get("unattended", True) is not True
             or not subject_ok):
-        raise ValueError("staged dispatch currently admits only unattended S3 idc02 read-only reports "
+        raise ValueError("staged dispatch currently admits only unattended "
+                         + "/".join(sorted(_staged_lane_hosts()))
+                         + " read-only reports "
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
                          " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "
                          "allowlist")
+    # OPS-2555 hard gate — author-staged envelopes bypass claim
+    # routing, so approval + daily cap re-check here at start.
+    if _paid_dispatch(card, model):
+        if not _paid_approved(a):
+            raise ValueError("paid_frontier dispatch requires "
+                             "action.paid_approved (explicit budget "
+                             "approval) — refusing billable run")
+        # Closeout re-runs this contract to catch post-admission card
+        # edits — but the spend is already sunk, so the daily cap must
+        # not hold verification/merge of a completed run (OPS-2558
+        # canary: $11.60 run crossed the $10 cap mid-flight and its
+        # closeout was held until midnight).
+        if not closeout:
+            spent = _paid_spend_today(ocp)
+            if spent >= PAID_FRONTIER_DAILY_CAP_USD:
+                raise ValueError(f"paid_frontier daily cap reached: "
+                                 f"${spent:.2f} >= "
+                                 f"${PAID_FRONTIER_DAILY_CAP_USD:.2f} "
+                                 "(PAID_FRONTIER_DAILY_CAP_USD)")
     art = str((env.get("artifact") or {}).get("path") or "")
     if not art or Path(art).is_absolute() or ".." in Path(art).parts or art != a.get("artifact"):
         raise ValueError("lane artifact must match the declared relative artifact path")
@@ -3780,7 +4327,11 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp):
 
 
 def launch_profile_dispatch(card, env, taskdir, worktree, tid):
-    oc_bin = shutil.which("opencode")
+    # resolve through opencode_bin() — the same $OPENCODE_BIN/PATH/install-
+    # location chain the claim gates use; bare shutil.which misses
+    # ~/.opencode/bin when the unit PATH doesn't carry it (con01's first
+    # staged claim died 'opencode on PATH' 2026-12-23, OPS-3061 fail 1/3)
+    oc_bin = opencode_bin()
     if not oc_bin:
         return "", "", "stage-aware profile controller requires opencode on PATH"
     timeout = env.get("timeout_s", 420)
@@ -3795,7 +4346,8 @@ def launch_profile_dispatch(card, env, taskdir, worktree, tid):
                 verifier_sha256=hashlib.sha256(verifier.read_bytes()).hexdigest())
     meta_path.write_text(json.dumps(meta, indent=1))
     alias = str((_act(card)).get("llm_key_alias") or "ada").strip().upper()
-    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE"):
+    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
+                     "DEVNEST", "OCB"):
         return "", "", "unknown profile credential alias"
     key_expr = "${LITELLM_KEY_" + alias + ":-}"
     shell = (
@@ -4021,7 +4573,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -4642,6 +5194,19 @@ def start_task(card: dict, typ: str) -> tuple:
             props.append(f"--property=RuntimeMaxSec={dmax}")
         if props:
             env["DISPATCH_UNIT_PROPS"] = " ".join(props)
+    if typ == "dispatch" and dispatch_bin == DISPATCH:
+        # OPS-2527 fleet semaphore, second gate: claims that reach the
+        # devin-dispatch launch WITHOUT a pre-acquired lease — kk_mac/
+        # claude try-first fallbacks, awaiting-input resumes, zombie
+        # restarts — still pass here. The common path pre-acquired in
+        # claim_pass and this call is an idempotent refresh on the same
+        # (host, owner, cid) lease; a deny fails the start and the
+        # caller's finish path reports it like any start failure.
+        # claude-dispatch (dispatch_bin == CLAUDE_DISPATCH) is a
+        # different provider pool and never calls the door.
+        granted, why = devin_lane_acquire(cid)
+        if not granted:
+            return "", "", f"devin-lane gate: {why}"
     r = sh(argv, timeout=180, env=env)
     if r.returncode != 0:
         return "", "", (r.stderr or r.stdout).strip()[:240]
@@ -4675,6 +5240,8 @@ def finish_pass(st: dict) -> bool:
                 # A human moved the card on (hold/retry/close) — release
                 # the local claim instead of polling a stale answer.
                 ent.pop("job_awaiting", None)
+                if _st_uses_devin(ent):
+                    devin_lane_release(cid)
                 del st[cid]
                 changed = True
                 continue
@@ -4742,7 +5309,23 @@ def finish_pass(st: dict) -> bool:
                 ok = True
                 result = ("kk_mac executor exited 0; collected unit was "
                           "already reaped; using durable verdict evidence")
-        verified, notes = None, []
+        verified, notes, merge_pending = None, [], False
+        if not ok and ent.get("type") == "dispatch":
+            # OPS-2200: a staged-profile unit refused by lane_gate.admit()
+            # exits 2 and collect() can only see systemd's
+            # 'status=2/INVALIDARGUMENT' — the durable
+            # profile-result.json reasons are the real verdict. Lead
+            # with them so they survive board-api's result cap, and
+            # post them as a comm so the card shows why it bounced.
+            rej_tid = ent.get("tid") or ""
+            if not rej_tid and unit.startswith("devin-task-"):
+                rej_tid = re.sub(r"-fu\d+$", "",
+                                 unit.removeprefix("devin-task-")
+                                 .removesuffix(".service"))
+            rej = _profile_admit_reject(rej_tid)
+            if rej:
+                result = (rej + " | " + result)[:2000]
+                notes.append(rej)
         if not ok:
             # Provider throttle gate (dispatch-runner-resilience): a
             # unit that died on a lane-model 429 arms the host claim
@@ -4751,13 +5334,15 @@ def finish_pass(st: dict) -> bool:
             # the finish notes so the board sees why claims paused.
             sig = rate_limit_scan(unit, result)
             if sig:
-                ratelimit_record(unit, sig)
+                fam = _rl_family(str(ent.get("ex") or ""))
+                ratelimit_record(unit, sig, fam)
                 notes.append(
                     f"provider rate-limit signature on {unit} "
-                    f"({sig}) — {HOST} holds new claims "
-                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m")
+                    f"({sig}) — {HOST} holds {fam}-lane claims "
+                    f"~{max(1, RATELIMIT_COOLDOWN_S // 60)}m; "
+                    "other lanes keep flowing")
                 print(f"{cid}: rate-limit signature ({sig}) — "
-                      "claim cooldown armed")
+                      f"claim cooldown armed for {fam} lane")
         if ok and ent.get("type") == "dispatch":
             if cards is None:
                 cards = {c.get("id"): c for c in
@@ -4813,7 +5398,8 @@ def finish_pass(st: dict) -> bool:
                     may_merge, nlm_notes = finish_nlm_lane(cid, ent, card)
                     notes += nlm_notes
                 if may_merge:
-                    verified, merge_notes = close_out_merge(cid, ent, card)
+                    verified, merge_notes, merge_pending = \
+                        close_out_merge(cid, ent, card)
                     notes += merge_notes
                 else:
                     verified = False
@@ -4828,6 +5414,8 @@ def finish_pass(st: dict) -> bool:
                 "ok": ok, "result": extra + result}
         if verified is not None:
             body["verified"] = verified
+        if merge_pending:
+            body["merge_pending"] = True
         if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch":
             # Close the ledger too — otherwise the Report Dispatch layer
             # and Ada's devin_jobs show a stale 'running' doc forever.
@@ -4842,6 +5430,8 @@ def finish_pass(st: dict) -> bool:
         err = resp.get("error") or ""
         if not err or "not running" in err or "claimed by" in err \
                 or "no card" in err:
+            if _st_uses_devin(ent):
+                devin_lane_release(cid, ok=bool(ok))
             del st[cid]  # reported, or card moved on — stop tracking
             changed = True
             if ok:
@@ -5038,21 +5628,71 @@ def rate_limit_scan(unit: str, result: str) -> str:
     return rate_limit_hit(tail)
 
 
-def ratelimit_record(unit: str, sig: str) -> None:
+def _rl_family(ex: str) -> str:
+    """Cooldown family for a resolved executor — the devin cloud API is
+    one shared pool: '' (executor-unset, resolves to the devin path)
+    and explicit devin are the same family. Lane executors key by
+    their own name so a lane-model 429 freezes only the provider pool
+    that actually throttled (devin-lane-rate-limit-governance)."""
+    return str(ex or "").strip() or "devin"
+
+
+def ratelimit_record(unit: str, sig: str, family: str = "devin") -> None:
     """Arm/extend the claim cooldown — best-effort, a state-dir write
-    failure must never break the finish path."""
+    failure must never break the finish path. Family-attributed: the
+    per-family windows let the brake hold only the throttled provider's
+    lane while opencode/claude/script keep flowing."""
     try:
         log = json.loads(RATELIMIT_FILE.read_text())
     except Exception:
         log = {}
-    log.update(until=time.time() + RATELIMIT_COOLDOWN_S,
+    until = time.time() + RATELIMIT_COOLDOWN_S
+    log.update(until=until,
                hits=int(log.get("hits") or 0) + 1, last=unit, sig=sig,
                at=int(time.time()))
+    fams = log.get("families")
+    if not isinstance(fams, dict):
+        fams = {}
+    fams[family] = {"until": until, "sig": sig, "last": unit}
+    log["families"] = fams
     try:
         STATE_DIR.mkdir(parents=True, exist_ok=True)
         RATELIMIT_FILE.write_text(json.dumps(log))
     except OSError:
         pass
+    # Fleet-shared signal (KNB-2301, advisory): best-effort POST so other
+    # runners slow this family without probing the wall. Failure degrades
+    # to local-only (today's behavior) — never blocks the finish path.
+    fleet_brake_post(family, sig, unit)
+
+
+def ratelimit_blocked() -> set:
+    """Executor families with an active cooldown. {'*'} = everything —
+    the legacy pre-attribution window behaviour, kept for cooldown
+    files written before family attribution so a deployed-old-runner's
+    record stays conservative. Family-attributed logs scope the brake
+    to the provider pool that throttled."""
+    try:
+        log = json.loads(RATELIMIT_FILE.read_text())
+    except Exception:
+        return set()
+    now = time.time()
+    fams = log.get("families")
+    if isinstance(fams, dict) and fams:
+        out = set()
+        for f, e in fams.items():
+            try:
+                if now < float((e or {}).get("until") or 0):
+                    out.add(f)
+            except (TypeError, ValueError):
+                continue
+        return out
+    try:
+        if now < float(log.get("until") or 0):
+            return {"*"}
+    except (TypeError, ValueError):
+        pass
+    return set()
 
 
 def ratelimit_reason() -> str:
@@ -5068,6 +5708,196 @@ def ratelimit_reason() -> str:
     mins = max(1, int((until - time.time()) / 60))
     return (f"provider rate-limited ({log.get('sig') or '?'} on "
             f"{log.get('last') or '?'}) — claims held ~{mins}m")
+
+
+def _fleet_brake_cache_read() -> dict:
+    try:
+        return json.loads(FLEET_BRAKE_CACHE.read_text())
+    except Exception:
+        return {}
+
+
+def _fleet_brake_cache_write(families: dict) -> None:
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        FLEET_BRAKE_CACHE.write_text(json.dumps({
+            "fetched_at": time.time(), "families": families,
+            "source": "board-api",
+        }))
+    except OSError:
+        pass
+
+
+def fleet_brake_post(family: str, sig: str, unit: str) -> None:
+    """Best-effort POST to board-api /brake (advisory). Never raises,
+    never blocks the finish path. Outside the card flock."""
+    if not FLEET_BRAKE_ENABLED:
+        return
+    body = {"host": HOST, "family": family, "sig": str(sig)[:120],
+            "ttl_s": RATELIMIT_COOLDOWN_S}
+    try:
+        req = urllib.request.Request(
+            API + "/brake", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=FLEET_BRAKE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if res.get("ok"):
+            # refresh local cache so this host sees its own signal fast
+            fams = res.get("families")
+            if isinstance(fams, dict):
+                _fleet_brake_cache_write(fams)
+            print(f"fleet brake armed: family={family} host={HOST} "
+                  f"sig={sig!r} (board-api)")
+        else:
+            print(f"warn: fleet brake POST rejected: "
+                  f"{str(res.get('error') or res)[:200]}")
+    except Exception as e:
+        print(f"warn: fleet brake POST failed ({type(e).__name__}: {e}) "
+              f"— local brake still active, behaving local-only")
+
+
+def fleet_brake_read() -> dict:
+    """Active fleet brake families from board-api (cached). On any
+    failure returns {} so callers behave exactly as today (local-only).
+    Never uses a stale/failed-refresh cache to block — dead advisory
+    must not stall claims."""
+    if not FLEET_BRAKE_ENABLED:
+        return {}
+    cache = _fleet_brake_cache_read()
+    fetched = float(cache.get("fetched_at") or 0)
+    if time.time() - fetched < FLEET_BRAKE_CACHE_S:
+        fams = cache.get("families")
+        return fams if isinstance(fams, dict) else {}
+    try:
+        req = urllib.request.Request(API + "/brake")
+        with urllib.request.urlopen(req, timeout=FLEET_BRAKE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        fams = res.get("families")
+        if not isinstance(fams, dict):
+            fams = {}
+        _fleet_brake_cache_write(fams)
+        return fams
+    except Exception as e:
+        print(f"warn: fleet brake read failed ({type(e).__name__}: {e}) "
+              f"— behaving local-only")
+        return {}
+
+
+def fleet_brake_blocked() -> set:
+    """Executor families blocked by an active fleet brake signal."""
+    now = time.time()
+    out = set()
+    for f, e in fleet_brake_read().items():
+        try:
+            if now < float((e or {}).get("until") or 0):
+                out.add(str(f))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def ratelimit_blocked_merged() -> tuple[set, set, set]:
+    """(merged, local, fleet) active blocked families. Fleet read is
+    cached/best-effort; on failure fleet is empty (local-only)."""
+    local = ratelimit_blocked()
+    fleet = fleet_brake_blocked()
+    return local | fleet, local, fleet
+
+
+# --- fleet devin-lane semaphore client (OPS-2527) --------------------
+
+def _devin_lane_post(op: str, body: dict | None = None) -> dict | None:
+    """Best-effort POST to board-api /devin-lane. Never raises, never
+    blocks the lane: transport error, non-200, or a pre-endpoint
+    board-api (404) returns None and the caller behaves exactly as
+    today. The endpoint is advisory — a dead semaphore must not stall
+    the fleet."""
+    if not DEVIN_LANE_ON:
+        return None
+    payload = {"op": op, "host": HOST, "owner": "runner-agent"}
+    payload.update(body or {})
+    try:
+        req = urllib.request.Request(
+            API + "/devin-lane", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(
+                req, timeout=DEVIN_LANE_TIMEOUT_S) as r:
+            res = json.loads(r.read())
+        if not isinstance(res, dict):
+            return None
+        if res.get("error"):
+            print(f"warn: devin-lane {op} rejected: "
+                  f"{str(res['error'])[:160]}")
+            return None
+        return res
+    except Exception as e:
+        if "404" not in str(e):
+            print(f"warn: devin-lane {op} failed "
+                  f"({type(e).__name__}: {e}) — lane ungated")
+        return None
+
+
+def devin_lane_acquire(cid: str) -> tuple[bool, str]:
+    """Atomic grant for a NEW devin claim before /action do=claim.
+    (True, '') = proceed — granted, idempotent refresh, gate disabled,
+    or fail-open. (False, reason) = the fleet semaphore denied; the
+    caller holds the card queued with the reason on the board."""
+    res = _devin_lane_post("acquire",
+                           {"key": cid, "ttl_s": DEVIN_LANE_TTL_S,
+                            "card": cid})
+    if res is None:
+        return True, ""
+    if res.get("granted"):
+        return True, ""
+    reason = str(res.get("reason") or "cap")
+    retry = int(res.get("retry_after_s") or 0)
+    msg = {"rate_limit_hold":
+           f"fleet devin rate-limit hold active "
+           f"(~{max(1, retry // 60)}m left)",
+           "stagger":
+           f"staggered release window (~{max(1, retry)}s left)",
+           "cap": "fleet devin concurrency cap reached — "
+                  "another host's session holds the slot"}.get(
+                      reason, f"devin-lane gate: {reason}")
+    return False, msg
+
+
+def devin_lane_release(cid: str, ok: bool | None = None) -> None:
+    """Free this host's lease for a finished/abandoned devin claim.
+    ok feeds the server's completed/failed counters; None = ended
+    without a verdict (claim moved on, parked awaiting input)."""
+    _devin_lane_post("release", {"key": cid, "ok": ok})
+
+
+def _st_uses_devin(ent: dict) -> bool:
+    """True when a tracked claim is (or was) a devin-dispatch session —
+    the devin_lane flag set at claim time is authoritative; state
+    written before the gate falls back to executor+unit shape
+    (claude-dispatch units share the devin-task- name, so ex must not
+    be 'claude'). Parked awaiting-input claims hold no session and are
+    never reported."""
+    if not isinstance(ent, dict) or ent.get("job_awaiting"):
+        return False
+    if "devin_lane" in ent:
+        return bool(ent.get("devin_lane"))
+    ex = str(ent.get("ex") or "")
+    if ex and ex != "devin":
+        return False
+    return str(ent.get("unit") or "").startswith("devin-task-")
+
+
+def devin_lane_presence(st: dict) -> None:
+    """Reconcile this host's devin leases with the claims actually
+    tracked — refreshes TTLs, adopts pre-gate sessions the cap should
+    still count, drops finished ones. One small POST per pass;
+    fail-open like every advisory write here."""
+    if not DEVIN_LANE_ON:
+        return
+    active = [{"key": cid, "card": cid,
+               "unit": str(ent.get("unit") or "")[:160]}
+              for cid, ent in st.items() if _st_uses_devin(ent)]
+    _devin_lane_post("presence",
+                     {"active": active, "ttl_s": DEVIN_LANE_TTL_S})
 
 
 def overloaded(pc: float | None = None) -> bool:
@@ -5112,7 +5942,13 @@ def _load5_per_core() -> float | None:
 def blocker_released(blocker: dict) -> bool:
     """blocked_by releases when the blocker finished AND its merge
     didn't fail verification (dependents need its code on origin).
-    Manual blockers release on column=done (closed by a human)."""
+    Manual blockers release on column=done (closed by a human).
+    A missing blocker releases too (KNB-2104): kanban-dispatch's gate
+    already treats an absent file as released, and a ref that can
+    never resolve must not starve the dependent forever — claim_pass
+    posts a rate-limited note so the release stays auditable."""
+    if not blocker:
+        return True
     ba = _act(blocker)
     if blocker.get("column") == "done":
         return True
@@ -5180,6 +6016,34 @@ def claim_executor(card: dict) -> str:
             if kk_tc:
                 return "kk_mac_local" if kk_mac_servable() else ""
     return ""
+
+
+def _claim_uses_devin(card: dict, typ: str) -> bool:
+    """True when this claim's start_task will launch devin-dispatch —
+    the fleet-shared Devin API quota OPS-2527 serializes. Mirrors
+    claim_executor + start_task's route resolution: a resolved
+    non-devin executor (opencode/claude/nlm/script/kk_mac served)
+    never touches it; '' and 'devin' do. The kk_mac/claude try-firsts
+    that fall back resolve to '' here and are gated like any devin
+    claim — a servable kk_mac_local claim stays ungated (remote lane)
+    and any mid-start fallback is caught by start_task's own acquire.
+    The opencode lane check mirrors start_task's `not ex` branch so a
+    litellm-routed claim doesn't hold a devin slot it never uses."""
+    if typ != "dispatch":
+        return False
+    ex = claim_executor(card)
+    if ex == "devin":
+        return True
+    if ex:
+        return False
+    a = _act(card)
+    lane = str(a.get("lane") or "")
+    if not lane:
+        lane = classify_lane(card)
+    if lane in LANE_MODELS and OPENCODE_LANES and \
+            (card_profile(card) or LANE_PROFILES.get(lane)):
+        return False
+    return True
 
 
 def _cap_counts(st: dict) -> tuple:
@@ -5309,6 +6173,44 @@ def _note_capacity_skip(cap: str, exempt: set | None = None) -> None:
 
 def claim_pass(st: dict) -> bool:
     cap = _capacity_reason(st)
+    local_rl = bool(cap and cap == ratelimit_reason())
+    merged, local_fams, fleet_fams = (ratelimit_blocked_merged()
+                                      if (local_rl or FLEET_BRAKE_ENABLED)
+                                      else (set(), set(), set()))
+    rl_active = local_rl or bool(local_fams) or bool(fleet_fams)
+    if rl_active:
+        src = "+".join([s for s, on in (("local", bool(local_fams)),
+                                        ("fleet", bool(fleet_fams)))
+                        if on]) or "local"
+        detail_parts = []
+        if fleet_fams:
+            details = _fleet_brake_cache_read().get("families") or {}
+            for fam in sorted(fleet_fams):
+                e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                by = str((e or {}).get("by") or "?")
+                until = float((e or {}).get("until") or 0)
+                mins = max(0, int((until - time.time()) / 60))
+                exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                detail_parts.append(f"{fam}:host={by} expires={exp} (~{mins}m)")
+        if local_fams:
+            try:
+                log = json.loads(RATELIMIT_FILE.read_text())
+            except Exception:
+                log = {}
+            lfams = log.get("families") if isinstance(log.get("families"), dict) else {}
+            for fam in sorted(local_fams):
+                e = (lfams.get(fam) or {}) if fam != "*" else {}
+                until = float((e or {}).get("until") or log.get("until") or 0)
+                mins = max(0, int((until - time.time()) / 60))
+                exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                detail_parts.append(f"{fam}:host={HOST}(local) expires={exp} (~{mins}m)")
+        detail = (" " + "; ".join(detail_parts)) if detail_parts else ""
+        print(f"claim pass: rate-limit brake active "
+              f"({sorted(merged)}) source={src}{detail} — non-blocked "
+              "lanes proceed")
+        if local_rl:
+            cap = ""  # local global-cap -> per-card family filter
+        # fleet-only brake: keep other capacity caps, filter per-card.
     allowed = _load_gate_classes(cap)
     if allowed is not None and not allowed:
         # every capacity reason that isn't the overload gate (cap,
@@ -5381,6 +6283,27 @@ def claim_pass(st: dict) -> bool:
             continue
         ex = claim_executor(card)
         cls = "remote" if ex in REMOTE_EXECUTORS else "local"
+        if rl_active:
+            fams = merged
+            if "*" in fams or _rl_family(ex) in fams:
+                fam = _rl_family(ex)
+                src = "fleet+local" if (fam in local_fams and fam in fleet_fams) \
+                    else ("fleet" if fam in fleet_fams else "local")
+                who = ""
+                if fam in fleet_fams:
+                    details = _fleet_brake_cache_read().get("families") or {}
+                    e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                    by = str((e or {}).get("by") or "?")
+                    until = float((e or {}).get("until") or 0)
+                    exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                    who = f" host={by} expires={exp}"
+                note_defer(
+                    card, "ratelimit",
+                    f"provider rate-limited — {fam} lane "
+                    f"claims held (source={src}{who}) while the cooldown "
+                    "runs; lanes on other providers keep flowing "
+                    "(devin-lane-rate-limit-governance)")
+                continue
         if allowed is not None and _claim_gate(typ, ex) not in allowed:
             continue  # this class's load gate holds for the card
         # per-executor caps (OPS-1284): local claims draw RUNNER_CAP,
@@ -5402,8 +6325,19 @@ def claim_pass(st: dict) -> bool:
         if rg:
             print(f"{cid}: {rg}")
             continue  # failed-card backoff/cap — see comms note
-        if card.get("blocked_by"):
-            blocker = by_id.get(card["blocked_by"]) or {}
+        bid = card.get("blocked_by")
+        if bid:
+            blocker = by_id.get(str(bid).strip()) or {}
+            if not blocker:
+                # KNB-2104: dangling ref — deleted, archive-GC'd, or
+                # free text. The gate releases (blocker_released({})
+                # is True, same as kanban-dispatch's missing-file
+                # rule); the note keeps the release auditable — the
+                # old silent `continue` starved cards ~30h.
+                note_defer(card, "blocked-by",
+                           f"blocked_by {bid} resolves to no card on "
+                           "the board — releasing the gate",
+                           verb="notes")
             if not blocker_released(blocker):
                 continue  # gate holds — try again next pass
         # waiting-cards gate (KNB-0928): R3/R4 declared cards are never
@@ -5519,18 +6453,48 @@ def claim_pass(st: dict) -> bool:
                 claim_body["model"] = a.get("model", "")
                 if lane_src:
                     claim_body["lane_source"] = lane_src
+        # OPS-2527 fleet devin semaphore: a NEW devin claim must hold a
+        # lease BEFORE the atomic /action claim — acquiring after the
+        # claim would leave a won-but-unlaunchable card to fail (and
+        # burn a retry) when the cap is full. Deny keeps the card
+        # queued with the gate reason on the board; the semaphore is
+        # advisory so api errors fail open. lane_held tracks whether
+        # THIS claim took a lease (release on claim/start failure).
+        lane_held = False
+        if DEVIN_LANE_ON and _claim_uses_devin(card, typ):
+            lane_held, lane_why = devin_lane_acquire(cid)
+            if not lane_held:
+                note_defer(card, "devin-lane", lane_why)
+                continue
         resp = api("/action", claim_body)
         if resp.get("error"):
             # rejections (lost race, already running on a stale view)
             # and lost responses were previously invisible in the journal
             print(f"{cid}: claim POST failed: {resp['error'][:160]}")
+            if lane_held:
+                devin_lane_release(cid)
             continue  # lost the race or rejected — next card
         unit, tid, err = start_task(card, typ)
         if err:
+            if lane_held:
+                devin_lane_release(cid)
             api("/action", {"id": cid, "do": "finish", "host": HOST,
                             "ok": False, "result": f"start failed: {err}"})
             retry_record_failure(cid, card)
             continue
+        if tid:
+            # board-api-session-delivery-task-id: stamp the session
+            # binding at claim — action.task_id + claim.session are
+            # what _deliver_to_session and merge-sweep.task_id_for
+            # resolve first; without them every mid-flight answer
+            # skipped delivery. Best-effort: the comms/state.json
+            # fallbacks still cover a lost stamp, so a failed POST
+            # never fails an already-launched claim.
+            sresp = api("/action", {"id": cid, "do": "session",
+                                    "host": HOST, "task_id": tid})
+            if sresp.get("error"):
+                print(f"{cid}: session stamp failed: "
+                      f"{sresp['error'][:160]}")
         detail = typ
         if ex_decl:
             # comms carry the executor contract that ran the card
@@ -5561,8 +6525,19 @@ def claim_pass(st: dict) -> bool:
         # carry the executor that ACTUALLY runs so _cap_counts draws
         # from the right class next pass.
         ex_actual = claim_executor(card)
+        # OPS-2527: the lease/presence flag follows what ACTUALLY
+        # launched — a devin-task- unit on the devin executor path.
+        # claude-dispatch shares the devin-task- name but ex_actual is
+        # 'claude'; opencode/script/container units never match. A
+        # speculative acquire that routed elsewhere releases now
+        # instead of holding the fleet slot until TTL.
+        uses_devin = unit.startswith("devin-task-") and \
+            ex_actual in ("", "devin")
+        if lane_held and not uses_devin:
+            devin_lane_release(cid)
         st[cid] = {"unit": unit, "type": typ, "tid": tid,
                    "at": int(time.time()), "ex": ex_actual,
+                   "devin_lane": uses_devin,
                    "gpu": "gpu" in set((_act(card))
                                       .get("labels") or [])}
         if ex_actual in REMOTE_EXECUTORS:
@@ -5578,11 +6553,12 @@ def claim_pass(st: dict) -> bool:
 
 def _job_loop_state(cid: str, ent: dict, card: dict):
     """Loop-state for the stagnation probe: heartbeat (freshest
-    taskdir/journal write) + recent outputs. Dispatch jobs sample the
-    devin-dispatch taskdir (run.*.log / events.jsonl / transcript);
-    other unit types fall back to the unit journal tail. Returns the
-    probe's normalized state dict, or None when nothing is
-    sampleable."""
+    taskdir/journal write AND the task unit's live devin CLI process
+    logs — process liveness, so a quiet-but-alive runner can't read
+    as dead; MEM-1884 false-stale 2026-12-06) + recent outputs.
+    Dispatch jobs sample the devin-dispatch taskdir; other unit types
+    fall back to the unit journal tail. Returns the probe's
+    normalized state dict, or None when nothing is sampleable."""
     lg = lg_module()
     if lg is None:
         return None
@@ -5769,8 +6745,17 @@ def verdict_pass(st: dict) -> None:
         # load gate is per-class (OPS-1182 script + OPS-1284 remote)
         # and the slot caps are per executor class
         cap = _capacity_reason(st)
+        local_rl = bool(cap and cap == ratelimit_reason())
+        merged, local_fams, fleet_fams = (ratelimit_blocked_merged()
+                                          if (local_rl or FLEET_BRAKE_ENABLED)
+                                          else (set(), set(), set()))
+        rl_active = local_rl or bool(local_fams) or bool(fleet_fams)
+        if local_rl:
+            cap = ""  # per-card family filter below, mirroring claim_pass
+        # fleet-only brake keeps other capacity caps; filter per-card.
         allowed = _load_gate_classes(cap)
         local_n, remote_n = _cap_counts(st)
+        rl_fams = merged if rl_active else set()
         for c in cards:
             cid = c.get("id")
             if not cid or (_act(c)).get("status") != "queued":
@@ -5784,6 +6769,24 @@ def verdict_pass(st: dict) -> None:
             # capacity -> class gate -> per-class cap -> blocked_by ->
             # gpu preflight
             ex = claim_executor(c)
+            if rl_active and ("*" in rl_fams or _rl_family(ex) in rl_fams):
+                fam = _rl_family(ex)
+                if fam in fleet_fams and fam not in local_fams:
+                    details = _fleet_brake_cache_read().get("families") or {}
+                    e = (details.get(fam) or {}) if isinstance(details, dict) else {}
+                    by = str((e or {}).get("by") or "?")
+                    until = float((e or {}).get("until") or 0)
+                    exp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(until)) if until else "?"
+                    reason = (f"provider rate-limited ({fam} lane, "
+                              f"fleet brake host={by} expires={exp}) — "
+                              f"claims held while the cooldown runs")
+                else:
+                    reason = ratelimit_reason() or (
+                        f"provider rate-limited ({fam} lane, "
+                        f"fleet brake) — claims held while the "
+                        f"cooldown runs")
+                verdicts[cid] = {"ok": False, "reason": reason}
+                continue
             if allowed is not None and \
                     (not allowed or
                      _claim_gate(typ, ex) not in allowed):
@@ -5806,7 +6809,8 @@ def verdict_pass(st: dict) -> None:
             if rg:
                 verdicts[cid] = {"ok": False, "reason": rg}
                 continue
-            blocker = by_id.get(c.get("blocked_by") or "") or {}
+            blocker = by_id.get(
+                str(c.get("blocked_by") or "").strip()) or {}
             if c.get("blocked_by") and not blocker_released(blocker):
                 verdicts[cid] = {"ok": False,
                                  "reason": f"blocked_by {c['blocked_by']}"}
@@ -5909,6 +6913,10 @@ def main() -> int:
                | reconcile_pass(st) | claim_pass(st))
     verdict_pass(st)
     wt_sweep_pass()
+    # OPS-2527: heartbeat the fleet devin semaphore with the claims
+    # actually tracked — refreshes lease TTLs, adopts pre-gate
+    # sessions, drops finished ones. Advisory/fail-open.
+    devin_lane_presence(st)
     if changed:
         save_state(st)
     return 0

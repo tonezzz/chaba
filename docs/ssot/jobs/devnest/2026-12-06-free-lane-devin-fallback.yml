@@ -1,0 +1,71 @@
+title: free_lane queue-time executor=devin fallback
+subtitle: when lane_envelope_plan can't stage a valid opencode envelope,
+  the queue pins executor=devin (or the card's declared executor)
+  instead of leaving the card held at claim forever — unless the card
+  carries other lane evidence
+icon: route
+
+context:
+  card: queue-lane-envelope-devin-fallback
+  ref: OPS-1864
+  evidence: "card comms 'lane free_lane resolves to the opencode
+    executor but action.lane_envelope is not staged' — ~56 historical
+    hold events; cards only proceeded via a manual executor=devin pin."
+  problem: "queue-time lane_envelope staging
+    (2026-11-26-free-lane-envelope-staging) returns None for
+    non-chaba repos, host/subject pins, disabled/missing profiles,
+    unadmitted task_class, mutation intent, bad artifact/model/
+    verifier/escalation. Every one of those left the card HELD at
+    claim on OPENCODE_LANES hosts — no attempt burned, but also no
+    progress until a human pinned executor=devin."
+
+design:
+  planner: "dispatch_repos._lane_envelope_plan(card, lane, repo_root)
+    is the old lane_envelope_plan body returning (plan, reason) —
+    every None branch now carries a slug: lane-not-opencode,
+    author-envelope, foreign-host-pin, foreign-subject-host,
+    foreign-repo, profile-not-staged, profile-unavailable,
+    stage-not-admitted, task-class-rejected, no-task-class,
+    mutating-intent, artifact-rejected, no-model, model-not-admitted,
+    verifier-missing, escalation-missing, bad-max-retries,
+    no-allowed-paths. lane_envelope_plan keeps its public
+    dict|None signature."
+  fallback: "dispatch_repos.lane_envelope_fallback(card, lane,
+    repo_root) -> {'executor': <declared or 'devin'>, 'reason': <slug>}
+    or None. Fires only for type=dispatch + resolved lane=free_lane +
+    no staged plan + no author lane_envelope + no agent_profile/profile
+    outside STAGED_LANE_PROFILES + no action.model that fails
+    model_valid_for_executor(devin). paid_frontier keeps the hold (the
+    paid route needs a human)."
+  lane_evidence: "host pins (target_host/host/runner), subject_host,
+    repo, task_class and artifact are NOT lane evidence — executor=devin
+    honors host pins and ignores lane-contract fields, so the card
+    keeps its constraints and runs on the general executor."
+  queue: "board-api._apply_classify_at_queue: when the plan returns
+    None it calls lane_envelope_fallback; on a hit it sets
+    action.executor and posts 'lane_envelope not staged (<reason>) —
+    fell back to executor=<ex>' to card comms."
+  hold_kept: "the runner-agent claim hold is unchanged — it remains
+    the safety net for cards queued before this change, for
+    fallback-declined cards (lane evidence), and for any card whose
+    lane resolves to opencode without a staged envelope."
+
+ops:
+  verify: "tests/board/test_lane_envelope_staging.py — new
+    LaneEnvelopeFallbackTest (one test per None-reason branch, incl.
+    crafted profile.yml variants for the profile-content guards) and
+    QueueEnvelopeFallbackQueueTest (queue end-to-end + claimable on an
+    OPENCODE_LANES host). tests/board/test_queue_time_classify.py —
+    two expectations updated (host-pin and oversized-prompt cards now
+    pin executor=devin)."
+  deploy: "board-api + dispatch_repos ship together from the repo —
+    merge is sufficient; no runner-agent change (the claim hold is the
+    fallback's safety net, not its trigger)."
+
+files:
+  - scripts/board/dispatch_repos.py (_lane_envelope_plan reason slugs,
+    lane_envelope_plan wrapper, lane_envelope_fallback)
+  - scripts/board/board-api.py (_apply_classify_at_queue fallback)
+  - tests/board/test_lane_envelope_staging.py (fallback unit + queue
+    integration tests, updated hold expectations)
+  - tests/board/test_queue_time_classify.py (two updated expectations)

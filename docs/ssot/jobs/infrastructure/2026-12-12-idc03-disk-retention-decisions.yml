@@ -1,0 +1,168 @@
+title: idc03 disk retention decisions — executed after Tony "proceed"
+subtitle: restic-offsite prune policy codified; mddb compaction extended to all
+  three banks; host-logs retention kept at 3d (logs-report baseline)
+icon: database
+job: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
+card: idc03-disk-89-mddb-data-93g-backups-68g-a1521b (MEM-2190, sweep-2026-12-12)
+date: 2026-12-12
+host: idc03 (mutations via ssh/ansible); tony-dell (restic prune, compact controller)
+actor: devin (dispatch worktree dispatch-wt-20261212-184801-2026-12-12-sweep-idc03-at-89-2, attempt 2)
+status: done — see result
+
+context: |
+  Attempt 1 (tony-dell, merged-pending branch dispatch/25691212-171806-...)
+  reclaimed idc03 / from 90% -> 79% and escalated three retention decisions
+  as a board request. Tony answered "proceed" 2026-12-12 18:46; this run
+  executes them. Prior deliverables recovered by cherry-pick (8c49fc2).
+
+decisions:
+
+  restic_offsite_prune:
+    question: >-
+      restic-offsite repo on idc03 had NO forget/prune — 39 snapshots /
+      38G in 3 weeks, unbounded. Recommended monthly
+      `restic forget --keep-last 8 --prune` from tony-dell.
+    decision: >-
+      Implemented as job:dell-restic-offsite-prune (ssot.jobs.yml,
+      monthly *-*-01 08:00) running
+      ansible/files/tony-dell/local-bin/dell-restic-offsite-prune.sh:
+      `restic forget --group-by host,tags --keep-last 4 --keep-weekly 4`
+      then `restic prune`, ionice/nice, password stays on tony-dell only.
+      Grouped keep is deliberate — a global keep-last lets tony-dell's
+      snapshot count starve fleet hosts of history. First manual run
+      executed 2026-12-12 ~18:52.
+    outcome: >-
+      forget removed 9 snapshots; prune repacked but reclaimed only
+      ~8MiB unused — the repo is ~97% live-referenced data (weekly
+      config snapshots dedup heavily but each carries real changed
+      files). Immediate disk relief ~0; the value is the bounded-growth
+      policy going forward. Script already deployed to
+      tony-dell:~/.local/bin/ ahead of merge; tony-dell-base.yml deploy
+      list updated so converge keeps it.
+
+  mddb_compaction_cadence:
+    question: >-
+      Leader :11023 (46G) and mddb-cms :11027 (11G) were not on the
+      compaction cadence; ops DB regrew 3.1G->36G in 6 days and the
+      compact lane's df gate (2x DB + 10GiB) was unreachable at 62G free.
+    decision: >-
+      (a) Generalized the compact lane in
+      ansible/playbooks/mddb-ops-maintenance.yml with
+      -e mddb_compact_target=<ops|leader|cms> (bank map: data_dir,
+      container, service, health/stats URLs). Converge lane unchanged.
+      (b) Relaxed the pre-flight headroom gate 2x DB + 10GiB ->
+      1.2x DB + 10GiB: the compact-to file can never exceed the input
+      DB (bbolt compact drops freelist pages) and the lane's own
+      pre-swap assert already required >1.2x — the old gate double-
+      counted and made compaction impossible on this disk.
+      (c) Fixed a latent false-fail: /v1/stats reports
+      totalDocuments:0 + countsPending:true on every collection for
+      minutes after restart (hit again on cms 2026-12-12); the
+      stats_post until now waits for collections>0 AND
+      totalDocuments>0 AND no countsPending (40x15s budget).
+      (d) Declared job:mddb-cms-compact (Mon 07:00 +07) and
+      job:mddb-leader-compact (Wed 07:00 +07) in ssot.jobs.yml —
+      different days so compactions never overlap, clear of the
+      02:30+4h backup window and prune-old-docs 09:30.
+    outcome: >-
+      All three banks compacted live via the lane. cms 11G -> 6.6G,
+      ops 36G -> 5.6G, leader 49G -> 8.2G live DB. Post-compact
+      rollbacks (11G-class cms, 36G ops, 49G leader) were deleted
+      after manual verification — same disk-emergency precedent as
+      attempt 1 — because retaining them would have kept / above
+      target. Leader replication to con01 verified healthy post-swap
+      (lag 0, confirmed_lsn == current_lsn).
+
+  host_logs_retention:
+    question: >-
+      Shrink host-logs retention 3d -> 1d to slow ops DB regrowth?
+      Alternatives were move ops DB off idc03 or expand disk.
+    decision: >-
+      REJECTED the 1d cut, kept 3d — documented in
+      ssot.mddb-retention.yml. scripts/ada/logs-report.py needs a
+      7-day baseline window for first-seen markers; <7d retention
+      silently degrades the infra digest. Doc-count retention does not
+      slow bbolt file regrowth anyway (inflow=outflow at steady state);
+      weekly compaction is the byte-reclaim mechanism. Moving the DB
+      or expanding disk remain open infra options, not dispatch work.
+    outcome: retention unchanged; compaction cadence is the fix.
+
+  mddb_backup_headroom:
+    question: >-
+      mddb-backup.sh headroom guard needs free >= 2x live DB size —
+      unreachable for ops (36G) and leader (46G) legs, so nightly
+      backups have been failing/skipping since ~12-09.
+    decision: >-
+      No script change — the guard self-heals once the banks are
+      compacted (post-compact live sizes are single-digit GB, so 2x
+      expected fits easily). Compactions this session restore
+      headroom; tonight's 02:30 run is the verification.
+    outcome: pending tonight's mddb-backup run.
+
+result: |
+  Executed live on idc03 (all via the declared ansible compact lane,
+  run from this worktree — same command the timers will use):
+  - mddb-cms :11027 — 11G -> 6.6G; 290317 docs vs 289960 baseline;
+    health 200; lane assert false-failed on stats warmup (counts were
+    still pending) — verified manually, precompact rollback deleted.
+    Lane fixed so this does not recur (until now requires
+    totalDocuments>0 and no countsPending).
+  - mddb-ops :11026 — 36G -> 5.6G; 632303 docs vs 628987 baseline;
+    write probe 0s; lane fully green incl. fixed stats wait.
+    36G precompact rollback deleted post-verification.
+  - leader :11023 — 49G -> 8.2G live DB; health 200;
+    285923 docs vs 285914 baseline; replication to con01 healthy,
+    lag 0, follower connected; 49G precompact rollback deleted
+    post-verification.
+  - df / on idc03: 79% (62G free) at session start -> 55%
+    (133G free) after all three compactions + rollback cleanup.
+    (Peak during compactions was 70-82% from compact-to temp files.)
+  - NOTE: post-compact warmup — leader+cms mddbd page-in their DBs
+    on a 15G-RAM box; load hit ~12 and mddb-cms :11027 wedged ~1h
+    (D-state folio_wait, health timeouts, kernel CPU-bound not iowait).
+    Restarted mddb-cms.service at 20:22 — clean recovery, health 200,
+    vector index rebuilt from stored vectors in ~42s, doc counts
+    verified (292337 vs 289960 baseline). Steady-state timers compact
+    one bank/day so this does not recur. Side observation: bbolt
+    -compact-db output has no vector-index checkpoint, so the first
+    restart after each compaction pays a full index rebuild (~40-50s
+    per ~250-290k docs).
+  - restic-offsite prune: executed, reclaimed ~0 (dedup-bound) —
+    policy codified for bounded growth.
+  - host-logs retention: kept 3d (documented rejection of 1d).
+  - mddb-backup headroom: expected to self-heal tonight (02:30 run).
+
+verification: |
+  - df -h / on idc03 before/after each compaction.
+  - /v1/stats totalDocuments vs pre-compact baseline (>=98% assert in
+    the lane; countsPending must be 0 first — fixed 2026-12-12).
+  - /v1/replication/status on :11023 after leader compact — follower
+    con01 lag returns to 0.
+  - mddb-backup.service result at next 02:30 run — all three legs
+    should pass headroom now.
+  - restic: `restic -r sftp:tony@idc03:restic-offsite snapshots | wc -l`
+    stays ~30; monthly prune keeps it bounded.
+
+lessons:
+  - >-
+    restic forget+prune on a dedup-heavy weekly-snapshot repo can
+    reclaim ~0 — measure `restic stats`/prune output before claiming
+    space; the policy's value is bounding growth, not one-time reclaim.
+  - >-
+    mddb /v1/stats counts lag restart by minutes (countsPending on all
+    collections, totalDocuments:0) — any post-restart doc-count check
+    must wait for countsPending==false, not just collections>0.
+  - >-
+    bbolt compaction keeps the old file as .precompact rollback, so a
+    compaction run alone does not free space — the reclaim lands when
+    the previous rollback is pruned (next run) or deleted post-verify.
+  - >-
+    The compact lane's 2x-DB headroom gate was stricter than the
+    lane's own 1.2x pre-swap assert AND impossible on a 290G disk with
+    three regrown banks — gate constants must be re-derived when the
+    fleet outgrows the assumption.
+  - >-
+    Compacting multiple banks the same evening leaves every restarted
+    mddbd paging-in its DB on a 15G-RAM box simultaneously — health
+    endpoints time out for ~1h under I/O starvation. Harmless but
+    looks like an outage; the once-a-week-per-bank timers avoid it.

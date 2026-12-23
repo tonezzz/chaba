@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/gemini-context-cache-proof.yml",
+  "purpose": "Gated on-demand Gemini context-cache proof/A-B runner on a target host (default idc03) with approved-key handling, quota preflight, and redacted artifacts.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Enforces target_policy: assert fails without explicit --limit even though hosts:all would otherwise match everything.",
+    "Secret hygiene exemplary: key read via no_log, never printed; report summarizer redacts AIza/sk-/AQ. key shapes before output.",
+    "Quota preflight (tiny generateContent) fails clearly on 402/401/403/400 before spending calls; aligns with 'no blind retries' and approved-key gate.",
+    "No billing/key/gateway mutations; scripts only create/delete their own TTL-300 cache; /tmp-scoped artifacts.",
+    "check_mode respected for the pip install; key read marked check_mode:false deliberately (probe-only playbook).",
+    "Both referenced scripts exist: scripts/voice-bench/g4-context-cache-proof.py and g4-context-cache-ab.py."
+  ],
+  "drift_or_risk": [
+    "Not registered in ssot.ansible-change-procedure.yml playbook_registry — registry is explicitly curated/not exhaustive and this is a one-off diagnostic, so acceptable; worth a registry line only if it becomes a repeatable procedure."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read playbook + rubric SSOTs; yaml.safe_load parse OK; verified both voice-bench scripts exist on disk"
+}

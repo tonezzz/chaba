@@ -1,0 +1,846 @@
+id: kanban-lint-flip-deadline
+title: 'Lint burn-in deadline: config.lint flip_after promotes warn->error automatically'
+column: done
+updated: 2026-12-21 11:43
+brief: Program/ref_unique lints warn during burn-in with no end date — warning fatigue kills lint. Add a flip_after
+  date to config.lint in ssot.programs.yml so severities auto-promote.
+priority: medium
+program: chaba-ci
+tags:
+- kanban
+- lint
+- ci
+spec: 'Context: card-schema-program-registry-validation seeded config.lint in docs/ssot/ssot.programs.yml with warn
+  severities ''during burn-in (~2 weeks)''. No mechanism enforces the flip — warnings normalize and everyone learns
+  to ignore lint output. WORK: (1) Add config.lint.flip_after: YYYY-MM-DD to ssot.programs.yml (suggest ~2026-12-26,
+  one week out — burn-down cards KNB-2753 + program warnings are in flight). (2) In scripts/ssot-validate-all.mjs
+  _kanban_lint_sev: when today > flip_after, treat warn as error for the gated rules (program, ref_unique; column
+  already errors). Emit a distinct message noting the promotion so it''s greppable. (3) Burn-down check: before
+  the flip date, run the lint and card/handle remaining violations — the flip must not land on a red board. If violations
+  remain at flip time, the correct move is extending flip_after WITH a comment explaining why, not letting CI go
+  red. (4. DOCUMENT in ssot.kanban.yml card_schema program/spec_verified notes that burn-in lints have a hard deadline.
+  DONE WHEN: flip_after exists, sev logic honors it, lint output shows promotion behavior (test by temporarily setting
+  flip_after to yesterday in a scratch copy), PR merged.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797703252
+  attempts: 2
+  result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
+  last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
+    session holds the slot'
+  runner: con01
+  task_id: 20261220-011330-context-card-schema-program-re
+  sweep:
+    stale_running: 2026-12-20 01:34
+    close_held: 2026-12-20 01:38
+  verified: true
+ref: KNB-2761
+comms:
+- at: 2026-12-20 10:52
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 11:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 11:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 11:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 11:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 11:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 12:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 13:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 14:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 15:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 16:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 17:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 18:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:04
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:34
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 19:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:19
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:49
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 20:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:25
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:40
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:53
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:08
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:23
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:38
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on kanban-lint-flip-deadline — auto-card kanban-lint-flip-deadline-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:43
+  from: devin
+  text: 'manual closeout verification: remainder card kanban-lint-flip-deadline-spec-gap is done and verified the
+    DONE-WHEN with the real validator. Current origin/master independently confirms flip_after=2026-12-26 in ssot.programs.yml
+    plus LINT_FLIP_RULES/promotion logic in ssot-validate-all.mjs. Repeated auto-card 400s were the merge-sweep
+    HTTPError parsing/id-truncation bug fixed in PR #394.'
+- at: 2026-12-21 11:43
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261220-011330-context-card-schema-program-re — nothing to
+    verify'
+- at: 2026-12-21 11:43
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 11:43
+  from: chaba
+  text: session breezy-malle… hidden on con01
+claim:
+  since: 2026-12-20 01:12
+review_kind: verify

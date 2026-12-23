@@ -28,9 +28,9 @@ Usage:
       [--emit-mddb] [--mddb-url URL] [--dry-run]
 
 Env: JEVOS_URL (default: dispatch_repos.JEVOS), JEV_LANE_MIN_CONF
-(default 0.5 — same floor classify_lane applies), MDDB_BASE_URL
-(default http://100.102.134.91:11023/v1 — ada-ha-scenario-reports is an
-ops-plane collection, writes go to the idc03 leader).
+(default 0.5 — same floor classify_lane applies), MDDB_OPS_URL
+(default http://100.123.163.11:11025/v1 — ada-ha-scenario-reports lives
+on the ops plane since the mddb split; :11023 is memory-plane only).
 
 Card: jev-bench-covers-wrong-lane — option (c): daily student bench +
 hourly jevos classify probe.
@@ -61,16 +61,22 @@ def _post(base: str, path: str, payload: dict, timeout: float = 30):
     return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
 
 
-def _effective_lane(ans: dict, min_conf: float):
+def _effective_lane(ans: dict, min_conf: float, card: dict = None):
     """Mirror classify_lane's post-processing: below the confidence floor
     production routes 'devin' (source=fallback); an answer outside the
-    lane tables also routes 'devin'. Returns (lane, source, conf)."""
+    lane tables also routes 'devin'; a free_lane pick vetoed by the
+    data-locality rules (OPS-2612 — spec Runs-on host pin away from
+    idc02, or host-local repo data) routes 'devin' too. Returns
+    (lane, source, conf)."""
     lane = ans.get("choice")
     conf = float(ans.get("confidence") or 0.0)
     if conf < min_conf:
         return "devin", "fallback", conf
     lane = lane if lane in dr.LANE_MODELS or lane in dr.LANE_EXECUTORS \
         else "devin"
+    if lane == "free_lane" and card is not None \
+            and dr.free_lane_blocked(card):
+        lane = "devin"
     return lane, "jevos", conf
 
 
@@ -91,7 +97,7 @@ def probe_case(case: dict, base: str, min_conf: float, timeout: int):
     try:
         ans = dr.jevos_lane(state, base=base, timeout=timeout)
         dt = time.time() - t0
-        lane, source, conf = _effective_lane(ans, min_conf)
+        lane, source, conf = _effective_lane(ans, min_conf, card=card)
         return {"id": case["id"], "expected": case["expected"],
                 "label_source": case["label_source"],
                 "predicted": lane, "source": source, "conf": conf,
@@ -215,7 +221,7 @@ def main():
     ap.add_argument("--stats-out", default="")
     ap.add_argument("--emit-mddb", action="store_true")
     ap.add_argument("--mddb-url", default=os.environ.get(
-        "MDDB_BASE_URL", "http://100.102.134.91:11023/v1"))
+        "MDDB_OPS_URL", "http://100.123.163.11:11025/v1"))
     ap.add_argument("--dry-run", action="store_true",
                     help="print the payload for the first case only")
     args = ap.parse_args()

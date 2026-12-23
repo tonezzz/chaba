@@ -1,0 +1,139 @@
+id: ada-kanban-queue-phantom-comms
+title: ada-voice kanban queue emits phantom queued-for-processing comm on refused queue
+column: done
+updated: 2026-12-22 04:21
+priority: low
+note: 'Found during kanban-selftest-71c594 run 7 (2026-12-04). Since 2026-12-03 the capped selftest card accrues
+  hourly comm pairs: ''tony: queue refused — attempt cap reached (2/2)'' followed by ''ada: queued for processing''
+  — with NO matching action.status=queued (card stays failed; no runner claim, no parked-at-cap comm). ''queued
+  for processing'' is board-api do_action queue''s success comm — for it to appear with from=ada either (a) ada-voice''s
+  kanban tool POSTs /action do=queue without a from field (ac'
+ref: ADA-1756
+comms:
+- at: 2026-12-04 20:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-08 20:49
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-08 20:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.94 > 0.7)'
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.50 > 1.5)'
+- at: 2026-12-08 20:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.10 > 0.7)'
+- at: 2026-12-08 20:51
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:55
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 20:56
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 21:10
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 21:19
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-08 21:20
+  from: chaba
+  text: started devin-task-20261208-212031-ada-voice-kanban-queue-emits-p on tony-macbook (dispatch)
+- at: 2026-12-08 21:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): ''queued for processing'' comms can be phantom: only do_action''s success
+    path writ; Every dead-claim path uses one rule: under the cap -> status=queued + column=bac; [audit-dev-kanban-cms-report-accuracy-vs-d94d7c]
+    finished (failed): start failed; [timer-alert-tony-omen-chaba-pytest-suite] Triaged 2026-12-02 03:59:43+07 failur;
+    ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; answer-sweep apply_verb is
+    a SECOND queue/retry door — every '
+- at: 2026-12-08 21:23
+  from: devin
+  text: 'picked up: investigating phantom queued-for-processing comm on refused queue — tracing board-api do_action
+    queue path and ada-voice kanban tool'
+- at: 2026-12-08 22:00
+  from: devin
+  text: 'fixed — root cause was ada-voice tools.d/kanban.py posting an unconditional audit /comment "queued for
+    processing" after ANY /action response; board-api soft refusals (attempt cap, human-owned) return HTTP 200 with
+    outcome in message, so the phantom comm landed on refused queues. Fix on ada-voice PR #30 branch fix/ada-1756-queue-phantom-comm:
+    _queue guard (17c6fe7) + same guard added to _move (90609ac) + FakeBoard now speaks the real board-api message
+    contract + 2 new refusal tests. Local suite '
+- at: 2026-12-08 22:02
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261208-212031-ada-voice-kanban-queue-emits-p/transcript.json
+    | devin-task-20261208-2120'
+- at: 2026-12-08 22:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 22:02
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 22:02
+  from: chaba
+  text: pushed dispatch/20261208-212031-ada-voice-kanban-queue-emits-p to origin
+- at: 2026-12-08 22:02
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 22:02
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 22:05
+  from: chaba
+  text: 'merge-sweep: merged c571100b (dispatch/20261208-212031-ada-voice-kanban-queue-emits-p from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-212031-ada-voice-kanban-queue-emits-p.md)
+    — auto-closed'
+- at: 2026-12-08 22:05
+  from: local
+  text: 'pub milestone: card verified: ada-kanban-queue-phantom-comms on idc03 — merged c571100b (dispatch/20261208-212031-ada-voice-kanban-queue-emits-p
+    from tony-macbook) -> origin/master — verified — merged c571100b (dispatch/20261208-212031-ada-voice-kanban-queue-emits-p
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-cfb5b2ace04ae9cd]'
+- at: 2026-12-08 22:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-212031-ada-voice-kanban-queue-emits-p,
+    branch dispatch/20261208-212031-ada-voice-kanban-queue-emits-p on tony-macbook'
+- at: 2026-12-14 20:16
+  from: chaba
+  text: 'DEPLOYED + VERIFIED 2026-12-14 (lead session, PR #30).
+
+
+    Merge: tonezzz/ada-voice PR #30 squash c68d8775944eb80f004606ba224bb7aa87f8047c (head 0d50c250 after merging
+    origin/main; CI test SUCCESS run 49113239259; local CI-equivalent 2092 passed / 8 skipped / 5 deselected / 33
+    subtests; targeted test_kanban+test_scenarios 122 passed).
+
+
+    Live runtime is IDC03, not mn01 (mn01 only Caddy-proxies /apps/ha/ada-* to idc03; tony-dell ada-pi-pwa archived,
+    /apps/ada_pi/ 308 -> idc03):
+
+    - ada-ha-tony.service ('
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 re/devin-dispatch/tasks/20261208-212031-ada-voice-kanban-queue-emits-p/transcript.json | devin-task-20261208-212031-ada-voice-kanban-queue-emits-p.service:
+    Consumed 3min 26.180s CPU time over 40min 35.471s wall clock time, 2.4G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-08 21:19
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 22:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-212031-ada-voice-kanban-queue-emits-p.md

@@ -1,0 +1,186 @@
+id: openchamber-real-cause-readonly-diagnosis
+title: tony-dell OpenChamber xrdp/Chrome read-only root-cause diagnosis
+column: done
+updated: 2026-12-21 15:01
+priority: high
+spec: 'Follow-up requested by sibling Devin session devin-4e957ff1fd004dd292dbc692adf1f9cf. First verify/undo any
+  accidental OPS-2921 mutation; then perform a narrow READ-ONLY diagnosis of the real OpenChamber desktop-icon failure.
+  Do not mutate anything after rollback. No sudo, no firewall/edge/Caddy changes, no repo/SSOT edits.
+
+
+  Known truth from OPS-2920: the three filenames `open-chamber.desktop`, `openchamber-2.desktop`, `openchamber.desktop`
+  were NOT observed. Real visible desktop launchers were:
+
+  - `/home/tony/Desktop/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop` (mode 755, twin in ~/.local/share/applications
+  mode 600), Chrome PWA app-id hbblfifohofgngfbjbiimbbcimepbdcb -> http://localhost:3000/
+
+  - `/home/tony/Desktop/chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop` (mode 755, twin in ~/.local/share/applications
+  mode 600), Chrome PWA app-id podbmjelmhhoobihgnhbcjnjoiicfonj -> https://ada-ocb.surf-thailand.com/
+
+  openchamber.service was already active and localhost:3000 curled 200.
+
+
+  Step 1 — mutation check/rollback:
+
+  1. Inspect the real launcher paths and the three wrongly assumed filenames. Report exact current paths, modes,
+  mtimes, Exec lines, and whether any backup directory `/home/tony/var/chaba/openchamber-desktop-icon-backup-*`
+  exists.
+
+  2. Determine whether OPS-2921 rewrote any launcher (especially Exec changed to `xdg-open http://127.0.0.1:3000`)
+  or changed modes/trusted metadata.
+
+  3. If any launcher was rewritten and a timestamped backup exists, restore only the affected file(s) from that
+  backup immediately and report exactly what was restored. If rewritten but no backup exists, do not improvise beyond
+  restoring the exact OPS-2920 contents if they are fully known; report clearly. If no mutation happened, say so
+  clearly.
+
+  4. After any rollback, STOP all mutation.
+
+
+  Step 2 — READ-ONLY root-cause diagnosis:
+
+  - xrdp/X session state: `loginctl list-sessions`, `who`, relevant `ps` for Xorg/Xvnc/xrdp/xrdp-sesman, and which
+  DISPLAY belongs to active RDP vs physical seat.
+
+  - Chrome process state: existing `/opt/google/chrome/google-chrome` processes, their session/pid/ppid/lstart/cmd,
+  and DISPLAY from `/proc/<pid>/environ` (DISPLAY only; do not dump secrets). Hypothesis: Chrome may already run
+  on physical :0, so clicking in separate xrdp opens nothing visible there.
+
+  - Chrome web-app registration state for app ids hbblfifohofgngfbjbiimbbcimepbdcb and podbmjelmhhoobihgnhbcjnjoiicfonj
+  under `~/.config/google-chrome/Default`; verify they still exist in profile/web-app database/readable registry
+  evidence. Read-only only.
+
+  - User journal errors around the recent click/repair window for chrome/xrdp/gnome-shell if visible without secrets.
+  Do not expose environment variables or credentials.
+
+
+  End with comm beginning `no-op:` because no repo commit is expected. Report concise exact evidence.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797838775
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-144848-follow-up-requested-by-sibling
+  sweep:
+    stale_running: 2026-12-21 14:55
+  verified: true
+ref: OPS-2923
+comms:
+- at: 2026-12-21 14:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-desktop-icon-safe-repair'' (doing/running shares desktop,
+    icon, openchamber, repair, user)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    secret, sibling, sudo, var)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, cause, restored)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares default,
+    opt)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares display, mutation)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cause,
+    display, share)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    mode, mutation)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 14:44
+  from: devin
+  text: 'RESTORATION-FIRST requirement from owning session: first mutation must restore the exact pre-mutation backups
+    under /home/tony/var/chaba/openchamber-desktop-icon-backup-25691221-144117/ while preserving that backup directory
+    untouched. Report backup path, sha256 checksums before/after, restored Exec lines, modes/owners, and byte-for-byte
+    cmp result for each restored PWA launcher. Only after verified restoration: READ-ONLY xrdp/DISPLAY/Chrome-process/web-app-registration
+    diagnosis. Do not rename/'
+- at: 2026-12-21 14:48
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 14:48
+  from: chaba
+  text: started devin-task-25691221-144848-follow-up-requested-by-sibling on tony-dell (dispatch executor=devin)
+- at: 2026-12-21 14:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [openchamber-desktop-icon-readonly-diagnosis] primer injected 8 lesson(s):
+    tony-; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; tony-dell "session-restored"
+    chrome puts its whole cmdline in argv[0] — /proc cm; wiki-webroot converge is controller-local (hosts: localhost):
+    run it on tony-del; [job-chronic-ansible-audit-board-idc02] Root cause + fix (a09559ea056): memory-v; [ops-litellm-reset-ada-sec1286-budget-20261221]
+    primer inject'
+- at: 2026-12-21 14:49
+  from: devin
+  text: 'step1 done: OPS-2921 HAD mutated all 4 real Chrome-PWA launchers (Exec→xdg-open http://127.0.0.1:3000,
+    applications twins chmod 600→755, mtime 14:41:24). Restored all 4 byte-for-byte from /home/tony/var/chaba/openchamber-desktop-icon-backup-25691221-144117/
+    via cp -a; cmp IDENTICAL + sha256 match + modes 755/600 + original mtimes verified. Backup dir untouched. 3
+    spec-named files confirmed absent. Residual: gio metadata::trusted=true remains (not file state). Proceeding
+    to read-only diagnosis.'
+- at: 2026-12-21 14:53
+  from: devin
+  text: 'no-op: OPS-2923 complete on tony-dell, no repo commit expected. STEP1: OPS-2921 HAD mutated all 4 real
+    Chrome-PWA launchers (Exec→xdg-open http://127.0.0.1:3000 ×8 lines, applications twins 600→755, mtime 14:41:24).
+    Restored all 4 byte-for-byte via cp -a from /home/tony/var/chaba/openchamber-desktop-icon-backup-25691221-144117/
+    — cmp IDENTICAL, sha256 match, modes 755/600, original mtimes, backup dir untouched. Residual: gio metadata::trusted=true
+    remains (GVfs metadata, benign). 3 spec-named fi'
+- at: 2026-12-21 14:55
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-144848-follow-up-requested-by-sibling no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 14:56
+  from: chaba
+  text: 'merge-sweep: merged 6a65c943 (dispatch/25691221-144848-follow-up-requested-by-sibling from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691221-144848-follow-up-requested-by-sibling.md)
+    — auto-closed'
+- at: 2026-12-21 14:56
+  from: local
+  text: 'pub milestone: card verified: openchamber-real-cause-readonly-diagnosis on idc03 — merged 6a65c943 (dispatch/25691221-144848-follow-up-requested-by-sibling
+    from tony-dell) -> origin/master — verified — a — merged 6a65c943 (dispatch/25691221-144848-follow-up-requested-by-sibling
+    from tony-dell) -> origin/master — verified — auto-closed [evt-1ae95b7fc5b3b929]'
+- at: 2026-12-21 14:56
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-144848-follow-up-requested-by-sibling,
+    branch dispatch/25691221-144848-follow-up-requested-by-sibling on tony-dell'
+- at: 2026-12-21 15:01
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 15:01
+  from: chaba
+  text: 'session-end checkpoint dd23f929: 1 leftover file(s) committed'
+- at: 2026-12-21 15:01
+  from: chaba
+  text: pushed dispatch/25691221-144848-follow-up-requested-by-sibling to origin
+- at: 2026-12-21 15:01
+  from: chaba
+  text: dispatch/25691221-144848-follow-up-requested-by-sibling already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-21 14:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 14:56
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691221-144848-follow-up-requested-by-sibling.md

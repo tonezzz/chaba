@@ -1,0 +1,70 @@
+title: tony-macbook excluded from dispatch routing — option (b) of
+  macbook-dispatch-push-guard
+subtitle: runner_fleet prose now declares tony-macbook script-only while
+  its push path is broken; option (a) ansible push-cred restore filed as
+  follow-up card
+icon: ban
+
+context:
+  card: macbook-dispatch-push-guard
+  ref: OPS-1865
+  incident: "~19 historical defer events — 'push guard: no push:chaba
+    label and git push --dry-run fails' on tony-macbook (runner-agent
+    push_guard_reason). Any dispatch claimed there finishes work it
+    cannot land: the close-out push fails and the branch strands.
+    Runner currently inactive so impact is latent."
+  decision: "Card spec offered (a) ansible playbook installing deploy
+    key + pushurl + push:chaba label on the macbook checkout (host
+    state), or (b) exclude tony-macbook from dispatch routing in SSOT
+    until (a) lands. Chose (b) now + (a) as follow-up — the host is a
+    suspend-prone laptop, so the safe interim state is 'not in the
+    dispatch fleet' rather than 'in the fleet with broken creds'."
+
+shipped:
+  runner_fleet_prose:
+    what: "docs/ssot/kanban/ssot.kanban.yml execution.concurrency.
+      runner_fleet — tony-macbook's served types changed from
+      (dispatch+script) to (script — dispatch SUSPENDED 2026-12-06 ...).
+      dispatch_repos.fleet_capabilities() now reports
+      types={script} for the host, so unsatisfiable_reasons flags any
+      dispatch card pinned to it ('serves [script], not dispatch')
+      instead of letting it starve silently. Script-type claims are
+      unaffected — the host still has git + repo-sync."
+    verified: "fleet_capabilities() parse checked live in the worktree;
+      pinned dispatch card -> ['tony-macbook serves ['script'], not
+      dispatch']; pinned script card -> []; unpinned dispatch card ->
+      []. tests/board/test_queue_starvation.py +
+      test_fleet_host_parsing.py: 38 passed."
+  followup_card:
+    what: "macbook-push-chaba-creds-restore (SYS-1871, backlog, dispatch
+      type, NOT queued) — spec'd the option-(a) work: diagnose the
+      push --dry-run failure on-host, ansible playbook for deploy key +
+      pushurl + live probe verify, then push:chaba label + prose flip
+      back to dispatch+script. Credential changes need Tony's approval."
+
+notes:
+  - "runner_fleet prose is the DECLARED claim surface — live claim
+    gating is each host's unit env (RUNNER_LABELS/RUNNER_CAP) plus the
+    push probe; nothing on tony-macbook reads this file to decide
+    claims. The exclusion is therefore declarative: it fixes routing
+    truth everywhere the fleet table is consulted (queue warnings,
+    unclaimable flags, fleet-health) and documents intent. Hard
+    enforcement while the runner is off = keep runner-agent inactive;
+    if it is reactivated before (a) lands it will claim-and-defer on
+    the push guard exactly as before — no worse than today."
+  - "fleet-health fleet() parses every '<host>:' mark regardless of
+    types, so tony-macbook stays under audit (push-probe drift keeps
+    flagging until creds land)."
+  - "Pre-existing prose/live drift noted but untouched: jobs doc
+    2026-11-25 recorded live RUNNER_CAP=4/RUNNER_MAX_LOAD_PC=1.0 while
+    prose says cap 2 gate 0.8 — fleet-health's label-vs-probe audit
+    owns that class of drift."
+
+followups:
+  - "macbook-push-chaba-creds-restore (SYS-1871) — option (a); on
+    completion flip runner_fleet back to dispatch+script and add
+    push:chaba to the host's RUNNER_LABELS."
+  - "systemd/macbook-day-awake.service exists to keep the macbook
+    awake AS a dispatch runner — revisit whether the daytime-awake
+    job should idle while dispatch is suspended (host-state change,
+    belongs with the (a) card or a separate ops decision)."

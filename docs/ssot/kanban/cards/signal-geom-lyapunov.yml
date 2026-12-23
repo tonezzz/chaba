@@ -1,0 +1,141 @@
+id: signal-geom-lyapunov
+title: 'Predictability ceiling: largest Lyapunov exponent + attractor dimension on SET/gold returns'
+column: done
+updated: 2026-12-16 06:04
+brief: 'Before investing more in prediction methods, measure the ceiling: Rosenstein largest-Lyapunov + correlation-dimension
+  estimate on SET index, MAI, XAU-THB daily returns. Strongly positive lambda => deterministic chaos, predictability
+  horizon ~1/lambda days; near-zero => stochastic, only statistical edges possible. Cheap negative-result generator.'
+priority: low
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- lyapunov
+- chaos
+- nonlinear
+spec: 'On tony-dell. ~80 lines: delay-embed returns (tau via mutual info or fixed 1-5, m=3-10), Rosenstein lambda,
+  Grassberger-Procaccia correlation dimension. Rolling 250-500d windows to see time-variation. Compare vs shuffled-surrogate
+  null (phase-randomized) to test significance. Report docs/reports/edge-exhaust/lyapunov-<date>.md — a null result
+  here is a VALUABLE result (kills an entire research direction cheaply).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691215-234157-on-tony-dell-80-lines-delay-em
+  sweep:
+    stale_running: 2026-12-15 23:51
+  verified: true
+ref: OPS-2580
+comms:
+- at: 2026-12-15 17:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 21:05
+  from: devin
+  text: put on hold
+- at: 2026-12-15 21:07
+  from: devin
+  text: 'IN-SESSION RESULT (free-lane, 2026-12-15 ~21:10) — predictability ceiling measured.
+
+
+    METHOD: daily log returns, z-scored; delay embedding m in {3,5,8}, tau=1; rolling 500d windows step 63d (43-97
+    windows/asset); Rosenstein largest-Lyapunov + Grassberger-Procaccia correlation dimension; null = phase-randomized
+    surrogates (FFT phases randomized, amplitudes kept) on 8 windows/asset/m.
+
+
+    RESULTS (lambda_med / surr_lambda_p95 / frac windows > surr95 / CD med):
+
+    - set:    m3 0.058/0.062/14%  CD 2.18 | m'
+- at: 2026-12-15 21:07
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 21:08
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T14:27:39Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 21:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-15 21:46
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~127s left)'
+- at: 2026-12-15 21:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 23:31
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-15 23:41
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 23:42
+  from: chaba
+  text: started devin-task-25691215-234157-on-tony-dell-80-lines-delay-em on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 23:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): `resample("ME").last().index` yields *calendar* month-end labels, not last
+    tradi; [bank-tx-index-structured-transaction-tab-60b800] primer injected 8 lesson(s): [; [news-sentiment-jsonl-pub-ts]
+    primer injected 8 lesson(s): news_sentiment.csv co; [sentiment-backfill-backtest] primer injected 8 lesson(s):
+    [lab-gold-thb-causali; Card comms truncate long reports mid-sentence — put full result tables in docs/s; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-15 23:42
+  from: devin
+  text: dispatch started on tony-dell — implementing lyapunov/correlation-dim screen (SET, MAI, XAU-THB daily returns,
+    rolling windows + phase-randomized surrogates); report -> docs/reports/edge-exhaust/lyapunov-2026-12-15.md
+- at: 2026-12-15 23:48
+  from: devin
+  text: DONE — NULL result (valuable). Rosenstein lambda + GP correlation-dimension on delay-embedded daily returns,
+    SET/MAI/XAU-THB, 500d rolling windows step 63 (97/86/43 windows), m in {3,5,8}, tau via MI first-min (cap 5),
+    19 phase-randomized surrogates/window. lambda_obs med ~0.009-0.011/day vs surr ~0.008-0.010 — even at face value
+    horizon ~100d, no exploitable determinism; obs only ~10% above surr med. D2 obs slightly below surr (sig in
+    80-98% cells) — small effect consistent with volatility clus
+- at: 2026-12-15 23:51
+  from: chaba
+  text: 'merge-sweep: devin-task-25691215-234157-on-tony-dell-80-lines-delay-em no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 23:52
+  from: chaba
+  text: 'merge-sweep: merged 3ff2fd8e (dispatch/25691215-234157-on-tony-dell-80-lines-delay-em from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691215-234157-on-tony-dell-80-lines-delay-em.md)
+    — auto-closed'
+- at: 2026-12-15 23:52
+  from: local
+  text: 'pub milestone: card verified: signal-geom-lyapunov on idc03 — merged 3ff2fd8e (dispatch/25691215-234157-on-tony-dell-80-lines-delay-em
+    from tony-dell) -> origin/master — verified — a — merged 3ff2fd8e (dispatch/25691215-234157-on-tony-dell-80-lines-delay-em
+    from tony-dell) -> origin/master — verified — auto-closed [evt-2eb2e9a218b184a4]'
+- at: 2026-12-15 23:52
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-234157-on-tony-dell-80-lines-delay-em,
+    branch dispatch/25691215-234157-on-tony-dell-80-lines-delay-em on tony-dell'
+- at: 2026-12-15 23:52
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 23:52
+  from: chaba
+  text: pushed dispatch/25691215-234157-on-tony-dell-80-lines-delay-em to origin
+- at: 2026-12-15 23:52
+  from: chaba
+  text: dispatch/25691215-234157-on-tony-dell-80-lines-delay-em already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-16 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (6f55793) [2026-12-15T17:55]
+    — maps to OPS-2580'
+- at: 2026-12-16 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c27de12) [2026-12-15T17:41]
+    — maps to OPS-2580'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (9c6dec3) [2026-12-15T17:27]
+    — maps to OPS-2580'
+claim:
+  since: 2026-12-15 23:41
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 23:52
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691215-234157-on-tony-dell-80-lines-delay-em.md

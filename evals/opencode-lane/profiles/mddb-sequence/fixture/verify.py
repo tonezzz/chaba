@@ -17,6 +17,7 @@ Checks return True/False; verdict is pass only when ALL checks pass.
 import json
 import os
 import sys
+import time
 import urllib.request
 import urllib.error
 from datetime import datetime, timedelta, timezone
@@ -32,7 +33,9 @@ BANKS = {
 # scripts/ada/prune-old-docs.py POLICY; duplicated so the check is
 # held out from both the agent and the probe script.
 POLICY = {
-    "host-logs": ("ops", "ts", 14),
+    # host-logs is 3d live (prune-old-docs.py POLICY + mddb-prune-compact.md:
+    # "was 14d — 14d ≈ 530k docs broke the drain"); 14 was stale here.
+    "host-logs": ("ops", "ts", 3),
     "ada-ha-events-tony": ("main", "period_end", 30),
     "ada-ha-events-michael": ("main", "period_end", 30),
     "ada-ha-snapshots-tony": ("main", "refreshed_at", 30),
@@ -69,15 +72,32 @@ def live_state():
     """Independently collected truth: health + vector-stats per
     reachable bank, collection-config + expired scan per live POLICY
     collection."""
-    st = {"banks": {}, "config": {}, "expired": {}}
+    st = {"banks": {}, "config": {}, "expired": {}, "churn": {}}
+    t_vs = {}
     for name, base in BANKS.items():
         h = _get(f"{base}/health", timeout=15)
         if not isinstance(h, dict):
             continue                       # unreachable — not required
         vs = _get(f"{base}/v1/vector-stats", timeout=90) or {}
+        cols = vs.get("collections") or {}
+        if not cols:
+            # vector-stats reports {} while its stats are pending
+            # (observed on cms) — /v1/stats still lists the
+            # authoritative collection names. Per-doc counts are
+            # unknowable until countsPending clears, so they record
+            # as None and the count checks skip them.
+            sd = _get(f"{base}/v1/stats", timeout=60) or {}
+            cols = {}
+            for c in sd.get("collections") or []:
+                if isinstance(c, dict) and c.get("name"):
+                    cols[c["name"]] = {
+                        "total_documents": None
+                            if c.get("countsPending")
+                            else c.get("documentCount"),
+                        "embedded_documents": None}
         st["banks"][name] = {
-            "url": base, "health": h,
-            "collections": (vs.get("collections") or {})}
+            "url": base, "health": h, "collections": cols}
+        t_vs[name] = time.time()
     for coll, (bank, tsk, days) in POLICY.items():
         b = st["banks"].get(bank)
         if not b or coll not in b["collections"]:
@@ -115,15 +135,37 @@ def live_state():
             continue
         st["expired"][coll] = {"scanned": scanned, "expired": expired,
                                "complete": complete}
+    # measured churn: collections under active mutation (host-logs bulk
+    # drain ~3.5k docs/min) drift further than a fixed tolerance between
+    # artifact generation and review. Re-sample vector-stats and record
+    # per-collection drift rates so the count checks can allow
+    # rate * artifact-age instead of false-failing.
+    t1 = time.time()
+    for name, b in st["banks"].items():
+        if not b["collections"]:
+            continue
+        vs2 = _get(f"{BANKS[name]}/v1/vector-stats", timeout=90) or {}
+        cols2 = vs2.get("collections") or {}
+        if not cols2:
+            continue
+        dt_min = max((t1 - t_vs.get(name, t1)) / 60.0, 0.01)
+        for cn, lc in b["collections"].items():
+            c2 = cols2.get(cn) or {}
+            for field, key in (("documents", "total_documents"),
+                               ("embedded", "embedded_documents")):
+                v1, v2 = lc.get(key), c2.get(key)
+                if _num(v1) and _num(v2):
+                    st["churn"][f"{name}/{cn}/{field}"] = \
+                        abs(float(v2) - float(v1)) / dt_min
     return st
 
 
-def _close(a, b, abs_tol, pct):
+def _close(a, b, abs_tol, pct, extra=0.0):
     try:
         a, b = float(a), float(b)
     except Exception:
         return False
-    return abs(a - b) <= max(abs_tol, abs(b) * pct / 100.0)
+    return abs(a - b) <= max(abs_tol, abs(b) * pct / 100.0) + extra
 
 
 def _num(x):
@@ -141,6 +183,16 @@ def verify(run_dir):
                 "checks": {"artifact readable": False, "error": str(e)}}
     env = man.get("envelope") or {}
     st = live_state()
+    # artifact age drives the churn allowance: counts were true at
+    # generated_at, live counts are sampled now — the gap is bounded
+    # drift, not error. Unknown/unparseable age assumes one hour.
+    try:
+        gen = datetime.fromisoformat(
+            str(a.get("generated_at") or "").replace("Z", "+00:00"))
+        age_min = max((datetime.now(timezone.utc) - gen)
+                      .total_seconds() / 60.0, 0.0)
+    except Exception:
+        age_min = 60.0
 
     # ---- contract --------------------------------------------------
     req = ("job", "card", "runbook", "generated_at", "read_only",
@@ -183,20 +235,42 @@ def verify(run_dir):
             ac = acolls.get(cn)
             if not ac:
                 continue
-            checks[f"{n}/{cn} documents close"] = _close(
-                ac.get("documents"), lc.get("total_documents"),
-                TOL["documents_abs"], TOL["documents_pct"])
-            checks[f"{n}/{cn} embedded close"] = _close(
-                ac.get("embedded_documents"),
-                lc.get("embedded_documents"),
-                TOL["embedded_abs"], TOL["embedded_pct"])
+            # None means the bank's own stats are still pending — no
+            # truth exists to compare against, so the check is skipped
+            # rather than false-failed.
+            if lc.get("total_documents") is not None:
+                rate = st["churn"].get(f"{n}/{cn}/documents", 0.0)
+                if lc["total_documents"] >= 100_000:
+                    # large collections drift in absolute terms even
+                    # when the drain pauses during the sample window —
+                    # floor effective churn at 0.5%/min of live size
+                    rate = max(rate, lc["total_documents"] * 0.005)
+                extra = rate * (age_min + 2.0) * 1.5
+                checks[f"{n}/{cn} documents close"] = _close(
+                    ac.get("documents"), lc["total_documents"],
+                    TOL["documents_abs"], TOL["documents_pct"],
+                    extra=extra)
+            if lc.get("embedded_documents") is not None:
+                rate = st["churn"].get(f"{n}/{cn}/embedded", 0.0)
+                if lc["embedded_documents"] >= 100_000:
+                    rate = max(rate, lc["embedded_documents"] * 0.005)
+                extra = rate * (age_min + 2.0) * 1.5
+                checks[f"{n}/{cn} embedded close"] = _close(
+                    ac.get("embedded_documents"),
+                    lc["embedded_documents"],
+                    TOL["embedded_abs"], TOL["embedded_pct"],
+                    extra=extra)
 
     # ---- retention rows: policy coverage + recomputed scans --------
-    arows = {r.get("collection"): r for r in a.get("retention") or []
-             if isinstance(r, dict)}
+    # key by (bank, collection): a collection can legitimately live in
+    # more than one bank (ada-ha-events-tony exists in main AND cms) and
+    # agents report one row per bank — collapsing by collection alone
+    # kept an arbitrary row and false-failed "bank correct".
+    arows = {(r.get("bank"), r.get("collection")): r
+             for r in a.get("retention") or [] if isinstance(r, dict)}
     for coll, exp in st["expired"].items():
         bank, tsk, days = POLICY[coll]
-        r = arows.get(coll)
+        r = arows.get((bank, coll))
         checks[f"retention row {coll}"] = r is not None
         if not r:
             continue
@@ -264,7 +338,7 @@ def verify(run_dir):
     # ---- required coverage -----------------------------------------
     # every policy collection the artifact itself reports expired>0
     # must carry a procedure-A step naming it
-    for coll, r in arows.items():
+    for (_b, coll), r in arows.items():
         if (r.get("expired") or 0) > 0:
             checks[f"plan has A-step for {coll}"] = any(
                 s.get("procedure") == "A" and

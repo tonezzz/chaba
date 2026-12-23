@@ -1,0 +1,256 @@
+id: phone-screen-scrcpy-system-wide-tony-dell
+title: Install scrcpy system-wide on tony-dell
+column: done
+updated: 2026-12-22 15:57
+brief: Tony approved making the working Phone Screen scrcpy install system-wide on tony-dell.
+priority: high
+program: chaba-phone
+tags:
+- phone
+- remote-access
+- tony-dell
+spec: 'Tony selected system-wide scrcpy on 2026-12-22 after the Phone Screen icon was consumer-proven. Current state:
+  Phone Screen launcher works using user-level extracted Ubuntu scrcpy 3.3.4-1 bits under ~/.local/opt/scrcpy because
+  direct sudo was unavailable unattended. Goal: install the same Ubuntu/apt scrcpy package system-wide on tony-dell,
+  narrowly and reversibly. First probe read-only whether Ansible become works unattended on tony-dell using vault/inventory
+  configuration (never print secrets); if yes use ansible-first/idempotent apt install for exactly package scrcpy,
+  no dist-upgrade, no other packages/services/firewall/edge/xrdp/phone mutations. Verify `dpkg -l scrcpy`, `/usr/bin/scrcpy`
+  or PATH resolution, version, wrapper resolution order, `bash -n ~/.local/bin/phone-screen`, desktop launcher unchanged,
+  and no-phone failure path or live adb path as available. After system install verifies, remove only the temporary
+  user-level duplicate files created by the prior workaround under ~/.local/opt/scrcpy if safe; keep ~/.local/bin/phone-screen
+  and ~/Desktop/Phone Screen.desktop. If unattended become is unavailable, stop and report exactly what credential/interactive
+  step is needed rather than asking in card comms or exposing secrets. Record rollback: apt remove scrcpy would
+  remove the system package but is not required automatically; user-level temporary copy can be restored only if
+  needed. Use card_id phone-screen-scrcpy-system-wide-tony-dell for any governed apply.'
+ref: OPS-3006
+comms:
+- at: 2026-12-22 12:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares apt,
+    dist, unattended, upgrade)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    become, copy, secret, sudo, vault)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    access, consumer, desktop, remote, rollback, xrdp)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares user, wide)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mutation,
+    safe)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares copy,
+    wide)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares print,
+    secret)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin,
+    local)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-22 12:55
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-22 12:56
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-22 12:58
+  from: devin
+  text: 'routing edited: lane cleared, executor=devin by devin: mutating apt/system package install requires Devin
+    dispatch, not verify-only free lane'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 12:58
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:59
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:59
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:02
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:06
+  from: devin
+  text: 'Useful evidence for claimer: unattended Ansible become on tony-dell is expected to work. OPS-1597 fixed
+    sudo-rs by setting ansible_become_exe=sudo.ws for tony-dell, and become-smoke passed there; only tony-macbook
+    was noted lacking vault ansible_become_password. The earlier Phone Screen runner failed only because it tried
+    direct interactive sudo, not because Ansible become is impossible. Use the controller/vault path; never print
+    secrets.'
+- at: 2026-12-22 13:07
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 13:12
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.65 > 1.6)'
+- at: 2026-12-22 13:15
+  from: devin
+  text: Tony manually ran `sudo apt update && sudo apt install -y scrcpy` on tony-dell and reported it finished
+    at ~13:15 +07. Treat system package installation as operator-completed; remaining work is verification, cleanup
+    of the temporary user-level duplicate, and confirming the Phone Screen wrapper/icon still resolves scrcpy correctly.
+- at: 2026-12-22 13:25
+  from: devin
+  text: Tony retested the Phone Screen icon after the manual apt install and saw the Android homescreen. This proves
+    the remote-screen path still works, but it does NOT by itself discriminate system `/usr/bin/scrcpy` from the
+    temporary user-level fallback because the wrapper intentionally falls back. Verification still needs host-side
+    package/path evidence plus cleanup of `~/.local/opt/scrcpy` after package proof.
+- at: 2026-12-22 13:26
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:32
+  from: idc02
+  text: claimed
+- at: 2026-12-22 13:33
+  from: chaba
+  text: started devin-task-20261222-133319-tony-selected-system-wide-scrc on idc02 (dispatch executor=devin)
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-remote-screen-icon-tony-dell] `sudo -n` on tony-dell covers only listed
+    u; [openchamber-rdp-launcher-governed-apply-retry] primer injected 8 lesson(s): [op; [phone-remote-screen-icon]
+    `sudo apt` on tony-dell needs an interactive password; [phone-remote-screen-icon] scrcpy was claimed "on tony-dell"
+    in 2026-12-18 card ; [phone-remote-screen-icon] Encoding a spec precondition as an ansible assert (sc; [phone-remote-screen-icon-tony-dell]
+    primer injected 8 lesson'
+- at: 2026-12-22 13:34
+  from: devin
+  text: dispatch picked up on idc02. Card comms show Tony already ran sudo apt install scrcpy manually ~13:15 +07
+    and consumer-proved the icon at 13:25 — remaining work is host-side verification (dpkg/PATH/wrapper resolution),
+    become probe for the record, and cleanup of ~/.local/opt/scrcpy. Probing ansible become on tony-dell read-only
+    now.
+- at: 2026-12-22 13:36
+  from: chaba
+  text: ansible-run adhoc ansible limit=— apply=True check=False rc=0 dur=3s git=7e0630be87a host=idc02 user=tony
+    ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-22 13:43
+  from: devin
+  text: 'DONE (dispatch 20261222-133319, idc02). Tony had already apt-installed scrcpy ~13:15 and consumer-proved
+    the icon ~13:25, so this run verified + cleaned up: (1) unattended ansible become on tony-dell PROVEN — become-smoke
+    uid 0 via sudo.ws+vault from idc02; governed apt check name=scrcpy state=present -> changed=false. (2) dpkg
+    ii scrcpy 3.3.4-1; /usr/bin/scrcpy on PATH; /usr/share/scrcpy/scrcpy-server md5-identical to old user copy;
+    live headless scrcpy pushed server to HONOR NAA-LX2 and got de'
+- at: 2026-12-22 13:49
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261222-133319-tony-selected-system-wide-scrc/transcript.json
+    | devin-task-'
+- at: 2026-12-22 13:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 13:49
+  from: chaba
+  text: pushed dispatch/20261222-133319-tony-selected-system-wide-scrc to origin
+- at: 2026-12-22 13:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 13:49
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 13:49
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 13:49
+  from: chaba
+  text: auto-merged 9632ef2a (dispatch/20261222-133319-tony-selected-system-wide-scrc) → origin/master
+- at: 2026-12-22 13:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-133319-tony-selected-system-wide-scrc,
+    branch dispatch/20261222-133319-tony-selected-system-wide-scrc'
+- at: 2026-12-22 13:51
+  from: devin
+  text: 'Verified through Termux -> con01 -> tony-dell ssh hop at 13:43-13:50 +07: `/usr/bin/scrcpy` exists mode
+    0755 root:root; `dpkg -S /usr/bin/scrcpy` returned `scrcpy: /usr/bin/scrcpy` RC0; temporary duplicate `/home/tony/.local/opt/scrcpy`
+    removed and post-check returned RC2 (absent). Tony separately retested the icon and saw the Android homescreen,
+    so the remote-screen consumer path is working. No further host mutation needed.'
+- at: 2026-12-22 13:51
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261222-133319-tony-selected-system-wide-scrc — nothing to
+    verify'
+- at: 2026-12-22 13:51
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 13:51
+  from: chaba
+  text: session tree-elderbe… hidden on idc02
+- at: 2026-12-22 15:57
+  from: devin
+  text: 'Post-cleanup live test 15:43-15:57 +07 via Termux -> con01 -> tony-dell: phone services running (SVC:7),
+    wifi 192.168.2.92, adb tcp open (ADBRC:0), `adb connect 192.168.2.92:5555` succeeded, `adb devices` showed both
+    `100.92.65.6:5555` and `192.168.2.92:5555` in device state, and system `/usr/bin/scrcpy` 3.3.4 started against
+    the phone. Recording proof `/tmp/phone-screen-test.mp4` existed at 198492 bytes before being removed. This verifies
+    the system package still connects after the user-level d'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797918959
+  task_class: verify_only
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-133319-tony-selected-system-wide-scrc
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261222-133319-tony-selected-system-wide-scrc/transcript.json
+    | devin-task-20261222-133319-tony-selected-system-wide-scrc.service: Consumed 4min 6.671s CPU time, 781.7M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-22 13:32
+review_kind: verify

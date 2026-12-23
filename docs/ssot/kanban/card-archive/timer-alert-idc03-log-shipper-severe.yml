@@ -1,0 +1,1528 @@
+id: timer-alert-idc03-log-shipper-severe-history
+title: History archive for card timer-alert-idc03-log-shipper-severe
+kind: card-history-archive
+comms:
+- at: 2026-11-08 10:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-08 10:39
+  from: devin
+  text: '[still suspicious] Last run (11-08 10:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 11:39
+  from: devin
+  text: '[still suspicious] Last run (11-08 11:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 11:49
+  from: devin
+  text: '[still suspicious] Last run (11-08 11:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 11:59
+  from: devin
+  text: '[still suspicious] Last run (11-08 11:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 12:09
+  from: devin
+  text: '[still suspicious] Last run (11-08 11:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 12:19
+  from: devin
+  text: '[still suspicious] Last run (11-08 11:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 12:29
+  from: devin
+  text: '[still suspicious] Last run (11-08 11:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 12:39
+  from: devin
+  text: '[still suspicious] Last run (11-08 12:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 12:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 12:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 13:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 12:31) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 13:06
+  from: devin
+  text: 'Verified recovered 2026-11-08: same mddb-embed runaway root cause; manual start -> ExecMainStatus=0 success.'
+- at: 2026-11-08 13:06
+  from: devin
+  text: closed by devin
+- at: 2026-11-08 13:29
+  from: devin
+  text: re-spawned from report page
+- at: 2026-11-08 13:37
+  from: chaba
+  text: started devin-task-20261108-133712-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 13:39
+  from: chaba
+  text: started devin-task-20261108-133912-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 13:40
+  from: devin
+  text: '[still suspicious] Last run (11-08 13:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 13:40
+  from: devin
+  text: '[dispatch] investigating re-spawned alert on idc03 — checking journal + mddb-embed state'
+- at: 2026-11-08 13:40
+  from: chaba
+  text: started devin-task-20261108-134037-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 13:40
+  from: devin
+  text: '[dispatch] investigating log-shipper-severe timeout on idc03 (last run 11-08 09:31 result=timeout)'
+- at: 2026-11-08 13:44
+  from: devin
+  text: '[dispatch] journal reviewed: every hourly run has timed out since 11-07 ~15:31 (22+), each killed mid-scan
+    -> severe-user cursor stuck at 11-07 12:25 (~25h backlog), window grows hourly = self-sustaining wedge. Root
+    cause: journalctl scan >150s leg timeout; _run() SIGKILLs bash but journalctl grandchild holds the stdout pipe
+    so subprocess.run re-wait blocks past the 600s unit timeout. Trigger: ada-memory-sync flood (~19k lines/hr)
+    resumed 11-07 ~14:00. Draining backlog via transient unit now.'
+- at: 2026-11-08 13:46
+  from: chaba
+  text: started devin-task-20261108-134648-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 13:47
+  from: chaba
+  text: started devin-task-20261108-134732-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 13:47
+  from: devin
+  text: '[devin] picked up — investigating log-shipper-severe.service timeout on idc03 (last run 11-08 09:31)'
+- at: 2026-11-08 13:51
+  from: devin
+  text: '[still suspicious] Last run (11-08 13:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 13:54
+  from: chaba
+  text: started devin-task-20261108-135409-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 13:58
+  from: chaba
+  text: started devin-task-20261108-135800-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 13:59
+  from: chaba
+  text: started devin-task-20261108-135859-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 13:59
+  from: chaba
+  text: started devin-task-20261108-135917-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 13:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 14:00
+  from: chaba
+  text: started devin-task-20261108-140016-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:01
+  from: chaba
+  text: started devin-task-20261108-140143-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:04
+  from: chaba
+  text: started devin-task-20261108-140240-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:04
+  from: devin
+  text: Investigating log-shipper-severe.service timeout on idc03 (last run 11-08 09:31). Checking journal + timer
+    config.
+- at: 2026-11-08 14:06
+  from: chaba
+  text: started devin-task-20261108-140611-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:07
+  from: chaba
+  text: started devin-task-20261108-140724-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:07
+  from: devin
+  text: '[dispatch] picked up — verifying current state on idc03 (prior session drained backlog via transient unit;
+    checking if wedge cleared)'
+- at: 2026-11-08 14:11
+  from: chaba
+  text: started devin-task-20261108-141125-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:12
+  from: chaba
+  text: started devin-task-20261108-141237-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:13
+  from: devin
+  text: '[dispatch] picked up on tony-macbook — checking idc03 journal + drain state (prior session reported backlog
+    drain via transient unit at 13:44)'
+- at: 2026-11-08 14:14
+  from: chaba
+  text: started devin-task-20261108-141434-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:14
+  from: devin
+  text: '[devin] investigating log-shipper-severe timeout on idc03 — pulling journal + unit config'
+- at: 2026-11-08 14:15
+  from: chaba
+  text: started devin-task-20261108-141529-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:16
+  from: chaba
+  text: started devin-task-20261108-141634-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:20
+  from: chaba
+  text: started devin-task-20261108-141958-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:22
+  from: chaba
+  text: started devin-task-20261108-142212-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:23
+  from: chaba
+  text: started devin-task-20261108-142309-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:24
+  from: chaba
+  text: started devin-task-20261108-142413-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:25
+  from: chaba
+  text: started devin-task-20261108-142456-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:25
+  from: chaba
+  text: started devin-task-20261108-142509-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:25
+  from: chaba
+  text: 'tony-macbook defers: runner at cap (2/2)'
+- at: 2026-11-08 14:25
+  from: devin
+  text: '[dispatch] picked up on tony-macbook — prior session root-caused journalctl leg-timeout wedge + pipe-holding
+    grandchild; verifying current idc03 state'
+- at: 2026-11-08 14:27
+  from: chaba
+  text: started devin-task-20261108-142722-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:28
+  from: chaba
+  text: started devin-task-20261108-142825-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:28
+  from: chaba
+  text: started devin-task-20261108-142832-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:29
+  from: chaba
+  text: started devin-task-20261108-142923-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:29
+  from: devin
+  text: '[still suspicious] Last run (11-08 14:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 14:30
+  from: chaba
+  text: started devin-task-20261108-143031-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:31
+  from: chaba
+  text: started devin-task-20261108-143101-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:31
+  from: chaba
+  text: started devin-task-20261108-143128-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:34
+  from: chaba
+  text: started devin-task-20261108-143350-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:34
+  from: chaba
+  text: started devin-task-20261108-143359-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:35
+  from: chaba
+  text: started devin-task-20261108-143505-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:35
+  from: chaba
+  text: started devin-task-20261108-143547-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:35
+  from: chaba
+  text: started devin-task-20261108-143556-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:36
+  from: chaba
+  text: started devin-task-20261108-143644-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:37
+  from: chaba
+  text: started devin-task-20261108-143710-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:37
+  from: chaba
+  text: started devin-task-20261108-143731-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:38
+  from: chaba
+  text: started devin-task-20261108-143803-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:39
+  from: chaba
+  text: started devin-task-20261108-143903-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:39
+  from: chaba
+  text: started devin-task-20261108-143904-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:39
+  from: chaba
+  text: started devin-task-20261108-143939-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:39
+  from: devin
+  text: '[still suspicious] Last run (11-08 14:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 14:40
+  from: chaba
+  text: started devin-task-20261108-144006-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:40
+  from: chaba
+  text: started devin-task-20261108-144031-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:41
+  from: chaba
+  text: started devin-task-20261108-144110-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:42
+  from: chaba
+  text: started devin-task-20261108-144210-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:42
+  from: chaba
+  text: started devin-task-20261108-144210-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:42
+  from: chaba
+  text: started devin-task-20261108-144212-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:43
+  from: chaba
+  text: started devin-task-20261108-144316-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:43
+  from: chaba
+  text: started devin-task-20261108-144349-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:44
+  from: chaba
+  text: started devin-task-20261108-144412-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:44
+  from: chaba
+  text: started devin-task-20261108-144440-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:45
+  from: chaba
+  text: started devin-task-20261108-144514-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:45
+  from: chaba
+  text: started devin-task-20261108-144517-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:46
+  from: chaba
+  text: started devin-task-20261108-144631-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:47
+  from: chaba
+  text: started devin-task-20261108-144719-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:47
+  from: chaba
+  text: started devin-task-20261108-144722-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:48
+  from: chaba
+  text: started devin-task-20261108-144728-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 14:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 14:50
+  from: chaba
+  text: started devin-task-20261108-145031-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:51
+  from: chaba
+  text: started devin-task-20261108-145055-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:51
+  from: chaba
+  text: started devin-task-20261108-145113-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:52
+  from: chaba
+  text: started devin-task-20261108-145219-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:52
+  from: chaba
+  text: started devin-task-20261108-145215-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:52
+  from: chaba
+  text: started devin-task-20261108-145234-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:53
+  from: chaba
+  text: started devin-task-20261108-145315-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:54
+  from: chaba
+  text: started devin-task-20261108-145412-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:54
+  from: chaba
+  text: started devin-task-20261108-145439-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:55
+  from: chaba
+  text: started devin-task-20261108-145529-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:55
+  from: chaba
+  text: started devin-task-20261108-145527-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 14:56
+  from: chaba
+  text: started devin-task-20261108-145608-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:56
+  from: chaba
+  text: started devin-task-20261108-145638-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:57
+  from: chaba
+  text: started devin-task-20261108-145726-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:57
+  from: chaba
+  text: started devin-task-20261108-145754-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 14:58
+  from: chaba
+  text: started devin-task-20261108-145833-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:59
+  from: chaba
+  text: started devin-task-20261108-145927-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 14:59
+  from: chaba
+  text: started devin-task-20261108-145936-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:01
+  from: chaba
+  text: started devin-task-20261108-150108-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:01
+  from: chaba
+  text: started devin-task-20261108-150110-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 15:01
+  from: devin
+  text: '[still suspicious] Last run (11-08 14:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 15:02
+  from: chaba
+  text: started devin-task-20261108-150220-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:05
+  from: chaba
+  text: started devin-task-20261108-150459-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:05
+  from: chaba
+  text: started devin-task-20261108-150458-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 15:06
+  from: chaba
+  text: started devin-task-20261108-150644-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:07
+  from: chaba
+  text: started devin-task-20261108-150657-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:08
+  from: chaba
+  text: started devin-task-20261108-150800-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:08
+  from: chaba
+  text: started devin-task-20261108-150804-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:09
+  from: chaba
+  text: started devin-task-20261108-150912-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:09
+  from: chaba
+  text: started devin-task-20261108-150929-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:09
+  from: chaba
+  text: started devin-task-20261108-150956-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:11
+  from: chaba
+  text: started devin-task-20261108-151054-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 15:11
+  from: chaba
+  text: started devin-task-20261108-151059-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:11
+  from: chaba
+  text: started devin-task-20261108-151108-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:12
+  from: chaba
+  text: started devin-task-20261108-151216-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:12
+  from: chaba
+  text: started devin-task-20261108-151239-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:13
+  from: chaba
+  text: started devin-task-20261108-151314-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:14
+  from: chaba
+  text: started devin-task-20261108-151403-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:14
+  from: chaba
+  text: started devin-task-20261108-151407-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:15
+  from: chaba
+  text: started devin-task-20261108-151522-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:15
+  from: chaba
+  text: started devin-task-20261108-151524-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:16
+  from: chaba
+  text: started devin-task-20261108-151609-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:17
+  from: chaba
+  text: started devin-task-20261108-151701-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:17
+  from: chaba
+  text: started devin-task-20261108-151726-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:19
+  from: chaba
+  text: started devin-task-20261108-151953-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:20
+  from: chaba
+  text: started devin-task-20261108-152024-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:21
+  from: chaba
+  text: started devin-task-20261108-152113-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:21
+  from: chaba
+  text: started devin-task-20261108-152116-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:22
+  from: chaba
+  text: started devin-task-20261108-152220-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:22
+  from: chaba
+  text: started devin-task-20261108-152241-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:22
+  from: chaba
+  text: started devin-task-20261108-152242-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 15:23
+  from: chaba
+  text: started devin-task-20261108-152322-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:24
+  from: chaba
+  text: started devin-task-20261108-152406-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:24
+  from: chaba
+  text: started devin-task-20261108-152424-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:25
+  from: chaba
+  text: started devin-task-20261108-152527-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:25
+  from: chaba
+  text: started devin-task-20261108-152528-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:26
+  from: chaba
+  text: started devin-task-20261108-152641-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:27
+  from: chaba
+  text: started devin-task-20261108-152731-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:27
+  from: chaba
+  text: started devin-task-20261108-152748-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:28
+  from: chaba
+  text: started devin-task-20261108-152840-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:29
+  from: chaba
+  text: started devin-task-20261108-152919-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:29
+  from: devin
+  text: '[still suspicious] Last run (11-08 15:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 15:30
+  from: chaba
+  text: started devin-task-20261108-153047-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:30
+  from: chaba
+  text: started devin-task-20261108-153048-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:31
+  from: chaba
+  text: started devin-task-20261108-153138-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:32
+  from: chaba
+  text: started devin-task-20261108-153217-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:34
+  from: chaba
+  text: started devin-task-20261108-153430-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:34
+  from: chaba
+  text: started devin-task-20261108-153435-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 15:36
+  from: chaba
+  text: started devin-task-20261108-153557-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:36
+  from: chaba
+  text: started devin-task-20261108-153637-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:37
+  from: chaba
+  text: started devin-task-20261108-153719-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:38
+  from: chaba
+  text: started devin-task-20261108-153827-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:38
+  from: chaba
+  text: started devin-task-20261108-153844-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:39
+  from: chaba
+  text: started devin-task-20261108-153931-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:39
+  from: devin
+  text: '[still suspicious] Last run (11-08 15:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 15:40
+  from: chaba
+  text: started devin-task-20261108-154002-timer-log-shipper-severe-on-id on tony-macbook (dispatch)
+- at: 2026-11-08 15:40
+  from: chaba
+  text: started devin-task-20261108-154019-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:40
+  from: chaba
+  text: started devin-task-20261108-154036-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:41
+  from: chaba
+  text: started devin-task-20261108-154133-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:42
+  from: chaba
+  text: started devin-task-20261108-154159-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:42
+  from: chaba
+  text: started devin-task-20261108-154240-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:43
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 0.88 > 0.8)'
+- at: 2026-11-08 15:43
+  from: chaba
+  text: started devin-task-20261108-154330-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:43
+  from: chaba
+  text: started devin-task-20261108-154334-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:44
+  from: chaba
+  text: started devin-task-20261108-154446-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:45
+  from: chaba
+  text: started devin-task-20261108-154457-timer-log-shipper-severe-on-id on tony-omen (dispatch)
+- at: 2026-11-08 15:46
+  from: chaba
+  text: started devin-task-20261108-154642-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:50
+  from: chaba
+  text: started devin-task-20261108-155013-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 15:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 15:53
+  from: chaba
+  text: started devin-task-20261108-155257-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:56
+  from: chaba
+  text: started devin-task-20261108-155612-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:57
+  from: chaba
+  text: started devin-task-20261108-155736-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 15:59
+  from: chaba
+  text: started devin-task-20261108-155952-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-08 16:01
+  from: devin
+  text: '[still suspicious] Last run (11-08 15:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 17:29
+  from: devin
+  text: '[still suspicious] Last run (11-08 17:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 17:39
+  from: devin
+  text: '[still suspicious] Last run (11-08 17:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 17:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 17:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 18:01
+  from: devin
+  text: '[still suspicious] Last run (11-08 17:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 18:30
+  from: devin
+  text: '[still suspicious] Last run (11-08 18:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 18:40
+  from: devin
+  text: '[still suspicious] Last run (11-08 18:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 18:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 18:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 19:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 18:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 19:30
+  from: devin
+  text: '[still suspicious] Last run (11-08 19:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 19:40
+  from: devin
+  text: '[still suspicious] Last run (11-08 19:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 19:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 19:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 20:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 19:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 21:30
+  from: devin
+  text: '[still suspicious] Last run (11-08 21:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 21:40
+  from: devin
+  text: '[still suspicious] Last run (11-08 21:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 21:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 21:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 22:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 21:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 22:30
+  from: devin
+  text: '[still suspicious] Last run (11-08 22:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 22:40
+  from: devin
+  text: '[still suspicious] Last run (11-08 22:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 22:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 22:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 23:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 22:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 23:30
+  from: devin
+  text: '[still suspicious] Last run (11-08 23:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 23:40
+  from: devin
+  text: '[still suspicious] Last run (11-08 23:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-08 23:50
+  from: devin
+  text: '[still suspicious] Last run (11-08 23:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 00:00
+  from: devin
+  text: '[still suspicious] Last run (11-08 23:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 00:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 00:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 00:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 00:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 00:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 00:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 01:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 00:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 01:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 01:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 01:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 01:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 01:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 01:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 02:01
+  from: devin
+  text: '[still suspicious] Last run (11-09 01:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 02:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 02:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 02:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 02:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 02:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 02:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 03:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 02:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 03:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 03:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 03:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 03:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 03:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 03:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 04:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 03:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 04:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 04:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 04:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 04:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 04:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 04:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 05:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 04:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 05:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 05:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 05:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 05:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 05:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 05:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 06:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 05:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 06:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 06:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 06:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 06:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 06:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 06:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 07:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 06:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 07:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 07:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 07:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 07:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 07:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 07:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 08:00
+  from: devin
+  text: '[still suspicious] Last run (11-09 07:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 08:30
+  from: devin
+  text: '[still suspicious] Last run (11-09 08:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 08:40
+  from: devin
+  text: '[still suspicious] Last run (11-09 08:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 08:50
+  from: devin
+  text: '[still suspicious] Last run (11-09 08:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 09:01
+  from: devin
+  text: '[still suspicious] Last run (11-09 08:11) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-09 09:08
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-09 09:09
+  from: chaba
+  text: 'tony-omen defers: runner at cap (3/3)'
+- at: 2026-11-09 09:11
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-09 09:27
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 3.35 > 1.0)'
+- at: 2026-11-09 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.73 > 1.0)'
+- at: 2026-11-09 09:28
+  from: idc02
+  text: claimed
+- at: 2026-11-09 09:28
+  from: chaba
+  text: started devin-task-20261109-092813-timer-log-shipper-severe-on-id on idc02 (dispatch)
+- at: 2026-11-09 09:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.37 > 0.85)'
+- at: 2026-11-09 09:28
+  from: devin
+  text: '[dispatch] picked up on idc02 — pulling idc03 journal + checking whether prior leg-timeout fix landed'
+- at: 2026-11-09 09:31
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261109-092813-timer-log-shipper-severe-on-id.service:'
+- at: 2026-11-09 09:31
+  from: chaba
+  text: restarted zombie claim as devin-task-20261109-093123-timer-log-shipper-severe-on-id on idc02 — claim committed
+    but the response was lost (OPS-1071)
+- at: 2026-11-09 09:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261108-133712-timer-log-shipper-severe-on-id failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/20261108-133712-timer-log-shipper-severe-on-id by
+    hand.'
+- at: 2026-11-09 13:36
+  from: devin
+  text: '[auto-resolved] last run result=success at 11-09 13:04 — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-09 13:36
+  from: tony
+  text: closed by tony
+- at: 2026-11-09 13:40
+  from: devin
+  text: '[auto-resolved] last run result=success at 11-09 13:04 — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-09 13:40
+  from: tony
+  text: closed by tony
+- at: 2026-11-09 13:51
+  from: devin
+  text: '[auto-resolved] last run result=success at 11-09 13:04 — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-09 13:51
+  from: tony
+  text: closed by tony
+- at: 2026-11-12 10:24
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-12 10:24
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-12 10:12) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 10:43
+  from: devin
+  text: '[still suspicious] Last run (11-12 10:12) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 11:13
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 11:13
+  from: tony
+  text: closed by tony
+- at: 2026-11-12 16:52
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-12 16:52
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-12 16:12) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 17:08
+  from: devin
+  text: '[still suspicious] Last run (11-12 16:12) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 17:13
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 17:13
+  from: tony
+  text: closed by tony
+- at: 2026-11-12 17:24
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-12 17:24
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-12 17:12) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 17:34
+  from: devin
+  text: '[still suspicious] Last run (11-12 17:12) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 18:13
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 19:14
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 19:21
+  from: backlog-spec-enrich
+  text: skipped — The card has already been auto-resolved by timer-sentinel with subsequent successful runs, making
+    the issue obsolete.
+- at: 2026-11-12 20:14
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 21:14
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 22:14
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 23:13
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-12 23:13
+  from: tony
+  text: closed by tony
+- at: 2026-11-12 23:25
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-12 23:25
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-12 23:12) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-12 23:35
+  from: devin
+  text: '[still suspicious] Last run (11-12 23:12) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-13 00:15
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-13 01:14
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-13 01:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
+- at: 2026-11-13 02:13
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-13 02:13
+  from: tony
+  text: closed by tony
+- at: 2026-11-13 18:35
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-13 18:35
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-13 18:12) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-13 18:43
+  from: devin
+  text: '[still suspicious] Last run (11-13 18:12) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-13 19:14
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-13 19:14
+  from: tony
+  text: closed by tony
+- at: 2026-11-14 14:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:09
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:06
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:15
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:36
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:38
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:05
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:16
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:06
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:02
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:07
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 09:30
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 09:30
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 09:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 09:40
+  from: devin
+  text: '[still suspicious] Last run (11-19 09:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 10:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-19 10:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-19 10:30
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 10:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 10:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 10:40
+  from: devin
+  text: '[still suspicious] Last run (11-19 10:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 11:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-19 11:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-19 11:30
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 11:30
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 11:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 11:40
+  from: devin
+  text: '[still suspicious] Last run (11-19 11:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 12:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-19 12:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-19 12:30
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 12:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 12:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 12:40
+  from: devin
+  text: '[still suspicious] Last run (11-19 12:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 13:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-19 13:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-19 13:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 13:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 13:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 13:40
+  from: devin
+  text: '[still suspicious] Last run (11-19 13:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 14:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-19 14:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-19 14:30
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-19 14:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-19 14:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 14:40
+  from: devin
+  text: '[still suspicious] Last run (11-19 14:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-19 15:10
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-19 15:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-19 17:04
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:50
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:42
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-22 04:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 04:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 04:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 04:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 04:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 05:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 05:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 05:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 05:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 05:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 05:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 05:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 06:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 06:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 06:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 06:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 06:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 06:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 06:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 07:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 07:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 07:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 07:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 07:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 07:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 07:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 08:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 08:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 08:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 08:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 08:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 08:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 08:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 09:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 09:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 09:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 09:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 09:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 09:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 09:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 10:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 10:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 10:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 10:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 10:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 10:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 10:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 11:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 11:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 11:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 11:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 11:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 11:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 11:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 12:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 12:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 12:31
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 12:31
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 12:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 12:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 12:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 13:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 13:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 13:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 13:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 13:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 13:41
+  from: devin
+  text: '[still suspicious] Last run (11-22 13:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 14:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 14:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 14:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 14:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 14:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 14:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 14:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 15:11
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 15:11
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 15:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 15:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 15:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 15:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 15:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 16:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 16:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 16:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 16:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 16:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 16:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 16:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 17:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 17:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 17:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 17:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 17:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 17:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 17:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 18:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 18:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 18:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 18:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 18:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 18:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 18:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 19:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 19:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 19:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 19:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 19:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 19:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 19:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 20:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 20:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 20:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 20:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 20:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 20:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 20:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 21:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 21:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 21:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 21:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 21:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 21:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 21:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 22:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 22:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 22:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 22:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 22:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 22:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 22:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 23:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-22 23:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-22 23:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-22 23:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-22 23:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-22 23:42
+  from: devin
+  text: '[still suspicious] Last run (11-22 23:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-23 00:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-23 00:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-23 00:32
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-23 00:32
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-23 00:13) of `log-shipper-severe.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-23 00:42
+  from: devin
+  text: '[still suspicious] Last run (11-23 00:13) of `log-shipper-severe.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u log-shipper-severe.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-23 01:12
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'

@@ -1,0 +1,146 @@
+title: 'Daily trading loop Phase 2 — intraday track vs plan (12:45 + 16:00 ICT)'
+subtitle: Mark open plan positions against the live session; alert only on material deviation
+icon: clock
+
+date: 2026-12-18
+card: daily-trading-loop-phase-2-intraday-trac-d39c3e
+parent: trading-strategy-evaluation-program
+parent_doc: docs/ssot/jobs/trading/2026-12-16-daily-trading-loop.yml
+
+jobs:
+  - trading-daily-track-midday  # 12:45 ICT tony_dell
+  - trading-daily-track-close   # 16:00 ICT tony_dell
+
+spec:
+  source: >
+    OPS-2640 Phase 2 (Tony directive 2026-12-16, same directive as
+    Phase 1): intraday tracking ~12:45 and ~16:00 ICT — mark open plan
+    positions vs plan (fill quality vs assumed price, unrealized P&L,
+    invalidation hits) using the set_intraday 1h archive. Publish ONLY
+    on material deviation — noise policy: progress throttled, never
+    heartbeat-to-telegram; quiet checks stay in journal/marks only.
+    ChabaGold TG via tg_send.send_gold_bot on material deviations only
+    (ChabaGold is the continuous review surface).
+
+architecture:
+  summary: >
+    daily_loop.py 'track' mode is the third sibling of brief/reconcile.
+    It reuses shadow_alerts' journal/marks/wiki helpers and
+    regime_postclose's intraday overlay, adds a live-bar top-up via
+    collect_set_intraday's own fetch_chart+merge_csv (same append/
+    dedupe convention as the 17:15 collector, scoped to tracked names
+    + ^SET.BK/^MAI.BK so a run stays ~a dozen Yahoo requests), and
+    writes kind=track journal records (daily-loop:track:<date>:<slot>,
+    deduped — first run wins) outside the position family so the
+    scoreboard is untouched. loop_state.json["track"] carries the
+    episode throttle + per-slot run summary; state.json stays
+    shadow-alerts-owned.
+  tracked_scope: >
+    Open journal positions (entry records still status=open after
+    _fold_journal) PLUS open plan-bridge episodes (the paper executions
+    of the day's plans — kind=shadow-position with shadow.variant=
+    plan-bridge). Book-level shadow snapshots (ticker=None) are
+    excluded. As of 2026-12-18 the live journal has ZERO open
+    positions — all neglect-liquidity basket entries were closed
+    2026-12-14 by strategy-retired exits, so track runs currently
+    exercise the plan-check path only.
+  marks: >
+    Per position per slot: mark = last 1h-bar close whose ICT date is
+    today (None when the archive has no bars for today — non-trading
+    day, pre-open, fetch failure; stale marks NEVER alert),
+    mark_ts in ICT, prev_close = last bar of the previous session,
+    unrealized_pct vs entry_px, day_ret_pct vs prev close, and for
+    bridges fill_vs_assumed_pct vs the EOD close strictly before
+    entry_date (_eod_close_before — set100->set50->pit_stocks->mai.csv
+    chain, date-filtered unlike eod_mark's latest-close shortcut).
+    Fresh rows append to marks.jsonl (trading-daily-marks/v1, slot
+    field added) with verbatim-dedupe so manual reruns don't double
+    rows; a newer bar (different mark_ts) still appends — the file is
+    an observation timeseries, marks_latest keeps the freshest.
+  deviations: >
+    Material thresholds: |unrealized| >= 5%, |day move| >= 4%,
+    |fill-vs-assumed| >= 2%, any invalidation hit. Invalidation is
+    evaluated two ways: bridge exit_rule px<sma200 against the
+    regime_postclose SMA200 (today's MAI bar overlaid on the EOD
+    series), and per-strategy plan conditioners that can flip
+    intraday — mai-dual-momentum 'MAI close < SMA200 -> exit' and
+    set-daily-gainer-ls 'SET trailing-126d <= 0 -> flat'. Only FRESH
+    overlays count (close_source=set_intraday_1h) — an invalidation
+    verdict on stale EOD data would be a false alert; when bars are
+    missing the check records 'not evaluated' instead. Arm-flips
+    (conditioners newly met on a flat plan) stay informational — the
+    17:30 reconcile makes the authoritative close call.
+  throttle: >
+    material = any deviation. The alert signature is a hash of the
+    sorted categorical sig keys (kind+sid+ticker+band — bands
+    unrealized (5,10), daymove (4,7) so a worsening deviation re-alerts
+    while a persisting one does not). ChabaGold TG + /publish fire
+    ONLY when material AND sig != loop_state.track.alert.sig —
+    episode-scoped: same material set at close slot stays quiet, any
+    change (new/worse/resolved-then-recurring) fires with idempotency
+    key daily-track:<day>:<slot>:<sig|quiet>. A quiet run resets
+    alert=null so the next material deviation always fires.
+  premerge_guard: >
+    condition_path only checks daily_loop.py EXISTS — it does, from
+    Phase 1, without the track mode. The exec therefore guards on
+    '.venv/bin/python daily_loop.py track --help' succeeding (rc=0
+    post-merge, rc=2 pre-merge -> log skip line, exit 0) so timer
+    fires before the merge lands are clean no-ops, not rc=2 failures.
+
+artifacts:
+  - experiments/trading-strategy-eval/daily_loop.py (track mode,
+    ~+600 lines — _refresh_intraday/_intraday_session/_eod_close_before/
+    _tracked_positions/_position_track_row/_position_deviations/
+    _track_plan_checks/track_record/track_text/run_track, ICT tz,
+    TRACK_* thresholds, --slot/--no-fetch flags)
+  - experiments/trading-strategy-eval/shadow_alerts.py (render_
+    journal_page 'Intraday tracking' section — last 6 track records +
+    latest deviations)
+  - docs/ssot/infrastructure/ssot.jobs.yml (trading-daily-track-
+    midday + trading-daily-track-close)
+  - systemd/generated/tony_dell/trading-daily-track-{midday,close}.
+    {service,timer}
+
+verification: >
+  Synthetic fixture (/tmp/make_track_fixture.py -> /tmp/trackfix,
+  ~740 bdays EOD + hand-built 1h bars + journal with open position,
+  plan-bridge, two plans): dry-run showed all deviation classes —
+  TESTA unrealized +6.0% + day-move +6.0% (band b1), MAI bridge
+  invalidation px<sma200 firing for BOTH the bridge exit rule and the
+  plan invalidation, fill-quality +0.24% under threshold. Real
+  (non-dry) runs verified journal dedupe (rerun -> journal_appended=0),
+  alert throttle (same sig -> alert_fire=false), marks verbatim
+  dedupe, quiet path (material=false -> publish 'skipped — no
+  material deviation', alert reset to null, marks still appended),
+  and both slots writing distinct journal_ids. Fixture caveat found
+  and fixed: load_mai dropna's ~226 warmup rows so regime_postclose's
+  SMA200 recompute needs >200 post-dropna rows — fixture uses ~740
+  bdays; production mai.csv (since 2002) is far deeper.
+
+  LIVE on tony-dell 2026-12-18 ~20:30 ICT against production
+  ~/set-eval/shadow-alerts via scratch stage dir
+  ~/set-eval/track-stage/{trading-strategy-eval,gold-thb-usd-causality
+  ->exec-checkout symlink} (kept for pre-merge manual runs; the exec
+  checkout itself is untouched): 'track --slot close' rc=0 —
+  journal_appended=1 (daily-loop:track:2026-12-18:close, kind=track),
+  marks_appended=0 (ZERO open positions live — all basket entries
+  closed 2026-12-14 strategy-retired; the marks path is
+  synthetic-verified only until a position re-opens), plan_checks=6
+  all evaluated clean, refresh fetched 42 fresh 1h rows each for
+  ^SET.BK/^MAI.BK (added=0 — 17:15 collect already current, dedupe
+  held), material=false -> publish skipped, no ChabaGold (quiet
+  check), wiki revid 2066 pushed WITH the new Intraday tracking
+  section, loop_state.json['track'] recorded. Units installed:
+  trading-daily-track-{midday,close}.timer enabled/active — next
+  fires 2026-12-19 12:49 / 16:04 ICT; pre-merge guard verified
+  (track --help rc=2 on exec checkout -> clean skip).
+
+followups:
+  - first scheduled post-merge fire verification (first real run
+    writes from the exec checkout once chaba-repo-sync lands the
+    merge; pre-merge fires skip rc=0 by design)
+  - marks.jsonl slot-field consumers — shadow_alerts.marks_latest keys
+    on (strategy_id,ticker) only — midday+close marks for the same
+    name collapse to latest, which is the intended 'freshest wins'
+  - a position-bearing day is the first live exercise of the
+    deviation/TG/publish path — watch daily-loop.log + ChabaGold

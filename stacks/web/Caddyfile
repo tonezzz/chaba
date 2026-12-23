@@ -43,6 +43,10 @@ http://127.0.0.1:8080 {
 	bind 127.0.0.1
 	root * /srv/public
 
+	handle /health {
+		respond "ok" 200
+	}
+
 	# Ensure PWA shell and catalog metadata are always revalidated
 	@pwa_shell path_regexp (\.(html|json|yml)|/)$
 	header @pwa_shell Cache-Control "no-cache"
@@ -209,6 +213,17 @@ http://127.0.0.1:8080 {
 		}
 	}
 
+	# Kaewta persona lane (ada-kk :8007) — same-origin for ada-hub native
+	# voice REST+ws; added 2026-12-22 (route ada-kk in ssot.routes.yml).
+	handle /apps/ha/ada-kk {
+		redir * /apps/ha/ada-kk/ 308
+	}
+	handle /apps/ha/ada-kk/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
 	handle /apps/ada_ha_tony {
 		redir * /apps/ha/ada-tony 308
 	}
@@ -316,6 +331,53 @@ http://127.0.0.1:8080 {
 	handle_path /apps/dance2energy/* {
 		root * /srv/public/apps/dance2energy
 		file_server
+	}
+
+	# KK music library — navidrome on tony-dell :4533 over rclone
+	# gdrive:KK-Music mount (OPS-2690 zero-copy). API+stream same-origin
+	# for viz/wiki/phoneapp; UI stays on :4533 direct (no basepath support).
+	handle /apps/navidrome {
+		redir * /apps/navidrome/ 308
+	}
+	handle_path /apps/navidrome/* {
+		reverse_proxy 127.0.0.1:4533
+	}
+
+	# Immich API proxy for the ada-hub Photos tab — Immich has no CORS
+	# headers, so the https hub must reach it same-origin (ada-hub-
+	# persona-media-pwa). API key stays client-side; tailnet-only.
+	handle /apps/immich {
+		redir * /apps/immich/ 308
+	}
+	handle_path /apps/immich/* {
+		reverse_proxy 100.72.146.39:2283
+	}
+
+	# chaba-phone kanban PWA proxy for the ada-hub Board tab — the phone
+	# serves plain http on tailnet :8000, so a direct iframe is
+	# mixed-content-blocked on the https hub; same-origin proxy fixes it
+	# (ada-hub-persona-media-pwa). handle_path strips the prefix so the
+	# phoneapp sees native /kanban and /api/* paths; its JS uses
+	# API=/apps/phoneapp/api when served under the prefix.
+	handle /apps/phoneapp {
+		redir * /apps/phoneapp/kanban 308
+	}
+	handle_path /apps/phoneapp/* {
+		reverse_proxy 100.92.65.6:8000
+	}
+
+	# Apache Guacamole pilot (browser RDP/SSH) — quadlets guacd+guacamole
+	# on tony-dell, JDBC auth in chaba-postgres-16. The webapp lives at the
+	# upstream /guacamole context: handle_path strips /apps/guac, rewrite
+	# re-prefixes /guacamole so assets + websocket-tunnel stay same-origin.
+	# reverse_proxy upgrades the guacd websocket automatically. Auth is
+	# guacamole's own login; tailnet/LAN edge only (no public route).
+	handle /apps/guac {
+		redir * /apps/guac/ 308
+	}
+	handle_path /apps/guac/* {
+		rewrite * /guacamole{uri}
+		reverse_proxy 127.0.0.1:8090
 	}
 
 	handle /apps/vms-snap {
@@ -459,41 +521,6 @@ http://127.0.0.1:8080 {
 		reverse_proxy frigate:5000
 	}
 
-	handle /apps/trade/api/* {
-		uri strip_prefix /apps/trade
-		reverse_proxy 100.102.134.91:9002 {
-			header_up Host localhost
-			header_up X-Forwarded-Prefix /apps/trade
-		}
-	}
-
-	handle /apps/trade/api/ws/* {
-		uri strip_prefix /apps/trade
-		reverse_proxy 100.102.134.91:9002 {
-			header_up Host localhost
-			header_up X-Forwarded-Prefix /apps/trade
-			header_up Connection {>Connection}
-			header_up Upgrade {>Upgrade}
-		}
-	}
-
-	handle /api/ws/* {
-		reverse_proxy 100.102.134.91:9002 {
-			header_up Host localhost
-			header_up Connection {>Connection}
-			header_up Upgrade {>Upgrade}
-		}
-	}
-
-	handle /apps/trade {
-		redir * /apps/trade/ 308
-	}
-	handle_path /apps/trade/* {
-		root * /srv/public/apps/trade
-		header Cache-Control "public, max-age=3600"
-		file_server
-	}
-
 	handle /apps/node-red {
 		redir * /apps/node-red/ 308
 	}
@@ -540,6 +567,27 @@ http://127.0.0.1:8080 {
 
 	handle /apps/sw.js {
 		root * /srv/public/apps/sw.js
+		file_server
+	}
+
+	# Authelia forward-auth pilot (card authelia-totp-sso-pilot, 2026-12-05):
+	# password + TOTP required before the static pilot page is served.
+	# Rollback = delete this block (instant revert, no other route touched).
+	# Portal: https://tony-dell.taila0626a.ts.net:8446 (tailscale serve -> :9091)
+	handle /apps/authelia-pilot {
+		redir * /apps/authelia-pilot/ 308
+	}
+	# NOTE: `handle` (not handle_path) so {uri} keeps the full path for
+	# X-Forwarded-Uri; header_up pins the edge-visible scheme/host because
+	# the :80->:8080 hop rewrites Host and reports scheme http.
+	handle /apps/authelia-pilot/* {
+		forward_auth 127.0.0.1:9091 {
+			uri /api/authz/forward-auth
+			copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+			header_up X-Forwarded-Proto "https"
+			header_up X-Forwarded-Host "tony-dell.taila0626a.ts.net"
+		}
+		root * /srv/public
 		file_server
 	}
 

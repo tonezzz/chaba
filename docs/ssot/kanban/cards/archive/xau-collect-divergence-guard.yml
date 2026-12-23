@@ -1,0 +1,62 @@
+id: xau-collect-divergence-guard
+title: 'collect.py: divergence guard for xau_usd.csv (stale-tick freeze)'
+column: done
+updated: 2026-12-22 04:21
+brief: 'xau_usd.csv was rebuilt 2026-12-13 (OPS-2298) after ~180 frozen Alpha Vantage bad prints contaminated signals
+  — 7 landed on strategy signal dates. collect.py''s append-only merge has no guard: a future stale tick freezes
+  the same way. Now that xau_usd_ohlc.csv (GC=F truth) exists in the same dir, use it as the cross-check reference.'
+priority: medium
+spec: 'Goal: prevent stale/bad daily prints entering xau_usd.csv again.
+
+
+  Context: OPS-2298 found ~180 frozen bad prints (AV ticks frozen by append-only merge); verified vs GLD on 2026-01-30
+  crash day. Rebuild replaced 3,831 closes with GC=F. xau_usd_ohlc.csv (GC=F OHLC, same collect.py run) is now the
+  trusted reference series.
+
+
+  Spec (implementer''s choice, keep simple):
+
+  1. In collect.py, after fetching the AV close for a new date, cross-check vs xau_usd_ohlc.csv close for the same
+  date when both exist: if |diff| > ~2%, do NOT append the AV value — prefer the GC=F value (or skip+log).
+
+  2. Also guard intraday sanity: |daily ret| > ~15% vs prior close -> quarantine + log (gold''s real worst day in
+  window ~12%).
+
+  3. On guard trip: write a warning line to the collect log + optionally a board comms/inbox note if it persists
+  >2 consecutive days.
+
+  4. Backfill check: run once over existing xau_usd.csv to confirm zero remaining divergences vs ohlc (should be
+  clean post-rebuild).
+
+
+  Done-when: a synthetic bad tick test proves the guard rejects it; live collect runs clean for a week; comment
+  on OPS-2298.'
+ref: OPS-2336
+comms:
+- at: 2026-12-13 17:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 17:42
+  from: devin
+  text: 'Implemented + landed on master ff26bac77a8 (collect.py). Spec deviated for the better — explain:
+
+
+    CONTEXT CHANGE since carding: a dispatch already landed two pieces today — (a) xau_usd.csv now sources GC=F
+    directly (the AV stale-tick failure mode is dead at the source), (b) a warn-only >15% jump guard (commit 86847d942be).
+    What was missing: hard rejection (frozen rows are permanent; warn leaves the bad row in place forever) and protection
+    against the two files diverging.
+
+
+    WHAT SHIPPED (two layer'
+- at: 2026-12-13 17:42
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-14 20:12
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+review_kind: verify
+action:
+  status: done

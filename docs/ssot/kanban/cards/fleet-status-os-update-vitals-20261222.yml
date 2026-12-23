@@ -1,0 +1,59 @@
+id: fleet-status-os-update-vitals-20261222
+title: 'fleet-status: surface OS update state (upgradable count, reboot-required, last run) in host vitals'
+column: done
+updated: 2026-12-22 10:06
+brief: 'Tony ask 2026-12-22: ''when I ask about host statuses, I''d expect to know the overall recent update status
+  added along with resources usage and any warning.'' Extend scripts/chaba/fleet-status.py host-vitals probe (one
+  ssh per host already) to also collect: apt upgradable count, /var/run/reboot-required presence + age, last os-update.yml
+  run result if recorded. Renders into the fleet-status memory section so status answers include update freshness
+  + warnings alongside load/mem/disk.'
+priority: medium
+spec: 'Source: scripts/chaba/fleet-status.py host-vitals collector (~/.local/state/fleet-vitals.jsonl snapshots).
+  Keep it one extra remote command per host, fail-soft. Warnings to surface: reboot-required pending, upgradable
+  backlog >threshold (e.g. >50), last update failed. Do NOT write to ada-* MDDB banks.'
+ref: OPS-2974
+comms:
+- at: 2026-12-22 09:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-playbook-fleet-apt-dist-20261222'' (doing/idle shares
+    20261222, apt, upgradable)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-propagate-rerank-flags'' (backlog/idle shares
+    age, memory)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares reboot,
+    ssh)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares include)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-digest-limit-100-arbitrary-page'' (backlog/idle shares recent)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, pending,
+    ssh)'
+- at: 2026-12-22 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares memory, result)'
+- at: 2026-12-22 10:06
+  from: devin
+  text: 'DONE — merged to master e638cb7a07d. fleet-status.py @@OS@@ probe now carries upgradable count + reboot-required(+age/pkgs)
+    + last_update (os-update.yml stamps /var/lib/chaba/os-update-last post-verify); renders as ''upd'' column +
+    warn reasons (>=50 upgradable or reboot pending). Verified live: all hosts upd=0 post-reboot, tony-macbook=1
+    phased holdback, michael-ha ''-'' (no apt). State files backfilled with the 2026-12-22 run.'
+- at: 2026-12-22 10:06
+  from: devin
+  text: moved backlog -> done
+action:
+  status: done
+claim: {}

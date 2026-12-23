@@ -1,0 +1,91 @@
+title: 'vi-eval sealed-OOS window — only vi-eval-refresh sees sealed verdicts'
+subtitle: DEV-2430 slice 5 (card skill-gym-slice5-sealed-oos); repo-only, no unit changes
+date: 2026-12-15
+icon: lock
+
+card: skill-gym-slice5-sealed-oos
+parent: trading-skill-gym-tools-for-clawbot-herm-2eef71 (DEV-2430)
+
+job: vi-eval-refresh
+host: tony_dell
+
+decision:
+  summary: >
+    Anti-overfit layer for the skill gym. The trailing 8 quarterly
+    score dates (SEAL_QUARTERS=8 in scripts/vi-evaluate.py; currently
+    2024-12-31..2026-09-30) are the sealed holdout. Every run splits
+    score dates into tuning (< sealed_from) and sealed (>= sealed_from)
+    sets. The committed docs/reports/vi-eval-<date>.{json,md} is the
+    pre-seal tuning view only — its header states the exclusion. The
+    sealed pass runs only inside vi-eval-refresh.service (auto-detected
+    via /proc/self/cgroup matching unit name vi-eval-refresh.service —
+    no ExecStart or ssot.jobs.yml exec change needed) or with an
+    explicit --sealed flag on the job host, and writes
+    data/vi-eval/sealed/sealed-<date>.json plus an audit line in
+    data/vi-eval/sealed-audit.jsonl. data/ is gitignored, so sealed
+    verdicts can never reach origin — dispatch/dev sessions
+    structurally cannot see them.
+  writer_rule: >
+    Convention + audit log (the spec's allowed enforcement): the only
+    sanctioned writer is vi-eval-refresh.service. Every sealed write
+    appends {at, host, user, via:{job_cgroup,cli_flag}, git_head,
+    sealed_from, n_sealed_dates, n_strategies, partial, artifact} to
+    data/vi-eval/sealed-audit.jsonl; sealed-pass exceptions are audited
+    too and never block the tuning-report commit (the ExecStart chain
+    continues). Off-job --sealed runs are permitted but produce only
+    checkout-local artifacts and show job_cgroup:false in the audit.
+  consumer_rule: >
+    scripts/vi-skill-eval.py restricts screen + walk-forward to tuning
+    dates and reads the newest non-partial sealed artifact on the
+    local host for acceptance.sealed_oos. Bar = screen bar on the
+    sealed window (n_obs>=MIN_OBS at 3m, no INSUFFICIENT-DATA, positive
+    3m IC mean). accepted requires DSR>=0.95 AND sealed pass AND
+    sufficient data; only reachable on the job host. Verdicts:
+    accepted / sealed-fail / oos-pending / rejected /
+    insufficient-data / screen-fail.
+  boundary_flag: >
+    --sealed-from YYYY-MM-DD (both scripts) may move the boundary only
+    EARLIER — a later date would unseal the holdout, so it is ignored
+    with a warning. Unsealing is a code change (SEAL_QUARTERS /
+    SCORE_END), not a flag.
+  verification: >
+    python3 -m py_compile scripts/vi-evaluate.py
+    scripts/vi-skill-eval.py scripts/vi-eval-feedback.py
+    python3 -c "import importlib.util; s=importlib.util.spec_from_file_location('v','scripts/vi-evaluate.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); ds=m.vib.quarter_ends(m.SCORE_START,m.SCORE_END); print(m.default_sealed_from(ds), m.split_sealed(ds, m.default_sealed_from(ds))[0][-1])"
+    # expect: 2024-12-31 2024-09-30
+    # smoke-verified 2026-12-15 on tony-macbook: --limit 8 run prints
+    # "tuning=10 sealed=8 (from=2024-12-31) sealed_mode=False", report
+    # JSON carries sealed_window + score_dates ending 2024-09-30;
+    # --sealed --limit correctly skips the sealed pass; synthetic
+    # artifact round-trips through write_sealed_artifact +
+    # sealed_oos_status (pass/fail/pending) and the audit log.
+    # First REAL sealed verdict lands with the 2026-12-16 07:30 run —
+    # or sooner via `python3 scripts/vi-evaluate.py --sealed` in
+    # ~/CascadeProjects/chaba on tony-dell; then:
+    #   ls data/vi-eval/sealed/ && tail -1 data/vi-eval/sealed-audit.jsonl
+  files:
+    - scripts/vi-evaluate.py (seal split, --sealed/--sealed-from,
+      sealed artifact + audit writers, sealed_oos_status reader)
+    - scripts/vi-skill-eval.py (tuning-only screen/walk-forward,
+      real sealed_oos acceptance, new verdict states)
+    - scripts/vi-eval-feedback.py (board note — sealed artifact
+      filename only, never numbers)
+    - docs/kb/skill-gym.md (sealed window protocol + acceptance gate)
+    - docs/ssot/infrastructure/ssot.jobs.yml (vi-eval-refresh note only
+      — not rendered into units, no drift)
+  caveats: >
+    ansible/playbooks/vi-eval-run.yml apply mode intentionally does NOT
+    seal — manual actuator runs produce the tuning view only, matching
+    "monthly job is the only writer". The first post-change monthly
+    report diffs against the old full-window vi-eval-2026-12-14.json,
+    so vi-eval-feedback.py will likely post one material-delta comment
+    (window shrank 18->10 dates) — expected transition noise, not a
+    strategy change. Sealed artifacts are per-checkout: if the tony-dell
+    exec checkout is rebuilt, sealed history restarts with the next
+    monthly run (the audit log lives in the same place). The door can
+    only return accepted=true on the job host — that is the gate
+    working, not a bug.
+  note: >
+    No secrets, no unit changes, no ssot.jobs.yml exec edits — repo
+    only per card spec. Protocol doc: docs/kb/skill-gym.md "Sealed
+    window protocol".

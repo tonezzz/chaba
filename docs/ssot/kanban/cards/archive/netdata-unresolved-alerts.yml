@@ -1,0 +1,158 @@
+id: netdata-unresolved-alerts
+title: Netdata unresolved alerts — tony-dell swap, idc03 CPU, tony-omen swap-thrash
+column: done
+updated: 2026-12-19 04:24
+brief: 'From the 2026-12-06 Netdata alert digest (1577 mails, Aug 10 - Nov 30, tonezzzz@gmail.com): 22 host/metric
+  pairs never sent a Resolved notice. Top offenders: tony-dell swap memory x317, idc03 CPU x256, tony-omen swap-thrash
+  x202. Netdata mail stopped ~Nov 30 (likely Community-plan downgrade) so these may be stale — verify current state
+  before treating as live incidents.'
+priority: medium
+spec: 'Investigate each unresolved pair: check current metric state (netdata API or host health), close stale ones,
+  fix live ones. Source digest mail: Netdata alert digest (1577 mails, Aug 10 - Nov 30) in gmail.'
+ref: OPS-2021
+comms:
+- at: 2026-12-06 19:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-08 20:23
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-08 20:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.53 > 0.7)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:23
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-08 20:28
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 20:36
+  from: mn01
+  text: claimed
+- at: 2026-12-08 20:36
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-08 20:37
+  from: chaba
+  text: started devin-task-20261208-203706-investigate-each-unresolved-pa on mn01 (dispatch executor=claude)
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [net-wedge-watchdog-auto-restart-networkm-35a510] primer injected 8 lesson(s):
+    [; [timer-alert-idc03-chaba-host-ready-check] [resolved] mn01 venv probe failed bec; [timer-catalog-batch-2-codify-remaining-5-153127]
+    primer injected 8 lesson(s): [; [tony-dell-memory-pressure-swap-exhaustion] primer injected 8 lesson(s): [fleet-;
+    Audit "expected-but-absent" findings decay fast on live hosts — always re-verify; [timer-alert-idc03-mddb-embed-probe]
+    RESOLVED 2026-11-27: roo'
+- at: 2026-12-08 20:46
+  from: devin
+  text: 'raised request reboot-window-needed-mn01-idc02-idc03-al-e8557a: Reboot window needed: mn01, idc02, idc03
+    all have /var/run/reboot-required pending (linux-image-6.8.0-151). mn01 reboot '
+- at: 2026-12-08 20:46
+  from: devin
+  text: 'Triage done — all 22 unresolved pairs re-verified live (netdata per-host API + ssh). 8 stale/resolved (con01
+    cpu+reboot, tony-dell/tony-omen load, idc03+tony-dell disk, mn01 mem+RAM90, tony-macbook reboot). 10 live but
+    already carded: idc03 cpu ~99% + swap 73% (idc03-cpu-saturation doing), idc02 swap ~100% zram + cpu ~95% (idc02-memory-swap-pressure
+    review), tony-dell swap 98% chronic, tony-omen swap-thrash flapping w/ inference bursts. 4 cloud-meta mails
+    = no action. NEW: reboot-required pendin'
+- at: 2026-12-08 20:48
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261208-203706-investigate-each-unresolved-pa/transcript.json
+    | devin-task-20261208-'
+- at: 2026-12-08 20:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:48
+  from: chaba
+  text: pushed dispatch/20261208-203706-investigate-each-unresolved-pa to origin
+- at: 2026-12-08 20:48
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:48
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'merge-sweep: merged 12b54523 (dispatch/20261208-203706-investigate-each-unresolved-pa from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-203706-investigate-each-unresolved-pa.md)
+    — held in review (open request(s) [''reboot-window-needed-mn01-idc0''] block close)'
+- at: 2026-12-08 20:49
+  from: local
+  text: 'pub milestone: card verified: netdata-unresolved-alerts on idc03 — merged 12b54523 (dispatch/20261208-203706-investigate-each-unresolved-pa
+    from mn01) -> origin/master — verified — held i — merged 12b54523 (dispatch/20261208-203706-investigate-each-unresolved-pa
+    from mn01) -> origin/master — verified — held in review (open request(s) [''reboot-windo [evt-1aa5675dbb522766]'
+- at: 2026-12-08 20:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-203706-investigate-each-unresolved-pa,
+    branch dispatch/20261208-203706-investigate-each-unresolved-pa on mn01'
+- at: 2026-12-08 21:02
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''reboot-window-needed-mn01-idc0''] block close)'
+- at: 2026-12-08 21:05
+  from: tony
+  text: 'answered reboot-window-needed-mn01-idc02-idc03-al-e8557a: proceed'
+- at: 2026-12-08 21:05
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-08 21:06
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-10 21:25
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261207-123008-investigate-each-unresolved-pa
+    head 91bf55ae → origin refs/heads/wip/dispatch/20261207-123008-investigate-each-unresolved-pa'
+- at: 2026-12-19 04:24
+  from: tony
+  text: archived (8d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261208-203706-investigate-each-unresolved-pa/transcript.json | devin-task-20261208-203706-investigate-each-unresolved-pa.service:
+    Consumed 28.305s CPU time over 9min 38.803s wall clock time, 697.9M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-08 21:02
+claim:
+  since: 2026-12-08 20:36
+requests:
+- id: reboot-window-needed-mn01-idc02-idc03-al-e8557a
+  ask: 'Reboot window needed: mn01, idc02, idc03 all have /var/run/reboot-required pending (linux-image-6.8.0-151).
+    mn01 reboot kills dispatch sessions; idc03 is the served writer. Schedule reboots when convenient — or reply
+    to defer.'
+  status: answered
+  at: 2026-12-08 20:46
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:06
+  note: verified — evidence checks green, closing itself

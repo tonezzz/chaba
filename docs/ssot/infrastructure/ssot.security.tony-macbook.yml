@@ -18,7 +18,7 @@ expected_exposure:
   - { listener: "127.0.0.54:53",  class: loopback, service: "systemd-resolved", optional: true }
 
 remote_access:
-  sshd: { port: 22, user: tony, password_auth: "yes", note: "OpenSSH on Ubuntu; fleet keys: omen id_ed25519_macbook, dell cascade + mcp-debug. Verified 2026-10-27: stock sshd — no sshd_config.d dropins, PasswordAuthentication unset (default yes); hardening pending Tony paste-block, card host-hardening-residuals" }
+  sshd: { port: 22, user: tony, password_auth: "yes", note: "OpenSSH on Ubuntu; DECLARED EXCEPTION in ssot.sshd-hardening.yml (pending Tony decision, card host-hardening-residuals). Since 2026-12-04 managed by 60-chaba-hardening.conf via ansible/playbooks/sshd-hardening.yml — all other directives at fleet baseline (was stock Ubuntu defaults: logingracetime 120, maxauthtries 6, x11/forwarding yes). Stock *.conf Include is active, so no sshd_config edit needed." }
   recovery: { physical: "laptop", tailscale_ssh: "not enabled" }
 
 firewall:

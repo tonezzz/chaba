@@ -34,7 +34,7 @@ when the sweep completes; exit 1 only when the sweep itself cannot run
 unit's own journal signal for the next tick.
 
 Env: BOARD_API / RUNNER_API override the board-api base URL,
-     JOB_SWEEP_STATE, JOB_SWEEP_WINDOW (default '14 days ago'),
+     JOB_SWEEP_STATE, JOB_SWEEP_WINDOW (default '7 days ago'),
      JOB_SWEEP_NO_ALERT=1 (evaluate + print, no board writes).
 """
 from __future__ import annotations
@@ -60,6 +60,13 @@ except ImportError:  # pragma: no cover - all jobs hosts ship PyYAML
     sys.exit(2)
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+# expected_alert_exit contract lives in scripts/lib/alert_exit.py —
+# shared with the timer-timeline collector + timer-sentinel so all
+# watchdogs read the same markers (card timer-sentinel-expected-alert-
+# exit-gap). Re-exported names keep this module's surface unchanged.
+from alert_exit import (  # noqa: E402
+    ALERT_EXIT_MARKERS, alert_exit_grep, alert_exit_ok)
 MANIFEST = REPO / "docs" / "ssot" / "infrastructure" / "ssot.jobs.yml"
 UNIT_DIR = Path.home() / ".config" / "systemd" / "user"
 STATE = Path(os.environ.get(
@@ -71,20 +78,29 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
 # lines) blew the old 60s probe timeout and left the sweep blind. Narrow
 # the default scan so journalctl emits far fewer lines; the failure
 # thresholds are unchanged and still catch streaks/zero-success windows.
-WINDOW = os.environ.get("JOB_SWEEP_WINDOW", "14 days ago")
+# Follow-up: 14d still scanned too much on large/busy journals; 7d keeps
+# consecutive-fail/zero-success detection intact while cutting scan volume.
+WINDOW = os.environ.get("JOB_SWEEP_WINDOW", "7 days ago")
 
 CONSEC_MIN = 3
-# Some watch jobs (retry-storm-watch, netdata-nodes-watch) deliberately
-# exit 1 when they file an alert — that nonzero exit IS their alerting
+# Some watch jobs (retry-storm-watch, aihub-credit-usage-sweep) deliberately
+# exit nonzero when they file an alert — that nonzero exit IS their alerting
 # contract, not a broken activation. The newest activation ending in one
-# of these stdout markers counts as a successful completion for health
-# purposes; a failure without a marker still flags normally.
-ALERT_EXIT_MARKERS = (
-    "alert filed:", "alert muted", "recovered (silent)", "ok — checks=",
-)
+# of the shared ALERT_EXIT_MARKERS (scripts/lib/alert_exit.py) counts as a
+# successful completion for health purposes; a failure without a marker
+# still flags normally.
 SUMMARY_EVERY_S = 20 * 3600      # still-failing digest cadence (~daily)
+# Chronic escalation (card fleet-jobs-chronic-failure-triage,
+# 2026-12-18): a job failing >7d or >=CHRONIC_CONSEC consecutive
+# activations gets a dedicated job-chronic-<job>-<host> pin card —
+# the per-host job-auto-health triage blob drowns offenders that
+# persist for weeks (doc-mirror@con01 consec=32 et al). Thresholds
+# mirror scripts/chaba/fleet-status.py's chronic age-class.
+CHRONIC_CONSEC = 20
+CHRONIC_AGE_S = 7 * 86400
 # OPS-1529: 60s was too tight for large per-unit JSON journals; a timeout
 # here is sweep-level blindness, not a job failure. Bounded headroom only.
+# Narrow window (above) is the primary guard; timeout stays generous.
 JOURNAL_TIMEOUT = 240
 CTL_TIMEOUT = 15
 MAX_ERROR_LEN = 160
@@ -177,11 +193,7 @@ def journal_marker_events(unit: str, since: str) -> tuple[list, str]:
     or an alert-contract line, so --grep emits ~1000x fewer lines; job
     stdout is refetched per-unit only for failing activations
     (enrich_last_error)."""
-    u = unit.replace(".", "\\.")
-    grep = (
-        rf"^(Starting|Started|Finished|Failed to start) {u}"
-        rf"|{u}: (Deactivated successfully|Succeeded|Failed with result)"
-        r"|alert filed:|alert muted|recovered \(silent\)|ok — checks=")
+    grep = alert_exit_grep(unit)
     base = ["journalctl", "--user", "-u", unit, "--since", since,
             "-o", "json", "--no-pager", "-q"]
     rc, out = sh(base[:4] + ["--grep", grep] + base[4:],
@@ -268,26 +280,6 @@ def _is_informative(msg: str) -> bool:
     return len(s) >= 4 and not BOILER_RE.match(s)
 
 
-def alert_exit_ok(unit: str, events: list) -> bool:
-    """Newest activation completed via the watcher's alert-exit contract.
-
-    Scans only the tail after the latest Starting/Started marker, so an
-    older alert cannot mask a newer crash. Callers gate this on the job's
-    `expected_alert_exit` SSOT declaration.
-    """
-    last_start = -1
-    for i, (_ts, msg) in enumerate(events):
-        if msg.startswith(f"Starting {unit}") or \
-                msg.startswith(f"Started {unit}"):
-            last_start = i
-    if last_start < 0:
-        return False
-    tail = [msg for _ts, msg in events[last_start + 1:]]
-    return any(marker in line
-               for line in tail
-               for marker in ALERT_EXIT_MARKERS)
-
-
 def analyze_unit(unit: str, events: list) -> dict:
     """Consecutive-failure streak + window totals from journal events.
 
@@ -369,25 +361,192 @@ def analyze_unit(unit: str, events: list) -> dict:
     }
 
 
-def timer_problems(jid: str) -> tuple[list[str], dict]:
-    """Installed-pair + timer-state problems for one declared job."""
+_SELF_JID = ""
+
+
+def self_service_jid() -> str:
+    """Job id of the systemd unit this sweep is running inside, or ''
+    when run outside a unit (manual/debug invocation)."""
+    global _SELF_JID
+    if _SELF_JID:
+        return _SELF_JID
+    try:
+        cg = Path("/proc/self/cgroup").read_text()
+    except Exception:
+        return ""
+    # cgroup path nests units (user@1000.service/.../job-x.service) —
+    # the leaf unit is the last match.
+    ms = re.findall(r"([A-Za-z0-9_.@:-]+)\.service", cg)
+    _SELF_JID = ms[-1] if ms else ""
+    return _SELF_JID
+
+
+_SPAN_UNITS = {"us": 1e-6, "ms": 1e-3, "s": 1.0, "sec": 1.0,
+               "second": 1.0, "seconds": 1.0, "m": 60.0, "min": 60.0,
+               "mins": 60.0, "minute": 60.0, "minutes": 60.0,
+               "h": 3600.0, "hr": 3600.0, "hour": 3600.0, "hours": 3600.0,
+               "d": 86400.0, "day": 86400.0, "days": 86400.0,
+               "w": 604800.0, "week": 604800.0, "weeks": 604800.0}
+
+
+def _span_sec(s: str) -> float | None:
+    """Parse a systemd time span ('1min', '1h 30min', '3600') -> seconds.
+    Bare numbers are seconds (systemd.time convention for these fields)."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    total, i, n = 0.0, 0, len(s)
+    matched = False
+    while i < n:
+        while i < n and s[i].isspace():
+            i += 1
+        m = re.match(r"(\d+(?:\.\d+)?)\s*([A-Za-z]*)", s[i:])
+        if not m:
+            return None
+        val, unit = float(m.group(1)), m.group(2).lower()
+        if unit:
+            if unit not in _SPAN_UNITS:
+                return None
+            total += val * _SPAN_UNITS[unit]
+        else:
+            total += val
+        matched = True
+        i += m.end()
+    return total if matched else None
+
+
+def _timer_recur_sec(tim: Path) -> tuple[bool, float | None]:
+    """(has_oncalendar, shortest recurring relative interval seconds).
+
+    Recurring relative directives are OnActiveSec/OnUnitActiveSec/
+    OnUnitInactiveSec. OnBootSec/OnStartupSec fire once per boot/
+    manager start and do not recur, so they don't bound staleness.
+    Returns (False, None) for boot-only timers — their no-elapse state
+    after first fire is normal."""
+    try:
+        text = tim.read_text(errors="replace")
+    except Exception:
+        return False, None
+    has_cal = bool(re.search(r"(?m)^\s*OnCalendar\s*=", text))
+    best = None
+    for m in re.finditer(
+            r"(?m)^\s*(OnActiveSec|OnUnitActiveSec|OnUnitInactiveSec)"
+            r"\s*=\s*(\S+)", text):
+        sec = _span_sec(m.group(2))
+        if sec and sec > 0 and (best is None or sec < best):
+            best = sec
+    return has_cal, best
+
+
+def _systemd_ts(s: str) -> float | None:
+    """Parse `systemctl show` timestamps like
+    'Sat 2026-12-19 17:09:44 +07' -> epoch, or None.
+    systemd prints hour-only offsets ('+07') which %z rejects — pad
+    to '+0700' first."""
+    s = (s or "").strip()
+    if not s:
+        return None
+    s = re.sub(r"([+-]\d{2})$", r"\g<1>00", s)
+    for fmt in ("%a %Y-%m-%d %H:%M:%S %z", "%Y-%m-%d %H:%M:%S %z"):
+        try:
+            return datetime.strptime(s, fmt).timestamp()
+        except Exception:
+            continue
+    return None
+
+
+# A relative (non-OnCalendar) timer with no next elapse is only
+# suspicious when its last trigger is older than ~3 cadences (10min
+# floor — the sweep ticks hourly anyway). Transient unarmed windows are
+# normal while the triggered oneshot cycles (2026-12-19 idc02 flap:
+# takeout-nest-pack-worker / kk-mac-model-status flagged
+# timer-no-next-elapse while firing every ~1min).
+RECUR_STALE_FACTOR = 3.0
+RECUR_STALE_FLOOR_S = 600.0
+
+
+def timer_problems(jid: str) -> tuple[list[str], dict, str]:
+    """Installed-pair + timer-state problems for one declared job.
+
+    Returns (probs, info, probe_err). probe_err non-empty means a
+    systemctl probe itself failed, so the timer verdict is
+    inconclusive — the caller routes it to the sweep:probes
+    pseudo-verdict instead of flagging the unit. 2026-12-18 tony_dell
+    flap: `systemctl --user show` hit CTL_TIMEOUT under load, parsed
+    to empty elapses, and flagged a rotating subset of healthy timers
+    timer-no-next-elapse (all self-recovered next sweep)."""
     probs = []
     svc = UNIT_DIR / f"{jid}.service"
     tim = UNIT_DIR / f"{jid}.timer"
     missing = [p.name for p in (svc, tim) if not p.exists()]
     if missing:
         probs.append("units-missing:" + ",".join(missing))
-        return probs, {}
+        return probs, {}, ""
     info = {}
     rc, en = systemctl_user("is-enabled", f"{jid}.timer")
     info["timer_enabled"] = en or f"rc={rc}"
+    if rc == 127 or (rc != 0 and not en):
+        # no answer from the manager (timeout rc=127, or transport
+        # failure with empty stdout) — inconclusive, not 'not-enabled'
+        return probs, info, f"{jid}.timer is-enabled probe failed"
     if en != "enabled":
         probs.append(f"timer-not-enabled:{en or 'unknown'}")
     rc, ac = systemctl_user("is-active", f"{jid}.timer")
     info["timer_active"] = ac or f"rc={rc}"
-    if ac in ("inactive", "failed") or (rc != 0 and not ac):
-        probs.append(f"timer-inactive:{ac or 'unknown'}")
-    return probs, info
+    if rc == 127 or (rc != 0 and not ac):
+        return probs, info, f"{jid}.timer is-active probe failed"
+    if ac in ("inactive", "failed"):
+        probs.append(f"timer-inactive:{ac}")
+    elif ac == "active":
+        # active-but-elapsed passes is-active yet never fires again —
+        # the 2026-12-06 idc02 opencode-models-verify wedge sat
+        # 'active (elapsed)' with Trigger: n/a for 30h while the unit
+        # logged 'Cannot add dependency job, bad unit file setting'.
+        # Unset elapses render as realtime='' + monotonic='infinity'
+        # (same signature as a nonexistent unit) — a declared recurring
+        # job must carry a next elapse on at least one clock.
+        rc2, props = systemctl_user(
+            "show", f"{jid}.timer",
+            "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic",
+            "-p", "LastTriggerUSec")
+        kv = dict(l.split("=", 1) for l in props.splitlines()
+                  if "=" in l)
+        if rc2 != 0 or not kv:
+            # probe failed — empty elapses here are NOT evidence of a
+            # wedged timer (the 2026-12-18 false-positive vector)
+            info["timer_next_elapse"] = "probe-error"
+            return probs, info, f"{jid}.timer show probe failed"
+        rt = (kv.get("NextElapseUSecRealtime") or "").strip()
+        mt = (kv.get("NextElapseUSecMonotonic") or "").strip()
+        rt_ok = rt not in ("", "0")
+        mt_ok = mt not in ("", "0", "infinity")
+        info["timer_next_elapse"] = rt if rt_ok else (
+            mt if mt_ok else "none")
+        if not (rt_ok or mt_ok):
+            # A sweep cannot reliably observe its own just-triggered
+            # timer — the elapse is recomputed while we run, so the
+            # self-probe raced every hourly tick (job-health-sweep
+            # flagged itself 60+ consecutive sweeps, 2026-12-19).
+            if jid == self_service_jid():
+                info["timer_next_elapse"] += " (self-probe: skipped)"
+                return probs, info, ""
+            has_cal, recur = _timer_recur_sec(tim)
+            if not has_cal:
+                if recur is None:
+                    # boot-only trigger — no elapse after first fire
+                    # is the normal end state, not a wedge
+                    info["timer_next_elapse"] += " (boot-only: skipped)"
+                    return probs, info, ""
+                last = _systemd_ts(kv.get("LastTriggerUSec") or "")
+                stale_after = max(RECUR_STALE_FACTOR * recur,
+                                  RECUR_STALE_FLOOR_S)
+                if last and (time.time() - last) < stale_after:
+                    # cycling normally — empty elapse is a transient
+                    # re-arm window, not a wedge
+                    info["timer_next_elapse"] += " (transient: skipped)"
+                    return probs, info, ""
+            probs.append("timer-no-next-elapse")
+    return probs, info, ""
 
 
 def undeclared_units(declared: set[str]) -> dict[str, list[str]]:
@@ -421,11 +580,13 @@ def evaluate(jobs: list[dict], since: str,
         jid = job["id"]
         v = {"id": jid, "name": job["name"], "reasons": [],
              "unit": f"{jid}.service"}
-        probs, _info = timer_problems(jid)
+        probs, _info, perr = timer_problems(jid)
         v["reasons"].extend(probs)
+        errs = [perr] if perr else []
         events, jerr = journal_marker_events(v["unit"], since)
         if jerr:
-            return jid, v, f"{jid}: journalctl failed: {jerr}"
+            errs.append(f"{jid}: journalctl failed: {jerr}")
+            return jid, v, "; ".join(errs)
         a = analyze_unit(v["unit"], events)
         if a["consec"] >= 1:
             # Marker pass drops job stdout — refetch just the newest
@@ -447,7 +608,7 @@ def evaluate(jobs: list[dict], since: str,
             v["reasons"].append(
                 f"zero-successes:{a['attempts']} attempt(s), "
                 "0 success(es) in journal window")
-        return jid, v, ""
+        return jid, v, "; ".join(errs)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         for jid, v, err in ex.map(probe, jobs):
@@ -607,6 +768,133 @@ def _parse_ts(s: str) -> float:
         return datetime.fromisoformat(s).timestamp()
     except Exception:
         return 0.0
+
+
+# ------------------------------------------------------- chronic pins
+def chronic_card_id(host: str, key: str) -> str:
+    """Deterministic pin-card id for a failing job key ('demo',
+    'unit:foo', 'sweep:probes') on this host — board-api ids allow
+    [a-z0-9-] only, max 61 chars."""
+    slug = re.sub(r"[^a-z0-9]+", "-", key.lower()).strip("-") or "job"
+    hd = host.replace("_", "-")
+    room = 61 - len("job-chronic-") - len(hd) - 1
+    slug = slug[:max(8, room)].strip("-")
+    return f"job-chronic-{slug}-{hd}"
+
+
+def is_chronic(v: dict, ent: dict, now_ts: float) -> bool:
+    """Chronic = >=CHRONIC_CONSEC consecutive failures OR first_seen
+    older than CHRONIC_AGE_S. consec comes from the LIVE verdict (the
+    state copy only feeds first_seen)."""
+    if int(v.get("consec") or 0) >= CHRONIC_CONSEC:
+        return True
+    fs = _parse_ts(str(ent.get("first_seen") or ""))
+    return bool(fs) and (now_ts - fs) > CHRONIC_AGE_S
+
+
+def chronic_pin_card(host: str, key: str, v: dict, ent: dict,
+                     today: str) -> None:
+    """Ensure/refresh the job-chronic-* pin card for one failing job.
+    Idempotent across hourly ticks: the chronic_card state flag +
+    once-daily chronic_ping stamp keep it to ~1 board touch/day/pin.
+    Board errors leave the flags set so the next tick retries."""
+    cid = chronic_card_id(host, key)
+    ent["chronic_card"] = cid
+    if ent.get("chronic_ping") == today[:10]:
+        return
+    exists, _det = card_exists(cid)
+    if exists == "error":
+        return                     # board unreachable — retry next tick
+    since_s = str(ent.get("first_seen") or today)[:10]
+    streak = (f"consec={v.get('consec', 0)}, failing since {since_s}, "
+              f"reasons: {'; '.join(v.get('reasons') or [])[:200]}")
+    if exists == "missing":
+        # job_green backstop (kanban-review-heap-auto-triage): real job
+        # ids get an auto_done_when kanban-act can evaluate on the
+        # job-runs plane; 'unit:'/'sweep:' pseudo-keys have no run
+        # envelopes — the producer unpin below stays their close path.
+        adw = [] if key.startswith(("unit:", "sweep:")) else [
+            f"job_green:{key}@{host}"]
+        body = {
+            "id": cid,
+            "title": f"Chronic job failure — {key} on {host}",
+            "column": "review",
+            "review_kind": "triage",
+            "autonomy": "t2",
+            "auto_done_when": adw,
+            "program": "chaba-ci",
+            "priority": "high",
+            "tags": ["ops", "jobs", "chronic", "job-health-sweep",
+                     host],
+            "brief": ("Automated chronic-failure pin (scripts/ops/"
+                      "job-health-sweep.py, card fleet-jobs-chronic-"
+                      "failure-triage): this job has been failing "
+                      ">7d or >=20 consecutive activations and keeps "
+                      "getting drowned in the per-host "
+                      "job-auto-health triage card. Fix on the host; "
+                      "the pin auto-closes when the job recovers."),
+            "note": (f"{key} on {host} chronic: {streak}. Generated "
+                     "by job-health-sweep — do not dispatch."),
+            "help": ("Investigate on the host: `journalctl --user -u "
+                     "<job>.service -n 100` for the failure tail, "
+                     "`systemctl --user list-timers` / `is-enabled "
+                     "<job>.timer` for never-fires cases, and "
+                     "`systemctl --user cat <job>.service` for unit "
+                     "drift. Declared set: docs/ssot/infrastructure/"
+                     "ssot.jobs.yml host: " + host + "."),
+            "text": "auto-card from job-health-sweep chronic pin",
+            "from": "chaba",
+        }
+        ok, msg = post("/card", body)
+        if ok or "already exists" in msg:
+            ent["chronic_ping"] = today[:10]
+            comment(cid, f"[job-health-sweep] CHRONIC pin: {key} on "
+                         f"{host} — {streak}")
+        else:
+            sys.stderr.write(
+                f"job-health-sweep: chronic pin create failed: {msg}\n")
+        return
+    if exists == "done":
+        # a human/auto close does not retire the pin — a still-chronic
+        # job reopens it rather than going silently green
+        ok, msg = post("/action", {"id": cid, "do": "move",
+                                   "column": "review", "from": "chaba"})
+        if ok:
+            ent["chronic_ping"] = today[:10]
+            comment(cid, f"[job-health-sweep] CHRONIC pin reopened — "
+                         f"{key} on {host} still failing ({streak})")
+        else:
+            sys.stderr.write(
+                f"job-health-sweep: chronic pin reopen failed: {msg}\n")
+        return
+    # open — daily refresh keeps the streak/age current on the pin
+    rid = f"jhs-chronic-{host}-{cid}-{today[:10]}"
+    if comment(cid, f"[job-health-sweep] CHRONIC pin — {key} on "
+                    f"{host} still failing: {streak}", req=rid):
+        ent["chronic_ping"] = today[:10]
+
+
+def chronic_unpin_card(host: str, key: str, ent: dict) -> None:
+    """Close the pin card when the job recovers or drops below the
+    chronic threshold. Keeps the flag on board errors so the close
+    retries next tick instead of orphaning an open pin."""
+    cid = ent.get("chronic_card")
+    if not cid:
+        return
+    exists, _det = card_exists(cid)
+    if exists == "error":
+        return                     # board unreachable — retry next tick
+    if exists == "open":
+        ok, msg = post("/action", {"id": cid, "do": "close",
+                                   "from": "chaba"})
+        if not ok:
+            sys.stderr.write(
+                f"job-health-sweep: chronic unpin {cid} failed: {msg}\n")
+            return
+        comment(cid, f"[job-health-sweep] chronic pin closed — {key} "
+                     f"on {host} recovered / no longer chronic.")
+    ent.pop("chronic_card", None)
+    ent.pop("chronic_ping", None)
 
 
 def run_sweep(host: str, jobs: list[dict], since: str,
@@ -779,6 +1067,29 @@ def run_sweep(host: str, jobs: list[dict], since: str,
                 st["last_summary"] = today
                 posted["summary"] = 1
 
+    # --- state freshen: continuing failures only synced at flip time,
+    # so consec/last_error/updated froze for the whole episode —
+    # fleet-status.py renders this file and understated streaks
+    # (card fleet-jobs-chronic-failure-triage). Guarded on
+    # state=='failing' so unannounced new failures still retry as new.
+    for k, v in failing.items():
+        if (st_jobs.get(k) or {}).get("state") == "failing":
+            sync_job_state(k, v, "failing")
+
+    # --- chronic pins (card fleet-jobs-chronic-failure-triage):
+    # >7d or consec>=20 gets a dedicated job-chronic-* card so chronic
+    # offenders can't persist silently inside the per-host blob.
+    # Independent of card_open — pins matter even when the blob card
+    # is unreachable.
+    for k, v in sorted(failing.items()):
+        ent = st_jobs.get(k)
+        if ent is None:
+            continue
+        if is_chronic(v, ent, now):
+            chronic_pin_card(host, k, v, ent, today)
+        elif ent.get("chronic_card"):
+            chronic_unpin_card(host, k, ent)
+
     # --- recovered (only for jobs/units still being evaluated —
     # a job that left the manifest isn't "recovered", it's gone).
     # The state flip is UNCONDITIONAL: the job is verifiably green this
@@ -799,12 +1110,16 @@ def run_sweep(host: str, jobs: list[dict], since: str,
         sync_job_state(k, {"reasons": [], "consec": 0,
                            "attempts": 0, "successes": 0,
                            "last_error": ""}, "ok")
+        chronic_unpin_card(host, k, st_jobs.get(k, {}))
         if ok:
             posted["recovered"] += 1
 
-    # prune state for evaluated-set members that went away entirely
+    # prune state for evaluated-set members that went away entirely —
+    # a job that left the manifest isn't "recovered", but its pin card
+    # is still moot and must not leak open.
     for k in list(st_jobs):
         if k not in live:
+            chronic_unpin_card(host, k, st_jobs.get(k, {}))
             st_jobs.pop(k, None)
 
     # ---- all-clear -> close the card
@@ -833,7 +1148,7 @@ def main() -> int:
     ap.add_argument("--host", default=detect_host())
     ap.add_argument("--manifest", default=str(MANIFEST))
     ap.add_argument("--window", default=WINDOW,
-                    help="journalctl --since window (default '14 days ago')")
+                    help="journalctl --since window (default '7 days ago')")
     ap.add_argument("--no-alert", action="store_true")
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()

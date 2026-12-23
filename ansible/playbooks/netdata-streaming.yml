@@ -1,0 +1,87 @@
+---
+# netdata-streaming.yml — converge `send charts matching` in
+# /etc/netdata/stream.conf per host (card
+# ansible-declare-session-ops-changes, item a).
+#
+# Background: on 2026-12-16 idc03's stream.conf was hand-edited to stop
+# streaming per-app/per-entity chart noise — app.* alone was 2324/3737
+# charts (~62%) and netdata burned ~78% CPU serializing the firehose to
+# the tony-omen parent; load dropped 22-26 -> ~7 afterwards. Sibling
+# playbook netdata-alarm-tuning.yml only manages /etc/netdata/health.d
+# (alarm hysteresis) — it does NOT touch streaming, so this file owns
+# the [stream] send-charts-matching line.
+#
+# Desired value lives in host_vars/<host>/vars.yml
+# `netdata_send_charts_matching` (verified live 2026-12-19):
+#   idc03      = filtered set (keeps system/infra/service-health charts)
+#   con01/idc02/mn01/tony-dell = '*' (fleet default, unchanged)
+# tony-omen is the stream RECEIVER (docker parent, ~/netdata/etc/
+# stream.conf holds an api-key section, no send line) and tony-macbook
+# is excluded via !macos — both fall out naturally because this play
+# only touches hosts where /etc/netdata/stream.conf exists.
+#
+# Only the send-charts-matching line is managed — destination, api key,
+# timeouts etc. stay host-local (the api key is a per-host credential
+# and is deliberately NOT templated here).
+#
+# lineinfile backup: true writes a timestamped sibling
+# (/etc/netdata/stream.conf.<ts>~) before any change — same pattern as
+# the hand edit it codifies.
+#
+# A change notifies a netdata.service restart — stream.conf is read at
+# startup; netdatacli has no stream-config reload. Apply is per-host
+# --check first; restart only fires on hosts whose line actually
+# changes (today: none — live already matches desired).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/netdata-streaming.yml --check --diff
+#   ansible-playbook playbooks/netdata-streaming.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/netdata-streaming.yml --limit idc03
+#   ansible-playbook playbooks/netdata-streaming.yml --limit 'idc02,idc03,con01,mn01,tony-dell'
+#
+# Rollback: restore the timestamped stream.conf.<ts>~ sibling (or set
+# the host_var back to the previous value and re-run) — netdata
+# restarts via the same handler.
+
+- name: Converge netdata stream.conf send-charts-matching per host
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    netdata_stream_conf: /etc/netdata/stream.conf
+
+  tasks:
+    - name: Stat /etc/netdata/stream.conf (read-only report)
+      ansible.builtin.stat:
+        path: "{{ netdata_stream_conf }}"
+      register: netdata_stream_stat
+      check_mode: false
+
+    - name: Report stream.conf presence
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ netdata_stream_conf }}
+          {{ 'present' if netdata_stream_stat.stat.exists else 'ABSENT — not a streaming child, skipped' }}
+          {{ '(' ~ (netdata_send_charts_matching | default('*')) ~ ')' if netdata_stream_stat.stat.exists else '' }}
+
+    - name: Converge send charts matching line
+      ansible.builtin.lineinfile:
+        path: "{{ netdata_stream_conf }}"
+        regexp: '^\s*send charts matching\s*='
+        line: "    send charts matching = {{ netdata_send_charts_matching | default('*') }}"
+        insertafter: '^\s*destination\s*='
+        owner: root
+        group: root
+        mode: "0644"
+        backup: true
+      become: true
+      when: netdata_stream_stat.stat.exists
+      notify: Restart netdata
+
+  handlers:
+    - name: Restart netdata
+      ansible.builtin.systemd:
+        name: netdata
+        state: restarted
+      become: true

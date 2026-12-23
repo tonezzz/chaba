@@ -93,7 +93,7 @@ function buildPlan({ query, session, quick, forceWeb, max }) {
     code_glob: "**/*.{mjs,js,ts,py,sh,yml}",
     health_glob: "**/ssot*health*.yml",
     mcp_policy_glob: "**/ssot.mcp-tools.yml",
-    mddb_health_url: "http://100.102.134.91:11023/health",
+    mddb_health_url: "http://100.102.134.91:11027/health",
   };
 }
 

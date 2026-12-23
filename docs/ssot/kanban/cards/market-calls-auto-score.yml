@@ -1,0 +1,128 @@
+id: market-calls-auto-score
+title: Market-Outlook auto-scoring + horizon-tagged calls — close the benchmark loop
+column: done
+updated: 2026-12-19 02:06
+priority: medium
+tags:
+- trading
+- eval
+- benchmark
+spec: 'Market-Outlook lessons (daily, Education:Market-Outlook-YYYY-MM-DD) + Market-Calls-Scorecard exist (2026-12-14).
+  Screen results (docs/reports/2026-12-14-signal-horizon-screen.md, master 5d86fdce2b1) define which cells may be
+  cited as directional calls.
+
+
+  Build: (1) extend the outlook template with horizon tags per call (1h/halfday/1d/5d) and a ''screened-cell'' marker
+  — only screen survivors get directional language; (2) a next-morning scorer (extend portfolio_snapshot.py or sibling)
+  that reads yesterday''s outlook lesson, compares each call vs actuals from the data dir, appends hit/miss rows
+  to Market-Calls-Scorecard; (3) weekly/monthly re-run of research/signal_screen*.py so the eligible-cell list stays
+  fresh as data accumulates (esp. set_intraday — rerun when ~6mo of 5m/15m exists; gold GC=F 1h backfill would enable
+  a gold intraday screen — optional).
+
+
+  Done: scorecard shows scored rows automatically each morning; eligible-cell list regenerates without manual runs.'
+note: 'Parent loop: portfolio-morning-advice-brief (review) -> Market-Outlook -> Scorecard -> re-screen. First outlook:
+  lesson-6e8fb2eb54a6 (2026-12-14).'
+ref: BEN-2435
+comms:
+- at: 2026-12-14 18:57
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 01:29
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-19 01:29
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-19 01:29
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 01:29
+  from: chaba
+  text: '[auto-dispatch] wave 56 (2026-12-19 01:29): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.98 > 0.7)'
+- at: 2026-12-19 01:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:30
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:33
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 01:43
+  from: con01
+  text: claimed
+- at: 2026-12-19 01:44
+  from: chaba
+  text: started devin-task-20261219-014408-market-outlook-lessons-daily-e on con01 (dispatch executor=devin)
+- at: 2026-12-19 01:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [trading-session-intraday-god-baseline] primer injected 8 lesson(s): [gold-step-;
+    Slug dups hide in plain sight: op:list returns BOTH pages as rows with the same ; Stray-template defect signature:
+    a lesson body starting with `{{` means the page; The five "audit alert" cards are fed by `ansible-audit-board.timer`
+    on idc02 (da; [advisor-benchmark-loop-multi-venue-sugge-accdcd] Two follow-ups shipped. (1) ev; [daily-trading-loop-phase-2-intraday-trac-d39c3e]
+    primer inje'
+- at: 2026-12-19 01:57
+  from: devin
+  text: 'shipped on dispatch branch: market_outlook.py (emit template w/ horizon+screened-cell tags + CALL| machine
+    lines; score -> Market-Calls-Scorecard; refresh-eligible -> signal-screen-eligible.json). Market-Outlook-2026-12-14
+    backfilled with 8 CALL| lines; first auto-score rows LIVE on the scorecard (pending/no-data until tony-dell
+    data dir resolves them). Jobs declared+rendered: market-calls-score daily 07:25, signal-screen-refresh Sun 07:10
+    — units need jobs-units-converge on tony-dell post-merge'
+- at: 2026-12-19 02:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-014408-market-outlook-lessons-daily-e no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 02:05
+  from: chaba
+  text: 'merge-sweep: merged 718f3251 (dispatch/20261219-014408-market-outlook-lessons-daily-e from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-014408-market-outlook-lessons-daily-e.md)
+    — auto-closed'
+- at: 2026-12-19 02:05
+  from: local
+  text: 'pub milestone: card verified: market-calls-auto-score on idc03 — merged 718f3251 (dispatch/20261219-014408-market-outlook-lessons-daily-e
+    from con01) -> origin/master — verified — auto- — merged 718f3251 (dispatch/20261219-014408-market-outlook-lessons-daily-e
+    from con01) -> origin/master — verified — auto-closed [evt-31e4f969e4658bdb]'
+- at: 2026-12-19 02:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-014408-market-outlook-lessons-daily-e,
+    branch dispatch/20261219-014408-market-outlook-lessons-daily-e on con01'
+- at: 2026-12-19 02:06
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 02:06
+  from: chaba
+  text: pushed dispatch/20261219-014408-market-outlook-lessons-daily-e to origin
+- at: 2026-12-19 02:06
+  from: chaba
+  text: dispatch/20261219-014408-market-outlook-lessons-daily-e already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797618550
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-014408-market-outlook-lessons-daily-e
+  sweep:
+    stale_running: 2026-12-19 02:04
+  verified: true
+claim:
+  since: 2026-12-19 01:43
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 02:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-014408-market-outlook-lessons-daily-e.md

@@ -1,0 +1,273 @@
+id: nesttools-ha-mcp-component-unpin-after-core-upgrade
+title: Unpin ha-mcp==9.2.0 + upgrade ha_mcp_tools component after HA core upgrades
+column: done
+updated: 2026-12-21 04:21
+brief: 'Follow-up from nesttools-security-rotate-scrub-ha-mcp-p-223447 (2026-12-12): all three HA-MCP instances
+  now pin options.pip_spec=ha-mcp==9.2.0 because the auto-update to server 9.5.0 broke the handshake — component
+  2.0.1 is too old and component 9.5.0 needs newer HA core helpers (homeassistant.helpers.validation_errors) + deps
+  (probatio). tony-ha runs HA 2026.8.3, mn-ha-dev 2026.9.0, michael-ha 2026.11.1 (update to 2026.12.2 pending).
+  DONE WHEN: HA cores upgraded, custom_components/ha_mcp_tools updated to >=9.5.0, pip_spec pin removed, MCP tool
+  call verified on all three.'
+priority: low
+tags:
+- nesttools
+- ha
+- mcp
+- tech-debt
+ref: HOM-2240
+comms:
+- at: 2026-12-12 22:10
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 01:24
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+- at: 2026-12-13 10:38
+  from: tony
+  text: 'answered the-card-requests-unpinning-ha-dc8aa8: ★ Keep the card active in the chaba repo to track future
+    HA core upgrades and ha-mcp unpinning procedures'
+- at: 2026-12-13 10:38
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 10:48
+  from: chaba
+  text: 'answer-sweep: executed ''Keep the card active in the chaba repo to track future HA co'' -> put on hold'
+- at: 2026-12-13 13:29
+  from: chaba
+  text: classified as devin (fallback conf 0.15)
+- at: 2026-12-13 13:29
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 13:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.24 > 0.7)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 13:30
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 13:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-13 13:36
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited (rate limit on devin-task-20261213-133308-goal-assemble-point-in-time-se)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
+    — claims held ~29m'
+- at: 2026-12-13 13:41
+  from: tony
+  text: put on hold
+- at: 2026-12-13 13:56
+  from: chaba
+  text: classified as devin (fallback conf 0.15)
+- at: 2026-12-13 13:56
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 13:56
+  from: chaba
+  text: '[auto-dispatch] wave 54 (2026-12-13 13:56): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 13:58
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.72 > 0.7)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:10
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-13 14:11
+  from: con01
+  text: claimed
+- at: 2026-12-13 14:12
+  from: chaba
+  text: started devin-task-20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- on con01 (dispatch)
+- at: 2026-12-13 14:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Restarting HA triggers ha_mcp_tools embedded-server auto-update — an un-pinned
+    ; "Custom component upgrades are not drop-in: ha-mcp-tools 9.5.0 needs newer HA co; [mn01-idc02-audit-stack-unit-failures-aud-1a526d]
+    Follow-up ~12:05: mn01 polkit-; [nesttools-telemetry-schedule-emit-devin-00af50] primer injected 8 lesson(s):
+    ru; [nesttools-telemetry-standard] primer injected 8 lesson(s): `~/var/chaba/reports; "ha_mcp_tools secret_path
+    rotation needs no options flow or H'
+- at: 2026-12-13 14:17
+  from: devin
+  text: 'dispatch started on con01. Recon done: ha-mcp 9.5.0 component needs HA core >=2026.12.1 (MIN_EMBEDDED_HOME_ASSISTANT_VERSION
+    + hacs.json); probatio+validation_errors ship in core 2026.12.x (Python 3.14.10 OK). Current cores: tony-ha
+    2026.8.3, mn-ha-dev 2026.9.0, michael-ha 2026.11.1 (2026.12.2 update pending). Plan: execute full unpin cycle
+    on mn-ha-dev (dev instance) now; raise board request for the two prod core upgrades.'
+- at: 2026-12-13 14:20
+  from: devin
+  text: 'raised request ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144: ha-mcp 9.5.0 needs HA core >=2026.12.1.
+    mn-ha-dev (dev) is being upgraded+unpin-verified now. For the two PROD instances'
+- at: 2026-12-13 14:27
+  from: devin
+  text: 'mn-ha-dev DONE + verified: HA core 2026.9.0->2026.12.2, component 2.0.1->9.5.0, pip_spec pin auto-removed
+    by entry migration (minor_version 1->2), MCP initialize reports ha-mcp 9.5.0, tools/list=77, ha_get_state/ha_list_services/ha_get_system_health
+    all live, UI+dashboard 200, zero component errors. Job doc: docs/ssot/jobs/mcp-tools/2026-12-13-ha-mcp-9-5-unpin-component-upgrade.yml.
+    Prod pair (tony-ha 4-month jump, michael-ha pending one-step) awaiting board request ha-mcp-9-5-0-needs-ha-core-20'
+- at: 2026-12-13 14:29
+  from: devin
+  text: 'dispatch wrap-up: mn-ha-dev fully done+verified (core 2026.12.2, component 9.5.0, pin auto-removed via
+    entry migration, MCP 9.5.0 live, 77 tools). tony-ha + michael-ha NOT touched — prod core upgrades need approval;
+    open request ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144 has the options (recommended: michael-ha now, tony-ha
+    attended window). Full prod runbook staged in docs/ssot/jobs/mcp-tools/2026-12-13-ha-mcp-9-5-unpin-component-upgrade.yml.
+    Commits on dispatch branch: d077e53de73 + 5dd4c3'
+- at: 2026-12-13 14:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 14:32
+  from: chaba
+  text: 'merge-sweep: merged 3776e65a (dispatch/20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha-.md)
+    — held in review (open request(s) [''ha-mcp-9-5-0-needs-ha-core-202''] block close)'
+- at: 2026-12-13 14:32
+  from: local
+  text: 'pub milestone: card verified: nesttools-ha-mcp-component-unpin-after-core-upgrade on idc03 — merged 3776e65a
+    (dispatch/20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- from con01) -> origin/master — verified — held — merged
+    3776e65a (dispatch/20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- from con01) -> origin/master — verified —
+    held in review (open request(s) [''ha-mcp-9-5- [evt-e55fb6628e216853]'
+- at: 2026-12-13 14:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha-,
+    branch dispatch/20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- on con01'
+- at: 2026-12-13 14:36
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''ha-mcp-9-5-0-needs-ha-core-202''] block close)'
+- at: 2026-12-13 14:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 14:38
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 14:38
+  from: chaba
+  text: pushed dispatch/20261213-141209-unpin-ha-mcp-9-2-0-upgrade-ha- to origin
+- at: 2026-12-13 14:38
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:02
+  from: tony
+  text: 'answered ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144: Upgrade michael-ha now (one-step, pending anyway);
+    hold tony-ha for an attended window'
+- at: 2026-12-13 17:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-13 17:08
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-13 17:18
+  from: tony
+  text: 'queue refused — spec: is empty with 1 answered-but-unexecuted ask(s) (ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144)
+    — answer-sweep auto-composes spec: from the answers; a human can also write spec: directly (answer-sweep-consume-gap)'
+- at: 2026-12-13 17:18
+  from: chaba
+  text: 'spec: is empty with 1 answered-but-unexecuted ask(s) (ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144) —
+    answer-sweep auto-composes spec: from the answers; a human can also write spec: directly (answer-sweep-consume-gap)'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+requests:
+- id: the-card-requests-unpinning-ha-dc8aa8
+  ask: The card requests unpinning ha-mcp==9.2.0 and upgrading the ha_mcp_tools component after Home Assistant core
+    upgrades, but does not specify which repository houses the ha_mcp_tools component or where the integration is
+    deployed.
+  options:
+  - ★ Keep the card active in the chaba repo to track future HA core upgrades and ha-mcp unpinning procedures
+  - Postpone the card until the next Home Assistant core upgrade occurs and dependency constraints are re-evaluated
+  - Split the card into a documentation task in chaba and a component upgrade task
+  status: answered
+  at: 2026-12-13 01:24
+  from: backlog-spec-enrich
+  answer: ★ Keep the card active in the chaba repo to track future HA core upgrades and ha-mcp unpinning procedures
+  executed: 2026-12-13 hold
+- id: ha-mcp-9-5-0-needs-ha-core-2026-12-1-mn-36e144
+  ask: 'ha-mcp 9.5.0 needs HA core >=2026.12.1. mn-ha-dev (dev) is being upgraded+unpin-verified now. For the two
+    PROD instances: tony-ha is on 2026.8.3 (4-month jump to 2026.12.2, live house, several custom integrations)
+    and michael-ha is on 2026.11.1 (one-step supervisor update to 2026.12.2, already pending, prod twin of mn-ha-dev).
+    How should I handle the prod core upgrades?'
+  status: answered
+  at: 2026-12-13 14:20
+  from: devin
+  options:
+  - Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
+  - Upgrade both prod instances now, unattended
+  - Hold both prod upgrades — mn-ha-dev proof + runbook is enough this dispatch
+  suggested: Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
+  answer: Upgrade michael-ha now (one-step, pending anyway); hold tony-ha for an attended window
+action:
+  status: done
+  type: dispatch
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 14:32
+    close_held: 2026-12-13 14:36
+  verified: true
+claim:
+  since: 2026-12-13 14:11
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:08
+  note: verified — evidence checks green, closing itself

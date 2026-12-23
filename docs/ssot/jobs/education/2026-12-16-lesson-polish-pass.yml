@@ -1,0 +1,95 @@
+title: lesson-polish pass 2026-12-16 — 41 overdue re-files + 2 R3 pointer fixes
+subtitle: standing lesson-polish-run dispatch; the 2026-12-15 next_review
+  cohort surfacing one day late, plus 2 fresh verdict-shaped filings
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-16
+dispatch: 20261216-074442-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-16 run; flagged list refreshed
+  in-session via op:list content=1 — 353 lessons, up from 325)
+
+summary: |
+  Re-audited 353 lessons via POST /lesson {op:list, content:1} — 43
+  polish flags, ALL actionable: 41x R1:overdue (the 2026-12-15
+  next_review cohort surfacing one day late, same pattern as
+  12-13/12-14) + 2x R3:no-pointer (set-buy-zone-screen-evidence +
+  fleet-library-bench, verdict-shaped lessons filed 2026-12-15).
+  0 R4/orphan, 0 level-invalid, 0 no-next-review. R2 thin x4 and
+  R5 consider-thai x70 left untouched per scope.
+
+  Actions: 41x R1 re-filed verbatim wikitext, next_review staggered
+  2026-12-23..29 via sha1(slug)%7 off today+7 (anti-mass-alignment,
+  same rule as 12-03/12-08/12-10..12-14). 2x R3 fixed with additive
+  '''SSOT/KB pointer:''' lines placed BEFORE the ---- / === ไทย ===
+  tail; next_review=2026-12-22 preserved on both (no override
+  passed).
+
+  no_th handling identical to prior passes: True on 34
+  Thai-bearing lessons (verbatim bodies, no re-translate); OMITTED
+  on 9 Thai-free non-exempt so the door's LiteLLM leg could run —
+  6 translated clean (R5 76->70 as a bonus), 3 degraded soft and
+  stay Thai-free (out of scope). lesson-5fcc4a0a6015 (devnest-
+  layered-reports) is a curated Thai exemption — re-filed no_th.
+
+  Write-path note: the ~75s 503 ceiling from 12-14 recurred — 12/43
+  writes returned HTTP 503 at ~75.1-75.3s under 2-way parallelism
+  (verified NOT landed; retried). Serial retry cleared all 12 at
+  ~35-42s each. Upserts are idempotent — full-body replace, Thai
+  append never doubles. Serial/<=2-worker cadence remains the
+  reliable shape; see 12-14 job doc for the full analysis.
+
+r3_pointer_fixes:
+- lesson-4d76ffa8d651 set-buy-zone-screen-evidence -> backtest
+  reports docs/reports/set-screen-backtest-2026-12-15.md +
+  docs/reports/set-trail-backtest-2026-12-15.md; harness
+  experiments/gold-thb-usd-causality/live/set_{screen,trail}_backtest.py
+  + set_stock_screen.py; daily job ssot.jobs.yml id=set-stock-screen
+  (OPS-2222; cards set-trading-strategy + set-stock-jobs-pit-review)
+- lesson-d5acd3243e17 fleet-library-bench -> harness
+  ansible/lib-bench/lib_bench.py + ansible/playbooks/lib-bench.yml +
+  pinned fixtures ansible/lib-bench/assets/; run ledger
+  docs/reports/lib-bench/2026-12-15-run1/; spec card
+  docs/ssot/kanban/cards/lib-bench-fleet-library-eval.yml (BEN-2520)
+
+r1_overdue_actions: >-
+  41 verbatim wikitext re-files, next_review = today+7+sha1(slug)%7
+  (2026-12-23..29): lesson-021a96fe34da claude-code-install (12-26),
+  lesson-0dbbc42cf1d1 kk-mac-ollama-lane (12-23),
+  lesson-1158df12d17e Mental-models-unit-of-genius (12-23),
+  lesson-163c276cd838 LLM-Providers-Gemini-API (12-23),
+  lesson-2a11d7733e0f owncloud-vs-gdrive (12-27),
+  lesson-30dfafda7e23 chaba-line-architecture (12-23),
+  lesson-31699555790b trade-data-sources (12-26),
+  lesson-3a3b2762c77a My-Gold-Portfolio (12-25),
+  lesson-41fb71a2af52 wiki-vs-wordpress-full-migration (12-26),
+
+  (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+verification: |
+  Fresh op:list content=1 after all writes (353 lessons, 0 dup
+  slugs): 0 R1/R3/R4 polish flags (signature ''); 73 flagged rows =
+  R5 x70 + R2 thin x4 (both out of scope; R5 76->70 because 6
+  Thai-free non-exempt lessons gained === ไทย === sections).
+  Structural check on all 43 flagged slugs via op:list: 41/41
+  next_review = staggered 2026-12-23..29 exactly per
+  today+7+sha1(slug)%7; 2/2 R3 lessons kept next_review=2026-12-22;
+  level/status/topic unchanged on all 43; 0 mismatches. All 43
+  writes action=updated, store=wiki (43/43 landed: 1 smoke + 30
+  batch-2w + 12 serial retry). Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-16.json.
+  Runner: .dispatch-scratch/polish-20261216.py, run logs
+  .dispatch-scratch/polish-20261216{,-retry}.log +
+  run-results-20261216.json.
+
+notes: |
+  The 75s 503 ceiling seen on 12-14 recurred at 2-way parallelism
+  (12/43 failed at ~75.1-75.3s; all cleared serially at ~35-42s).
+  Two consecutive runs now — the polish runner should probably
+  default to <=2 workers with serial retry, or the door needs a
+  longer upstream timeout on the mddb-mirror/LiteLLM leg. Worth a
+  card if it keeps recurring (12-14 job doc has the full write-path
+  analysis; this run adds a second data point).
+  Also: 28 new lessons filed since 12-14's 325 (353 now) — the R3
+  cluster keeps tracking fresh verdict-shaped filings; expect
+  recurrence as the trading/gold lesson family grows.

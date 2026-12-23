@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/aihub-bridge.yml",
+  "slug": "ansible-playbooks-aihub-bridge-yml",
+  "audited_at": "2026-12-05T08:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Converge the AI Hub page-dump bridge on tony-dell: installs page-dump-bridge.mjs + codified config.json + systemd user unit from the chaba checkout's stacks/web/public/apps/ai-hub-extension/ sources, then health-checks the bridge endpoint.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Target is a single named host (tony-dell) — satisfies 'always --limit or explicit group; never blanket all:' policy.",
+    "Preflight gate wired (preflight.yml runner_pilot); controller source existence asserted via delegate_to localhost stat before any host write.",
+    "Idempotent converge: copy/template modules, daemon-reload only on unit change, restart only when script or unit changed, health endpoint verified with retries (consumer proof at the surface the extension actually polls).",
+    "Codified config with explicit overwrite warning in header — matches 'never hand-edit a playbook-managed file' doctrine; notes config hot-reload means no restart needed for config-only changes.",
+    "Declared service: ai-hub-page-dump.service is an expected_services entry in ssot.audit.hosts.yml (tony-dell), so playbook-managed state matches declared SSOT.",
+    "All three controller sources verified present in this worktree; ansible --syntax-check clean."
+  ],
+  "drift_or_risk": "Cosmetic only: `systemctl --user enable --now` via command module reports changed on every run (no changed_when), so --check idempotency reporting is slightly noisy. Not blocking.",
+  "followups": [],
+  "evidence": "ansible --syntax-check pass; ssot.audit.hosts.yml:270 declares ai-hub-page-dump.service on tony-dell; card aihub-credit-usage-sweep comms note the apply is still pending on the preflight mem_low_mb gate — runtime state, not code drift."
+}

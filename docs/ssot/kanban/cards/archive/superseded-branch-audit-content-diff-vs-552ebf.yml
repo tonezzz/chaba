@@ -1,0 +1,361 @@
+id: superseded-branch-audit-content-diff-vs-552ebf
+title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
+column: done
+updated: 2026-12-16 04:28
+priority: low
+tags:
+- git
+- hygiene
+- audit
+- dispatch
+spec: 'SUPERSEDED-BRANCH AUDIT — close the gap in dispatch-merged-branch-prune (scheduled, done).
+
+
+  GAP (verified 2026-12-05): the prune keys on MERGED status (rev-count / branch --merged). A branch like chaba-wt-nemotron-offload
+  was ahead=1 unmerged BUT its only commit''s content was already in master via a different PR (PR #297) — rev-count
+  says ''unmerged'', content-diff says ''superseded''. Such branches slip through every prune cycle forever. ~17
+  unmerged branches exist on dell alone, mostly old experiments.
+
+
+  SCOPE: scripts/ops/superseded-branch-audit.py (or extend existing prune script) — per repo per host: for each
+  unmerged branch/worktree, compute content-diff vs master (git cherry / patch-id equivalence or diff of merge-base..branch
+  vs master). Classify: merged | superseded-by-content | genuinely-unmerged | dirty-worktree. Report-only first:
+  reports/branch-audit/latest.json + digest listing superseded candidates with evidence (which PR/commit superseded).
+
+
+  PHASE 2 (separate approval): extend dispatch-wt-clean / prune jobs to auto-remove superseded-clean branches —
+  same gates as existing prune (clean tree, 0 unmerged commits by CONTENT not rev-count, not protected, not referenced
+  by running process).
+
+
+  CONSTRAINTS: read-only phase 1; never touch branches with uncommitted changes or running-process references; macOS
+  paths handled; weekly cadence alongside dispatch-merged-branch-prune.'
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-05 15:00
+    dirty: 1
+    no_repo: 2026-12-05 15:15
+    conflict_sig: 47dcb0d8c5fe|Command '['git', '-C', '/tmp/merge-sweep-00rwuc__', 'merge', '--no-ff', '--no-edit',
+      '47dcb0d8c5fe0eace99909955d024d2fad13dcf4']' timed out after 90 seconds
+    repo_repaired: 2026-12-07 13:21
+    merge_err: 2026-12-07 14:22
+    session_gone: 2026-12-07 15:49
+    close_held: 2026-12-07 19:36
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261207-155044-superseded-branch-audit-close-/transcript.json
+    | devin-task-20261207-155044-superseded-branch-audit-close-.service: Consumed 11min 30.204s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  repo: chaba
+  runner: con01
+  verified: true
+comms:
+- at: 2026-12-05 13:29
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 13:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 13:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.86 > 0.7)'
+- at: 2026-12-05 13:30
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 13:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.34 > 1.5)'
+- at: 2026-12-05 13:30
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 13:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 13:31
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 14:20
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.81 > 0.75)'
+- at: 2026-12-05 14:28
+  from: mn01
+  text: claimed
+- at: 2026-12-05 14:28
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-05 14:29
+  from: chaba
+  text: started devin-task-20261205-142932-superseded-branch-audit-close- on mn01 (dispatch executor=claude)
+- at: 2026-12-05 14:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kk-places-tool] [verify 2026-11-26] VERIFIED — chaba-repo half re-landed
+    on ori; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later a; Broad globs when carrying
+    evidence (`dispatch-outcome-2026112*.md`) sweep in hun; Prior attempt''s work was lost because the finish post
+    reported "no push, no depl; `git worktree remove` on dispatch-wt dirs is safe ONLY after committing dirty st;
+    [ansible-ssot-parity-loader-gates] DONE (commit 2520d39 on di'
+- at: 2026-12-05 14:32
+  from: devin
+  text: 'started — building scripts/ops/superseded-branch-audit.py (content-diff classification: merged|superseded-by-content|genuinely-unmerged|dirty-worktree)
+    + reports/branch-audit/latest.json digest; will declare weekly ssot.jobs.yml entries alongside dispatch-merged-branch-prune'
+- at: 2026-12-05 14:54
+  from: devin
+  text: 'DONE phase 1 (commit c3c0fc7634a on dispatch branch, not pushed). scripts/ops/superseded-branch-audit.py
+    classifies merged|superseded-by-content|genuinely-unmerged|dirty-worktree via merge-tree tree-equality + bounded
+    per-commit patch-id map (git cherry too slow — >10min vs ~2min fleet audit). Live mn01 run: 493 refs, 21 superseded-by-content
+    w/ PR evidence, digest at reports/branch-audit/latest.md (gitignored). Weekly Sun 06:30 declared on 7 dispatch
+    hosts via ssot.jobs.yml + rendered units. Ph'
+- at: 2026-12-05 15:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-142932-superseded-branch-audit-close- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 15:00
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261205-142932-superseded-branch-audit-close- on mn01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-05 15:05
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261205-142932-superseded-branch-audit-close-/transcript.json
+    | devin-task-20261205-142932'
+- at: 2026-12-05 15:05
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 15:05
+  from: chaba
+  text: 'session-end checkpoint ba4a331b: 1 leftover file(s) committed'
+- at: 2026-12-05 15:05
+  from: chaba
+  text: banked 71 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 15:05
+  from: chaba
+  text: pushed dispatch/20261205-142932-superseded-branch-audit-close- to origin
+- at: 2026-12-05 15:05
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 74a982e2e31)
+
+    Updating files:   1% (360/23630)
+
+    Updating files:   2% (473/23630)
+
+    Updating files:   3% (709/23630)
+
+    Updating files:   4% (946/23630)
+
+    Updating files:   5%  — close will block until merged'
+- at: 2026-12-05 15:05
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 15:15
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-20261205-142932'
+- at: 2026-12-07 13:05
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-142932-superseded-branch-audit-close- conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-07 13:05
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261205-142932-superseded-branch-audit-close-:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-07 13:21
+  from: chaba
+  text: 'merge-sweep: action.repo unset -> ''chaba'' (session meta.repo) for devin-task-20261205-142932-superseded-branch-audit-close-'
+- at: 2026-12-07 13:41
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-07 13:41
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 14:22
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261205-142932-superseded-branch-audit-close- failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-k8qojt8o'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-07 15:48
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-07 15:48
+  from: con01
+  text: claimed
+- at: 2026-12-07 15:48
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-07 15:49
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-07 15:49
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261205-142932-superseded-branch-audit-close- on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-07 15:51
+  from: chaba
+  text: started devin-task-20261207-155044-superseded-branch-audit-close- on con01 (dispatch executor=claude)
+- at: 2026-12-07 15:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): [superseded-branch-audit-content-diff-vs-552ebf] primer injected 8 lesson(s):
+    [k; [kk-places-tool] [verify 2026-11-26] VERIFIED — chaba-repo half re-landed on ori; Dispatch branches for
+    blocked sessions stay LOCAL-ONLY (never pushed); a later a; Broad globs when carrying evidence (`dispatch-outcome-2026112*.md`)
+    sweep in hun; Prior attempt''s work was lost because the finish post reported "no push, no depl; `git worktree
+    remove` on dispatch-wt dirs is safe ONLY after '
+- at: 2026-12-07 16:05
+  from: devin
+  text: 'attempt 2 DONE: cherry-picked prior branch c3c0fc7634a+ba4a331bb94 onto current master, resolved the ssot.jobs.yml
+    merge-jobs-yaml conflict by splicing the 7 weekly job entries into master version (YAML clean). Verified: 7/7
+    pytest pass, render-jobs --check OK on all 7 hosts, live smoke audit on con01 wrote latest.{json,md} with class/superseded_by
+    evidence. Commits 976e7a35a8a + 08ea36b3e99 + outcome doc on dispatch/20261207-155044-superseded-branch-audit-close-.
+    Phase 2 auto-remove still needs'
+- at: 2026-12-07 16:24
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261207-155044-superseded-branch-audit-close-/transcript.json
+    | devin-task-'
+- at: 2026-12-07 16:24
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 16:24
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 16:24
+  from: chaba
+  text: pushed dispatch/20261207-155044-superseded-branch-audit-close- to origin
+- at: 2026-12-07 16:24
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 16:24
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 19:03
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-155044-superseded-branch-audit-close- conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-1yw_xhu_'', ''merge'', ''--no-ff'', ''--no-edit'', ''47dcb0d8c5fe0eace99909955d024d2fad13dcf4'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-07 19:03
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-07 19:07
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-155044-superseded-branch-audit-close- conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-00rwuc__'', ''merge'', ''--no-ff'', ''--no-edit'', ''47dcb0d8c5fe0eace99909955d024d2fad13dcf4'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-07 19:07
+  from: chaba
+  text: 'raised request merge-conflict-3: merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-07 19:32
+  from: chaba
+  text: 'merge-sweep: merged b2c510b3 (dispatch/20261207-155044-superseded-branch-audit-close- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-155044-superseded-branch-audit-close-.md)
+    — held in review (open request(s) [''merge-conflict-2'', ''merge-conflict-3''] block close)'
+- at: 2026-12-07 19:32
+  from: local
+  text: 'pub milestone: card verified: superseded-branch-audit-content-diff-vs-552ebf on idc03 — merged b2c510b3
+    (dispatch/20261207-155044-superseded-branch-audit-close- from con01) -> origin/master — verified — held — merged
+    b2c510b3 (dispatch/20261207-155044-superseded-branch-audit-close- from con01) -> origin/master — verified —
+    held in review (open request(s) [''merge-confl [evt-b4badbce294740c2]'
+- at: 2026-12-07 19:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-155044-superseded-branch-audit-close-,
+    branch dispatch/20261207-155044-superseded-branch-audit-close- on con01'
+- at: 2026-12-07 19:36
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''merge-conflict-2'', ''merge-conflict-3''] block
+    close)'
+- at: 2026-12-08 07:16
+  from: chaba
+  text: 'request-sweep: 2 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-08 20:01
+  from: tony
+  text: 'answered merge-conflict-3: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-08 20:01
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-08 20:01
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-08 20:01
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-08 20:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-16 04:28
+  from: tony
+  text: archived (7d in done, verified)
+ref: AUD-1806
+claim:
+  since: 2026-12-07 15:48
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261205-142932-superseded-branch-audit-close-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261205-142932-superseded-branch-audit-close-
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-07 13:05
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-07 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-1yw_xhu_'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''47dcb0d8c5fe0eace99909955d024d2fad13dcf4'']'' timed out after 90 seconds. Merge
+    con01:/home/tony/CascadeProjects/dispatch-wt-20261207-155044-superseded-branch-audit-close- by hand, or retry/abandon
+    the card.'
+  status: answered
+  at: 2026-12-07 19:03
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  escalated_at: 2026-12-08 07:16
+  answer: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-3
+  ask: 'merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-00rwuc__'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''47dcb0d8c5fe0eace99909955d024d2fad13dcf4'']'' timed out after 90 seconds. Merge
+    con01:/home/tony/CascadeProjects/dispatch-wt-20261207-155044-superseded-branch-audit-close- by hand, or retry/abandon
+    the card.'
+  status: answered
+  at: 2026-12-07 19:07
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  escalated_at: 2026-12-08 07:16
+  answer: resolve — let devin resolve the conflict and land it ★
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:04
+  note: verified — evidence checks green, closing itself

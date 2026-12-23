@@ -413,7 +413,8 @@ class ClaimPassLaneTest(unittest.TestCase):
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "1"
         self._saved = {k: getattr(m, k) for k in
-                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES")}
+                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES",
+                        "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -424,6 +425,9 @@ class ClaimPassLaneTest(unittest.TestCase):
         m.dr_module = lambda: None
         m.OPENCODE_LANES = False  # hermetic: unstaged-opencode hold is
         # env-dependent; this test is about lane classification, not the hold
+        # fleet advisory state is real on a live host — keep it out
+        m.FLEET_BRAKE_ENABLED = False
+        m.DEVIN_LANE_ON = False
         m.push_capable = lambda repo: True
         signal.alarm(10)
         m.gpu_preflight = lambda card: ""
@@ -519,7 +523,8 @@ class ClaimPassScriptOnlyTest(unittest.TestCase):
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "0"
         self._saved = {k: getattr(m, k) for k in
-                       ("DISPATCH", "RETRY_FILE")}
+                       ("DISPATCH", "RETRY_FILE",
+                        "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -528,6 +533,8 @@ class ClaimPassScriptOnlyTest(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         m.RETRY_FILE = Path(self._tmpdir.name) / "retry-ledger.json"
         m.dr_module = lambda: None
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         m.push_capable = lambda repo: True
         m.gpu_preflight = lambda card: ""
         m.classify_lane = lambda card: "paid_frontier"
@@ -620,7 +627,8 @@ class ClaimPassClaudeRouteTest(unittest.TestCase):
         self._saved_env = os.environ.get("JEV_LANE")
         os.environ["JEV_LANE"] = "1"
         self._saved = {k: getattr(m, k) for k in
-                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES")}
+                       ("DISPATCH", "RETRY_FILE", "OPENCODE_LANES",
+                        "FLEET_BRAKE_ENABLED", "DEVIN_LANE_ON")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("api", "start_task", "push_capable",
                            "gpu_preflight", "classify_lane", "dr_module",
@@ -629,6 +637,8 @@ class ClaimPassClaudeRouteTest(unittest.TestCase):
         self._tmpdir = tempfile.TemporaryDirectory()
         m.RETRY_FILE = Path(self._tmpdir.name) / "retry-ledger.json"
         m.OPENCODE_LANES = False
+        m.FLEET_BRAKE_ENABLED = False   # fleet advisory state stays out
+        m.DEVIN_LANE_ON = False
         m.push_capable = lambda repo: True
         m.gpu_preflight = lambda card: ""
         m.overloaded = lambda: False
@@ -730,3 +740,50 @@ class ClaimPassClaudeRouteTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaidModelGateTest(unittest.TestCase):
+    """OPS-2102 pilot r5 finding: _paid_dispatch must treat EVERY
+    billable model id as spend-bearing — a paid or-* alias that is not
+    in PAID_MODELS used to skip the approval + daily-cap gate."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load()
+
+    def test_named_paid_models(self):
+        for m in ("litellm/or-claude-fable-5.1",
+                  "litellm/gemini-3-pro",
+                  "openrouter/anthropic/claude-fable-5.1"):
+            self.assertTrue(self.mod._model_is_paid(m), m)
+
+    def test_or_prefix_paid_unless_free(self):
+        self.assertTrue(self.mod._model_is_paid(
+            "litellm/or-claude-haiku-5.5"))
+        self.assertTrue(self.mod._model_is_paid(
+            "litellm/or-deepseek-v4.1-flash"))
+        self.assertFalse(self.mod._model_is_paid(
+            "litellm/or-free-nemotron-ultra"))
+        self.assertFalse(self.mod._model_is_paid(
+            "litellm/or-free-gemma31b"))
+
+    def test_direct_openrouter_paid_unless_free_suffix(self):
+        self.assertTrue(self.mod._model_is_paid(
+            "openrouter/anthropic/claude-haiku-4.5"))
+        self.assertFalse(self.mod._model_is_paid(
+            "openrouter/x/y:free"))
+
+    def test_free_and_unrelated_models_not_paid(self):
+        for m in ("litellm/gemini-3.5-flash-free",
+                  "litellm/gemini-3.5-flash-lite-free",
+                  "litellm/agent-local", "ollama/qwen3:14b", ""):
+            self.assertFalse(self.mod._model_is_paid(m), m)
+
+    def test_paid_dispatch_via_model_pin(self):
+        card = _card(lane="free_lane",
+                     model="litellm/or-claude-haiku-5.5")
+        self.assertTrue(self.mod._paid_dispatch(card))
+        card2 = _card(lane="free_lane",
+                      model="litellm/or-free-nemotron-ultra")
+        self.assertFalse(self.mod._paid_dispatch(card2))
+

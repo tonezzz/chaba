@@ -1,0 +1,45 @@
+title: audit-fail-ada-market-quote — grounding verification + fix/document close-out
+subtitle: spec-gap remainder — degraded web_search grounding audit, drop-29 install status
+icon: magnify
+version: 1
+
+card: audit-fail-ada-market-quote-spec-gap
+parent_card: audit-fail-ada-market-quote
+date: 2026-12-21
+dispatch: 25691221-123614-remainder-of-audit-fail-ada-ma
+
+summary: |
+  Two uncovered spec items from dispatch
+  25691221-121236-investigate-ada-session-audit- closed out:
+
+  1. "fix or document and close" — the fix (ada-voice drop 29,
+     integrations/ada-voice/ in this repo, chaba commit eb84a73011a,
+     merged to origin/master via d001eda5) rewires ada_market_quote off
+     the retired trade-api (OPS-2197) onto Frankfurter + api.chnwt.dev
+     + Yahoo, and kills the str(None)->'None' error-stringify bug.
+     Install+deploy is owned by card
+     install-ada-voice-drop-29-ada-market-quo-b1ee0c (ADA-2910), whose
+     dispatch pushed dddeebc to ada-voice origin/main, deployed idc02
+     staging, and live-verified kind=gold ok:true (thai_gold_bar
+     59,300 THB + gold_spot 3,678 USD/oz as_of 2026-12-21).
+
+  2. "verify grounding" — VERIFIED UNGROUNDED. Session b3c1d4258b
+     (2026-12-20): ada_market_quote failed, web_search fell back to
+     degraded duckduckgo whose answer contained zero price digits, and
+     Ada spoke GTA buy 43,400 / sell 43,500 THB — figures present in no
+     tool result. Actual GTA gold_bar 2026-12-21: 59,100/59,300 THB
+     (~26% higher). The model invented the numbers. Follow-up card
+     ADA-2912 filed for the degraded-fallback grounding contract.
+
+evidence:
+  transcript: "idc03:~/.local/share/ada/transcripts/2026-12-20-b3c1d4258b.md (times UTC; journal +07)"
+  journal_calls:
+    - "22:59:16 ada_market_quote kind=gold -> ok:false error:'None' + usage hint"
+    - "22:59:18 web_search 'ราคาทองคำล่าสุด วันนี้' -> ok:true provider=duckduckgo degraded='live search degraded — grounded gemini search failed (ClientError)'; answer = numberless GTA category headings, sources goldtraders.or.th/investing.com/invorath/mtsgold"
+    - "22:59:35 Ada speaks 'รับซื้อที่บาทละประมาณ 43,400 บาท และขายออกที่บาทละประมาณ 43,500 บาท'"
+  ground_truth: "api.chnwt.dev/thai-gold-api/latest 2026-12-21: gold_bar buy 59,100.00 / sell 59,300.00 THB"
+  session_1829fda323: "same failure mode, no price spoken — Ada correctly reported the lookup failed 3x"
+
+followups:
+  - "ADA-2910 install-ada-voice-drop-29-ada-market-quo-b1ee0c — drop install/deploy/live-verify (running)"
+  - "ADA-2912 ada-grounding-gap-degraded-web-search-invented-gold-price — degraded-search grounding contract"

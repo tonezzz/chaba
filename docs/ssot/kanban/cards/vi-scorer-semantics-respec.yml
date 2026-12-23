@@ -1,0 +1,199 @@
+id: vi-scorer-semantics-respec
+title: 'VI scorer semantics: rank vs v1abs diverge +36.4% vs -0.2% on identical PIT universe'
+column: done
+updated: 2026-12-19 13:10
+brief: 'god-vi-quality-value scorecard found scorer-semantics sensitivity dominates: on the same PIT TH universe
+  and picks schedule, rank-percentile scorer returned +36.4% total (Sharpe 0.48) vs live v1abs -0.2% (Sharpe 0.09).
+  Before touching the live vi-paper.py selector, register the rank scorer as a SHADOW_VARIANT and let it race forward
+  — or run a dedicated PIT ablation isolating which v1abs component (insider-neutral 0.3, div-yield proxy, margin-CV
+  proxy, FCF-depth proxy) loses the edge.'
+priority: medium
+tags:
+- trading
+- vi
+spec: 'Evaluate whether vi-score v1abs approximations in the PIT sim (insiders neutral, 5y-div-yield proxied by
+  div_consistency, margin-CV from timeseries, FCF-depth by NI-year count) explain the rank-vs-v1abs gap, and/or
+  register a rank-scorer shadow variant in vi-paper.py SHADOW_VARIANTS for forward racing. Evidence: docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json
+  sims pit:rank vs pit:v1abs; scorecard docs/reports/trading-strategy-eval/vi-quality-value/scorecard.md.'
+ref: OPS-2452
+comms:
+- at: 2026-12-15 20:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 08:59
+  from: chaba
+  text: classified as devin (fallback conf 0.13)
+- at: 2026-12-19 08:59
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.60 > 0.7)'
+- at: 2026-12-19 09:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:06
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:40
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.53 > 1.2)'
+- at: 2026-12-19 11:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~249s left)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~156s left)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'con01 defers: staggered release window (~87s left)'
+- at: 2026-12-19 11:48
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~99s left)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:15
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 12:54
+  from: con01
+  text: claimed
+- at: 2026-12-19 12:54
+  from: chaba
+  text: started devin-task-20261219-125435-evaluate-whether-vi-score-v1ab on con01 (dispatch)
+- at: 2026-12-19 12:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): VI survivorship/PIT audit was already done by same-day sibling cards (edge-exhau;
+    [vi-paper-rank-shadow-variant] primer injected 8 lesson(s): VI survivorship/PIT ; `wave1-scorecards.json` regen
+    drops status=retire strategies — preserve a retire; Match the live bench convention exactly: vi-paper.py benches
+    EW of the *scored* ; [god-vi-quality-value] primer injected 8 lesson(s): VI survivorship/PIT audit wa; [vi-paper-shadow-variants-cap-n-6-sector-1da1b5]
+    done: cap6 +'
+- at: 2026-12-19 12:59
+  from: devin
+  text: 'dispatch started (con01 worktree). Findings so far: rank shadow variants v1-rank-q/v1-rank-top6 already
+    landed 2026-12-18 via sibling card vi-paper-rank-shadow-variant (pct projection = composite-score percentile,
+    NOT the metric-level rank semantics pit:rank tested). Plan: (1) quantitative evaluation of whether v1abs approximations
+    explain the pit rank-vs-v1abs gap from the sim JSON selections/quarters; (2) register a faithful metric-level
+    rank variant (vbt-rank) in SHADOW_VARIANTS so forward ra'
+- at: 2026-12-19 13:03
+  from: devin
+  text: 'DONE (dispatch 91a9c873411, not pushed). EVALUATION: the four v1abs PIT approximations do NOT explain the
+    rank-vs-v1abs gap — same approximations give the OPPOSITE sign on current80 (v1abs +32.2pp vs rank +27.1pp excess),
+    margin-CV makes PIT v1abs strictly richer than live v1, and bounds are only +-3-8 score pts; the gap is scorer
+    GEOMETRY (absolute saturating thresholds + 60-gate + IV/MOS vs metric-level percentile ranks) interacting with
+    the wider PIT universe — pick-set Jaccard decays to 0.07'
+- at: 2026-12-19 13:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-125435-evaluate-whether-vi-score-v1ab no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 13:05
+  from: chaba
+  text: 'merge-sweep: merged b83b3e83 (dispatch/20261219-125435-evaluate-whether-vi-score-v1ab from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-125435-evaluate-whether-vi-score-v1ab.md)
+    — auto-closed'
+- at: 2026-12-19 13:05
+  from: local
+  text: 'pub milestone: card verified: vi-scorer-semantics-respec on idc03 — merged b83b3e83 (dispatch/20261219-125435-evaluate-whether-vi-score-v1ab
+    from con01) -> origin/master — verified — auto- — merged b83b3e83 (dispatch/20261219-125435-evaluate-whether-vi-score-v1ab
+    from con01) -> origin/master — verified — auto-closed [evt-7033f6c4502c3122]'
+- at: 2026-12-19 13:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-125435-evaluate-whether-vi-score-v1ab,
+    branch dispatch/20261219-125435-evaluate-whether-vi-score-v1ab on con01'
+- at: 2026-12-19 13:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 13:10
+  from: chaba
+  text: pushed dispatch/20261219-125435-evaluate-whether-vi-score-v1ab to origin
+- at: 2026-12-19 13:10
+  from: chaba
+  text: dispatch/20261219-125435-evaluate-whether-vi-score-v1ab already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797645586
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-125435-evaluate-whether-vi-score-v1ab
+  sweep:
+    stale_running: 2026-12-19 13:04
+  verified: true
+claim:
+  since: 2026-12-19 12:54
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 13:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-125435-evaluate-whether-vi-score-v1ab.md

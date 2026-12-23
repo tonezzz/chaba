@@ -1,0 +1,212 @@
+id: mddb-ops-write-congestion-stagger-timers
+title: mddb-ops write congestion waves — investigate + stagger fleet shipper timers
+column: done
+updated: 2026-12-05 04:21
+priority: medium
+tags:
+- ops
+- mddb
+- log-shipper
+spec: 'Follow-up from OPS-1497 (log-shipper-mddb-heartbeat-timeout-fix). Evidence 2026-11-27: mddb-ops journal on
+  idc03 shows /v1/add + /v1/ingest handlers running 125-198s server-side vs writeTimeout=120s during congestion
+  windows (~11:03-11:04, ~12:0x +07), producing fleet-wide log-shipper failures. Hypothesis: all 6 hosts fire log-shipper+severe
+  timers within ~2min hourly (:50-:52), each draining backlog in 5-doc batches — a thundering herd on mddb-ops.
+  NOT proven: waves could also come from other writers (digests, ada-memory-sync, embed lanes). TASK: (1) correlate
+  mddb-ops slow-handler timestamps against fleet timer schedules to confirm/deny the herd theory; (2) if confirmed,
+  stagger OnCalendar per host (e.g. minute offset = host index) in ssot.jobs.yml + re-render; (3) consider whether
+  mddb-ops needs capacity relief (see idc03-structural-capacity history). Done when congestion windows stop producing
+  client timeouts or the herd theory is disproven with data.'
+ref: OPS-1502
+comms:
+- at: 2026-11-27 13:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-27 13:16
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-11-27 13:16
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 13:16
+  from: chaba
+  text: '[auto-dispatch] wave 30 (2026-11-27 13:16): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 13:16
+  from: idc02
+  text: claimed
+- at: 2026-11-27 13:16
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-11-27 13:18
+  from: chaba
+  text: started devin-task-20261127-131736-follow-up-from-ops-1497-log-sh on idc02 (dispatch executor=claude)
+- at: 2026-11-27 13:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): [log-shipper-mddb-heartbeat-timeout-fix] update: first verify round showed
+    45s h; [timer-alert-idc02-log-shipper-severe] GREEN after OPS-1497 fix (log-shipper wri; [timer-alert-idc03-log-shipper-severe]
+    2026-11-25 23:10 (+07): FIXED — same MDDB; [timer-alert-idc02-log-shipper] GREEN after OPS-1497 fix (log-shipper
+    write budg; [timer-alert-mn01-log-shipper-severe] GREEN after OPS-1497 fix (log-shipper writ; [timer-alert-tony-dell-log-shipper-severe]
+    GREEN after OPS-14'
+- at: 2026-11-27 13:18
+  from: devin
+  text: 'picked up on idc02: pulling mddb-ops journal on idc03 for slow-handler timestamps, then correlating vs
+    fleet shipper timer schedules'
+- at: 2026-11-27 13:43
+  from: devin
+  text: 'CORRELATION DONE: herd theory confirmed as contributor but DISPROVEN as primary cause. Shipper timers ARE
+    synchronized (OnUnitActiveSec=60min anchored to same fleet activation -> all fire :50:4x within ~10s; 10:50
+    wave matches 11:03-11:04 add/ingest timeouts). BUT dominant congestion = deleteWhere storm: 43 warnings today,
+    handlers 4000-4955s elapsed, ongoing since 10:21. Source = manual drain loop on idc03 (pid 3862968, since 10:48)
+    running prune-old-docs.py --only host-logs in a while-true loo'
+- at: 2026-11-27 13:43
+  from: devin
+  text: 'raised request mddb-ops-deletewhere-drain-loop-on-idc03-acf48f: mddb-ops deleteWhere drain loop on idc03
+    (pid 3862968, started 10:48 by ADA-1485 session) is still running and still inj'
+- at: 2026-11-27 13:45
+  from: devin
+  text: 'DONE (branch dispatch/20261127-131736-follow-up-from-ops-1497-log-sh, commits 0a94d8a+69d2b09): (1) correlation
+    — shipper herd CONFIRMED as contributor (OnUnitActiveSec phase-locked all hosts to :50:4x; 10:50 wave -> 11:03
+    add/ingest timeouts) but DISPROVEN as primary cause: dominant load is a deleteWhere storm from a manual drain
+    loop on idc03 (pid 3862968 since 10:48) — 43 handlers at 4000-4955s elapsed, still running, every iteration
+    deleted 0. (2) staggered all 14 shipper units to per-host O'
+- at: 2026-11-27 13:56
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-131736-follow-up-from-ops-1497-log-sh no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 13:56
+  from: chaba
+  text: 'merge-sweep: merged a38522d8 (dispatch/20261127-131736-follow-up-from-ops-1497-log-sh from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261127-131736-follow-up-from-ops-1497-log-sh.md)
+    — held in review (open request(s) [''mddb-ops-deletewhere-drain-loo''] block close)'
+- at: 2026-11-27 13:56
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-write-congestion-stagger-timers on idc03 — merged a38522d8 (dispatch/20261127-131736-follow-up-from-ops-1497-log-sh
+    from idc02) -> origin/master — verified — held — merged a38522d8 (dispatch/20261127-131736-follow-up-from-ops-1497-log-sh
+    from idc02) -> origin/master — verified — held in review (open request(s) [''mddb-ops-de [evt-d0014238f3da5587]'
+- at: 2026-11-27 13:56
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-131736-follow-up-from-ops-1497-log-sh,
+    branch dispatch/20261127-131736-follow-up-from-ops-1497-log-sh on idc02'
+- at: 2026-11-27 13:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 13:58
+  from: chaba
+  text: banked 797 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 13:58
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261127-131736-follow-up-from-ops-1497-log-sh'':
+    No such file or directory'
+- at: 2026-11-27 13:58
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-11-27 13:58
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-11-27 13:58
+  from: chaba
+  text: auto-merged a38522d8 (dispatch/20261127-131736-follow-up-from-ops-1497-log-sh) → origin/master
+- at: 2026-11-27 13:59
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''mddb-ops-deletewhere-drain-loo''] block close)'
+- at: 2026-11-27 14:20
+  from: tony
+  text: 'answered mddb-ops-deletewhere-drain-loop-on-idc03-acf48f: APPROVED (Tony 2026-11-27, re-confirming A from
+    the A+B decision on OPS-1500). Kill the detached drain loop PID 3862968 on idc03 NOW (client-side only, no MDDB
+    service/data change). It is still alive '
+- at: 2026-11-27 14:20
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-27 14:20
+  from: tony
+  text: 'Tony re-approved: kill PID 3862968 immediately. Verified live it is still running (3h31m, PPID=1) with
+    a child prune-old-docs.py. Please execute and report.'
+- at: 2026-11-27 14:25
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-11-27 14:26
+  from: chaba
+  text: restarted zombie claim as devin-task-20261127-142613-follow-up-from-ops-1497-log-sh on idc02 — claim committed
+    but the response was lost (OPS-1071)
+- at: 2026-11-27 14:27
+  from: devin
+  text: 'attempt-2 (zombie-claim restart OPS-1071): attempt-1 work already merged (a38522d8). Executing Tony-approved
+    kill of drain loop pid 3862968 on idc03 — still alive at 14:29 (+ child prune-old-docs.py 269016); mddb-ops
+    journal still logging deleteWhere completions at ~3300-3450s elapsed. Killing now, then verifying no new deleteWhere
+    requests land.'
+- at: 2026-11-27 14:49
+  from: devin
+  text: 'DONE (attempt-2, OPS-1071 zombie restart): executed the approved kill that the 14:25 auto-close dropped
+    — SIGTERM to drain-loop pid 3862968 + in-flight child prune-old-docs.py 269016 on idc03; zero prune processes
+    remain, no respawn possible. VERIFIED recovery: all post-kill deleteWhere completions are pre-kill orphans (arrival
+    <=13:57, elapsed decaying 3450s->2530s); zero add/ingest/search write-timeout warnings since ~14:40; consumer
+    proof POST /v1/add 200 in 3.8s (was 125-198s), /v1/stats 11m'
+- at: 2026-11-27 14:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 14:57
+  from: chaba
+  text: 'session-end checkpoint 6d77ce18: 1 leftover file(s) committed'
+- at: 2026-11-27 14:57
+  from: chaba
+  text: banked 1010 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 14:57
+  from: chaba
+  text: pushed dispatch/20261127-142613-follow-up-from-ops-1497-log-sh to origin
+- at: 2026-11-27 14:57
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-11-27 14:57
+  from: chaba
+  text: auto-merged 79ae156f (dispatch/20261127-142613-follow-up-from-ops-1497-log-sh) → origin/master
+- at: 2026-11-27 14:57
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: idc02
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 13:56
+    close_held: 2026-11-27 13:59
+  verified: true
+claim:
+  since: 2026-11-27 13:16
+requests:
+- id: mddb-ops-deletewhere-drain-loop-on-idc03-acf48f
+  ask: 'mddb-ops deleteWhere drain loop on idc03 (pid 3862968, started 10:48 by ADA-1485 session) is still running
+    and still injecting ~4 orphaned server-side handlers per ~10min — 50+ concurrent deleteWhere handlers at 4000-4900s
+    elapsed are starving all ops-DB writes (shippers now survive on 130s budgets, but latency is degraded and the
+    loop shows deleted 0 every iteration). Options: (A) SIGSTOP the loop now — reversible, existing orphans drain
+    in ~70min, backlog cleanup pauses; (B) let it run to completion — unknown duration, continued degradation; (C)
+    kill it, wait for this branch merge, redeploy backoff-fixed prune-old-docs.py to idc03 exec checkout, restart
+    drain bounded (e.g. budget 1800 + longer sleep, or only in low-traffic window). Recommend C with A as immediate
+    relief if you want the storm stopped now. Which do you want?'
+  status: answered
+  at: 2026-11-27 13:43
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: APPROVED (Tony 2026-11-27, re-confirming A from the A+B decision on OPS-1500). Kill the detached drain
+    loop PID 3862968 on idc03 NOW (client-side only, no MDDB service/data change). It is still alive after 3h31m
+    and still starving ops-DB writes. Verify /add latency recovers and log-shipper heartbeats succeed, then report
+    here. Do not proceed to the offline compact until a separate window is approved.
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 14:25
+  note: verified — evidence checks green, closing itself

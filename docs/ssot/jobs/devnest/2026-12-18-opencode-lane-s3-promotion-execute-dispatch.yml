@@ -1,0 +1,71 @@
+title: "opencode-lane S3 promotion execute — dispatch attempt: review-path verified, climb in flight on idc02, stages not advanced by this session"
+date: 2026-12-18
+card: opencode-lane-s3-promotion-execute
+ref: OPS-2610 (decision C on opencode-lane-promotion-decision)
+session: "devin-dispatch 20261218-175130 on con01 (attempt 2; prior tony-omen attempts died exit=1 in ~4s before doing work)"
+status: partial — gate sanity verified + evidence committed; epoch-7 climb ran and failed during this session; stages not advanced by this session
+
+verified_state:
+  lane_host: idc02   # ONLY free_lane-serving host — see fleet_map
+  current_stage: S0
+  epoch: "epoch-7 requalification at 2026-12-18T10:52:16Z (operator=tony): 'S0 epoch-6 poisoned by tool_denial x2 + content fail; free-tier capability gap on 3 fixtures; switching them to ollama-qwen38b-kkmac f82bf80; fresh epoch'"
+  jobs_completed: "{S0: 1} at snapshot 10:53Z — epoch-7 climb actively appending"
+  runner_agent_timer: "quiesced (runner-agent.timer not active — 'runner quiesced' per requal notes); free_lane cards cannot claim until it is re-armed"
+  active_climb: >-
+    RESOLVED 10:55Z — bash loop pid 574473 on idc02 (parent sshd
+    tony@notty, started 17:52:21 +07) ran `lane_gate.py s0-run` over
+    all 5 S0 fixtures with LITELLM_KEY_BENCH=$LITELLM_KEY_CHABA and
+    finished (E7_DONE). Epoch-7 result: POISONED — opencode arms
+    failed missing_artifact on s0-mcp-safety, s0-storage-dryrun,
+    s0-backup-freshness (incl. the new litellm/ollama-qwen38b-kkmac
+    pick); only host-health + worktree-safety verified. jobs_completed
+    {S0: 4}, stage still S0, no requalify recorded yet at 10:56Z —
+    the climb actor is presumably evaluating epoch-8.
+  today_history: >-
+    6+ requalifications on 2026-12-18 alone (07:15, 07:46, 09:05,
+    09:49, 10:38, 10:52 UTC), two S0->S1->S2 climbs that rolled back
+    (S2 pilot poisoned by gemini-3.5-flash upstream budget cap, then
+    tool_denial). All operator=tony — Tony is hands-on driving the
+    re-pilot; this is NOT the OPS-2102 destroyed-evidence state anymore.
+
+fleet_map:
+  conclusion: "idc02 is the only host that can serve staged free_lane/opencode dispatches"
+  evidence:
+    - "scripts/board/dispatch_repos.py STAGED_LANE_HOST='idc02' — lane_envelope_plan pins action.target_host=idc02 and refuses foreign host pins"
+    - "scripts/board/runner-agent.py ~4142 prepare_profile_dispatch raises unless HOST=='idc02' ('staged dispatch currently admits only unattended idc02 read-only reports')"
+    - "tony-dell: ssh tony-dell-m2m — no ~/.local/state/opencode-lane/stage.json exists (lane never initialized there)"
+    - "tony-dell/kk-mac/idc03 defer notes on this very card show they resolve executor=opencode but hold on unstaged lane_envelope — they are NOT in the staged-dispatch path"
+  note: "if the lane ever needs multi-host S3, STAGED_LANE_HOST + the HOST check must be widened first — today 'repeat per host' collapses to idc02 only"
+
+guardrail_checks:
+  review_path_post_fix: >-
+    PASS. OPENCODE_LANE_STATE=<snapshot of idc02 stage.json+metrics.jsonl>
+    `lane_gate.py review` ran clean from this worktree — no
+    FileNotFoundError (the resolve_independent_reviews repair holds),
+    decision=hold 'jobs 1 < required 5'. Evidence:
+    evals/opencode-lane/reports/2026-12-18-promotion-review.{json,md}
+    (this branch). NOTE: snapshot semantics — idc02's live ledger kept
+    appending during the climb; the committed review reflects ~10:53Z.
+  test_suites: "tests/devnest/test_lane_gate.py 64+9 subtests PASS; tests/board/test_lane_envelope_staging.py 58 PASS (staging classifier still refuses non-staged profiles / mutating intent — branch_code cannot be staged)"
+  admit_fail_closed: >-
+    PASS. `lane_gate.py admit` on evals/opencode-lane/jobs/p1-ops-readonly-idc02.yaml
+    against the snapshot correctly denied: wrong_stage (S1 job on S0 lane),
+    wrong_host (con01 vs idc02), denied_path (S0 roots = evals/shadow/task/ only),
+    stale_heartbeat.
+  mutating_commands_at_S3: "S3 classes = {read_only, report} only (lane_gate.py STAGES); artifact_write/branch_code unreachable until S4/S5 which decision C explicitly excludes; ops-readonly profile bash allowlist unchanged"
+  gate_traffic_pollution: "none — this session ran review/admit/lint against a COPY of idc02 state (OPENCODE_LANE_STATE=/tmp/oc-lane-snap); zero writes to idc02's live lane dir"
+
+why_stages_were_not_advanced_here:
+  - "S0->S1 climb was actively executing on idc02 during this session (epoch-7 ran 10:52-10:55Z and poisoned on missing_artifact x3) — any s0-run/admit I fired would interleave into the same append-only ledger (permanent pollution)"
+  - "S1 promote gate requires human_minutes>0 on EVERY canary — 'agent must not self-attest' (recorded human watch by Tony); an unattended dispatch cannot satisfy it"
+  - "S2 needs 5 jobs each with an independent_devin verification session; S3 needs 10-20 sampled jobs @>=80% — multi-day, and each epoch has been poisoning on free-tier model capability gaps (7 epochs today, all failed at S0 or rolled back at S2)"
+  - "runner-agent.timer is quiesced on idc02 — even a promoted lane could not serve free_lane cards until it is re-armed"
+
+next_steps_for_whomever_continues:
+  - "epoch-7 poisoned on missing_artifact x3 across THREE different free-tier models (flash-lite, nemotron-ultra, ollama-qwen38b-kkmac) — 7 epochs in one day all failed at S0; the blocker is free-tier model capability vs fixture contracts, not lane mechanics. Decision needed: keep iterating models, relax fixture contracts, or accept a paid model for S0-S3 qualification"
+  - "after S0 promote: S1 needs Tony at a terminal for the watched canary (opencode_profiles.py run --supervised --human-observer tony)"
+  - "re-arm runner-agent.timer on idc02 before expecting staged free_lane cards to claim"
+  - "S3 done-when also wants >=1 real free_lane card completing with executor=opencode — that only happens after S3 promote AND runner re-arm AND a staged card in queue"
+
+files:
+  - "evals/opencode-lane/reports/2026-12-18-promotion-review.{json,md} (committed — snapshot of idc02 lane at ~10:53Z, decision=hold)"

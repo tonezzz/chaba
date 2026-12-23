@@ -1,0 +1,161 @@
+---
+# container-quadlet-converge — codify fleet podman quadlet files.
+#
+# SINGLE CANONICAL: stacks/<host>/<svc>/<file> (OPS-2071, 2026-12-08).
+# ansible/files/<host>/containers/ is DELETED — the earlier mirror
+# approach (04e0f33aadc) still required two repo copies to agree
+# forever, which is what diverged silently in the first place. This
+# playbook now fileglobs stacks/ directly; pre_tasks fail loudly if
+# the legacy ansible/files containers dir reappears or if two deployable
+# files share a basename (flat + <svc>/ duplicates flatten to the same
+# dest — OPS-2145). Live quadlets
+# under ~/.config/containers/systemd/ were refreshed FROM live into
+# stacks/ on 2026-12-08 (all 6 hosts) so converge is currently a no-op;
+# quadlet-catalog-audit.py flags live-vs-stacks DRIFT from here on.
+#
+# Live quadlets under ~/.config/containers/systemd/ were hand-installed
+#
+# Converge = recursive copy + `systemctl --user daemon-reload` on change
+# only. NO container restarts: a changed quadlet regenerates its unit
+# but the running container keeps its spec until its next natural
+# restart — same semantics as any unit-file edit.
+#
+# Dead residue (*.bak*, *.retired*, *.disabled*, *.parked, *~, *.orig,
+# *.swp, _backup* dirs) is moved to
+# ~/.local/share/chaba-backups/quadlet-sweep/ — never deleted.
+#
+# .secret files and ~/.config/secrets/ are deliberately NOT managed
+# here — they stay on-host only (declared secrets boundary).
+#
+#   scripts/ansible-run.sh playbooks/container-quadlet-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/container-quadlet-converge.yml --limit <host>
+
+- name: container quadlet converge
+  hosts: idc02,idc03,con01,tony-omen,tony-dell,mn01
+  gather_facts: true
+  # All targets are tony-user territory: rootless podman, ~/.config
+  # paths, user systemd units. become:false like caddy-converge.
+  become: false
+  vars:
+    quadlet_files_root: '{{ playbook_dir }}/../../stacks'
+    quadlet_dest_root: /home/tony/.config/containers/systemd
+    # stacks/ is a CATALOG — it also holds spec-only quadlets that were
+    # never deployed (planned migrations, retired alternates, experiment
+    # dirs). Converge must never install those: deploying e.g.
+    # chaba-board/*.container would collide with the running systemd
+    # units of the same name. Dirs listed here are spec-only, keyed by
+    # ansible host; a NEW spec dir must be added or it will deploy.
+    quadlet_spec_only_dirs:
+      idc02:
+        - jack-ide
+      idc03:
+        - chaba-board
+      con01:
+        - cline-kanban
+      tony-omen:
+        - mn-ha-dev
+      tony-dell:
+        - ada-ha
+        - gesture-relay
+        - mn-ha-dev
+        - node-red
+        - notebooklm-rest
+        - tony-ha
+      mn01:
+        - __none__
+  tasks:
+    - name: Guard — ansible/files containers dir must stay deleted (OPS-2071)
+      ansible.builtin.stat:
+        path: '{{ playbook_dir }}/../files/{{ inventory_hostname }}/containers'
+      register: quadlet_legacy_dir
+      delegate_to: localhost
+
+    - name: Fail if legacy dual-canonical dir reappears
+      ansible.builtin.assert:
+        that: not quadlet_legacy_dir.stat.exists
+        fail_msg: >-
+          ansible/files/{{ inventory_hostname }}/containers/ reappeared —
+          quadlet canonicals live in stacks/{{ inventory_hostname }}/<svc>/.
+          Merge the content there and delete this dir (OPS-2071).
+      delegate_to: localhost
+
+    - name: Collect canonical quadlet files from stacks/<host>/<svc>/
+      ansible.builtin.find:
+        paths: '{{ quadlet_files_root }}/{{ inventory_hostname }}'
+        patterns: '*.container,*.network,*.volume'
+        file_type: file
+        recurse: true
+        depth: 2
+      register: quadlet_find
+      delegate_to: localhost
+
+    - name: Select deployable quadlet files (spec-only dirs excluded)
+      ansible.builtin.set_fact:
+        quadlet_deploy_files: >-
+          {{ quadlet_find.files
+             | rejectattr('path', 'search',
+                 '/' ~ '(' ~ (quadlet_spec_only_dirs[inventory_hostname]
+                        | default(['__none__'])
+                        | map('regex_escape') | join('|')) ~ ')/')
+             | list }}
+
+    - name: Guard — no basename collisions among deployable quadlets
+      ansible.builtin.assert:
+        that: >-
+          (quadlet_deploy_files | map(attribute='path') | map('basename')
+           | list | unique | list | length) == (quadlet_deploy_files | length)
+        fail_msg: >-
+          basename collision under stacks/{{ inventory_hostname }}/ — two
+          quadlet files flatten to the same
+          ~/.config/containers/systemd/ dest and the copy loop order picks
+          the winner silently. Keep the <svc>/ dir canonical and delete the
+          flat/top-level duplicate.
+      delegate_to: localhost
+
+    - name: Deploy canonical quadlet files
+      ansible.builtin.copy:
+        src: '{{ item.path }}'
+        dest: '{{ quadlet_dest_root }}/{{ item.path | basename }}'
+        mode: '0644'
+      loop: '{{ quadlet_deploy_files }}'
+      loop_control:
+        label: '{{ item.path | basename }}'
+      register: quadlet_files
+
+    - name: Reload user systemd so quadlet generator picks up changes
+      ansible.builtin.command: systemctl --user daemon-reload
+      when: quadlet_files.changed
+      changed_when: false
+
+    - name: Find dead quadlet residue in live dir
+      ansible.builtin.find:
+        paths: '{{ quadlet_dest_root }}'
+        patterns:
+          - '*.bak*'
+          - '*.retired*'
+          - '*.disabled*'
+          - '*.parked'
+          - '*~'
+          - '*.orig'
+          - '*.swp'
+          - '*.tmp'
+          - '_backup*'
+        file_type: any
+        recurse: false
+      register: quadlet_residue
+
+    - name: Move dead residue to backup dir
+      ansible.builtin.shell: >-
+        mkdir -p '{{ ansible_user_dir }}/.local/share/chaba-backups/quadlet-sweep'
+        && mv '{{ item.path }}'
+        '{{ ansible_user_dir }}/.local/share/chaba-backups/quadlet-sweep/'
+      loop: '{{ quadlet_residue.files }}'
+      loop_control:
+        label: '{{ item.path }}'
+      when: quadlet_residue.matched > 0
+
+    - name: Show residue sweep result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: quadlet files changed={{ quadlet_files.changed }}
+          residue moved={{ quadlet_residue.matched }}

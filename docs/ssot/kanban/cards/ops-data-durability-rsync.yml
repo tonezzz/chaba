@@ -1,0 +1,172 @@
+id: ops-data-durability-rsync
+title: 'Data durability: nightly rsync of gitignored research datasets + gold-eval criticals to second host'
+column: done
+updated: 2026-12-19 10:24
+brief: Price panels (102MB), news pool (16.7k), MOC series, gold_position/watch_state all single-copy gitignored
+  per-host. One disk loss = hours of harvest gone. Nightly rsync to second host via ansible.
+priority: medium
+tags:
+- ops,data,backup
+spec: 'Evidence (chat 2026-12-19): OPS-1731 catalog exposes the problem — every interesting dataset is gitignored,
+  single-host, single-copy. fetch_set_archive.py (~2min), fetch_us_prices.py, GDELT backfill (hours under throttle)
+  are expensive to regenerate.
+
+
+  BUILD:
+
+  1. Inventory (start from OPS-1731 seed list — coordinate, don''t duplicate): experiments/fdi-sector-impact/data/,
+  experiments/gold-thb-usd-causality/data/, idc03 ~/CascadeProjects/chaba-tony-dell data dirs for news_candidates.jsonl
+  + event_news_links.jsonl, tony-dell ~/gold-eval/*.json+jsonl (position/watch/trades/ledger — NOT secrets).
+
+  2. scripts/data-durability-sync.sh or ansible role: rsync --archive --timeout over ssh tailnet to a SECOND host
+  per source (pick idle host with disk: idc02 or mn01 for tony-dell/idc03 sources; verify free space first). Include
+  --delete ONLY for pure-cache dirs; for gold-eval use additive sync (no delete — position files must never be removed
+  by sync).
+
+  3. Exclusions: *.env, secrets, anything under ~/.config/secrets — explicit deny list; dry-run first and eyeball
+  file list.
+
+  4. Declare systemd timer per host-hygiene (nightly, off-peak); render-jobs --install; verify one manual run end-to-end
+  + spot-check a file on the far side (checksum).
+
+  5. Rollback: sync is additive/pull-based — document restore path in card close comment.
+
+
+  Done-when: one full sync cycle verified for >=3 sources across >=2 hosts; restore spot-check passes; units declared+armed;
+  report lists what''s covered and what''s deliberately excluded.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797646614
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-095239-evidence-chat-2026-12-19-ops-1
+  sweep:
+    stale_running: 2026-12-19 10:08
+  verified: true
+comms:
+- at: 2026-12-19 09:17
+  from: chaba
+  text: classified as devin (fallback conf 0.24)
+- at: 2026-12-19 09:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 09:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.29 > 0.7)'
+- at: 2026-12-19 09:19
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:20
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.92 > 0.7)'
+- at: 2026-12-19 09:29
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.19 > 1.0)'
+- at: 2026-12-19 09:40
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 09:52
+  from: con01
+  text: claimed
+- at: 2026-12-19 09:52
+  from: chaba
+  text: started devin-task-20261219-095239-evidence-chat-2026-12-19-ops-1 on con01 (dispatch)
+- at: 2026-12-19 09:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): Shared `allowlist.playlive.json` hardcodes `PLAYLIVE_HOSTS_FILE=~/CascadeProject;
+    Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; Worktree lacks gitignored
+    data/*.csv — copy needed files from `~/CascadeProjects; news_candidates pool is gitignored and live-only on
+    the idc03 served checkout — ; [lab-gdelt-news-backfill] DONE. GDELT artlist backfill complete-as-feasible: +9,;
+    A quadlet fix can be DOA on a second missing file: envfile-dr'
+- at: 2026-12-19 09:56
+  from: devin
+  text: 'Actuator-contract addendum (borrow disk-remediate.yml pattern, card ops-dispatch-lane-health sibling discussion):
+    (1) pre-flight gate — skip sync when target host root fs <15% free (df check in playbook, not just assume);
+    (2) support --check/dry-run mode reporting projected transfer volume before apply; (3) additive-only enforcement
+    — rsync WITHOUT --delete for gold-eval/state files (already spec''d, make it a hard playbook assertion); (4)
+    failure isolation — one source failing must not block oth'
+- at: 2026-12-19 09:57
+  from: devin
+  text: 'inventory done via OPS-1731 catalog (data-assets.yml): 7 legs — tony-dell gold-eval+bank-harvest+set-eval+gold-thb-usd-causality/data
+    (~1.5G), idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}+data (~58M). Replica target: mn01 (idle: load
+    0.6, 115G free vs idc02 30G@90%). Pull-model script scripts/data-durability-sync.sh written, additive-only,
+    secrets deny-list; job declared in ssot.jobs.yml, units rendered. Starting dry-run on mn01.'
+- at: 2026-12-19 10:04
+  from: devin
+  text: 'DONE (dispatch worktree, commits 7cc7165+a1107e0, not pushed). scripts/data-durability-sync.sh: pull-model
+    rsync ON mn01 -> ~/data-durability/<host>/<path>/, 7 legs covering tony-dell gold-eval+bank-harvest+set-eval+gold-thb-usd-causality/data
+    (~1.6G) and idc03 chaba-tony-dell fdi-sector-impact/{data,catalog}+data (~60M). Additive only, secrets deny-list,
+    status.json+inbox alert. VERIFIED: dry-run 7/7 clean, full run 7/7 rc=0 (1580MiB/4min), 2nd run 5s incremental,
+    sha256 spot-checks match on bo'
+- at: 2026-12-19 10:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-095239-evidence-chat-2026-12-19-ops-1 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'merge-sweep: merged a5bd4162 (dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-095239-evidence-chat-2026-12-19-ops-1.md)
+    — auto-closed'
+- at: 2026-12-19 10:09
+  from: local
+  text: 'pub milestone: card verified: ops-data-durability-rsync on idc03 — merged a5bd4162 (dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1
+    from con01) -> origin/master — verified — auto- — merged a5bd4162 (dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1
+    from con01) -> origin/master — verified — auto-closed [evt-8dff12f28eb09110]'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-095239-evidence-chat-2026-12-19-ops-1,
+    branch dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1 on con01'
+- at: 2026-12-19 10:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 10:16
+  from: chaba
+  text: pushed dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1 to origin
+- at: 2026-12-19 10:16
+  from: chaba
+  text: dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 10:20
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261219-095239-evidence-chat-2026-12-19-ops-1.md) — auto-closed'
+- at: 2026-12-19 10:20
+  from: local
+  text: 'pub milestone: card verified: ops-data-durability-rsync on idc03 — dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1
+    already in origin/master — verified — auto-closed — dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1
+    already in origin/master — verified — auto-closed [evt-a7214b8a0cfb27ff]'
+- at: 2026-12-19 10:24
+  from: devin
+  text: 'cross-link from ops-shared-data-tier (OPS-1742, sibling card): same rsync sources, different consumer.
+    Your data-durability-sync.sh owns the mn01 ~/data-durability ADDITIVE replica (disaster recovery, incl. confidential
+    gold-eval/bank-harvest). The new chaba-data-sync.sh (this card) mirrors ONLY internal-sensitivity lab datasets
+    (fdi-sector-impact data+catalog from idc03 served checkout; gold-thb-usd-causality/data minus set50_factsheets
+    from tony-dell) into ~/CascadeProjects/chaba-data on every'
+- at: 2026-12-19 10:24
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-095239-evidence-chat-2026-12-19-ops-1 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 10:24
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-095239-evidence-chat-2026-12-19-ops-1 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261219-095239-evidence-chat-2026-12-19-ops-1.md) — auto-closed'
+ref: OPS-1737
+claim:
+  since: 2026-12-19 09:52
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-095239-evidence-chat-2026-12-19-ops-1.md

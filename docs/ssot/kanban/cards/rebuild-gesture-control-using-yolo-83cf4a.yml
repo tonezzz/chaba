@@ -1,0 +1,973 @@
+id: rebuild-gesture-control-using-yolo-83cf4a
+title: Rebuild gesture control using YOLO
+column: done
+updated: 2026-12-22 16:14
+priority: medium
+note: Explore rebuilding gesture control using YOLO instead of MediaPipe on the client/PWA side.
+ref: OPS-1742
+comms:
+- at: 2026-12-10 19:21
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-12 19:27
+  from: chaba
+  text: classified as free_lane (kw:testable conf 1.00)
+- at: 2026-12-12 19:27
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-12 19:27
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:28
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.73 > 1.5)'
+- at: 2026-12-12 19:31
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 19:33
+  from: idc02
+  text: claimed
+- at: 2026-12-12 19:33
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797078784 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-12 19:34
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-12 19:34
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 19:34
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-12 20:04'
+- at: 2026-12-12 20:31
+  from: idc02
+  text: claimed
+- at: 2026-12-12 20:31
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797082264 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-12 20:31
+  from: chaba
+  text: 'merge-sweep: devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797082264 no longer active on idc02
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 20:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-12 20:33
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 20:33
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 21:33'
+- at: 2026-12-12 20:47
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 08:26
+  from: tony
+  text: retry requested
+- at: 2026-12-13 08:26
+  from: idc02
+  text: claimed
+- at: 2026-12-13 08:27
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797125211 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 08:27
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 08:27
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 08:27
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 08:57'
+- at: 2026-12-13 08:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-13 08:57
+  from: idc02
+  text: claimed
+- at: 2026-12-13 08:58
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797127073 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 08:58
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 08:58
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 08:58
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 09:58'
+- at: 2026-12-13 09:17
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 09:24
+  from: tony
+  text: retry requested
+- at: 2026-12-13 09:25
+  from: idc02
+  text: claimed
+- at: 2026-12-13 09:25
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797128705 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 09:25
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 09:25
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 09:25
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 09:55'
+- at: 2026-12-13 10:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 11:08
+  from: idc02
+  text: claimed
+- at: 2026-12-13 11:08
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797134885 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 11:08
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 11:08
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 11:08
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:08'
+- at: 2026-12-13 11:32
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 13:27
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-13 13:29
+  from: tony
+  text: retry requested
+- at: 2026-12-13 13:29
+  from: devin
+  text: 'routing edited: executor=devin by devin: stage S3 unadmissible in S2 lane'
+- at: 2026-12-13 13:31
+  from: idc02
+  text: claimed
+- at: 2026-12-13 13:32
+  from: chaba
+  text: started devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-13 13:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): [rebuild-gesture-control-using-yolo-83cf4a] merge-sweep: verified gate failed
+    — ; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): profile admission; [rebuild-gesture-control-using-yolo-83cf4a]
+    finished (failed): profile admission; Live idc03 proxy runs host-local uncommitted code (free-key ring + gateway)
+    — re; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; Verify patched-node_modules
+    equivalence by md5-paring scratch'
+- at: 2026-12-13 13:32
+  from: devin
+  text: attempt 1 (devin executor) started — investigating live vcast code + existing gesture/MediaPipe implementation
+    before scoping the YOLO rebuild
+- at: 2026-12-13 13:33
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu (rate limit)
+    — idc02 holds new claims ~30m
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 14:09'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — opencode lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:09
+  from: idc02
+  text: claimed
+- at: 2026-12-13 14:09
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 14:09
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 15:09'
+- at: 2026-12-13 14:33
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 16:31
+  from: tony
+  text: retry requested
+- at: 2026-12-13 16:40
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:40
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:10'
+- at: 2026-12-13 16:42
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:10
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:10
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 17:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:10'
+- at: 2026-12-13 17:34
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 17:48
+  from: tony
+  text: retry requested
+- at: 2026-12-13 18:15
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:15
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:45'
+- at: 2026-12-13 18:46
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:46
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:46
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:46'
+- at: 2026-12-13 19:28
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-13 19:50
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-13 21:25
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261213-133208-goal-rebuild-v-cast-hand-gestu ended 8h ago
+    still dirty — 3 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261213-133208-goal-rebuild-v-cast-hand-gestu
+    transcript if the work matters.'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:05
+  from: idc02
+  text: claimed
+- at: 2026-12-15 11:05
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 11:05
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-15 11:10
+  from: chaba
+  text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-15 14:06
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-15 14:06
+  from: idc02
+  text: claimed
+- at: 2026-12-15 14:06
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 14:06
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 14:36'
+- at: 2026-12-15 14:35
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-15 17:36
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-15 17:36
+  from: local
+  text: 'pub alert: card fail: rebuild-gesture-control-using-yolo-83cf4a on idc03 — retry-cap auto re-arms exhausted
+    (2/2) — needs human review — retry-cap auto re-arms exhausted (2/2) — needs human review [evt-8f4b97c975c0ce80]'
+- at: 2026-12-15 19:57
+  from: tony
+  text: retry requested
+- at: 2026-12-15 19:57
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.66 > 1.5)'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:06
+  from: idc02
+  text: claimed
+- at: 2026-12-15 20:07
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 20:07
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 20:37'
+- at: 2026-12-15 20:40
+  from: idc02
+  text: claimed
+- at: 2026-12-15 20:40
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 20:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 21:40'
+- at: 2026-12-15 21:00
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-15 21:21
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-16 00:22
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-16 00:24
+  from: idc02
+  text: claimed
+- at: 2026-12-16 00:24
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797355458 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-16 00:25
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-16 00:25
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-16 00:25
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-16 00:25
+  from: chaba
+  text: 'idc02 defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-16 02:00
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 02:01
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-16 03:26
+  from: chaba
+  text: idc02 auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺ retry
+    still re-arms)
+- at: 2026-12-16 03:26
+  from: idc02
+  text: claimed
+- at: 2026-12-16 03:26
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797366383 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-16 03:26
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-16 03:26
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-16 03:26
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-16 03:56'
+- at: 2026-12-16 03:48
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-16 06:48
+  from: chaba
+  text: retry-cap auto re-arms exhausted (2/2) — the card keeps failing after bounded auto re-arms; needs human
+    review. /action do=retry re-arms it.
+- at: 2026-12-16 21:30
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261213-133208-goal-rebuild-v-cast-hand-gestu: dropped 3 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261213-133208-goal-rebuild-v-cast-hand-gestu
+    transcript if needed.'
+- at: 2026-12-18 09:24
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-18 09:28
+  from: tony
+  text: retry requested
+- at: 2026-12-18 09:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 09:30
+  from: idc02
+  text: claimed
+- at: 2026-12-18 09:30
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797561033 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 09:31
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 09:31
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-18 09:31
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 10:01'
+- at: 2026-12-18 10:01
+  from: idc02
+  text: claimed
+- at: 2026-12-18 10:01
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797562899 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 10:02
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 10:02
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-18 10:02
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 11:02'
+- at: 2026-12-18 10:19
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-18 10:31
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-18 12:11
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-18 12:11
+  from: tony
+  text: retry requested
+- at: 2026-12-18 12:12
+  from: idc02
+  text: claimed
+- at: 2026-12-18 12:12
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797570755 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 12:13
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 12:43'
+- at: 2026-12-18 12:19
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-18 12:43
+  from: idc02
+  text: claimed
+- at: 2026-12-18 12:44
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797572632 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 12:44
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 12:44
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-18 12:44
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 13:44'
+- at: 2026-12-18 13:04
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-18 13:45
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-18 13:45
+  from: tony
+  text: retry requested
+- at: 2026-12-18 13:59
+  from: idc02
+  text: claimed
+- at: 2026-12-18 13:59
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797577172 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 14:00
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1 | exit=2 | devin-task-rebuild-gesture-control-using-yolo
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 14:00
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1'
+- at: 2026-12-18 14:00
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 14:30'
+- at: 2026-12-18 14:30
+  from: idc02
+  text: claimed
+- at: 2026-12-18 14:31
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797579055 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 14:31
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:repor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-18 14:31
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S0; denied_path:evals/opencode-lane/out/;
+    denied_path:reports/'
+- at: 2026-12-18 14:31
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 15:31'
+- at: 2026-12-18 14:50
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-18 15:53
+  from: tony
+  text: retry requested
+- at: 2026-12-18 15:54
+  from: chaba
+  text: 'idc02 defers: disk headroom 310MB < 2048MB floor'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:24
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-18 16:27
+  from: idc02
+  text: claimed
+- at: 2026-12-18 16:27
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797586046 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-18 16:28
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage
+    admits supervised runs only ( — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-18 16:28
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-18 16:58'
+- at: 2026-12-18 23:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:14
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:14
+  from: chaba
+  text: started devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797650071 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-19 10:15
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage
+    admits supervised runs only ( — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-19 10:15
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage admits supervised
+    runs only (unattended:false)'
+- at: 2026-12-19 10:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-19 11:15'
+- at: 2026-12-19 10:35
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-19 12:03
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-19 12:03
+  from: tony
+  text: retry requested
+- at: 2026-12-19 12:33
+  from: chaba
+  text: 'lane stall: envelope rebuild-gesture-control-using-yolo-83cf4a unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 12:33
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 12:33
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 12:33
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:34
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.45 > 0.7)'
+- at: 2026-12-19 12:37
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:03
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 13:03
+  from: local
+  text: 'pub alert: card stalled: rebuild-gesture-control-using-yolo-83cf4a on idc03 — lane stall: fallback route
+    unserved — parked — lane stall: fallback route unserved — parked [evt-040a7f968885a21e]'
+- at: 2026-12-19 13:04
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:41
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 13:49
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 14:32
+  from: tony-omen
+  text: claimed
+- at: 2026-12-19 14:33
+  from: chaba
+  text: started devin-task-20261219-143319-goal-rebuild-v-cast-hand-gestu on tony-omen (dispatch executor=devin)
+- at: 2026-12-19 14:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [rebuild-gesture-control-using-yolo-83cf4a] merge-sweep: verified gate failed
+    — ; [rebuild-gesture-control-using-yolo-83cf4a] merge-sweep: verified gate failed — ; [rebuild-gesture-control-using-yolo-83cf4a]
+    dispatch-dirty-worktree-guard: dispa; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): profile
+    admission; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): profile admission; [rebuild-gesture-control-using-yolo-83cf4a]
+    finished (failed)'
+- at: 2026-12-19 14:38
+  from: devin
+  text: 'devin run started on tony-omen. Recon done: YOLO stack survives in experiments/ultralytics-yolo-ha (server.py
+    + hand_yolov8n.pt); live gesture/vcast pages are the post-retirement MediaPipe-only versions; idc02 has chaba
+    checkout + gesture-relay quadlet, no yolo units; vcast-real@1 inactive (@6/@7 running). Plan: restore engine=yolo
+    uplink + vcast hand mode, deploy yolo-gesture.service on idc02 via ansible-tracked config, verify frames->detections->gesture
+    msgs->screen-1 room.'
+- at: 2026-12-19 14:38
+  from: devin
+  text: 'raised request client-code-placement-the-answered-spec-5ac117: Client-code placement: the answered spec
+    says keep client code in an unlisted vcast repository, but no such repo exists '
+- at: 2026-12-19 14:44
+  from: devin
+  text: 'DONE: YOLO hand-gesture lane rebuilt + verified live on idc02. vcast-real@1.service active (screen-1),
+    yolo-gesture.service active (:8785). E2E: hand frame uplinked as gesture-1 -> bridge screen 0 -> detector emitted
+    {type:gesture,src:yolo,conf:0.794} -> vcast:auto -> screen 1. Deliverables on dispatch/20261219-143319 branch:
+    restored YOLO uplink in apps/gesture + apps/vcast, ansible unit+playbook (apply-gated, converge-check registered),
+    SSOT/KB/job records, run.sh now installs opencv-python-he'
+- at: 2026-12-19 14:50
+  from: chaba
+  text: 'merge-sweep: merged d91547a4 (dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-143319-goal-rebuild-v-cast-hand-gestu.md)
+    — held in review (open request(s) [''client-code-placement-the-answ''] block close)'
+- at: 2026-12-19 14:50
+  from: local
+  text: 'pub milestone: card verified: rebuild-gesture-control-using-yolo-83cf4a on idc03 — merged d91547a4 (dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu
+    from tony-omen) -> origin/master — verified — h — merged d91547a4 (dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu
+    from tony-omen) -> origin/master — verified — held in review (open request(s) [''client- [evt-b5df04db6884a133]'
+- at: 2026-12-19 14:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-143319-goal-rebuild-v-cast-hand-gestu,
+    branch dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu on tony-omen'
+- at: 2026-12-19 14:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 14:51
+  from: chaba
+  text: pushed dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu to origin
+- at: 2026-12-19 14:51
+  from: chaba
+  text: dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 14:52
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''client-code-placement-the-answ''] block close)'
+- at: 2026-12-19 15:04
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 15:04
+  from: tony
+  text: 'answered client-code-placement-the-answered-spec-5ac117: Restore client changes in chaba — it is the only
+    served copy and already contained this code pre-retirement'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:49
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 15:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-143319-goal-rebuild-v-cast-hand-gestu already in origin/master but verified
+    withheld — branch is merged (outcome doc dispatch-outcome-20261219-143319-goal-rebuild-v-cast-hand-gestu.md)
+    but the unit did not exit 0 (finish report ''failed'') — needs a human look'
+- at: 2026-12-19 15:49
+  from: local
+  text: 'pub alert: card unverified: rebuild-gesture-control-using-yolo-83cf4a on idc03 — verified withheld — branch
+    is merged (outcome doc dispatch-outcome-20261219-143319-goal-rebuild-v-cast-hand-gestu.md) bu — verified withheld
+    — branch is merged (outcome doc dispatch-outcome-20261219-143319-goal-rebuild-v-cast-hand-gestu.md) but the
+    unit did not exit 0 (finish report [evt-d2eea3fc9eb55734]'
+- at: 2026-12-19 15:49
+  from: chaba
+  text: started devin-task-25691219-154942-goal-rebuild-v-cast-hand-gestu on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 15:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [rebuild-gesture-control-using-yolo-83cf4a] merge-sweep: verified gate failed
+    — ; [rebuild-gesture-control-using-yolo-83cf4a] dispatch-dirty-worktree-guard: dispa; [rebuild-gesture-control-using-yolo-83cf4a]
+    finished (failed): profile admission; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): profile
+    admission; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): start failed: sta; [rebuild-gesture-control-using-yolo-83cf4a]
+    finished (failed)'
+- at: 2026-12-19 15:50
+  from: chaba
+  text: ansible-run playbook playbooks/idc02-vcast-yolo-gesture.yml limit=idc02 apply=True check=False rc=0 dur=7s
+    git=a3f76a2b47d host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-19 15:52
+  from: devin
+  text: 'follow-up verify DONE: merged d91547a4 confirmed live on idc02 — yolo-gesture.service active (:8785 ok,
+    parked=idle-healthy), vcast-real@1.service active on screen-1, input-bridge :3010 200. Ran gated ansible apply
+    (idc02_vcast_yolo_apply --limit idc02): converged unit mode drift, re-check changed=0. Job record marked completed;
+    commits 97edabf2932 + outcome doc on dispatch/25691219-154942-goal-rebuild-v-cast-hand-gestu.'
+- at: 2026-12-19 15:57
+  from: tony-dell
+  text: 'finished (ok): exit=0 cp-server, org.opencontainers.image.source=https://github.com/github/github-mcp-server)
+    | devin-task-25691219-154'
+- at: 2026-12-19 15:57
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 15:57
+  from: chaba
+  text: pushed dispatch/25691219-154942-goal-rebuild-v-cast-hand-gestu to origin
+- at: 2026-12-19 15:57
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 15:57
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 15:57
+  from: chaba
+  text: auto-merged 158dea19 (dispatch/25691219-154942-goal-rebuild-v-cast-hand-gestu) → origin/master
+- at: 2026-12-19 15:57
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-154942-goal-rebuild-v-cast-hand-gestu,
+    branch dispatch/25691219-154942-goal-rebuild-v-cast-hand-gestu'
+- at: 2026-12-19 16:05
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-19 16:05
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 16:37
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 16:52
+  from: con01
+  text: claimed
+- at: 2026-12-19 16:53
+  from: chaba
+  text: started devin-task-20261219-165329-goal-rebuild-v-cast-hand-gestu on con01 (dispatch executor=devin)
+- at: 2026-12-19 16:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): [rebuild-gesture-control-using-yolo-83cf4a] merge-sweep: verified gate failed
+    — ; [rebuild-gesture-control-using-yolo-83cf4a] dispatch-dirty-worktree-guard: dispa; [rebuild-gesture-control-using-yolo-83cf4a]
+    finished (failed): profile admission; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): profile
+    admission; [rebuild-gesture-control-using-yolo-83cf4a] finished (failed): start failed: sta; [rebuild-gesture-control-using-yolo-83cf4a]
+    finished (failed)'
+- at: 2026-12-19 16:54
+  from: devin
+  text: 're-verify pass (con01): card was already delivered + auto-closed 16:05; re-checked live — yolo-gesture.service
+    active on idc02 (:8785, pointer sink vcast:auto, last_msg {type:gesture,src:yolo,conf:0.794}), vcast-real@1.service
+    active. Deployment config confirmed tracked: ansible/playbooks/idc02-vcast-yolo-gesture.yml + ansible/files/idc02/user-units/yolo-gesture.service
+    + job record completed. No repo changes needed; outcome doc committed on dispatch branch.'
+- at: 2026-12-19 17:00
+  from: con01
+  text: 'finished (ok): exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-165329-goal-rebuild-v-'
+- at: 2026-12-19 17:00
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 17:00
+  from: chaba
+  text: pushed dispatch/20261219-165329-goal-rebuild-v-cast-hand-gestu to origin
+- at: 2026-12-19 17:00
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 17:00
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 17:00
+  from: chaba
+  text: auto-merged 86eef03b (dispatch/20261219-165329-goal-rebuild-v-cast-hand-gestu) → origin/master
+- at: 2026-12-19 17:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-165329-goal-rebuild-v-cast-hand-gestu,
+    branch dispatch/20261219-165329-goal-rebuild-v-cast-hand-gestu'
+- at: 2026-12-19 17:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+requests:
+- id: we-need-to-decide-where-the-yo-3fa9c7
+  ask: We need to decide where the YOLO-based gesture control client code should live and how it integrates with
+    vcast-real@1.service on idc02, as no repository in the allowed whitelist clearly matches the vcast codebase.
+  options:
+  - ★ Use the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client
+    code in an unlisted vcast repository
+  - Postpone gesture control migration until the vcast codebase is added to the repository whitelist
+  - Explore implementation entirely within the ada-voice repository if the PWA surface is hosted there
+  status: answered
+  at: 2026-12-10 01:22
+  from: backlog-spec-enrich
+  answer: ★ Use the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client
+    code in an unlisted vcast repository
+- id: client-code-placement-the-answered-spec-5ac117
+  ask: 'Client-code placement: the answered spec says keep client code in an unlisted vcast repository, but no such
+    repo exists on any reachable host — the live /apps/vcast + /apps/gesture pages are served from chaba stacks/web/public
+    (public repo, mounted into caddy-edge on idc03). The done-condition (vcast-real@1 runs YOLO gesture control)
+    is impossible without restoring the retired engine=yolo + hand-mode code into those pages. Proceed how?'
+  status: answered
+  at: 2026-12-19 14:38
+  from: devin
+  options:
+  - Restore client changes in chaba — it is the only served copy and already contained this code pre-retirement
+  - Deployment-only in chaba; hand off a client patch for the unlisted repo (done-condition stays unmet until it
+    lands)
+  - Deploy everything live on idc02/idc03 but keep client edits uncommitted (drift, reverts on next repo-sync)
+  suggested: Restore client changes in chaba — it is the only served copy and already contained this code pre-retirement
+  answer: Restore client changes in chaba — it is the only served copy and already contained this code pre-retirement
+spec: 'Goal: Rebuild V-Cast hand-gesture control by replacing browser-side MediaPipe with a YOLO-based detector,
+  using the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client code
+  in an unlisted vcast repository. Host: idc02. Constraints: Verify against live vcast code before building, and
+  ensure the deployment configuration is tracked via the chaba repo. Testable done-condition: vcast-real@1.service
+  on idc02 successfully runs the YOLO-based gesture control replacing MediaPipe, with deployment configuration verified
+  in the chaba repo.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S2 lane=S1; supervised_required:stage admits
+    supervised runs only (unattended:false) | exit=2 | devin-task-rebuild-gesture-control-using-yolo-83cf4a-1797650071.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-rebuil'
+  sweep:
+    stale_running: 2026-12-12 20:31
+    zero_commit: 2026-12-13 13:33
+    close_held: 2026-12-19 14:52
+    verify_hold: 2026-12-19 15:49
+  queued_at: 1797671127
+  lane_stall:
+    qts: 1797656603
+    fb_at: 1797658406
+    parked: true
+  runner: con01
+  task_id: 20261219-165329-goal-rebuild-v-cast-hand-gestu
+  verified: true
+  result: 'exit=0  posted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-165329-goal-rebuild-v-cast-hand-gestu/transcript.json
+    | devin-task-20261219-165329-goal-rebuild-v-cast-hand-gestu.service: Consumed 10.909s CPU time.'
+claim:
+  since: 2026-12-19 16:52
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 17:04
+  note: verified — evidence checks green, closing itself

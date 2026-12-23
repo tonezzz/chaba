@@ -89,13 +89,26 @@ run: |
   done = lambda n: os.path.exists(f'{OUT}/ss1-shot{n:02d}.mp4') \
                    and os.path.getsize(f'{OUT}/ss1-shot{n:02d}.mp4') > 50000
 
+  # checkpoint contract: packs/<name>/progress.json (atomic tmp+replace)
+  # — the runner surfaces it via queue/lease + packs-index fail events,
+  # so a preempted VM resumes at the missing shot with visible progress.
+  import json as _json, time as _time
+  def prog(phase, d, t):
+      tmp = f'{PACK_DIR}/.progress.json.tmp'
+      open(tmp, 'w').write(_json.dumps(
+          {'unit': 'doc-render-ss1', 'phase': phase, 'done': d,
+           'total': t, 'ts': _time.time()}) + '\n')
+      os.replace(tmp, _PP)
+
   # pass 1: t2v (all but the two i2v shots)
   pipe = LTXPipeline.from_pretrained('Lightricks/LTX-Video',
       torch_dtype=torch.bfloat16, text_encoder=None,
       tokenizer=None).to('cuda')
   print('t2v resident %.1fGB' % (torch.cuda.memory_allocated()/1e9), flush=True)
+  prog('t2v-load', 0, 18)
   for n in range(1, 19):
       if n in I2V or done(n):
+          prog('t2v', sum(1 for k in range(1,19) if done(k)), 18)
           continue
       t = time.time(); note = ''
       try:
@@ -106,6 +119,7 @@ run: |
       pk = torch.cuda.max_memory_allocated()/1e9
       verdict.append(f'| {n} | t2v | {time.time()-t:.0f} | {pk:.1f} | {note} |')
       print(f'shot{n} t2v {time.time()-t:.0f}s peak {pk:.1f}GB {note}', flush=True)
+      prog('t2v', sum(1 for k in range(1,19) if done(k)), 18)
   del pipe; gc.collect(); torch.cuda.empty_cache()
 
   # pass 2: i2v shots 2 and 18
@@ -129,9 +143,11 @@ run: |
           pk = torch.cuda.max_memory_allocated()/1e9
           verdict.append(f'| {n} | i2v:{src} | {time.time()-t:.0f} | {pk:.1f} | {note} |')
           print(f'shot{n} i2v {time.time()-t:.0f}s peak {pk:.1f}GB {note}', flush=True)
+          prog('i2v', sum(1 for k in range(1,19) if done(k)), 18)
       del pipe; gc.collect(); torch.cuda.empty_cache()
 
   missing = [n for n in range(1, 19) if not done(n)]
   verdict += ['', f'missing: {missing or "none"}']
   open(f'{PACK_DIR}/verdict.md', 'w').write('\n'.join(verdict) + '\n')
+  prog('done', 18 - len(missing), 18)
   print('doc-render-ss1 done missing=%s' % missing, flush=True)

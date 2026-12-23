@@ -1,0 +1,44 @@
+id: 2026-12-20-phone-watchdog-v33-nonfocus-unfreeze
+title: chaba-phone reachability — watchdog v3.3 sticky-unfreeze candidate verified negative on MagicOS
+date: 2026-12-20
+card: phone-node-chaba
+parent_card: phone-node-chaba (OPS-2605)
+status: verified-negative; not deployed; superseded by v3.4 FileReceiver poke
+
+context: |
+  Tony reported that chaba-phone kept auto-switching into Termux. The direct
+  cause was watchdog v3.1/v3.2 foregrounding TermuxActivity over adb. That was
+  intentional because foregrounding was the only verified CachedFreezer thaw,
+  but it created a loop while the phone was in active use: user switches away
+  from Termux -> Termux becomes cached/frozen -> ssh fails -> watchdog
+  foregrounds Termux -> user switches away again.
+
+findings: |
+  - Android 14+ AOSP supports `am unfreeze --sticky <process>`, but live
+    testing on HONOR NAA-LX2 / MagicOS 9 / Android 15 proved Honor PowerGenius
+    ignores it for practical purposes: the command was accepted, yet Termux
+    still re-froze within seconds.
+  - A ~4 minute 5s-cadence sticky/service poke simulation left cgroup.freeze=1
+    for ~45s+ across repeated applications. Only TermuxActivity foregrounding
+    thawed the process in that test.
+  - RunCommandService and both Termux ContentProviders are permission-walled;
+    direct cgroup.freeze writes are denied; com.termux has no usable exported
+    static broadcast receiver. v3.3 was therefore never deployed.
+
+changes: |
+  - scripts/host/idc03/phone-watchdog.sh briefly carried a v3.3 candidate:
+    sticky unfreeze plus a no-action TermuxService start, with TermuxActivity
+    foregrounding only after sustained ssh failure.
+  - The candidate remains in git history/review context only; it is superseded
+    in the same PR by the verified v3.4 FileReceiver lifecycle poke.
+
+verification: |
+  - bash -n clean; git diff --check clean.
+  - Local fake-adb state-machine tests verified the candidate's flag logic,
+    but live verification disproved the underlying mechanism.
+  - OPS-2866 / dispatch 25691220-192619 independently confirmed the negative
+    on-device. Nothing was deployed; idc03 stayed on watchdog v3.2.
+
+remaining: |
+  - None for v3.3. See 2026-12-20-phone-watchdog-v34-filereceiver-poke.yml
+    for the verified successor mechanism.

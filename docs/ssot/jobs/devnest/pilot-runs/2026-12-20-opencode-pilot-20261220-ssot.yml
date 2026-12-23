@@ -1,0 +1,46 @@
+title: OpenCode lane pilot 2/3 — SSOT research answer with citations,
+  PASS gate / closeout held on stage-floor bug
+run_record: >-
+  OPS-2747 lane pilot, card opencode-pilot-20261220-ssot (KNB-2794).
+  ssot-research profile, task_class=report. Research question: which
+  hosts may claim a staged lane_envelope dispatch + stage-field
+  semantics. Envelope stage S1 floor vs lane S3 — same closeout hold
+  as probe2.
+card_id: opencode-pilot-20261220-ssot
+pilot_class: readonly-report-lesson-update
+executor: opencode
+model: litellm/gemini-3.5-flash-lite
+prompt_at: '2026-12-19T18:35:43Z'
+session_start: '2026-12-20T01:35:38+07:00'
+session_end: '2026-12-20T01:36:26+07:00'
+wall_time_s: 48  # unit wall; agent wall_s=43.3
+tokens_in: 159297
+tokens_out: 910
+tokens_cache_read: 748858
+litellm_spend_delta_usd: 0.074080  # SpendLogs chaba key, window
+  # 18:35:30-18:36:40Z, 17 calls, 910,881 total_tokens
+litellm_note: >-
+  run.json provider_cost_usd=0.016294 excludes cache-read billing;
+  SpendLogs spend is the authoritative gateway list-price number.
+gate_result: >-
+  pass — held-out verifier 11/11 checks true (required fields,
+  read_only, answer non-empty, citations>=2 all {path,note} with
+  verified verbatim quotes, sources under docs/, question echoed).
+  artifact landed evals/opencode-lane/out/opencode-pilot-20261220-ssot.json.
+human_intervention_min: 0
+merge_success: >-
+  held — same "metric differs from the frozen executor identity"
+  closeout hold as probe2 (env.stage=S1 floor vs metric.stage=S3).
+  Branch dispatch/opencode-pilot-20261220-ssot-1797705329 local on idc02.
+escalation: none
+cost_per_passed_gate_usd: 0.074080  # attempt-1 alone; see report table
+attempt2: >-
+  merge-sweep retry 2026-12-20 01:39-01:45 +07 (task
+  opencode-pilot-20261220-ssot-1797705571): two session legs
+  (wall 18.9s + 331.2s), both unverified_exit; SpendLogs window
+  18:39:30-18:46:30Z = 26 calls / 919,097 tok / $0.090287. Card
+  failed attempts=2, retry backoff to 02:16 +07. Run-to-run
+  variance on the research fixture: a1 passed 11/11, a2 failed
+  both legs — free-lane reliability signal, not a lane-contract bug.
+verified_note: card column=backlog, verified=False, action.status=failed
+  (attempt cap path via merge-sweep zero-commit + closeout hold).

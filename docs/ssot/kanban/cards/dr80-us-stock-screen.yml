@@ -1,0 +1,55 @@
+id: dr80-us-stock-screen
+title: DR80 US-stock screen — the tradeable THB US-equity lane has zero signal
+column: backlog
+updated: 2026-12-20 10:26
+brief: 'Coverage gap found in TG report audit (BEN-2588): Paotang/Krungthai DR80 gives ~20 US mega-caps tradable
+  in THB on the SET board, but no screen/signal exists for them. Build path: (1) fetch DR price history — DRs trade
+  on SET so siamchart/yahoo SETDR tickers likely work (verify symbol format first); (2) replicate the buy-zone screen
+  (close>SMA200 & r5<=0) on the ~20 names; (3) shadow via set_trail_overlay pattern. Note DR liquidity is thin —
+  ladder rungs may not fill realistically; flag as advisory-only until fill data exists.'
+priority: medium
+spec: verify DR ticker symbols + data source; fetch daily bars; screen replica; shadow ledger. Card the data-source
+  verification as step 0.
+ref: MED-0122
+comms:
+- at: 2026-12-18 16:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:29
+  from: devin
+  text: 'STEP 0 VERIFIED + data foundation shipped (bc0eb9867ca): (1) DRs ARE in the siamchart archive — 156 *80
+    tickers in 2026 year zip, no new fetcher needed; (2) Yahoo .BK also works as fallback; (3) universe = top-50
+    by measured monthly turnover — NVDA80 dominates ~102M THB/mo, tail <5M untradeable; includes global underlyings
+    (BABA/BIDU/TENCENT/XIAOMI) + ETF DRs SP500US80/GOLDUS80 (gold-in-THB vehicle!); (4) WATCH += DR80 -> daily upsert
+    via 07:20 set-stock-screen job, backfill running now (~390 ro'
+- at: 2026-12-18 20:20
+  from: devin
+  text: 'BUILD COMPLETE 2026-12-18 (commit e374c47f5fa + rendered units 39af23fe3eb, converged on tony-dell via
+    jobs-units-converge):
+
+    - live/dr80_screen.py: stock_state zone logic on 50 DR80 tickers, writes data/dr80_stock_screen.json (index
+    block = DR80 breadth — no DR80 index exists). Wired into set-stock-screen 07:20 chain after price upsert.
+
+    - advisor_emit.emit_dr80: BUY_ZONE names -> DR80:<T> -3/-6/-9% ladder predictions, theory dr80-buy-zone-ladder
+    (pre-registered spec 2026-12-18.1), variant adviso'
+- at: 2026-12-18 20:20
+  from: devin
+  text: moved backlog -> doing
+- at: 2026-12-19 10:08
+  from: devin
+  text: 'backtest prior update (2026-12-19, via BEN-2588 analysis): DR80 zone-vs-random control shows NEGATIVE edge
+    — zone entries +0.50%/+3.25% (21d/63d) vs random +1.99%/+4.14%, hit 49% vs 55-57%. The buy-zone transition is
+    adversely selected in DR80 (consistent with stretch-hurts dist_sma gradient: above-SMA200 marks local tops).
+    Caveats: ~18mo single-regime sample (2025-26 bull), survivorship, THB FX in prices. Live dr80-buy-zone-ladder
+    predictions continue as the real arbiter — but size expectations'
+- at: 2026-12-20 10:12
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-20 10:26
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+action:
+  sweep:
+    stalled_claim: 2026-12-20 10:12

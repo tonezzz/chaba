@@ -480,6 +480,218 @@ def comms_section(cards: list[dict], start, end) -> list[str]:
     return lines
 
 
+# ------------------------------------------------ research pulse
+# (card ops-tg-research-digest — Tony directive 2026-12-15,
+# docs/reports/tg-channels-control-surface-2026-12-15.md open decision 1:
+# research findings fold into the existing morning/evening digest editions
+# as a section, narrated by the ada lane into the ada-ha group — no new
+# message, no chaba TG lane.)
+
+REPORTS_DIR = REPO / "docs" / "reports"
+ASSESS_DIR = REPORTS_DIR / "assessments"
+
+# Batched ops-event sinks — the three ada-ha group watchers
+# (kanban-notify / nest-queue-watch / devin-dispatch-tg-watch) write
+# board_notify 'file' channel JSONL here instead of live-posting TG
+# (ssot.jobs.yml env BOARD_NOTIFY_FILE; decision 2 of the source doc).
+OPS_EVENT_SINKS = {
+    "kanban": "kanban-notify.jsonl",
+    "nest-queue": "nest-queue-watch.jsonl",
+    "dispatch": "devin-dispatch-tg-watch.jsonl",
+}
+OPS_SINK_DIR = Path(os.environ.get(
+    "COMMS_OPS_SINK_DIR", "~/.local/state")).expanduser()
+
+
+def vi_scoreboard_snapshot() -> list[str]:
+    """Headline + forward-track rows from the newest
+    docs/reports/vi-scoreboard-*.json (vi-scoreboard-weekly job, KNB-2519)."""
+    try:
+        files = sorted(REPORTS_DIR.glob("vi-scoreboard-*.json"))
+    except OSError:
+        return []
+    if not files:
+        return []
+    try:
+        d = json.loads(files[-1].read_text())
+    except Exception:
+        return []
+    lines = [f"scoreboard `{files[-1].stem}` — "
+             f"{d.get('headline') or 'no headline'}"]
+    fwd = [v for v in (d.get("variants") or [])
+           if isinstance(v, dict) and v.get("evidence") == "forward"
+           and (v.get("n_obs") or 0) > 1]  # >=2 marks = real forward data
+    fwd.sort(key=lambda v: -(v.get("ret_pct")
+                             if v.get("ret_pct") is not None else -1e9))
+    shown = 0
+    for v in fwd:
+        if v.get("ret_pct") is None or shown >= 4:
+            continue
+        bench = (f" vs bench {v['bench_pct']:+.1f}%"
+                 if isinstance(v.get("bench_pct"), (int, float)) else "")
+        days = f", {v['days_live']}d live" if v.get("days_live") else ""
+        lines.append(f"- `{v.get('id')}` {v['ret_pct']:+.1f}%{bench}{days}")
+        shown += 1
+    return lines
+
+
+def research_cards(cards: list[dict], start, end) -> list[dict]:
+    """Research-tagged cards touched in window — the study-findings feed
+    (linkage / FDI / bank-credit / tech-shock and siblings)."""
+    out = []
+    for c in cards:
+        tags = {str(t).lower() for t in (c.get("tags") or [])}
+        if "research" not in tags:
+            continue
+        upd = _parse_card_ts(c.get("updated"))
+        if upd and start <= upd <= end:
+            out.append({"id": c.get("id"), "title": c.get("title"),
+                        "column": c.get("column"), "updated": upd})
+    out.sort(key=lambda r: r["updated"], reverse=True)
+    return out
+
+
+def verdict_queue_depth() -> dict | None:
+    """Pending human-verdict drafts in docs/reports/assessments — same
+    signal vi-verdict-triage.py consumes (front-matter verdict: empty)."""
+    try:
+        files = sorted(ASSESS_DIR.glob("*.md"))
+    except OSError:
+        return None
+    if not files:
+        return None
+    pend = verd = 0
+    newest = None
+    for p in files:
+        try:
+            head = p.read_text(errors="replace")[:2000]
+        except OSError:
+            continue
+        m = _re.search(r"^verdict:\s*(.*)$", head, _re.M)
+        v = (m.group(1).strip().strip("\"'") if m else "")
+        if v and v.lower() not in ("null", "none"):
+            verd += 1
+        else:
+            pend += 1
+        try:
+            mt = datetime.datetime.fromtimestamp(
+                p.stat().st_mtime, tz=_LOCAL)
+            if newest is None or mt > newest:
+                newest = mt
+        except OSError:
+            pass
+    return {"pending": pend, "verdicted": verd, "newest": newest}
+
+
+def ops_events(start, end) -> dict[str, list[dict]]:
+    """Watcher events written to the board_notify file sinks since `start`
+    — the batched replacement for live ada-ha group posts."""
+    per: dict[str, list[dict]] = {}
+    for label, fname in OPS_EVENT_SINKS.items():
+        try:
+            lines = (OPS_SINK_DIR / fname).read_text().splitlines()
+        except OSError:
+            continue
+        evs = []
+        for line in lines[-4000:]:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            at = _parse_iso(rec.get("at"))
+            if at and start <= at <= end:
+                evs.append(rec)
+        if evs:
+            per[label] = evs
+    return per
+
+
+def research_section(cards: list[dict], start, end) -> list[str]:
+    """The 'Research & VI pulse' block — appended to the comms digest
+    (tony-team-digest CMS page + lane narration stdin)."""
+    lines = ["## Research & VI pulse", ""]
+
+    lines += ["### VI scoreboard", ""]
+    lines += vi_scoreboard_snapshot() or ["_No vi-scoreboard-*.json yet._"]
+    lines.append("")
+
+    rc = research_cards(cards, start, end)
+    lines += [f"### Study findings — research cards moved ({len(rc)})", ""]
+    for r in rc[:MAX_LIST]:
+        lines.append(f"- `{r['id']}` [{r['column']}] — {r['title'] or ''}")
+    if not rc:
+        lines.append("_No research-tagged card movement this window._")
+    lines.append("")
+
+    vq = verdict_queue_depth()
+    if vq:
+        lines += [f"### Verdict queue — {vq['pending']} pending draft(s), "
+                  f"{vq['verdicted']} verdicted"
+                  + (f" (newest assessment {_fmt(vq['newest'])})"
+                     if vq["newest"] else ""), ""]
+
+    reqs = open_requests(cards)
+    lines += [f"### Awaiting your decision ({len(reqs)} open request(s))",
+              ""]
+    for r in reqs[:MAX_LIST]:
+        lines.append(f"- `{r['card']}` — {r['ask']}")
+    if not reqs:
+        lines.append("_None._")
+    lines.append("")
+
+    ops = ops_events(start, end)
+    n_ops = sum(len(v) for v in ops.values())
+    lines += [f"### Ops event watch — batched, {n_ops} event(s) "
+              "(kanban / nest-queue / dispatch)", ""]
+    if not ops:
+        lines.append("_Sinks quiet or unreachable this window._")
+    for label, evs in ops.items():
+        tail = "; ".join((e.get("title") or "")[:70] for e in evs[-2:])
+        lines.append(f"- {label}: {len(evs)} — {tail}")
+    lines.append("")
+    return lines
+
+
+# Trading-program pulse — same narrated-digest surface. Reads the committed
+# strategy registry (program's single source for trial counts + verdicts);
+# registry-only on purpose: forward-book state isn't machine-readable yet,
+# so the pulse stays descriptive and never predicts.
+TRADING_REGISTRY = (REPO / "experiments" / "trading-strategy-eval"
+                    / "strategy-registry.json")
+
+
+def trading_pulse() -> tuple[str, list[str]]:
+    """'Trading program' pulse -> (header one-liner, body section lines).
+
+    The one-liner rides the digest header so it survives the narrator's
+    8000-char stdin cut on busy days; the section gives the CMS page the
+    full two-line context."""
+    try:
+        reg = json.loads(TRADING_REGISTRY.read_text())
+        n = ((reg.get("multiple_testing") or {}).get("trials") or {}
+             ).get("cumulative_scored_variants")
+        if n is None:
+            return "", []
+        counts: dict[str, int] = {}
+        for s in reg.get("strategies") or []:
+            st = s.get("status") or "?"
+            counts[st] = counts.get(st, 0) + 1
+        order = ("candidate", "incubate-paper", "reject", "dead", "retire")
+        bits = " / ".join(f"{counts[k]} {k}" for k in order if counts.get(k))
+        updated = (reg.get("updated") or "?")[:10]
+        incub = counts.get("incubate-paper", 0)
+        tail = (f" · {incub} book(s) in forward-OOS" if incub else "")
+        oneliner = (f"Trading eval: {n:,} scored variants · {bits} · "
+                    f"updated {updated}{tail}")
+        section = ["## Trading program", "",
+                   "- Promotion bar is DSR≥0.95 vs cumulative trials — "
+                   "in-sample is exhausted; nothing promoted, forward-OOS "
+                   "ledgers decide", ""]
+        return oneliner, section
+    except Exception:
+        return "", []
+
+
 # ----------------------------------------------------------------- render
 
 MARKET_SUMMARY = REPO / "reports" / "market-summary.json"
@@ -833,12 +1045,17 @@ def main() -> int:
             # MDDB /v1/add occasionally drops the response AFTER the write
             # lands — treat as warn; the page is verified via get below.
             print(f"warn: CMS publish response lost ({e})", file=sys.stderr)
+        tp_line, tp_section = trading_pulse()
         comms_md = "\n".join(
             [f"# Tony ↔ Team Digest — {edition.title()}",
              "",
              f"- Generated: {now_iso()} by `scripts/report-daily-brief.py`",
-             f"- Window: {_fmt(start)} -> {_fmt(end)}",
-             ""] + comms_section(cards, start, end)
+             f"- Window: {_fmt(start)} -> {_fmt(end)}"]
+            + ([f"- {tp_line}"] if tp_line else [])
+            + ["",
+             ] + comms_section(cards, start, end)
+            + tp_section
+            + research_section(cards, start, end)
             + ["_Generated file — do not hand-edit._"])
         try:
             publish_cms(comms_md, edition,

@@ -1,0 +1,129 @@
+id: answer-sweep-consume-gap
+title: 'answer-sweep: answered requests don''t advance cards — Tony answers, card stays parked, sweep re-asks'
+column: done
+updated: 2026-12-20 04:23
+brief: 'Tony answers board requests; cards stay idle/failed because decision-answers execute nothing; spec-compose
+  ask resolves ''spec-written'' without verifying spec: exists. Result: repeated asks on the same card + spec-less
+  dispatches that fail and need retry.'
+priority: high
+tags:
+- kanban
+- pipeline
+spec: 'Goal: close the gap between ''request answered'' and ''card advances'' in scripts/board/answer-sweep.py (+
+  emitters). Host/Repo: chaba, served checkout on idc03.
+
+
+  Observed defects (evidence: mcp-devin-lane-coverage — Tony answered twice, card still failed + spec:None until
+  hand-edited; disk-auto-idc03-root + rebuild-gesture-control sat idle with answered asks):
+
+
+  1. Decision-type answers (option match with no action:, or free-text WHAT) resolve nothing — request stamps answered,
+  awaiting_action stays, card status untouched. No owner turns the decision into a transition, so the card parks
+  until manual queue. Fix: when all asks on a card resolve and the card is dispatch-typed but unarmed, auto-re-arm
+  (queue) — the answers ARE the marching orders; holding for a human queue click is pure latency.
+
+
+  2. spec-compose-* ask: options'' action resolves the request WITHOUT verifying spec: was actually written (''spec-written
+  — resolve this ask'' stamps executed:none while spec stays empty). Then the card can be queued spec-less → dispatch
+  builds prompt from title+note (the exact failure the guard exists to prevent) → fail → retry → possibly another
+  enrich ask → Tony answers a THIRD time. Fix: spec-compose execution must verify spec: non-empty before stamping
+  executed; if empty, keep ask open (or auto-compose the spec from the inlined answers — the material is already
+  in the ask; composition is mechanical and could route to a dispatch lane instead of Tony).
+
+
+  3. Backstop: before arming any dispatch card, refuse queue if asks exist that are answered-but-unexecuted AND
+  spec empty — belt to the spec-compose verify.
+
+
+  Done-condition: a card with a decision-answer transitions without a second human touch; spec-compose cannot close
+  with spec empty; mcp-devin-lane-coverage / disk-auto-idc03-root class of parks does not recur.'
+ref: KNB-2223
+comms:
+- at: 2026-12-12 19:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 19:28
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-12 19:28
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 19:28
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:28
+  from: tony-dell
+  text: claimed
+- at: 2026-12-12 19:29
+  from: chaba
+  text: started devin-task-25691212-192911-goal-close-the-gap-between-req on tony-dell (dispatch executor=devin)
+- at: 2026-12-12 19:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): answer-sweep apply_verb is a SECOND queue/retry door — every do_action guard
+    (at; When a dispatch prompt says "the previous run did NOT merge/verify cleanly", che; [ops-kanban-commit-guard]
+    [root cause + fix 17:28 +07] Not a lifecycle bounce. S; "worktree already exists" was a hard fail with no liveness/evidence
+    check — lane; An auto-closed (done) dispatch card can be re-queued without `/action do=retry` ; Drift-defer
+    cards are often already healed by the time a disp'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'done — commit 8c5e7e3 on dispatch/25691212-192911-goal-close-the-gap-between-req. answer-sweep now consumes
+    dead letters: all-asks-resolved + awaiting_action + unarmed dispatch -> compose_spec() writes spec: from title/goal/note
+    + answered Q&A, then re-arms via apply_verb (retry honored, cap respected). spec-compose spec-written verifies
+    spec: non-empty in BOTH answer-sweep triage and board-api _exec_option_action; queue|retry refused at do_action
+    AND apply_verb while spec empty + answered-unexe'
+- at: 2026-12-12 20:15
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.38011266271361116 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-12 20:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691212-192911-goal-close-the-gap-between-req no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-12 20:17
+  from: chaba
+  text: 'merge-sweep: merged c8ec0439 (dispatch/25691212-192911-goal-close-the-gap-between-req from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691212-192911-goal-close-the-gap-between-req.md)
+    — auto-closed'
+- at: 2026-12-12 20:17
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691212-192911-goal-close-the-gap-between-req,
+    branch dispatch/25691212-192911-goal-close-the-gap-between-req on tony-dell'
+- at: 2026-12-12 20:17
+  from: local
+  text: 'pub milestone: card verified: answer-sweep-consume-gap on idc03 — merged c8ec0439 (dispatch/25691212-192911-goal-close-the-gap-between-req
+    from tony-dell) -> origin/master — verified — a — merged c8ec0439 (dispatch/25691212-192911-goal-close-the-gap-between-req
+    from tony-dell) -> origin/master — verified — auto-closed [evt-62ddbabc1c09d98d]'
+- at: 2026-12-12 20:19
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 20:19
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 20:19
+  from: chaba
+  text: pushed dispatch/25691212-192911-goal-close-the-gap-between-req to origin
+- at: 2026-12-12 20:19
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691212-192911-goal-close-the-gap-between-req - not something
+    we can merge — close will block until merged'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 20:16
+  verified: true
+claim:
+  since: 2026-12-12 19:28
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 20:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691212-192911-goal-close-the-gap-between-req.md

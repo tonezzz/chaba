@@ -1,0 +1,116 @@
+title: Exec-Checkout Commit Traps + Verify-the-Artifact Lessons (2026-12-12)
+subtitle: Review-sweep session — silent commit blocks, parallel dispatch duplication, and two verify-before-claiming misses
+icon: 🧠
+ideas:
+  - Record that pre-commit blocks on role=exec checkouts fail silently when output is piped
+  - Record the two "claimed before verifying the artifact" misses (ledger-veracity, restic-offsite)
+  - Record the dispatch-duplication trap (implementing work a request-answer already dispatched)
+
+sections:
+  - title: Silent Commit Blocks on exec Checkouts
+    icon: 🔒
+    layout: list
+    items:
+      - label: What happened
+        text: |
+          On ~/CascadeProjects/chaba (role=exec, this dev host), the pre-commit
+          hook BLOCKS every commit: "non-writer checkout; commits get
+          autostash-churned — CHABA_ROLE_COMMIT_OK=1 to force". Three session
+          commits all failed at the hook; each was piped through `| tail -3`
+          which hid the ❌ BLOCKED line, then `git-safe-push` ran "successfully"
+          (it pushes upstream-merged history fine — a checkout with zero local
+          commits looks identical to one whose commits landed). The only fix
+          that survived reached master inside a fleet commit (ae267eb).
+      - label: The rule
+        text: |
+          After EVERY git commit, verify it exists: `git log -1 --oneline` or
+          check HEAD moved — never trust the command's text output alone.
+          `git safe-push` green ≠ your commit landed. If a commit seems to
+          have vanished, check `git reflog` for a missing "commit:" entry
+          BEFORE assuming a rebase-drop.
+      - label: Correct paths for repo writes from exec checkouts
+        text: |
+          (a) CHABA_ROLE_COMMIT_OK=1 + immediate pull --rebase + push — fine
+          for small SSOT fixes; (b) commit in the served checkout on idc03
+          (chaba-tony-dell); (c) a dispatch worktree. Also note the evidence
+          gate: docs/ssot edits may additionally want
+          CHABA_NO_PENDING_HUMAN_DECISION=1 CHABA_NOT_DISRUPTIVE_DR_OP=1.
+      - label: Board writes unaffected
+        text: |
+          Card mutations via board-cli/board-api worked fine throughout —
+          the writer constraint is git-side only. Default to board-api for
+          card state; reserve repo commits for code/SSOT.
+
+  - title: Verify the Artifact Before Claiming a Bug
+    icon: 🔍
+    layout: list
+    items:
+      - label: job-emit "false-ok" overclaim
+        text: |
+          Saw `{"ok": true, "job": "mddb-backup"}` in the journal right after
+          a unit timeout and reported a "false-success ledger bug". Wrong —
+          job-runs.jsonl had recorded `service_result: timeout` correctly the
+          whole time; only the emitter's stdout line was ambiguous ("ok" =
+          emit succeeded). The real fix was 3 lines, not a veracity overhaul.
+          Lesson: before claiming a reporting/veracity bug, read the CANONICAL
+          artifact (ledger/db/file), not the log line that summarized it.
+      - label: restic-offsite misidentified as legacy
+        text: |
+          Called ~/restic-offsite (38G) on idc03 a "superseded legacy repo"
+          from last-write date + the new gdrive-primary design. Wrong — it's
+          tony-dell's declared weekly offsite replica (ssot.disaster-recovery.yml;
+          dell-restic-offsite.timer Sun 06:00 -> sftp:idc03:restic-offsite),
+          last write Dec 6 = on schedule. A grep for the path in docs/ssot/
+          would have found the declaration in seconds. Lesson: never flag
+          infra as dead/legacy from freshness signals alone — check SSOT for
+          the declaration first. Correction posted to the card so the record
+          doesn't poison a future reader.
+      - label: scp mtimes lie
+        text: |
+          Briefly read "host copies deployed today at 17:07" from fresh mtimes
+          — those were the mtimes of my own scp'd copies in /tmp. Compare
+          CONTENT (diff/sha), not metadata of a file you just moved.
+
+  - title: Check for In-Flight Dispatches Before Implementing
+    icon: 🔀
+    layout: list
+    items:
+      - label: What happened
+        text: |
+          Tony answered "retention-tighten" on the board; the request's action
+          auto-dispatched an implementation that edited script defaults and
+          deployed to idc03. Independently I committed a jobs.yml env approach
+          for the same values — redundant, and rightly dropped. The card comms
+          trail (dispatch outcome doc, "pushed dispatch/..." lines) showed the
+          in-flight work; a 10-second look at recent comms would have caught it.
+      - label: The rule
+        text: |
+          Before implementing an answered request: read the card's latest
+          comms for "pushed dispatch/" / outcome-doc lines, and check
+          `git branch -r | grep dispatch/` for a matching branch. If the
+          answer's action already queued work, your job is verification,
+          not reimplementation.
+
+  - title: Stale-Buffer Working-Tree Reverts
+    icon: ⚠️
+    layout: list
+    items:
+      - label: What happened
+        text: |
+          The shared checkout's jobs.yml ended up with uncommitted diffs that
+          REVERTED newer committed sections (compact-lane relaxation note,
+          set_paper_trade oos-mtf-g0 leg) — an older editor buffer saving over
+          live content. Caught only because the diff showed pure deletions of
+          dated updates. `git checkout HEAD -- <file>` restored it.
+      - label: The rule
+        text: |
+          On a checkout shared with live edits, `git status`/`git diff` before
+          editing isn't optional — uncommitted diffs that delete dated
+          "2026-XX-XX update" blocks are almost always a stale-buffer revert,
+          not intentional work. Restoring to HEAD prevents accidental erasure
+          when the next commit lands.
+
+related_files:
+  - docs/ssot/ssot.learning.session-close.2026.yml
+  - docs/ssot/infrastructure/ssot.devin-modes.yml
+  - AGENTS.md (single-writer, write-path split, sweep duty)

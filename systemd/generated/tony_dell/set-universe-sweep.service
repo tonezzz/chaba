@@ -1,0 +1,8 @@
+[Unit]
+Description=SET universe sweep — weekly tier-2 fundamentals + tier-3 probe coverage (all SET+MAI listings) (job:set-universe-sweep, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10800
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && xvfb-run -a .venv/bin/python live/set_universe_sweep.py >> %h/set-eval/universe-sweep.log 2>&1 && .venv/bin/python live/parse_set_factsheets.py >> %h/set-eval/universe-sweep.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job set-universe-sweep --host tony_dell --unit %n

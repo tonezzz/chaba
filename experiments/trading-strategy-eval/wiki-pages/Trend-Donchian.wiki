@@ -1,0 +1,199 @@
+= Trendline God T1 — Donchian Channel Breakout — God page =
+
+<div style="border-left:4px solid #4f46e5;padding:.6rem 1rem;margin:.8rem 0;background:#f8fafc">
+'''Status: candidate — phase-1 verdict INCUBATE-FORWARD (weak); phase-2 sensitivities resolved 2026-12-19''' — horizon H2 weeks–H3 months · asset class thai-equity-index+stocks. Registry id <code>trend-donchian</code> in <code>experiments/trading-strategy-eval/strategy-registry.json</code>.
+</div>
+
+''Part of [[Reports:Trading-Strategy-Evaluation-Program]] — the per-God evidence layer defined in its §2 "One page per God". This page is populated from the registry, wave-1 scorecards and repo reports as of 2026-12-19; refresh automation is a queued follow-up (card <code>god-benchmark-wiki-refresh</code>). Template: <code>experiments/trading-strategy-eval/god_wiki_pages.py</code>.''
+
+
+== 1. Plain-language definition ==
+
+Long-only close-breakout trend follower. Entry: flat → long at close t when close_t > max(close_{t-N..t-1}), N ∈ {55, 120}. Exits (one per cell): close_t < min(close_{t-M..t-1}) for M ∈ {10, 20}, or a 3×ATR14 chandelier trail. Re-entry allowed, no cooldown, max one position, 0.15%/side per flip. Four expressions: idx-set50, idx-set100, idx-mai (price-return indexes) + basket-ew (top-quintile turnover PIT stock funnel, monthly EW cohort, signal on the basket's own TR index). 6 grid cells × 4 expressions = 24 canonical scored variants.
+
+== 2. Edge hypothesis — why it should work ==
+
+Thai equity indexes trend in regimes; a close-channel breakout harvests trending legs and sits out chop — index/sector-level trend is where the program's surviving edge lives (sector-mom12 incumbent). The basket expression is INDEX-LEVEL timing on a diversified cohort, not per-stock timing (stock-trend already died as p-it-artifact).
+
+== 3. When it fails ==
+
+Choppy sideways markets whipsaw entries/exits; the signal chases breakouts after the move (median basket episode is negative); in a low-drift decade the foregone B&H return can exceed the drawdown saved.
+
+== 4. Baseline scorecard ==
+
+{| class="wikitable"
+! Metric !! Value !!
+|-
+| Evaluation window || 2016-01-04 → 2026-12-18
+|-
+| Total return || +23.0%
+|-
+| CAGR || +1.9%
+|-
+| Sharpe || 0.31
+|-
+| Max drawdown || -25.9%
+|-
+| Exposure || 24.2%
+|-
+| Benchmark total return || +18.6%
+|-
+| Benchmark Sharpe || 0.18
+|-
+| Rebalances || n/a
+|-
+| Final holdings || n/a
+|-
+| Definition hash || see strategy-registry.json entry
+|-
+| Holdout || 2026-12-19 → 2027-06-30
+|}
+
+== 5. Equity curve (basket-ew n120-low20 (flagship tradeable cell)) ==
+
+<graph-mermaid>
+xychart-beta
+    title "Trendline God T1 — Donchian Channel Breakout equity vs benchmark"
+    x-axis [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    y-axis "equity index" 0 --> 2.6
+    line [0.99, 1.03, 1.04, 1.01, 1.04, 1.17, 1.04, 1.04, 1.05, 0.95, 1.23]
+    line [2.01, 2.34, 2.11, 2.16, 1.88, 2.09, 2.08, 1.79, 1.80, 1.65, 1.95]
+</graph-mermaid>
+<small>''Two lines: strategy (top) vs benchmark (bottom). Year-end marks only; daily series lives in the repo ledger. If this chart fails to render, the yearly table below is the canonical data.''</small>
+
+{| class="wikitable sortable"
+! Year !! Strategy return !! Benchmark return !! Strategy equity (yr-end) !!
+|-
+| 2016 || -0.7% || +22.3% || 0.99x
+|-
+| 2017 || +3.6% || +14.9% || 1.03x
+|-
+| 2018 || -0.3% || -11.4% || 1.04x
+|-
+| 2019 || -2.4% || +2.0% || 1.01x
+|-
+| 2020 || +2.8% || -14.0% || 1.04x
+|-
+| 2021 || +10.4% || +9.5% || 1.17x
+|-
+| 2022 || -11.1% || -1.1% || 1.04x
+|-
+| 2023 || -0.5% || -14.8% || 1.04x
+|-
+| 2024 || +1.3% || -0.1% || 1.05x
+|-
+| 2025 || -9.3% || -7.3% || 0.95x
+|-
+| 2026 || +28.8% || +16.4% || 1.23x
+|}
+
+== 6. Drawdown ==
+
+Max drawdown on the daily ledger: <b>-25.9%</b> (2016-01-04 → 2026-12-18, 2662 trading days). Daily equity series: <code>docs/reports/trading-strategy-eval/trendline-phase1/ledger_trend-donchian_basket-ew_n120-donchian-low-20.csv</code>.
+
+== 7. Rolling Sharpe ==
+
+_Not yet computed as a rolling series — queued under the benchmark-refresh automation. Baseline full-window Sharpe is in §4._
+
+== 8. Exposure ==
+
+Invested 24.2% of trading days (2662-day ledger).
+
+== 9. Yearly / regime returns ==
+
+Year-end equity and calendar-year returns vs benchmark (table in §5):
+
+{| class="wikitable"
+! Year !! Strategy !! Benchmark !!
+|-
+| 2016 || -0.7% || +22.3%
+|-
+| 2017 || +3.6% || +14.9%
+|-
+| 2018 || -0.3% || -11.4%
+|-
+| 2019 || -2.4% || +2.0%
+|-
+| 2020 || +2.8% || -14.0%
+|-
+| 2021 || +10.4% || +9.5%
+|-
+| 2022 || -11.1% || -1.1%
+|-
+| 2023 || -0.5% || -14.8%
+|-
+| 2024 || +1.3% || -0.1%
+|-
+| 2025 || -9.3% || -7.3%
+|-
+| 2026 || +28.8% || +16.4%
+|}
+
+== 10. Signal timeline ==
+
+Daily-close signals on each expression; basket legs gate through the frozen funnel — PIT liveness ≤45d → top-quintile trailing median turnover → tr_close>SMA200 & ATR14/raw≥0.005 → monthly EW cohort (~24 names median, 241/254 nonempty month-ends).
+
+== 11. Trade table ==
+
+_No position-episode ledger for this God yet._
+
+== 12. Parameter sensitivity ==
+
+Canonical grid: 24 cells scored 2026-12-19 (phase-1). Declared sensitivities SCORED phase-2 2026-12-19 (+24 variants): decile cohort basket x6 — best n120-low20 +24.5%/NWt−0.10/DSR0.009, statistically identical to quintile canonical, cohort narrowing is not the binding constraint; pre-2016 index window x18 — all set50/set100 cells keep NWt<0 (−1.89…−0.29, DSR≤0.15) while all 6 idx-mai cells are strongly positive and TWO clear DSR≥0.95 (n55/n120-atr-trail-3: 0.9522/0.9689 — untradable signal-quality evidence only). Verdict unchanged. Per-cell tables: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md and trendline-god-family-phase2-2026-12-19.md
+
+== 13. Oracle comparison ==
+
+289 canonical BUY→SELL round-trip episodes across the 8 basket-ew cells (trendline-oracle-replay.json, phase-1 2026-12-19): median actual episode −0.35%…−1.53% net vs hindsight-oracle median +1.7%…+4.4% per window; win rate 33–47%; index legs N/A per phase-0 freeze (single-instrument mark-only expressions). Signal captures little of available per-episode timing — consistent with the ≈B&H portfolio read.
+
+== 14. Pros / cons ==
+
+'''Pros'''
+* Mechanism behaved as designed — every tradeable cell cut maxDD ~40-60% vs benchmark
+* MAI legs prove bear-regime engagement: +8-51% while MAI B&H lost 60% (signal-quality only)
+* Frozen rules + verified holdout window; cheap to keep warm
+
+'''Cons'''
+* All 18 tradeable cells have negative NW-t on daily active return vs own benchmark — no detectable timing edge
+* Best tradeable Sharpe 0.31 ≈ bench 0.18-0.20; DSR ≤0.013
+* Basket episode oracle: median episode −0.35%…−1.53% net, win 33-47%
+
+== 15. Known failure modes ==
+
+* Chop whipsaw (atr-trail cells worst)
+* Breakout-chasing: median episode negative even where portfolio totals positive
+* Low-exposure regime dependence — payoff needs crash regimes the 2016-2026 sample under-weights
+
+== 16. Verdict & next experiment ==
+
+'''Verdict: INCUBATE-FORWARD (weak) — not falsified, no demonstrated excess; phase-2 sensitivities (decile cohort + pre-2016 window) resolved 2026-12-19 without changing the verdict. Keep candidate; forward holdout 2026-12-19 → 2027-06-30 accrues by retrospective re-score. No paper-ledger job justified yet. T3 pivot-trendline gate MET + scored phase-2 (also incubate-forward weak).'''
+
+Re-score the same frozen cells on data through 2027-06-30 at holdout end; if a crash regime appears in-window the drawdown-avoidance payoff shows. Optional cheap marking via shadow_alerts lane if Tony wants daily visibility.
+
+== Phase-1 cell summary (all 24 cells in docs/reports/trading-strategy-eval/trendline-phase1/) ==
+
+{| class="wikitable sortable"
+! Expression !! Cells !! Best cell !! Ret !! Sharpe !! maxDD !! NWt !!
+|-
+| idx-set50 || 6 || n55-low20 || +7.1% || 0.12 || −28.1% || −0.54 |
+|-
+| idx-set100 || 6 || n55-low20 || +26.0% || 0.30 || −20.6% || −0.10 |
+|-
+| idx-mai (untradable) || 6 || n120-low20 || +50.8% || 0.58 || −18.5% || +2.18 |
+|-
+| basket-ew || 6 || n120-low20 || +23.0% || 0.31 || −25.9% || −0.16 |
+|}
+<small>''Every tradeable cell NWt<0 vs own benchmark; bench ret +18.65% (set100) / +23.44% (set50) / −60.08% (mai). Full per-cell table + DSR ordinals: docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md''</small>
+
+== Sources ==
+
+* <code>experiments/trading-strategy-eval/trendline_eval.py</code>
+* <code>experiments/trading-strategy-eval/trendline_eval_phase2.py</code>
+* <code>experiments/trading-strategy-eval/trendline_oracle.py</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.md</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase1-2026-12-19.json</code>
+* <code>docs/reports/trading-strategy-eval/trendline-phase1/trendline-scorecards.json</code>
+* <code>docs/reports/trading-strategy-eval/trendline-god-family-phase2-2026-12-19.md</code>
+* <code>docs/reports/trading-strategy-eval/trendline-phase2/trendline-scorecards.json</code>
+* <code>experiments/trading-strategy-eval/strategy-registry.json</code>
+
+<small>''Generated 2026-12-19 by <code>experiments/trading-strategy-eval/god_wiki_pages.py</code> from strategy-registry.json + wave1 scorecards + ledgers. Verified against repo artifacts; wiki is the human surface, the repo is the machine source.''</small>

@@ -1,0 +1,147 @@
+id: lab-lowvol-paper-promotion
+title: 'Low-vol anomaly promotion path: forward paper portfolio + implementability study -> book integration decision'
+column: done
+updated: 2026-12-19 10:28
+brief: 'OPS-1734 found the program''s first surviving signal: lowvol_quintile +702pp vs SET50, all eras, p=0/500,
+  survives liquidity floors. Next gate: can it be held and does it survive forward?'
+priority: high
+tags:
+- lab,trading,promotion
+spec: 'Follow-up to lab-set-microstructure-study (OPS-1734, report docs/reports/set-microstructure-study-2026-12-19.md,
+  script research/microstructure_factor_study.py). Verdict: LOW-VOL SURVIVES — bottom-quintile 63d Parkinson vol
+  basket, monthly rebalance, +702.7pp vs SET50 2001-2026, positive all 3 eras, p_beat=0/500, survives 50M/100M THB/day
+  liquidity floors on PIT 290-name universe. Amihud/margin-pledged NULL.
+
+
+  TWO LEGS:
+
+
+  LEG A — Implementability (backtest->tradable):
+
+  1. What does the basket actually hold? Dump current + historical membership: n names, avg market cap, turnover,
+  sector skew. If it''s 58 illiquid microcaps the +702pp may not survive real implementation even though floor-test
+  passed.
+
+  2. Realistic cost model: current 0.70% RT is equity-average; microcap spreads are wider — model 1.0%/1.5% RT sensitivity.
+  Monthly rebalance turnover ~? measure it.
+
+  3. Vehicle check: is there ANY listed product? SET low-vol ETF doesn''t exist (verify); alternatives = direct
+  basket (needs ~50 positions — operationally heavy for the book), or TOP-N subset (does quintile->decile->top20
+  preserve the premium? test concentration curve).
+
+  4. Capacity: at 100M THB/day floor it survived; what''s the actual book size context (~?THB) — state honestly
+  whether capacity binds.
+
+
+  LEG B — Forward paper test:
+
+  5. Start a paper portfolio NOW: monthly-rebalanced lowvol basket vs SET50 BH, marked daily, ledger in the established
+  paper/ pattern (see ~/gold-eval/paper or experiments/*/paper conventions). Forward evidence accumulates while
+  Leg A answers implementability.
+
+  6. Declare the job in ssot.jobs.yml (monthly rebalance check + daily mark), host per repo: map, host-hygiene rules,
+  render-jobs --install.
+
+
+  DECISION GATE (pre-registered): promote to advisory/book-tilt ONLY IF (a) premium survives 1.5% RT costs, (b)
+  top-20 concentration retains >50% of quintquintile excess, (c) forward paper tracks backtest sign after 3-6 months.
+  Otherwise it stays a research finding + idea-register entry.
+
+
+  Done-when: implementability report answers legs 1-4 with numbers; paper portfolio live and marking; decision gate
+  written into idea-register.yml; report docs/reports/lowvol-promotion-<date>.md.
+
+
+  Constraints: reuse microstructure_factor_study.py outputs (don''t recompute unless needed); pandas .venv; no real
+  trades — paper/advisory only at this stage.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797649539
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-100824-follow-up-to-lab-set-microstru
+  sweep:
+    stale_running: 2026-12-19 10:22
+  verified: true
+comms:
+- at: 2026-12-19 10:05
+  from: chaba
+  text: classified as devin (fallback conf 0.09)
+- at: 2026-12-19 10:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 10:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.42 > 0.7)'
+- at: 2026-12-19 10:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:06
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:06
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:07
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 10:08
+  from: chaba
+  text: started devin-task-25691219-100824-follow-up-to-lab-set-microstru on tony-dell (dispatch)
+- at: 2026-12-19 10:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees for this program need NO data copy when the task is a verdict;
+    Lane stage is host-local (~/.local/state/opencode-lane) and survives checkouts, ; flow_eval-style "one real
+    signal" claims need the effective-n check first: ffill; render-jobs `--install` + `condition_path` is the clean
+    pre-merge pattern: timer; jobs-units-converge.yml (landed same day) auto-installs committed systemd/genera;
+    [set-overnight-harvest-study] OPS-2442 study COMPLETE — verdi'
+- at: 2026-12-19 10:11
+  from: devin
+  text: 'started: orienting done — study artifacts + exec-checkout data located; building Leg A implementability
+    script next'
+- at: 2026-12-19 10:20
+  from: devin
+  text: 'DONE — decision gate NOT MET -> stays research finding. Leg A: survives 1.5% RT (+253.6pp, gate-a PASS)
+    but top-20 retains only 32.1% of quintile excess (gate-b FAIL; ~30 names needed, top5 toxic -284.8pp stale-name
+    adverse selection); no SET low-vol ETF exists; basket ~41 names median pick 8.6M THB/day w/ stale tail (TWZ);
+    capacity binds ~single-digit-M THB. Floored variants are ~10-15 names — flagged. Leg B: 3 paper ledgers LIVE
+    in ~/set-eval/paper (oos/oos-liq50m/oos-liq100m), entry 2026-11-3'
+- at: 2026-12-19 10:22
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-100824-follow-up-to-lab-set-microstru no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 10:24
+  from: chaba
+  text: 'merge-sweep: merged eec29b59 (dispatch/25691219-100824-follow-up-to-lab-set-microstru from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-100824-follow-up-to-lab-set-microstru.md)
+    — auto-closed'
+- at: 2026-12-19 10:24
+  from: local
+  text: 'pub milestone: card verified: lab-lowvol-paper-promotion on idc03 — merged eec29b59 (dispatch/25691219-100824-follow-up-to-lab-set-microstru
+    from tony-dell) -> origin/master — verified — a — merged eec29b59 (dispatch/25691219-100824-follow-up-to-lab-set-microstru
+    from tony-dell) -> origin/master — verified — auto-closed [evt-e93911103dcffbca]'
+- at: 2026-12-19 10:24
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-100824-follow-up-to-lab-set-microstru,
+    branch dispatch/25691219-100824-follow-up-to-lab-set-microstru on tony-dell'
+- at: 2026-12-19 10:28
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 10:28
+  from: chaba
+  text: pushed dispatch/25691219-100824-follow-up-to-lab-set-microstru to origin
+- at: 2026-12-19 10:28
+  from: chaba
+  text: dispatch/25691219-100824-follow-up-to-lab-set-microstru already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-1743
+claim:
+  since: 2026-12-19 10:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 10:24
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-100824-follow-up-to-lab-set-microstru.md

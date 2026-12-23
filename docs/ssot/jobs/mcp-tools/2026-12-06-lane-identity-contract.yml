@@ -1,0 +1,55 @@
+title: Lane identity contract — decision doc for OPS-1891 generators
+subtitle: kanban card nesttools-lane-identity-contract — per-lane identity
+  classes + actor-envelope proposal so gen-tool-surfaces.py bakes the
+  contract, not whatever exists today
+icon: key
+
+planning:
+  goal: |
+    Decide (propose, decision-ready) how identity/policy context reaches
+    doors BEFORE gen-tool-surfaces.py generates per-lane surface configs.
+    Start from SEC-1901 enforcement-point findings.
+
+processing:
+  status: done
+  last_updated: "2026-12-06"
+
+deliverable:
+  doc: docs/kb/lane-identity-contract.md
+  linked_from: docs/kb/agent-tool-federation.md
+
+findings:
+  door_reality_2026_12_06: |
+    board-api POST gate = caller_identity() only: Tailscale-User-Login
+    (peer+XFF inside trusted nets), edge:<cf-email> (X-Board-Edge-Key +
+    CF Access email), or local loopback. `from` is self-asserted
+    (ACTORS={devin,ada,chaba,tony}; REMOTE_WRITE_PATHS also accept
+    JOB_FROM_RE daemon names). claim/finish host self-asserted;
+    finish only checks consistency with recorded runner. NO actor
+    header/envelope/signed token exists. GET reads unauthenticated
+    beyond tailnet reachability.
+  lane_identity_summary: |
+    ada-voice/ada-dev: voiceprint -> person + owner|secondary|
+    unrecognized tier; FAIL-OPEN — unrecognized keeps owner rights.
+    ada-voice-guest: CHABA_ALLOW allowlist, no identity, no board tools.
+    ada-ocb: ephemeral ses_* session + selection_token/confirmed
+    two-call gates inside the bridge; nothing session-bound crosses.
+    devin: machine+task context (runner host, task_id, claim.session,
+    dispatch/<tid> branch) — all self-asserted at claim.
+    antigravity: consumer Google account, zero fleet identity —
+    cannot assert owner-tier ever.
+    devnest executors: kk_mac_local + nlm_batch artifact-only
+    (read-only-by-construction); paid_frontier/free_lane inherit the
+    devin/opencode executor identity.
+  proposal: |
+    actor envelope {lane, principal, tier, session, auth, asserted_at}
+    on door-bound mutations; auth in transport|asserted|signed;
+    signed = per-lane HMAC key held door-side on idc03; asserted never
+    grants owner_only; unrecognized voice must map to secondary not
+    owner when tiers are enforced.
+  open_questions: 7  # enumerated in the KB doc §4
+
+cards:
+  produced_by: nesttools-lane-identity-contract
+  feeds: [nesttools-phase3-generators (OPS-1891),
+         nesttools-phase2-thin-adapter (OPS-1890)]

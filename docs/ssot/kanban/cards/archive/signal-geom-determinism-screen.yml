@@ -1,0 +1,114 @@
+id: signal-geom-determinism-screen
+title: 'Determinism/entropy screen: permutation entropy + RQA + visibility graphs as regime features'
+column: done
+updated: 2026-12-23 04:24
+brief: 'Nonlinear-dynamics feature screen. Compute rolling permutation entropy (ordpy), RQA determinism/laminarity
+  (pyunicorn), visibility-graph Hurst (pyunicorn) on SET index, MAI, XAU-THB. Test: do low-entropy/high-determinism
+  states predict forward returns/vol better than the MTF score did for gold? These become candidate regime gates
+  for existing books.'
+priority: medium
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- research
+- rqa
+- entropy
+- regime
+spec: 'On tony-dell. pip install ordpy pyunicorn into lab venv (check licenses — BSD ok). Window ~120-250d rolling,
+  step 1d or 5d. Features -> forward 5/20/63d returns + realized vol; clustered_edge + regime conditioning vs existing
+  mtf_score benchmark. Deliverable: feature IC table + verdict per feature. docs/reports/edge-exhaust/determinism-screen-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691215-171305-on-tony-dell-pip-install-ordpy
+  result: 'exit=0 5691215-171305-on-tony-dell-pip-install-ordpy/transcript.json | devin-task-25691215-171305-on-tony-dell-pip-install-ordpy.service:
+    Consumed 3min 47.995s CPU time over 20min 36.500s wall clock time, 1.4G memory peak, 842.1M memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-15 17:37
+ref: MED-2575
+comms:
+- at: 2026-12-15 17:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 17:03
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 17:04
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-15 17:12
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 17:13
+  from: chaba
+  text: started devin-task-25691215-171305-on-tony-dell-pip-install-ordpy on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 17:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): `mtf_score` has been pinned >2 (currently +4.0) since 2019-06 — low-score
+    regime; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] done: --macro/--tag variant (c; [gold-lab-jump-hazard]
+    primer injected 8 lesson(s): Dispatch worktrees lack the ; [lab-gold-thb-causality-v2-features] attempt 2 on
+    tony-dell: attempt-1 branch ne; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s): Dispatch worktrees
+    o; [lab-usd-thb-stale-since-1206] primer injected 8 lesson(s): D'
+- at: 2026-12-15 17:25
+  from: devin
+  text: 'setup done: ordpy 1.3.0 (MIT) + pyunicorn 1.0.0 (BSD-3, built from sdist) installed into gold-lab venv.
+    Note: pyunicorn has no RQA-measure module per se — RecurrencePlot.rqa_summary() gives DET/LAM/RR/L; VisibilityGraph
+    gives degree seq for VG-Hurst proxy. Writing determinism_screen.py now.'
+- at: 2026-12-15 17:33
+  from: devin
+  text: 'DONE. ordpy 1.3.0 (MIT) + pyunicorn 1.0.0 (BSD-3, sdist build) installed into gold-lab venv. Screen ran:
+    W=126/252 step 5d on set/mai/xau_thb (~6.1k eval rows), features=perm-entropy + RQA DET/LAM/L + VG-Hurst proxy,
+    targets=fwd 5/20/63d ret + rv21/63, NW ICs + quintile spreads + mtf_score regime conditioning. VERDICTS: det
+    PASS on MAI returns (ret63 IC +0.21-0.22 t~3, all regimes, spread +6-8% t~2.4-3.0 — beats mtf_score); vg_h/vg_deg
+    PASS-leaning MAI+SET, FAIL XAU; pe WEAK MAI-only (saturated '
+- at: 2026-12-15 17:36
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691215-171305-on-tony-dell-pip-install-ordpy/transcript.json | devin-task-25691215-171305-on-tony-dell-pip-insta'
+- at: 2026-12-15 17:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:36
+  from: chaba
+  text: pushed dispatch/25691215-171305-on-tony-dell-pip-install-ordpy to origin
+- at: 2026-12-15 17:36
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 97.5s)
+- at: 2026-12-15 17:36
+  from: chaba
+  text: auto-merged 2abbfa48 (dispatch/25691215-171305-on-tony-dell-pip-install-ordpy) → origin/master
+- at: 2026-12-15 17:36
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-171305-on-tony-dell-pip-install-ordpy,
+    branch dispatch/25691215-171305-on-tony-dell-pip-install-ordpy'
+- at: 2026-12-15 17:37
+  from: chaba
+  text: 'merge-sweep: devin-task-25691215-171305-on-tony-dell-pip-install-ordpy no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-15 17:37
+  from: chaba
+  text: 'merge-sweep: dispatch/25691215-171305-on-tony-dell-pip-install-ordpy already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691215-171305-on-tony-dell-pip-install-ordpy.md) — auto-closed'
+- at: 2026-12-15 17:37
+  from: local
+  text: 'pub milestone: card verified: signal-geom-determinism-screen on idc03 — dispatch/25691215-171305-on-tony-dell-pip-install-ordpy
+    already in origin/master — verified — auto-closed — dispatch/25691215-171305-on-tony-dell-pip-install-ordpy
+    already in origin/master — verified — auto-closed [evt-3dca7198c2249e5c]'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 17:12
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 17:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691215-171305-on-tony-dell-pip-install-ordpy.md

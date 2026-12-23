@@ -1,0 +1,217 @@
+# Incident-analog matcher — pattern (theory) registry, v1
+# Card: ops-incident-analog-matcher (OPS-2559)
+#
+# Each pattern is a HYPOTHESIS TEMPLATE: when `match` fires on a catalog
+# event, the matcher proposes `instrument` positions with `side`,
+# `entry_lag` (trading days after t0 to enter, at close) and `exit_td`
+# (holding days). A pattern x instrument-group cell is only TRADED
+# walk-forward when its trailing stats (events strictly before the
+# decision date) clear `promote` — i.e. the pattern must be PROVED by
+# history as of that date, not merely hypothesized.
+#
+# Promotion is per (pattern, group_key):
+#   role_ticker instruments -> group "role:<role>"   (peers pooled)
+#   exposure_baskets        -> group "basket:<name>"
+#   dir_map tickers         -> group "ticker:<T>"
+#
+# side: long | short | follow_event (sign of event.direction; 0 -> skip)
+# instrument.kind:
+#   role_ticker      — tech_shock affected_companies filtered by role
+#   exposure_baskets — event's mapped sector baskets (basket-level EW)
+#   dir_map          — news_events dir_map tickers (ticker-level)
+# bench: th (SET idx) | us (SPY)
+
+promotion_defaults: {min_n: 6, min_mean_excess: 0.0, min_t: 1.0,
+                     min_hit: 0.50}
+
+patterns:
+
+  # ---------------- US tech-shock (OPS-2490 catalog, role-level) --------
+  - id: ts-peer-long
+    hypothesis: >-
+      OPS-2490 H-peer: same-space peers re-rate on category validation
+      (proved full-sample +3.34% m5p20, t=2.47 — walk-forward re-tests it)
+    match: {catalog: tech_shock, role: peer}
+    instrument: {kind: role_ticker, market: us}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 8, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  - id: ts-announcer-fade
+    hypothesis: >-
+      OPS-2490 sell-the-news: announcers underperform m5p20
+      (-3.98%, t=-2.42) — ride the fade as a SHORT (paper only;
+      no TH/US retail short assumed, measured vs buy-hold)
+    match: {catalog: tech_shock, role: announcer}
+    instrument: {kind: role_ticker, market: us}
+    side: short
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 8, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  - id: ts-supplier-long
+    hypothesis: >-
+      OPS-2490: documented suppliers of the NEW tech ~flat (+0.46%) —
+      picks-and-shovels thesis NOT confirmed at this granularity;
+      expected to fail promotion (a kill-criteria test case)
+    match: {catalog: tech_shock, role: supplier}
+    instrument: {kind: role_ticker, market: us}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 8, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  - id: ts-competitor-long
+    hypothesis: >-
+      Displaced-tech competitors gain (n=11, +10.86% outlier-driven in
+      OPS-2490) — exploratory, likely never promotes on min_n
+    match: {catalog: tech_shock, role: competitor}
+    instrument: {kind: role_ticker, market: us}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 8, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  - id: ts-partner-customer-long
+    hypothesis: >-
+      partner/customer roles (n=13 combined in OPS-2490) — pooled
+      exploratory cell
+    match: {catalog: tech_shock, role: [partner, customer]}
+    instrument: {kind: role_ticker, market: us}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 8, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  # ---------------- TH FDI announcements (29 events, basket level) ------
+  - id: fdi-th-inbound-long
+    hypothesis: >-
+      Inbound FDI -> mapped chain baskets benefit (OPS fdi-sector-impact:
+      utilities +2.83% p20 t=2.31 marginal; construction/power negative —
+      per-basket walk-forward decides which cells are real)
+    match: {catalog: fdi_th, flow: inbound}
+    instrument: {kind: exposure_baskets, market: th}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: th
+    promote: {min_n: 6, min_mean_excess: 0.003, min_t: 1.0, min_hit: 0.5}
+
+  - id: fdi-th-inbound-fade
+    hypothesis: >-
+      Inverse of fdi-th-inbound-long: full-sample showed inbound FDI
+      announcements UNDERPERFORM mapped baskets (-1.63% t=-3.15) —
+      known-good-news sell-the-news / hot-market mean-reversion.
+      Competing hypothesis; walk-forward decides per basket.
+    match: {catalog: fdi_th, flow: inbound}
+    instrument: {kind: exposure_baskets, market: th}
+    side: short
+    entry_lag: 1
+    exit_td: 20
+    bench: th
+    promote: {min_n: 6, min_mean_excess: 0.003, min_t: 1.0, min_hit: 0.5}
+
+  - id: fdi-th-outbound-long
+    hypothesis: >-
+      Outbound Thai FDI (n=4) — Thai firms expanding abroad; direction
+      ambiguous, exploratory
+    match: {catalog: fdi_th, flow: outbound}
+    instrument: {kind: exposure_baskets, market: th}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: th
+    promote: {min_n: 4, min_mean_excess: 0.003, min_t: 1.0, min_hit: 0.5}
+
+  # ---------------- US FDI announcements (9 events, ETF level) ----------
+  - id: fdi-us-inbound-long
+    hypothesis: >-
+      US inbound capay announcements -> mapped sector ETFs (weak prior)
+    match: {catalog: fdi_us, flow: inbound}
+    instrument: {kind: exposure_baskets, market: us}
+    side: long
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 5, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  - id: fdi-us-inbound-fade
+    hypothesis: >-
+      Capex announcement = cost not revenue: US pilot found XLI -2.16%
+      (t=-4.98), XLY -5.03% — fade the mapped ETFs
+    match: {catalog: fdi_us, flow: inbound}
+    instrument: {kind: exposure_baskets, market: us}
+    side: short
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 5, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  # ---------------- TH macro releases (58 MOC trade prints) -------------
+  - id: macro-th-surprise-follow
+    hypothesis: >-
+      Export-surprise sign predicts export-basket drift: beat -> long,
+      miss -> short (consensus = trailing-12m proxy; scheduled release,
+      enter at t0 close — data already public)
+    match: {catalog: macro_th, direction: nonzero}
+    instrument: {kind: exposure_baskets, market: th}
+    side: follow_event
+    entry_lag: 0
+    exit_td: 20
+    bench: th
+    promote: {min_n: 8, min_mean_excess: 0.002, min_t: 1.0, min_hit: 0.5}
+
+  - id: macro-th-surprise-fade
+    hypothesis: >-
+      Inverse: scheduled-event windows are adversely selected for the
+      surprise direction (lab-event-window-fade-study found 19/50 long
+      rules underperform placebo) — fade the print
+    match: {catalog: macro_th, direction: nonzero}
+    instrument: {kind: exposure_baskets, market: th}
+    side: fade_event
+    entry_lag: 0
+    exit_td: 20
+    bench: th
+    promote: {min_n: 8, min_mean_excess: 0.002, min_t: 1.0, min_hit: 0.5}
+
+  # ---------------- news-flow events (sparse, exploratory) --------------
+  - id: news-th-direction
+    hypothesis: >-
+      Promoted news items carry direction; dir_map gives per-ticker
+      signs — sparse coverage (n~5), exploratory cell
+    match: {catalog_prefix: news_, geo: TH, direction: nonzero}
+    instrument: {kind: dir_map, market: th}
+    side: follow_event
+    entry_lag: 1
+    exit_td: 20
+    bench: th
+    promote: {min_n: 4, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  - id: news-us-direction
+    hypothesis: >-
+      US news items with dir_map (n~1) — placeholder until pool grows
+    match: {catalog_prefix: news_, geo: US, direction: nonzero}
+    instrument: {kind: dir_map, market: us}
+    side: follow_event
+    entry_lag: 1
+    exit_td: 20
+    bench: us
+    promote: {min_n: 4, min_mean_excess: 0.005, min_t: 1.0, min_hit: 0.5}
+
+  # ---------------- OPS-2558 geopolitical hypotheses (PENDING) ----------
+  # Slots reserved for the geopolitical-risk-study catalog (still in
+  # backlog). When experiments/geopolitical-risk/catalog lands, map:
+  #   hot_conflict      -> H4 conflict proximity (defense up, tourism down)
+  #   sanctions         -> H2 targeted-country underperformance
+  #   trade_tax_wall    -> H3 import-dependent hurt / H6 TH transmission
+  #   accident_disaster -> H5 company drop / sector peers positive
+  #   political_tension -> H7 regulatory re-rating with lag
+  #   sovereign_stress  -> unregistered
+  # These have NO data yet — deliberately no patterns defined; the
+  # adapter (matcher.load_geopolitical) will feed them once cataloged.

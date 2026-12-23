@@ -1,0 +1,77 @@
+id: dell-systemd-user-unit-parked-bak-gravey-c13d5f
+title: dell systemd user-unit .parked/.bak graveyard sweep (~117 files)
+column: backlog
+updated: 2026-12-22 13:55
+brief: 'host-hygiene declared-or-dead: tony-dell ~/.config/systemd/user/ holds ~117 *.parked and *.bak unit files
+  (weaviate.service.parked was one — removed 2026-12-22 under postboot-verify-stale-expectations-tony-dell). .parked
+  files are invisible to systemd but violate declared-or-dead; each needs a per-unit decision: delete (canonical
+  lives in ssot.jobs.yml/systemd/generated or stacks/) vs declare. Also audit the same pattern on idc03 (1 file)
+  and tony-omen (3 files); mn01/con01 unchecked (unreachable from dispatch). Related lesson: podman quadlet generator
+  recurses into containers/systemd/migrated'
+priority: low
+tags:
+- hygiene
+- tony-dell
+- systemd
+spec: 'On tony-dell: enumerate ~/.config/systemd/user/*.parked and *.bak; for each unit decide delete vs keep-with-declaration
+  per docs/kb/host-hygiene-rules.md (declared-or-dead: no .parked/.bak leftovers). Rendered job units ("rendered
+  from ssot.jobs.yml — do not edit") should be removed only if the job is retired in ssot.jobs.yml — check first.
+  Apply same check to idc03 (1 .parked) and tony-omen (3). Verify with systemctl --user list-unit-files before/after
+  and daemon-reload. Do NOT touch masked (/dev/null symlink) units — those are the declared-dead convention. Done
+  when: zero .parked/.bak under ~/.config/systemd/user on audited hosts or each survivor justified in ssot.audit.hosts.yml.'
+ref: OPS-2991
+comms:
+- at: 2026-12-22 10:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''postboot-verify-stale-expectations-tony-dell'' (doing/running shares
+    container, dev, expectation, migrated, parked, postboot)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container, podman,
+    retired, unreachable)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, violate)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares invisible,
+    related)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-stale-podman-healthcheck-timers'' (backlog/idle shares hygiene,
+    podman)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares systemctl,
+    user)'
+- at: 2026-12-22 10:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-drift-stale-unit-installers-20261221'' (backlog/idle
+    shares rendered)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 6 refs, 6 ok, 0 stale, 0 missing
+
+    card dell-systemd-user-unit-parked-bak-gravey-c13d5f (backlog, OPS-2991) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 6 refs, 6 ok, 0 stale, 0 missing
+
+    card dell-systemd-user-unit-parked-bak-gravey-c13d5f (backlog, OPS-2991) — judge, then stamp spec_verified via
+    /card-set {set:{spec_verified:"2026-12-22"}}'

@@ -1,0 +1,42 @@
+id: declare-emergency-watchdog-user-units-in-a3363d
+title: Declare emergency-watchdog user units in expected-state SSOT (conformance debt)
+column: backlog
+updated: 2026-12-19 20:01
+brief: emergency-watchdog.service/.timer deployed fleet-wide by ansible playbook but undeclared in ssot.jobs.yml
+  / ssot.audit.hosts.yml / ssot.systemd-governance.yml — declare-verify symmetry gap found by conformance sweep
+  2026-12-14
+priority: low
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- ansible
+spec: 'Conformance verdict debt on ansible/playbooks/emergency-watchdog.yml (verdict: docs/reports/conformance/verdicts/ansible-playbooks-emergency-watchdog-yml.json,
+  recorded via conformance-frontier 2026-12-14).
+
+
+  The playbook installs emergency-watchdog.service + emergency-watchdog.timer (user scope, every 2min) on all 7
+  systemd_governed hosts, but grep-verified ZERO declarations in docs/ssot/infrastructure/ssot.jobs.yml, ssot.audit.hosts.yml
+  expected_services, and ssot.systemd-governance.yml. Drift detection exists only via converge-check --check --diff
+  (DIGEST_ONLY); the jobs/audit layer cannot flag a missing or unexpected watchdog timer.
+
+
+  Fix: add expected_services entries for emergency-watchdog.timer/.service per systemd_governed host in ssot.audit.hosts.yml
+  (note: playbook-managed via ansible/playbooks/emergency-watchdog.yml) and/or an ssot.jobs.yml job entry if the
+  units should be job-rendered. Alternatively document in the playbook header + a jobs SSOT note why converge-check-only
+  coverage is the intended surface.
+
+
+  Done-when: emergency-watchdog units appear in the declaring SSOT (or an explicit documented exemption), and jobs-render-drift/audit-hosts
+  stay green.'
+ref: OPS-2491
+comms:
+- at: 2026-12-14 22:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

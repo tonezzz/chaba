@@ -1,0 +1,99 @@
+id: rust-cards-dump-json-loader
+title: Rust cards-dump + JSON card loader for all board sweeps
+column: backlog
+updated: 2026-12-23 13:36
+brief: 'Every board sweep pays ~15s PyYAML tax parsing the same 1168 card files. Evidence (OPS-3139 expansion):
+  Rust cards-dump produces a normalized JSON in 0.3s; Python json.load reads it in 0.2s vs 17.5s yaml.safe_load
+  — ~50-80x per consumer, fleet-wide.'
+priority: high
+tags:
+- rust,pilot,performance
+spec: 'EVIDENCE (2026-12-23, tony-dell):
+
+  - cards-dump-rs (~/rust-eval/report-ledger-rs/src/bin/cards-dump.rs): parses cards/*.yml in parallel -> 10.5MB
+  JSON in ~0.3s on all 3 non-GPU hosts (dell/idc03/mn01).
+
+  - Python json.load: 0.21s vs yaml.safe_load 17.55s for identical card set.
+
+  - Fidelity: 1164/1168 cards byte-equivalent after timestamp normalization; 4 diffs are timestamp-representation
+  only (auto_close.at ISO->space = same instant PyYAML str(); quoted ''ts'' fields now preserved via key-scoped
+  transform). kanban-stats collect() output IDENTICAL stats dict from JSON vs YAML cards — end-to-end proof.
+
+  - Known limitations: YAML 1.1 bool scalars (yes/no/on/off) — serde_yaml core schema keeps them strings (0 occurrences
+  in current cards); non-string keys stringified; quoted-vs-unquoted timestamp edge cases semantically equal.
+
+
+  DESIGN:
+
+  1. Binary distribution: musl static build committed to repo (scripts/board/cards-dump or target/release artifact)
+  OR cargo install via ansible; job hosts x86_64 only.
+
+  2. Loader: scripts/lib/card_json.py — load_cards(cards_dir) that runs cards-dump to a per-host cache (~/var/chaba/cards-<hash>.json)
+  with mtime-based invalidation, falls back to yaml.safe_load glob on any failure. Sweeps opt in by swapping their
+  load loop (load_cards in kanban-stats, glob+safe_load in request-sweep/lab-review-sweep/review-digest/board-janitor/unattended-report/board-invariants/report-ledger).
+
+  3. Cache alternative: systemd path/timer regenerates cache; v1 = on-demand dump per consumer run (0.3s, still
+  ~50x win, zero staleness).
+
+  4. Rollout: one sweep first (kanban-stats --check diff), then sweep batch. Pre-commit/ssot rules apply — worktree
+  per session.
+
+
+  EXPECTED WIN: ~15s -> ~0.5s per sweep run; sweeps run every 15min across kanban-sync tick on multiple hosts —
+  saves ~30-60 CPU-min/day/host and removes the convoy pressure on /tmp/board-api.lock holders.'
+ref: KNB-3146
+comms:
+- at: 2026-12-23 13:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-report-ledger-pilot'' (backlog/idle shares 3139, python, rust)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-profiles-live-write-race'' (review/done shares load, mtime,
+    save)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-pilot-candidates-strategy-registry-dsr-7c05e3'' (backlog/idle
+    shares multiple, release)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares cache, lock)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares cpu, gpu, load,
+    stat)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    their, worktree)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares demand,
+    performance, stat)'
+- at: 2026-12-23 13:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-con01-consumer-proof'' (review/done shares artifact,
+    consumer, proof)'
+- at: 2026-12-23 13:26
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-23 by devin: dump built+verified this session; fidelity and consumer-parity
+    proven'
+- at: 2026-12-23 13:36
+  from: devin
+  text: 'DISTRIBUTION ANSWER (2026-12-23): use the existing runner-tooling lane, don''t invent one. scripts/devin/runner-tooling.manifest.json
+    pins tools by sha256; ansible/playbooks/deploy-runner-tools.yml converges them fleet-wide; audit-runner-tools.yml
+    + verify-runner-tools-sync.yml verify. cards-dump fits perfectly: cargo build --release --target x86_64-unknown-linux-musl
+    once on tony-dell (or per-host), pin sha256 in manifest, deploy via ansible-run.sh playbooks/deploy-runner-tools.yml
+    --limit <host'
+spec_verified: '2026-12-23'

@@ -1,0 +1,71 @@
+id: timer-alert-tony-dell-portfolio-pulse
+title: Timer portfolio-pulse on tony-dell failing
+column: done
+updated: 2026-12-21 07:32
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-16 07:16) of `portfolio-pulse.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u portfolio-pulse.service` on the host. See CMS `timer-timeline-tony-dell`.'
+ref: OPS-2636
+comms:
+- at: 2026-12-16 07:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-16 07:38
+  from: devin
+  text: '[still suspicious] Last run (12-16 07:16) of `portfolio-pulse.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u portfolio-pulse.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-17 01:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-19 21:04
+  from: devin
+  text: 'Pre-diagnosis 2026-12-19 ~21:2x: job COMPLETES its work — journal shows ''wrote portfolio-pulse-2026-12-19.{md,json}'',
+    ''tg-sent msg=558'', equity csv updated — then exits 128 on the trailing leg. rc=128 x4 days straight (12-16..19),
+    last success 12-15. Suspect the git publish/commit step hitting the exec-checkout single-writer block or safe-pull
+    collision in ~/CascadeProjects/chaba on tony-dell (dirty tracked data files accumulate there). Report artifacts
+    DO land locally + TG sends; only the git l'
+- at: 2026-12-20 08:41
+  from: devin
+  text: 'rc=128 FIXED + verified 2026-12-21. Root cause: *-commit.sh helpers passed multi-pattern SPEC as one quoted
+    pathspec (''docs/reports/x-* docs/reports/y.*'' never matches -> git add fatal 128 under set -euo pipefail);
+    and any glob matching zero files 128''d too (weekend/holiday skip). Fix on master: nullglob + bash array SPEC,
+    empty-array early-exit 0, ${SPEC[@]} expansion at add/diff/commit — applied to all 8 artifact-commit helpers
+    (portfolio-pulse, set-anomaly-scan, contract-intel, vi-eval, vi-pa'
+- at: 2026-12-20 08:41
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-20 09:52
+  from: tony
+  text: 'card stamped: auto_done_when=[''job_green:portfolio-pulse@tony_dell''], autonomy=t2 by tony: review-heap-tranche-2:
+    stamp job_green auto-close for declared emit_run job (producer fix in dispatch/25691220-093908)'
+- at: 2026-12-21 06:01
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (52c95cf) [2026-12-20T01:44]
+    — maps to OPS-2636'
+- at: 2026-12-21 07:32
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-21 07:17 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-21 07:32
+  from: tony
+  text: closed by tony
+spec: 'Goal: Investigate why the user systemd service `portfolio-pulse.service` failed with an exit code on host
+  `tony-dell` during its run on 2026-12-16 at 07:16. Host: tony-dell. Repo: chaba. Constraints: Use `journalctl
+  --user -u portfolio-pulse.service` on `tony-dell` and cross-reference the CMS `timer-timeline-tony-dell` as noted
+  in the card. Testable done-condition: The root cause of the non-zero exit code is identified from the journal
+  logs and documented on the card, or a follow-up action is determined.'
+spec_verified: '2026-12-19'
+review_kind: verify
+auto_done_when:
+- job_green:portfolio-pulse@tony_dell
+autonomy: t2
+action:
+  status: done

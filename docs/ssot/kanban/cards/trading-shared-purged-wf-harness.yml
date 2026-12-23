@@ -1,0 +1,24 @@
+id: trading-shared-purged-wf-harness
+title: Shared purged/embargoed walk-forward harness (program gap G1)
+column: backlog
+updated: 2026-12-19 18:09
+brief: 'Program ledger 2026-12-18 names this gap explicitly: purged WF exists only inside mai_dual_mom_edge_exhaust.py
+  and mom6_pit_stress.py — no shared harness. Every future candidate reinvents it; gate-4 standards can''t be uniform
+  until this exists. Blocks OPS-2712/OPS-2713 at phase C.'
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- trading
+- tooling
+- walk-forward
+spec: 'Build experiments/trading-strategy-eval/purged_wf.py: shared harness taking (daily returns series or position
+  tape, labels, cost model) -> purged k-fold / embargoed WF splits + per-fold metrics + deflated-Sharpe input. Requirements:
+  (a) purge window = label horizon + embargo = cost-model max holding; (b) fold boundaries never split a position
+  episode (use basket-position-episodes boundaries); (c) emits JSON compatible with strategy-registry scoring; (d)
+  migrate the two existing ad-hoc implementations to it and verify identical outputs; (e) unit tests incl. a synthetic
+  leak case that MUST be caught.'
+ref: OPS-2714
+comms:
+- at: 2026-12-19 18:09
+  from: tony
+  text: card captured via board-api

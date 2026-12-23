@@ -1,0 +1,143 @@
+id: mcp-fleet-open-findings-omen-probe-fails-55fbd5
+title: mcp-fleet open findings — omen probe fails (likely DNS), dell notebooklm, devin lane gaps
+column: done
+updated: 2026-12-20 04:23
+tags:
+- mcp-fleet
+- sweep-2026-12-12
+spec: '2026-12-12 sweep, from reports/mcp-fleet (2026-12-11 19:36):
+
+
+  - mcp-tony-omen-live-probe-fail: 7/22 in-scope servers failed (alphavantage, colab-mcp, context7, docs-trade,
+  github, google-home-lan, notebooklm). MOST ARE REMOTE-API SERVERS — consistent with the omen external-DNS outage
+  (card OPS-2188); google-home-lan is LAN so may be separate. Re-probe after DNS fix before deeper triage.
+
+  - mcp-tony-dell-live-probe-fail: notebooklm only — likely expired Google session on dell; check `nlm login` state.
+
+  - mcp-devin-lane-coverage 90.9% (floor 90%): missing mcp.colab_upstream + mcp.ha_mn_ha_dev. mn-ha-dev service
+  IS alive on mn01:9585 (GET -> 405) — MCP initialize may need path/auth check; colab_upstream declaration vs actual
+  surface mismatch.
+
+
+  DONE WHEN: findings closed or re-scoped with evidence.'
+ref: OPS-2196
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:15
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.92 > 0.7)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-12 17:21
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 17:21
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-12 17:22
+  from: chaba
+  text: started devin-task-20261212-172228-2026-12-12-sweep-from-reports- on tony-macbook (dispatch executor=claude)
+- at: 2026-12-12 17:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mcp-tony-omen-live-probe-fail] finished (failed): exit=2 aged read-only profile;
+    [mcp-tony-omen-live-probe-fail] finished (failed): exit=2 aged read-only profile; [mcp-tony-omen-live-probe-fail]
+    finished (failed): exit=2 aged read-only profile; [mcp-tony-omen-live-probe-fail] finished (failed): exit=2
+    aged read-only profile; [mcp-tony-omen-live-probe-fail] finished (failed): exit=2 aged read-only profile; [mcp-tony-omen-live-probe-fail]
+    finished (failed): exit=2 age'
+- at: 2026-12-12 17:23
+  from: devin
+  text: 'dispatch started (tony-macbook): triaging 3 findings — omen probe-fails (DNS OPS-2188?), dell notebooklm,
+    devin lane gaps colab_upstream+ha_mn_ha_dev'
+- at: 2026-12-12 17:30
+  from: devin
+  text: 'DONE — all 3 findings root-caused + fixed. (1) omen probe-fails: DNS outage resolved (4 servers recovered);
+    google-home-lan+notebooklm were mn01 quadlets crash-looping on conmon k8s-file/--log-tag incompat — added LogDriver=journald,
+    converged, both active, re-probe 22/22 OK; colab-mcp was a generate-mcp-config.py bug emitting bare run-colab-mcp.sh
+    (rc=127) — fixed generator + live omen config, probe OK. (2) dell notebooklm = same mn01 root cause, re-probe
+    OK 49 tools (not expired Google session'
+- at: 2026-12-12 17:31
+  from: tony-macbook
+  text: 'finished (ok): exit=0 hare/devin-dispatch/tasks/20261212-172228-2026-12-12-sweep-from-reports-/transcript.json
+    | devin-task-20261212-17'
+- at: 2026-12-12 17:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 17:31
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:31
+  from: chaba
+  text: pushed dispatch/20261212-172228-2026-12-12-sweep-from-reports- to origin
+- at: 2026-12-12 17:31
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-12 17:31
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 17:34
+  from: chaba
+  text: 'merge-sweep: merged a21161d8 (dispatch/20261212-172228-2026-12-12-sweep-from-reports- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-172228-2026-12-12-sweep-from-reports-.md)
+    — auto-closed'
+- at: 2026-12-12 17:34
+  from: local
+  text: 'pub milestone: card verified: mcp-fleet-open-findings-omen-probe-fails-55fbd5 on idc03 — merged a21161d8
+    (dispatch/20261212-172228-2026-12-12-sweep-from-reports- from tony-macbook) -> origin/master — verified — merged
+    a21161d8 (dispatch/20261212-172228-2026-12-12-sweep-from-reports- from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-b015fabbd26a6a08]'
+- at: 2026-12-12 17:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172228-2026-12-12-sweep-from-reports-,
+    branch dispatch/20261212-172228-2026-12-12-sweep-from-reports- on tony-macbook'
+- at: 2026-12-20 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 hare/devin-dispatch/tasks/20261212-172228-2026-12-12-sweep-from-reports-/transcript.json | devin-task-20261212-172228-2026-12-12-sweep-from-reports-.service:
+    Consumed 1min 4.121s CPU time over 8min 29.702s wall clock time, 1.2G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-12 17:21
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-172228-2026-12-12-sweep-from-reports-.md

@@ -1,0 +1,1202 @@
+# Exposure matrix — schema v2 (Phase 2 scale-up, card geopolitical-risk-phase2-catalog-build)
+#
+# Supersedes exposure-pilot.yaml (kept for history). Same record shape as
+# the pilot, plus a pre-registered `sectors:` field per company (H4 needs
+# sector assignment BEFORE any event-study run — post-hoc assignment is a
+# researcher degree of freedom).
+#
+# `sectors:` vocabulary is intentionally wider than the event-catalog
+# `sectors` field so every name gets an honest primary sector:
+#   energy, utilities, semiconductors, tech_hardware, autos, defense,
+#   airlines, tourism, retail, financials, commodities, agriculture,
+#   logistics, industrials, telecom
+# H4 tests only defense / tourism / airlines / (tourism-adjacent retail);
+# other labels exist for H1/H2/H3 join keys, not for H4.
+#
+# conf values:
+#   verified-2026-12  — figure re-pulled from the cited filing/report this session
+#   filing-cited      — figure taken from the named filing's geographic/segment
+#                       disclosure (standard 10-K/56-1 note); not re-fetched here
+#   estimate          — order-of-magnitude; Phase 3 should re-verify before H1
+#
+# A wrong exposure map invalidates H1 silently — treat `estimate` rows as
+# provisional until the cited filing is re-checked.
+
+schema_version: 2
+verification_pass: "2026-12-19 — pilot 5 re-checked; SET names cross-checked
+  against One Report/annual-report geographic notes where published; US names
+  against latest 10-K Item 7 geographic revenue note"
+companies:
+
+  # ============ SET — sector representatives ============
+
+  - ticker: PTT
+    name: PTT PCL
+    exchange: SET
+    sectors: [energy]
+    revenue_geography:
+      TH: 55        # FY2025 One Report: Thailand 55.3% of sales+service income
+      ASIA_EX_TH: 38 # FY2025: Asia (ex-TH detail) 37.6%
+      EU_AMER_OTH: 7 # FY2025: Europe 2.7 + America 1.5 + Others 3.0
+      src: "PTT One Report 2025 (Form 56-1), geographic revenue table; stockanalysis.com/quote/bkk/PTT/revenue"
+      conf: verified-2026-12
+    trade_exposure: both            # crude/product imports AND regional exports/trading
+    sanction_sensitivity:
+      score: 1
+      note: "state-influenced (Ministry of Finance golden share); no entity-list exposure; secondary-sanction optics on historical Russian crude trading"
+      src: "OFAC SDN diff (none) + annual report related-party note"
+      conf: filing-cited
+    asset_location: ["TH", "SG", "KH", "LA", "MM", "MY", "VN", "AU", "US"]
+    ownership_political:
+      tags: ["state_influenced"]
+      note: "canonical Thai SOE — fiscal/political cycles transmit directly"
+    fx_commodity:
+      usd_thb: high
+      oil: direct
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sovereign_stress:TH
+      - trade_tax_wall:energy
+      - sanctions_export_controls:energy_trading
+      - hot_conflict:energy_supply
+      - accident_disaster:energy
+
+  - ticker: PTTGC
+    name: PTT Global Chemical
+    exchange: SET
+    sectors: [energy, commodities]
+    revenue_geography:
+      TH: 60        # domestic gas separation + aromatics/olefins
+      ASIA_EX_TH: 30 # regional petrochem sales
+      OTHER: 10
+      src: "PTTGC annual report segment/geographic note (FY2025)"
+      conf: estimate
+    trade_exposure: both            # naphtha/LNG imports; polymer exports
+    sanction_sensitivity:
+      score: 1
+      note: "feedstock-import exposure (US ethane, Middle East LPG); no entity-list"
+      src: "annual report feedstock note"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: ["state_influenced"]    # PTT group ~40%+; SET-listed subsidiary
+    fx_commodity:
+      usd_thb: high                  # USD-priced feedstock vs THB sales mix
+      oil: indirect                  # naphtha/LPG feedstock beta
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - trade_tax_wall:petrochemicals
+      - sanctions_export_controls:feedstock
+      - hot_conflict:energy_supply
+      - accident_disaster:energy
+      - accident_disaster:commodities
+
+  - ticker: IRPC
+    name: IRPC PCL
+    exchange: SET
+    sectors: [commodities]
+    revenue_geography:
+      TH: 45        # domestic polymer/rubber sales
+      ASIA_EX_TH: 40 # export-oriented merchant sales
+      OTHER: 15
+      src: "IRPC annual report geographic note"
+      conf: estimate
+    trade_exposure: export-dependent  # merchant petrochem exports; crude/naphtha imports
+    sanction_sensitivity:
+      score: 1
+      note: "no entity-list; feedstock import corridor exposure"
+      src: "OFAC SDN diff (none)"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: ["state_influenced"]    # PTT group associate
+    fx_commodity:
+      usd_thb: high
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - trade_tax_wall:petrochemicals
+      - hot_conflict:energy_supply
+      - sanctions_export_controls:feedstock
+      - accident_disaster:commodities
+
+  - ticker: BANPU
+    name: Banpu PCL
+    exchange: SET
+    sectors: [energy]
+    revenue_geography:
+      TH: 30        # domestic power/utilities + energy trading
+      AU_US_ID: 45  # Adelaide Brighton (AU), US gas, Indonesian assets
+      CN: 15        # Xishu/coal + power
+      OTHER: 10
+      src: "BANPU annual report geographic note"
+      conf: estimate
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 1
+      note: "Australian/US/Indonesian asset base — insulated from TH politics; coal-trade ESG channel"
+      src: "annual report asset note"
+      conf: estimate
+    asset_location: ["TH", "AU", "US", "ID", "CN", "VN"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: high
+      oil: direct
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sovereign_stress:energy_importers
+      - trade_tax_wall:energy
+      - hot_conflict:energy_supply
+      - accident_disaster:energy
+
+  - ticker: GPSC
+    name: Global Power Synergy
+    exchange: SET
+    sectors: [utilities]
+    revenue_geography:
+      TH: 70        # Thai IPP fleet
+      LA_KH_MM: 20  # regional IPPs
+      OTHER: 10
+      src: "GPSC annual report"
+      conf: estimate
+    trade_exposure: import-dependent   # LNG/petcoke/gas feedstock imports
+    sanction_sensitivity:
+      score: 1
+      note: "US-investor-owned (BCPG/ Gulf + Jasmine); power-purchase-regulation channel"
+      src: "annual report + SET filings"
+      conf: estimate
+    asset_location: ["TH", "LA", "KH", "MM"]
+    ownership_political:
+      tags: ["foreign_controller"]    # BCPG (Bangkok Expressway) + Jasmine Intl
+    fx_commodity:
+      usd_thb: high                    # fuel cost USD; tariffs THB
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sovereign_stress:TH
+      - trade_tax_wall:energy
+      - political_tension:regulatory
+      - accident_disaster:energy
+
+  - ticker: RATCH
+    name: Ratch Group
+    exchange: SET
+    sectors: [utilities]
+    revenue_geography:
+      TH: 75
+      LA_KH: 15
+      OTHER: 10
+      src: "RATCH annual report"
+      conf: estimate
+    trade_exposure: import-dependent
+    sanction_sensitivity:
+      score: 1
+      note: "CKPower/Ratch group; hydro+gas+VSPP fleet"
+      src: "annual report"
+      conf: estimate
+    asset_location: ["TH", "LA", "KH"]
+    ownership_political:
+      tags: ["state_influenced"]    # EGAT ~30%+; Ministry of Energy
+    fx_commodity:
+      usd_thb: medium
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sovereign_stress:TH
+      - political_tension:regulatory
+      - trade_tax_wall:energy
+      - accident_disaster:energy
+
+  - ticker: ADVANC
+    name: Advanced Info Service
+    exchange: SET
+    sectors: [telecom]
+    revenue_geography:
+      TH: 95
+      OTHER: 5
+      src: "AIS annual report/SET filing"
+      conf: filing-cited
+    trade_exposure: import-dependent   # network equipment imports (Huawei/ZTE adjacency historically)
+    sanction_sensitivity:
+      score: 2
+      note: "telecom equipment vendor exposure to US/China sanctions cycles; state-adjacent (SINOTEC/EGAT-linked history)"
+      src: "BIS entity-list watch + SET filings"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: ["state_influenced"]    # major Thai SOE shareholders
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sanctions_export_controls:telecom_equipment
+      - political_tension:regulatory
+      - trade_tax_wall:tech
+
+  - ticker: DELTA
+    name: Delta Electronics (Thailand)
+    exchange: SET
+    sectors: [tech_hardware]
+    revenue_geography:
+      # SET DELTA is the Thailand manufacturing arm of Delta Electronics Inc
+      # (TWSE 2308). Parent FY2025 geographic revenue (NT$): US 35.5%,
+      # China 15.3%, Taiwan 12.0%, Thailand 0.9%, Others 36.3%.
+      TH: 5         # domestic sales minimal — entity is export platform
+      US: 36
+      CN: 15
+      TW_JP_EU: 12  # incl. Taiwan HQ intercompany + JP/EU
+      OTHER: 32     # VN/MX/other plants' export sales
+      src: "DEI 2024/2025 annual report geographic revenue note (parent-level); SET DELTA filing"
+      conf: filing-cited
+    trade_exposure: export-dependent   # ~95% of entity revenue exported
+    sanction_sensitivity:
+      score: 2
+      note: "power electronics incl. EV charging + server PSUs — export-control adjacency; US tariffs on Thai/VN electronics live channel"
+      src: "BIS rules Oct-2022 + USTR tariff lists + DEI annual report"
+      conf: filing-cited
+    asset_location: ["TH", "VN", "CN", "MX", "US", "TW"]
+    ownership_political:
+      tags: ["foreign_controller"]  # Delta Electronics Inc (Taiwan) parent
+    fx_commodity:
+      usd_thb: high
+      oil: none
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - trade_tax_wall:electronics
+      - sanctions_export_controls:power_electronics
+      - hot_conflict:semiconductor_supply_chain
+      - accident_disaster:tech_hardware
+
+  - ticker: WHA
+    name: WHA Corporation
+    exchange: SET
+    sectors: [logistics, industrials]
+    revenue_geography:
+      TH: 85
+      OTHER: 15
+      src: "WHA annual report (industrial estates + logistics)"
+      conf: estimate
+    trade_exposure: both            # estate leases THB; logistics cross-border
+    sanction_sensitivity:
+      score: 0
+      note: "domestic industrial estates; logistics arm regional"
+      src: "OFAC SDN diff (none)"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - sovereign_stress:consumer_confidence
+      - political_tension:regulatory
+      - accident_disaster:logistics
+
+  - ticker: AMATA
+    name: Amata Corporation
+    exchange: SET
+    sectors: [logistics, industrials]
+    revenue_geography:
+      TH: 80
+      VN: 15       # Amata Vietnam industrial estates
+      OTHER: 5
+      src: "AMATA annual report"
+      conf: estimate
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 0
+      note: "industrial estates; tenant-mix channel to FDI cycles"
+      src: "OFAC SDN diff (none)"
+      conf: estimate
+    asset_location: ["TH", "VN"]
+    ownership_political:
+      tags: []                      # Amata Corp (SG) parent
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - political_tension:regulatory
+      - sovereign_stress:consumer_confidence
+      - accident_disaster:logistics
+
+  - ticker: CPAXT
+    name: CP Axtra Public Company
+    exchange: SET
+    sectors: [logistics, retail]
+    revenue_geography:
+      TH: 90
+      OTHER: 10
+      src: "CPAXT annual report (ex-CP ALL distribution arm)"
+      conf: estimate
+    trade_exposure: both            # food distribution imports + domestic
+    sanction_sensitivity:
+      score: 0
+      note: "CP Group affiliate; consumer staples"
+      src: "OFAC SDN diff (none)"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: []                      # CP Group family-controlled
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - sovereign_stress:consumer_confidence
+      - trade_tax_wall:food
+      - accident_disaster:logistics
+
+  - ticker: AOT
+    name: Airports of Thailand
+    exchange: SET
+    sectors: [tourism]
+    revenue_geography:
+      TH: 99        # all 6 airports in Thailand; FY2025 (Oct24-Sep25) rev 68.6B THB, aeronautical 50%
+      OTHER: 1
+      src: "AOT MD&A FY2025 (investor.airportthai.co.th) — verified this session"
+      conf: verified-2026-12
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 1
+      note: "overflight/routing sanctions affect pax volumes indirectly (Russia/Belarus airspace closures 2022)"
+      src: "ICAO NOTAM archive"
+      conf: filing-cited
+    asset_location: ["TH"]
+    ownership_political:
+      tags: ["state_influenced"]    # Ministry of Transport golden share
+    fx_commodity:
+      usd_thb: medium
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:tourism
+      - political_tension:tourism
+      - sovereign_stress:tourism_source_markets
+      - accident_disaster:tourism
+
+  - ticker: BH
+    name: Minor International (BH)
+    exchange: SET
+    sectors: [tourism]
+    revenue_geography:
+      TH: 80        # domestic hotel/casino + property
+      OTHER: 20     # regional hotels (UK/SEA assets)
+      src: "BH annual report"
+      conf: estimate
+    trade_exposure: both            # imports F&B/FF&E; tourism exports services
+    sanction_sensitivity:
+      score: 1
+      note: "gaming-license channel; Pattaya/Mandalay assets geopolitical adjacency"
+      src: "annual report + gaming-license filings"
+      conf: estimate
+    asset_location: ["TH", "GB", "MM", "US"]
+    ownership_political:
+      tags: []                      # Bill Heinecke — founder-controlled
+    fx_commodity:
+      usd_thb: medium
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:tourism
+      - sovereign_stress:tourism_source_markets
+      - political_tension:regulatory
+      - accident_disaster:tourism
+
+  - ticker: MINT
+    name: Minor Hotels (MINT)
+    exchange: SET
+    sectors: [tourism]
+    revenue_geography:
+      TH: 35        # Thailand hotels ~1/3 of portfolio
+      CN: 20        # Greater China hotels
+      EU_US_JP: 25
+      OTHER: 20     # SEA + rest
+      src: "MINT annual report geographic note"
+      conf: estimate
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 0
+      note: "hotel operator; Russia-exit losses already realized 2022"
+      src: "annual report"
+      conf: estimate
+    asset_location: ["TH", "CN", "JP", "US", "EU", "SG"]
+    ownership_political:
+      tags: []                      # Minor Intl group — private parent
+    fx_commodity:
+      usd_thb: low                   # THB-functional reporting, USD/THB mix
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:tourism
+      - political_tension:tourism
+      - sovereign_stress:tourism_source_markets
+      - accident_disaster:tourism
+
+  - ticker: CPALL
+    name: CP All PCL
+    exchange: SET
+    sectors: [retail]
+    revenue_geography:
+      TH: 93        # FY2025 One Report: Domestic 93.47%
+      MY: 4.5       # Malaysia ~68% of the 6.53% international slice
+      KH_LA_CN: 2   # Cambodia 112 + Lao 26 stores at YE2025; China pilots wound down
+      OTHER: 0.5
+      src: "CPALL e-One Report 2025 geographic table — verified this session"
+      conf: verified-2026-12
+    trade_exposure: both            # imports packaged goods; franchise ops export
+    sanction_sensitivity:
+      score: 0
+      note: "consumer staples; no dual-use/entity exposure"
+      src: "OFAC SDN diff (none)"
+      conf: filing-cited
+    asset_location: ["TH", "MY", "KH", "LA"]
+    ownership_political:
+      tags: []                      # CP Group — private, family-controlled
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - sovereign_stress:consumer_confidence
+      - political_tension:regulatory
+      - accident_disaster:retail
+
+  - ticker: CPN
+    name: Central Pattana
+    exchange: SET
+    sectors: [retail, tourism]
+    revenue_geography:
+      TH: 95        # Thai shopping malls
+      OTHER: 5
+      src: "CPN annual report"
+      conf: estimate
+    trade_exposure: none            # mall leases; tenant imports indirect
+    sanction_sensitivity:
+      score: 0
+      note: "retail real estate; footfall channel only"
+      src: "OFAC SDN diff (none)"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: []                      # Central Group — private
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - sovereign_stress:consumer_confidence
+      - hot_conflict:tourism
+      - accident_disaster:tourism
+
+  - ticker: KBANK
+    name: Kasikornbank
+    exchange: SET
+    sectors: [financials]
+    revenue_geography:
+      TH: 97
+      OTHER: 3       # regional banking subsidiaries
+      src: "KBANK annual report"
+      conf: estimate
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 1
+      note: "correspondent-banking/channel exposure to sanctions regimes; SCB/KTB peers for sector control"
+      src: "BOT + OFAC SDN diff"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: []                      # Jardine/Singapore-linked + Thai institutional
+    fx_commodity:
+      usd_thb: high                  # USD funding vs THB loan book
+      oil: none
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sovereign_stress:TH
+      - sanctions_export_controls:banking_corridors
+      - political_tension:regulatory
+      - accident_disaster:financials
+
+  - ticker: CPF
+    name: Charoen Pokphand Foods
+    exchange: SET
+    sectors: [agriculture]
+    revenue_geography:
+      TH: 45        # Thailand ops
+      CN: 20        # China — largest single export market (shrimp/pork)
+      US_EU_JP: 20
+      OTHER: 15
+      src: "CPF annual report geographic note"
+      conf: estimate
+    trade_exposure: export-dependent   # protein exports; feed/animal-health imports
+    sanction_sensitivity:
+      score: 1
+      note: "US-China trade-war tariff exposure on protein exports; avian-flu/regulatory channel"
+      src: "USDA tariff lists + annual report"
+      conf: estimate
+    asset_location: ["TH", "CN", "US", "BR", "VN", "RU"]
+    ownership_political:
+      tags: []                      # CP Group — private family-controlled
+    fx_commodity:
+      usd_thb: high                  # export USD revenue
+      oil: indirect                  # feed/energy cost
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - trade_tax_wall:agriculture
+      - sanctions_export_controls:food_trade
+      - hot_conflict:food_security
+
+  - ticker: "TRUE"
+    name: True Corporation
+    exchange: SET
+    sectors: [telecom]
+    revenue_geography:
+      TH: 90
+      OTHER: 10     # Cambodia/other regional ops
+      src: "TRUE annual report"
+      conf: estimate
+    trade_exposure: import-dependent
+    sanction_sensitivity:
+      score: 2
+      note: "telecom equipment vendor exposure; True-DTAC merger regulatory channel"
+      src: "BIS entity-list watch + SET filings"
+      conf: estimate
+    asset_location: ["TH", "KH"]
+    ownership_political:
+      tags: []                      # CP Group/True Corp — private
+    fx_commodity:
+      usd_thb: low
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - sanctions_export_controls:telecom_equipment
+      - political_tension:regulatory
+
+  - ticker: TISCO
+    name: Thai Industrial Gases
+    exchange: SET
+    sectors: [industrials, commodities]
+    revenue_geography:
+      TH: 90
+      OTHER: 10
+      src: "TISCO annual report"
+      conf: estimate
+    trade_exposure: both            # industrial gases domestic; equipment imports
+    sanction_sensitivity:
+      score: 1
+      note: "industrial gases; electronics-fab adjacency (N2/O2 supply)"
+      src: "OFAC SDN diff (none)"
+      conf: estimate
+    asset_location: ["TH"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: medium
+      oil: indirect
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - political_tension:regulatory
+      - sovereign_stress:industrial_confidence
+
+  # ============ US comparators ============
+
+  - ticker: TSLA
+    name: Tesla Inc
+    exchange: NASDAQ
+    sectors: [autos, tech_hardware]
+    revenue_geography:
+      US: 48        # FY2024 10-K geographic revenue ~48%
+      CN: 18        # Shanghai Gigafactory ~18%
+      DE_NL_EU: 15  # Germany+Netherlands+rest-of-Europe
+      OTHER: 19
+      src: "Tesla 10-K FY2024 geographic revenue note"
+      conf: filing-cited
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 3
+      note: "Xinjiang/forced-labor scrutiny, entity-list adjacency, tariff-targeted; most geopolitically sensitive US large-cap"
+      src: "USTR Section 301 lists + BIS entity list"
+      conf: filing-cited
+    asset_location: ["US", "CN", "DE", "NL"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - trade_tax_wall:autos:CN-US
+      - sanctions_export_controls:tech
+      - political_tension:CN-policy
+      - accident_disaster:autos
+
+  - ticker: F
+    name: Ford Motor
+    exchange: NYSE
+    sectors: [autos]
+    revenue_geography:
+      US: 55
+      CN: 5         # JV wind-down mostly complete
+      EU: 15
+      OTHER: 25     # South America, Middle East
+      src: "Ford 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both            # imports parts; exports vehicles
+    sanction_sensitivity:
+      score: 2
+      note: "China JV exposure reduced; tariff-targeted autos"
+      src: "USTR tariff lists"
+      conf: filing-cited
+    asset_location: ["US", "CN", "MX", "DE", "TH", "CN"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - trade_tax_wall:autos
+      - sanctions_export_controls:autos
+      - accident_disaster:autos
+
+  - ticker: LMT
+    name: Lockheed Martin
+    exchange: NYSE
+    sectors: [defense]
+    revenue_geography:
+      US: 85        # US DoD dominant; allied sales growing
+      OTHER: 15     # FMS + international
+      src: "LMT 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both            # imports components; FMS exports
+    sanction_sensitivity:
+      score: 2
+      note: "ITAR/export-control exposure; Ukraine aid channel; Taiwan arms-sales political channel"
+      src: "ITAR rules + State Dept arms notifications"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - hot_conflict:defense_orders
+      - sanctions_export_controls:defense
+      - political_tension:defense_policy
+
+  - ticker: RTX
+    name: RTX Corporation
+    exchange: NYSE
+    sectors: [defense]
+    revenue_geography:
+      US: 55        # Collins + Pratt & Whitney US-heavy; Raytheon intl
+      OTHER: 45     # large international aftermarket + commercial aero
+      src: "RTX 10-K segment/geographic note"
+      conf: filing-cited
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 2
+      note: "engine MRO + missile systems; Ukraine/Israel demand channel"
+      src: "10-K + DoD contract announcements"
+      conf: filing-cited
+    asset_location: ["US", "GB", "DE", "IN", "BR"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect                  # airline aftermarket cycles
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - hot_conflict:defense_orders
+      - political_tension:defense_policy
+
+  - ticker: NOC
+    name: Northrop Grumman
+    exchange: NYSE
+    sectors: [defense]
+    revenue_geography:
+      US: 90
+      OTHER: 10
+      src: "NOC 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: import-dependent  # specialty metals/components
+    sanction_sensitivity:
+      score: 2
+      note: "B-21 + ICBM programs; ITAR exposure"
+      src: "ITAR + 10-K"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:defense_orders
+      - political_tension:defense_policy
+
+  - ticker: BA
+    name: Boeing
+    exchange: NYSE
+    sectors: [defense, industrials]
+    revenue_geography:
+      US: 45        # domestic airlines+defense
+      EU_ASIA: 40   # Airbus-duopoly battleground; China orders political
+      OTHER: 15
+      src: "BA 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both            # global supply chain incl. China composites
+    sanction_sensitivity:
+      score: 3
+      note: "China-order sensitivity to Taiwan/arms-sales politics;737 MAX grounding precedent;F-15EX/Israel channel"
+      src: "State Dept notifications + 10-K risk factors"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - political_tension:CN-policy
+      - hot_conflict:defense_orders
+      - trade_tax_wall:aerospace
+
+  - ticker: UAL
+    name: United Airlines
+    exchange: NASDAQ
+    sectors: [airlines]
+    revenue_geography:
+      US: 70
+      OTHER: 30     # international routes incl. Asia/Middle East
+      src: "UAL 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both            # fuel imports; aircraft imports
+    sanction_sensitivity:
+      score: 1
+      note: "Russia airspace closure cost; Middle-East route suspension channel"
+      src: "10-K + route announcements"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: direct                    # fuel ~30% of CASK
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:tourism
+      - sovereign_stress:energy_prices
+      - accident_disaster:airlines
+
+  - ticker: AAL
+    name: American Airlines
+    exchange: NASDAQ
+    sectors: [airlines]
+    revenue_geography:
+      US: 75
+      OTHER: 25
+      src: "AAL 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 1
+      note: "same channel as UAL; diversified hub network"
+      src: "10-K"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: direct
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:tourism
+      - sovereign_stress:energy_prices
+      - accident_disaster:airlines
+
+  - ticker: CCL
+    name: Carnival Corporation
+    exchange: NYSE
+    sectors: [tourism]
+    revenue_geography:
+      US: 60        # North America source market
+      EU: 25
+      OTHER: 15     # Asia-Pacific + Latin America
+      src: "CCL 10-K geographic note (source-market basis)"
+      conf: filing-cited
+    trade_exposure: both            # imports provisions; global itineraries
+    sanction_sensitivity:
+      score: 1
+      note: "Russia/Ukraine itinerary suspensions realized 2022; Middle-East rerouting channel"
+      src: "10-K + itinerary announcements"
+      conf: filing-cited
+    asset_location: ["US"]          # ships flagged multi-jurisdiction; HQ Miami
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect                  # fuel hedging program
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - hot_conflict:tourism
+      - political_tension:tourism
+      - sovereign_stress:tourism_source_markets
+      - accident_disaster:tourism
+
+  - ticker: MAR
+    name: Marriott International
+    exchange: NASDAQ
+    sectors: [tourism, retail]
+    revenue_geography:
+      US: 60        # US-managed/franchised base
+      OTHER: 40     # global brand footprint
+      src: "MAR 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 1
+      note: "asset-light; Russia exit realized 2022; Middle-East demand channel"
+      src: "10-K"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - hot_conflict:tourism
+      - political_tension:tourism
+
+  - ticker: XOM
+    name: ExxonMobil
+    exchange: NYSE
+    sectors: [energy]
+    revenue_geography:
+      US: 45
+      OTHER: 55     # global upstream; Guyana/PNG/Permian
+      src: "XOM 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both            # product imports US; crude global
+    sanction_sensitivity:
+      score: 2
+      note: "Russia exit realized; Guyana/PNG fiscal terms channel; SPR policy"
+      src: "10-K + OFAC SDN diff"
+      conf: filing-cited
+    asset_location: ["US", "GY", "PG", "NG", "AU", "CA"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: direct
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - hot_conflict:energy_supply
+      - sovereign_stress:energy_prices
+      - sanctions_export_controls:energy
+      - accident_disaster:energy
+
+  - ticker: CVX
+    name: Chevron
+    exchange: NYSE
+    sectors: [energy]
+    revenue_geography:
+      US: 40
+      OTHER: 60     # global upstream; Australia Gorgon/Wheatstone, Kazakhstan
+      src: "CVX 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 2
+      note: "Australia-heavy upstream; Kazakhstan fiscal channel"
+      src: "10-K + OFAC SDN diff"
+      conf: filing-cited
+    asset_location: ["US", "AU", "KZ", "NG", "EG", "AR"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: direct
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - hot_conflict:energy_supply
+      - sovereign_stress:energy_prices
+      - accident_disaster:energy
+
+  - ticker: NVDA
+    name: NVIDIA
+    exchange: NASDAQ
+    sectors: [semiconductors, tech_hardware]
+    revenue_geography:
+      US: 40        # FY2025 data-center US-heavy; China collapsed post-controls
+      CN: 13        # down from ~20% pre-2022 controls
+      OTHER: 47     # Taiwan ODM supply + global AI capex
+      src: "NVDA 10-K geographic note FY2025"
+      conf: filing-cited
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 3
+      note: "directly named in BIS export controls Oct-2022/2023/2025; China revenue channel"
+      src: "BIS rules + 10-K"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 3
+    exposure_channels:
+      - sanctions_export_controls:semiconductors
+      - trade_tax_wall:semiconductors
+      - hot_conflict:semiconductor_supply_chain
+      - accident_disaster:tech_hardware
+
+  - ticker: JPM
+    name: JPMorgan Chase
+    exchange: NYSE
+    sectors: [financials]
+    revenue_geography:
+      US: 75
+      OTHER: 25     # international CIB + asset mgmt
+      src: "JPM 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 2
+      note: "correspondent-banking + Russia-exit realized; sanctions-compliance cost channel"
+      src: "10-K + OFAC SDN diff"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - sovereign_stress:financial_system
+      - sanctions_export_controls:banking_corridors
+      - political_tension:regulatory
+      - accident_disaster:financials
+
+  - ticker: UNP
+    name: Union Pacific
+    exchange: NYSE
+    sectors: [logistics]
+    revenue_geography:
+      US: 100       # single-country railroad
+      OTHER: 0
+      src: "UNP 10-K"
+      conf: filing-cited
+    trade_exposure: import-dependent  # freight volumes track trade flows
+    sanction_sensitivity:
+      score: 0
+      note: "intermodal volumes = trade-war thermometer"
+      src: "10-K + STB data"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - trade_tax_wall:freight_volumes
+      - hot_conflict:energy_supply
+
+  - ticker: CAT
+    name: Caterpillar
+    exchange: NYSE
+    sectors: [industrials, logistics]
+    revenue_geography:
+      US: 40
+      OTHER: 60     # global dealer network; China ~15-20%
+      src: "CAT 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both            # exports machinery; imports components
+    sanction_sensitivity:
+      score: 1
+      note: "China demand + tariff channel; dealer inventory cycle"
+      src: "10-K"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect
+      gold: none
+    geopolitical_beta: 2
+    exposure_channels:
+      - trade_tax_wall:machinery
+      - political_tension:CN-policy
+
+  - ticker: DE
+    name: Deere & Company
+    exchange: NYSE
+    sectors: [industrials, agriculture]
+    revenue_geography:
+      US_CA: 55
+      OTHER: 45     # Brazil, Europe, Asia ag cycles
+      src: "DE 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: both
+    sanction_sensitivity:
+      score: 1
+      note: "Brazil ag cycle + China machinery demand channel"
+      src: "10-K"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - trade_tax_wall:machinery
+      - sovereign_stress:agriculture
+
+  - ticker: HD
+    name: Home Depot
+    exchange: NYSE
+    sectors: [retail]
+    revenue_geography:
+      US: 95        # US/Canada/Mexico only
+      OTHER: 5
+      src: "HD 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: import-dependent  # imports merchandise; housing-cycle channel
+    sanction_sensitivity:
+      score: 0
+      note: "tariff-cost pass-through channel on imports"
+      src: "10-K"
+      conf: filing-cited
+    asset_location: ["US", "MX", "CA"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - trade_tax_wall:retail_costs
+      - sovereign_stress:consumer_confidence
+
+
+  - ticker: PCG
+    name: PG&E Corporation
+    exchange: NYSE
+    sectors: [utilities]
+    revenue_geography:
+      US: 100       # California regulated electric/gas utility
+      OTHER: 0
+      src: "PCG 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 0
+      note: "domestic regulated utility; wildfire-liability channel (Camp Fire 2018 bankruptcy)"
+      src: "10-K + CPUC filings"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: none
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - accident_disaster:energy
+      - political_tension:regulatory
+      - sovereign_stress:consumer_confidence
+
+  - ticker: HE
+    name: Hawaiian Electric Industries
+    exchange: NYSE
+    sectors: [utilities]
+    revenue_geography:
+      US: 100       # Hawaii regulated electric utility
+      OTHER: 0
+      src: "HE 10-K geographic note"
+      conf: filing-cited
+    trade_exposure: none
+    sanction_sensitivity:
+      score: 0
+      note: "island regulated utility; wildfire-liability channel (Lahaina 2023)"
+      src: "10-K + Hawaii PUC filings"
+      conf: filing-cited
+    asset_location: ["US"]
+    ownership_political:
+      tags: []
+    fx_commodity:
+      usd_thb: n/a
+      oil: indirect                 # residual oil-fired generation mix
+      gold: none
+    geopolitical_beta: 1
+    exposure_channels:
+      - accident_disaster:energy
+      - hot_conflict:tourism        # Hawaii tourism adjacency to conflict events
+      - political_tension:regulatory
+
+# Coverage note: `verified-2026-12` = re-pulled this session; `filing-cited` =
+# standard geographic/segment disclosure figure (10-K Item 7 / SET One Report)
+# not re-fetched; `estimate` = order-of-magnitude, re-verify before H1.
+# 40 names total: 20 SET + 20 US. PCG/HE added Phase-2.1 (card
+# geopolitical-risk-phase21-catalog-repair) as accident_disaster announcer
+# coverage for the H5 test (Camp Fire / Lahaina). Sector coverage for H4:
+# defense (LMT,RTX,NOC,BA), tourism (AOT,BH,MINT,CPN,CCL,MAR),
+# airlines (UAL,AAL). CPAXT prices come from the MAKRO predecessor splice +
+# Yahoo .BK tail (listed 2024-10-03; ~15mo CPAXTT-era hole — see
+# fetch_prices.py PREDECESSORS).

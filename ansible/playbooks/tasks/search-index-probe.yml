@@ -1,0 +1,143 @@
+---
+# Shared read-only probe for file-based search indexes (ssot.search-indexes.yml).
+# Runs on the index host (tony-dell today — every file/sqlite/dir/git check
+# lives there). The check spec arrives as JSON on stdin so the registry —
+# not this script — decides what is probed. One python round-trip; JSON on
+# stdout becomes `search_probe`. Never writes on the target and runs even
+# under --check (check_mode: no), so `--check` still produces real evidence.
+#
+# check.type handled here: stat, sqlite, dir_glob, git_state.
+# http_health and gdrive are controller-side — see search-index-audit.yml.
+
+- name: Probe file-based search indexes (single round-trip, JSON out)
+  ansible.builtin.shell: |
+    python3 - <<'PYEOF'
+    import glob, json, os, sqlite3, subprocess, sys, time
+
+    # spec arrives via env — a python3 heredoc owns stdin, so
+    # ansible args.stdin can never reach sys.stdin here.
+    spec = json.loads(os.environ["SEARCH_PROBE_SPEC"])
+    now = time.time()
+    out = {}
+
+    def g(it):
+        try:
+            p = os.path.expanduser(it)
+            return p if os.path.lexists(p) else None
+        except Exception:
+            return None
+
+    for c in spec:
+        cid = c.get("id", "?")
+        chk = c.get("check") or {}
+        typ = chk.get("type")
+        try:
+            if typ == "stat":
+                p = g(chk.get("path", ""))
+                if p is None:
+                    out[cid] = {"exists": False}
+                else:
+                    st = os.stat(p)
+                    d = {"exists": True, "mtime": st.st_mtime,
+                         "size": st.st_size}
+                    if chk.get("count_lines"):
+                        with open(p, "rb") as f:
+                            d["lines"] = sum(1 for _ in f)
+                    out[cid] = d
+
+            elif typ == "sqlite":
+                p = g(chk.get("path", ""))
+                if p is None:
+                    out[cid] = {"exists": False}
+                else:
+                    con = sqlite3.connect("file:%s?mode=ro" % p, uri=True)
+                    res = {}
+                    for name, q in (chk.get("queries") or {}).items():
+                        try:
+                            res[name] = con.execute(q).fetchone()[0]
+                        except Exception as e:
+                            res[name] = "ERR:%s" % e
+                    con.close()
+                    st = os.stat(p)
+                    out[cid] = {"exists": True, "mtime": st.st_mtime,
+                                "size": st.st_size, "queries": res}
+
+            elif typ == "dir_glob":
+                d = g(chk.get("path", ""))
+                if d is None:
+                    out[cid] = {"exists": False}
+                else:
+                    files = glob.glob(os.path.join(
+                        d, chk.get("pattern", "*")))
+                    total = newest = 0
+                    n = 0
+                    for f in files:
+                        try:
+                            s = os.stat(f)
+                            total += s.st_size
+                            newest = max(newest, s.st_mtime)
+                            n += 1
+                        except OSError:
+                            pass
+                    out[cid] = {"exists": True, "files": n,
+                                "bytes": total, "newest_mtime": newest}
+
+            elif typ == "git_state":
+                p = g(chk.get("path", ""))
+                if p is None:
+                    out[cid] = {"exists": False}
+                else:
+                    def git(*a):
+                        r = subprocess.run(
+                            ["git", "-C", p] + list(a),
+                            capture_output=True, text=True, timeout=15)
+                        return r.stdout.strip() if r.returncode == 0 else None
+                    head = git("log", "-1", "--format=%ct")
+                    up = git("rev-parse", "--abbrev-ref",
+                             "--symbolic-full-name", "@{upstream}")
+                    behind = (git("rev-list", "--count", "HEAD..@{upstream}")
+                              if up else None)
+                    out[cid] = {
+                        "exists": True,
+                        "last_commit_epoch": (int(head)
+                                              if head and head.isdigit()
+                                              else None),
+                        "behind_upstream": (int(behind)
+                                            if behind and behind.isdigit()
+                                            else None)}
+        except Exception as e:
+            out[cid] = {"error": "%s: %s" % (type(e).__name__, e)}
+
+    print(json.dumps({"now": now, "results": out}))
+    PYEOF
+  environment:
+    SEARCH_PROBE_SPEC: "{{ remote_checks | to_json }}"
+  register: search_probe_raw
+  changed_when: false
+  failed_when: false
+  ignore_unreachable: true
+  check_mode: no
+
+# A reachable host whose probe prints no JSON gets an {error: ...} fact so
+# downstream evaluation can mark remote checks unprobed instead of crashing
+# (same pattern as ada-ocb-probe.yml). An unreachable/excluded host simply
+# never gets the fact — callers must treat "search_probe is not defined"
+# as not-probed.
+- name: Store the probe as a fact
+  ansible.builtin.set_fact:
+    search_probe: >-
+      {{ (search_probe_raw.stdout | trim | from_json)
+         if (search_probe_raw.stdout is defined
+             and (search_probe_raw.stdout | trim | length) > 0
+             and (search_probe_raw.stdout | trim)[:1] == '{')
+         else {} }}
+  ignore_unreachable: true
+
+- name: Flag a probe that produced no JSON
+  ansible.builtin.set_fact:
+    search_probe:
+      error: >-
+        unreachable or no JSON
+        {%- if search_probe_raw.stderr is defined %} :: {{ search_probe_raw.stderr | trim | truncate(160) }}{% endif %}
+  ignore_unreachable: true
+  when: search_probe is not defined or search_probe | length == 0

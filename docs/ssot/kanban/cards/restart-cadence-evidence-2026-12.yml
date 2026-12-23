@@ -1,0 +1,191 @@
+id: restart-cadence-evidence-2026-12
+title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
+column: backlog
+updated: 2026-12-23 08:58
+brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
+  and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
+  peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
+  cap (cam-frame-refresh 10s cap every ~10s; timer-health-converge killed 11/14; con01 report-distill has a 90s
+  cap on a 30min job). Recommendation: ops restart every 6h or condition-based, cap raises for healthy jobs, and
+  fix full-reprocessing jobs. Numbers and t'
+priority: medium
+tags:
+- ops
+- mddb
+- jobs
+spec: 'Method: lesson-d7fc08c0b3d0 (evidence-based restart scheduling). Measured 2026-12-22 on idc03/tony-omen/tony-dell/con01/idc02.
+
+  Sources: job-runs.jsonl (14d), systemctl TimeoutStartUSec, cgroup memory.current/peak/high/max, journal, podman
+  stats.
+
+
+  == 1. mddb services on idc03 (memory vs limits) ==
+
+  service | current | peak since boot | MemoryHigh | MemoryMax | observation
+
+  mddb    | 3096M | 3800M | 3800M | 4500M | peak == MemoryHigh: kernel throttled it at least once
+
+  mddb-cms| 746M  | 2048M | 2048M | 2500M | peak == MemoryHigh; 32 pressure lines on 2026-12-21
+
+  mddb-ops| 1559M | 1560M | 1536M | 2048M | ABOVE MemoryHigh ~11.7h after the 04:30 restart; /health stopped answering
+  ~16:10; guarded restart -> healthy in <60s
+
+
+  Restart cost (measured, not guessed): leader start -> listeners ~2s (+ follower resync); ops guarded restart <60s.
+  A wedge costs hours of stalled telemetry and API timeouts. Restart is cheap vs wedge.
+
+  Conclusion: the 24h ops cadence is too long - memory sits AT the ceiling by ~12h (not a spike). Leader/cms also
+  touch their ceilings.
+
+  Weakness: memory.peak is since-boot only (no history); one wedge observation. Netdata has no cgroup/app chart
+  for mddbd, so no leak curve yet.
+
+
+  == 2. Job start-timeout caps (TimeoutStartSec; killed = SIGTERM at cap, 14d) ==
+
+  host | job | cap | p95 ok | max ok | killed/runs | reading
+
+  tony-omen | cam-frame-refresh | 10s | 11s | 22s | 19274/127294 | runs every ~10s with a 10s cap - overlapping
+  by design; raise cap or lower cadence
+
+  tony-omen | device-telemetry | 30s | 30s | 32s | 967/3985 | at cap; raise to 60s
+
+  tony-omen | telemetry-ha-push (+ada) | 1min | 60s | 62s | ~950 each/3985 | at cap; raise to 2min
+
+  tony-omen | staleness-sentinel | 2min | 120s | 122s | 329/1996 | at cap; raise to 4min
+
+  tony-omen | devin-dispatch-watch | 5min | 235s | 302s | 122/3975 | near cap; raise to 10min
+
+  tony-omen | ada-pi-orch-bench | 2h | 7200s | 7200s | 2/2 | at cap
+
+  tony-dell | devnest-capacity-broker | 5min | 300s | 301s | 1637/3881 | at cap, 42% killed
+
+  tony-dell | devnest-report-feed | 3min | 180s | 181s | 376/1331 | at cap
+
+  tony-dell | network-scan-tony | 2min | 120s | 121s | 80/1331 | at cap
+
+  tony-dell | timer-health-converge | 15min | 901s | 901s | 11/14 | at cap - the unit meant to fix failed timers
+  is itself killed
+
+  tony-dell | bank-inspect | 15min | 900s | 901s | 5/14 | at cap
+
+  tony-dell | ansible-converge-check | 1h30 | 3600s | 3600s | 4/15 | raise to 2h
+
+  tony-dell | set-universe-sweep | 3h | 10801s | 10801s | 1/1 | at cap
+
+  idc03 | ops-health-report | 2min | 120s | 121s | 382/1210 | 32% killed; raise or optimize
+
+  idc03 | kanban-sync | 10min | 600s | 601s | 136/1211 | at cap; make incremental?
+
+  idc03 | chaba-cached-videos | 15min | 900s | 902s | 93/605 | at cap
+
+  idc03 | chaba-starboard-tracker | 15min | 900s | 901s | 91/605 | at cap
+
+  idc03 | chaba-kanban-brief | 5min | 301s | 301s | 108/606 | at cap
+
+  idc03 | media-inbox-update-kk/tony | 5min | 300s | 301s | ~215 each/1210 | recovered 2026-12-22 (now 3-9s) - keep
+  cap, watch
+
+  idc03 | mddb-backup | 4h | 14400s | 14400s | 6/18 | AND recent runs exit rc=1 (mddb-cms headroom alert + TimeoutError
+  to mddb) - separate bug, not just cap
+
+  con01 | report-distill | 90s | 1800s | 1801s | 3/13 | BROKEN: cap is far below normal runtime - raise to 35min
+
+  idc02 | gdrive-backup | 4h | 301s | 454s | 1/16 | fine
+
+
+  Caveat: p95 of successful runs is truncated at the cap (survivorship), so kill-share is the primary signal, p95
+  secondary.
+
+
+  == 3. Recommendations (proposed, not applied) ==
+
+  D1 mddb-ops: restart every 6h (04:30/10:30/16:30/22:30) OR condition-based at memory.current > 1400M. Cheapest
+  first: 6h timer.
+
+  D2 mddb leader + cms: keep weekly restart, add a guard that restarts when memory.current > 90% of MemoryHigh.
+
+  D3 Raise caps for jobs that are healthy but at the cap (device-telemetry, telemetry-ha-push, staleness-sentinel,
+  devnest-*, ops-health-report, report-distill...).
+
+  D4 Fix jobs that do full reprocessing (kanban-sync, cached-videos, starboard-tracker) - media-inbox is the proof
+  it works (300s -> 3s).
+
+  D5 mddb-backup rc=1 is its own bug (mddb-cms headroom + TimeoutError), not a cap question.
+
+  D6 Add per-service memory.current to the host-status collector (ansible/playbooks/host-status-snapshot.yml) so
+  the next cadence decision has a real curve.
+
+
+  == 4. Pre-registered experiment (D1) ==
+
+  Change the ops restart cadence to 6h for 7 days. Success: 0 /health failures, <= 4 restarts/day, max memory.current
+  < MemoryHigh. Fail: revert to 24h and optimize the ops write path instead. Decision review after 7 days.'
+ref: OPS-3039
+comms:
+- at: 2026-12-22 16:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares cam, high,
+    killed, runtimemaxsec, sigterm, snapshot)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 5min,
+    boot, systemctl, yet)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 300, number)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares 180, fine)'
+- at: 2026-12-22 16:18
+  from: chaba
+  text: 'card stamped: spec_verified=2026-12-22 by chaba: all numbers measured live today: cgroup memory limits/peaks,
+    TimeoutStartUSec, 14d job-runs ledgers'
+- at: 2026-12-22 19:52
+  from: chaba
+  text: 'Sampler wired 2026-12-22: job mddb-memory-sampler (idc03, every 5min, emit_run false) appends memory.current/peak/high/max
+    for mddb, mddb-cms, mddb-ops, mddb-panel to ~/var/chaba/reports/mddb-memory-series.jsonl (30d retention). Landed
+    via PR #410 (master 8d29170071b); timer active on idc03, first samples in. First read already shows mddb at
+    3338M vs MemoryHigh 3800M and mddb-ops at 1545M vs 1536M. Review the series after 7 days to fit slope -> max
+    safe age -> T* and settle the 6h-vs-condition-b'
+- at: 2026-12-22 20:22
+  from: chaba
+  text: 'Batch 2 done 2026-12-22 (PR #412, master d8104f782a3): start-timeout caps raised in ssot.jobs.yml and converged
+    live via jobs-units-converge. timer-health-converge 15m->30m (tony-dell); device-telemetry 30s->2m, telemetry-ha-push
+    60s->2m, telemetry-ha-push-ada 60s->2m, staleness-sentinel 2m->5m (both hosts). Verified TimeoutStartUSec on-host
+    after converge. report-distill dropped: master already runs it on idc03 with a 60m cap. Remaining: structural-overlap
+    jobs (cam-frame-refresh) and full-repr'
+- at: 2026-12-23 08:58
+  from: chaba
+  text: 'Batch 3 done 2026-12-23 (PR #414, master 9a59fcbe54b): ops-health-report cap 2m->5m; cam-frame-refresh
+    cap 10s->30s; mddb-ops restart cadence 24h -> 6h (OnCalendar 04,10,16,22:30) = the pre-registered experiment
+    starts now, review 2026-12-30 against the mddb-memory-sampler series. Success: 0 /health failures, <=4 restarts/day,
+    max memory.current < MemoryHigh; fail -> revert to 24h and optimize the ops write path. Verified on-host: OnCalendar
+    04,10,16,22:30, ops-health-report 5min, cam-frame-refr'
+spec_verified: '2026-12-22'

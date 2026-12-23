@@ -1,0 +1,180 @@
+id: audit-dangling-desktop-launcher-paths
+title: 'Guard against dangling launcher paths: ~/.local/bin symlinks + desktop Exec= into retired repo dirs'
+column: done
+updated: 2026-12-22 17:25
+tags:
+- tony-dell
+- hygiene
+- audit
+- recurrence-preventer
+spec: '2026-12-22 incident: Chrome icon on tony-dell silently did nothing for ~3 weeks. ~/.local/share/applications/google-chrome.desktop
+  Exec=/home/tony/.local/bin/google-chrome-launcher.sh -> symlink into scripts/mcp-scripts/ which was retired in
+  commit 7739c69a889 (2026-12-04, moved to ~/.config/devin/mcp-scripts via ansible deploy-mcp-scripts.yml). Dangling
+  symlink = silent no-op on click; no error surfaced. Fixed by repointing symlink + updating desktop Exec to canonical
+  path.
+
+
+  Verified current state clean: only remaining dangling links in ~/.local/bin are corepack/pnpx -> ~/opt/node-v26.13.1-linux-x64/bin/
+  (binaries absent from that dist; corepack exists at /usr/bin/corepack; pnpx likely unused — low priority).
+
+
+  Add a guard so this class of breakage is caught: e.g. extend scripts/audit-hosts.py or ansible/playbooks/audit-runner-tools.yml
+  with a check that (a) every symlink under ~/.local/bin resolves, (b) every Exec= first-token path in ~/.local/share/applications/*.desktop
+  resolves to an existing file, (c) optionally flag Exec paths pointing into ~/CascadeProjects/* (mutable checkouts)
+  — those are the fragile ones. Report-only first; wire into staleness-sentinel or fleet audit if cheap.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797926109
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-145857-2026-12-22-incident-chrome-ico
+  result: 'exit=0 /share/devin-dispatch/tasks/20261222-145857-2026-12-22-incident-chrome-ico/transcript.json | devin-task-20261222-145857-2026-12-22-incident-chrome-ico.service:
+    Consumed 38.527s CPU time over 3min 29.092s wall clock time, 466.3M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-22 14:55
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-22 14:55
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 14:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 14:55
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chrome-remote-desktop-dell-host-exits-clean'' (backlog/queued shares
+    chrome, clean, desktop)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares retired, surfaced)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, linux)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares fragile,
+    low)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin,
+    local)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, remaining)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-read-path-payload-budget-dist-08438c'' (backlog/idle
+    shares dist)'
+- at: 2026-12-22 14:55
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: infra references verified live on tony-dell 2026-12-22'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-22 14:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-22 14:58
+  from: mn01
+  text: claimed
+- at: 2026-12-22 14:59
+  from: chaba
+  text: started devin-task-20261222-145857-2026-12-22-incident-chrome-ico on mn01 (dispatch executor=devin)
+- at: 2026-12-22 14:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on tony-dell: ~/.local/bin scripts are repo-canonical under
+    a; [config-drift-audit] [config-drift-audit 2026-12-22 06:49] drift signature chang; "For card-state sweeps
+    on idc03, run against %h/CascadeProjects/chaba-tony-dell ; [phone-remote-screen-icon-tony-dell] `ansible.builtin.command`
+    splits its string; ansible `file state=directory` does not create dirs under `--check`, so a follow; board-api
+    derives REPO from `__file__`, so bind-mounting the '
+- at: 2026-12-22 15:02
+  from: devin
+  text: 'done: launcher_integrity guard added to scripts/audit-hosts.py — probes every ~/.local/bin symlink for
+    dangling targets, resolves Exec= first tokens in user .desktop files (~/.local/share/applications, ~/Desktop,
+    ~) incl. env-wrapper/quoted paths, flags Exec paths into ~/CascadeProjects. Deltas flow through existing audit-hosts
+    -> fleet report -> audit-auto-card pipeline (report-only). Verified: py_compile, synthetic HOME fixture (dangling/missing/env/quoted
+    all correct), full mn01 audit run cle'
+- at: 2026-12-22 15:07
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261222-145857-2026-12-22-incident-chrome-ico/transcript.json
+    | devin-task-20261222-'
+- at: 2026-12-22 15:07
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 15:07
+  from: chaba
+  text: pushed dispatch/20261222-145857-2026-12-22-incident-chrome-ico to origin
+- at: 2026-12-22 15:07
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 15:07
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 15:07
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 15:07
+  from: chaba
+  text: auto-merged 8c2370e0 (dispatch/20261222-145857-2026-12-22-incident-chrome-ico) → origin/master
+- at: 2026-12-22 15:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-145857-2026-12-22-incident-chrome-ico,
+    branch dispatch/20261222-145857-2026-12-22-incident-chrome-ico'
+- at: 2026-12-22 15:13
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 17:25
+  from: devin
+  text: 'Heads-up for the dispatched run: the Chrome-icon incident is ALREADY FIXED live on tony-dell (2026-12-22
+    ~11:46) — ~/.local/bin/google-chrome-launcher.sh symlink repointed to ~/.config/devin/mcp-scripts/google-chrome-launcher.sh
+    AND ~/.local/share/applications/google-chrome.desktop Exec= lines updated to the canonical path directly. This
+    card is only for the GUARD/audit check, not the repair. Also note: ~/.local/bin still has 2 unrelated dangling
+    links (corepack, pnpx -> ~/opt/node-v26.13.1-linu'
+ref: AUD-3025
+spec_verified: '2026-12-22'
+claim:
+  since: 2026-12-22 14:58
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 15:13
+  note: verified — evidence checks green, closing itself

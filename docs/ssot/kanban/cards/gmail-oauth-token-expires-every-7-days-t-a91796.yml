@@ -1,0 +1,277 @@
+id: gmail-oauth-token-expires-every-7-days-t-a91796
+title: Gmail OAuth token expires every ~7 days (Testing-mode consent) — add freshness monitor + publish-app decision
+column: done
+updated: 2026-12-21 21:26
+brief: 'scripts/ada/gmail-auth.py warns: GCP OAuth consent screen is still in Testing status, so the ada-gmail-token.json
+  refresh token dies after 7 days. This already caused the 2026-12-13 outage and will recur silently until someone
+  notices gmail is broken. Token is consumed by scripts/gmail.py + scripts/ops/gmail-*.py on tony-dell/idc03 and
+  now by the ada-ocb gmail-gdrive-access skill path.'
+priority: high
+program: chaba-ci
+tags:
+- gmail
+- oauth
+- monitoring
+- secrets
+spec: 'Two workstreams:
+
+  1. Monitor (code, do first): add a token-freshness check — e.g. extend an existing health/timer job (check ssot.jobs.yml
+  for gmail-mail-watch / bank-harvest family on tony-dell) to run `gmail.py whoami` or a refresh probe daily and
+  emit a board-api/health alert when the token is dead or >5 days since last successful refresh. Declared unit per
+  host-hygiene rules.
+
+  2. Durable fix (needs Tony/GCP console): publish the OAuth consent screen in GCP project 517766007004 so refresh
+  tokens stop expiring — OR automate re-consent (hard; requires interactive Google login, likely stays manual).
+  Card should record which path was chosen.
+
+  Verify: simulate expiry (bad refresh_token in a copy) -> alert fires; live token -> green.'
+ref: AUD-2619
+comms:
+- at: 2026-12-15 20:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 16:01
+  from: chaba
+  text: classified as devin (fallback conf 0.48)
+- at: 2026-12-18 16:01
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'idc02 defers: disk headroom 306MB < 2048MB floor'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.73 > 0.7)'
+- at: 2026-12-18 16:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.72 > 1.5)'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-18 16:03
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-18 16:09
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:17
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 16:19
+  from: chaba
+  text: started devin-task-20261218-161907-two-workstreams-1-monitor-code on tony-omen (dispatch)
+- at: 2026-12-18 16:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): The github MCP server''s configured token and all ~/.config/secrets/github-*.env
+    ; idc03 deploy-ada.sh fetches `origin` = tony-dell''s LOCAL checkout path, not GitH; Verify-by-surface: /status
+    200 was true while the cast path was still broken (wr; [fleet-status-host-vitals-heartbeat] primer injected
+    8 lesson(s): [ansible-host-; [timer-alert-idc03-gmail-mail-watch] diagnosis evidence (2026-12-13): fetch fail;
+    [timer-alert-idc03-job-run-distill] primer injected 8 lesson('
+- at: 2026-12-18 16:19
+  from: devin
+  text: dispatch started — exploring gmail jobs + ssot.jobs.yml for token-freshness monitor design
+- at: 2026-12-18 16:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-161907-two-workstreams-1-monitor-code no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 16:19
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-18 16:20
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 16:22
+  from: chaba
+  text: started devin-task-20261218-162224-two-workstreams-1-monitor-code on tony-omen (dispatch)
+- at: 2026-12-18 16:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): The github MCP server''s configured token and all ~/.config/secrets/github-*.env
+    ; idc03 deploy-ada.sh fetches `origin` = tony-dell''s LOCAL checkout path, not GitH; Verify-by-surface: /status
+    200 was true while the cast path was still broken (wr; [fleet-status-host-vitals-heartbeat] primer injected
+    8 lesson(s): [ansible-host-; [timer-alert-idc03-gmail-mail-watch] diagnosis evidence (2026-12-13): fetch fail;
+    [timer-alert-idc03-job-run-distill] primer injected 8 lesson('
+- at: 2026-12-18 16:25
+  from: devin
+  text: 'raised request durable-fix-for-the-7-day-gmail-oauth-ex-183c45: Durable fix for the 7-day Gmail OAuth expiry
+    (GCP project 517766007004, consent screen still Testing): which path?'
+- at: 2026-12-18 16:27
+  from: devin
+  text: 'attempt 2: design settled — dedicated scripts/ops/gmail-token-watch.py (refresh-grant probe + gmail profile
+    whoami, state-tracked last_ok + token-age fuse) declared as gmail-token-watch on tony_dell+idc03 (FLEET_SHARED_IDS),
+    daily. Alerts via board-api /inbox deduped + non-zero exit on dead/>5d-blind. Workstream 2 already decided:
+    publish consent screen — answered published on gmail-oauth-publish-consent-screen 13:47 today; will record on
+    this card.'
+- at: 2026-12-18 16:28
+  from: devin
+  text: 'DONE (monitor workstream). New job gmail-token-watch on tony_dell (daily 06:10): scripts/ops/gmail-token-watch.py
+    probes refresh_token grant + gmail profile (whoami equiv) and alerts via deduped board-api /inbox on token-missing/token-dead/probe-error/token-aging(>5d
+    consent age). OPS-0581 exit-0 contract. Verified against the REAL expired omen token (invalid_grant -> alert
+    filed/muted/recovered vs stub board-api) + stub-green ok; 8 new unit tests pass; render-jobs --check clean (515
+    jobs); unit'
+- at: 2026-12-18 16:32
+  from: devin
+  text: 'DONE (dispatch 20261218-162224, branch dispatch/20261218-162224-two-workstreams-1-monitor-code, commit
+    53a4b3637f7). WS1 monitor: new scripts/ops/gmail-token-watch.py — daily per-host probe (refresh grant + gmail
+    profile whoami), state tracks last_ok_at + per-fp consent_at (7d Testing fuse, warns >5d) + blind-window (>5d
+    unverified -> alert); deduped board-api /inbox findings, exit 1 on dead/missing/malformed/blind so job-health-sweep
+    sees it. Declared gmail-token-watch @ idc03 06:50 + @ tony_de'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'merge-sweep: merged 345af4ae (dispatch/20261218-162224-two-workstreams-1-monitor-code from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-162224-two-workstreams-1-monitor-code.md)
+    — held in review (open request(s) [''durable-fix-for-the-7-day-gmai''] block close)'
+- at: 2026-12-18 16:36
+  from: local
+  text: 'pub milestone: card verified: gmail-oauth-token-expires-every-7-days-t-a91796 on idc03 — merged 345af4ae
+    (dispatch/20261218-162224-two-workstreams-1-monitor-code from tony-omen) -> origin/master — verified — h — merged
+    345af4ae (dispatch/20261218-162224-two-workstreams-1-monitor-code from tony-omen) -> origin/master — verified
+    — held in review (open request(s) [''durable [evt-caeac080b0e60a55]'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-162224-two-workstreams-1-monitor-code,
+    branch dispatch/20261218-162224-two-workstreams-1-monitor-code on tony-omen'
+- at: 2026-12-18 16:37
+  from: tony
+  text: 'answered durable-fix-for-the-7-day-gmail-oauth-ex-183c45: Publish the OAuth consent screen in GCP console
+    (one-time, makes refresh tokens durable — recommended)'
+- at: 2026-12-18 16:37
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 16:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 16:40
+  from: chaba
+  text: pushed dispatch/20261218-162224-two-workstreams-1-monitor-code to origin
+- at: 2026-12-18 16:40
+  from: chaba
+  text: dispatch/20261218-162224-two-workstreams-1-monitor-code already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-18 16:49
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-18 16:59
+  from: chaba
+  text: classified as devin (fallback conf 0.48)
+- at: 2026-12-18 16:59
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 17:03
+  from: con01
+  text: claimed
+- at: 2026-12-18 17:05
+  from: chaba
+  text: started devin-task-20261218-170505-two-workstreams-1-monitor-code on con01 (dispatch)
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): Sibling cards overlap: gmail-auth-health-timer (backlog) is superseded by
+    this j; [gmail-oauth-token-expires-every-7-days-t-a91796] primer injected 8 lesson(s): T; idc03 deploy-ada.sh
+    fetches `origin` = tony-dell''s LOCAL checkout path, not GitH; Verify-by-surface: /status 200 was true while
+    the cast path was still broken (wr; [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-;
+    [gmail-oauth-token-expires-every-7-days-t-a91796] merge-sweep'
+- at: 2026-12-18 17:06
+  from: chaba
+  text: 'merge-sweep: dispatch/20261218-162224-two-workstreams-1-monitor-code already in origin/master but verified
+    withheld — work present (outcome doc dispatch-outcome-20261218-162224-two-workstreams-1-monitor-code.md) but
+    the unit exit is unverifiable (no exit record)'
+- at: 2026-12-18 17:06
+  from: local
+  text: 'pub alert: card unverified: gmail-oauth-token-expires-every-7-days-t-a91796 on idc03 — verified withheld
+    — work present (outcome doc dispatch-outcome-20261218-162224-two-workstreams-1-monitor-code.md) but th — verified
+    withheld — work present (outcome doc dispatch-outcome-20261218-162224-two-workstreams-1-monitor-code.md) but
+    the unit exit is unverifiable (no exit rec [evt-ddd061b5d1b84c3e]'
+- at: 2026-12-18 17:11
+  from: devin
+  text: 'attempt 3 (con01): prior dispatch work already merged (345af4ae) — gmail-token-watch live on idc03 (timer
+    active, next 06:51). Remaining gap: tony_dell leg declared but units not installed (deploy-window skips card
+    — no verify.deploy_hosts; converge-check would get it tomorrow 07:17). Installing dell leg now + live-verifying
+    both hosts.'
+- at: 2026-12-18 17:18
+  from: devin
+  text: 'DONE (dispatch 20261218-170505, con01, commits 5fc9a7d0b6f + 7b8aefb5113). This was a re-dispatch of already-merged
+    work (345af4ae) — the only real gap was the tony_dell install leg: deploy-window skips this card (no verify.deploy_hosts)
+    and converge-check would not have run until 07:17. Installed via ansible jobs-units-converge --limit tony-dell
+    (check-diff showed it was the ONLY drift in 148 timers); timer active 17:14, next elapse Sat 06:58. VERIFIED
+    both hosts: live probe ok/token refreshes '
+- at: 2026-12-18 17:20
+  from: chaba
+  text: 'merge-sweep: merged b86bf5f9 (dispatch/20261218-170505-two-workstreams-1-monitor-code from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-170505-two-workstreams-1-monitor-code.md)
+    — auto-closed'
+- at: 2026-12-18 17:20
+  from: local
+  text: 'pub milestone: card verified: gmail-oauth-token-expires-every-7-days-t-a91796 on idc03 — merged b86bf5f9
+    (dispatch/20261218-170505-two-workstreams-1-monitor-code from con01) -> origin/master — verified — auto- — merged
+    b86bf5f9 (dispatch/20261218-170505-two-workstreams-1-monitor-code from con01) -> origin/master — verified —
+    auto-closed [evt-c2322d3e2b652ba0]'
+- at: 2026-12-18 17:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-170505-two-workstreams-1-monitor-code,
+    branch dispatch/20261218-170505-two-workstreams-1-monitor-code on con01'
+- at: 2026-12-18 17:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 17:32
+  from: chaba
+  text: pushed dispatch/20261218-170505-two-workstreams-1-monitor-code to origin
+- at: 2026-12-18 17:32
+  from: chaba
+  text: dispatch/20261218-170505-two-workstreams-1-monitor-code already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (345af4a) [2026-12-18T09:39]
+    — maps to AUD-2619'
+- at: 2026-12-21 21:26
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261218-161907-two-workstreams-1-monitor-code
+    head d1bb7a82 → origin refs/heads/wip/dispatch/20261218-161907-two-workstreams-1-monitor-code'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797587938
+  lane: devin
+  lane_source: fallback
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-18 16:19
+    zero_commit: 2026-12-18 16:19
+    verify_hold: 2026-12-18 17:06
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
+  runner: con01
+  task_id: 20261218-170505-two-workstreams-1-monitor-code
+  verified: true
+claim:
+  since: 2026-12-18 17:03
+requests:
+- id: durable-fix-for-the-7-day-gmail-oauth-ex-183c45
+  ask: 'Durable fix for the 7-day Gmail OAuth expiry (GCP project 517766007004, consent screen still Testing): which
+    path?'
+  status: answered
+  at: 2026-12-18 16:25
+  from: devin
+  options:
+  - Publish the OAuth consent screen in GCP console (one-time, makes refresh tokens durable — recommended)
+  - Keep manual weekly re-consent via scripts/ada/gmail-auth.py
+  - Automate re-consent (interactive Google login — likely infeasible unattended)
+  suggested: Publish the OAuth consent screen in GCP console (one-time, makes refresh tokens durable — recommended)
+  answer: Publish the OAuth consent screen in GCP console (one-time, makes refresh tokens durable — recommended)
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-170505-two-workstreams-1-monitor-code.md

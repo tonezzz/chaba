@@ -1,0 +1,72 @@
+title: fund/index trend-rule eval — v1 morning-brief advice verdict (fund-index-trend-rule-eval)
+subtitle: >
+  In-sample eval of portfolio_snapshot.py's invented v1 trend rules and
+  6 canonical trend variants vs buy-and-hold, net of measured/plausible
+  costs, on the 8 series the brief covers. Verdict: funds = flat
+  (trend-state display only); Thai equity indices = real in-sample
+  edge via drawdown avoidance, still unvalidated OOS.
+icon: chart-line
+version: 1
+
+card: fund-index-trend-rule-eval
+ref: OPS-2417
+date: 2026-12-19
+dispatch: 20261219-013034-portfolio-snapshot-py-master-a
+report: docs/reports/fund-index-trend-rule-eval-2026-12-19.md
+
+question: |
+  portfolio_snapshot.py (master a8bf5509f95) gives daily HOLD/AVOID
+  advice on 4 KAsset fund NAVs + TDX + SET/SET50/MAI using invented v1
+  rules (close vs SMA50/SMA200, 20d ret, 52w drawdown). Same
+  invented-param class as gold sm2-t15-mh730 — does ANY in-sample
+  trend-following variant (SMA50/SMA200 cross, dual-ma, TSMOM) beat
+  buy-and-hold net of plausible costs?
+
+method: |
+  experiments/gold-thb-usd-causality/eval_portfolio_trend.py —
+  long/flat per series, signal at close t earns from t+1 (paper_trade
+  fill="close" convention), half-RT cost per flip, B&H pays one entry
+  half. Rules: v1-flat-dn (literal advice map: flat only in confirmed
+  downtrend), sma50, sma200, dualma, s50s200, tsmom6, tsmom12.
+  Cost grids: funds {0,10,25}bps RT except K-WP {0,25,50}bps (measured
+  ~50bps front-end load in k-wpbalanced.csv offer col; other funds
+  ~0.1bps); ETF/index {0,15,25}bps RT. Full history per series +
+  last-5y robustness slice. Data scp'd from tony-dell lab dir
+  (gitignored data/). No k-gold fund CSV exists — GOLD line is the
+  separate YLG-ledger path, nothing to include.
+
+verdict: |
+  Per asset, does ANY rule beat B&H after costs (net @ hi grid):
+  * K-FA  FLAT      — all 7 rules lose (best sma50 +68% vs B&H +104%)
+  * K-WP  WEAK YES  — dualma/tsmom12/sma200 edge ~+4-5pp, but only
+                      5.3y window + 50bps load; not actionable
+  * K-TR  FLAT      — money-market NAV, rules ≈ B&H minus cost
+  * K-FX  MARGINAL  — v1/tsmom12 +1.8pp/7y, other 5 rules lose
+  * TDX   YES IS    — 5/7 rules beat (+16..+81pp), maxDD −33% vs −58%;
+                      holds last-5y (+9..+13pp while B&H flat)
+  * SET   YES IS    — 5/7 rules beat (+12..+173pp), DD roughly halved;
+                      last-5y trend rules positive vs B&H −12%
+  * S50   MIXED     — full-sample all rules lose to B&H +412%; last-5y
+                      v1/sma50 win +12pp. No reliable edge.
+  * MAI   YES IS*   — all 7 rules beat 15-34x (extreme trending market,
+                      last-5y B&H −64% dodged by every rule); no liquid
+                      MAI ETF — academic unless one is identified
+  v1-flat-dn specifically: beats B&H on K-FX/TDX/SET/MAI, loses on
+  K-FA/K-WP/S50, ties K-TR.
+
+decision: |
+  Morning-brief HOLD/AVOID on the 4 KAsset funds is confirmed
+  trend-state display, not actionable advice (3/4 flat, 1 weak).
+  On the Thai equity complex the same class of rule shows genuine
+  in-sample edge driven by drawdown avoidance — but params are
+  invented and evidence is in-sample on one market history, so the
+  brief stays labelled unvalidated. If a variant is ever promoted to
+  actionable, prefer the slow rules (sma200, dualma, tsmom12): most
+  consistent across assets, fewest flips (6-37), lowest cost
+  sensitivity. Next evidence step would be a forward paper ledger on
+  TDX/SET (the tradeable legs), same pattern as sector-mom12-ls.
+
+artifacts:
+  script: experiments/gold-thb-usd-causality/eval_portfolio_trend.py
+  results: experiments/gold-thb-usd-causality/eval_portfolio_trend_results.csv
+  report: docs/reports/fund-index-trend-rule-eval-2026-12-19.md

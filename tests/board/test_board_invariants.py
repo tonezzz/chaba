@@ -105,3 +105,48 @@ def test_queue_block_reason_parity_with_served_types(tmp_path):
     assert "executor" in bi._queue_block_reason({"executor": "manual"})
     assert "lane" in bi._queue_block_reason({"lane": "manual"})
     assert "no unattended" in bi._queue_block_reason({"type": "weird"})
+
+
+def _a1(tmp_path, cards):
+    _write(tmp_path, cards)
+    orig = bi.CARD_DIR
+    bi.CARD_DIR = tmp_path
+    try:
+        return bi.check_cards()["A1"]
+    finally:
+        bi.CARD_DIR = orig
+
+
+def test_a1_flags_queued_infra_card_missing_ansible(tmp_path):
+    # OPS-3150: queued + live-infra spec + no `ansible:` disposition
+    finds = _a1(tmp_path, [
+        _card("g1", {"type": "dispatch", "status": "queued"},
+              spec="restart chaba-repo-sync.timer on tony-dell"),
+    ])
+    assert len(finds) == 1 and "g1" in finds[0] and "ansible" in finds[0]
+
+
+def test_a1_quiet_when_disposition_present(tmp_path):
+    finds = _a1(tmp_path, [
+        _card("g2", {"type": "dispatch", "status": "queued"},
+              spec="restart chaba-repo-sync.timer on tony-dell",
+              ansible="na: covered by deploy-runner-tools.yml"),
+        _card("g3", {"type": "dispatch", "status": "queued"},
+              spec="restart chaba-repo-sync.timer on tony-dell",
+              ansible="ansible/playbooks/x.yml"),
+    ])
+    assert finds == []
+
+
+def test_a1_ignores_unqueued_and_prose_cards(tmp_path):
+    finds = _a1(tmp_path, [
+        # infra spec but not queued — not in the claim pipeline yet
+        _card("g4", {"type": "dispatch", "status": "idle"},
+              spec="restart chaba-repo-sync.timer on tony-dell"),
+        _card("g5", {"type": "dispatch", "status": "queued"},
+              spec="write a poem about the backlog"),
+        _card("g6", {"type": "dispatch", "status": "queued"},
+              column="done",
+              spec="restart chaba-repo-sync.timer on tony-dell"),
+    ])
+    assert finds == []

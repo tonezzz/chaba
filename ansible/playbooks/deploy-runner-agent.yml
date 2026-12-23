@@ -62,6 +62,37 @@
       register: runner_deploy
       notify: restart runner-agent
 
+    # Prove the code landed. copy is checksum-gated, but a silent no-op
+    # (wrong dest, read-only mount, stale mirror) would still report
+    # 'in-sync'. Compare the installed bytes to the canonical source —
+    # same identity assertion pattern as deploy-runner-tools.yml.
+    - name: Hash canonical runner-agent source on the controller
+      ansible.builtin.stat:
+        path: "{{ runner_src }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: runner_src_stat
+      delegate_to: localhost
+      run_once: true
+
+    - name: Hash installed runner-agent after deploy
+      ansible.builtin.stat:
+        path: "{{ runner_dest }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: runner_installed_stat
+      when: not ansible_check_mode
+
+    - name: Fail if installed runner-agent identity differs from source
+      ansible.builtin.assert:
+        that:
+          - runner_installed_stat.stat.checksum == runner_src_stat.stat.checksum
+        fail_msg: >-
+          {{ inventory_hostname }}: installed runner-agent
+          {{ runner_installed_stat.stat.checksum }} != canonical
+          {{ runner_src_stat.stat.checksum }} — deploy did not land
+      when: not ansible_check_mode
+
     - name: Report convergence result
       ansible.builtin.debug:
         msg: >-
@@ -103,6 +134,37 @@
         mode: "{{ runner_mode }}"
       register: runner_deploy
       notify: restart runner-agent
+
+    # Prove the code landed. copy is checksum-gated, but a silent no-op
+    # (wrong dest, read-only mount, stale mirror) would still report
+    # 'in-sync'. Compare the installed bytes to the canonical source —
+    # same identity assertion pattern as deploy-runner-tools.yml.
+    - name: Hash canonical runner-agent source on the controller
+      ansible.builtin.stat:
+        path: "{{ runner_src }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: runner_src_stat
+      delegate_to: localhost
+      run_once: true
+
+    - name: Hash installed runner-agent after deploy
+      ansible.builtin.stat:
+        path: "{{ runner_dest }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: runner_installed_stat
+      when: not ansible_check_mode
+
+    - name: Fail if installed runner-agent identity differs from source
+      ansible.builtin.assert:
+        that:
+          - runner_installed_stat.stat.checksum == runner_src_stat.stat.checksum
+        fail_msg: >-
+          {{ inventory_hostname }}: installed runner-agent
+          {{ runner_installed_stat.stat.checksum }} != canonical
+          {{ runner_src_stat.stat.checksum }} — deploy did not land
+      when: not ansible_check_mode
 
     - name: Report convergence result
       ansible.builtin.debug:

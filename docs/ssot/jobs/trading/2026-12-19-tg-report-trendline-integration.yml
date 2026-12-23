@@ -1,0 +1,101 @@
+title: TG trading reports — trendline-God integration + human-readable brief (trading-tg-report-trendline-integration)
+subtitle: V1 generic rule-plan builder + shadow-alert roster widening; V2 two-tier <=8-line TG brief card
+icon: telegram
+
+report:
+  status: completed
+  completed_at: "2026-12-19"
+  card: trading-tg-report-trendline-integration
+  summary: |
+    Tony ask 2026-12-19: fold trendline-God signals into the TG
+    trading reports efficiently and make the whole trading TG surface
+    human-readable. Assessment (card spec) found two structural gaps:
+    every active strategy needed a bespoke plan_<sid> Python builder
+    in daily_loop.py, and shadow_alerts iterated registry.wave_1 only
+    (frozen at mai-dual-momentum) so new Gods could never raise
+    transition alerts.
+
+    V1 (phase A) — generic rule-plan builder. Any active registry
+    strategy declaring plan:{cadence,gate_inputs,entry_text,
+    exit_text,review_note} now gets a mechanical daily plan via
+    daily_loop.plan_declared — cadence maps to a plain 'when' line,
+    entry_text -> why, exit_text -> invalidation, gate_inputs +
+    review_note -> notes/conditioners. Rendered monitor-only by
+    design: the declared rule is the contract but live flat/armed
+    state still needs a per-strategy signal adapter. The three
+    trendline candidates ride this path with zero new Python;
+    trend-pivot-trendline (T3) gained a plan block in this dispatch
+    (its phase-2 gate stays CLOSED — monitor-only declared plan).
+    Stale phase-0 review_notes on T1/T2/T4 updated to the phase-1
+    verdicts.
+
+    V1b — shadow_alerts roster widened from wave_1-only to
+    wave_1 UNION all strategies at status candidate|incubate-paper
+    (new ALERT_STATUSES constant, aliased as daily_loop
+    .ACTIVE_STATUSES so the plan set and alert set cannot drift).
+    Roster membership alone emits nothing: the per-sid adapter
+    dispatch (basket_signal / mai_signal) remains the real
+    activation gate — adapter-less strategies log 'no shadow-alert
+    adapter' and skip. A new God now gets transition alerts the
+    moment an adapter exists, with zero roster edits. This is the
+    documented answer to 'widen or document why wave_1-only stays':
+    widened roster + adapter-gated dispatch.
+
+    V2 (phase B) — two-tier brief. brief_text() is unchanged as the
+    FULL detail renderer; the TG + /publish body is now
+    brief_card_text(): <=8 lines worst case — one plain-language
+    regime sentence (SET trend/126d, MAI vs SMA200, USDTHB 6m), only
+    actionable/non-flat plans expanded one line each (cap 5), flats
+    collapsed to 'N flat/passive plans, M open positions' + journal
+    link, optional DATA WARNINGS line. /publish sinks unchanged
+    (board + telegram + json, same idempotency-key scheme hashed on
+    the sent body). Full 4-line-per-strategy detail remains durable
+    in the wiki journal 'Daily plan' table (rendered from the same
+    plan journal records), the 17:30 reconcile body, and
+    loop_state.briefs[day].full_body (new field — full text kept for
+    audit). NO-OP days still post every morning — never silence —
+    they just render slim (verified: today's all-flat board produces
+    a 2-line card vs the old ~48-line body).
+
+    NOT built (V3+, per card): plain-language conditioner labels,
+    quiet-day slim mode, portfolio-pulse weekly TG digest decision,
+    SET-topic vs ChabaGold divergence.
+
+artifacts: |
+  - experiments/trading-strategy-eval/daily_loop.py — plan_declared
+    generic builder + PLAN_CADENCE_WHEN; _plan_is_passive refactor;
+    _regime_sentence + brief_card_text; run_brief dispatch
+    (PLAN_BUILDERS > declared plan > monitor fallback) and two-tier
+    body wiring; ACTIVE_STATUSES now aliases sa.ALERT_STATUSES
+  - experiments/trading-strategy-eval/shadow_alerts.py —
+    ALERT_STATUSES constant; roster = wave_1 U active-status sids;
+    docstring updated
+  - experiments/trading-strategy-eval/strategy-registry.json —
+    T3 plan block added; T1/T2/T4 review_note refreshed to phase-1
+    verdicts
+  - this file
+
+verification: |
+  - strategy-registry.json re-parses as valid JSON after edits.
+  - py_compile clean on both scripts (system python3; pandas/numpy
+    verified in a scratch /tmp venv).
+  - daily_loop.py brief --dry-run against the shared data tier
+    ($DATA_DIR/gold-thb-usd-causality/data): 10 active strategies
+    all produce plan records; trend-donchian, trend-donchian-index,
+    trend-pivot-trendline render via plan_declared
+    ('monitor — declared rule plan'), bespoke builders unchanged.
+  - brief_card_text rendered live: 2 lines on today's all-flat
+    board ('SET brief 2026-12-19 — SET downtrend (6m -9.4%); 126d
+    -9.5%; MAI below SMA200 (-6.5%); USDTHB 6m +4.3%' + '10
+    flat/passive plans, 0 open positions — full detail: <journal
+    url>'); worst-case line budget 1+5+1+1 = 8.
+  - daily_loop.py reconcile --dry-run: clean, shadow_books=2.
+  - shadow_alerts.py --dry-run --no-refresh --no-publish --no-wiki:
+    roster iterates all 10 active sids; mai-dual-momentum computes
+    (as_of 2026-12-18, FLAT); the other 9 log 'no shadow-alert
+    adapter, skipped' — zero events, zero writes.
+  - No unit/job changes: same timers, same exec lines; code reaches
+    tony-dell via chaba-repo-sync after merge (jobs-units-converge
+    not needed — no ssot.jobs.yml delta). Live TG/wiki/publish
+    verification happens on tony-dell's next scheduled runs after
+    merge — dispatch does not deploy.

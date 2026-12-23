@@ -1,0 +1,236 @@
+id: playlive-chrome-dell-unit-retire-or-converge
+title: 'playlive-chrome.service on tony-dell: retire or converge to ansible wrapper (disabled 2026-12-22)'
+column: done
+updated: 2026-12-22 17:18
+tags:
+- tony-dell
+- playlive
+- systemd
+- decision
+spec: 'tony-dell ~/.config/systemd/user/playlive-chrome.service was enabled but structurally broken: hardcodes Environment=DISPLAY=:20
+  (exists only during a chrome-remote-desktop session — CRD host was dead most of the time), direct ExecStart bypasses
+  the ansible launch wrapper (~/.local/bin/playlive-chrome-launch.sh equivalent at ansible/files/playlive/playlive-chrome-launch.sh
+  which probes displays + supports CDP_HEADLESS=1 + uses --password-store=gnome-libsecret for the Chrome>=150 os_crypt
+  fix), Restart=on-failure, After=graphical-session.target. Failed at every boot 2026-12-22 (Missing X server or
+  $DISPLAY, then X connection error when session-c1 was killed). Disabled via `systemctl --user disable` 2026-12-22.
+
+
+  Context: deploy-playlive-browser.yml playlive_browser_lanes deliberately EXCLUDES tony-dell (":9222 is the playwright
+  verification lane, different profile, no Google login"). SSOT playlive-hosts.yml declares tony-dell cdp http://127.0.0.1:9222
+  = "Local headless Chrome CDP (fallback target)" — now served by chrome-cdp-headless.service (enabled 2026-12-22,
+  verified /json/version 200).
+
+
+  Decision needed: (a) retire — park/remove the unit file entirely since dell has no headed playlive lane; or (b)
+  converge — add tony-dell to playlive_browser_lanes with CDP_HEADLESS=1 drop-in if the Google-login playlive-chrome
+  profile (~/.config/playlive-chrome, opens ada-ha opencode-worker page) is still wanted here. Recommend (a) retire/park
+  unless Tony still uses that profile on dell.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797934424
+  lane: codemod
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-22 17:14
+    zero_commit: 2026-12-22 17:13
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+comms:
+- at: 2026-12-22 14:55
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-22 14:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 14:55
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, display)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chrome-remote-desktop-dell-host-exits-clean'' (backlog/queued shares
+    chrome, desktop, drop, remote)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    200, password, store)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares boot, enabled, launch)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    systemctl, user)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares google, http, login)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    broken, desktop, remote)'
+- at: 2026-12-22 14:55
+  from: tony
+  text: 'raised request playlive-chrome-service-on-tony-dell-is-1ead97: playlive-chrome.service on tony-dell is
+    disabled (was broken: hardcoded dead DISPLAY=:20). Dell''s :9222 lane is now chro'
+- at: 2026-12-22 14:55
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: infra references verified live on tony-dell 2026-12-22'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-22 14:56
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-22 14:59
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 15:04
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 15:05
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 15:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-22 15:53
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-22 16:08
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-22 16:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:14
+  from: tony
+  text: 'answered playlive-chrome-service-on-tony-dell-is-1ead97: converge'
+- at: 2026-12-22 16:55
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 16:56
+  from: chaba
+  text: started devin-task-25691222-165619-tony-dell-config-systemd-user- on tony-dell (dispatch)
+- at: 2026-12-22 16:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): "post-restart-verify.py on tony-dell is NOT auto-chained per boot despite
+    the ru; Shared `allowlist.playlive.json` hardcodes `PLAYLIVE_HOSTS_FILE=~/CascadeProject; Playwright node module
+    in ~/CascadeProjects/chaba/node_modules + /usr/bin/google; idc02''s kanban-dispatch.service was a linked unit
+    running a stale scripts/-only ; A quadlet fix can be DOA on a second missing file: envfile-drop patched the
+    quad; Dead-without-evidence runs (RuntimeMaxSec/SIGKILL/failed rt_l'
+- at: 2026-12-22 17:06
+  from: devin
+  text: 'converge in progress: tony-dell added to playlive_browser inventory + playlive_browser_lanes (cdp :9224
+    headless, Google-login profile kept, playlived stays masked, keyring-unlock gated off — no unlock.env on dell).
+    :9222 stays the ephemeral playwright lane (chrome-cdp-headless) — no port fight. Running ansible --check next.'
+- at: 2026-12-22 17:11
+  from: devin
+  text: 'DONE — converged per Tony''s answer. tony-dell joined playlive_browser lanes (cdp :9224, headless drop-in,
+    Google-login profile kept, playlived stays masked, keyring-unlock gated off). Applied live: playlive-chrome.service
+    active+enabled, :9224/json/version 200, idempotent re-check changed=0. :9222 stays the ephemeral playwright
+    lane (chrome-cdp-headless restarted — was dead since 11:40 reboot). Commits 2a27a17e81c + c5db4d57b53 on dispatch
+    branch; job trail docs/ssot/jobs/infrastructure/2026-12-'
+- at: 2026-12-22 17:13
+  from: chaba
+  text: 'merge-sweep: devin-task-25691222-165619-tony-dell-config-systemd-user- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 17:13
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'merge-sweep: merged 27c0cdc8 (dispatch/25691222-165619-tony-dell-config-systemd-user- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md)
+    — auto-closed'
+- at: 2026-12-22 17:14
+  from: local
+  text: 'pub milestone: card verified: playlive-chrome-dell-unit-retire-or-converge on idc03 — merged 27c0cdc8 (dispatch/25691222-165619-tony-dell-config-systemd-user-
+    from tony-dell) -> origin/master — verified — a — merged 27c0cdc8 (dispatch/25691222-165619-tony-dell-config-systemd-user-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-e79c9fdf83b5dbc7]'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.61 > 1.6)'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-165619-tony-dell-config-systemd-user-,
+    branch dispatch/25691222-165619-tony-dell-config-systemd-user- on tony-dell'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'merge-sweep: dispatch/25691222-165619-tony-dell-config-systemd-user- already in origin/master (ancestor
+    check — landed mid-sweep) but verified withheld — work present (outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-22 17:14
+  from: local
+  text: 'pub alert: card unverified: playlive-chrome-dell-unit-retire-or-converge on idc03 — verified withheld —
+    work present (outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md) but th — verified
+    withheld — work present (outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md) but
+    the unit exit is unverifiable (no exit rec [evt-32ed1c7cff36d832]'
+- at: 2026-12-22 17:18
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 17:18
+  from: chaba
+  text: pushed dispatch/25691222-165619-tony-dell-config-systemd-user- to origin
+- at: 2026-12-22 17:18
+  from: chaba
+  text: dispatch/25691222-165619-tony-dell-config-systemd-user- already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-3024
+requests:
+- id: playlive-chrome-service-on-tony-dell-is-1ead97
+  ask: 'playlive-chrome.service on tony-dell is disabled (was broken: hardcoded dead DISPLAY=:20). Dell''s :9222
+    lane is now chrome-cdp-headless. Retire the unit or converge it headless?'
+  status: answered
+  at: 2026-12-22 14:55
+  from: tony
+  options:
+  - id: retire
+    label: Retire/park the unit — dell lane stays headless chrome-cdp-headless
+    action: close
+  - id: converge
+    label: Converge via ansible with CDP_HEADLESS=1 (keep Google-login profile)
+    action: queue
+  suggested: retire
+  answer: converge
+  executed: 2026-12-22 queue (already queued)
+spec_verified: '2026-12-22'
+claim:
+  since: 2026-12-22 16:55
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 17:14
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md

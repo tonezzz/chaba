@@ -1,0 +1,258 @@
+id: kasset-portfolio-settlement-watch
+title: 'KAsset portfolio report: ''where''s my money'' map + settlement/in-transit tracker'
+column: done
+updated: 2026-12-22 13:32
+brief: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
+  baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
+  reconciles trades+NAV into kasset_summary.json; experiments/kasset-fund-recon/live/my_funds.py renders the My-Funds-Portfolio
+  lesson page; thai-assets-lab daily NAV harvest marks units. Missing: pending-order/settlement tracking — orders
+  exist as ''order'' acks in kasset_trades_gmail.jsonl but nothing tracks order->settle lag or in-transit balances.'
+priority: high
+program: trading-lifecycle
+tags:
+- kasset,portfolio,report
+spec: 'Add a settlement-watch layer to the existing KAsset portfolio report (my_funds.py -> /lesson My-Funds-Portfolio
+  page; optionally mirror to portfolio-pulse/TG later — keep scope to the lesson page + summary JSON). Deliverables:
+  (1) pending-settlement extraction in kasset-recon.py (or sibling script): parse role=order acks (type buy/sell/switch,
+  nums, date) + switch_in/switch_out confirms; compute expected settle date per KAsset convention — measure the
+  observed lag from history first (recon report already prints settle pairs e.g. ''settle 2025-08-14 / 2025-08-18''
+  — derive the T+N rule empirically, document it); emit pending_settlements[] into kasset_summary.json with {order_date,
+  type, from_fund, to_fund, amount_thb, expected_settle, status}. (2) Auto-resolve: an order leaves pending when
+  the matching unit delta appears in the next daily NAV mark (kasset-nav series) or statement snap — mark settled
+  with actual settle date + NAV used. (3) my_funds.py render: new ''In transit'' section — table of pending settlements
+  with days-remaining countdown + a ''Money map'' total line (sum fund values + in-transit + bank cash if available).
+  (4) Backfill honesty: run once over history to show the tracker would have caught past in-transit windows; document
+  lag distribution. Constraints: stdlib/pandas-venv on tony-dell; no new secrets; raw personal data stays in ~/bank-harvest
+  (not committed); unit file/job changes only if a new timer is needed — prefer riding the existing daily harvest
+  cadence. Verify: after Tony''s 2026-12-22 K-WPBALANCED->K-FIXED-A switch, once its order ack email lands in gmail
+  harvest, the report shows it pending with expected settle; when units appear, it flips settled. Done-when: report
+  renders in-transit section + summary JSON carries pending_settlements + one real pending order demonstrated end-to-end.'
+ref: OPS-2999
+comms:
+- at: 2026-12-22 12:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares buy, confirm,
+    sell, tracking)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares carry,
+    end, mark, past, sery)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares cadence, email,
+    jsonl, land)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''portfolio-pulse-unified-venues-suggestions'' (backlog/idle shares
+    buy, portfolio, pulse, sell)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: classified as devin (kw:experiment* conf 1.00)
+- at: 2026-12-22 12:28
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:28
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22, priority=high by devin: refs verified live on tony-dell (kasset-recon.py,
+    summary.json, trades jsonl, my_funds.py); bumping — Tony''s active move is the live test case'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.44 > 0.7)'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:29
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:29
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 12:35
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 12:36
+  from: chaba
+  text: started devin-task-20261222-123641-add-a-settlement-watch-layer-t on tony-omen (dispatch)
+- at: 2026-12-22 12:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): Decrypted pdf→txt pairs for kasset-stmts already live on tony-dell ~/bank-harves;
+    [bank-tx-nonkasikorn-statement-parsers] primer injected 8 lesson(s): Worktree ha; [set-all-universe-expand]
+    primer injected 8 lesson(s): Worktree has no ~/bank-ha; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; Ledger+marks as committed
+    JSON with an operator-filled templa'
+- at: 2026-12-22 12:42
+  from: tony-omen
+  text: 'finished (failed): exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-22 13:12'
+- at: 2026-12-22 12:42
+  from: con01
+  text: claimed
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-123641-add-a-settlement-watch-layer-t no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed: con01,
+    tony-dell (column -> backlog)'
+- at: 2026-12-22 12:43
+  from: chaba
+  text: started devin-task-20261222-124333-add-a-settlement-watch-layer-t on con01 (dispatch)
+- at: 2026-12-22 12:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): Decrypted pdf→txt pairs for kasset-stmts already live on tony-dell ~/bank-harves;
+    Dispatch worktrees on con01 have no SET lab data (gitignored panels live only on; [bank-tx-nonkasikorn-statement-parsers]
+    primer injected 8 lesson(s): Worktree ha; [set-all-universe-expand] primer injected 8 lesson(s): Worktree has
+    no ~/bank-ha; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch worktrees
+    on con01 have no `experiments/gold-thb-usd'
+- at: 2026-12-22 13:02
+  from: devin
+  text: 'Source correction + live test case. K PLUS order acks go to HOTMAIL (tonezzz@hotmail.com), not Gmail —
+    gmail-index.py will never see them. hotmail-graph.py mail-search ''K PLUS'' works (Graph API, ~/bank-harvest).
+    Live example just landed: 2026-12-22T05:25Z ''Acknowledging fund switching order'' — switch K-WPBALANCED->K-FIXED-A,
+    out-leg priced NAV 22/12, in-leg priced NAV 30/12, units 39,042.2423, ref 016356122516CPW01249. So in-transit
+    window = ~8 days (order->in-leg NAV date); a SECOND confirmatio'
+- at: 2026-12-22 13:03
+  from: tony
+  text: retry requested
+- at: 2026-12-22 13:03
+  from: con01
+  text: claimed
+- at: 2026-12-22 13:03
+  from: devin
+  text: 'Correction to my earlier comment + two smooth-flow gaps found. (1) Hotmail IS already harvested: kasset-trade-harvest
+    (weekly, Sun) runs harvest/kasset-harvest.py which pulls KPLUS mail via hotmail-graph.py Graph API into ~/bank-harvest/kasset_trades.jsonl
+    — the gmail jsonl is only the 2011-12 archive. So the ack WILL be ingested, just up to 7 days late. (2) Gap
+    A — cadence: bump kasset-trade-harvest weekly->daily (or add incremental ''since last order'' poll in the tracker)
+    so a switch ack is see'
+- at: 2026-12-22 13:03
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:06
+  from: chaba
+  text: started devin-task-20261222-130603-add-a-settlement-watch-layer-t on con01 (dispatch)
+- at: 2026-12-22 13:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kasset-portfolio-settlement-watch] primer injected 8 lesson(s): Decrypted
+    pdf→t; [kasset-portfolio-settlement-watch] primer injected 8 lesson(s): Decrypted pdf→t; Decrypted pdf→txt pairs
+    for kasset-stmts already live on tony-dell ~/bank-harves; Dispatch worktrees on con01 have no SET lab data (gitignored
+    panels live only on; [bank-tx-nonkasikorn-statement-parsers] primer injected 8 lesson(s): Worktree ha; [set-all-universe-expand]
+    primer injected 8 lesson(s): Worktr'
+- at: 2026-12-22 13:08
+  from: devin
+  text: 'progress: settlement_watch() landed in kasset-recon.py — 41 orders tracked, 36 auto-resolved (confirm/bank-credit/statement
+    net-delta), pending_settlements[] + settlement_stats in kasset_summary.json, report section added. my_funds.py
+    renders In-transit table + Money map line. REAL end-to-end: Tony''s 2026-12-22 K-WPBALANCED→K-FIXED-A switch
+    ack found in Hotmail (Thai K PLUS format — parser gap fixed in kasset-harvest.py), injected to trades.jsonl,
+    recon shows it pending, expected settle 2026-12-'
+- at: 2026-12-22 13:10
+  from: devin
+  text: 'DONE (attempt 2). Commits c93a965 + ce100e2 on dispatch/20261222-124333-add-a-settlement-watch-layer-t.
+    Deliverables: (1) settlement_watch() in kasset-recon.py tracks all 41 era-B order acks -> pending_settlements[]
+    + settlement_stats in kasset_summary.json + report section w/ observed-vs-modeled lag table; auto-resolve via
+    confirm email / STM bank credit / statement net unit-delta (30% tol). (2) my_funds.py: In-transit table + Money
+    map line, verified render vs live summary. (3) Backfill: 36/41'
+- at: 2026-12-22 13:19
+  from: devin
+  text: 'DONE (con01 attempt 3): adopted+verified attempt-2''s committed work (c93a965b89f -> cherry-picked as 6b6f1796d56
+    on this branch). settlement_watch() in kasset-recon.py tracks all 41 era-B order acks; pending_settlements[]
+    + settlement_stats in kasset_summary.json; my_funds.py renders In-transit table + Money map; kasset-harvest.py
+    gained Thai switch-ack parser (verified field-for-field on the real 2026-12-22 email body). Live-verified on
+    tony-dell: 36 settled / 4 honest awaiting_evidence / 1 PEN'
+- at: 2026-12-22 13:28
+  from: chaba
+  text: 'merge-sweep: merged c8e591fe (dispatch/20261222-130603-add-a-settlement-watch-layer-t from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-130603-add-a-settlement-watch-layer-t.md)
+    — auto-closed'
+- at: 2026-12-22 13:28
+  from: local
+  text: 'pub milestone: card verified: kasset-portfolio-settlement-watch on idc03 — merged c8e591fe (dispatch/20261222-130603-add-a-settlement-watch-layer-t
+    from con01) -> origin/master — verified — auto- — merged c8e591fe (dispatch/20261222-130603-add-a-settlement-watch-layer-t
+    from con01) -> origin/master — verified — auto-closed [evt-c3eb98b22cc23cfe]'
+- at: 2026-12-22 13:28
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-130603-add-a-settlement-watch-layer-t already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-130603-add-a-settlement-watch-layer-t.md)
+    — auto-closed'
+- at: 2026-12-22 13:28
+  from: local
+  text: 'pub milestone: card verified: kasset-portfolio-settlement-watch on idc03 — dispatch/20261222-130603-add-a-settlement-watch-layer-t
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261222-130603-add-a-settlement-watch-layer-t
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-db446d29ff78e1e7]'
+- at: 2026-12-22 13:28
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-130603-add-a-settlement-watch-layer-t,
+    branch dispatch/20261222-130603-add-a-settlement-watch-layer-t on con01'
+- at: 2026-12-22 13:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 13:32
+  from: chaba
+  text: pushed dispatch/20261222-130603-add-a-settlement-watch-layer-t to origin
+- at: 2026-12-22 13:32
+  from: chaba
+  text: dispatch/20261222-130603-add-a-settlement-watch-layer-t already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797919385
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement-watch-layer-t.service:
+    Consumed 46.486s CPU time over 4min 34.938s wall clock time, 1.2G memory peak, 680.1M memory swap peak.'
+  sweep:
+    stale_running: 2026-12-22 12:42
+    zero_commit: 2026-12-22 12:42
+  runner: con01
+  task_id: 20261222-130603-add-a-settlement-watch-layer-t
+  verified: true
+claim:
+  since: 2026-12-22 13:03
+spec_verified: '2026-12-22'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 13:28
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-130603-add-a-settlement-watch-layer-t.md

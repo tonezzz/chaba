@@ -1,0 +1,130 @@
+id: ops-scheduled-events-alpha
+title: Scheduled/calendar/causal-events alpha program — predictable-time trades on SET
+column: done
+updated: 2026-12-18 22:23
+priority: high
+spec: 'Tony directive 2026-12-15: many things are predictable, scheduled, or must have a reason — find and exploit
+  the profitable ones, backed by our backtesting tools. Sibling of OPS-2558 (incident catalog) and OPS-2565 (election
+  windows); this card covers events with KNOWN TIMING. CANDIDATE ANOMALIES to test (each = catalog entry + pre-registered
+  hypothesis + PIT event-study, same machinery): (1) SET index reconstitution — set_index_reviews/rosters.jsonl
+  already has SET50/100 review dates and roster changes; additions/deletions are announced ~2 weeks pre-effective;
+  test abnormal returns [announce-10d, effective+5d] for adds vs drops vs non-members (index-fund mechanical demand
+  — known anomaly, unknown if alive on SET). (2) Calendar effects scan — turn-of-month, pre-holiday, December tax-loss
+  selling, quarter-end window dressing on SET50 names. (3) Post-earnings-announcement drift — SET filing dates are
+  semi-scheduled; test whether earnings surprises drift over 1-60d (PEAD). (4) Dividend capture/ex-date behavior
+  — payout calendar is predictable; test ex-date drops vs dividend yield. (5) BOT/SEC meeting windows — rate-decision
+  drift on rate-sensitive sectors (banks, property). METHOD: reuse OPS-2565/2558 event-study template ([pre,post]
+  windows, abnormal vs matched non-event, per-name+sector splits, PIT prices from set_pit_stocks). Deliverable per
+  anomaly: docs/reports/ops-scheduled-events-<slug>-<date>.md with effect size, t-stat, decay-over-time check, and
+  a verdict on whether it survives costs. Honest caveat to state in every report: scheduled events are the MOST
+  arbitraged class — the edge, if any, lives in second-order effects (front-run decay, asymmetric reaction, retail-flow
+  patterns on SET), not the headline event itself.'
+ref: OPS-2609
+comms:
+- at: 2026-12-15 20:02
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 21:44
+  from: chaba
+  text: classified as devin (kw:roster conf 1.00)
+- at: 2026-12-18 21:44
+  from: chaba
+  text: queued for processing
+- at: 2026-12-18 21:44
+  from: chaba
+  text: '[auto-dispatch] wave 55 (2026-12-18 21:44): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 21:53
+  from: mn01
+  text: claimed
+- at: 2026-12-18 21:54
+  from: chaba
+  text: started devin-task-20261218-215427-tony-directive-2026-12-15-many on mn01 (dispatch)
+- at: 2026-12-18 21:54
+  from: chaba
+  text: 'primer injected 8 lesson(s): PEAD lesson for SET: the anomaly is the announcement reaction itself (d0–p5)
+    plu; [edge-exhaust-sector-mom12-pit] DONE — verdict: NO COLLAPSE, do not retire. Find; [vi-quality-value-pit-fundamentals-audit-11cc80]
+    primer injected 8 lesson(s): VI; Sibling dispatches may already cover part of an "unused data asset" card —
+    check; VI survivorship/PIT audit was already done by same-day sibling cards (edge-exhau; [edge-exhaust-vi-th-pit-book]
+    primer injected 8 lesson(s): [e'
+- at: 2026-12-18 21:54
+  from: devin
+  text: dispatch picked up — exploring worktree + locating set_pit_stocks / set_index_reviews data and OPS-2565/2558
+    event-study machinery
+- at: 2026-12-18 22:11
+  from: devin
+  text: 'progress: siblings already covered index-recon (WEAK/short-only) + PEAD (NULL). New studies run: calendar-effects
+    scan DONE (TOM/prehol/Qend NULL; Dec tax-loss loser-winner spread -1.1% vs other months t=-2.1 = only survivor,
+    tilt not trade); BOT rate-drift DONE (NULL, n=14 changes); dividend ex-date study re-running with corrected
+    ex-day-exclusive windows'
+- at: 2026-12-18 22:17
+  from: devin
+  text: 'DONE — all 5 known-timing anomalies verdicted. Sibling coverage confirmed: index-recon WEAK/short-only
+    (OPS-2624), PEAD NULL (OPS-0137). NEW studies this dispatch: (2) calendar-effects — TOM/prehol/Qend all fail
+    placebo; sole survivor Dec tax-loss loser-winner spread -1.59%/yr vs -0.49% other months t=-2.1 (15/21y, tilt
+    input not trade; Jan rebound failed); (4) dividend ex-date — REAL: pre-ex run-up +0.86%/10td placebo-clean yield-scaled
+    GROWING post-2017, ex-drop mechanical, post-ex fade -0.9%/'
+- at: 2026-12-18 22:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-215427-tony-directive-2026-12-15-many no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 22:19
+  from: chaba
+  text: 'merge-sweep: merged bc137f28 (dispatch/20261218-215427-tony-directive-2026-12-15-many from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-215427-tony-directive-2026-12-15-many.md)
+    — auto-closed'
+- at: 2026-12-18 22:19
+  from: local
+  text: 'pub milestone: card verified: ops-scheduled-events-alpha on idc03 — merged bc137f28 (dispatch/20261218-215427-tony-directive-2026-12-15-many
+    from mn01) -> origin/master — verified — auto-c — merged bc137f28 (dispatch/20261218-215427-tony-directive-2026-12-15-many
+    from mn01) -> origin/master — verified — auto-closed [evt-69db1ec9336688ed]'
+- at: 2026-12-18 22:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-215427-tony-directive-2026-12-15-many,
+    branch dispatch/20261218-215427-tony-directive-2026-12-15-many on mn01'
+- at: 2026-12-18 22:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 22:23
+  from: chaba
+  text: pushed dispatch/20261218-215427-tony-directive-2026-12-15-many to origin
+- at: 2026-12-18 22:23
+  from: chaba
+  text: dispatch/20261218-215427-tony-directive-2026-12-15-many already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797605040
+  lane: devin
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-215427-tony-directive-2026-12-15-many
+  sweep:
+    stale_running: 2026-12-18 22:19
+  verified: true
+claim:
+  since: 2026-12-18 21:53
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 22:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-215427-tony-directive-2026-12-15-many.md

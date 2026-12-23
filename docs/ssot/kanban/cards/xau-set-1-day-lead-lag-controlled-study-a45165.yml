@@ -1,0 +1,47 @@
+id: xau-set-1-day-lead-lag-controlled-study-a45165
+title: 'XAU->SET 1-day lead-lag: controlled study (OPS-2735 follow-up)'
+column: done
+updated: 2026-12-22 07:24
+tags:
+- trading
+- research
+- signal-processing
+spec: 'Pilot found XAU/USD leads SET by 1 day (corr 0.068, p~0 vs circular-shift null) on 2011-2026 aligned daily
+  data. Follow-up: (1) regression of r_set[t+1] on r_xau[t] controlling for r_usdthb[t], r_set[t] autocorr, and
+  day-of-week dummies; (2) Newey-West or block-bootstrap errors; (3) split-sample / walk-forward stability; (4)
+  volatility-regime conditioning; (5) transaction-cost reality check before any trade claim. Data: experiments/gold-thb-usd-causality/data/{set,xau_usd,usd_thb}.csv.
+  Prior art: experiments/chirp-market-pilot/ + docs/reports/chirp-matched-filter-pilot-2026-12-19.md'
+action:
+  type: manual
+  status: done
+ref: OPS-2744
+comms:
+- at: 2026-12-19 19:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:49
+  from: devin
+  text: 'Controlled study done in-session (tony-macbook, uncommitted exec checkout).
+
+
+    r_set[t+1] ~ r_xau[t] + r_thb[t] + r_set[t] + dow dummies, Newey-West(5), n=2934:
+
+    - XAU coef: t=0.84 p=0.40 full; halves t=0.36/0.82 — DOES NOT SURVIVE controls. Pilot corr 0.068 was confounded
+    (likely USD/THB factor: gold-USD vs SET-THB).
+
+    - USD/THB coef significant (t=-4.5) BUT 2-day-lead placebo also significant (t=-5.4) -> persistent FX-equity
+    coupling, not a clean 1d forecast.
+
+    - XAU insignificant in both vol regimes'
+- at: 2026-12-19 19:49
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-22 07:24
+  from: devin
+  text: 'verified closeout sweep: controlled-study artifacts are on master (experiments/chirp-market-pilot/xau_leadlag.py
+    and out/xau_leadlag_results.json). XAU does not survive controls or split-sample stability; USD/THB significance
+    is mirrored by placebo persistence, so there is no clean tradable 1-day XAU lead. Closing as research complete.'
+- at: 2026-12-22 07:24
+  from: devin
+  text: closed by devin
+review_kind: verify

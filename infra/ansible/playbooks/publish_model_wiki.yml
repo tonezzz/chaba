@@ -1,0 +1,53 @@
+---
+- name: Publish Model Usage Wiki & Leaf Pages
+  hosts: pc
+  gather_facts: true
+  vars:
+    wiki_dest_dir: "{{ ansible_facts['env']['HOME'] }}/CascadeProjects/chaba/docs/wiki/models"
+    providers:
+      - name: OpenRouter
+        filename: openrouter.md
+        primary_model: openrouter/free
+        runtime: GhostRoute watcher daemon (systemd)
+        status: Active
+        guidelines: Dynamically rotates across free models on rate-limit or 404.
+      - name: Gemini
+        filename: gemini.md
+        primary_model: gemini-2.5-flash
+        runtime: Direct API / LiteLLM Proxy
+        status: Active
+        guidelines: Reserved for high-context and multi-modal tasks.
+      - name: Local Ollama
+        filename: ollama.md
+        primary_model: llama3.2:1b
+        runtime: Omen / Tailnet nodes
+        status: Opportunistic
+        guidelines: Use locally when health heartbeat is fresh.
+      - name: LiteLLM Proxy
+        filename: litellm.md
+        primary_model: or-free-nemotron-ultra
+        runtime: LiteLLM Proxy (:4000)
+        status: Active
+        guidelines: Unified routing gateway across providers.
+
+  tasks:
+    - name: Ensure wiki models directory exists
+      file:
+        path: "{{ wiki_dest_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Render Model Status Summary Index
+      template:
+        src: "{{ playbook_dir }}/../templates/wiki-models-index.j2"
+        dest: "{{ wiki_dest_dir }}/index.md"
+        mode: '0644'
+
+    - name: Render Provider Leaf Pages
+      template:
+        src: "{{ playbook_dir }}/../templates/wiki-model-leaf.j2"
+        dest: "{{ wiki_dest_dir }}/{{ item.filename }}"
+        mode: '0644'
+      loop: "{{ providers }}"
+      loop_control:
+        loop_var: item

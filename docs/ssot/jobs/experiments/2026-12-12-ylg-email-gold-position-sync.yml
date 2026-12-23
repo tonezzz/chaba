@@ -1,0 +1,83 @@
+title: YLG Gold Wallet — Email-to-Position Auto-Sync (gold_position.json)
+subtitle: Card ylg-email-gold-position-sync (OPS-2201) — built + verified live on tony-dell 2026-12-12
+icon: refresh
+
+report:
+  status: completed
+  completed_at: "2026-12-12"
+  summary: |
+    Replaces Tony's ~30min manual gold_position.json reconciliation
+    with scheduled job ylg-email-sync (tony_dell, every 30m;
+    experiments/gold-thb-usd-causality/live/ylg_email_sync.py,
+    stdlib-only, Graph via scripts/hotmail-graph.py).
+
+    Signals: daily statement PDFs (position_bg authority — per-order
+    txn rows, txn id == order id), monthly statement PDFs (fallback +
+    provenance), inline Thai order-confirm mails (per-trade record —
+    verified confirm == executed trade). Sender ylggoldwallet@* on
+    ylgcorporation.co.th + legacy ylgbullion.co.th.
+
+    Merge contract (merge-not-overwrite): position_bg = newest daily
+    stmt close; buy_lots dedup by order-id + (date,bg,usd_bg) tuple,
+    LIFO sell flips on sync entries only; asks/floor_thb_bg/note/
+    unknown keys never touched; usd_lots opt-in via
+    ylg_sync.usd_lots_from_sells; per-order events ->
+    ~/gold-eval/ylg_email_events.jsonl (trades.jsonl deliberately not
+    written — monthly aggregates would double-count). State/watermark
+    in ~/.local/state/ylg-email-sync/state.json; off-switch
+    ~/.config/ylg-email-sync.off.
+
+    Verified live 2026-12-12 (verification: below): 273 inbox msgs ->
+    13 YLG docs, zero-diff merge on the reconciled file, idempotent
+    re-run. Signal/merge edge cases condensed here per SSOT prose
+    rule — full contract in the script docstring + card OPS-2201;
+    caveats/artifacts/lessons below are unchanged.
+
+  caveats:
+    - Daily statements are NOT sent every trade day (Dec-9/10/12-2026
+      gaps observed) — position still correct via newest statement,
+      but per-day txn granularity has holes. Confirm mails fill them.
+    - LIFO sell->lot attribution is an assumption matching Tony's
+      manual Dec-2026 attribution; sync only auto-flips its own
+      entries, so a wrong guess surfaces as unmatched_sell_bg in the
+      job log rather than corrupting manual rows.
+    - Confirm mails carry USD totals but not settlement rail — hence
+      usd_lots opt-in rather than automatic.
+    - Graph $search is unreliable on this mailbox (returns unfiltered
+      recency); the script pages $filter receivedDateTime instead.
+    - mail-read --full breakage from the card spec could not be
+      reproduced — script bypasses the CLI and calls Graph directly.
+
+  artifacts:
+    - experiments/gold-thb-usd-causality/live/ylg_email_sync.py
+    - docs/ssot/infrastructure/ssot.jobs.yml — job ylg-email-sync
+    - systemd/generated/tony_dell/ylg-email-sync.{service,timer}
+    - systemd/generated/tony_dell/gold-tg-report.* — pre-existing
+      manifest/render drift corrected by re-render (name + every:30m)
+    - this job doc
+
+verification:
+  - at: "2026-12-12 17:28-17:30 ICT"
+    by: tony-macbook dispatch, live Graph reads on tony-dell with
+        sandbox YLG_GOLD_EVAL=/tmp/ylg-test (real gold_position.json
+        copied; live file untouched)
+    result: |
+      45d bootstrap: 273 inbox msgs -> 13 YLG (4 buy + 3 sell confirms,
+      5 daily + 1 monthly statements), 0 errors. All parsers verified
+      against real PDFs (daily close 51.0, monthly close 56.0,
+      B/F 46 + BUY 10BG avg 1784.72) and real Thai confirm bodies
+      (order ids/prices match slips exactly). Merge into the
+      reconciled file produced ZERO changes (position_bg already 51,
+      all buys deduped, recent_* stable) — merge-not-overwrite
+      confirmed. Synthetic lifecycle test: new buy appended held,
+      sell flipped it to sold-<date> LIFO, manual lot untouched,
+      recent_* correctly stayed on the manual held lot. Second run
+      watermark-scanned only ~2 days (131 msgs), changes=0 —
+      idempotent.
+
+lessons:
+  - "Graph @odata.nextLink pages are absolute URLs — hg.graph() prepends the base and 400s; use _get_json for nextLink pages (graph_list already does this)."
+  - "attachments $select cannot include contentBytes (400 'Could not find a property') — it is returned by default anyway; omit it."
+  - "YLG daily statements are NOT daily — only some trade days get one (Dec-9/10/12-2026 gaps); order-confirm mails are the per-trade record, statements the balance authority."
+  - "Confirm-mail order id == daily-statement txn id (B-/S-YYYYMMDD-NNNN) — free dedup key across both signals."
+  - "Manual buy_lots entries lack order_id — dedup needs a (date,bg,usd_bg) tuple fallback or every backfilled buy double-appends."

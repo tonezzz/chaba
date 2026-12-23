@@ -1,0 +1,69 @@
+id: 2026-12-18-deploy-ada-code-identity-gate
+title: deploy-ada.sh — canonical-origin gate, post-restart code-identity assertion, loud no-op exit
+date: 2026-12-18
+card: deploy-prove-code-landed-20261214
+ref: ADA-2461
+runner: devin-dispatch worktree on tony-omen (repo-only; script is pulled by exec checkouts via repo-sync)
+status: landed in dispatch worktree — pending merge
+
+incident: >-
+  2026-12-14 Ada-1756 deploy: four silent failures, every run exited 0.
+  idc03's ada-voice origin was a non-bare peer checkout on tony-dell so
+  `git pull --ff-only` was a no-op; deploy-ada.sh's idc03 map named a
+  nonexistent unit and omitted four live ones; the deploy ran from a
+  stale chaba checkout's copy of the script itself.
+
+what_changed:
+  scripts/deploy-ada.sh: >-
+    (1) Origin gate inside the remote preflight: `git remote get-url
+    origin` must match github.com[:/]tonezzz/ada-voice(.git) — anything
+    else FAILs before pull with fix instructions (peer/mirror origins
+    make ff-pull a silent no-op). Verified all three targets
+    (mn01/tony-dell/idc03) already on https://github.com/tonezzz/
+    ada-voice.git.
+    (2) Post-deploy code-identity assertion: every service restarted
+    this run must have MainPID whose /proc/<pid>/cwd resolves into
+    ~/CascadeProjects/ada-voice at the deployed HEAD
+    (`git rev-parse --show-toplevel` == checkout, `rev-parse HEAD` ==
+    after). Mismatch prints "deployed <want>, running <have>" and fails
+    the deploy. One 3s retry for slow-starting units.
+    (3) No-op deploys exit rc=3 after printing "already at <full-sha>"
+    — deploy-ada only runs when code is meant to land, so nothing-
+    pulled + nothing-restarted is a failed intent, not a success.
+    Pull/update lines now print full SHAs.
+    (4) Map entries whose unit is LoadState=not-found now FAIL the
+    deploy instead of warn-and-continue — a mapped-but-absent unit
+    means the deploy silently skipped a service (the incident class).
+    (5) `all` no longer aborts on the first host failure: per-host rc
+    is captured, remaining hosts still deploy, script exits non-zero
+    at the end — one stale host can't block the others.
+
+verified:
+  - "Live run on idc03 (2026-12-18): banks drift forced --restart; all
+    9 mapped services restarted and each printed 'code-identity
+    verified at c68d877'."
+  - "Second run same day: 'already at c68d8775944eb80f004606ba224bb7aa87f8047c
+    — nothing to pull', no restarts, 'no-op deploy ... exiting
+    non-zero', rc=3."
+  - "Origin regex checked against https/ssh/git@ canonical forms
+    (pass) and the incident's ssh://tony-dell peer path + chaba repo
+    (fail)."
+  - "bash -n clean."
+
+hygiene: >-
+  idc03 ~/.config/systemd/user/default.target.wants/ada-ha-michael.service
+  dangling symlink (-> nonexistent unit file, dated 2026-09-21) removed
+  2026-12-18. Naming question settled — SSOT already records the
+  KNB-1098 grand-rename: ada-ha-michael.service on idc03 became
+  ada-ai-kraut.service; mn01 keeps its own standby copy whose canonical
+  unit file is stacks/mn01/ada-ha-michael.service (still in the mn01
+  deploy map). No archive needed; nothing else named ada-ha-michael
+  should exist on idc03.
+
+boundaries: >-
+  Daily unit-map-vs-systemctl reporting is OPS-2485
+  (deploy-map-conformance-report); folding checkout-origin canonicality
+  into the OPS-1737 repo-sync daily report is also OPS-2485 scope —
+  this card delivers the deploy-time enforcement only. audit-hosts.py
+  code_checkouts probe (2026-12-18) already covers checkout staleness;
+  origin canonicality there remains for OPS-2485.

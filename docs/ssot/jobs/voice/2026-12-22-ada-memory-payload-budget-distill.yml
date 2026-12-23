@@ -1,0 +1,108 @@
+id: ada-memory-payload-budget-distill-20261222
+title: MEM-3002 voice read-path payload budget — abstract meta, digest tier, cms list budget, usage-hint trim
+date: 2026-12-22
+card: ada-memory-read-path-payload-budget-dist-08438c
+hosts: [con01, tony_omen]
+repo: [chaba, ada-voice]
+status: staged   # ada-voice dispatch branch pushed; chaba job+schema on dispatch branch; timer install + ada deploy pending
+
+found_during: >
+  Session 6cd899932c (2026-12-22): cms_read list and memory dig returned
+  oversized payloads ("ข้อมูลมีขนาดใหญ่เกินไป"); each ada_memory_search
+  also resent a ~1.5KB usage string on degraded results.
+
+gap: >
+  Per-doc cap ADA_HIT_MAX_CHARS existed but no aggregate budget across
+  merged bank=all hits (item 1 landed earlier as ada-voice 2757cb51);
+  no per-doc abstract at index time; no generalized digest tier beyond
+  the sessions summary kinds; cms_read list returned full per-page meta
+  rows x50; _usage_hint resent the tool_guide entry on every
+  degraded-but-completed memory_search.
+
+what_changed:
+  "ada-voice (dispatch/20261222-194703-from-session-6cd899932c-2026-1, commits 2757cb51 + 0258081, pushed to origin)":
+    - 'backend/memory_ops.py — memory_meta() stamps meta.abstract
+      (~200 chars, ADA_MEMORY_ABSTRACT_CHARS, sentence-boundary cut);
+      _doc_to_hit surfaces abstract + flags digest/digest_of on
+      kind=digest or digest-* keys; ADA_DIGEST_SORT_BOOST (1.2)
+      ordering-only boost in the bank=all merge sort and the
+      single-bank sort (raw score preserved for gates).'
+    - 'backend/tool_runner/memory.py — _session_hits marks session-scope
+      digest docs; the final cross-scope hits.sort applies the same
+      digest boost (this sort is what the model actually sees — the
+      memory_ops boost alone was flattened here).'
+    - 'backend/tool_runner/cms.py — _CMS_LIST_FIELDS slim rows +
+      _budget_list_rows (ADA_CMS_LIST_MAX_CHARS=8000): tail summaries
+      shrink to 80 chars, then tail rows drop; list_budget meta only
+      when it changed something. cms_read list returns
+      {pages,count,total_pages,list_budget?,note?}; search rows slim
+      identically.'
+    - 'backend/tool_runner/__init__.py — _usage_hint skips the
+      tool_guide entry when ada_memory_search completed with hits
+      (degraded reads narrate their own recovery; arg contract lives in
+      the tool description). Schema/arg errors still get the hint.'
+    - 'tests — budget/digest/abstract/cms-list coverage in
+      test_memory_banks.py, test_tool_runner.py, test_dead_turn.py;
+      bench doc_to_hit mirror updated for parity.'
+  chaba:
+    - 'scripts/ada/bank-digest.py (new) — compiles rolling
+      digest-<target>-<ISOweek> docs (kind=digest, digest_of,
+      source_keys, abstract) into every ada-ha-recall-summary-<instance>
+      collection (ops plane) and ada-ha-bank-general (leader plane);
+      regenerates only on source-set change or extractive-fallback
+      upgrade; LLM compile via gemini_rest with extractive fallback;
+      also backfills meta.abstract (300 docs/collection/run cap).'
+    - 'scripts/ada/sync-ada-memory-to-mddb.py — Mddb.add gains lang=
+      param (upsert key is collection+key+lang; hardcoded "en" would
+      fork non-en docs during abstract backfill).'
+    - 'docs/ssot/infrastructure/ssot.jobs.yml — ada-memory-bank-digest
+      nightly 04:15 on tony_omen (after ada-memory-rollup 03:45),
+      ada-voice venv python, ada-pi-pwa.env.'
+    - 'docs/ssot/apps/ssot.apps.ada-memory-schema.yml — meta_schema.fields
+      += abstract, digest_of, period, source_keys, generated_at;
+      kind enum += digest. Required: memory_meta() now writes abstract
+      on every remember() — without this _warn_unknown_meta fires on
+      every write.'
+    - 'systemd/generated/tony_omen/ada-memory-bank-digest.{service,timer}
+      — rendered via scripts/render-jobs.py --ids ada-memory-bank-digest.'
+
+seed_evidence: >
+  First compile run 2026-12-22 from con01 (extractive fallback — no
+  Gemini key in that env): ada-ha-bank-general/digest-general-2026W52
+  (124 sources, 9113 chars) and
+  ada-ha-recall-summary-tony/digest-sessions-2026W52 (150 sources,
+  10660 chars) verified via /v1/get with kind=digest + digest_of +
+  status=active; 60 abstract backfills verified per collection. Live
+  memory_search bank=all surfaced digest-general-2026W52 as a hit for
+  "traffic camera"/"weekly plan"/"project status update" queries.
+  tony_omen's first scheduled run will LLM-compile (env_file carries
+  the key) and self-heal the extractive seeds via digest_needed().
+
+measurements_2026-12-22 (live MDDB, con01): |
+  cms_read list limit=50:   25812 -> 8159 chars (147 pages total,
+                            31 rows shown, list_budget
+                            {max_chars:8000, summaries_trimmed:7,
+                            rows_dropped:19})
+  cms_read search 'report': 4485 chars / 16 rows
+  memory_search bank=all limit=15:
+    'remember':              10166 -> 7619 chars
+                             (content_trimmed:2)
+    'project status update': 15568 -> 7857 chars
+                             (content_trimmed:7, hits_dropped:1)
+  limit=8 typical queries already sit at 5.1-6.8KB — the aggregate
+  budget is the ceiling, not the floor.
+
+verify: >
+  ada-voice: .venv/bin/python -m pytest tests/test_tool_runner.py
+  tests/test_memory_banks.py tests/test_dead_turn.py — 430 passed
+  (1 pre-existing failure on origin/main:
+  MemoryMergeAliasTests::test_canonical_search_scope_rejects_unknown
+  expects SchemaError, gets ValueError — unrelated, fails on clean
+  stash too). scripts/tool-lint.py clean.
+  chaba: python3 -c "import yaml; yaml.safe_load(...)" on both edited
+  SSOT files; render-jobs.py --host tony_omen --ids
+  ada-memory-bank-digest wrote both units.
+  Pending: merge-sweep merges ada-voice dispatch branch; timer install
+  on tony_omen happens via the jobs-render pipeline (declared unit —
+  jobs-render-drift.py will flag until installed); ada-voice deploy via
+  deploy-ada.sh is a separate window.

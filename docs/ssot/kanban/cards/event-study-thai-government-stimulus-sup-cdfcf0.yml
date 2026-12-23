@@ -1,0 +1,213 @@
+id: event-study-thai-government-stimulus-sup-cdfcf0
+title: 'Event-study: Thai government stimulus/support packages — sector CAR battery'
+column: done
+updated: 2026-12-21 21:56
+priority: medium
+tags:
+- research
+- trading
+- event-study
+- thailand
+spec: 'Explore whether Thai government stimulus announcements move sector equities — Tony ask 2026-12-19 (''government
+  support funds and other plans'').
+
+
+  SCOPE (pre-register before measuring): stimulus/fund packages with clear announcement dates 2020-2026 — คนละครึ่ง
+  co-pay phases, digital wallet scheme, EV BOI privileges/subsidies, tourism subsidy packages, co-pay healthcare,
+  SME soft-loan programs. ~10-20 events expected; catalog them in experiments/event-stimulus-th/catalog/events.jsonl
+  with {date, package, beneficiary_sectors, surprise flag}.
+
+
+  HYPOTHESES (per geopolitical-risk-events/HYPOTHESES.md style):
+
+  H1: beneficiary sectors (retail/consumption for co-pay; auto/EV for EV subsidies; tourism for tourism packages)
+  show positive CAR_m5p20 vs matched non-beneficiary sectors; non-beneficiaries ~0.
+
+  H2: effect is announcement-date driven — pre10 leakage check mandatory (stimulus is usually telegraphed → likely
+  surprise:false, measure announcement window only).
+
+  H3: repeated/phased packages show diminishing CAR (market learns the script).
+
+
+  METHOD: reuse experiments/geopolitical-risk-events/event_study.py market-model CAR machinery — SET names vs ^SET.BK
+  market model, windows pre10/day0/m1p1/m5p1/m5p5/m5p20/m5p60; sector peers as controls; placebo = same windows
+  on non-event months.
+
+
+  DONE: per-hypothesis report block (n_events, CAR mean/med/CI per window, exposed-vs-control t, DSR-deflated bar)
+  posted to this card + findings to BEN-2588. Kill criterion: <5 usable events → report inconclusive by construction.'
+ref: OPS-2695
+comms:
+- at: 2026-12-19 16:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 17:30
+  from: chaba
+  text: classified as devin (kw:experiment conf 1.00)
+- at: 2026-12-19 17:30
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 17:30
+  from: chaba
+  text: '[auto-dispatch] wave 60 (2026-12-19 17:30): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.07 > 0.7)'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:37
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 17:38
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:52
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-19 18:07
+  from: devin
+  text: 'Stage-1 first pass done (experiments/event-stimulus-th/, on master).
+
+
+    Catalog: 10 stimulus events 2020-03 to 2024-11 (rao-ma-ting-kan, khon-la-khrung phases, rao-thiao-duay-kan,
+    digital wallet, EV3.5). Sector-basket CAR vs SET index, n=10.
+
+
+    H1 beneficiary outperformance: REJECTED — paired beneficiary-vs-control diff m5p20 = -1.05% (day0 +0.17%, m5p60
+    -0.22%). Stimulus news does not rotate into beneficiary sectors at monthly horizon.
+
+
+    H3 diminishing effect: directionally supported — beneficiary m'
+- at: 2026-12-19 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:11
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:12
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:13
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:14
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-19T11:41:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 18:18
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 18:41
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~189s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~146s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~223s left)'
+- at: 2026-12-19 18:42
+  from: chaba
+  text: 'con01 defers: staggered release window (~55s left)'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:45
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:46
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:47
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 18:58
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-19 19:00
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 19:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:34
+  from: devin
+  text: 'Verdict: H1 REJECTED — beneficiary baskets -1.05% paired diff m5p20 (n=10); only temporal decay survives.
+    No tradeable rotation signal. RESULTS.md on master (experiments/event-stimulus-th/).'
+- at: 2026-12-19 20:34
+  from: tony
+  text: moved backlog -> review
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (df20418) [2026-12-19T09:47]
+    — maps to OPS-2695'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (a284343) [2026-12-19T09:46]
+    — maps to OPS-2695'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (df20418) [2026-12-19T09:46]
+    — maps to OPS-2695'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (a284343) [2026-12-19T09:46]
+    — maps to OPS-2695'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (8d4a638) [2026-12-19T09:44]
+    — maps to OPS-2695'
+- at: 2026-12-21 20:57
+  from: tony
+  text: verified
+- at: 2026-12-21 21:56
+  from: devin
+  text: 'verified closeout sweep: research verdict merged: H1 rejected — beneficiary baskets -1.05% paired diff
+    m5p20 (n=10); only temporal decay survives, no tradeable rotation signal. RESULTS.md is on master under experiments/event-stimulus-th/.
+    The queued status left in review was stale queue noise; the research artifact is merged and the card has no
+    open request. Closing as completed.'
+- at: 2026-12-21 21:56
+  from: devin
+  text: closed by devin
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797676239
+  lane: devin
+  lane_source: kw
+claim: {}
+review_kind: verify

@@ -1,0 +1,84 @@
+title: "merge-sweep spec-gap chain budget — design + constants (2026-12-23)"
+date: 2026-12-23
+dispatch: 20261223-122059-devin-review-on-pr-394-identif
+card: merge-sweep-spec-gap-chain-budget
+ref: OPS-2952 / PR #394 review "Unbounded dispatches for unchanged spec gaps"
+
+context: |
+  Spec-gap follow-up cards ('<cid>-spec-gap', later '-spec-gap-<sha6>'
+  hash ids) each start a FRESH dispatch attempt budget. When a
+  follow-up re-reports the SAME uncovered items, merge-sweep's
+  _maybe_card_spec_gap cards the next generation and the loop repeats
+  across generations — bounded only by id collisions. Observed:
+  ops-report-distill-flaky-mdbl-timeouts reached 3 gens with an
+  identical 3-item remainder; mddb-embed-throughput-idc03 reached 4
+  gens re-verifying a 24h-sustained bar no single dispatch can close.
+  PR #394 fixed only the duplicate-id/idempotence collision; this card
+  adds the recursion policy on top.
+
+design: |
+  Ancestry is read from each card's OWN spec header, never parsed out
+  of the id (hash ids share a 44-char prefix across generations, and
+  the pre-#394 '[:60]' bug produced '-spe'-style truncated tails):
+
+  - 'REMAINDER of <parent-cid>' + 'Parent card: .../<cid>.yml' lines
+    carry the full untruncated parent id — line-anchored regexes over
+    the spec head (text before '--- parent spec'), so nested ancestor
+    blocks and UNCOVERED item text can't spoof links.
+  - Every NEW auto-carded child also carries a machine-readable
+    'spec-gap-chain: gen=<n> root=<r> sig=<s> run=<n>' marker line, so
+    the budget survives ancestors aging out of cards/ (cap archive).
+  - _live_gap_dup is unchanged and still wins: a LIVE spec-gap card
+    with the identical remainder remains the vehicle. The budget only
+    gates creating ANOTHER generation.
+
+  Chain state {depth, run, root} = element-wise MAX of three lower
+  bounds: carried marker (+1 run when this report's sig equals the
+  card's target sig, reset to 1 when it differs), live by_id spec-walk
+  (each member's embedded UNCOVERED block is its parent's reported
+  set), and an id-suffix depth floor for legacy ids.
+
+  run = length of the trailing run of identical uncovered-set sigs in
+  the chain's report sequence (sorted+whitespace-normalized sha1,
+  _spec_gap_sig). depth = visible spec-gap generations.
+
+budget: |
+  - MERGE_SWEEP_SPEC_GAP_SAME_RUN (default 3): stop when run > 3 —
+    i.e. after 3 dispatches re-report the identical uncovered set.
+    Verified against the real board: the mddb chain sits at run=4 on
+    its tip card and the ops-report-distill '-spe' chain at run=4 —
+    both would now hold + request instead of carding generation 5.
+  - MERGE_SWEEP_SPEC_GAP_MAX_DEPTH (default 8): absolute generation
+    cap — backstop for sig-alternating (whack-a-mole) chains where
+    every report is 'new evidence'.
+  - Changed gap text => sig differs => run resets to 1 (progress or
+    new evidence continues within the depth cap).
+
+exhaustion: |
+  On budget exhaustion _maybe_card_spec_gap stamps
+  action.sweep.spec_gap_budget_<sig8> = {sig, run, depth, at, reason}
+  once (flag_once), posts one comms line, and raises a board request
+  'spec-gap-budget' (dedupes spec-gap-budget-N) with options
+  retry/hold/close + suggested retry. The card stays in review behind
+  the spec-coverage hold AND the open request. Repeat hits on the same
+  sig are silent while a request is open; an answered request re-arms
+  only via a fresh human decision — the automation never self-spends.
+
+verification: |
+  - tests/board/test_merge_sweep.py SpecGapChainBudgetTest: 9 tests —
+    short legacy chain exhaustion + idempotent second pass, hash-
+    suffixed chain ancestry via spec pointers, progress transition
+    resetting the run, changed gap text continuing, marker carry with
+    by_id=None (archived ancestors), depth cap on sig-alternating
+    chains, live-dup precedence. Full file: 111 passed.
+  - Real-board replay: chain_state on the live mddb (4-gen) and
+    ops-report-distill (3-gen + '-spe' truncation) chains returns
+    run=4/depth=4 and run=4/depth=3 at the tips — exhaustion fires
+    exactly where the observed recursion would have continued.
+
+files: |
+  - scripts/board/merge-sweep.py — constants + _spec_gap_{head,
+    parent_id,marker,is_spec_gap_member,id_depth,walk_state,
+    chain_state,budget_rid,budget_ask,budget_hold} +
+    _maybe_card_spec_gap budget gate + spec-gap-chain marker line.
+  - tests/board/test_merge_sweep.py — SpecGapChainBudgetTest.

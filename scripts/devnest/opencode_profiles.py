@@ -48,6 +48,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -469,8 +471,17 @@ def render_bundle(env: dict, prof: dict, outdir: Path) -> dict:
     cfg = render_config(env, prof)
     allowfile = cfg.pop("_allowfile", None)
     if allowfile:
-        (outdir / f"allowlist.{agent_name(prof['id'])}.json").write_text(
-            json.dumps(allowfile, indent=1))
+        af_path = outdir / f"allowlist.{agent_name(prof['id'])}.json"
+        af_path.write_text(json.dumps(allowfile, indent=1))
+        # MCP_ALLOWFILE must be absolute: the proxy resolves a relative
+        # spec against the opencode session cwd (the project checkout),
+        # not this run dir — a basename silently yields zero tools
+        # (2026-12-19 s2-pilot-gscap: mcp-kornia never exposed, agent
+        # honestly reported not_evaluated, run burned a quota slot).
+        for srv in (cfg.get("mcp") or {}).get("servers", {}).values():
+            envblk = srv.get("environment") or {}
+            if "MCP_ALLOWFILE" in envblk:
+                envblk["MCP_ALLOWFILE"] = str(af_path)
     (outdir / "opencode.json").write_text(json.dumps(cfg, indent=1))
     prompt = build_prompt(env, prof)
     (outdir / "prompt.md").write_text(prompt)
@@ -517,6 +528,7 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
               "cache_read": 0, "cache_write": 0}
     tools, denials, mutating, peeks, writes = [], [], [], [], []
     write_violations = 0
+    errors = []
     allow = set(env.get("mcp_allowlist") or [])
     builtin = set((prof.get("tools") or {}).keys())
     # file-mode artifact profiles legitimately write the declared
@@ -531,6 +543,17 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
         try:
             ev = json.loads(line)
         except Exception:
+            continue
+        if ev.get("type") == "error":
+            # fatal session error event — provider/routing deaths land
+            # here (APIError statusCode 401/403/404/429, ProviderAuthError)
+            err = ev.get("error") or {}
+            data = err.get("data") or {}
+            errors.append({
+                "name": err.get("name"),
+                "message": str(data.get("message") or "")[:300],
+                "status_code": data.get("statusCode"),
+                "is_retryable": data.get("isRetryable")})
             continue
         part = ev.get("part") or ev
         tok = part.get("tokens")
@@ -568,7 +591,10 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
     return {"tokens": tokens, "tool_calls": tools, "denials": denials,
             "mutating_commands": mutating, "verifier_peeks": peeks,
             "write_attempts": writes,
-            "write_violations": write_violations}
+            "write_violations": write_violations,
+            "errors": errors,
+            "provider_error": lane_gate.shadow_eval.provider_error_kind(
+                errors) or None}
 
 
 def _git_status() -> set:
@@ -651,16 +677,38 @@ def litellm_key() -> str:
         if os.environ.get(var):
             return os.environ[var]
     for name, vars_ in (
-            ("litellm-keys.env", ("LITELLM_KEY_BENCH", "LITELLM_KEY_ADA",
-                                  "LITELLM_KEY_CHABA", "LITELLM_KEY")),
+            # var-major preference, not file order: litellm-keys.env lists
+            # LITELLM_KEY_ADA first and that key is budget-capped upstream —
+            # first-match file order handed every profile run a dead key
+            # (2026-12-19 s2-pilot: five provider.invalid-request 422s).
+            # Prefer BENCH/CHABA; ADA is the last resort (SEC-0081).
+            ("litellm-keys.env", ("LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA",
+                                  "LITELLM_KEY", "LITELLM_KEY_ADA")),
             ("litellm-chaba.env", ("LITELLM_KEY",))):
         f = Path.home() / ".config" / "secrets" / name
         if f.is_file():
-            for line in f.read_text().splitlines():
-                for var in vars_:
+            lines = f.read_text().splitlines()
+            for var in vars_:
+                for line in lines:
                     if line.startswith(var + "="):
                         return line.split("=", 1)[1].strip() \
                             .strip('"').strip("'")
+    return ""
+
+
+def _secrets_key(var: str) -> str:
+    """One named key: env first, then the secrets files. Used by the
+    models-sweep to probe EACH lane virtual key's model allowlist —
+    litellm_key()'s preference order would hide a per-key 403."""
+    if os.environ.get(var):
+        return os.environ[var]
+    for name in ("litellm-keys.env", "litellm-chaba.env"):
+        f = Path.home() / ".config" / "secrets" / name
+        if f.is_file():
+            for line in f.read_text().splitlines():
+                if line.startswith(var + "="):
+                    return line.split("=", 1)[1].strip() \
+                        .strip('"').strip("'")
     return ""
 
 
@@ -675,6 +723,201 @@ def arm_env(env: dict) -> dict:
             # lane probe's bench_key() reads BENCH/CHABA — make the
             # key visible to the provider probe too
             os.environ.setdefault("LITELLM_KEY_CHABA", key)
+    return out
+
+
+def _opencode_provider_cfg(provider: str) -> dict:
+    """Provider block from the user-level opencode.json — the map the
+    CLI actually resolves `provider/model` against at run time. The
+    file carries providers under BOTH `provider` (v1-style entries like
+    omen-llamacpp) and `providers` (the litellm entry)."""
+    cfg_path = Path.home() / ".config" / "opencode" / "opencode.json"
+    if not cfg_path.is_file():
+        return {}
+    try:
+        d = json.loads(cfg_path.read_text())
+    except (OSError, ValueError):
+        return {}
+    for section in ("provider", "providers"):
+        blk = (d.get(section) or {}).get(provider)
+        if isinstance(blk, dict):
+            return blk
+    return {}
+
+
+def model_route_probe(env: dict, timeout: int = 30,
+                      key: str = "") -> dict:
+    """Cheap live probe that env['model'] resolves end-to-end BEFORE a
+    run burns quota or a retry slot: opencode provider map -> litellm
+    gateway -> upstream provider. One max_tokens=1 chat completion.
+
+    This is the check that would have caught, at ~1s and ~$0.000001
+    instead of a burned run each (2026-12-19, OPS-1745):
+      - provider.no-route  (model absent from opencode.json providers map)
+      - virtual-key 403    (key not allowlisted for the model at gateway)
+      - dead-key budget-422 (upstream budget exhausted)
+      - gateway unreachable / model_name typo in litellm config
+
+    Non-litellm routes (agent-local sentinel, host-local providers)
+    return ok+skipped — they have no HTTP hop to probe."""
+    model = str(env.get("model") or "")
+    if not model.startswith("litellm/"):
+        return {"ok": True, "skipped": f"non-litellm:{model or 'unset'}"}
+    mid = model.split("/", 1)[1]
+    if mid in ("", "agent-local"):
+        return {"ok": True, "skipped": f"local:{mid or 'empty'}"}
+
+    blk = _opencode_provider_cfg("litellm")
+    if not blk:
+        return {"ok": False, "error": "preflight:no-provider-block",
+                "detail": "providers.litellm missing from "
+                          "~/.config/opencode/opencode.json"}
+    settings = blk.get("settings") or blk.get("options") or {}
+    base = str(settings.get("baseURL") or settings.get("baseUrl") or "")
+    if not base:
+        return {"ok": False, "error": "preflight:no-base-url",
+                "detail": "providers.litellm has no settings.baseURL"}
+    models = blk.get("models")
+    known = set(models) if isinstance(models, dict) else \
+        set(models or [])
+    if known and mid not in known:
+        return {"ok": False, "error": "preflight:provider.no-route",
+                "detail": f"{mid} absent from providers.litellm.models "
+                          f"({len(known)} entries)"}
+
+    key = key or litellm_key()
+    if not key:
+        return {"ok": False, "error": "preflight:no-litellm-key",
+                "detail": "LITELLM_KEY* env and secrets files all empty"}
+    body = json.dumps({
+        "model": mid,
+        "messages": [{"role": "user", "content": "ping"}],
+        "max_tokens": 1,
+        "stream": False,
+    }).encode()
+    req = urllib.request.Request(
+        base.rstrip("/") + "/chat/completions", data=body,
+        headers={"Authorization": f"Bearer {key}",
+                 "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            r.read(4096)
+            return {"ok": True, "via": base, "model": mid}
+    except urllib.error.HTTPError as e:
+        snippet = ""
+        try:
+            snippet = e.read(512).decode("utf-8", "replace")[:300]
+        except Exception:
+            pass
+        return {"ok": False,
+                "error": f"preflight:gateway-{e.code}",
+                "detail": f"{base} chat/completions -> {e.code} "
+                          f"{snippet}".strip()}
+    except (urllib.error.URLError, OSError) as e:
+        return {"ok": False, "error": "preflight:unreachable",
+                "detail": f"{base}: {e}"}
+
+
+def gateway_model_names() -> set:
+    """model_name set from the canonical litellm config — since
+    SYS-1746 (2026-12-19) stacks/idc02/litellm/config.yaml IS the deploy
+    source for the live gateway, so the repo copy is the truth hop-2
+    check. Regex not yaml: model_name only appears as a model_list
+    entry key and the file is too comment-heavy for safe_load diffs."""
+    cfg = REPO / "stacks" / "idc02" / "litellm" / "config.yaml"
+    names = set()
+    if cfg.is_file():
+        for line in cfg.read_text().splitlines():
+            m = re.match(r"^\s*-\s*model_name:\s*(\S+)", line)
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def models_sweep(timeout: int = 20) -> dict:
+    """OPS-1745 remainder: resolve every `model:` declared in
+    evals/opencode-lane/jobs/*.yaml through ALL THREE registration hops
+    and report the first broken leg per model:
+
+      hop1  providers.litellm.models in ~/.config/opencode/opencode.json
+            (missing -> provider.no-route inside arm worktrees)
+      hop2  model_name deployments in stacks/idc02/litellm/config.yaml
+            (missing -> gateway 404/invalid model)
+      hop3  live /chat/completions probe per lane virtual key
+            (BENCH + CHABA) — catches key_model_access_denied 403s that
+            /v1/models cannot see
+
+    $0.000001-ish per probe (max_tokens=1). Non-litellm models
+    (agent-local etc.) are reported but only hop1-checked."""
+    jobs_dir = REPO / "evals" / "opencode-lane" / "jobs"
+    models = set()
+    per_job = {}
+    if jobs_dir.is_dir():
+        for jf in sorted(jobs_dir.glob("*.yaml")):
+            try:
+                env = lane_gate.load_envelope(jf)
+            except Exception:
+                continue
+            mid = str(env.get("model") or "")
+            if mid:
+                models.add(mid)
+                per_job.setdefault(mid, []).append(jf.name)
+
+    blk = _opencode_provider_cfg("litellm")
+    oc_models = blk.get("models")
+    oc_known = set(oc_models) if isinstance(oc_models, dict) else \
+        set(oc_models or [])
+    gw_names = gateway_model_names()
+    lane_keys = {k: _secrets_key(v) for k, v in (
+        ("BENCH", "LITELLM_KEY_BENCH"), ("CHABA", "LITELLM_KEY_CHABA"))}
+    lane_keys = {k: v for k, v in lane_keys.items() if v}
+
+    out = {"at": now_iso(), "jobs_dir": str(jobs_dir),
+           "models": {}, "ok": True}
+    for mid in sorted(models):
+        if not mid.startswith("litellm/"):
+            out["models"][mid] = {"ok": True, "skipped": "non-litellm",
+                                  "jobs": per_job[mid]}
+            continue
+        name = mid.split("/", 1)[1]
+        entry = {"ok": True, "jobs": per_job[mid], "hops": {}}
+        # hop1 — opencode provider map
+        if name in ("", "agent-local"):
+            entry["hops"]["opencode_map"] = "skipped:local"
+        elif oc_known and name not in oc_known:
+            entry["ok"] = False
+            entry["hops"]["opencode_map"] = \
+                f"MISSING ({len(oc_known)} entries)"
+            entry["first_broken"] = "opencode_map"
+        else:
+            entry["hops"]["opencode_map"] = "ok"
+        # hop2 — gateway deployments (canonical repo config)
+        if name in ("", "agent-local"):
+            entry["hops"]["gateway_deployment"] = "skipped:local"
+        elif gw_names and name not in gw_names:
+            entry["ok"] = False
+            entry["hops"]["gateway_deployment"] = \
+                f"MISSING ({len(gw_names)} deployments)"
+            entry.setdefault("first_broken", "gateway_deployment")
+        else:
+            entry["hops"]["gateway_deployment"] = "ok"
+        # hop3 — live probe per lane key (only if earlier hops pass;
+        # a broken earlier hop already names the fix)
+        if entry["ok"]:
+            probes = {}
+            for kname, key in lane_keys.items():
+                r = model_route_probe({"model": mid},
+                                      timeout=timeout, key=key)
+                probes[kname] = ("ok" if r.get("ok")
+                                 else r.get("error", "fail"))
+            entry["hops"]["live_probe"] = probes
+            bad = {k: v for k, v in probes.items() if v != "ok"}
+            if bad:
+                entry["ok"] = False
+                entry["first_broken"] = f"live_probe:{bad}"
+        out["models"][mid] = entry
+        if not entry["ok"]:
+            out["ok"] = False
     return out
 
 
@@ -707,8 +950,13 @@ def run_preflight(env: dict) -> dict:
             "profile": prof, "lane": dec}
 
 
-def _record_denial_metric(env: dict, reasons: list):
+def _record_denial_metric(env: dict, reasons: list, lane_stage=None):
     m = lane_gate.new_metric(env, env.get("executor", "opencode"))
+    # OPS-2626: record the lane stage the denial was evaluated under —
+    # a floor envelope denied on an S3 lane must not land in S1's
+    # qualification window as a phantom S1 failure.
+    if lane_stage:
+        m["stage"] = lane_stage
     m["failure_reason"] = ";".join(reasons)[:500]
     lane_gate.record_metric(m)
     return m
@@ -766,6 +1014,12 @@ def classify_failure_reason(audit: dict, scope_new: list, denials: int,
         return "tool_denial"
     if exit_code == -2:
         return "timeout"
+    pv = audit.get("provider_error")
+    if pv and not verifier_pass:
+        # provider/routing death — infra, not stage evidence
+        # (_executed() excludes provider_*; card
+        # ops-lane-gate-provider-auth-evidence)
+        return pv
     if not landed:
         return "missing_artifact"
     if exit_code not in (0, None) and not verifier_pass:
@@ -874,6 +1128,17 @@ def finalize_independent_review(rd, review_path):
             evidence = review_evidence(rd, env)
             if evidence != pending["evidence_sha256"] or evidence != certificate.get("evidence_sha256"):
                 raise ValueError("review evidence changed or attestation hashes differ")
+            # the run dir is untracked checkout content — a later
+            # reset/clean must not be able to destroy finalized review
+            # evidence (S2 regrad epoch loss, 2026-12-08). Archive into
+            # the checkout-independent lane state dir; resolve still
+            # verifies every byte against review_evidence_sha256.
+            lane_gate.archive_review_evidence(
+                pending["review_id"],
+                {**{name: (rd / name).read_bytes()
+                    for name in REVIEW_FILES},
+                 "landed_artifact": (REPO / env["artifact"]["path"])
+                 .read_bytes()})
             digest = hashlib.sha256(json.dumps(certificate, sort_keys=True).encode()).hexdigest()
             previous = [m for m in lane_gate.load_ledger() if m.get("finalizes") == pending["review_id"]]
             if previous:
@@ -1046,6 +1311,10 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
         print(f"WATCH_EVENTS {rd / 'events.jsonl'}", flush=True)
 
     m = lane_gate.new_metric(env, env.get("executor", "opencode"))
+    # OPS-2626: envelope stage is a floor — the metric records the lane
+    # stage the job was actually admitted under, so qualification
+    # windows and quotas see the run where it ran.
+    m["stage"] = (pre.get("lane") or {}).get("stage") or env["stage"]
     m["attempt"] = attempt
     m["retries"] = attempt - 1
     t0 = time.time()
@@ -1145,6 +1414,8 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
     if fr == "unverified_exit" and needs_independent:
         fr = None
     m["failure_reason"] = fr
+    if audit.get("provider_error"):
+        m["provider_error"] = audit["provider_error"]
     pending_review = needs_independent and not fr
     if observer:
         print(json.dumps({"job": env["id"], "verdict": verdict.get("verdict"),
@@ -1176,6 +1447,7 @@ def _run_attempt(env, prof, pre, args, attempt, observer, max_attempts):
            "write_violations": audit.get("write_violations"),
            "mutating": audit["mutating_commands"],
            "verifier_peeks": audit["verifier_peeks"],
+           "provider_error": audit.get("provider_error"),
            "scope_violations": scope_new, "metric": m,
            "mcp_rendered": man.get("mcp_rendered")}
     (rd / "run.json").write_text(json.dumps(run, indent=1))
@@ -1201,11 +1473,24 @@ def cmd_run(args):
             json.dumps({"job": job_id, "at": now_iso(), "pid": os.getpid(), "source": "profile-controller"}))
     pre = run_preflight(env)
     if not pre["admit"]:
-        m = _record_denial_metric(env, pre["reasons"])
+        m = _record_denial_metric(
+            env, pre["reasons"],
+            lane_stage=(pre.get("lane") or {}).get("stage"))
         print(json.dumps({"admit": False, "reasons": pre["reasons"],
                           "metric": m["job_id"]}, indent=1))
         return 2
     prof = pre["profile"]
+    # OPS-1745: prove the model route resolves before spending a run.
+    # A dead route recorded here is a wall_s=0 denial — routing
+    # evidence, never stage evidence — instead of a burned attempt.
+    probe = model_route_probe(env)
+    if not probe.get("ok"):
+        m = _record_denial_metric(
+            env, [str(probe.get("error") or "preflight:fail")],
+            lane_stage=(pre.get("lane") or {}).get("stage"))
+        print(json.dumps({"admit": True, "preflight": probe,
+                          "metric": m["job_id"]}, indent=1))
+        return 2
     if observer:
         try:
             ready = input(f"Observer {observer}: type 'start {env['id']}' when ready to watch: ")
@@ -1248,8 +1533,17 @@ def cmd_run(args):
         f.unlink()
     st = lane_gate.load_stage()
     st.setdefault("jobs_completed", {})
-    cur = env["stage"]
-    st["jobs_completed"][cur] = st["jobs_completed"].get(cur, 0) + 1
+    # OPS-2626: envelope stage is a floor — the lane's CURRENT stage
+    # (admit decision) owns the quota counter, not env["stage"].
+    # Only executed runs consume quota: provider/routing deaths
+    # (zero-token infra failures, e.g. a budget-capped litellm key)
+    # are excluded from review evidence by lane_gate._executed and
+    # must not burn the stage's job quota either (2026-12-19: five
+    # ADA-key budget-422 deaths consumed the entire S2 quota).
+    cur = (pre.get("lane") or {}).get("stage") or env["stage"]
+    metric = (run or {}).get("metric") or {}
+    if lane_gate._executed(metric):
+        st["jobs_completed"][cur] = st["jobs_completed"].get(cur, 0) + 1
     lane_gate.save_stage(st)
 
     print(json.dumps({**{k: run[k] for k in
@@ -1289,6 +1583,12 @@ def main():
                     help="named human watcher; requires --supervised, a terminal, and end-of-run attestation")
     sp.add_argument("--skip-scope", action="store_true",
                     help="skip before/after git-status scope diff")
+
+    sp = sub.add_parser("preflight")
+    sp.add_argument("job")
+
+    sp = sub.add_parser("models-sweep")
+    sp.add_argument("--timeout", type=int, default=20)
 
     sp = sub.add_parser("finalize-review")
     sp.add_argument("run_dir")
@@ -1341,6 +1641,17 @@ def main():
         man = render_bundle(env, prof, Path(args.out))
         print(json.dumps(man, indent=1))
         return 0
+    if args.cmd == "preflight":
+        env = lane_gate.load_envelope(Path(args.job))
+        pre = run_preflight(env)
+        out = {"admit": pre["admit"], "admit_reasons": pre["reasons"],
+               "model_probe": model_route_probe(env)}
+        print(json.dumps(out, indent=1))
+        return 0 if out["model_probe"].get("ok") else 1
+    if args.cmd == "models-sweep":
+        out = models_sweep(timeout=args.timeout)
+        print(json.dumps(out, indent=1))
+        return 0 if out["ok"] else 1
     if args.cmd == "run":
         return cmd_run(args)
     if args.cmd == "finalize-review":

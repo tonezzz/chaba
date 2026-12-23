@@ -1,0 +1,199 @@
+id: kanban-cms-attention-rollup-render-fixes
+title: kanban-cms.py render fixes — attention rollup, epic rows, truncation labels (dev-kanban page misleading)
+column: done
+updated: 2026-12-19 13:35
+brief: 'Audit docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md (PR #379) found the dev-kanban CMS page structurally
+  misleading: attention queue undercounted ~5x because program: cards bypass column sections. Fix the renderer,
+  not the data.'
+priority: medium
+tags:
+- cms
+- kanban
+- board
+- page
+spec: 'Fix scripts/ada/kanban-cms.py render() per audit findings. REQUIRED: (1) Attention rollup — add a section
+  (or rework Needs attention) that counts ALL review-column cards including program-routed ones, e.g. show total
+  + per-program breakdown; a reader must see the true attention surface (~66 not 13). (2) Render program epic cards
+  ({program}-program) as rows — they are real backlog items currently invisible. (3) Label truncation honestly:
+  Done (15 of 726), Backlog (N of M) style. RECOMMENDED: (4) normalize program-slug values leaking into titles (edge-exhaust-program
+  as a program name); (5) freshness line — show render timestamp + card count source explicitly (already have updated
+  meta; surface it in-page); (6) consider a queued/dispatching indicator since action.status=queued cards sit in
+  backlog column and look idle. Constraints: page contract in ssot.cms.yml unchanged (kind=page domain=dev status=active);
+  keep hash-gated publish; verify by running kanban-cms.py --check locally and diffing section counts vs live board
+  numbers in the audit report. DONE WHEN: --check output shows attention count ~= live review total, epic rows present,
+  labels carry of-N form; PR merged; next publish reflects it (hash changes -> auto republish).'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797650859
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691219-132135-fix-scripts-ada-kanban-cms-py-
+  result: 'exit=0 MCP Server, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691219-132135-fix-scripts-ada-kanban-cms-py-.service:
+    Consumed 1min 12.061s CPU time over 2min 56.080s wall clock time, 1.6G memory peak.'
+  verified: true
+ref: KNB-1749
+comms:
+- at: 2026-12-19 10:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 10:27
+  from: devin
+  text: 'SPEC AMENDMENT (Tony, 2026-12-19) — implement the attention-first INVERSION, not just the rollup patch:
+    column stays the canonical axis (review/doing/backlog/done/lab sections); program becomes a facet — group-by
+    label inside each column section (e.g. under Needs attention show per-program counts then rows), NEVER a router
+    that removes cards from their column. This kills D1+D2+D5 structurally. Keep: epic cards render as rows, Done/Backlog
+    labels carry of-N, freshness timestamp + card-count sourc'
+- at: 2026-12-19 10:27
+  from: devin
+  text: queued for processing
+- at: 2026-12-19 10:27
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:28
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.51 > 1.5)'
+- at: 2026-12-19 10:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.71 > 0.7)'
+- at: 2026-12-19 10:29
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:30
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 10:36
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.53 > 1.2)'
+- at: 2026-12-19 10:39
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 10:46
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 10:59
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 11:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-19T04:46:47Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~249s left)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~156s left)'
+- at: 2026-12-19 11:47
+  from: chaba
+  text: 'con01 defers: staggered release window (~90s left)'
+- at: 2026-12-19 11:48
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~100s left)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:15
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:21
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 13:21
+  from: chaba
+  text: started devin-task-25691219-132135-fix-scripts-ada-kanban-cms-py- on tony-dell (dispatch executor=devin)
+- at: 2026-12-19 13:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [audit-dev-kanban-cms-report-accuracy-vs-d94d7c] AUDIT DONE — report merged:
+    doc; [kanban-cms-attention-rollup-render-fixes] SPEC AMENDMENT (Tony, 2026-12-19) — i; dev-kanban page freshness
+    is meta.updated on ada-cms-pages/dev-kanban; kanban-sy; Card state visible via `GET /cards` flips done→doing
+    on re-queue — check `action; Page column counts filter OUT cms-auto-* and program cards; compare against boar;
+    VI survivorship/PIT audit was already done by same-day siblin'
+- at: 2026-12-19 13:22
+  from: devin
+  text: 'dispatch started — implementing attention-first inversion: column stays canonical axis, program becomes
+    facet inside each column section; epic rows, of-N labels, freshness line, queued indicator'
+- at: 2026-12-19 13:24
+  from: devin
+  text: 'DONE — render() rewritten per spec amendment: column is canonical axis, program is a facet (per-program
+    count line + program column per row). --check shows Needs attention (65 of 68) matching live board-api review=68;
+    epic rows render (trading-lifecycle-program in Backlog); headers carry of-N (Done 15 of 740); freshness timestamp
+    + card-count source in intro; queued/dispatching action.status tagged on rows; -program slug values canonicalize
+    onto their epic. Committed bf8a6f1 + outcome doc on dis'
+- at: 2026-12-19 13:29
+  from: tony-dell
+  text: 'finished (ok): exit=0 MCP Server, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1)
+    | devin-task-25691219-132'
+- at: 2026-12-19 13:29
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 13:29
+  from: chaba
+  text: pushed dispatch/25691219-132135-fix-scripts-ada-kanban-cms-py- to origin
+- at: 2026-12-19 13:29
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 13:29
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 13:29
+  from: chaba
+  text: auto-merged 971a170a (dispatch/25691219-132135-fix-scripts-ada-kanban-cms-py-) → origin/master
+- at: 2026-12-19 13:29
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-132135-fix-scripts-ada-kanban-cms-py-,
+    branch dispatch/25691219-132135-fix-scripts-ada-kanban-cms-py-'
+- at: 2026-12-19 13:35
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-19 13:21
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 13:35
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,71 @@
+# thb-news-sentiment-llm — LLM-score the GDELT THB news corpus on Colab T4.
+# Card: OPS-2742 (colab pack: LLM-scored THB/SET news sentiment backfill).
+#
+# Reuses the devnest-qwen3-8b-hf-prestage snapshot chain verbatim
+# (manifest pin + sha256 file verify + pinned bitsandbytes) — weights
+# are never downloaded on the runtime.
+#
+# Input arrives via inputs/corpus.jsonl (local pack dir, built by
+# scripts/colab/fetch_thb_news_corpus.py on tony-dell — GDELT artlist,
+# resumable slice cache under --workdir).
+#
+# Output contract matches news_sentiment.py's daily CSV
+# (date,score,n_headlines; + = baht bullish) so
+# research/usdthb_sentiment_legs.py + sentiment_overlay_eval.py consume
+# it unchanged. Per-article scores stream to article_scores.jsonl so a
+# deadline stop keeps partial progress (re-run resumes by appending —
+# note: re-running the whole pack re-scores; dedupe downstream by date
+# if a second window is added).
+name: thb-news-sentiment-llm
+requires:
+  - devnest-qwen3-8b-hf-prestage
+needs:
+  gpu_gb: 10
+  ram_gb: 8
+  disk_gb: 45
+  egress_only_ok: true
+timeout_s: 3600
+artifacts:
+  - packs/thb-news-sentiment-llm/out/article_scores.jsonl
+  - packs/thb-news-sentiment-llm/out/daily_sentiment_thb.csv
+  - packs/thb-news-sentiment-llm/out/metrics.json
+  - packs/thb-news-sentiment-llm/out/verdict.json
+  - packs/thb-news-sentiment-llm/out/report.md
+prep: |
+  set -eu
+  test -d /content   # Colab T4 lane only
+  TAR="$NEST_ROOT/packs/devnest-qwen3-8b-hf-prestage/out/qwen3-8b-hf-cache.tar.zst"
+  MAN="$NEST_ROOT/packs/devnest-qwen3-8b-hf-prestage/out/model-manifest.json"
+  test -s "$TAR" && test -s "$MAN"
+  python3 - "$MAN" <<'PY'
+  import json, sys
+  m = json.load(open(sys.argv[1]))
+  want = {"repo_id": "Qwen/Qwen3-8B",
+          "revision": "b968826d9c46dd6066d109eabc6255188de91218"}
+  sys.exit(0 if all(m.get(k) == v for k, v in want.items()) else 1)
+  PY
+  command -v zstd >/dev/null || apt-get install -y -qq zstd
+  mkdir -p /tmp/qwen3-8b-hf
+  if [ ! -s /tmp/qwen3-8b-hf/config.json ]; then
+    tar -I zstd -xf "$TAR" -C /tmp/qwen3-8b-hf
+  fi
+  test -s /tmp/qwen3-8b-hf/config.json
+  python3 - <<'PY'
+  import importlib.util, subprocess, sys
+  mods = ("torch", "transformers", "accelerate")
+  if any(importlib.util.find_spec(m) is None for m in mods):
+      subprocess.check_call([sys.executable, "-m", "pip", "install", "-q",
+                             "transformers==4.51.3", "accelerate==1.6.0"])
+  subprocess.check_call([sys.executable, "-m", "pip", "install", "-q",
+                         "--force-reinstall", "--no-deps",
+                         "bitsandbytes==0.50.2"])
+  PY
+  python3 -c "import torch, transformers, bitsandbytes; assert torch.cuda.is_available()"
+run_sh: |
+  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python3 \
+    "$PACK_DIR/run_sentiment.py" \
+    --model-dir /tmp/qwen3-8b-hf \
+    --manifest "$NEST_ROOT/packs/devnest-qwen3-8b-hf-prestage/out/model-manifest.json" \
+    --corpus "$PACK_DIR/inputs/corpus.jsonl" \
+    --out "$PACK_DIR/out" \
+    --max-seconds 3300

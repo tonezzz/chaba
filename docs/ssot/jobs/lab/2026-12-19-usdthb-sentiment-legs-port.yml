@@ -1,0 +1,49 @@
+title: 'Lab: usdthb_sentiment_legs.py landed — per-leg sentiment join for USD/THB step analysis'
+subtitle: >-
+  Scratch port to research/ (card land-usdthb-sentiment-legs, OPS-2678);
+  GDELT-thb stays context-only per OPS-2456, live lexicon re-test ~2027-01
+icon: flask
+
+decision:
+  summary: >
+    Ported .dispatch-scratch/usdthb_sentiment_legs.py (tony-macbook,
+    2026-12-19 session) to
+    experiments/gold-thb-usd-causality/research/usdthb_sentiment_legs.py
+    so the sentiment<->zigzag-leg join is repeatable. Reads the
+    canonical data/ dir (usd_thb.csv + news_sentiment_thb_hist.csv +
+    news_sentiment_thb.csv), computes 2% zigzag legs, per-leg
+    sent_mean/sent_d/n, the fixed 4-regime rollup (windows from the
+    2026-12-19 binseg run, hardcoded for comparability), lagged daily
+    corr (-2..+2), and the GDELT n_headlines volume block. Construct
+    seam preserved and strengthened: hist (GDELT, context-only per
+    OPS-2456) and live (lexicon) are never averaged — live gets its
+    own leg table + corr block that reports "insufficient overlap"
+    until ~30d of history exists.
+  verification: >
+    Ran on tony-dell lab venv against the live data dir: every leg
+    row, regime row, lagged corr, and volume stat matches the
+    2026-12-19 scratch run to printed precision. Two expected diffs:
+    (1) last leg ends 2026-12-18 not 2026-12-19 — the scratch topped
+    prices up from Yahoo THB=X which served a weekend partial bar
+    dated 12-19; canonical csv ends at Friday's close (use --fresh to
+    reproduce the scratch tail exactly, verified); (2) corr n=1565 vs
+    1566 for the same reason. tony-dell's live usd_thb.csv tail
+    (12-15..12-18, uncommitted appends) uses a different date/value
+    convention than Yahoo labels — the known FX dating seam in
+    data/SEAM.md; it does not move any pivot.
+  first_run_verdict: >
+    Unchanged from scratch: GDELT thb construct too weak for leg
+    attribution — per-leg sent_mean ~0 on every leg, lagged daily
+    corr -0.027..-0.006 (lag 0 = -0.016). Live lexicon covers only
+    2026-12-13->12-18 (n=6) so far: last leg live sent_mean -0.011,
+    corr block correctly reports insufficient overlap.
+
+followups:
+  - "Live-construct re-test ~2027-01: re-run
+    .venv/bin/python research/usdthb_sentiment_legs.py on tony-dell
+    once news_sentiment_thb.csv has ~30d — the live leg table and
+    corr block activate automatically, no code change needed."
+  - "usd_thb.csv appends on tony-dell (uncommitted) label recent FX
+    sessions one day earlier than Yahoo's UTC bar labels with ~0.02
+    close diffs on 12-15/12-16 — worth a SEAM.md note or collector
+    audit if leg-level work keeps hitting the tail."

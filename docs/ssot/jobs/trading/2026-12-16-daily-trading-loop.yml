@@ -1,0 +1,118 @@
+title: 'Daily trading loop Phase 1 — pre-open brief + post-close reconcile'
+subtitle: Orchestration layer over trading-shadow-alerts; Tony directive 2026-12-16
+date: 2026-12-16
+icon: clock
+
+card: daily-trading-loop-pre-open-opportunitie-726e7d
+parent: trading-strategy-evaluation-program
+
+jobs:
+  - trading-daily-brief     # 08:45 ICT tony_dell
+  - trading-daily-reconcile # 17:30 ICT tony_dell
+
+spec:
+  source: >
+    Tony directive 2026-12-16 (chat): 'generate top investment
+    opportunities (what, when, why, methods) before and after each
+    market open, analyze reality while it's going on, summarize when
+    closed — evaluate/benchmark our god/strategies/clawbot, close the
+    loop as we learn.' Routing addendum (card comms ~09:06): every loop
+    output also posts to the Telegram ChabaGold group.
+  scope: >
+    Phase 1 of 3 = the visible daily loop. Phase 2 (intraday tracking
+    ~12:45/16:00 vs plan, publish only on material deviation) and
+    Phase 3 (weekly learning digest — theories gained/lost evidence,
+    promote/retire threshold flags for Tony decision, never
+    auto-promote) are deferred; the journal schema and loop_state
+    layout leave room for both.
+
+architecture:
+  summary: >
+    daily_loop.py is an orchestration layer ON TOP of
+    shadow_alerts.py — shadow-alerts stays the single writer of
+    signal-transition journal records (entry/exit) and staged alerts.
+    daily_loop adds kind=plan (one per active registry strategy per
+    day) and kind=reconcile (one per day, carries the scoreboard
+    snapshot) records to the SAME append-only journal.jsonl, plus
+    marks.jsonl (trading-daily-marks/v1) for intraday-sourced EOD
+    marks, and loop_state.json for its own dedupe/run state.
+    state.json remains shadow-alerts-owned — daily_loop never writes
+    it (the wiki-page dedupe hash lives in loop_state.json instead).
+  active_set: >
+    Registry strategies with status incubate-paper|candidate get a
+    daily plan: mai-dual-momentum, sector-mom12, vi-quality-value,
+    sector-mom12-ls, set-daily-gainer-ls, session-intraday.
+    dead/retire/reject keep journal provenance but no live intent.
+    A new active strategy without a plan builder gets an explicit
+    'monitor — no daily adapter yet' plan, never silence.
+  brief: >
+    ~08:45 ICT (after= trading-shadow-alerts.service so a persistent-
+    catchup state refresh lands first; before the 09:30 pre-open).
+    Builds one plan per active strategy — {what, when, why=which
+    conditioners fired, method=strategy id, invalidation} — from
+    shadow-alerts state + registry + regime inputs (SET mom6_126d,
+    SET trailing-6m month-end regime with the set-sector-paper ledger
+    row as authoritative gate, MAI dual-momentum conditioners via
+    score_wave1.load_mai). NO-OP days are explicit plans
+    ('flat — regime gate down'), never silence. Publishes
+    board-api /publish kind=milestone (idempotent
+    daily-brief:<date>:<hash8>) fanning to the 'SET stocks' TG topic +
+    board comms + json ledger, posts the same body to ChabaGold via
+    tg_send.send_gold_bot (relay fallback :8919 thread 287
+    project=gold-trade), refreshes the Reports journal wiki page.
+  reconcile: >
+    ~17:30 ICT (after= set-intraday-collect.service — waits out a
+    slow 17:15 collect; EOD fallback keeps it correct either way).
+    Marks every open journal position at today's close —
+    set_intraday 1h archive -> EOD last close -> stored mark ->
+    unmarked — appends marks.jsonl, re-checks the morning's plan
+    records against post-close regime (today's index closes overlaid
+    onto EOD inputs; USDTHB has no intraday feed and is noted stale,
+    not silently used), classifies closures {hit|miss|invalidated}
+    with attribution {signal|regime-flip|data-gap|administrative},
+    computes the per-strategy scoreboard (hit rate, mean net vs
+    benchmark net of the same 0.15%/side cost via sw.COST_BASKET),
+    appends one kind=reconcile record. /publish milestone ONLY on
+    material deviation (closures or plan deviations) — quiet days
+    stay journal+wiki+ChabaGold only (noise policy).
+  marks: >
+    marks.jsonl records {date, strategy_id, ticker, close, source}.
+    shadow_alerts.overlay_marks() lets a stored daily mark win over
+    the EOD panel mark when at least as fresh, so the wiki 'last'
+    column never regresses after an intraday-sourced mark lands.
+
+artifacts:
+  - experiments/trading-strategy-eval/daily_loop.py (new, ~1100 lines)
+  - experiments/trading-strategy-eval/shadow_alerts.py (extended —
+    MARKS_SCHEMA, journal_read/marks_append/marks_latest/overlay_marks/
+    eod_mark helpers, _fold_journal position-family guard,
+    render_journal_page plan/reconcile/scoreboard sections,
+    overlay wiring in main)
+  - docs/ssot/infrastructure/ssot.jobs.yml (trading-daily-brief +
+    trading-daily-reconcile entries)
+  - systemd/generated/tony_dell/trading-daily-{brief,reconcile}.{service,timer}
+
+verification: >
+  Live first runs on tony-dell 2026-12-16 ~09:29 ICT against production
+  ~/set-eval/shadow-alerts: brief rc=0 — 6 plan records appended,
+  ChabaGold TG message_id=24, /publish evt-7bbfbabf95355a77
+  board+telegram(tg:393)+json delivered, wiki revid 1910; reconcile
+  rc=0 — reconcile record + 10 bootstrap closures, ChabaGold
+  message_id=25, /publish delivered with telegram sink correctly
+  suppressed by the 600s noise throttle, wiki revid 1911. 2026-12-16
+  was a genuine all-flat regime day (SET mom6 -7.8%, regime6m -9.4%,
+  ledger regime_up=0, MAI below SMA200) — the NO-OP path is the
+  verified path. Units installed via render-jobs --install:
+  trading-daily-brief.timer + trading-daily-reconcile.timer both
+  enabled/active (next fires 2026-12-17 08:45 / 2026-12-16 17:32
+  ICT); condition_path skips service runs until daily_loop.py lands
+  in the exec checkout via merge + chaba-repo-sync.
+
+followups:
+  - Phase 2 intraday tracking (~12:45/16:00 mark-vs-plan, publish
+    only on material deviation) — same file, new mode
+  - Phase 3 weekly learning digest (Sunday) — registry promote/retire
+    threshold flags for Tony decision
+  - first scheduled timer fire verification after merge+sync
+    (jobs-render-drift.py will flag declared-but-uninstalled until
+    then — units ARE installed, only the script path is pending)

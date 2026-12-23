@@ -252,6 +252,9 @@ PY
 
 mddb_job() { # id status summary question — job/<id> doc in devin-handoff,
     # the ledger Ada's devin_pending and the Report dispatch layer read.
+    # Posted through the board-api /memory write door (SEC-2236): the
+    # devin-handoff bank is registry-governed write_policy=confirmed,
+    # so the service writer asserts confirmed.
     local id="$1" st="$2" summ="${3:-}" q="${4:-}"
     # rc propagates from curl (pipefail): the caller only stamps jobdoc_at
     # and counts the channel when the ledger write actually landed —
@@ -260,7 +263,7 @@ mddb_job() { # id status summary question — job/<id> doc in devin-handoff,
     ID="$id" ST="$st" SUMM="$summ" Q="$q" python3 - <<'PY' | curl -sf -m 30 \
         --retry 2 --retry-delay 2 \
         -X POST -H "Content-Type: application/json" -d @- \
-        "$MDDB/add" >/dev/null 2>&1
+        "${BOARD_API:-https://idc03.taila0626a.ts.net:10000}/memory" >/dev/null 2>&1
 import json, os, socket
 from datetime import datetime, timezone
 meta = {"kind": ["job"], "status": [os.environ["ST"]],
@@ -276,9 +279,11 @@ if os.environ.get("Q"):
     body += f"\n\nNeeds input: {os.environ['Q']}"
 if os.environ.get("SUMM"):
     body += f"\n\n{os.environ['SUMM'][:2000]}"
-print(json.dumps({"collection": "ada-ha-bank-devin-handoff",
+print(json.dumps({"op": "put", "bank": "devin-handoff",
                   "key": "job/" + os.environ["ID"], "lang": "en",
-                  "contentMd": body, "meta": meta}))
+                  "contentMd": body, "meta": meta,
+                  "confirmed": True, "tool": "devin-dispatch-watch",
+                  "from": "chaba"}))
 PY
 }
 

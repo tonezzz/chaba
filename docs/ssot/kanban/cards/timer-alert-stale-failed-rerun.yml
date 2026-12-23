@@ -1,0 +1,31 @@
+id: timer-alert-stale-failed-rerun
+title: timer-alert cards re-dispatch on stale failed state until next scheduled run
+column: backlog
+updated: 2026-12-19 20:02
+priority: medium
+tags:
+- process
+- timer-alert
+spec: 'Observed 2026-12-19 on timer-alert-idc02-jev-retrain: the underlying service was fixed (ada-voice PR #29,
+  verified live on idc02) but the card re-dispatched 5+ times in one day because timer-sentinel keeps alerting on
+  the last recorded result=exit-code (2026-12-13 run) until the next scheduled run (Sun 2026-12-20 05:00) produces
+  a success. Each dispatch is a no-op verify that burns a runner slot. Options: (a) timer-sentinel should suppress
+  re-alert when a verified-close/no-op comms exists for the same failure signature, (b) provide a acknowledge/fix-verified
+  action that clears the alert state without waiting for the next run, (c) accept the noise but rate-limit re-dispatch
+  per card. Recommend (b) — a board action that marks the alert acknowledged so the sentinel stops re-firing; the
+  Sunday run then confirms for real.'
+ref: OPS-2711
+comms:
+- at: 2026-12-19 18:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 18:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 20:02
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

@@ -1,0 +1,58 @@
+== Predictive maintenance → market tail-risk ==
+
+'''What PdM is:''' industrial predictive maintenance instruments a machine with sensors, builds condition indicators from the readings, detects degradation/anomaly signatures BEFORE failure, and estimates Remaining Useful Life (RUL) so maintenance happens while there's still time. The transferable lessons are not "predict the failure instant" but: (1) monitor a ''health state'', (2) find precursor signatures, (3) express output as a probability/time-to-threshold with honest uncertainty, (4) most observations are healthy — it is a rare-event problem, like RUL on machines that mostly don't fail.
+
+== Mapping to gold/USD/THB ==
+
+PdMMarket analog
+Sensors (vibration, temp)Price/vol series, CFTC COT positioning, news sentiment, macro stress (credit spreads, DXY, real yields, VIX)
+Condition indicator / health indexComposite stress score: realized-vol percentile, vol-of-vol, COT extreme, sentiment z-score, cross-asset dislocation
+Anomaly detectionk-NN distance-to-training-neighborhood (already prototyped: research/trended_anomaly.py), isolation forest
+RUL estimateHazard model: P(|move| > k·σ within h days) — survival/rare-event classification, NOT a point forecast
+Failure eventLabel: daily |r| in top ~2% (or barrier breach), signed for up-jump vs down-jump
+Retraining on failure dataMonthly walk-forward refit, point-in-time only (docs/kb/point-in-time-backtest.md)
+
+== Key caveats (honest priors) ==
+
+* '''Hazard, not timing.''' Success = calibrated probability lift over base rate (e.g. 3–5×), not "gold jumps Tuesday". Even that is valuable for a physical 66 BG YLG position that can't day-trade anyway (0.12% round-trip).
+* '''Reflexivity.''' Markets aren't machines — participants see the same signals and adapt; a predicted jump can be traded away. PdM works because degradation is causal and roughly monotone; financial "failure" is often endogenous.
+* '''The precursor lives outside gold's own series.''' A default-cascade → safe-haven bid shows up first in credit/funding stress (HY OAS, funding spreads, vol), not in XAU prints. Gold-only features will under-predict the very event Tony suspects.
+* '''THB leg amplifies — now measured.''' XAU/THB = XAU/USD × USD/THB. Recon on 2003-12→2026 (THB=X extended): h5 up-jumps 660 vs USD-leg 551 (+20%), with 253 THB-only up-jump days driven by baht weakness — but era-dependent (ratio 1.86 in 2009-15, 0.90 post-2016). Matters for the THB-settled YLG position; card gold-jump-hazard-thb-leg (OPS-2340) builds the THB-leg labels + baht features.
+
+== Terminology correction ==
+
+"Default" and "force-sale" are different links in the same chain. '''Default''' = borrower fails to meet debt obligations (a credit event). '''Force-sale''' is not the term of art — the standard names are '''distressed sale / fire sale / forced liquidation / margin-call (deleveraging) cascade''': price-insensitive selling to meet obligations. The gold-jump chain is: credit stress builds → default(s) or near-default → (a) forced selling of risky assets AND (b) safe-haven bid into gold/USD. Note gold often jumps on the ''fear'' of default before any default prints — which is exactly the window a PdM-style precursor monitor covers. Also note forced liquidation can hit gold itself short-term (March 2020: gold sold off WITH risk assets first, then rallied) — the jump can be whippy in both directions.
+
+== Where it landed in chaba ==
+
+Prior gold-lab work predicted ''direction'' (THB→XAU signal, COT gate — verdict: marginal). The jump-hazard framing is a different, better-posed target. Card <code>gold-lab-jump-hazard</code> specs the build: rare-event labels on data/xau_usd.csv, features from existing collectors (vol regime, COT percentile, sentiment z, anomaly distance) + phase-2 free FRED credit-stress series (HY OAS, VIX, real yield, broad dollar), walk-forward evaluation, event-study of the biggest historical jumps, output data/jump_hazard.csv → possible gold_tg_report alert after eval.
+
+== Results — first dispatch landed (OPS-2300, 2026-12-13) ==
+
+<code>research/jump_hazard.py</code> ran the full PdM loop PIT-clean: LR + HistGB on 30 features, monthly walk-forward. Base rates: up-jump (>+2.5%) 1.38%/day, 6.37%/5d. '''h5 top-decile lift 4.08x, Brier beats climatology''' (only combo that does); h1 lift ~3.8x but miscalibrated — use score percentile, never raw p. Event study: credit score ≥0.90 in prior-5d for 8/12 covered jumps vs 17% baseline (~3.9x enrichment; COVID week scored ~0.99). '''Credit-FRED leg alone beat gold+local features at both horizons''' — the default-cascade hypothesis is supported: vol/real-yield/credit-spread/dollar/funding complex carries the signal. Verdict: earns a paper/informational slot in tech_snapshot; NOT alert-grade (3-of-4 top-decile days are false positives). Report: docs/reports/2026-12-13-gold-jump-hazard.md. Follow-up: method bake-off card gold-jump-hazard-bakeoff (survival/EVT/anomaly/LLM-judge incl. JevTeam /v1/systemone/CNN-GAF/Colab T4 + pre-2011 data extension via BAA10Y-backbone).
+
+== Data extension delivered (2026-12-13, bake-off lane-D support) ==
+
+Spliced gold series built and staged on tony-dell exec <code>data/</code>: <code>xau_usd_spliced.csv</code> = Perth Mint spot mid 1991-06→2000-08 + GC=F 2000-08→2026-12 (9,440 days, +76% jump events vs the 2011+ sample; includes the Sep–Oct 1999 CBGA rally and 1997–98 Asia stress). Dead ends verified: LBMA JSON feed 403s fleet-wide, FRED dropped gold fixings 2022, Stooq JS-gated, pre-1991 has no keyless daily source. Caveats: splice-day return flagged in meta.json; GC=F 2026-01-30 −11.4% looks like a Yahoo roll artifact — verify before trusting labels near it.
+
+== Extended-sample rerun results (2026-12-13, 35y splice) ==
+
+Full walk-forward rerun on the 35y splice (9,439 days, 132 up-jumps, JH_MIN_POS=4): base rates up_h1 1.40%/d, up_h5 6.19%/5d (584 events), dn_h5 7.47%. '''h5 credit-LR top-decile lift 3.66''' (24.0% vs 6.57% base; was 4.08 on the 2011+ sample — diluted by more regimes and thin pre-2000 credit coverage, still strong). h1 lift 3.49. Event study h5: '''10/15 top jumps had score ≥0.90 in prior 5d vs 19.9% baseline''' — every 2008 crisis jump scored 0.91–1.00 beforehand, 1999 CBGA cluster 0.95–0.99. Misses: 2001-09-14, 2001-05-18, 2009-03-19, 2026-02-03 (0.89). Two honest caveats: Brier 0.0626 ≈ climatology 0.0614 on the extended sample (ranking holds, calibration weaker in thin early-era OOS windows — use score percentile, not raw p); AB_combined again underperforms credit-FRED alone — gold-local features dilute the signal. Takeaway: the credit-complex precursor generalizes across 35 years and four crisis eras; the model is a regime detector for credit stress, and gold-local chart features add nothing.
+
+== Down-jump direction + daily wiring (2026-12-13) ==
+
+The script only modeled up-jumps; a <code>--label dn</code> variant (scratch patch, same harness) adds the down direction. Results on the 35y splice: dn base rates are HIGHER (1.69%/d, 7.47%/5d vs up 1.40%/6.19%) and top-decile lift is comparable (~3.1–3.3x) — but the event-study asymmetry is the finding: only '''5/15 biggest down-jumps''' had score ≥0.90 in the prior 5d (vs 10/15 for up). The credit complex predicts the safe-haven ''bid'' far better than the fear ''flush'' — down-moves are more idiosyncratic (post-rally profit-taking, whippy liquidation). Practical read for a physical holder: the gauge warns well before up-jumps; for down-jumps treat it as a weak caution, not a warning. Card <code>gold-jump-hazard-daily</code> (OPS-2309) upstreams --label{up,dn,abs2} and wires daily scoring into the gold-thb-usd-lab 06:30 chain so jump_hazard_*.csv accumulates live — the ~30–60d evidence clock gating any alert slot. Watch out: prediction checkpoints in data/ make reruns silently reuse stale OOS preds — the card specs a --fresh flag for daily use.
+
+'''abs2 (any-big-move) completes the trilogy:''' h5 lift 3.27, event-study 6/15 flagged (40%). Full directional map — up 67% / abs2 40% / dn 33% of biggest jumps flagged beforehand. The score is not a generic vol gauge: it specifically enriches ''up''-jumps, because credit stress → safe-haven bid is the clean causal chain while down-moves are idiosyncratic. Elevated score ≈ "big move more likely, and a crisis-driven one probably resolves UP first" (the March-2020 flush-then-rip pattern).
+
+== Flagship validation — 2026-01-30 gold crash (verified real) ==
+
+On Friday 2026-01-30 gold futures settled −11.4% at $4,745.10 — the biggest one-day dollar decline on record (WSJ/CNBC/Reuters/AP); silver fell 31–36%, worst since 1980. Trigger: Trump's Kevin Warsh Fed-chair nomination → dollar spike → profit-taking cascade + margin calls after a parabolic run to ~$5,600. Verified real via three independent ETFs (GLD/IAU/GLDM all −10%) — an earlier "roll artifact" flag was retracted. '''The dn-h1 hazard score was ≥0.90 on all 5 days before the single biggest down-jump in the 35-year sample''' — the credit-stress complex flagged maximum fragility before the worst gold day on record, exactly the forced-liquidation cascade class the project set out to catch. Caveat: it was positioning/liquidity-driven, not a credit default — but same precursor signature. Spot settled ~$4,895 (−9%) vs futures $4,745 — futures overshot ~3% on forced liquidation; tail days embed liquidity dislocations. Silver's −36% makes the XAG transfer case stronger.
+
+== Bake-off verdict (OPS-2302, 2026-12-13 — all 4 lanes complete) ==
+
+Method bake-off on the same PIT harness: '''EVT-GPD on gold rv20 residuals (evt_vol) is the only winner''' — h5 lift 4.31 / Brier 0.0532 vs LR baseline 4.08/0.0553, wins both horizons. '''LR+evt_vol ensemble = recommended primary (~4.6 lift / 0.052 Brier)''' — independently confirmed by rank-average test (4.60, rank-corr 0.457 = orthogonal signal). Everything else fails: all LLM judges (best qwen3-14b only parity, spearman 0.42 = same signal; JevTeam small models produce ordinal buckets, no added lift); all DL (best GAF 2.71 — ~287 events too thin); data extension to 2000 replicates lift 3.82 (consistent with 35y splice 3.66). Takeaway: the credit-complex + EVT-tail combo is the answer; fancy methods don't beat it. Report lands with the dispatch merge.
+
+== Fusion finding — hazard × direction (2026-12-13) ==
+
+Joined live <code>jump_hazard_up.csv</code> scores to <code>predictions.csv</code> directional signals (2015-06→2026-12, n=2998): directional accuracy is ~+3–4pp ''better'' in high-hazard regimes (score≥0.90: 55.6% vs 51.8% for threshold signals; consistent across all signal variants), and |next-day return| rises 0.66%→0.88% mean / p95 1.8%→2.8% across hazard quintiles. '''Hazard does not degrade the directional edge — high-hazard + signal-aligned is the highest-conviction window.''' Use as a tilt (position sizing/patience), never as a gate that suppresses signals. Caveat: suggestive not proven (n~200 in top bucket); confirm on the live accumulation window.

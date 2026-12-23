@@ -29,6 +29,18 @@ sections:
   notable_replies:
     source: "agent comms addressed to Tony or containing decisions"
     renders: "one line each — what the team told you, newest first"
+  research_pulse:  # added 2026-12-19, card ops-tg-research-digest
+    source: "latest docs/reports/vi-scoreboard-*.json (vi-scoreboard-weekly,
+      KNB-2519); cards tagged `research` touched in window; pending
+      docs/reports/assessments verdict drafts; open board requests;
+      ~/.local/state/{kanban-notify,nest-queue-watch,
+      devin-dispatch-tg-watch}.jsonl watcher sinks (COMMS_OPS_SINK_DIR)"
+    renders: "'## Research & VI pulse' — VI scoreboard headline + forward
+      rows, study findings (linkage/FDI/bank-credit/tech-shock cards),
+      verdict queue depth, cards awaiting Tony decision, batched ops
+      events. Rides the same tony-team-digest CMS page + narration —
+      a section, not a new message (tg-channels-control-surface
+      2026-12-15 open decision 1)."
 
 living_and_evolving:
   live: "published to ada-cms-pages/tony-team-digest every morning+evening edition; the page is the living document, history in docs/reports/comms-digest/"
@@ -51,9 +63,21 @@ narration_delivery:
     kaewta->KK-HA). Job doc:
     docs/ssot/jobs/reports/2026-11-17-narrated-comms-digest.yml
   lanes:
-    ada:    {relay: ada-tg-relay, listen: "127.0.0.1:8911", chats: "Tony DM + group", tag: ada, state: live}
+    ada:    {relay: ada-tg-relay, listen: "127.0.0.1:8911", chats: "Tony DM + ada-ha group -5410424865 + ChabaGold -5509945331 (mention-gated inbound, card ops-ada-chabagold-lane)", tag: ada, state: live}
     kaewta: {relay: ada-tg-relay-kk, listen: "127.0.0.1:8913", chats: "KK-HA group", tag: kaewta, state: live}
     chaba:  {relay: none, listen: none, chats: "LINE (blocked: Yomi token revoked); no TG lane yet", tag: chaba, state: pending}
+  ops_event_batching:  # added 2026-12-19, card ops-tg-research-digest
+    rule: |
+      The three low-priority ada-ha group watchers — kanban-notify (5m),
+      nest-queue-watch (15m), devin-dispatch-tg-watch (5m) — no longer
+      live-post every state change. Their jobs run
+      BOARD_NOTIFY_CHANNEL=file with stable per-host sinks
+      (~/.local/state/<name>.jsonl, NOT the /tmp default) and the digest's
+      "Ops event watch" subsection rolls the window's events up twice
+      daily (tg-channels-control-surface 2026-12-15 open decision 2).
+      Live TG stays for board requests (board_notify ha/tg) and dispatch
+      FAILED alerts (devin-dispatch-watch HA push). Rollback per job:
+      BOARD_NOTIFY_CHANNEL=tg + BOARD_NOTIFY_TG_CHAT_ID=-5410424865.
   narration:
     source: "the digest sections — persona narrates ALL channels' activity, not just its own lane"
     voice: "each persona's model (Gemini normally); when billing/quota is down, OpenRouter fallback generates the text — the channel never goes silent over a provider outage"

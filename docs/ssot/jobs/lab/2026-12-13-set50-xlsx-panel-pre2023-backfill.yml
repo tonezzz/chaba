@@ -1,0 +1,19 @@
+title: SET50 xlsx_panel pre-2023 backfill — news-API enumeration + predecessor lineage
+subtitle: Card set-fundamentals-pre2023-backfill — 5y rolling window is the hard ceiling; 51/51 tickers now span 2021-2026
+icon: database
+
+report:
+  status: completed
+  completed_at: 2026-12-13
+  summary: |
+    Extended experiments/gold-thb-usd-causality xlsx_panel.jsonl from    ~3-4y (2023+) to 6y (2021-2026) for all 51 SET50 tickers.
+    ENUMERATION (the real work): SET's Nuxt frontend calls    GET /api/set/news/search?symbol=<T>&perPage=20&page=<N>&fromDate=..    &toDate=..&lang=th — page is ZERO-indexed, perPage>20 silently    returns empty, and search enforces a rolling ~5y window    (resolve_window_start probes today-1820d); the detail endpoint has no    date cap. Both need the Playwright/xvfb cookie jar (Incapsula).    enum_set_filings.py walks ticker x year-chunk, pre-filters    filing-like headlines, detail-fetches downloadUrls ->    filing_urls_pre2023.jsonl (6162 rows) + news_index_pre2023.jsonl    (13793 audit items).
+    PREDECESSOR LINEAGE: four SET50 tickers had gaps because the current    symbol is a post-merger successor; /api/set/company/delisted-company    maps BANPUU->BANPU, TRUEE->TRUE, GULFI->GULF, NTL->TIDLOR.    Re-enumerated the 4 old symbols (+229 rows) and remapped with    prev_symbol stamped. Excluded BPP/DTAC/INTUCH (merged-in; their    standalone FS are not the successor's).
+    SIDE LANES (documented, not harvested): one-report zips are capped at    5 and PDF-only (one_report_urls.jsonl, 254 rows, kept separate);    dat/f56/F<company4>T<ccyy>.zip is guessable to ~2013 but PDF-only;    other endpoints serve the latest period only. Pre-Dec-2021 quarterly    FS xlsx has NO public lane — the ~5y window is the ceiling (DONE-WHEN    >=5yr met; the ~2015 goal needs SET XBRL repo / DBD / commercial).
+    PARSER BUG FIXED: .XLS-named files that are really xlsx content now    sniffed by PK magic and retried with the xlsx reader (BEM/BTS/PTT/    VGI/DELTA ~6-21 -> ~60 rows); panel rebuilt (1334 zips -> 3799 rows).    QC QUARANTINE: 4 systematically mis-parsed workbooks (SCB, KBANK,    BDMS, TIDLOR zips) dropped 9 rows, BDMS relabeled Q32024->Q12025; gate    0 hard / 61 warn PASS. Re-quarantine the same 4 if xlsx_panel.done is    ever wiped.
+    RESULT: xlsx_panel.jsonl = 3790 rows, 51 tickers, every ticker spans    2021-2026. filings/ grew 187MB -> 600MB (1091 new zips, 1 dead link).    Daily/weekly collectors unaffected (append-forward, parser    backward-compatible).
+lessons:
+  - "set.or.th news API: page is 0-indexed, perPage<=20, rolling ~5y window on search only — detail endpoint has no date cap."
+  - "Delisted-company lineage matters: post-merger successors show a news gap exactly at the delist date; re-enumerate old symbols."
+  - "SET zips misname xlsx content as .XLS — sniff PK magic, don't trust extensions (openpyxl ext-check vs xlrd content-check)."
+  - "Duplicate/amended filings per period are common — QC quarantine beats heuristic heroics when a good sibling row exists."

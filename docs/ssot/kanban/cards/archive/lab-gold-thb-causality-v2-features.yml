@@ -1,0 +1,188 @@
+id: lab-gold-thb-causality-v2-features
+title: 'Lab v2: sentiment + institutional features for gold/THB/USD model'
+brief: 'Extend the rebuilt gold lab (gold-thb-usd-lab daily job, live 2026-12-06) with non-price features. News
+  sentiment is already collecting (data/news_sentiment.csv, lexicon scorer); still needed: CFTC COT managed-money
+  positioning (weekly, free), DXY/TIPS yields, and the sentiment-vs-THB signal integration test once ~30d of sentiment
+  history exists. Also flip NEWS_SENTIMENT_SCORER=llm when the gemini proxy (:4000) recovers — it timed out 2026-12-05.'
+column: done
+lab:
+  hypothesis: news sentiment and/or COT positioning add directional accuracy beyond the THB->XAU causality signal
+  metric: sentiment-gated or sentiment-augmented variant beats 58.2% OOS baseline on score_window
+  review_by: '2027-01-15'
+note: 'Parent: lab-gold-thb-causality (done). Infra landed 2026-12-05: collect.py (Yahoo daily, 6 series), news_sentiment.py,
+  .venv on tony-dell, ssot.jobs gold-thb-usd-lab daily 06:30. Fresh baseline: Granger THB->XAU F=33 p~0; walk-forward
+  Sharpe 1.64 vs BH 0.57; score_window last-30 56.7% (metric not met). COT source: cftc.gov deafut.txt contract
+  088691 GOLD.'
+updated: 2026-12-21 04:21
+comms:
+- at: 2026-12-06 16:36
+  from: devin
+  text: 'Overlap note: Education:Gold-Thb-Usd-Vector-Analysis (older vector-analysis lesson) now overlaps with the
+    new Education:Gold-Lab-THB-Causality-How-To-Read leaf filed 2026-12-06. Consider consolidating or cross-linking
+    during v2 work — the old page predates the rebuilt collector.'
+- at: 2026-12-07 15:46
+  from: devin
+  text: 'Strategy-ideas consolidation filed: Education:Gold-Thb-Usd-Strategy-Ideas (lesson-c310f06a931f) — indexes
+    all OPS-2049 hypothesis verdicts + new actionable rules. Headline for v2: conversion-timing rule — after >3%/5d
+    XAU rallies USD/THB drifts -1.51% by 90d (n~50); convert within ~3 weeks, never park 90d. Also: regime-edge
+    trigger (34.85 cap / 30.90 floor) as a two-factor gate with the THB->XAU signal for gold-sale timing. Infra
+    dependency: OPS-2050 (THB=X/DXY intraday into collectors).'
+- at: 2026-12-08 20:55
+  from: devin
+  text: 'COT leg landed 929f374dcd1: score_window.py cotgate variant — threshold signal suppressed at mm_net 3y-extremes
+    (pctile>0.9/<0.1, +4d publication lag). First run: OOS 58.55% vs threshold 58.01% (+0.5pp, marginal), window-30
+    36.7% vs 40% — gate cut 30% of predictions, no accuracy gain. Verdict so far: COT positioning does NOT clearly
+    augment the THB->XAU signal. Remaining: sentiment leg — news_sentiment.csv accumulating since ~Dec-5, ~30d needed
+    (~Jan-4); gemini proxy :4000 still down so lexicon '
+- at: 2026-12-10 01:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-10 10:22
+  from: chaba
+  text: classified as devin (kw:feature conf 1.00)
+- at: 2026-12-10 10:22
+  from: chaba
+  text: queued for processing
+- at: 2026-12-10 10:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-10 10:22
+  from: chaba
+  text: '[auto-dispatch] wave 51 (2026-12-10 10:22): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-10 10:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.96 > 0.7)'
+- at: 2026-12-10 10:24
+  from: con01
+  text: claimed
+- at: 2026-12-10 10:24
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-10 10:24
+  from: chaba
+  text: started devin-task-20261210-102431-goal-integrate-sentiment-featu on con01 (dispatch)
+- at: 2026-12-10 10:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): `test_control_pane_projection.py::test_card_record_is_the_pane_card` is a
+    live-d; [sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176] attempt 2 on tony-dell: attemp; Bare-tid `git log
+    --grep` substring-matches unrelated history — grep the full `d; Live idc03 proxy runs host-local uncommitted
+    code (free-key ring + gateway) — re; Once litellm.cache exists the router injects caching=True into EVERY call
+    — per-; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly '
+- at: 2026-12-10 10:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-102431-goal-integrate-sentiment-featu no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-10 10:32
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261210-102431-goal-integrate-sentiment-featu on con01 still dirty —
+    6 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-10 10:34
+  from: con01
+  text: 'finished (failed): exit=1  exited, code=exited, status=1/FAILURE | devin-task-20261210-102431-goal-integrate-sentiment-featu.service:
+    Faile — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-10 10:34
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-10 11:04'
+- at: 2026-12-10 10:34
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-10 10:37
+  from: tony-dell
+  text: claimed
+- at: 2026-12-10 10:37
+  from: chaba
+  text: started devin-task-25691210-103730-goal-integrate-sentiment-featu on tony-dell (dispatch)
+- at: 2026-12-10 10:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): `test_control_pane_projection.py::test_card_record_is_the_pane_card` is a
+    live-d; [sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176] attempt 2 on tony-dell: attemp; Bare-tid `git log
+    --grep` substring-matches unrelated history — grep the full `d; Live idc03 proxy runs host-local uncommitted
+    code (free-key ring + gateway) — re; Once litellm.cache exists the router injects caching=True into EVERY call
+    — per-; Probing via `litellm-chaba.env` `LITELLM_KEY` works directly '
+- at: 2026-12-10 10:41
+  from: devin
+  text: 'attempt 2 on tony-dell: attempt-1 branch never pushed (6 dirty files lost on con01) — redoing cleanly.
+    Plan: sentgate+sentaug variants in score_window.py, run vs live data (news_sentiment.csv has 5d so far — eval
+    will be preliminary, ~30d gate stands), consolidate vector-analysis lesson, job doc with metrics.'
+- at: 2026-12-10 10:47
+  from: devin
+  text: 'sentiment leg landed d9ca49ec042 (attempt 2, tony-dell): score_window.py now scores sentgate (suppress
+    THB call when sentiment opposes), sentaug (|sent|>=0.10 takes the call), sentsolo (pure sentiment) + sentiment_coverage
+    block isolating covered days vs threshold. First run vs live data: threshold OOS 57.98%/last-30 40.0%; sentgate
+    57.96%, sentaug 57.91%, sentsolo 0/3 — only 3 OOS days have sentiment coverage (Dec 6-8), so NO verdict possible
+    yet; ~30d gate (~Jan-4) stands, card review_by 2027-'
+- at: 2026-12-10 10:49
+  from: chaba
+  text: 'merge-sweep: merged 4834f0ed (dispatch/25691210-103730-goal-integrate-sentiment-featu from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691210-103730-goal-integrate-sentiment-featu.md)
+    — auto-closed'
+- at: 2026-12-10 10:49
+  from: local
+  text: 'pub milestone: card verified: lab-gold-thb-causality-v2-features on idc03 — merged 4834f0ed (dispatch/25691210-103730-goal-integrate-sentiment-featu
+    from tony-dell) -> origin/master — verified — a — merged 4834f0ed (dispatch/25691210-103730-goal-integrate-sentiment-featu
+    from tony-dell) -> origin/master — verified — auto-closed [evt-a597c277c62fa837]'
+- at: 2026-12-10 10:49
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691210-103730-goal-integrate-sentiment-featu,
+    branch dispatch/25691210-103730-goal-integrate-sentiment-featu on tony-dell'
+- at: 2026-12-10 10:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 10:51
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:51
+  from: chaba
+  text: pushed dispatch/25691210-103730-goal-integrate-sentiment-featu to origin
+- at: 2026-12-10 10:51
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-10 10:51
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691210-103730-goal-integrate-sentiment-featu - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 21:29
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261210-102431-goal-integrate-sentiment-featu ended 83h ago
+    still dirty — 6 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261210-102431-goal-integrate-sentiment-featu
+    transcript if the work matters.'
+- at: 2026-12-13 21:29
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261210-102431-goal-integrate-sentiment-featu: dropped 6 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261210-102431-goal-integrate-sentiment-featu
+    transcript if needed.'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+spec: 'Goal: integrate sentiment features from news_sentiment.py into the gold-thb-usd lab model once ~30 days of
+  data accumulate (~Jan 4, 2027), evaluate against baseline OOS and score_window metrics, and consolidate legacy
+  education pages. Host/Repo: tony-dell / chaba. Constraints: rely on existing SSOT job infrastructure on tony-dell
+  and accumulated sentiment CSV data without inventing missing paths or proxy endpoints. Done-condition: run the
+  lab pipeline with sentiment features included, producing a verifiable metrics report compared against the prior
+  threshold.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-10 10:32
+    dirty: 6
+  result: 'exit=1  exited, code=exited, status=1/FAILURE | devin-task-20261210-102431-goal-integrate-sentiment-featu.service:
+    Failed with result ''exit-code''. | devin-task-20261210-102431-goal-integrate-sentiment-featu.service: Consumed
+    1min 20.957s CPU time.'
+  last_failure: 'exit=1  exited, code=exited, status=1/FAILURE | devin-task-20261210-102431-goal-integrate-sentiment-featu.service:
+    Failed with result ''exit-code''. | devin-task-20261210-102431-goal-integrate-sentiment-featu.service: Consumed
+    1min 20.957s CPU time.'
+  runner: tony-dell
+  verified: true
+claim:
+  since: 2026-12-10 10:37
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691210-103730-goal-integrate-sentiment-featu.md

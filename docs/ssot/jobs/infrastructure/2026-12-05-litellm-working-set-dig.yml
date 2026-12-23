@@ -1,0 +1,76 @@
+title: "litellm working-set dig — 1.2G RSS + 3.8G swap is dormant allocator retention, not a live leak"
+subtitle: "smaps shows 4.2G glibc heap with 86% parked in swap; anon refaults ~0 while direct reclaim scans ~3.3k pages/s — dormant confirmed"
+icon: memory
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: litellm-working-set-dig
+ref: MEM-1783
+
+summary: >-
+  Read-only dig on idc03 answering whether litellm.service's ~1.2G RSS +
+  ~3.8G swap is legitimate working set or leak/dormant accumulation.
+  Verdict: dormant accumulation via allocator retention — leak-shaped
+  ratchet, not a live-object leak. RSS ~1.1-1.3G is the real working set
+  for this config (68 model routes, fallback router, Postgres spend
+  ledger, per-request callbacks) at ~2x the generic 300-600MB floor;
+  the multi-GB swap is cold heap the kernel parked and never needs back.
+
+verified_state:
+  dig_at: "2026-12-05T10:20+07"
+  unit: "litellm.service (user@1000, podman quadlet -> ghcr.io/berriai/litellm:main-stable)"
+  uptime: "since 2026-12-04 13:39 +07 (~20.5h; 5 global OOM kills earlier that morning pre-cap)"
+  version: "litellm 1.105.0 / Python 3.13.16 / uvicorn --num_workers 1"
+  config: "68 model_list routes, router_settings fallbacks + cooldown_time 60/num_retries 1, generic_api success+failure callbacks -> spend-hook :18001, 2 trivial custom pre-call hooks, database_url -> litellm-db postgres; NO response cache configured"
+  caps: "MemoryHigh=1200M MemoryMax=1600M MemorySwapMax=3072M OOMScoreAdjust=500 (60-idc03-memory.conf + user.control set-property; caps raised 900/1200->1200/1600 on 2026-11-27 after cgroup kills at ~958M anon RSS)"
+  memory_current: "1.29G (peak 1.290G — pinned at memory.high boundary)"
+  memory_swap_current: "3.86G > swap.max 3G — over-cap drains lazily, new swap charges blocked; swap.peak 4.79G"
+  proc_status: "VmRSS 1,092,724kB (100% anon, RssFile~0), VmSwap 3,755,752kB, VmData 5.06G, 27 threads"
+  smaps_aggregate:
+    heap: "[heap] brk VMA 4.2GB vsize = 559M RSS + 3,461M swap (~4.0G touched, 86% parked)"
+    anon_mmap: "154 VMAs ~700M touched (505M RSS + 201M swap); largest reservations ~10-117GB vsize with small RSS — allocator/ML-lib reserved pools"
+    file_backed: "~0 (no model files, no resident libs beyond 1M)"
+  cgroup_stat: "anon 1.15G; inactive_anon 306M / active_anon 969M; swapcached 120M; workingset_refault_anon 1,401,993 (+2 over 10min); pgscan 129.5M total with pgscan_direct 125M (~3.3k pages/s continuous); memory.events high=4.8M max=0 oom=0"
+  delta_10min: "memory.current +3MB, swap.current -25KB, VmRSS/VmSwap identical — steady state at cap, not climbing"
+  traffic: "~4k POST /v1/* per 24h (~170/h); 119,790 journal lines/24h; 70 RouterRateLimitError bug-report bursts/24h"
+  host_swap_rank: "litellm VmSwap 3.76G = largest on host (next: mddbd 1.3G, jev 1.1G, llama-server 0.5G)"
+  idc02_compare: "n/a — no litellm on idc02"
+  host_context: "16G RAM ~12G used, swap 10/11G (91%), Committed_AS 37G, PSI memory some avg10~33 — systemic oversubscription (idc03-structural-capacity card, done, options awaiting Tony)"
+
+verdict: >-
+  DORMANT ACCUMULATION (allocator retention), leak-shaped ratchet — NOT a
+  live-object leak, NOT legit working set either. The 3.8G swap is cold
+  glibc-malloc heap: CPython never calls malloc_trim, so freed chunks
+  stay in the 4.2G [heap] VMA and the kernel swaps out the untouched
+  tail. Proof of dormancy: anon refaults ~0 (+2 pages/10min) while the
+  cgroup direct-reclaims ~3.3k pages/sec — the kernel scans furiously
+  but the swapped pages are never needed again. RSS is flat at the
+  memory.high boundary with peak==current and zero cgroup OOM events
+  since caps. Uncapped, the heap ratchets on each new peak-demand
+  request until host OOM — exactly the pre-cap history (5 global OOM
+  kills Dec-04, 4.4G swap observed by SYS-1749). Under caps it is
+  contained but produces permanent direct-reclaim thrash
+  (memory.high events ~18k/min).
+
+recommendation:
+  a_rightsize: "NO CHANGE — MemoryHigh/Max already calibrated through two raise cycles (900M caused kills Nov-27); do not shrink. MemorySwapMax=3072M vs 3.86G current: excess cannot drain without fault-back or restart; tightening the ceiling reclaims nothing. swap.current>swap.max steady-state is expected under this policy."
+  b_restart_cadence: "RECOMMENDED — weekly litellm restart via existing *.timer pattern (off-peak, e.g. alongside litellm-ledger.timer) resets heap+swap to startup footprint (~few hundred MB), eliminates dormant accumulation and bounds the ratchet. Only mechanism that actually shrinks the footprint. Follow-up card filed."
+  c_config_trims: "OPTIONAL — (i) upgrade litellm 1.105.0 -> current stable (allocator/memory fixes land regularly); (ii) investigate RouterRateLimitError bursts (70/24h) — deployment rate-limit pressure generating multi-KB bug-report payloads per event; (iii) no cache TTLs/conn limits configured to trim."
+  d_capacity: "HOST GENUINELY OVERSUBSCRIBED — Committed_AS 37G on 16G RAM, swap 91%, systemic not litellm-specific. Already carded: idc03-structural-capacity-15gb-4core (done; resize/migrate is Tony's spend/placement decision). litellm ~5G touched anon is ~1/3 of user-slice pressure; fixing it alone won't end oversubscription."
+
+followups:
+  - "card filed: litellm-weekly-restart-cadence (option b)"
+
+verify: >-
+  Re-run smaps/status probes against the litellm PID after the next
+  scheduled restart: expect VmSwap ~0 and heap vsize ~startup size;
+  confirm memory.swap.current stays < 1G for several days. Long-term:
+  watch cgroup memory.events high rate and pgscan_direct — a falling
+  high-event rate after restart confirms the dormant-swap drain.
+
+lessons:
+  - "/proc/PID/smaps has NO blank lines between VMAs (unlike smaps_rollup) — parse on header lines, not blank separators."
+  - "cgroup memory.stat workingset_refault_anon ~0 + pgscan_direct in the thousands/sec is the cleanest dormancy proof: kernel reclaims constantly but swapped anon is never faulted back."
+  - "memory.swap.current can sit ABOVE memory.swap.max indefinitely — over-cap lazy drain only reclaims on fault-back or restart; a swap ceiling alone cannot shrink dormant swap."
+  - "CPython never calls malloc_trim: glibc [heap] VMA ratchets to the historical peak and the kernel swaps the cold tail — looks exactly like a leak in VmSwap but is allocator retention."
+  - "Global OOM kills (CONSTRAINT_NONE) pick by oom_score_adj, not footprint — litellm's small anon-rss at kill time (62-244M) hid its multi-GB swapped footprint; check VmSwap/swapents, not just RSS, when triaging OOM victims."

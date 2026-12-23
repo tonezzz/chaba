@@ -1,0 +1,97 @@
+title: job-run-distill MDDB scan fix — merged code verified live; 06:27
+  failure was the mddb-cms wedge, not the scan
+subtitle: 2026-12-14 dispatch — server-side ts filter confirmed at 14s
+  per daily run; recovered the lost dirty-worktree extras (newest-first
+  sort + X-Total-Count truncation warning)
+icon: database-search
+
+card: job-run-distill-mddb-scan-fix
+date: 2026-12-14
+dispatch: 20261214-133037-goal-fix-job-run-distill-to-ad (con01)
+status: DONE — fix merged earlier (5100efb6), live-verified on idc03,
+  truncation observability landed on this branch
+
+# ------------------------------------------------------------- context
+context: |
+  Card brief: job-run-distill.service timed out 2026-12-13 06:34 because
+  jobruns.fetch_runs scanned all ~327k job-runs docs via unfiltered
+  offset paging (~55-80s/page x40 vs the 600s unit cap). Spec asked for
+  meta.ts stamping + server-side filter + retention bound. Three prior
+  dispatch attempts: tony-macbook produced nothing; tony-dell landed
+  commit e65e2329 (merged as 5100efb6 at 18:25) but exited on a provider
+  rate-limit and its worktree kept 8 uncommitted files — the
+  X-Total-Count/sort extras described in its 18:07 comms were LOST
+  (dispatch-dirty-worktree-guard, salvage covers committed HEAD only).
+
+# ------------------------------------------------------------- findings
+findings: >-
+  WHAT WAS ALREADY MERGED (verified present in this worktree):
+    - scripts/ops/job-emit.py _mirror_mddb stamps meta.ts=ts_end(UTC)
+      on every doc (live-confirmed: job-runs docs carry
+      meta.ts="...+00:00").
+    - scripts/lib/jobruns.py fetch_runs pushes
+      filter={ts:{gte:since}} server-side; client-side ts_end check
+      remains as the pre-meta fallback.
+
+  SERVER FACTS (mddb-fork @ ~/CascadeProjects/mddb-fork,
+  services/mddbd/search_documents.go + http_handlers.go):
+    - POST /v1/search body: {collection, filterMeta, filter, sort, asc,
+      limit, offset}; sort ∈ {addedAt, updatedAt, key}, anything else
+      keeps cursor/key order; asc omitted == false == DESCENDING.
+
+  (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+# ------------------------------------------------------------- changes
+changes: |
+  This dispatch (branch dispatch/20261214-133037-...):
+    - scripts/lib/mddb_http.py: post() gains hdrs=None out-param that
+      captures response headers (same pattern as
+      scripts/device-telemetry/prune.py).
+    - scripts/lib/jobruns.py iter_docs: filtered fetches now send
+      sort=updatedAt + asc=false — if a window ever exceeds the
+      MAX_PAGES=40 ceiling, truncation keeps the NEWEST in-window docs
+      instead of a key-order slice (key order groups by job_id, so a
+      cap hit would silently drop whole jobs alphabetically).
+      Unfiltered scans keep key order (sort would tax the 330k-doc
+      matched set for no benefit — windowless callers are already
+      discouraged). Truncation is now LOUD: stderr warning when
+      X-Total-Count shows unfetched docs remain, or when the header is
+      absent and the last page was full.
+    - tests/ops/test_jobruns.py: +3 tests (sort/filter body pins,
+      truncation warns on total-count, no-warn when window fits,
+      warns without the header). 32 tests pass.
+
+# ------------------------------------------------------------- verification
+verification: |
+  LIVE, on idc03 (the job's real host — spec's "tony-dell/mddb-fork"
+  was spec-enrich boilerplate; the unit is declared host=idc03 in
+  ssot.jobs.yml and mddb-fork is the server repo, verified at
+  100.102.134.91:11027 = mddb-cms 2.19.14):
+    - `systemctl --user start job-run-distill.service` 13:37:09 ->
+      finished 13:37:25 (+07): rc=0, service_result=success,
+      duration_s=14.0, "mddb": "mddb 200".
+    - Journal: "6809 run(s) in 14.0d window, 9 finding group(s)" —
+      9 real regression cards created (gmail-mail-watch 16-streak,
+      tony-dell-mcp-health 31-streak, etc.), 1 recovered, 1 auto-closed.
+      Board writes are the job's designed output.
+    - Filtered fetch from con01 worktree: fetch_runs(since=2h) ->
+      2784 envelopes in 6.9s (was ~55-80s/page x40 unfiltered).
+    - Direct /v1/search probe: filter={ts:{gte:...}} returned
+      X-Total-Count: 6761 instantly — server-side predicate honored.
+    - The emitted run envelope is itself visible to filtered reads
+      (meta.ts stamped) — transition gap closed organically.
+
+# ------------------------------------------------------------- residual
+residual: |
+  - The 14d distill window is still refilling: only docs emitted after
+    the 2026-12-13 18:25 merge carry meta.ts, so "6809 runs in 14d" is
+    really ~19h of fleet runs. Baselines (slowdown needs 6+ good runs)
+    and streaks rebuild over days — expected, documented in
+    jobruns.py's module docstring. No backfill per the card.
+  - Per-page cost is still O(collection) server-side (liveDocs
+    materializes all live docs before paging); the 30d retention sweep
+    bounds collection growth (~15k/day inflow vs 30d window) but each
+    page request re-scans. If page latency ever matters again, the
+    lever is fewer/bigger pages or a keyset endpoint — not this card.
+  - mddb-cms wedged ~28h unnoticed until fleet emits failed — the new
+    wedge-watchdog covers detection+restart; a deeper fix (accept
+    queue sizing / embed-backlog isolation) is out of scope here.

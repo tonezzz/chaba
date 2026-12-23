@@ -90,13 +90,20 @@ class RenderedUnits(unittest.TestCase):
         for host in cls.man["config"]["repo"]:
             cls.units[host] = mod.render_host(cls.man, host)
 
+    def active_migrated(self):
+        # enabled:false jobs (e.g. embed-lane-banks, retired
+        # 2026-12-20) render no units by design — the rendered-unit
+        # contract only applies while the job is live.
+        return [jid for jid in MIGRATED
+                if job(self.man, jid).get("enabled", True)]
+
     def units_for(self, jid):
         host = MIGRATED[jid][0]
         return self.units[host][f"{jid}.service"], \
             self.units[host][f"{jid}.timer"]
 
     def test_each_migrated_job_has_service_and_timer(self):
-        for jid in MIGRATED:
+        for jid in self.active_migrated():
             svc, tim = self.units_for(jid)
             self.assertIn("[Service]", svc, jid)
             self.assertIn("[Timer]", tim, jid)
@@ -104,16 +111,16 @@ class RenderedUnits(unittest.TestCase):
             self.assertIn("Type=oneshot", svc, jid)
 
     def test_cadence_and_timeout_preserved(self):
-        for jid, (_host, _every, timeout_s, active) in MIGRATED.items():
+        for jid in self.active_migrated():
+            _host, _every, timeout_s, active = MIGRATED[jid]
             svc, tim = self.units_for(jid)
             self.assertIn("OnBootSec=1min", tim, jid)
             self.assertIn(f"OnUnitActiveSec={active}", tim, jid)
             self.assertIn(f"TimeoutStartSec={timeout_s}", svc, jid)
 
     def test_exec_cwd_env_file_condition_path_preserved(self):
-        man = manifest()
-        for jid in MIGRATED:
-            j = job(man, jid)
+        for jid in self.active_migrated():
+            j = job(self.man, jid)
             svc, _ = self.units_for(jid)
             for e in mod.job_execs(j):
                 self.assertIn(f"ExecStart={mod.esc(e)}", svc, jid)
@@ -173,7 +180,7 @@ class PodmanPreclean(unittest.TestCase):
 class ContractGuards(unittest.TestCase):
     def test_critical_true_still_rejected_on_systemd_jobs(self):
         man = {"config": {"repo": {"idc03": "%h/x"}},
-               "jobs": [base_job(critical=True)]}
+               "jobs": [base_job(critical=True, emit_run=True)]}
         self.assertTrue(any("critical" in e for e in mod.validate(man)))
 
     def test_dispatcher_contract_still_renders_tick_units(self):
@@ -267,14 +274,14 @@ class InstallPath(unittest.TestCase):
                        "generated_dir": "gen",
                        "dispatcher_tick": "1min"},
             "jobs": [
-                base_job("sel", host="h1"),
-                base_job("other", host="h1"),
+                base_job("sel", host="h1", emit_run=True),
+                base_job("other", host="h1", emit_run=True),
                 # a dispatcher job on h1 renders chaba-jobs.* in the
                 # unfiltered path — the unit a scoped install must spare.
                 {"id": "dsp", "name": "dsp", "host": "h1",
                  "dispatch": "dispatcher", "every": "5m",
                  "exec": "/bin/true"},
-                base_job("remote", host="h2"),
+                base_job("remote", host="h2", emit_run=True),
             ],
         }))
         return p
@@ -371,6 +378,57 @@ class InstallPath(unittest.TestCase):
         self.assertEqual(cmds, [])
         self.assertEqual(written, [])
 
+    def _install_out(self, root, *argv):
+        """Like _install but also returns stdout (identity/no-op evidence)."""
+        home = root / "home"
+        buf = io.StringIO()
+        with mock.patch.object(mod.subprocess, "run") as run, \
+                mock.patch.object(Path, "home", return_value=home), \
+                mock.patch.object(sys, "argv", ["render-jobs.py", *argv]), \
+                contextlib.redirect_stdout(buf):
+            run.return_value.returncode = 0
+            rc = mod.main()
+        return rc, buf.getvalue()
+
+    def test_install_readback_identity_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            man = self._manifest(root)
+            rc, out = self._install_out(
+                root, "--manifest", str(man), "--host", "h1", "--install")
+        self.assertEqual(rc, 0)
+        self.assertIn('"identity": "verified"', out)
+        self.assertIn('"wrote": [', out)
+
+    def test_install_fails_when_readback_differs_from_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            man = self._manifest(root)
+            original = Path.write_text
+
+            def tampered(self, data, *a, **k):
+                # simulate a write that silently lands different bytes
+                return original(self, data + "\n# TAMPERED", *a, **k)
+
+            with mock.patch.object(Path, "write_text", tampered):
+                rc, out = self._install_out(
+                    root, "--manifest", str(man), "--host", "h1", "--install")
+        self.assertEqual(rc, 1)
+        self.assertIn('"identity": "MISMATCH"', out)
+        self.assertIn("does not match render", out)
+
+    def test_fail_on_noop_is_loud_for_idempotent_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            man = self._manifest(root)
+            argv = ("--manifest", str(man), "--host", "h1", "--install")
+            rc1, _ = self._install_out(root, *argv)
+            self.assertEqual(rc1, 0)
+            rc2, out = self._install_out(root, *argv, "--fail-on-noop")
+        self.assertEqual(rc2, 1)
+        self.assertIn("no-op install", out)
+        self.assertIn('"wrote": []', out)
+
 
 class ExpectedServices(unittest.TestCase):
     """AUD-1673 — job-derived expected_services: the audit census must
@@ -458,6 +516,67 @@ class ExpectedServices(unittest.TestCase):
                                                    "chaba-jobs.service"}
             if not want <= names:
                 missing.append(j["id"])
+        self.assertEqual(missing, [])
+
+
+class EmitRunGate(unittest.TestCase):
+    """jobs-emit-run-coverage-gate (2026-12-09): every dispatch:systemd
+    job must declare emit_run — true wires the job-runs ExecStopPost
+    hook, false is the explicit opt-out. An absent key silently
+    bypassed the job-run-metadata-unified-sink contract once already
+    (the 2026-12-05 superseded-branch-audit entries)."""
+
+    def errs(self, job):
+        man = {"config": {"repo": {"idc03": "%h/x"},
+                          "dispatcher_tick": "1min"},
+               "jobs": [job]}
+        return mod.validate(man)
+
+    def test_systemd_job_without_emit_run_fails(self):
+        errs = self.errs(base_job("noemit"))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_emit_run_true_is_clean(self):
+        self.assertEqual(self.errs(base_job("ok", emit_run=True)), [])
+
+    def test_emit_run_false_opts_out_cleanly(self):
+        self.assertEqual(self.errs(base_job("optout", emit_run=False)), [])
+
+    def test_emit_run_must_be_bool(self):
+        errs = self.errs(base_job("str", emit_run="yes"))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_emit_metrics_does_not_excuse_missing_emit_run(self):
+        # emit_metrics implies emission but the gate requires the
+        # explicit declaration either way.
+        errs = self.errs(base_job("met", emit_metrics=["x"]))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_emit_run_false_contradicts_emit_metrics(self):
+        # render_service wires ExecStopPost on emit_metrics too — the
+        # job would still emit, so the opt-out would be a lie.
+        errs = self.errs(base_job("con", emit_run=False,
+                                  emit_metrics=["x"]))
+        self.assertTrue(any("emit_run" in e and "emit_metrics" in e
+                            for e in errs), errs)
+
+    def test_disabled_systemd_job_still_declares(self):
+        errs = self.errs(base_job("parked", enabled=False))
+        self.assertTrue(any("emit_run" in e for e in errs), errs)
+
+    def test_dispatcher_jobs_are_exempt(self):
+        # dispatcher jobs run under job-dispatcher.py — no rendered
+        # unit, no ExecStopPost hook, emit_run does not apply.
+        man = {"config": {"repo": {"idc03": "%h/x"},
+                          "dispatcher_tick": "1min"},
+               "jobs": [{"id": "d", "name": "d", "host": "idc03",
+                         "dispatch": "dispatcher", "every": "5m",
+                         "exec": "/bin/true"}]}
+        self.assertFalse(any("emit_run" in e for e in mod.validate(man)))
+
+    def test_real_manifest_declares_emit_run_on_every_systemd_job(self):
+        missing = [j["id"] for j in manifest()["jobs"]
+                   if j.get("dispatch") == "systemd" and "emit_run" not in j]
         self.assertEqual(missing, [])
 
 

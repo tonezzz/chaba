@@ -1,0 +1,174 @@
+id: kasset-trade-harvest-daily-cadence
+title: 'kasset-trade-harvest: weekly->daily so settlement-watch sees order acks before they settle'
+column: done
+updated: 2026-12-22 13:57
+brief: 'Found during kasset-portfolio-settlement-watch: kasset-trade-harvest.timer runs Sun 05:30 only. The new
+  settlement tracker (kasset_summary.json pending_settlements) can only show an order pending if its ack email is
+  harvested BEFORE settlement — fast-settling orders (K-TREASURY T+0, fixed-income T+2) or unlucky weekday timing
+  mean the ack lands after the order already settled and the pending window is never visible. K PLUS also just switched
+  switch-acks to Thai (2026-12-22) so parser drift is more likely — a daily run catches format changes faster.'
+priority: medium
+tags:
+- kasset
+- harvest
+- job
+spec: 'Change kasset-trade-harvest cadence in docs/ssot/infrastructure/ssot.jobs.yml (tony_dell): OnCalendar Sun
+  *-*-* 05:30 -> daily (e.g. OnCalendar=*-*-* 05:30 ICT). Re-render units via render-jobs.py --host tony_dell --ids
+  kasset-trade-harvest and install on tony-dell (this is a job card — done-when needs service_active evidence for
+  kasset-trade-harvest.timer@tony_dell + first daily run rc=0 in journalctl). Cheaper alternative if daily full
+  --search is too heavy: add a delta mode to kasset-harvest.py that queries Graph for messages received since the
+  last run instead of re-running the 5 SEARCH_QUERIES $search calls — the weekly --search can stay for cache refresh.
+  Verify: after install, systemctl list-timers shows next elapse <24h and a manual systemctl start exits 0.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797920358
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691222-134153-change-kasset-trade-harvest-ca
+  result: 'exit=0 licenses=MIT, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691222-134153-change-kasset-trade-harvest-ca.service:
+    Consumed 3min 28.294s CPU time over 7min 41.061s wall clock time, 1G memory peak.'
+  verified: true
+comms:
+- at: 2026-12-22 13:19
+  from: chaba
+  text: classified as free_lane (jevos conf 0.56)
+- at: 2026-12-22 13:19
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 13:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kasset-portfolio-settlement-watch'' (doing/running shares ack,
+    harvest, kasset, order, portfolio, render)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares cadence, email,
+    land, they)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format, likely)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares graph, land)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares systemctl,
+    they)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cadence,
+    visible)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.96 > 0.7)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:20
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.84 > 0.8)'
+- at: 2026-12-22 13:20
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.41 > 1.6)'
+- at: 2026-12-22 13:20
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:24
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:28
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:32
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:40
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 13:41
+  from: chaba
+  text: started devin-task-25691222-134153-change-kasset-trade-harvest-ca on tony-dell (dispatch executor=devin)
+- at: 2026-12-22 13:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): job timeout bumps in ssot.jobs.yml only take effect on the live host after
+    jobs-; ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units em; [kasset-portfolio-settlement-watch]
+    Source correction + live test case. K PLUS o; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py
+    --host <h>` ; jobs-render-drift --repo-only also gates docs/ssot/generated/jobs.<host>.yml — a; ssot.jobs.yml
+    jobs can be declared+generated yet never instal'
+- at: 2026-12-22 13:49
+  from: devin
+  text: 'done: cadence flipped to daily 05:30 ICT + kasset-harvest.py --delta mode (Graph receivedDateTime filter,
+    watermark state file, auto >7d search-cache refresh). Units re-rendered + installed on tony-dell; timer active,
+    next elapse Wed 05:32 +07. Manual systemctl start verified rc=0 via temp drop-in (exec checkout still has old
+    script until merge+repo-sync — first scheduled run Wed 05:33 will use new code). Outcome doc in worktree.'
+- at: 2026-12-22 13:54
+  from: tony-dell
+  text: 'finished (ok): exit=0 licenses=MIT, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1)
+    | devin-task-25691222-1'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 13:54
+  from: chaba
+  text: pushed dispatch/25691222-134153-change-kasset-trade-harvest-ca to origin
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: auto-merged aca0da4f (dispatch/25691222-134153-change-kasset-trade-harvest-ca) → origin/master
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-134153-change-kasset-trade-harvest-ca,
+    branch dispatch/25691222-134153-change-kasset-trade-harvest-ca'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card kasset-trade-harvest-daily-cadence (review, OPS-3011) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:57
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-3011
+claim:
+  since: 2026-12-22 13:40
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 13:57
+  note: verified — evidence checks green, closing itself

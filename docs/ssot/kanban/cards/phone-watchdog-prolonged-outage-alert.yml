@@ -1,0 +1,120 @@
+id: phone-watchdog-prolonged-outage-alert
+title: 'phone-watchdog: alert when tailnet-up but all Termux services dead >30min (FBE locked-reboot blind spot)'
+column: done
+updated: 2026-12-22 20:20
+priority: medium
+program: chaba-phone
+tags:
+- phone
+- watchdog
+- alerting
+- reliability
+spec: 'Context (OPS-2995, verified 2026-12-22): chaba-phone rebooted ~06:50 while LOCKED; Android FBE withholds
+  BOOT_COMPLETED until first unlock, so Termux:Boot never ran and all Termux services stayed dead ~5h until manual
+  recovery. phone-watchdog on idc03 logged ssh=fail the whole time but has NO notification path — the outage was
+  found by accident. Task: add a prolonged-outage alert to scripts/host/idc03/phone-watchdog.sh — when tailscale
+  ping to 100.92.65.6 succeeds (phone OS+net alive) but ssh :8022 probe fails continuously for >N minutes (suggest
+  30, env-tunable), emit ONE alert per outage (dedupe until recovery): POST a comment to board-api (card phone-node-chaba
+  or a dedicated alert card) and/or ntfy/Telegram if a channel exists in repo conventions. Also consider a post-boot-verify
+  step: after detecting ssh recovery, confirm :8000/status.json responds (consumer proof) not just ssh banner. Deploy
+  = normal merge -> idc03 exec checkout sync; verify by log line + one test fire. Do NOT change poke/thaw policy
+  — alerting only.'
+ref: OPS-3050
+comms:
+- at: 2026-12-22 17:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (doing/running
+    shares 8000, 8022, boot, completed, reboot, rebooted)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    proof, reboot, termux)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares blind, spot)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-locked-window-remainder'' (backlog/idle shares
+    locked, minute)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    reboot, stayed, tailnet, tailscale)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares ping, telegram)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, convention)'
+- at: 2026-12-22 18:45
+  from: chaba
+  text: 'chaba-phone watchdog test alert: board-api alerting path verification only; no outage is active.'
+- at: 2026-12-22 18:47
+  from: devin
+  text: 'Implemented in [PR #406](https://github.com/tonezzz/chaba/pull/406). Verification: bash syntax passed,
+    live helper checks TS_UP_OK/PHONEAPP_OK, dedupe simulation POSTS_AFTER_TWO_CALLS:1, recovery clear OK, and `--test-alert`
+    posted the 18:45 test comment above. Evidence doc: docs/ssot/jobs/infrastructure/2026-12-22-phone-watchdog-outage-alert.yml.
+    No poke/thaw policy changed; deploy is normal merge -> idc03 exec checkout sync.'
+- at: 2026-12-22 18:47
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-22 18:51
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-22 by devin: OPS-3050 implementation verified live helpers and board-api
+    alert path during PR #406 validation'
+- at: 2026-12-22 18:51
+  from: devin
+  text: 'CI note for PR #406: required ci-gate, syntax, tooling-contracts, and Devin Review pass. Non-required validate
+    fails on the pre-existing master test `kanban cards are exempt from hardcoded-IPv4 warnings`; the same test
+    fails on a clean origin/master worktree, so it is not caused by this PR.'
+- at: 2026-12-22 18:57
+  from: chaba
+  text: 'OPS-3050 PR #406: v3.10 alert implemented/verified. Required ci-gate plus syntax/tooling/Devin Review pass.
+    Nonrequired validate still fails on 23 pre-existing master prose-smell files, reproduced on clean origin/master;
+    the separate kanban-IPv4 validator mismatch is fixed in this PR. Awaiting Tony merge/ready decision.'
+- at: 2026-12-22 19:49
+  from: devin
+  text: 'Chaba App integration prepared in PR #406: watchdog now maintains machine-readable status JSON and board-api
+    exposes it as GET /phone-status. Verified by selftest plus temporary HTTP endpoint; contract copied to chaba-app
+    v0.2 card. No poke/thaw policy change.'
+- at: 2026-12-22 20:02
+  from: devin
+  text: '2026-12-22 Devin: PR #406 implementation now rebased onto current master. ci-gate/syntax/tooling-contracts/Devin
+    Review pass; validate remains red only for the same 24 pre-existing prose-smell values reproduced on clean origin/master.
+    Chaba App prep is included: watchdog writes ~/.local/state/phone-watchdog-status.json with fresh tailnet state
+    and board-api exposes read-only GET /phone-status. PR remains draft pending Tony decision.'
+- at: 2026-12-22 20:10
+  from: devin
+  text: 'Deploying PR #406 now per Tony approval. Plan: refresh idc03 served checkout through existing kanban-commit/git-safe-pull
+    path so board-api restarts, then install merged phone-watchdog v3.10 with timestamped ~/.local/bin backup and
+    restart only phone-watchdog.service. Rollback: restore timestamped backup and restart; board-api rollback is
+    previous checkout/service restart.'
+- at: 2026-12-22 20:20
+  from: devin
+  text: '2026-12-22 deploy verified. PR #406 merged as 6e21010b657. idc03 served checkout ee30575bc8c contains the
+    merge; chaba-board-api active and GET /phone-status live. Watchdog installed from merged scripts/host/idc03/phone-watchdog.sh
+    with timestamped ~/.local/bin/phone-watchdog.sh.bak-v310-* backup; live sha256 c282f7712516 matches merged file;
+    phone-watchdog.service active. Log: adb up, ssh fail->ok, start-all ran, phoneapp consumer proof ok. External
+    endpoint proof at 20:17 +07: ok=true, stale=f'
+- at: 2026-12-22 20:20
+  from: tony
+  text: closed by tony
+review_kind: verify
+spec_verified: '2026-12-22'
+action:
+  status: done

@@ -1,0 +1,109 @@
+---
+title: "cms-wedge-watchdog maintenance flag — operator-declared suppression for planned heavy IO"
+subtitle: >
+  2026-12-22: card mddb-wedge-watchdog-canary-io-false-positive. The
+  watchdog's write canary false-positived under fts-reindex IO load and
+  auto-restarted mddb-cms mid-scan (23:06, killing attempt 1). Fix:
+  option (a) — an operator-declared kill-switch file suppresses
+  alert/restart/milestone actions warmup-style while probe failures
+  still count. IO-pressure heuristics (option b) and second-signal
+  gating (option c) were evaluated and rejected.
+icon: shield-check
+date: 2026-12-22
+card: mddb-wedge-watchdog-canary-io-false-positive
+ref: OPS-3017
+status: implemented-pending-merge
+owner: devin
+
+context: |
+  Evidence: docs/ssot/jobs/mddb/2026-12-22-mddb-cms-job-runs-fts-purge-compact.yml
+  (attempt 1 killed 23:06:41; embed queue only 677-694 deep — NOT the
+  4000/4000 write-storm signature) and
+  docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml (the 12:18
+  REAL wedge: search concurrency saturated inUse=4/4, one /v1/add
+  handler ran 2m20s).
+
+decision: |
+  Option (a) — maintenance kill-switch file — chosen over (b) IO/pressure
+  suppression and (c) consecutive-failure + second-signal gating.
+
+  Why not (b): /proc/pressure/io or loadavg cannot separate "heavy but
+  healthy IO" (fts-reindex scan) from the 2026-12-22 12:18 real wedge —
+  both saturate IO and stall the canary. Suppressing on pressure would
+  delay detection of exactly the wedge class this watchdog exists for,
+  violating the card constraint.
+
+  Why not (c): the false positive had queue depth 677-694 (below the
+  3000 alert threshold) while the real write storm hit 4000/4000 — but
+  the 12:18 wedge was a search-concurrency stall, not an embed-queue
+  event, so "queue depth growing" is not a reliable second signal for
+  all real wedges either. Any heuristic gate reintroduces the same
+  ambiguity (b) has.
+
+  Why (a): planned heavy IO is operator-declared by definition — the
+  12-22 incident happened because the operator KNEW a reindex was
+  running but had to manually stop the timer. Making the declaration a
+  file the watchdog reads removes the manual step and the race, with
+  zero detection-latency cost for undeclared wedges.
+
+mechanism: |
+  scripts/mddb/cms-wedge-watchdog.py:
+  - Flag file ~/.local/state/mddb-ops-maintenance/active
+    (env MDDB_CMS_MAINTENANCE_FLAG; first line echoed into the audit
+    comment). Present + mtime younger than
+    MDDB_CMS_MAINTENANCE_FLAG_MAX_AGE_S (default 6h) => MAINTENANCE
+    suppression: alert/restart/milestone actions skipped, identical
+    contract to the existing WARMUP suppression — probe failures STILL
+    count toward consecutive_failures, so the first failing run after
+    the flag clears restarts immediately if the service is genuinely
+    wedged. No added detection latency.
+  - Stale flag (>6h) is ignored and logged — a forgotten flag cannot
+    suppress forever.
+  - One deduped MAINTENANCE SUPPRESSION comment per episode on
+    mddb-cms-wedge-alert keeps the audit trail; queue-saturation
+    alerts stay observational and unsuppressed.
+  - --check reports maintenance_flag path + last suppression state.
+
+  ansible/playbooks/mddb-ops-maintenance.yml compact lane:
+  - Creates the flag (with "mddb-ops-maintenance compact <target> —
+    <ts>" content) at lane start, removes it in block `always:` — but
+    ONLY if this run created it (pre-existing flag = another op's
+    window, e.g. manual fts-reindex, is left alone). This also covers
+    the compact window where mddb-cms.service is intentionally STOPPED
+    — conn-refused probes would otherwise read as a hard wedge and the
+    watchdog would restart the bank mid-compact-db.
+  - Interrupted play => flag persists => 6h max-age backstop.
+
+  Manual heavy-IO ops (fts-reindex, ad-hoc reindex.py runs, manual
+  compact): `install -m644 /dev/stdin
+  ~/.local/state/mddb-ops-maintenance/active <<< "<what/when>"` before
+  the op, `rm` it after (or let max-age bound it).
+
+files:
+  - scripts/mddb/cms-wedge-watchdog.py
+  - ansible/playbooks/mddb-ops-maintenance.yml
+  - docs/ssot/infrastructure/ssot.jobs.yml (job mddb-cms-wedge-watchdog note)
+  - tests/mddb/test_cms_wedge_watchdog.py (new — 7 tests)
+
+deploy: |
+  Merge -> idc03 chaba-repo-sync picks up the script (job exec is
+  %h/CascadeProjects/chaba/scripts/mddb/cms-wedge-watchdog.py — no unit
+  change). Playbook change takes effect on the next ansible-run of
+  mddb-ops-maintenance.yml --tags compact. Watchdog picks up the flag
+  semantics on its next 2-min tick after sync.
+
+verification: |
+  - python3 -m pytest tests/mddb/test_cms_wedge_watchdog.py — 7 passed:
+    flag absent/fresh/stale unit checks; dead-port "IO stall" run with
+    flag => failures counted (6), episode_restarts stays 0, no
+    last_restart_at; same run without flag => episode_restarts=1
+    (unchanged behavior); stale flag => restart still fires; local
+    HTTP stub ok-run => consecutive_failures resets to 0.
+  - ansible-playbook --syntax-check playbooks/mddb-ops-maintenance.yml — clean.
+  - Post-merge live check: `python3 scripts/mddb/cms-wedge-watchdog.py
+    --check` on idc03 shows maintenance_flag path; touch the flag,
+    confirm journal shows "MAINTENANCE — ... alert/restart suppressed".
+
+followups:
+  - "Manual fts-reindex/reindex.py runbooks should reference the flag — consider a docs/kb note or card-spec template line for heavy-IO ops on mddb-cms."
+  - "If ops wants belt-and-suspenders, embed-probe.py could set the same flag while IT drives a reindex kick — not done here (out of card scope)."

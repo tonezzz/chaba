@@ -1,0 +1,36 @@
+id: ops-paid-frontier-dedicated-key
+title: paid_frontier spends from shared ada-sec1286 litellm key — starves fleet lanes
+column: backlog
+updated: 2026-12-19 14:35
+priority: high
+tags:
+- litellm
+- paid_frontier
+- budget
+spec: 'OPS-2555 paid lane routes litellm calls through the shared ADA key alias. 2026-12-16: ada-sec1286 hit max_budget
+  30 (cost 30.37) — contributed by $18.40 paid_frontier spend (OPS-2558 canary $11.60 + retry $6.80 executor_error).
+  Result: EVERY lane run defaulting to the ADA key 422s budget_exceeded — two supervised S1 canaries failed missing_artifact
+  until rerun with LITELLM_KEY_CHABA. Paid spend must not starve free lanes. Fix: dedicated litellm key alias for
+  paid_frontier (LITELLM_KEY_PAID / paid-sec key, own budget) wired through action.llm_key_alias -> launch_profile_dispatch
+  alias env -> opencode_profiles.litellm_key() resolution. Also audit: litellm_key() file-scan returns first matching
+  line in FILE order (LITELLM_KEY_ADA is first in litellm-keys.env) — the default silently picks ADA; consider explicit
+  alias precedence. Done: paid_frontier bills a dedicated key; free lanes unaffected by paid spend.'
+action:
+  type: manual
+ref: SEC-0081
+comms:
+- at: 2026-12-18 14:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 13:55
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 13:55
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 14:26
+  from: tony
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-19 14:26
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable

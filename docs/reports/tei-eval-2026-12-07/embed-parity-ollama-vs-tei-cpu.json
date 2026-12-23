@@ -1,0 +1,117 @@
+{
+ "meta": {
+  "card": "tei-hf-serving-eval",
+  "date": "2026-12-07",
+  "host": "tony-omen",
+  "backends": {
+   "ollama": "bge-m3:latest 127.0.0.1:11434",
+   "tei": "ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1 :11439"
+  },
+  "note": "full vectors (12.4MB) retained at omen:/tmp/tei-eval.json; this file has per-doc cosines + aggregates"
+ },
+ "corpus": {
+  "n": 420,
+  "thai_n": 118
+ },
+ "parity": {
+  "pairs": 420,
+  "cosine_all": {
+   "min": 0.999553,
+   "p50": 0.999962,
+   "p99": 0.999982,
+   "mean": 0.999949
+  },
+  "worst10": [
+   {
+    "key": "ada-ha-scenario-reports:audit/session-2026-11-18:en",
+    "cos": 0.999553,
+    "lang": "en",
+    "thai_ratio": 0.0
+   },
+   {
+    "key": "ada-cms-pages:cam-vms-noble-club-front-rd-right:en",
+    "cos": 0.999609,
+    "lang": "en",
+    "thai_ratio": 0.0
+   },
+   {
+    "key": "ada-cms-pages:flood-digest-2026-11-09:en",
+    "cos": 0.999637,
+    "lang": "en",
+    "thai_ratio": 0.465
+   },
+   {
+    "key": "ada-ha-scenario-reports:audit/session-2026-11-19:en",
+    "cos": 0.999655,
+    "lang": "en",
+    "thai_ratio": 0.0
+   },
+   {
+    "key": "ada-cms-pages:bench-orch:en",
+    "cos": 0.999767,
+    "lang": "en",
+    "thai_ratio": 0.233
+   },
+   {
+    "key": "ada-cms-pages:cam-noble-club-tennis-court:th",
+    "cos": 0.999782,
+    "lang": "th",
+    "thai_ratio": 0.55
+   },
+   {
+    "key": "ada-cms-pages:bench-digest-2026-10-19:en",
+    "cos": 0.999785,
+    "lang": "en",
+    "thai_ratio": 0.046
+   },
+   {
+    "key": "ada-cms-pages:camwall-traffic:en",
+    "cos": 0.999802,
+    "lang": "en",
+    "thai_ratio": 0.0
+   },
+   {
+    "key": "ada-cms-pages:cam-dohweb-hwy302-lam-luk-ka-km5:th",
+    "cos": 0.99981,
+    "lang": "th",
+    "thai_ratio": 0.508
+   },
+   {
+    "key": "ada-cms-pages:bench-digest-2026-10-18:en",
+    "cos": 0.999815,
+    "lang": "en",
+    "thai_ratio": 0.054
+   }
+  ]
+ },
+ "perf_ollama": {
+  "single_p50_ms": 3320,
+  "single_p95_ms": 4178,
+  "single_mean_ms": 3224,
+  "n_single": 40,
+  "throughput": {
+   "batch_32": {
+    "docs": 96,
+    "seconds": 81.77,
+    "docs_per_s": 1.17,
+    "batch_p50_s": 27.093,
+    "batch_p95_s": 33.234
+   },
+   "batch_100": {
+    "docs": 300,
+    "seconds": 220.68,
+    "docs_per_s": 1.36,
+    "batch_p50_s": 75.649,
+    "batch_p95_s": 76.046
+   }
+  },
+  "mem": {
+   "ollama_rss_gb": 3.31,
+   "tei_cpu_mem_gb": null,
+   "tei_cuda_mem_gb": null,
+   "tei_rerank_bge_mem_gb": null,
+   "tei_rerank_gte_mem_gb": null
+  }
+ },
+ "tei_cpu_perf": "killed at ~50min under load>20; embed-phase throughput ~0.13 docs/s (379 docs/2890s) vs ollama ~1.03 docs/s (420/408s)"
+}

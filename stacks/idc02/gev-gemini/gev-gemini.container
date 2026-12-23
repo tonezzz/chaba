@@ -1,0 +1,25 @@
+[Unit]
+Description=GEV Gemini Live bridge (quadlet codified 2026-12-06 OPS-1929; was hand systemd unit)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/gev-gemini:latest
+ContainerName=gev-gemini
+PublishPort=100.123.163.11:8790:8791
+PublishPort=100.123.163.11:8789:8789
+Secret=gemini-api-key
+Environment=GEV_GEMINI_MODEL=gemini-3.8-live
+Environment=GEV_MDDB_URL=http://100.102.134.91:11023/v1
+Exec=python3 bridge.py
+WorkingDir=/app
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+Type=notify
+NotifyAccess=all
+
+[Install]
+WantedBy=default.target

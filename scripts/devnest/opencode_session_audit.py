@@ -1149,6 +1149,10 @@ def file_cards(report: dict, board_api: str, dry: bool) -> list:
                          f"{sess['session_id']} "
                          f"({sess['title'][:80]}). Evidence: "
                          f"{f['summary']}"),
+                # audit findings are triage, not auto-work — the
+                # /card door auto-arms agent-filed specced backlog
+                # cards (OPS-2688); this producer keeps filing unarmed
+                "queue": False,
                 "on_exists": "error",
             }
             entry = {"card": cid, "kind": f["kind"],

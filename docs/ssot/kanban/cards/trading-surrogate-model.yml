@@ -1,0 +1,113 @@
+id: trading-surrogate-model
+title: 'Screening surrogate: cheap model predicting edge-screen outcomes to prioritize which variants to run'
+column: done
+updated: 2026-12-19 06:03
+brief: We have ~1005 scored variants / ~2124 runs of screen outcomes (BEN-2540 census). Train a surrogate (GBM/sklearn)
+  mapping cheap features (family, lookback, universe size, turnover, vol regime) -> outcomes (IC, excess return,
+  DSR, survives-costs). Then virtual-screen 10k+ parameter combos and only physically run the top candidates. ~50x
+  compute cut on future screens. DEPENDS on trading-verdicts-weaviate corpus existing.
+priority: low
+program: edge-exhaust-signal-geometry
+tags:
+- trading
+- ml
+- surrogate
+- screening
+- active-learning
+spec: 'On tony-dell. Training data: census ledger + edge-exhaust report JSONs + clustered_edge outputs. Features
+  must be computable WITHOUT running the screen (metadata + simple price stats). Validate: leave-one-family-out
+  — does surrogate rank within-family correctly? Report docs/reports/edge-exhaust/surrogate-<date>.md. If R2<0.3
+  the approach fails honestly — report that.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  queued_at: 1797570811
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691218-125747-on-tony-dell-training-data-cen
+  sweep:
+    stale_running: 2026-12-18 13:19
+  verified: true
+ref: OPS-2583
+comms:
+- at: 2026-12-15 17:27
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-18 12:13
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 12:14
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 12:57
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 12:57
+  from: chaba
+  text: started devin-task-25691218-125747-on-tony-dell-training-data-cen on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 12:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): Regenerating a dated vi-paper report''s .md from its stored .json + ledger
+    is saf; SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; VI survivorship/PIT
+    audit was already done by same-day sibling cards (edge-exhau; [neglect-pit-universe-rescore] primer injected
+    8 lesson(s): The five "audit aler; [vi-paper-promotion-review-delta-auto-pro-819572] primer injected 8 lesson(s):
+    i; A total-return price layer can be A/B-clean if selections don'
+- at: 2026-12-18 13:00
+  from: devin
+  text: 'picked up (OPS-2583): inventorying per-variant outcome tables — ordinal-grammar 4809 rows, causality grid
+    720, signal-screen grids 624, candlestick legs, spectral survivors, regime-calendar 889, scorecards/registry.
+    Features will be metadata+cheap price stats only (tracked CSVs: SET/MAI basket snapshot, xau/thb/eur). Plan:
+    unified variant table -> GBM surrogate -> leave-one-family-out R2 + within-family Spearman -> docs/reports/edge-exhaust/surrogate-2026-12-18.md'
+- at: 2026-12-18 13:10
+  from: devin
+  text: 'surrogate_screen.py assembled 16.8k variant rows across 24 families from census+report artifacts; LOFO
+    eval running (first pass: pooled OOF R2=-0.25, within-family spearman positive on screen-grid families). Fixing
+    book-scorecards loader + ast_* feature bug, rerunning.'
+- at: 2026-12-18 13:14
+  from: devin
+  text: 'DONE — honest FAIL on R2>=0.3 gate, reported as spec requires. Assembled 16,873 variant rows / 24 families
+    from census+edge-exhaust artifacts (metadata + price stats only, no screen runs). LOFO pooled OOF R2=-0.273
+    (screens-only +0.016). BUT within-family ranking works for regular sweeps: held-out sig-daily +0.72, sig-intraday
+    +0.64, regime-calendar +0.47, robust-costs +0.80 Spearman — viable as pre-screen pruner, not a screen replacement.
+    Deliverables: docs/reports/edge-exhaust/surrogate-2026-1'
+- at: 2026-12-18 13:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-125747-on-tony-dell-training-data-cen no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 13:20
+  from: chaba
+  text: 'merge-sweep: merged 134015ff (dispatch/25691218-125747-on-tony-dell-training-data-cen from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-125747-on-tony-dell-training-data-cen.md)
+    — auto-closed'
+- at: 2026-12-18 13:20
+  from: local
+  text: 'pub milestone: card verified: trading-surrogate-model on idc03 — merged 134015ff (dispatch/25691218-125747-on-tony-dell-training-data-cen
+    from tony-dell) -> origin/master — verified — a — merged 134015ff (dispatch/25691218-125747-on-tony-dell-training-data-cen
+    from tony-dell) -> origin/master — verified — auto-closed [evt-dbc193853b4cabff]'
+- at: 2026-12-18 13:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-125747-on-tony-dell-training-data-cen,
+    branch dispatch/25691218-125747-on-tony-dell-training-data-cen on tony-dell'
+- at: 2026-12-18 13:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 13:22
+  from: chaba
+  text: pushed dispatch/25691218-125747-on-tony-dell-training-data-cen to origin
+- at: 2026-12-18 13:22
+  from: chaba
+  text: dispatch/25691218-125747-on-tony-dell-training-data-cen already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (eeffb93) [2026-12-18T06:37]
+    — maps to OPS-2583'
+claim:
+  since: 2026-12-18 12:57
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 13:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-125747-on-tony-dell-training-data-cen.md

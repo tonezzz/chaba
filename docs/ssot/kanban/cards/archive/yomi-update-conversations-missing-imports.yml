@@ -1,0 +1,159 @@
+id: yomi-update-conversations-missing-imports
+title: Yomi summaries fail — missing summary-utils imports in update-conversations.mjs
+column: done
+updated: 2026-12-05 04:21
+brief: yomi-update-all writes conversations but every summary fails with "validateAndTruncateContext is not defined".
+  Three symbols used but not imported in update-conversations.mjs; all exported by summary-utils.mjs. Import-only
+  fix.
+priority: high
+program: yomi
+tags:
+- yomi
+- bug
+- summaries
+- imports
+- regression
+spec: "Found 2026-11-27 during LINE re-login verification (card yomi-line-session-expired-idc03). The live yomi-update-all
+  run on idc03 wrote 70 conversations + 15 message chats to Postgres and exited 0, but EVERY conversation summary
+  failed with 'validateAndTruncateContext is not defined' after 3 retries each. Root cause confirmed: scripts/yomi/update-conversations.mjs
+  USES three symbols from summary-utils.mjs that it never IMPORTS:\n  - validateAndTruncateContext  (lines 560,
+  866, 1002)\n  - getContextLengthStatus      (lines 561, 867, 1003)\n  - LLAMA_REQUEST_TIMEOUT       (lines 588,
+  620, 894, 933, 1037, 1076)\nThe file's current import from ./summary-utils.mjs (near line 6) lists only evaluateSummaryQuality,
+  isMeaningfulSummary, retryWithBackoff, generateCacheKey, parseCacheKey. The sibling scripts/yomi/process-conversations.mjs
+  imports all three correctly — that is the reference.\nAll three symbols ARE exported from scripts/yomi/summary-utils.mjs
+  (LLAMA_REQUEST_TIMEOUT line 10, validateAndTruncateContext line 189, getContextLengthStatus line 214), so the
+  fix is import-only.\n\nFIX: add validateAndTruncateContext, getContextLengthStatus and LLAMA_REQUEST_TIMEOUT to
+  the named import from \"./summary-utils.mjs\" at the top of update-conversations.mjs. No other logic changes.\n\nVERIFY:
+  run `node --check scripts/yomi/update-conversations.mjs`; then confirm the three names resolve (grep the import
+  block). Ideally trigger a yomi-update-all on idc03 on a small chat set and confirm a summary is produced with
+  no 'is not defined' errors. Note the job runs from the chaba-tony-dell checkout on idc03 (systemd ExecStart points
+  at %h/CascadeProjects/chaba-tony-dell/scripts/yomi/update-conversations.mjs), so land the fix in the served checkout
+  and make sure that copy is refreshed before declaring done.\n\nScope: chaba repo, scripts/yomi/update-conversations.mjs
+  only. Non-blocking for the LINE credential fix (conversations still write); this is about restoring conversation/daily
+  summaries."
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: idc02
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 15:40
+  verified: true
+comms:
+- at: 2026-11-27 15:33
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-11-27 15:33
+  from: chaba
+  text: card captured via board-api
+- at: 2026-11-27 15:33
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.09 > 0.7)'
+- at: 2026-11-27 15:33
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 15:33
+  from: idc02
+  text: claimed
+- at: 2026-11-27 15:33
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-11-27 15:34
+  from: chaba
+  text: started devin-task-20261127-153434-found-2026-11-27-during-line-r on idc02 (dispatch executor=claude)
+- at: 2026-11-27 15:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-kk-mac-model-status] root cause found via nest-mgr-v2 soak
+    re; [yomi-update-active-update-all-fail-every-8afee2] DONE: root cause = yomi-api.se; [idle-qa-and-backups-idc]
+    DONE. Premise was stale: qc-scoreboard already on idc0; [ops-kanban-commit-guard] [root cause + fix 17:28 +07]
+    Not a lifecycle bounce. S; [yomi-line-session-expired-idc03] primer injected 8 lesson(s): [yomi-update-acti;
+    line-chat-timeline''s live unit runs `~/.local/bin/` copy, not'
+- at: 2026-11-27 15:37
+  from: devin
+  text: 'Fix applied in dispatch worktree: added validateAndTruncateContext, getContextLengthStatus, LLAMA_REQUEST_TIMEOUT
+    to the summary-utils.mjs named import in scripts/yomi/update-conversations.mjs (matches process-conversations.mjs).
+    Verified: node --check OK; all three symbols confirmed exported by summary-utils.mjs. Committed on dispatch
+    branch — needs merge + idc03 served-checkout pull before the next yomi-update-all picks it up.'
+- at: 2026-11-27 15:38
+  from: devin
+  text: 'DONE (worktree side). Commit 5b03c5b82ed on dispatch/20261127-153434-found-2026-11-27-during-line-r adds
+    the 3 missing summary-utils imports to update-conversations.mjs. Verified: node --check OK, all usages resolve,
+    exports confirmed in summary-utils.mjs. Outcome doc: dispatch-outcome-20261127-153434-found-2026-11-27-during-line-r.md.
+    Remaining: merge this branch, then idc03 served checkout (chaba-tony-dell) must pull before next yomi-update-all
+    run picks up the fix — live verification of a pro'
+- at: 2026-11-27 15:40
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-153434-found-2026-11-27-during-line-r no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 15:41
+  from: chaba
+  text: 'merge-sweep: merged 97fe43af (dispatch/20261127-153434-found-2026-11-27-during-line-r from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261127-153434-found-2026-11-27-during-line-r.md)
+    — auto-closed'
+- at: 2026-11-27 15:41
+  from: local
+  text: 'pub milestone: card verified: yomi-update-conversations-missing-imports on idc03 — merged 97fe43af (dispatch/20261127-153434-found-2026-11-27-during-line-r
+    from idc02) -> origin/master — verified — auto- — merged 97fe43af (dispatch/20261127-153434-found-2026-11-27-during-line-r
+    from idc02) -> origin/master — verified — auto-closed [evt-85ae8ada7957e65e]'
+- at: 2026-11-27 15:41
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-153434-found-2026-11-27-during-line-r,
+    branch dispatch/20261127-153434-found-2026-11-27-during-line-r on idc02'
+- at: 2026-11-27 15:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 15:42
+  from: chaba
+  text: 'session-end checkpoint 5b40f20c: 1 leftover file(s) committed'
+- at: 2026-11-27 15:42
+  from: chaba
+  text: pushed dispatch/20261127-153434-found-2026-11-27-during-line-r to origin
+- at: 2026-11-27 15:42
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-11-27 15:43
+  from: chaba
+  text: 'RUNTIME HOTFIX APPLIED + VERIFIED (Tony 2026-11-27 15:37 +07). Patched the live copy only: /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/update-conversations.mjs
+    on idc03 — added validateAndTruncateContext, getContextLengthStatus and LLAMA_REQUEST_TIMEOUT to the named import
+    from "./summary-utils.mjs". Timestamped backup kept at update-conversations.mjs.pre-OPS-1505-20261127-153730
+    (rollback: copy it back over the file). Verification: node --check rc=0; all three symbols confirmed expo'
+- at: 2026-11-27 15:47
+  from: chaba
+  text: 'GUARD HOTFIX ALSO APPLIED + VERIFIED (Tony 2026-11-27 15:44 +07), same live copy on idc03. Changed all
+    3 occurrences of getContextLengthStatus(prompt) -> getContextLengthStatus(validatedPrompt) (now lines 564/870/1006)
+    so the truncation the code already performs is actually the value being guarded and sent. Backup: update-conversations.mjs.pre-guardfix-20261127-154413.
+    node --check rc=0. Re-ran yomi-update-all from 15:44:19 to 15:46:07, ExecMainStatus=0, wrote 70 conversations;
+    counts since the '
+- at: 2026-11-27 16:06
+  from: chaba
+  text: 'BACKEND + TIMEOUT HOTFIXES APPLIED AND VERIFIED (Tony 2026-11-27 16:06 +07). Four runtime changes on idc03,
+    all with timestamped backups (*.pre-llama-backend-20261127-154903):
+
+    1. Hardcoded model Phi-3-mini-4k-instruct-q4 -> qwen2.5:7b-instruct (3 occurrences in update-conversations.mjs,
+    4 in gpu-queue-integration.mjs). Phi-3 was not present on any reachable ollama.
+
+    2. yomi-update-all.service.d/home.conf ExecStart: added --network host and -e LLAMA_URL=http://127.0.0.1:11446/v1/chat/completions. '
+- at: 2026-11-27 16:33
+  from: chaba
+  text: 'SOURCE MIRROR LANDED 2026-11-27 16:2x +07 — commit 35d7da1c0cf pushed to origin/master from a clean worktree
+    off origin/master (idc02 and idc03 ~/chaba are both role=exec and reject commits; the served checkout is idc03
+    ~/CascadeProjects/chaba-tony-dell). The commit carries the three remaining fixes into tracked source: guard
+    validatedPrompt in update-conversations.mjs and process-conversations.mjs (6 sites), qwen2.5:7b-instruct instead
+    of Phi-3 (10 sites across update/process/gpu-queue-integrat'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+ref: OPS-1505
+claim:
+  since: 2026-11-27 15:33
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 15:41
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261127-153434-found-2026-11-27-during-line-r.md

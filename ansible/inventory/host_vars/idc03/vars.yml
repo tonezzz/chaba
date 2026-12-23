@@ -4,7 +4,27 @@ chaba_repo_path: ~/CascadeProjects/chaba-tony-dell
 ssh_push_repo_path: ~/CascadeProjects/chaba-tony-dell
 runner_cap: 1
 runner_max_load_pc: 0.7
+# Netdata streaming chart filter (live since 2026-12-16, card
+# ansible-declare-session-ops-changes): app.*/user.*/usergroup.*/
+# systemdunits_*/prometheus_*/chrony_*/redis_* were ~62% of streamed
+# charts and netdata burned ~78% CPU serializing the firehose to the
+# tony-omen parent. Managed by playbooks/netdata-streaming.yml —
+# do not hand-edit /etc/netdata/stream.conf.
+netdata_send_charts_matching: '!app.* !user.* !usergroup.* !systemdunits_* !prometheus_* !chrony_* !redis_* *'
+# board-api devin-lane static cap — 3 is the cap=3 trial value live
+# since 2026-12-18 (focus session devin-macbook-trading-lifecycle);
+# verdict pending ~2026-12-20 — revert to 2 if rate_limits>5/day or
+# hold_s accumulates. Managed by playbooks/board-api-devin-cap.yml;
+# card devin-lane-adaptive-cap (DEV-0096) layers an effective_cap
+# decay under this static ceiling.
+board_api_devin_cap: 3
 secrets_slots:
+- name: dob.txt
+  format: raw
+  consumers: []
+- name: ktb.txt
+  format: raw
+  consumers: []
 - name: ada-ai-kraut.env
   consumers: []
 - name: ada-chaba.env
@@ -19,6 +39,11 @@ secrets_slots:
 - name: ada-free.env
   format: raw
   consumers: []
+- name: ada-gmail-token.json
+  format: raw
+  consumers:
+  - gmail-mail-archive.service
+  - gmail-mail-watch.service
 - name: ada-google-calendar-token.json
   format: raw
   consumers: []
@@ -74,6 +99,11 @@ secrets_slots:
   consumers: []
 - name: home-assistant-token.env
   consumers: []
+- name: hotmail-graph.env
+  consumers:
+  - hotmail-mail-watch.service
+  rotating_vars:
+  - HOTMAIL_REFRESH_TOKEN
 - name: input-bridge.env
   consumers:
   - vcast-headless@2.service
@@ -125,8 +155,26 @@ secrets_slots:
 - name: or-tony-mddb.txt
   format: raw
   consumers: []
+# rclone.conf lives in the rclone tool dir, not secrets_dir — dest/src_*
+# keys are the secrets role's GAP2 extension (card
+# ansible-coverage-gaps-restic-secrets-jobs). Bootstrap-fetches the
+# canonical gdrive conf from tony-dell when the local file is absent;
+# vault seeding of secrets_vault['rclone.conf'] makes it fully managed.
+- name: rclone.conf
+  format: raw
+  dest: /home/tony/.config/rclone/rclone.conf
+  src_host: tony-dell
+  src_path: .config/rclone/rclone.conf
+  consumers: []
 - name: restic-fleet.env
   consumers: []
+  # Live file is authoritative for the repo URL + password: the repo
+  # moved to rclone:gdrive:chaba-restic/idc03 (gdrive-dr-backup-tier) and
+  # fleet-restic.yml owns the RESTIC_REPOSITORY line from inventory —
+  # a stale vault seed must never revert it (GAP2).
+  rotating_vars:
+  - RESTIC_REPOSITORY
+  - RESTIC_PASSWORD
 - name: rikacloud.env
   consumers: []
 - name: telegram-bot.env
@@ -165,5 +213,62 @@ secrets_slots:
   - cam-wall-cms-vps.service
   - cam-wall-pull-vps.service
 - name: openrouter.env
+  format: raw
   consumers:
   - ada-embed-bench.service
+# Per-lane HA backend env stores (subdir slots — SEC-1647). Values live in
+# vault.yml secrets_vault / secrets-config.yml under the same relative-path
+# key; the secrets role creates the parent dir 0700 and writes the file 0600.
+- name: tony-ha/backend.env
+  consumers:
+  - ada-ha-tony.service
+  - ada-line-relay.service
+  - ada-memory-distill.service
+  - ada-retention-kk.service
+  - ada-retention-michael.service
+  - ada-retention-tony.service
+  - ada-tg-relay.service
+  - mddb-memory-standard.service
+  - ops-health-report.service
+- name: ada-ha/backend.env
+  consumers:
+  - ada-ha-ada.service
+- name: kk-ha/backend.env
+  consumers:
+  - ada-kk.service
+  - ada-tg-relay-kk.service
+- name: michael-ha/backend.env
+  consumers:
+  - ada-ai-kraut.service
+  - ada-tg-relay-mn.service
+- name: trade-api.env
+  consumers:
+  - trade-api.service
+
+- name: yomi-api.env
+  consumers:
+  - yomi-api.service
+
+- name: ha-michael-dev.env
+  consumers: []
+
+- name: ada-ha/keys.json
+  format: raw
+  consumers:
+  - ada-scenario-full.container
+  - ada-scenario-smoke.container
+
+- name: kk-ha/keys.json
+  format: raw
+  consumers:
+  - ada-scenario-*.container
+
+- name: michael-ha/keys.json
+  format: raw
+  consumers:
+  - ada-scenario-smoke.container
+
+- name: tony-ha/keys.json
+  format: raw
+  consumers:
+  - ada-scenario-full.container

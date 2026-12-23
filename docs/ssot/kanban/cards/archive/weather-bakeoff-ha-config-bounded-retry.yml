@@ -1,0 +1,150 @@
+id: weather-bakeoff-ha-config-bounded-retry
+title: Bounded retry for weather-bakeoff HA /api/config fetch (kraut-rain-watch repeat)
+column: done
+updated: 2026-12-05 04:21
+brief: Fix weather-bakeoff.py http_json transient HA reset with bounded retry + tests; code only, no deploy.
+priority: high
+tags:
+- timer-alert
+- kraut-rain-watch
+- code-fix
+spec: 'Root cause: scripts/ada/weather-bakeoff.py main() line ~534 fetches {ha_url}/api/config via http_json() (line
+  ~87-96), which performs a single urllib.request.urlopen(timeout=20) with no retry. Two consecutive kraut-rain-watch
+  runs (17:41 and 18:11 on idc03) died with ConnectionResetError [Errno 104] reading the HA response, before rain_check()
+  ran. This is an HA API read failure, not mddb.
+
+
+  Task: add bounded retry with short exponential backoff to http_json() (and http_bytes() if it shares the same
+  transient failure surface) for transient network errors: ConnectionResetError, socket.timeout, urllib.error.URLError,
+  and HTTP 5xx. Keep attempts strictly bounded (<=3 total), total added delay <=5s, preserve existing timeout semantics
+  and non-transient error behavior, and do not change the success path or weather-source logic. Add focused unit
+  tests (tests/ada/test_weather_bakeoff_http_retry.py) covering reset-then-success, persistent failure raising the
+  final error, and backoff bound. Run py_compile and the new pytest module.
+
+
+  Guardrails: code change only in a chaba worktree on master. Do NOT deploy to idc03, do NOT edit the rendered systemd
+  unit or ssot.jobs.yml, do NOT touch HA configuration, and do NOT send LINE messages. Return the branch/commit
+  and test output for review; deployment requires separate approval.
+
+
+  Acceptance: <=3 attempts, <=5s added delay, tests pass, no behavior change on the success path.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 18:40
+    dirty: 1
+  verified: true
+comms:
+- at: 2026-11-27 18:22
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-11-27 18:22
+  from: chaba
+  text: card captured via board-api
+- at: 2026-11-27 18:23
+  from: chaba
+  text: 'routing edited: executor=devin by chaba: free_lane keyword stamp lacks a staged lane_envelope on runner
+    hosts; pin proven devin executor for this code fix'
+- at: 2026-11-27 18:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.17 > 0.7)'
+- at: 2026-11-27 18:23
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 18:23
+  from: con01
+  text: claimed
+- at: 2026-11-27 18:25
+  from: chaba
+  text: started devin-task-20261127-182454-root-cause-scripts-ada-weather on con01 (dispatch executor=devin)
+- at: 2026-11-27 18:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-memory-sync-transient-mddb-hardening] Merged to origin/master as 7d3196d24d;
+    Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact — alwa; chaba merge test gate (240s
+    smoke set) times out on loaded idc03 even for doc-on; lp.build does a repo walk + a 10s-timeout MDDB bank fetch
+    on first call — unit t; [job-health-sweep-consecutive-failure-alerts] primer injected 8 lesson(s): editi; [mddb-idc03-oom-coldstart-publisher-window]
+    auto-merge not do'
+- at: 2026-11-27 18:27
+  from: devin
+  text: retry implemented in scripts/ada/weather-bakeoff.py (_urlopen helper, <=3 attempts, backoff 0.5+1.0s, 5xx+transport
+    retried, 4xx/non-transient loud); 7 unit tests pass; committing to dispatch branch
+- at: 2026-11-27 18:29
+  from: devin
+  text: 'DONE on branch dispatch/20261127-182454-root-cause-scripts-ada-weather commit ce1c4ef8ad3 (not pushed).
+    http_json/http_bytes now share _urlopen: <=3 attempts, backoff 0.5+1.0s (<=1.5s added), retries transport resets/timeouts/URLError
+    + HTTP 5xx; 4xx and non-transient raise immediately; success path unchanged. New tests/ada/test_weather_bakeoff_http_retry.py:
+    7 passed. py_compile clean. No deploy per guardrails — idc03 promotion needs separate approval. Note: new test
+    file is not in REPO_TESTS m'
+- at: 2026-11-27 18:32
+  from: chaba
+  text: 'ROOT CAUSE ESCALATED 2026-11-27 ~18:35 +07 (read-only, no host change): the idc03 relay unit michael-ha-via-omen-tunnel.service
+    is active but every forwarded channel is refused — journal repeats channel 1: open failed: administratively
+    prohibited: open failed; curl to 127.0.0.1:18123/api/config resets 3/3, while the upstream HA on tony-omen answers
+    401 (alive). Effective sshd policy on tony-omen is allowtcpforwarding no (global, set 2026-11-26 by the fleet
+    SFTP hardening; canonical source roles/'
+- at: 2026-11-27 18:40
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-182454-root-cause-scripts-ada-weather no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 18:40
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261127-182454-root-cause-scripts-ada-weather on con01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-27 18:44
+  from: chaba
+  text: 'merge-sweep: merged 4f87dfbf (dispatch/20261127-182454-root-cause-scripts-ada-weather from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261127-182454-root-cause-scripts-ada-weather.md)
+    — auto-closed'
+- at: 2026-11-27 18:44
+  from: local
+  text: 'pub milestone: card verified: weather-bakeoff-ha-config-bounded-retry on idc03 — merged 4f87dfbf (dispatch/20261127-182454-root-cause-scripts-ada-weather
+    from con01) -> origin/master — verified — auto- — merged 4f87dfbf (dispatch/20261127-182454-root-cause-scripts-ada-weather
+    from con01) -> origin/master — verified — auto-closed [evt-db5a77b3966dfc23]'
+- at: 2026-11-27 18:44
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-182454-root-cause-scripts-ada-weather,
+    branch dispatch/20261127-182454-root-cause-scripts-ada-weather on con01'
+- at: 2026-11-27 18:45
+  from: chaba
+  text: 'UPDATE 18:45: the HA relay is repaired independently of this code fix (scoped sshd Match User tony + PermitOpen
+    on tony-omen, converged and verified; 18:41 rain-watch tick passed). Evidence: chaba master 3159073e17c. Review
+    the branch/tests, then merge at discretion; no deploy to idc03 was performed.'
+- at: 2026-11-27 18:47
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-27 18:47
+  from: chaba
+  text: 'session-end checkpoint 5ac72e61: 1 leftover file(s) committed'
+- at: 2026-11-27 18:47
+  from: chaba
+  text: banked 1036 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 18:47
+  from: chaba
+  text: pushed dispatch/20261127-182454-root-cause-scripts-ada-weather to origin
+- at: 2026-11-27 18:47
+  from: chaba
+  text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nremote:
+    error: refusing to update checked out branch: refs/heads/master        \nremote: error: By default, updating
+    the current bran — close will block until merged"
+- at: 2026-11-27 18:48
+  from: chaba
+  text: 'auto-merge not done: no session repo for 20261127-182454-root-cause-scripts-ada-weather — close will block
+    until merged'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+ref: HOM-1509
+claim:
+  since: 2026-11-27 18:23
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 18:44
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261127-182454-root-cause-scripts-ada-weather.md

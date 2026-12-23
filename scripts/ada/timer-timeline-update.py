@@ -46,6 +46,21 @@ except ImportError:
             ["ssh", *(opts or ["-o", "BatchMode=yes"]), target, *remote],
             input=input, capture_output=capture_output, text=text,
             timeout=timeout)
+try:
+    from alert_exit import (alert_exit_grep, alert_exit_ok,
+                            expected_alert_exit_jobs)
+except ImportError:
+    # stale checkout mid-sync — no alert-exit verdicts this sweep; the
+    # sentinel then sees the legacy (unverdicted) state.json.
+    def expected_alert_exit_jobs(_manifest):
+        return {}
+
+    def alert_exit_ok(_unit, _events):
+        return False
+
+    def alert_exit_grep(_unit):
+        return ""
+MANIFEST = REPO / "docs" / "ssot" / "infrastructure" / "ssot.jobs.yml"
 MDDB = os.environ.get(
     "MDDB_BASE_URL", "http://100.102.134.91:11027/v1").rstrip("/")
 COLLECTION = "ada-cms-pages"
@@ -76,7 +91,7 @@ names=$( { systemctl --user list-unit-files '*.timer' --no-legend --plain 2>/dev
 for n in $names; do
   echo "T|$n"
   systemctl --user show "$n.timer" -p UnitFileState,NextElapseUSecRealtime,LastTriggerUSec,ActiveState 2>/dev/null
-  systemctl --user show "$n.service" -p Result,ExecMainStatus,ActiveState,ExecMainExitTimestamp 2>/dev/null | sed 's/^/SVC_/'
+  systemctl --user show "$n.service" -p Result,ExecMainStatus,ActiveState,ExecMainExitTimestamp,ExecMainExitTimestampMonotonic 2>/dev/null | sed 's/^/SVC_/'
 done
 echo "@@FAILED@@"
 systemctl --user list-units --type=service --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}'
@@ -85,6 +100,31 @@ journalctl --user --since "-26h" --no-pager -o short-iso 2>/dev/null \
   | grep -E "Finished .+\.service|Failed to start|Main process exited" \
   | tail -80
 """
+
+# OPS-2335 / card timer-sentinel-expected-alert-exit-gap: for each
+# ssot.jobs.yml job declaring expected_alert_exit on this host, fetch the
+# alert-contract journal lines (lifecycle + ALERT_EXIT_MARKERS) so the
+# collector can stamp an `alert_exit` verdict into state.json. The
+# sentinel then stops treating contractual warn/crit exits as failures.
+# Window must cover the newest activation for every declared cadence
+# (max is daily) — 72h gives 3x margin; --grep keeps the payload small.
+# One journalctl per unit with its own baked --grep pattern (the unit
+# name is part of the regex, so a shell loop can't share one pattern).
+ALERT_JOURNAL_LINE = (
+    'echo "U|{unit}"\n'
+    'journalctl --user -u "{unit}.service" --since "-72h" '
+    '--no-pager -o json -q --grep "{grep}" 2>/dev/null')
+
+
+def collect_script(alert_units):
+    """COLLECT_SH plus the @@ALERT@@ section when the host has
+    expected_alert_exit jobs. Unit ids are [a-z0-9_-] — safe unquoted."""
+    if not alert_units:
+        return COLLECT_SH
+    lines = [ALERT_JOURNAL_LINE.format(
+        unit=u, grep=alert_exit_grep(f"{u}.service"))
+        for u in sorted(alert_units)]
+    return COLLECT_SH + '\necho "@@ALERT@@"\n' + "\n".join(lines) + "\n"
 
 
 def _post(path, payload, timeout=60):
@@ -136,11 +176,40 @@ def publish(key, body, now, role, title, extra_meta=None):
 
 # ---------- collect ----------
 
-def collect_host(host, local=False):
+def _parse_alert_events(text):
+    """@@ALERT@@ body -> {unit_base: [(ts_us, message), ...]}.
+
+    Each unit block is a `U|<id>` header followed by `journalctl -o json`
+    lines; same (ts, MESSAGE) shape job-health-sweep parses."""
+    out = {}
+    cur = None
+    for ln in (text or "").splitlines():
+        s = ln.strip()
+        if s.startswith("U|"):
+            cur = s[2:]
+            out.setdefault(cur, [])
+        elif cur is not None and s:
+            try:
+                e = json.loads(s)
+            except Exception:
+                continue
+            ts = e.get("__REALTIME_TIMESTAMP")
+            msg = e.get("MESSAGE") or ""
+            if ts and msg.strip():
+                out[cur].append((int(ts), msg.rstrip("\n")))
+    return out
+
+
+def collect_host(host, local=False, alert_units=()):
     """Return {timers:{name:info}, failed:[svc], results:{svc:...},
-    journal:[lines], ok:bool, error:str|None}"""
+    journal:[lines], ok:bool, error:str|None}
+
+    alert_units: job ids on this host declaring expected_alert_exit —
+    their newest-activation journal tail is checked for the shared
+    ALERT_EXIT_MARKERS and stamped as t["alert_exit"] (OPS-2335)."""
+    script = collect_script(alert_units)
     if local:
-        r = subprocess.run(["bash", "-c", COLLECT_SH],
+        r = subprocess.run(["bash", "-c", script],
                            capture_output=True, text=True, timeout=120)
         out, err = r.stdout, r.stderr
     else:
@@ -148,7 +217,7 @@ def collect_host(host, local=False):
             r = ssh_run(
                 host, "bash -s",
                 opts=["-o", "ConnectTimeout=8", "-o", "BatchMode=yes"],
-                input=COLLECT_SH, capture_output=True, text=True,
+                input=script, capture_output=True, text=True,
                 timeout=120)
             out, err = r.stdout, r.stderr
         except subprocess.TimeoutExpired:
@@ -186,6 +255,11 @@ def collect_host(host, local=False):
         d["exit"] = d.pop("SVC_ExecMainStatus", "-") or "-"
         d["svc_active"] = d.pop("SVC_ActiveState", "-") or "-"
         exit_ts = d.pop("SVC_ExecMainExitTimestamp", "")
+        # monotonic (usec since boot) — nonzero proves the service
+        # actually exited THIS boot; 0 = never ran since reboot even
+        # when Result reports the per-boot default "success" (OPS-1761)
+        d["exit_mono"] = _usec(d.pop("SVC_ExecMainExitTimestampMonotonic",
+                                     0))
         # wall-clock "last service exit" e.g. "Tue 2026-10-13 07:55:00 +07"
         m = re.search(r"(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})", exit_ts)
         if m:
@@ -196,6 +270,15 @@ def collect_host(host, local=False):
     for name, t in timers.items():
         if name in failed:
             t["failed_now"] = True
+    # OPS-2335: stamp the expected_alert_exit verdict — True only when
+    # the newest activation's journal tail carries an ALERT_EXIT_MARKER
+    # (the job filed its own alert). Absent/False = treat nonzero exits
+    # as failures, same as undeclared jobs.
+    alert_events = _parse_alert_events(parts.get("ALERT"))
+    for name in alert_units:
+        if name in timers:
+            timers[name]["alert_exit"] = alert_exit_ok(
+                f"{name}.service", alert_events.get(name) or [])
     journal = [ln.strip() for ln in parts.get("JOURNAL", "").splitlines()
                if ln.strip()]
     for t in timers.values():
@@ -345,6 +428,22 @@ def render_qc(sweep, now, collect_ms, declared):
     return "\n".join(L)
 
 
+def _state_timer(t):
+    """state.json per-timer subset — alert_exit only when the collector
+    actually computed a verdict (declared expected_alert_exit job)."""
+    d = {"enabled": t.get("enabled"),
+         "result": t.get("result"),
+         "failed_now": t.get("failed_now"),
+         "last": t.get("last"), "next": t.get("next"),
+         "last_us": t.get("last_us"),
+         "next_us": t.get("next_us"),
+         "exit": t.get("exit"),
+         "exit_mono": t.get("exit_mono")}
+    if t.get("alert_exit") is not None:
+        d["alert_exit"] = t["alert_exit"]
+    return d
+
+
 def main():
     import argparse
     ap = argparse.ArgumentParser()
@@ -355,11 +454,22 @@ def main():
     now_utc = datetime.now(timezone.utc)
     now = now_utc.astimezone(ICT)
 
+    # OPS-2335: {collector_host: {job_id}} for expected_alert_exit jobs —
+    # drives the per-host @@ALERT@@ journal fetch in collect_host.
+    try:
+        alert_jobs = expected_alert_exit_jobs(MANIFEST)
+    except Exception as e:
+        print(f"warn: expected_alert_exit manifest unreadable ({e})",
+              file=sys.stderr)
+        alert_jobs = {}
+
     sweep = {"ts": now_utc.isoformat(timespec="seconds"), "hosts": {}}
     import socket
     here = socket.gethostname().split(".")[0]
     for host in HOSTS:
-        sweep["hosts"][host] = collect_host(host, local=(host == here))
+        sweep["hosts"][host] = collect_host(
+            host, local=(host == here),
+            alert_units=set((alert_jobs.get(host) or {}).keys()))
 
     collect_ms = int((datetime.now() - t0).total_seconds() * 1000)
 
@@ -381,12 +491,7 @@ def main():
         fh.write(json.dumps(sweep) + "\n")
     STATE.write_text(json.dumps({
         "ts": sweep["ts"], "collect_ms": collect_ms,
-        "timers": {h: {n: {"enabled": t.get("enabled"),
-                          "result": t.get("result"),
-                          "failed_now": t.get("failed_now"),
-                          "last": t.get("last"), "next": t.get("next"),
-                          "last_us": t.get("last_us"),
-                          "next_us": t.get("next_us")}
+        "timers": {h: {n: _state_timer(t)
                        for n, t in d["timers"].items()}
                    for h, d in sweep["hosts"].items()},
         "host_ok": {h: d["ok"] for h, d in sweep["hosts"].items()},

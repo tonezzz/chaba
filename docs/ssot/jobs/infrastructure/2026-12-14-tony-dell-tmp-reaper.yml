@@ -1,0 +1,97 @@
+id: 2026-12-14-tony-dell-tmp-reaper
+title: tony-dell /tmp tmpfs reap + tmp-reaper job — 80% -> 11%, durable 6-hourly reaper declared
+date: 2026-12-14
+card: tony-dell-tmp-pressure
+ref: OPS-2344
+runner: tony-macbook dispatch worktree (ssh tony-dell for host ops; repo changes in worktree)
+status: done — /tmp 12%, tmp-reaper declared+rendered (install post-merge), reindex-sync 10:01 ICT run PASSED
+
+context: >-
+  Sweep 2026-12-13 ~18:0x ICT found tony-dell /tmp (tmpfs 7.5G) at 80%
+  (6.0G) and already breaking jobs — adobe-stock-reindex-sync died on
+  'Disk quota exceeded' writing reindex.json inside a mktemp -d.
+  Top consumers were job scratch nobody reaped: takeout-x-djhlr8ow
+  2.1G (extract.py default workdir), chrome-main-cache 868M
+  (intentional tmpfs cache via google-chrome-launcher.sh),
+  pytest-of-tony 691M, two stale chaba git worktrees under /tmp
+  (chaba-sec1936 642M, dispatch-merge-zwf93dr9 503M), pc-tree 230M,
+  bnb* installer wheels ~237M, plus ~20k small stale top-level files.
+  systemd-tmpfiles-clean only reaps /tmp at 10d — far too slow for
+  tmpfs churn.
+
+one_time_reap:
+  verified_before_delete: >-
+    lsof +D = 0 open files on every candidate; /proc/*/cwd scan = no
+    process cwd under /tmp; ps scan = no pytest/takeout/dispatch-merge
+    running. devin-overflows-1000 EXCLUDED — live devin-dispatch
+    sessions on tony-dell were writing shell-* overflow dirs during
+    the reap.
+  actions:
+    - "git worktree remove --force /tmp/chaba-sec1936 (detached 17d3a4b,
+      commit reachable from master-side branches)"
+    - "git worktree remove --force /tmp/dispatch-merge-zwf93dr9
+      (detached merge-check worktree, clean tree)"
+    - "rm -rf pc-tree takeout-x-djhlr8ow chrome-main-cache
+      pytest-of-tony bnb0.45.5 bnb0.46.1 bnb0.48.2 bnb0.50.2 pdfenv
+      tns-unlock gmail-harvest-tmp ada-voice-ops-rcbilq1n chaba-lbc
+      juc-test set_js subsdbg"
+  result: "/tmp 6.0G/80% -> 790M/11% (df -h verified post-reap)"
+
+durable_fix:
+  script: scripts/ops/tmp-reaper.py
+  design: >-
+    Modeled on scripts/ops/nest-worker-gc.py. Two tiers over /tmp
+    top-level entries, both gated on (a) /proc live-scan — cmdline
+    /tmp tokens + cwd + open-fd readlinks, and (b) newest-mtime-in-tree
+    older than TTL:
+      pattern tier (24h idle): dispatch-merge-*, dispatch-wt-*,
+        devin-task-*, takeout-x-*, pytest-*, chaba-*, bnb[0-9]*, tmp.*
+        (mktemp -d leftovers), and children of devin-overflows-*
+        (thousands of accumulated shell-* dirs).
+      generic tier (7d idle): every other non-whitelisted entry —
+        catches one-off *.zip/*.log/installer dirs; dot-entries and
+        PROTECTED_PREFIXES (systemd-private-*, snap.*, ssh-*, tmux-,
+        X11/pulse/fontconfig sockets, hsperfdata) never touched.
+    Pressure escalation: fs used >60% (TMP_REAPER_PRESSURE_PCT) drops
+    pattern TTL to 6h and generic to 2d — bounds tmpfs occupancy.
+    Reports -> reports/tmp-reaper/{latest.json,stats.jsonl};
+    --dry-run supported; env overrides for all TTLs/root/report dir.
+  verification: >-
+    Dry-run on tony-dell post-reap: 20,392 candidates evaluated in
+    seconds; live-gate correctly held flameshot lock + the test
+    script's own paths; would-delete set was all >7d stale files.
+  declared: >-
+    ssot.jobs.yml id=tmp-reaper host=tony_dell, 6-hourly
+    (00,06,12,18:20 Asia/Bangkok), Persistent, TimeoutStartSec=1800,
+    emit_run+emit_metrics (totals.*). Units rendered to
+    systemd/generated/tony_dell/tmp-reaper.{service,timer}.
+    INSTALL PENDING MERGE: units install via render-jobs.py --host
+    tony_dell --install from the served/exec checkout after this
+    branch merges — dispatch close-out does not install units.
+
+writer_redirects:
+  - >-
+    scripts/adobe-stock/reindex-sync.sh: mktemp -d ->
+    $HOME/var/tmp/adobe-reindex.XXXXXX (ADOBE_REINDEX_WORK_ROOT
+    override). Removes the EDQUOT failure mode entirely — reindex.json
+    no longer touches tmpfs.
+  - >-
+    tools/extract.py: default takeout-x-* workdir /tmp ->
+    ~/var/tmp (makedirs). --workdir unchanged; the ~2GB in.zip and
+    extracted photos no longer land on tmpfs for ad-hoc runs. The
+    nest-worker pack path already passed --workdir=scratch on disk.
+
+lessons_for_next_time:
+  - "/tmp on tony-dell accumulates ~20k top-level entries; the big
+    consumers are job scratch (takeout-x-*, dispatch-merge-*,
+    pytest-of-*, mktemp tmp.*), not system files."
+  - "chaba dispatch/merge worktrees sometimes get created UNDER /tmp
+    (git worktree list showed /tmp/chaba-sec1936,
+    /tmp/dispatch-merge-zwf93dr9) — rm -rf leaves stale worktree
+    admin entries; always `git worktree remove --force` from the
+    main checkout."
+  - "lsof +D is the right per-dir open-file check but slow on big
+    trees; a /proc cmdline+cwd+fd token scan is the scalable live-gate
+    (tmp-reaper.py tmp_refs())."
+  - "devin-overflows-1000 is LIVE whenever any devin session runs on
+    the host — never reap the top dir; clean aged shell-* children."

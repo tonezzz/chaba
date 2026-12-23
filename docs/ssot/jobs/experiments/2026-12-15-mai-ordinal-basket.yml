@@ -1,0 +1,38 @@
+title: MAI ordinal-grammar -> PIT small-cap basket edge test
+subtitle: Card edge-exhaust-mai-ordinal-basket (OPS-2622) — '100' survives-basket, '2'-runs cost-dead, dispatch 2026-12-15
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-15"
+  summary: |
+    Follow-up to OPS-2578 (ordinal-grammar screen) and OPS-2562
+    (MAI dual-mom -> tradable PIT basket). Recomputed ordinal letters
+    exactly as ordinal_grammar.py (a=3, trailing-252d z-buckets,
+    pattern strings newest-first) on MAI and mapped the two
+    phenomena onto the OPS-2562 basket — PIT SET100-SET50 EW,
+    BoP month-end membership, TR prices (tr_close), cost-model-v2
+    per-name panel (rebuilt; worktree artifact was cleaned).
+
+    Window 2016-01-04->2026-12-14, 132 month-ends, elig 37/48/50.
+
+    Phenomenon A ('100' end -> FLAT 20d, 165 triggers, 45.8% of days
+    flat): basket @1x +182.1%/SR 0.80/maxDD -31.4% vs always-long
+    +7.6%/0.13/-58.8% and dual-mom-map +18.6%/0.25/-20.1%; @2x still
+    +135.8%/0.67. Flat windows hold -67.3% cumulative basket return
+    vs +237.5% invested — crash-continuation avoidance. VERDICT:
+    survives-basket (same-regime in-sample caveat; needs forward OOS
+    book before promotion).
+
+    Phenomenon B ('2' run >=2 -> LONG 1-5d; plus cited {221,211,212}):
+    gross basket timing adds value (+53.6-95.4% vs +10.3% always-long
+    gross) but 22-46x turnover/yr through the per-name cost panel
+    turns every horizon negative at 1x (cost drag 53-108pp).
+    VERDICT: cost-dead.
+
+    Deliverables:
+    - experiments/trading-strategy-eval/mai_ordinal_basket.py — sim
+      (letters replica verified: '100' fwd-20d excess -2.78% vs grid
+      -2.86%; dual-mom +75.09% exact).
+    - docs/reports/edge-exhaust/mai-ordinal-basket-2026-12-15.{md,json}
+    - data/cost-model-v2/ rebuilt locally (gitignored).

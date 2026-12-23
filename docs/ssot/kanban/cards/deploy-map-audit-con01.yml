@@ -1,0 +1,27 @@
+id: deploy-map-audit-con01
+title: 'Deploy-map drift on `con01`: 1 finding(s)'
+column: backlog
+updated: 2026-12-19 20:01
+spec: 'Daily read-only deploy-map conformance audit (scripts/deploy/deploy-map-audit.py, card deploy-map-conformance-report).
+  A deploy path''s declared unit map disagrees with this host''s systemctl reality — a deploy would print MISSING,
+  skip the unit, or leave a live service unverified. Findings are in card comms; full report: reports/deploy-map-audit/
+  on con01. Remediation (fix the map or retire the unit) is a separate decision — this card only reports.'
+action:
+  type: manual
+ref: AUD-0101
+comms:
+- at: 2026-12-18 15:10
+  from: chaba
+  text: card captured via board-api
+- at: 2026-12-18 15:10
+  from: chaba
+  text: '[deploy-map-fp 7c89a3a6869c] deploy-map audit 2026-12-18:
+
+    - LIVE-UNMAPPED `ada-stt` on con01 (ada-stt.service; enabled) — live fleet unit no deploy map mentions — deploys
+    neither update nor verify it'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

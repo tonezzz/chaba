@@ -13,8 +13,14 @@ without a token, so a missing secret file fails loudly instead of
 silently serving an open endpoint.
 
 Measured on Omen GPU (fp32, max_length 320): ~57ms/pair —
-rerank top-10 ≈ 565ms, the MEM-1129 production arm. fp16 is *slower*
-on this card; don't add it.
+rerank top-10 ≈ 565ms, the MEM-1129 production arm. fp16 measured
+slower per-pair on this card in the Nov probe, but the 2026-12-20
+async-refine bench (evals/embed-rerank-bench-2026-12-20) ran fp16 at
+~490ms/pair on real 320-token docs and — critically — halved VRAM
+(~1.2 GiB vs ~2.3 GiB), which is what lets v2-m3 coexist with the
+llama pins on the 4 GB GTX 1650 (bench peaked 3.7 GB total). RERANK_DTYPE
+selects the load dtype: auto (default) = fp16 on cuda / fp32 on cpu;
+set fp32 explicitly to restore the old behavior.
 
 Run inside ~/.local/share/chaba-ml-gpu-venv (torch+transformers, cuda).
   RERANK_ADDR=100.75.102.88:11555 python3 bge-rerank-server.py
@@ -55,13 +61,28 @@ _served = 0
 _lock = threading.Lock()
 
 
+def _dtype(torch):
+    """Load dtype: RERANK_DTYPE=auto|fp16|fp32|bf16. Auto picks fp16 on
+    cuda (VRAM is the binding constraint on the 4 GB card) else fp32."""
+    want = os.environ.get("RERANK_DTYPE", "auto").strip().lower()
+    if want in ("", "auto"):
+        want = "fp16" if torch.cuda.is_available() else "fp32"
+    return {
+        "fp16": torch.float16,
+        "bf16": torch.bfloat16,
+        "fp32": torch.float32,
+    }.get(want, torch.float32)
+
+
 def _load():
     global _tok, _model, _device
     import torch
     from transformers import (AutoModelForSequenceClassification,
                               AutoTokenizer)
     _tok = AutoTokenizer.from_pretrained(MODEL)
-    _model = AutoModelForSequenceClassification.from_pretrained(MODEL)
+    dtype = _dtype(torch)
+    _model = AutoModelForSequenceClassification.from_pretrained(
+        MODEL, torch_dtype=dtype)
     _device = "cuda" if torch.cuda.is_available() else "cpu"
     _model.to(_device).eval()
     return torch

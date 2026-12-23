@@ -1,0 +1,244 @@
+id: idc03-disk-full-mddb-growth
+title: idc03 root disk 100% full — MDDB stores 133G + restic/mddb-backups 59G; fleet jobs failing
+column: done
+updated: 2026-12-22 15:20
+brief: idc03 / is 290G/290G, 0 bytes free (verified 2026-12-18 08:35 +07). Likely contributing to idc03:27 failing
+  jobs, board-api HTTP 500s, mddb connection-refused seen from tony-omen ~01:30-02:14.
+priority: high
+tags:
+- infra
+- disk
+- mddb
+spec: 'Verified state (ssh idc03, du -x):
+
+  - /home/tony = 236G of 290G
+
+  - ~/.config/containers/ = 131G: mddb-cms 74G, mddb-ops 42G, mddb 17G, postgres 4.5M
+
+  - ~/restic-offsite = 42G, ~/mddb-backups = 17G
+
+  - ~/CascadeProjects = 16G; journal only 970M
+
+  - 5 failed units are timer noise (etc-snapshot, fwupd-refresh, logrotate, man-db, sysstat-collect)
+
+
+  Suspected impact: board-api returned HTTP 500 to tony-omen alert jobs ~01:30-02:14; mddb flows to idc03:11027
+  got RST; 27 idc03 jobs failing in fleet sweep (kanban-brief, tony-ideas, media-inbox, ops-health-report timeouts).
+
+
+  Task: decide + execute disk relief. Options to evaluate (pick via request):
+
+  1. Prune/compact mddb-cms (74G) and mddb-ops (42G) — largest lever; check per-collection sizes and retention policy
+  first.
+
+  2. Rotate/reduce ~/restic-offsite (42G) and ~/mddb-backups (17G) retention.
+
+  3. Expand volume / move cold data off-host.
+
+  4. Quick win: clear caches, old dispatch worktrees, truncated logs to buy headroom NOW.
+
+
+  Done when: df / shows >10% free sustained, fleet job failures on idc03 drop, and a retention policy is documented
+  in SSOT.'
+ref: SYS-0001
+comms:
+- at: 2026-12-18 08:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 08:35
+  from: devin
+  text: 'raised request idc03-is-100-full-which-relief-path-firs-5a8bc3: idc03 / is 100% full. Which relief path
+    first? (mddb-cms 74G is the biggest lever; restic-offsite 42G + mddb-backups 17G'
+- at: 2026-12-18 08:49
+  from: devin
+  text: 'answered idc03-is-100-full-which-relief-path-firs-5a8bc3: A — mddb retention/GC policy. Define per-collection
+    retention for mddb-cms (74G), mddb-ops (42G), mddb (17G); host-logs is highest-volume. Schedule GC so growth
+    stops exceeding the compaction playbook'
+- at: 2026-12-18 08:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-18 08:49
+  from: devin
+  text: 'Decision recorded: option ''mddb-prune'' — mddb retention/GC policy (per-collection retention for mddb-cms/mddb-ops/mddb;
+    host-logs highest-volume; scheduled GC so growth stops exceeding compaction playbook). Note: respond was free-text
+    so option auto-queue did not fire; queueing manually. Caution for executor: GC/prune deletes production mddb
+    data — implement policy + dry-run/verify path first; actual mass deletion needs explicit approval gate in the
+    spec.'
+- at: 2026-12-18 08:49
+  from: chaba
+  text: classified as devin (kw:failing conf 1.00)
+- at: 2026-12-18 08:49
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 08:49
+  from: tony-omen
+  text: claimed
+- at: 2026-12-18 08:50
+  from: chaba
+  text: started devin-task-20261218-085045-verified-state-ssh-idc03-du-x- on tony-omen (dispatch)
+- at: 2026-12-18 08:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-cms-wedge-healthcheck] primer injected 8 lesson(s): [timer-alert-idc03-fle;
+    [timer-alert-idc03-fleet-jobs-report] SWEEP diagnosis: timeout 15:51 — journal s; [timer-alert-tony-omen-chaba-pytest-suite]
+    investigating: pulled journal on tony; [dispatch-auto-re-arm-retry-capped-cards-734426] primer injected 8 lesson(s):
+    ti; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] progress: restic-offsite prune ; [news-retention-prune]
+    primer injected 8 lesson(s): [idc03-di'
+- at: 2026-12-18 08:51
+  from: devin
+  text: 'dispatch started on tony-omen. Verified: idc03 / now 239G/290G (83%, 52G free) — down from 100% at 08:35,
+    something already released ~37G. Investigating what freed it + mddb per-collection sizes before executing the
+    approved mddb retention/GC path.'
+- at: 2026-12-18 08:58
+  from: devin
+  text: 'progress: mddb-ops was FAILED since ~04:34 (daily-restart could not start it during disk-full; :11026 down
+    ~5h) — restarted manually, /health OK on :11026. mddb-cms wedged again 08:54, watchdog restarted it ~08:58 (warming
+    up on 74G db). cms-compact SKIPPED Mon 12-14 in 54s (gate skip); leader compacted Wed 12-16 (46G->7.4G), ops
+    compacted Sun 12-13. cms grew ~11G->74G in 6d (~10G/day) — next cms compact Mon 12-21, disk will NOT last. Investigating
+    per-collection sizes; job-runs pre-ts residue ('
+- at: 2026-12-18 08:59
+  from: devin
+  text: 'Mitigated 2026-12-18 ~08:40: disk was 100%/0 free (ansible unreachable). Freed ~52G: 2 stale mddb.db.precompact-*
+    (15G) + 85 leaked /tmp/merge-sweep-* dirs + takeout/opencode (~37G, carded OPS-0002 for the leak). Now 83%/52G
+    free, load normalizing. DURABLE FIX STILL NEEDED: mddb-cms container data 74G + mddb-ops 42G + mddb 17G growing
+    unbounded + restic-offsite 42G — retention/GC decision is Tony''s call (options on MEM-2190 thread).'
+- at: 2026-12-18 08:59
+  from: devin
+  text: moved doing -> review
+- at: 2026-12-18 09:14
+  from: devin
+  text: 'deep-dive findings (dispatch tony-omen): (1) mddb-ops was DOWN ~5h — daily-restart hit disk-full at 04:34,
+    podman couldnt start container (status=125), no retry. Restarted manually, :11026 healthy. NEW failure mode:
+    disk-full converts hygiene restart into outage. (2) backup-offload run manually: +7.5G (~/mddb-backups 17G->9.5G,
+    verified on idc02). (3) cms 74G root cause: NOT doc mass — 12-15 backup scratch shows only ~390k docs total
+    (job-runs 367k=94%, infra-ssot 19k, rest <2k each). File grew '
+- at: 2026-12-18 09:26
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261218-085045-verified-state-ssh-idc03-du-x- — nothing to
+    verify'
+- at: 2026-12-18 09:26
+  from: tony
+  text: closed by tony
+- at: 2026-12-18 09:34
+  from: devin
+  text: 'raised request mddb-cms-is-74g-but-only-39-is-live-data-bf5061: mddb-cms is 74G but only ~39% is live data
+    (proved: compacted the 12-15 backup 23.2G->9.0G; live bank est ~10-15G output'
+- at: 2026-12-18 09:41
+  from: devin
+  text: 'dispatch complete (tony-omen). EXECUTED: mddb-ops restored (was failed ~5h — daily-restart hit disk-full,
+    podman status=125, no retry; :11026 healthy now); backup-offload +7.5G (~/mddb-backups 17G->9.5G verified on
+    idc02); all 3 mddb banks /health=healthy; failed units 59->50 recovering. ROOT-CAUSED cms 74G: only ~390k docs
+    (job-runs 367k=94%) — ~61% dead bbolt pages (proved: compacted 12-15 backup 23.2G->9.0G). Compact lane gate
+    needs ~99G free = unreachable; manual Procedure-C compact est recl'
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'raised request job-input-idc03-disk-full-mddb-growth-1797561870: Job needs your input: Approve manual mddbd
+    -compact-db of live mddb-cms on idc03? (~1-1.5h cms downtime, reclaims ~60G, '
+- at: 2026-12-18 09:44
+  from: chaba
+  text: 'needs input: Approve manual mddbd -compact-db of live mddb-cms on idc03? (~1-1.5h cms downtime, reclaims
+    ~60G, fixes wedge root cause)'
+- at: 2026-12-18 10:30
+  from: devin
+  text: 'answered mddb-cms-is-74g-but-only-39-is-live-data-bf5061: compact-cms-now — Tony approved 2026-12-18 ~10:15
+    +07. Executing mddbd -compact-db on live mddb-cms manually (ansible lane gate needs ~104G free, unreachable;
+    real output est ~10-15G fits in 59G). Wil'
+- at: 2026-12-18 10:30
+  from: devin
+  text: 'answered job-input-idc03-disk-full-mddb-growth-1797561870: answer — approved: run mddbd -compact-db on
+    live mddb-cms now (~1-1.5h downtime, est reclaim ~60G). Executing.'
+- at: 2026-12-18 11:29
+  from: devin
+  text: 'MANUAL COMPACT EXECUTED + VERIFIED (Tony approved compact-cms-now ~10:15). mddbd -compact-db on live mddb-cms:
+    78,559,789,056B -> 10,286,186,496B (**-87%, ~63G reclaimed pending rollback prune**). Timeline: stopped 10:30,
+    compact+integrity-check done 11:08 (17.5min check on 9.6G output), swapped 11:12, wedge-watchdog restarted it
+    once at 11:20 during vector-index warmup (false positive — health endpoint answers before API routes register;
+    worth a guard-window note), vector indexes rebuilt 11:22:'
+- at: 2026-12-21 21:25
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261218-085045-verified-state-ssh-idc03-du-x-
+    head be9fe91b → origin refs/heads/wip/dispatch/20261218-085045-verified-state-ssh-idc03-du-x-'
+- at: 2026-12-22 14:53
+  from: devin
+  text: '2026-12-22 follow-up: legacy ~/restic-offsite (42G, orphaned pre-gdrive repo, 46 snapshots last write 12-14,
+    rejects current RESTIC_PASSWORD) migrating to gdrive archive per Tony. systemd-run user unit restic-offsite-gdrive-migrate
+    on idc03: rclone copy -> gdrive:chaba-restic-archive/idc03-offsite-legacy @15MB/s grind, then rclone check --one-way,
+    then rm -rf local ONLY if check passes. Log: ~/var/log/restic-offsite-gdrive-migrate.log. Idempotent — safe
+    to re-run on failure. Also healed same day'
+- at: 2026-12-22 15:20
+  from: devin
+  text: '2026-12-22 dig: mddb-ops 39.8G is 99% host-logs — 927,562 docs vs ~300k expected at 3d retention. Inflow
+    is ~100k docs/day (measured via ts-filtered X-Total-Count: 32k today, 134k since yesterday) — 3x the ~30k/day
+    SSOT estimate. prune-old-docs has NOT completed since ~Dec 19: timed out at the 3h cap Dec 20+21, and today
+    was SIGTERM-d at 09:40 in the user-slice OOM kill cascade. Deletes are resumable but the expired backlog (~600k
+    docs) never drains, so the bank regrows ~70G/wk (fleet-status met'
+requests:
+- id: idc03-is-100-full-which-relief-path-firs-5a8bc3
+  ask: idc03 / is 100% full. Which relief path first? (mddb-cms 74G is the biggest lever; restic-offsite 42G + mddb-backups
+    17G are retention-tunable; quick-win cleanup buys hours)
+  status: answered
+  at: 2026-12-18 08:35
+  from: devin
+  options:
+  - id: quick-win
+    label: Quick-win cleanup first (caches, old worktrees, logs) then reassess
+    action: queue
+  - id: mddb-prune
+    label: Prune/compact mddb-cms + mddb-ops with retention policy
+    action: queue
+  - id: restic-rotate
+    label: Rotate restic-offsite + mddb-backups retention down
+    action: queue
+  - id: expand-vol
+    label: Expand/migrate volume — data is legit growth
+    action: queue
+  suggested: quick-win
+  answer: A — mddb retention/GC policy. Define per-collection retention for mddb-cms (74G), mddb-ops (42G), mddb
+    (17G); host-logs is highest-volume. Schedule GC so growth stops exceeding the compaction playbook. restic-offsite/mddb-backups
+    rotation stays as-is unless GC proves insufficient.
+- id: mddb-cms-is-74g-but-only-39-is-live-data-bf5061
+  ask: 'mddb-cms is 74G but only ~39% is live data (proved: compacted the 12-15 backup 23.2G->9.0G; live bank est
+    ~10-15G output). The bank is mostly dead bbolt pages — sweeps cannot shrink it, only compaction can, and the
+    scheduled lane gate needs ~99G free (unreachable). cms also keeps wedging (search slots saturated -> health
+    starves -> watchdog restart loop). Approve a manual Procedure-C compact of LIVE mddb-cms now? Stops cms ~1-1.5h,
+    output ~10-15G fits easily in 29G+ free, reclaims ~60G and fixes the wedge root cause.'
+  status: answered
+  at: 2026-12-18 09:34
+  from: devin
+  options:
+  - compact-cms-now — run mddbd -compact-db on live mddb-cms (Procedure C, ~1-1.5h cms downtime, est reclaims ~60G)
+  - wait-for-tony — hold; Tony runs the compact himself later
+  - free-space-first — move restic-offsite 42G to idc02, then use the normal compact lane
+  suggested: compact-cms-now — run mddbd -compact-db on live mddb-cms (Procedure C, ~1-1.5h cms downtime, est reclaims
+    ~60G)
+  answer: compact-cms-now — Tony approved 2026-12-18 ~10:15 +07. Executing mddbd -compact-db on live mddb-cms manually
+    (ansible lane gate needs ~104G free, unreachable; real output est ~10-15G fits in 59G). Will post result + rollback
+    path.
+- id: job-input-idc03-disk-full-mddb-growth-1797561870
+  ask: 'Job needs your input: Approve manual mddbd -compact-db of live mddb-cms on idc03? (~1-1.5h cms downtime,
+    reclaims ~60G, fixes wedge root cause)'
+  status: answered
+  at: 2026-12-18 09:44
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
+  answer: 'answer — approved: run mddbd -compact-db on live mddb-cms now (~1-1.5h downtime, est reclaim ~60G). Executing.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797558565
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-085045-verified-state-ssh-idc03-du-x-
+claim:
+  since: 2026-12-18 08:49
+  session: 20261218-085045-verified-state-ssh-idc03-du-x-
+review_kind: verify

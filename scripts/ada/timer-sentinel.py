@@ -166,9 +166,116 @@ def _live_verify(cid, sweep):
         lines = [l.strip() for l in res.stdout.splitlines() if l.strip()]
         result = lines[0] if lines else ""
         enabled = lines[1] if len(lines) > 1 else ""
-        return (result in ("failed", "exit-code", "timeout")
-                or enabled in ("disabled", "masked"))
+        if enabled in ("disabled", "masked"):
+            return True
+        if result in ("failed", "exit-code", "timeout"):
+            # OPS-2335: a live exit-code is still contractual when the
+            # collector's journal verdict says the newest activation
+            # carried an alert marker — don't reopen on it.
+            tt = (((sweep or {}).get("timers") or {}).get(host)
+                  or {}).get(name) or {}
+            if tt.get("alert_exit") is True:
+                return False
+            return True
+        return False
     return None
+
+
+_JOB_GREEN_JOBS = None
+
+
+def _job_green_jobs():
+    """{(job_id, jobs_host)} for enabled ssot.jobs.yml jobs — every job
+    here is systemd-dispatch; emit_run envelopes feed the MDDB job-runs
+    plane that kanban-act's job_green check reads. {} on any failure
+    (fail closed — no auto_done_when stamps)."""
+    global _JOB_GREEN_JOBS
+    if _JOB_GREEN_JOBS is not None:
+        return _JOB_GREEN_JOBS
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "render_jobs", REPO / "scripts" / "render-jobs.py")
+        rj = importlib.util.module_from_spec(spec)
+        sys.modules["render_jobs"] = rj
+        spec.loader.exec_module(rj)
+        man = rj.load_manifest(
+            REPO / "docs/ssot/infrastructure/ssot.jobs.yml")
+        jobs = set()
+        for j in man.get("jobs") or []:
+            if not isinstance(j, dict):
+                continue
+            if j.get("enabled", True) is False:
+                continue
+            if j.get("dispatch", "systemd") != "systemd":
+                continue
+            if not j.get("emit_run"):
+                continue
+            jid = str(j.get("id") or "")
+            jhost = str(j.get("host") or "")
+            if jid and jhost:
+                jobs.add((jid, jhost))
+        _JOB_GREEN_JOBS = jobs
+    except Exception as e:
+        print(f"warn: job_green index unavailable ({e})",
+              file=sys.stderr)
+        _JOB_GREEN_JOBS = set()
+    return _JOB_GREEN_JOBS
+
+
+_EXPECTED_HOSTS = None
+
+
+def _expected_hosts():
+    """Census host keys (dash-style) — expected_timers() reloads two
+    manifests per call, far too heavy for per-finding fire() use."""
+    global _EXPECTED_HOSTS
+    if _EXPECTED_HOSTS is None:
+        try:
+            _EXPECTED_HOSTS = set(expected_timers())
+        except Exception:
+            _EXPECTED_HOSTS = set()
+    return _EXPECTED_HOSTS
+
+
+def _timer_card_key(cid, sweep):
+    """(sweep_host, timer_name) for timer-alert-<host>-<name> ids, or
+    None. Host names contain dashes, so match against the known host
+    set (sweep state + expected census) instead of splitting naively."""
+    hosts = (set((sweep or {}).get("timers") or {})
+             | set((sweep or {}).get("host_ok") or {})
+             | _expected_hosts())
+    for host in hosts:
+        prefix = f"timer-alert-{host}-"
+        if cid.startswith(prefix):
+            return host, cid[len(prefix):]
+    return None
+
+
+def _auto_done_when(card_id, sweep):
+    """auto_done_when exprs for a timer-alert card — the kanban-act
+    backstop (job_green reads the MDDB job-runs plane fed by emit_run
+    envelopes) for timers that are declared ssot.jobs.yml jobs. The
+    sentinel's own reconcile stays the primary close; this covers the
+    cases its conservative sweep-data checks can't verify (OPS-1761
+    exit_mono gaps, unreachable-host ambiguity, collector staleness).
+    Returns [] when the timer isn't a declared emit_run job — stamping
+    an unverifiable job_green would just hold the card in review."""
+    jobs = _job_green_jobs()
+    if card_id == "timer-alert-collector":
+        # the collector IS timer-timeline-update@tony_omen
+        return ["job_green:timer-timeline-update@tony_omen"] \
+            if ("timer-timeline-update", "tony_omen") in jobs else []
+    key = _timer_card_key(card_id, sweep)
+    if not key:
+        return []
+    host, name = key
+    # sweep/audit hosts are dash-style, ssot.jobs.yml hosts underscore —
+    # the only divergent pair is the workstation duo (tony-dell/omen)
+    jhost = host.replace("-", "_")
+    if (name, jhost) in jobs:
+        return [f"job_green:{name}@{jhost}"]
+    return []
 
 
 def fire(card_id, title, body, dry_run, open_ids, sweep=None):
@@ -189,13 +296,22 @@ def fire(card_id, title, body, dry_run, open_ids, sweep=None):
             print(f"COMMENT {card_id}: {body[:80]}")
             return
         if not dry_run:
+            adw = _auto_done_when(card_id, sweep)
+            payload = {"id": card_id, "title": title,
+                       "column": "backlog", "priority": "high",
+                       "from": ACTOR,
+                       "tags": ["timer-alert", "auto",
+                                "by:timer-sentinel"],
+                       "note": body}
+            if adw:
+                # kanban-act closes the card once the job's run
+                # envelopes go green again — producer-side reconcile
+                # remains the primary close (card
+                # review-heap-tranche-2-machine-alert-producers)
+                payload["autonomy"] = "t2"
+                payload["auto_done_when"] = adw
             try:
-                api("card", {"id": card_id, "title": title,
-                             "column": "backlog", "priority": "high",
-                             "from": ACTOR,
-                             "tags": ["timer-alert", "auto",
-                                      "by:timer-sentinel"],
-                             "note": body})
+                api("card", payload)
             except urllib.error.HTTPError as e:
                 if e.code != 400:
                     raise
@@ -208,6 +324,10 @@ def fire(card_id, title, body, dry_run, open_ids, sweep=None):
                     return
                 api("action", {"id": card_id, "do": "move",
                                "column": "backlog"})
+                adw = _auto_done_when(card_id, sweep)
+                if adw:
+                    api("card-set", {"id": card_id, "set": {
+                        "autonomy": "t2", "auto_done_when": adw}})
                 api("comment", {"id": card_id, "from": ACTOR,
                                 "text": f"[reopened — condition recurred] {body}"})
                 print(f"REOPEN {card_id}: {body[:80]}")
@@ -245,10 +365,42 @@ def _heal_reason(cid, sweep, sweep_age_min):
         if not t:
             return None
         enabled = str(t.get("enabled") or "")
-        if (t.get("result") == "success" and not t.get("failed_now")
-                and enabled not in ("disabled", "masked", "missing")):
-            return f"last run result=success at {t.get('last') or '?'}"
-        return None
+        if enabled in ("disabled", "masked", "missing"):
+            return None
+        # OPS-2335 / card timer-sentinel-expected-alert-exit-gap: a
+        # contractual expected_alert_exit run (collector journal verdict
+        # alert_exit=true) is not a failure — the job filed its own
+        # alert. failed_now stays true until the next activation, so this
+        # must be checked BEFORE the result==success requirement below,
+        # which a warn/crit run never meets.
+        if t.get("alert_exit") is True:
+            return (f"last run contractual alert-exit "
+                    f"(exit {t.get('exit') or '?'}) at "
+                    f"{t.get('last') or '?'}")
+        if not (t.get("result") == "success" and not t.get("failed_now")):
+            return None
+        # OPS-1761: Result=success is per-boot runtime state — a oneshot
+        # that has not run since the last reboot reports the default
+        # "success". Only trust it when the collector saw a real service
+        # exit this boot (ExecMainExitTimestampMonotonic > 0). Missing
+        # field = state.json from a pre-exit_mono collector — unverifiable,
+        # stay open rather than risk a false auto-close.
+        try:
+            exit_mono = int(t.get("exit_mono") or 0)
+        except (TypeError, ValueError):
+            exit_mono = 0
+        if "exit_mono" not in t or exit_mono <= 0:
+            return None
+        # 2026-12-09 (card mddb-backup-service-starved-by-90min-cap): a
+        # fleet-wide state event flipped failed units to Result=success /
+        # inactive while PRESERVING ExecMainStatus (e.g. 15=SIGTERM) and
+        # exit timestamps — exit_mono alone could not see it. Require the
+        # recorded main-process exit status to be 0 as well; a killed or
+        # non-zero last exit means the last completed run did NOT succeed,
+        # whatever Result currently claims. Missing/non-"0" = unverifiable.
+        if str(t.get("exit") or "") != "0":
+            return None
+        return f"last run result=success at {t.get('last') or '?'}"
     return None
 
 
@@ -289,6 +441,23 @@ def _recent(last_us, now, hours=48):
         return False
     age = now.timestamp() - last_us / 1e6
     return age < hours * 3600
+
+
+def _timer_failing(t, now):
+    """Sweep-visible failure condition for one timer entry.
+
+    OPS-2335 / card timer-sentinel-expected-alert-exit-gap: jobs declaring
+    expected_alert_exit in ssot.jobs.yml exit nonzero BY CONTRACT on
+    warn/crit — they file their own alert — so the collector's journal
+    verdict (state.json t["alert_exit"]) suppresses the finding. A
+    nonzero exit WITHOUT the marker keeps alert_exit=False and still
+    fails; an absent verdict (old collector / undeclared job) keeps the
+    legacy behavior."""
+    if t.get("alert_exit") is True:
+        return False
+    return bool(t.get("failed_now") or (
+        t.get("result") in ("failed", "exit-code", "timeout")
+        and _recent(t.get("last_us"), now)))
 
 
 def expected_timers():
@@ -401,10 +570,7 @@ def main():
                         f"`{name}.timer` on `{host}` declared in audit "
                         f"census but unit is absent. See CMS "
                         f"`timer-timeline`."))
-                if t.get("failed_now") or (
-                        t.get("result") in ("failed", "exit-code",
-                                            "timeout") and
-                        _recent(t.get("last_us"), now)):
+                if _timer_failing(t, now):
                     when = t.get("last") or "?"
                     findings.append((
                         cid, f"Timer {name} on {host} failing",

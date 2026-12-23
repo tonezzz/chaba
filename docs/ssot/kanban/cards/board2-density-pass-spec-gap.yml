@@ -1,0 +1,200 @@
+id: board2-density-pass-spec-gap
+title: 'board2-density-pass: spec-gap remainder (1 item(s))'
+column: done
+updated: 2026-12-20 01:12
+brief: 'Auto-carded by merge-sweep: dispatch 20261219-225739-source-tony-chat-2026-12-19-ca covered only part of
+  board2-density-pass''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of board2-density-pass — spec_coverage gap declared by dispatch 20261219-225739-source-tony-chat-2026-12-19-ca
+  (outcome doc dispatch-outcome-20261219-225739-source-tony-chat-2026-12-19-ca.md).
+
+  Parent card: docs/ssot/kanban/cards/board2-density-pass.yml — read its spec and comms for full context; deliver
+  ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify rendered output on mn-ha-dev before promoting; confirm idc03 render picks it up
+
+
+  --- parent spec (context) ---
+
+  Source: Tony chat 2026-12-19 — "can we reduce padding&margin to use all space efficiently?" after approving KNB-1738
+  panel UI.
+
+
+  SOURCE OF TRUTH: scripts/render-board2.py embeds the CSS/HTML — edit THAT, not stacks/web/public/apps/board2/index.html
+  (generated artifact). KNB-1738 dispatch proved this path works.
+
+
+  Current spacing audit (render-board2.py, ~line numbers on master post-e8aa2403):
+
+  - html { font-size: 18px } — biggest lever: inflates every rem-based Tailwind utility (text-sm, px-*, py-*)
+
+  - #board { gap:10px; padding:10px 12px 12px }
+
+  - .col { min-width:230px; max-width:420px; flex:1 1 0 } — 5 cols cap at ~2100px; on wide viewports + right panel
+  rail there is dead space
+
+  - .col-head { padding:7px 10px 5px }; .col-list { padding:2px 8px 8px }
+
+  - .card { padding:5px 7px; margin-bottom:5px } (compact density: 3px 6px / 3px)
+
+  - nav px-4 py-2.5; dock/dock-body paddings ~4-8px; #ticker 54px open / 24px shut
+
+  - Density modes already exist: #board.d-compact|d-normal|d-full + zoom +/- — preserve them; this pass is about
+  layout efficiency, not removing the modes.
+
+
+  Candidate changes (implement what measurably helps, keep it tasteful):
+
+  1. Columns: let .col flex to fill available width (raise/remove max-width or scale it with viewport), or distribute
+  extra space — eliminate the right-side void beside the rail.
+
+  2. html font-size 18px → 16px (or scope the reduction) — reclaims vertical+horizontal chrome everywhere at once;
+  check nothing breaks (modals, colmenu, badges).
+
+  3. #board padding/gap: 10/12 → ~6/8, gap 10 → 8.
+
+  4. .col-head/.col-list: shave 1-2px each side where it doesn''t hurt click targets.
+
+  5. .card margin-bottom 5px → 4px in normal density (compact already 3px).
+
+  6. Optional: slightly slimmer #ticker open height (54px) and nav py.
+
+
+  Constraints:
+
+  - Vanilla CSS/JS inside render-board2.py; keep delegated-listener pattern; no new deps.
+
+  - Mobile @media fallback must still work (rail-split hidden <860px).
+
+  - Verify rendered output on mn-ha-dev before promoting; after merge, confirm idc03 render picks it up (render-board2
+  --if-changed path already proven by KNB-1738).
+
+
+  Done when: board columns fill the viewport width without a void, overall chrome is visibly tighter, all densities
+  + panel rail + drag/drop + needs-you answers still work, verified on mn-ha-dev.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797696436
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  attempts: 1
+  task_id: 20261220-010102-remainder-of-board2-density-pa
+  sweep:
+    stale_running: 2026-12-20 01:07
+  verified: true
+comms:
+- at: 2026-12-19 23:07
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-19 23:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 23:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 23:07
+  from: chaba
+  text: auto-carded from board2-density-pass's spec_coverage gap — dispatch 20261219-225739-source-tony-chat-2026-12-19-ca
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261219-225739-source-tony-chat-2026-12-19-ca.md)
+    carry the context
+- at: 2026-12-19 23:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.46 > 0.7)'
+- at: 2026-12-19 23:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.00 > 0.8)'
+- at: 2026-12-19 23:08
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:08
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:08
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:10
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:11
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 23:11
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 23:19
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 23:26
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:00
+  from: mn01
+  text: claimed
+- at: 2026-12-20 01:01
+  from: chaba
+  text: started devin-task-20261220-010102-remainder-of-board2-density-pa on mn01 (dispatch)
+- at: 2026-12-20 01:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): "html font-size in render-board2.py is the single biggest density lever: every
+    r; ".col max-width caps columns at ~2100px total — on >2550px viewports the void si; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [board2-density-pass] primer injected 8 lesson(s): 12 tests/board
+    failures on th; [lesson-audit-bodylen-tagstrip-noise] merge-sweep: merged f9216a61 (dispatch/256; runbook docs/kb/board-api-read-door.md:
+    board-api — the read '
+- at: 2026-12-20 01:04
+  from: devin
+  text: 'verify pass done: idc03 render picked up 66a61fe (index.html regen 01:01, sha256 2dc39c0c…); byte-identical
+    across idc03 canonical → idc02 mirror → idc02 tailnet edge → mn01 :8080 edge; headless-chromium DOM check on
+    live page 30/30 (columns fill width void=8px pad-only, all densities, rail docks+drag, ticker, j/k nav, mobile
+    fallback, 0 JS errors). Writing outcome doc + jobs trail now.'
+- at: 2026-12-20 01:05
+  from: devin
+  text: 'DONE — spec-gap item verified, commit 608413febdd on dispatch/20261220-010102-remainder-of-board2-density-pa
+    (docs only: outcome doc + jobs/kanban/2026-12-20-board2-density-pass-verify.yml trail). idc03 render picked
+    up 66a61fe — index.html regenerated 01:01 with all new CSS; sha256 2dc39c0cea1b byte-identical idc03 canonical
+    → idc02 mirror → idc02 tailnet edge → mn01 :8080 edge. Headless-chromium DOM pass on live page: 30/30 — columns
+    fill width (void=8px = #board padding only, avg col 425px > '
+- at: 2026-12-20 01:07
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-010102-remainder-of-board2-density-pa no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 01:08
+  from: chaba
+  text: 'merge-sweep: merged 26ae6e9a (dispatch/20261220-010102-remainder-of-board2-density-pa from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-010102-remainder-of-board2-density-pa.md)
+    — auto-closed'
+- at: 2026-12-20 01:08
+  from: local
+  text: 'pub milestone: card verified: board2-density-pass-spec-gap on idc03 — merged 26ae6e9a (dispatch/20261220-010102-remainder-of-board2-density-pa
+    from mn01) -> origin/master — verified — auto-c — merged 26ae6e9a (dispatch/20261220-010102-remainder-of-board2-density-pa
+    from mn01) -> origin/master — verified — auto-closed [evt-bd1bbc4f3ef1be16]'
+- at: 2026-12-20 01:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-010102-remainder-of-board2-density-pa,
+    branch dispatch/20261220-010102-remainder-of-board2-density-pa on mn01'
+- at: 2026-12-20 01:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 01:12
+  from: chaba
+  text: pushed dispatch/20261220-010102-remainder-of-board2-density-pa to origin
+- at: 2026-12-20 01:12
+  from: chaba
+  text: dispatch/20261220-010102-remainder-of-board2-density-pa already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-2778
+claim:
+  since: 2026-12-20 01:00
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 01:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-010102-remainder-of-board2-density-pa.md

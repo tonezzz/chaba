@@ -1,0 +1,38 @@
+id: timer-alert-idc02-mddb-backup
+title: Timer mddb-backup on idc02 failing
+column: done
+updated: 2026-12-18 08:40
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (12-16 03:57) of `mddb-backup.service` on `idc02` result=exit-code — investigate journal: `journalctl
+  --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc02`.'
+ref: MEM-2632
+comms:
+- at: 2026-12-16 03:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-16 04:08
+  from: devin
+  text: '[still suspicious] Last run (12-16 03:57) of `mddb-backup.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-16 19:26
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-18 08:40
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-18 03:48 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-18 08:40
+  from: tony
+  text: closed by tony
+spec: Investigate why the user-level systemd timer/service `mddb-backup.service` failed with an exit-code on host
+  `idc02` during its last run on 12-16 03:57. Connect to host `idc02` and inspect the journal using `journalctl
+  --user -u mddb-backup.service`, reviewing the relevant entries and CMS `timer-timeline-idc02` as referenced in
+  the card. Identify the root cause of the failure, fix the underlying issue if possible, and ensure the service
+  can run cleanly. The done-condition is verified when the failure cause is identified and documented in the card
+  comments, and a manual test run of `systemctl --user start mddb-backup.service` on `idc02` exits cleanly with
+  code 0.
+action:
+  status: done

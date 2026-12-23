@@ -1,0 +1,107 @@
+title: ansible-converge-check timeout — parallelize the --check phase
+subtitle: card jobrun-regress-ansible-converge-check-tony-dell / OPS-2186 — CONVERGES grew to 95 pairs and sequential ansible --check --diff runs crossed the 60m TimeoutStartSec
+icon: gauge
+version: 1
+date: 2026-12-12
+host: tony_dell
+card: jobrun-regress-ansible-converge-check-tony-dell
+ref: OPS-2186
+
+summary: |
+  ansible-converge-check on tony_dell timed out for three consecutive
+  scheduled runs (latest job-run metadata result=timeout,
+  ts=2026-12-11T08:20:40+07:00). The job runs every SAFE_CONVERGE
+  playbook×host pair through ansible-playbook --check --diff; CONVERGES
+  had grown to 95 pairs by 2026-12-12, while the last green sweep with
+  88 pairs still took about 47 minutes. The old code emitted no progress
+  during the check phase, so a TimeoutStartSec kill left no evidence of
+  which pair was running.
+
+  The check pairs are independent read-only ansible previews, so
+  scripts/ops/converge-check.py now runs them through a small
+  ThreadPoolExecutor (CONVERGE_CHECK_WORKERS, default 4; 1 restores the
+  previous sequential behavior). Results are collected by future index
+  and returned in CONVERGES declaration order, keeping digest grouping,
+  auto-apply ordering, fixture output and board cards deterministic.
+  Each completed check prints one progress line with elapsed seconds.
+
+changes:
+
+  script: |
+    scripts/ops/converge-check.py:
+    - import concurrent.futures and parse CONVERGE_CHECK_WORKERS at
+      module load (invalid values fall back to 4; values clamp to >=1).
+    - add _check_item() timing wrapper and run_all_checks(), which
+      executes CHECK_WORKERS ansible --check --diff subprocesses
+      concurrently, preserves declaration order in the returned rows,
+      and logs `converge-check: check N/95 ...` per completion.
+    - main() now calls run_all_checks() instead of the inline sequential
+      list comprehension.
+    - module docstring documents CONVERGE_CHECK_WORKERS.
+
+  tests: |
+    tests/ops/test_converge_check.py gains RunAllChecksTests:
+    - parallel mode preserves item order, actually overlaps work, and
+      never exceeds CHECK_WORKERS active checks.
+    - CHECK_WORKERS=1 keeps the old sequential peak=1 behavior.
+    - CONVERGE_CHECK_WORKERS env parsing accepts a positive integer and
+      falls back to 4 for bogus input.
+
+  unrelated_fast_gate_repair: |
+    tests/ops/test_embed_pool_render.py was already stale on master
+    (card test-embed-pool-render-stale-dead-hosts): ssot.embed-pool.yml
+    membership moved on 2026-12-07/08 — idc02 became overflow (MEM-1880),
+    kk-mac re-enabled via the :11447 admission shim, and tony-dell via
+    the :11446 tunnel — while the Phase-1 expectations still asserted
+    the 2026-12-06 membership. The test now pins the live membership and
+    keeps disabled-host assertions pointed at idc03/macbook/raw tailnet
+    binds. This is test-only and was needed for the repo fast gate to be
+    green on this branch.
+
+  live_unit: |
+    No ssot.jobs.yml or rendered-unit change is required: the job still
+    executes ~/CascadeProjects/chaba/scripts/ops/converge-check.py and
+    the new default is compiled into the script. tony-dell's exec checkout
+    picks it up through the normal repo-sync after merge. Operators can
+    tune concurrency with CONVERGE_CHECK_WORKERS in the unit environment
+    if 4 proves too aggressive or too slow.
+
+verification:
+
+  - |
+    `python3 -m pytest tests/ops/test_converge_check.py
+    tests/ops/test_embed_pool_render.py -q` — 59 passed.
+  - |
+    `python3 -m unittest tests.ops.test_converge_check -q` — 51 tests,
+    OK (includes the three new RunAllChecksTests cases).
+  - |
+    `python3 -m py_compile scripts/ops/converge-check.py
+    tests/ops/test_converge_check.py tests/ops/test_embed_pool_render.py`
+    — clean.
+  - |
+    `git merge-tree --write-tree HEAD origin/master` — clean merge, no
+    conflicts against the seven commits that landed on master while this
+    dispatch branch was open.
+  - |
+    Import smoke: `len(CONVERGES)=95`, `CHECK_WORKERS=4` under the
+    default environment.
+
+done_when: |
+  The next scheduled ansible-converge-check.service run on tony_dell
+  completes inside TimeoutStartSec=60m and emits per-check progress
+  lines. job-run-distill should clear the rc-streak once a green run is
+  recorded; if it still times out, inspect the new progress tail first —
+  it now names the completed/in-flight check boundary instead of ending
+  silently after the previous pair.
+
+rollback: |
+  Revert the converge-check.py hunk (or set CONVERGE_CHECK_WORKERS=1 in
+  the unit drop-in/environment before revert) to restore sequential
+  checks. The change is read-path only: --check --diff previews remain
+  read-only; ordering and downstream digest/apply semantics are
+  unchanged.
+
+lessons:
+  - "Long silent phases need progress logs before they need more timeout: the timeout was diagnosable only after CONVERGES count and the last green duration were compared."
+  - "Independent ansible --check --diff subprocesses parallelize safely with threads because subprocess.run releases the GIL; keep result ordering explicit via indexed futures."
+  - "A pre-existing unrelated fast-gate failure can ride along when it blocks the branch's verification; label it separately in the commit/job note."

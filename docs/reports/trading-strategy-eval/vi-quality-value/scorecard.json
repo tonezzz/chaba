@@ -1,0 +1,163 @@
+{
+ "schema_version": "trading-strategy-scorecard/v1",
+ "generated_at": "2026-12-15",
+ "card": "god-vi-quality-value",
+ "strategy_id": "vi-quality-value",
+ "definition_hash": "e498146a82bdc71c",
+ "registered": "2026-12-13",
+ "holdout_start": "2026-12-13",
+ "holdout_end": null,
+ "data": {
+  "path": "docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.json",
+  "end": "2026-12-14",
+  "notes": [
+   "Canonical evidence = live vi-paper.py selector (v1abs scorer) simulated on the TRUE PIT TH universe (SET50/SET100 members_on \u222a PIT top-80 trailing-turnover from set_pit_stocks, delisted names included) with total-return prices (Yahoo adjclose where covered, raw+4%/yr dividend proxy elsewhere). Script: scripts/vi-th-pit-book.py; report: docs/reports/edge-exhaust/vi-th-pit-book-tr-2026-12-15.md.",
+   "Universe survivorship audit completed 2026-12-15 (card edge-exhaust-pit-universe-delisted): 12 delisted candidates have zero Yahoo data (dark cohort, 3.6% of candidate-quarters); residual survivorship bound on excess ~1-3pp expected, v1abs bound 15-24pp across scenarios \u2014 docs/reports/edge-exhaust/pit-universe-delisted-2026-12-15.md.",
+   "Scorer PIT audit 2026-12-15 (card edge-exhaust-vi-score-pit-audit): TH Yahoo path has no filed date \u2014 period-end keying; backtests apply 150d publication lag; live scorer clean but stale (~8mo).",
+   "Forward OOS: docs/reports/vi-paper-ledger.json live since 2026-12-13 (declared holdout); only ~2 trading days accrued at scorecard time \u2014 insample-only verdict stands until it matures.",
+   "Basket-Oracle not run: quarterly EW selection book over ~7-20 names; episode-level oracle machinery targets daily-trading strategies. IC-level evidence in docs/reports/vi-eval-2026-12-14.md."
+  ]
+ },
+ "strategies": [
+  {
+   "id": "vi-quality-value",
+   "name": "VI Quality-Value God (TH PIT book, v1abs)",
+   "wave": null,
+   "horizon": "H3-H4 months-years",
+   "status": "incubate-paper",
+   "registered": "2026-12-13",
+   "holdout_start": "2026-12-13",
+   "holdout_end": null,
+   "definition_hash": "e498146a82bdc71c",
+   "evidence": {
+    "window": [
+     "2022-06-30",
+     "2026-12-14"
+    ],
+    "years": 4.46,
+    "total_ret_pct": -0.2,
+    "cagr_pct": -0.04,
+    "sharpe": 0.09,
+    "maxdd_pct": -47.24,
+    "exposure_pct": 100.0,
+    "benchmark": {
+     "label": "EW all priced PIT candidates (same rebalance schedule, gross of costs)",
+     "total_ret_pct": -10.58,
+     "cagr_pct": -2.48,
+     "sharpe": null,
+     "maxdd_pct": null
+    },
+    "excess_total_vs_benchmark_pct": 10.39,
+    "hit_rate": {
+     "quarterly_pct": 72.2,
+     "yearly": "3/5 (2023,2025,2026)"
+    },
+    "n_rebalances": 18,
+    "avg_rebal_one_side_turnover_pct": 33.5,
+    "cost_model": "0.4% round-trip on one-side turnover (max(buys,sells) notional)",
+    "cost_drag_pp_yr": 0.45,
+    "total_cost_frac_of_nav": 2.0,
+    "final_holdings": "quarterly EW basket; see ledger JSON for per-quarter picks",
+    "regime_splits": {
+     "by_year_book_pct": {
+      "2022": {
+       "book": -7.15,
+       "bench": 3.92,
+       "excess": -11.08,
+       "hit": false
+      },
+      "2023": {
+       "book": -10.1,
+       "bench": -15.83,
+       "excess": 5.72,
+       "hit": true
+      },
+      "2024": {
+       "book": -17.54,
+       "bench": -9.69,
+       "excess": -7.85,
+       "hit": false
+      },
+      "2025": {
+       "book": 7.78,
+       "bench": -13.17,
+       "excess": 20.95,
+       "hit": true
+      },
+      "2026": {
+       "book": 34.54,
+       "bench": 30.36,
+       "excess": 4.18,
+       "hit": true
+      }
+     },
+     "note": "2025 was the decay year (+7.8% book vs -13.2% bench); 2022/2024 book lost to bench. Edge is episodic, not steady."
+    },
+    "sensitivities": [
+     {
+      "label": "PIT universe, rank-percentile scorer (research variant)",
+      "window": [
+       "2022-06-30",
+       "2026-12-14"
+      ],
+      "total_ret_pct": 36.43,
+      "cagr_pct": 7.22,
+      "sharpe": 0.48,
+      "maxdd_pct": -26.87,
+      "benchmark_total_ret_pct": -10.58,
+      "note": "+36.4% total, +47.0pp excess \u2014 scorer-semantics sensitivity is large"
+     },
+     {
+      "label": "current80 universe (survivorship-biased), v1abs \u2014 live-analog",
+      "window": [
+       "2022-06-30",
+       "2026-12-14"
+      ],
+      "total_ret_pct": 61.77,
+      "cagr_pct": 11.39,
+      "sharpe": 0.7,
+      "maxdd_pct": -25.89,
+      "benchmark_total_ret_pct": 29.53,
+      "note": "survivorship bound on excess = +21.8pp \u2014 headline live-universe numbers are flattered"
+     },
+     {
+      "label": "current80 universe, rank scorer",
+      "window": [
+       "2022-06-30",
+       "2026-12-14"
+      ],
+      "total_ret_pct": 56.62,
+      "cagr_pct": 10.59,
+      "sharpe": 0.68,
+      "maxdd_pct": -27.48,
+      "benchmark_total_ret_pct": 29.53
+     }
+    ]
+   },
+   "verdict": {
+    "state": "incubate",
+    "reasons": [
+     "On the honest PIT universe the live rule (v1abs) is roughly flat absolute (-0.2% total, CAGR -0.04%, Sharpe 0.09, maxDD -47.2%) but beats its EW candidate bench by +10.4pp with 72% quarterly hit rate \u2014 the bench itself lost -10.6%.",
+     "Survivorship bound is material: current80 excess +32.2pp vs PIT +10.4pp (v1abs); the insample top-80 universe flattered measured edge by ~22pp. Residual delisted-cohort bound ~1-3pp on excess.",
+     "Rank-percentile scorer on the same PIT universe returns +36.4% (CAGR 7.2%, Sharpe 0.48) \u2014 scorer semantics matter more than universe here; a possible respec direction, not yet registered as a variant.",
+     "Live paper ledger (docs/reports/vi-paper-ledger.json) accumulating true forward OOS since 2026-12-13 with kill criteria + shadow-variant promotion bar already wired \u2014 forward data is the arbiter."
+    ],
+    "caveats": [
+     "Only 18 quarterly rebalances (2022-06 to 2026-12); overlapping-window IC stats from vi-eval are optimistic and DSR does not clear under conservative effective-n.",
+     "Yahoo restates history (leak into 'PIT' fundamentals bounded by 150d publication lag); 12 long-delisted names are unscorable (dark cohort) \u2014 PIT bound is a lower bound on true survivorship bias.",
+     "Price mode 'tr' uses Yahoo adjclose where covered + flat 4%/yr dividend proxy elsewhere; selections identical to raw run.",
+     "vi-sector-decay report documents edge decay in 2025-26 cohorts; THB-only, no FX.",
+     "Layer-2 VI entry trigger remains excluded/do-not-prioritize."
+    ]
+   },
+   "verification": {
+    "state": "insample-only",
+    "reasons": [
+     "Evidence window 2022-06-30..2026-12-14 ends after the 2026-12-13 rule freeze and the declared holdout (vi-paper-ledger forward OOS from 2026-12-13) has only ~2 trading days \u2014 far too young to verify.",
+     "PIT universe + honest bench remove the known survivorship artifact, but parameter cell (gate=60, mos=0.77) sits inside a 16-cell grid selected with knowledge of the window (rank-of-n 11/16 for v1abs \u2014 not a spike, but not pre-registered either).",
+     "Forward paper ledger is the verification path; re-score when >=4 quarterly refreshes accumulate (promotion-bar horizon)."
+    ]
+   }
+  }
+ ]
+}

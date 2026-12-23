@@ -1,0 +1,147 @@
+id: lab-set-margin-credit-probe
+title: 'SET margin/credit-cycle data probe: leverage statistics availability + quick predictive check'
+column: done
+updated: 2026-12-18 21:12
+brief: 'Follow the foreign-flow playbook: SET publishes daily margin-account/credit-trading stats — leverage cycles
+  may predict drawdowns. Timeboxed probe of endpoint availability/history, then quick signal check if data exists.'
+priority: medium
+tags:
+- lab,trading,flow,probe
+spec: 'Sibling of lab-set-foreign-flow-signal (OPS-0128/OPS-0133). Lesson applied: positioning data > event data;
+  daily investor-type flow was unavailable but a FORWARD collector now accrues. Margin/credit is a different dataset
+  — check it.
+
+
+  PROBE (timebox ~1h total):
+
+  1. set.or.th API endpoints for margin/credit statistics — the site has investor-type-chart (known), look for:
+  credit-balance, margin-account, investor-type trading VALUE charts, ''credit'' period params, securities-lending/short-sale
+  stats. Try period= params systematically (5D/1M/3M/6M/1Y/MAX — investor-type-chart 400''d on most but others may
+  differ).
+
+  2. Alternative hosts: settrade.com, set.or.th statistics downloads (Excel/CSV file endpoints often exist for daily
+  market stats), investing.com Thailand margin data.
+
+  3. History depth per source: daily how far back? monthly?
+
+
+  IF DATA EXISTS:
+
+  4. Quick signal check (not full study): margin/credit balance z-score or momentum vs next-20d SET return — simple
+  correlation + sign test, ~1 page. Leverage up + prices up = healthy; leverage up + prices flat/down = distribution
+  risk.
+
+  5. If promising: arm forward collector (same pattern as fetch_set_investor_type.py) + card full study.
+
+
+  IF NO DATA: document exactly what was probed (endpoints tried, responses) in report — negative data-audit results
+  are valuable (prevents re-probing).
+
+
+  Done-when: data availability matrix filled; if data exists, preliminary correlation reported; collector armed
+  if warranted; report docs/reports/set-margin-credit-probe-<date>.md.
+
+
+  Constraints: stdlib+venv; set.or.th 403s curl — playwright+chrome pattern on tony-dell if needed (check existing
+  fetch_set_investor_type.py for the working approach); timebox strictly.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797597605
+  lane: free_lane
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-204314-sibling-of-lab-set-foreign-flo
+  sweep:
+    stale_running: 2026-12-18 21:04
+    dirty: 5
+  verified: true
+comms:
+- at: 2026-12-18 19:40
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-18 19:40
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 host=idc02 executor=opencode)
+- at: 2026-12-18 19:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 20:41
+  from: devin
+  text: 'routing edited: executor=devin, stale envelope dropped (lane_envelope, agent_profile, task_class, target_host,
+    artifact) by devin: opencode lane idle ~1h; probe is devin-suitable'
+- at: 2026-12-18 20:41
+  from: devin
+  text: 'routing edited: lane=free_lane by devin: align lane with devin executor'
+- at: 2026-12-18 20:42
+  from: con01
+  text: claimed
+- at: 2026-12-18 20:43
+  from: chaba
+  text: started devin-task-20261218-204314-sibling-of-lab-set-foreign-flo on con01 (dispatch executor=devin)
+- at: 2026-12-18 20:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): set.or.th public API serves investor-type flow only as trailing ~5d daily
+    + mont; The whole chaba fleet shares one household egress IP: Incapsula walls www.boi.go; Playwright node module
+    in ~/CascadeProjects/chaba/node_modules + /usr/bin/google; flow_eval-style "one real signal" claims need the
+    effective-n check first: ffill; [lab-flow-rotation-overlay] primer injected 8 lesson(s): [lab-set-foreign-flow-s;
+    [market-news-feeds-collect] primer injected 8 lesson(s): mark'
+- at: 2026-12-18 20:43
+  from: devin
+  text: Started probe. Prior foreign-flow work shows investor-type daily history is forward-only; checking whether
+    margin/credit endpoints expose deeper history or a distinct daily series.
+- at: 2026-12-18 20:56
+  from: devin
+  text: 'Probe update: found SET margin-accounts monthly files 2008-11..2026-10; since 2025-05 files include Table
+    1 margin loan MB + collateral value/coverage. Backfilled pledged-share aggregates; running quick fwd-20d SET
+    return check now. Also found SEC/gdcc margin-loan dataset reachable via browser.'
+- at: 2026-12-18 21:02
+  from: devin
+  text: 'Done. Found SET margin-accounts monthly files 2008-11..2026-10; since 2025-05 they include Table 1 margin
+    loan MB + collateral/coverage (18 obs). Quick fwd-20d SET check: loan momentum weakly negative (pub Spearman
+    -0.789, n=17) = interesting but too short; pledged-share ratio NULL. Armed collector experiments/fdi-sector-impact/research/fetch_set_margin_accounts.py
+    + probe script; report docs/reports/set-margin-credit-probe-2026-12-18.md; trail docs/ssot/jobs/lab/2026-12-18-set-margin-credit-pro'
+- at: 2026-12-18 21:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-204314-sibling-of-lab-set-foreign-flo no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 21:04
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261218-204314-sibling-of-lab-set-foreign-flo on con01 still dirty —
+    5 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-18 21:07
+  from: chaba
+  text: 'merge-sweep: merged e15e24f4 (dispatch/20261218-204314-sibling-of-lab-set-foreign-flo from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-204314-sibling-of-lab-set-foreign-flo.md)
+    — auto-closed'
+- at: 2026-12-18 21:07
+  from: local
+  text: 'pub milestone: card verified: lab-set-margin-credit-probe on idc03 — merged e15e24f4 (dispatch/20261218-204314-sibling-of-lab-set-foreign-flo
+    from con01) -> origin/master — verified — auto- — merged e15e24f4 (dispatch/20261218-204314-sibling-of-lab-set-foreign-flo
+    from con01) -> origin/master — verified — auto-closed [evt-5f7e74f6575f4cee]'
+- at: 2026-12-18 21:07
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-204314-sibling-of-lab-set-foreign-flo,
+    branch dispatch/20261218-204314-sibling-of-lab-set-foreign-flo on con01'
+- at: 2026-12-18 21:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 21:11
+  from: chaba
+  text: 'session-end checkpoint 9ec7ec40: 5 leftover file(s) committed'
+- at: 2026-12-18 21:12
+  from: chaba
+  text: pushed dispatch/20261218-204314-sibling-of-lab-set-foreign-flo to origin
+- at: 2026-12-18 21:12
+  from: chaba
+  text: dispatch/20261218-204314-sibling-of-lab-set-foreign-flo already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-0138
+claim:
+  since: 2026-12-18 20:42
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 21:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-204314-sibling-of-lab-set-foreign-flo.md

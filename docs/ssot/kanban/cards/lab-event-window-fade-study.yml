@@ -1,0 +1,140 @@
+id: lab-event-window-fade-study
+title: 'Fade-the-window study: scheduled TH events adversely selected for longs — is the short side real? (pre-registered)'
+column: done
+updated: 2026-12-18 16:07
+brief: 'OPS-0077 found 19/50 scheduled-event rules significantly UNDERPERFORM placebo (bot_mpc median p_beat~0.995).
+  Test the inverse: does fading pre-event windows produce positive net P&L after costs? Pre-register before looking.'
+priority: medium
+tags:
+- lab,trading,backtest
+spec: 'Follow-up flagged by OPS-0077 dispatch (docs/reports/2026-12-18-scheduled-event-preposition-backtest.md):
+  19/50 rules underperform placebo, bot_mpc median p_beat ~0.995 — scheduled-event windows adversely selected for
+  LONG entries. Natural hypothesis: the edge is on the short/fade side.
+
+
+  CONSTRAINTS (read first):
+
+  - SET short-selling is constrained in TH — no general retail short. Realistic instruments: inverse ETF if listed
+  (check SET: there are inverse products? verify — likely NONE), single-stock borrow (not available), OR reframe
+  as AVOID-LONG overlay signal for the existing book rather than direct short P&L.
+
+  - Therefore deliverable has two legs: (a) hypothetical short-side backtest (what the fade WOULD have made, gross+net
+  of borrow assumptions ~1%/yr + costs) to size the prize; (b) avoid-long overlay eval — does skipping long exposure
+  in [t-5,t0+5] windows improve a buy-and-hold basket''s risk-adjusted return? (b) is directly actionable on the
+  YLG book without shorting.
+
+
+  BUILD:
+
+  1. Reuse experiments/fdi-sector-impact/backtest.py + research/backtest_rules_scheduled.yml; add direction: short
+  rules OR an ''avoid'' mode (zero position during window vs always-long benchmark).
+
+  2. Pre-register rule set BEFORE scoring (same 4 TH classes x baskets, window t-5..t0+5 fade / avoid variants);
+  report ALL rules, Bonferroni at family alpha.
+
+  3. Placebo: reuse era-matched anchor design from OPS-0077 (do NOT regress to naive pool — record placebo_excl_td
+  tiers).
+
+  4. Costs: short side = buy-to-cover+sell-short frictions; model conservatively (spread both ways + assumed borrow
+  1%/yr prorated + STT on buy-back). If no borrow data, state assumption.
+
+  5. Verdict into idea-register.yml + report; if avoid-overlay shows Sharpe improvement >0.1 with n>=30 windows,
+  propose it as a calendar overlay card for the live book.
+
+
+  Done-when: fade + avoid variants scored vs placebo; report states whether adverse selection is tradeable given
+  TH short constraints.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797583843
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-155236-follow-up-flagged-by-ops-0077-
+  sweep:
+    stale_running: 2026-12-18 16:06
+  result: 'exit=0 e/devin-dispatch/tasks/20261218-155236-follow-up-flagged-by-ops-0077-/transcript.json | devin-task-20261218-155236-follow-up-flagged-by-ops-0077-.service:
+    Consumed 2min 5.224s CPU time over 12min 46.571s wall clock time, 812.3M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-18 15:51
+  from: chaba
+  text: classified as devin (fallback conf 0.37)
+- at: 2026-12-18 15:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 15:51
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.87 > 0.7)'
+- at: 2026-12-18 15:51
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-18 15:51
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-18 15:52
+  from: chaba
+  text: started devin-task-20261218-155236-follow-up-flagged-by-ops-0077- on tony-macbook (dispatch)
+- at: 2026-12-18 15:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): Placebo anchors must be pre-filtered to windows the basket can score AND era-mat;
+    flow_eval-style "one real signal" claims need the effective-n check first: ffill; [jh-trade-eval-regime-position-p-l-backte-295e78]
+    First full run shipped (jh_tra; Placebo design trap: matching candidates by event-specific terms makes "real
+    eve; [backup-second-copy-sdb] primer injected 8 lesson(s): [gdrive-dr-backup-tier] FO; [backup-second-copy-sdb]
+    primer injected 8 lesson(s): [gdrive'
+- at: 2026-12-18 15:53
+  from: devin
+  text: claimed. Reading OPS-0077 report + backtest.py. Worktree lacks gitignored data/set_stocks — checking fetch
+    path (siamchart archive ~102MB) and env before building fade/avoid legs.
+- at: 2026-12-18 16:04
+  from: devin
+  text: 'DONE — verdict: NOT TRADEABLE. Leg(a): 50 pre-registered fade/avoid rules vs era-matched placebo; adverse
+    selection replicates (mirror p_beat symmetry vs OPS-0077) but is RELATIVE not absolute — pooled event-window
+    gross ~breakeven (SET -0.26%, ops -0.61%) vs strongly-positive random windows; 3 nominal survivors all set_index_review
+    n=10, p_beat 0.079-0.087, fail Bonferroni. Leg(b): pooled avoid-overlay best delta-Sharpe +0.004 vs +0.1 gate
+    — NO overlay card. TH note: BCAP SET50 inverse ETFs (1I'
+- at: 2026-12-18 16:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-155236-follow-up-flagged-by-ops-0077- no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-18 16:06
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261218-155236-follow-up-flagged-by-ops-0077-/transcript.json
+    | devin-task-20261218-15523'
+- at: 2026-12-18 16:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 16:06
+  from: chaba
+  text: pushed dispatch/20261218-155236-follow-up-flagged-by-ops-0077- to origin
+- at: 2026-12-18 16:06
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-18 16:06
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'merge-sweep: merged 6a3f09f0 (dispatch/20261218-155236-follow-up-flagged-by-ops-0077- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-155236-follow-up-flagged-by-ops-0077-.md)
+    — auto-closed'
+- at: 2026-12-18 16:07
+  from: local
+  text: 'pub milestone: card verified: lab-event-window-fade-study on idc03 — merged 6a3f09f0 (dispatch/20261218-155236-follow-up-flagged-by-ops-0077-
+    from tony-macbook) -> origin/master — verified — merged 6a3f09f0 (dispatch/20261218-155236-follow-up-flagged-by-ops-0077-
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-1ff33443b89d103e]'
+- at: 2026-12-18 16:07
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-155236-follow-up-flagged-by-ops-0077-,
+    branch dispatch/20261218-155236-follow-up-flagged-by-ops-0077- on tony-macbook'
+ref: OPS-0111
+claim:
+  since: 2026-12-18 15:51
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 16:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-155236-follow-up-flagged-by-ops-0077-.md

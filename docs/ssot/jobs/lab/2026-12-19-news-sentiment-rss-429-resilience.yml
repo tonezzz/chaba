@@ -1,0 +1,64 @@
+title: 'Lab: news_sentiment RSS 429 resilience — per-asset retry/backoff, fetch stagger, chaba-admin warn alert'
+subtitle: Card news-sentiment-py-rss-429s-silently-drop-dab237 (OPS-2677) — a throttled day used to vanish silently at exit 0
+icon: flask
+
+decision:
+  summary: >
+    2026-12-19 evidence: the 06:30 gold-thb-usd-lab run logged HTTP 429
+    for ALL three assets (xau/thb/set) — six Google News RSS hits landed
+    back-to-back, every fetch_headlines raised on the first feed, main()
+    caught to stderr and continued, job exited 0, and no sentiment rows
+    were written (xau csv already gapped 12-15/12-16). RSS snapshots
+    cannot be backfilled, so the day is permanently lost.
+  changes: >
+    experiments/gold-thb-usd-causality/news_sentiment.py only — CSV
+    schema and scorer untouched.
+    - fetch_headlines_retry(): wraps fetch_headlines per asset — initial
+      try + 3 retries with base backoff 5s/20s/60s and ±25% jitter
+      (FETCH_RETRY_DELAYS). Retries only throttle/transient failures:
+      HTTP 429 + 5xx and URLError/TimeoutError/ConnectionError/
+      RemoteDisconnected/IncompleteRead. Other 4xx (404/403) and parse
+      errors fail fast — deterministic errors must not burn ~85s.
+      (Card said "3 attempts"; implemented as initial + 3 retries so
+      all three backoff values are used — worst case ~4 tries/asset.)
+    - Stagger: main() sleeps random 2-5s (FETCH_STAGGER_S) between
+      assets; fetch_headlines sleeps 1s (FEED_GAP_S) between an asset's
+      two feeds — the six daily RSS hits no longer land simultaneously.
+    - Alert lane: on persistent failure emit_fetch_alert() posts ONE
+      consolidated chaba-admin Events payload per run
+      (severity=warn, requires_response=true, category
+      lab-news-sentiment) via scripts/ada/chaba_event.py loaded by
+      path — the same helper podman-lock-watchdog / memory-health-check
+      / spend-ledger use (ssh tony-dell -> chaba-event-log.py, HA REST
+      fallback). Best-effort: import/send failures warn on stderr,
+      never raise, job still exits 0.
+    - Sentinel: every non-dry run rewrites
+      data/news_sentiment_fetch_status.json ({date, failures:{asset:
+      err}}) — gitignored job-host file giving watchdogs/humans a
+      per-run fetch-health surface without journal archaeology.
+  why_this_lane: >
+    Alternatives weighed: MDDB ada-ha-events ops-event collection is
+    Ada-scoped (ada-ha-events-tony, kind=ops-event) — wrong namespace
+    for a lab job. job-runs emit_run envelope only carries rc — the
+    run legitimately exits 0, so nothing downstream would flag it.
+    recent-event.py feeds agent memory context, not ops monitoring.
+    chaba_event -> chaba-admin Events feed IS the monitoring surface
+    the fleet's watchdogs already alert through.
+  worst_case_cost: >
+    Per failing asset ~85s backoff + request time; all three assets
+    failing adds ~5min to the 06:30 chain — trivial vs the 1h unit
+    timeout. Happy path adds only ~4-9s of stagger/gap sleeps.
+
+verification:
+  - 'Ad-hoc harness (/tmp, not committed): 9/9 — retry recovers after 2x429, persistent 429 -> 4 tries + 3 backoff sleeps then raise, 404 fails fast, URLError/503 retried, parse error fails fast, alert payload shape + best-effort never-raise, main() staggers once between assets, one consolidated alert for multi-asset failure.'
+  - 'Live smoke: CHABA_EVENT_TRANSPORT=none python3 news_sentiment.py xau --dry-run on tony-dell worktree — n=30 lexicon score=+0.300, en+th pool intact, no regression.'
+  - 'emit_fetch_alert module-load + send() verified with transports disabled (returns False cleanly); real transport is the same chaba_event.send watchdogs use daily.'
+  - 'First real 429 day post-merge is the production proof — watch ~/gold-eval journal + chaba admin Events feed.'
+
+followups:
+  - If Google keeps 429ing despite stagger+retry, next lever is a
+    longer inter-run cadence or a different news source (GDELT) — card
+    it only if the warn events actually fire.
+  - data/news_sentiment_fetch_status.json is new — a watchdog could
+    alert on failures non-empty, but the chaba-event already covers
+    alerting; the file is evidence/debug surface.

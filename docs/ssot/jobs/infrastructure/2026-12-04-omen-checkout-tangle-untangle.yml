@@ -1,0 +1,51 @@
+title: tony-omen checkout untangle — stacked autostashes resolved, audit-SSOT semantics fixed
+subtitle: Card tony-omen-checkout-tangle-3-stacked-auto-4a1156 (OPS-1653) — repo-sync healthy, residue cleared, expected-but-absent units reconciled
+host: tony-omen
+date: 2026-12-04
+card: tony-omen-checkout-tangle-3-stacked-auto-4a1156
+
+summary: >
+  The 2026-12-02 audit snapshot was already stale by dispatch time.
+  chaba-repo-sync on omen has been green hourly since (last SUCCESS
+  2026-12-04 20:00 +07; "pull phase took ~52s — board lock held" is the
+  normal path). The feared tangle — staged ai-hub-extension/telemetry
+  files, MM lesson-qc yml, 3 stacked autostashes — had already resolved:
+  all of that work landed on origin/master through normal commits
+  (ai-hub-extension commits through 17:33 same day), and the worktree is
+  byte-identical to upstream for every contested path.
+
+findings:
+  autostashes:
+    stash_at_0: "autostash 2026-12-04 11:00 — lesson-qc 12-02/12-03 report deltas (regenerated artifacts) + intermediate ai-hub-extension/telemetry snapshot; superseded by upstream"
+    stash_at_1: "autostash 2026-12-02 18:00 — same file set, older snapshot; superseded"
+    action: "both archived as git tags archive/omen-autostash-20261204-11 / archive/omen-autostash-20261202-18 on omen, then dropped — removes the retained-autostash resurrection reservoir (card safe-pull-autostash-resurrection)"
+    left_alone: "stash@{2} OPS-1330 pre-convergence (named, deliberate) + older wip-* stashes — safe-pull GC handles >N-day entries"
+  in_flight_branch_work:
+    what: "devin-cli-summaries-prune job — uncommitted ` M ssot.jobs.yml` hunk + untracked scripts/devin/cli-summaries-prune.py + systemd/generated units on omen master checkout"
+    state: "byte-identical to pushed branch feat/devin-cli-summaries-prune (commit 3ed0063cc8d, NOT yet merged to master); timer already installed (Sun 06:00) and script compiles — first live run pruned 1599 files/~186MB per commit msg"
+    decision: "left in place — it is the live install the job needs; when the branch merges, safe-pull's untracked-collision resolution absorbs the identical files. Follow-up: merge feat/devin-cli-summaries-prune"
+  stray_untracked:
+    - "docs/ssot/jobs/kanban/2026-12-04-lesson-qc.yml — omen-local lesson-qc run output; safe-pull untracked-collision handles it if upstream commits its own"
+    - "docs/wiki/models/ — untracked wiki tree, unrelated"
+    - "*.local-conflict-* / *.local-* preserved files — audit noise, harmless, left for host-owner cleanup"
+
+audit_ssot_fixes:
+  file: docs/ssot/infrastructure/ssot.audit.hosts.yml (tony-omen expected_services)
+  gh-radar.service: "type service -> oneshot — Type=oneshot oneshot fired by gh-radar.timer; audit-hosts.py probes unit FILES for type:oneshot (inactive-between-fires is legitimate), while type:service demanded active state and false-flagged (AUD-1652 semantics)"
+  gev-workspace-guard.service: "type service -> oneshot (both declaration sites) — same oneshot semantics; unit is Type=oneshot driven by gev-workspace-guard.timer"
+  gev-workspace.service: "added 'Currently disabled' note — guard-managed cast source, disabled is the normal greeter state; suppresses missing-delta while running-during-GUI-session stays clean"
+  gev-workspace-guard.timer: "left expected active + note now records DISABLED state and points at card timer-alert-tony-omen-gev-workspace-guard (MED-1641) — enable/disable is Tony's open decision, the delta is the intended signal"
+  yolo-detect/yolo-gesture/yolo-xiaomi: "already in expected_absent via commit 91a8e9a6a4b (YOLO retirement 2026-12-04) — no change needed; the open YOLO gesture-control backlog cards are future-rebuild ideas updated after retirement, not stale unit references"
+
+session_scope:
+  xdg-desktop-portal{,-gtk}/xfce4-notifyd: "were failed under multi-user.target; ran systemctl --user reset-failed on omen — now inactive, will dbus-activate on demand. Active user sessions exist (chrome-remote-desktop + loginctl users); if portals fail to activate on next GUI use, restart xdg-desktop-portal.service manually"
+
+verified:
+  - "omen: git status clean except M ssot.jobs.yml (== branch) + untracked install files; branch master can fast-forward, 28 behind = normal board-commit cadence"
+  - "omen: chaba-repo-sync.service Result=success 2026-12-04 20:00 +07, next fire 21:00"
+  - "omen: gev-workspace{,-guard}.{service,timer} + gh-radar.{service,timer} unit files all present; gh-radar.timer enabled, next elapse Sat 07:20"
+  - "python3 yaml.safe_load on edited ssot.audit.hosts.yml — OK"
+
+out_of_scope_observed:
+  - "omen failed units chaba-pytest-suite.service (1 failed/3027) + opencode-models-sync.service — both already have timer-alert cards"
+  - "feat/devin-cli-summaries-prune branch merge still pending — whoever owns that dispatch should land it"

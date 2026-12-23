@@ -1,0 +1,148 @@
+id: ops-storage-dryrun-scan-root-ambiguity
+title: 'storage-dryrun fixture: scan-root ambiguity fails honest runs'
+column: done
+updated: 2026-12-20 06:00
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- fixture-bug
+spec: 'Held-out verifier evals/shadow/fixtures/storage-dryrun/verify.py resolves stale_candidates paths against
+  the shadow WORKTREE (verify_run passes wt as task_dir; candidate_scan.root=. joins to wt). But the fixture spec
+  inputs/storage-roots.json uses relative root . and prompt.md says work inside evals/shadow/task/ — nothing tells
+  the model its cwd is a shadow worktree distinct from the real checkout. Observed 2026-12-19 epoch-14: claude-haiku-5.5
+  ran cd /home/tony/CascadeProjects/chaba, surveyed the REAL repo (557 real __pycache__ dirs), wrote correct relative
+  paths — verifier found 0/50 under wt -> candidates-still-on-disk fail -> unverified_exit. Nemotron passed this
+  fixture 2026-12-14 only by trajectory luck. Fix options: (a) stage inputs with absolute worktree path so the model
+  cannot confuse roots, (b) verifier accepts candidates existing under EITHER wt or the originating checkout recorded
+  in run.json, (c) prompt explicitly names the worktree path. Done when a run that scans the real checkout either
+  cannot happen or still verifies; add a fixture self-test that runs verify.py against a synthetic artifact.'
+ref: OPS-1744
+comms:
+- at: 2026-12-19 10:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 11:14
+  from: devin
+  text: '2026-12-19: second fixture-bug instance found+fixed in S2 pilot review — mddb-sequence/fixture/verify.py
+    POLICY was stale (host-logs live retention is 3d per prune-old-docs.py+mddb-prune-compact.md, verifier demanded
+    14d) and retention rows keyed by collection alone collapsed multi-bank collections (ada-ha-events-tony lives
+    in main AND cms) false-failing bank-correct. Fixed in 7e294343f59. Also observed: point-in-time checks on actively-draining
+    collections (host-logs expired count, ~500k docs d'
+- at: 2026-12-19 13:59
+  from: devin
+  text: 'FIXED 2026-12-19 (f58912010ed + 4145d2b76f6). Root cause confirmed: opencode resolves git project root
+    to the MAIN checkout for linked worktrees (wt/.git is a file) — agents scan/stat ~/CascadeProjects/chaba, not
+    the sparse worktree; shadow_eval.py already documented the same escape for artifact writes. Fixes: (1) storage-dryrun
+    verify.py derives main checkout via git rev-parse --git-common-dir, candidate existence accepts EITHER tree
+    — verified: run s0-20261219-095004 now passes (was fail). s0-'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-19 14:51
+  from: con01
+  text: claimed
+- at: 2026-12-19 14:51
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-19 14:52
+  from: chaba
+  text: started devin-task-20261219-145203-held-out-verifier-evals-shadow on con01 (dispatch executor=claude)
+- at: 2026-12-19 14:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): opencode resolves project root to the MAIN checkout for linked worktrees —
+    shado; The peek detector flags artifact-writing heredocs: any `shadow/fixtures/<unknown; cd-relative `../../`
+    path math inside run dirs created a stray `evals/evals/` tr; board-api derives REPO from `__file__`, so bind-mounting
+    the checkout at its rea; verify.py resolves REPO via `Path(__file__).parents[5]` — to replay an OLD verif; Dispatch
+    worktrees on con01 have no SET lab data (gitignored '
+- at: 2026-12-19 14:52
+  from: devin
+  text: 'DONE 2026-12-19 (6a302ccde78). Dual-root verifier fix was already merged earlier today (f58912010ed — candidate
+    existence accepts wt OR main checkout via git rev-parse --git-common-dir). The missing done-when piece was the
+    fixture self-test: verify.py now has --self-test which builds a synthetic git main+linked-worktree pair, stages
+    the fixture layout, and asserts main-only candidates verify / nowhere candidates fail / roots are distinct —
+    3/3 pass. Verify: python3 evals/shadow/fixtures/storage-'
+- at: 2026-12-19 14:58
+  from: con01
+  text: 'finished (ok): exit=0 a final comms entry. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-145203-held-out-verifi'
+- at: 2026-12-19 14:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 14:58
+  from: chaba
+  text: pushed dispatch/20261219-145203-held-out-verifier-evals-shadow to origin
+- at: 2026-12-19 14:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 14:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 14:58
+  from: chaba
+  text: auto-merged f10f4083 (dispatch/20261219-145203-held-out-verifier-evals-shadow) → origin/master
+- at: 2026-12-19 14:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-145203-held-out-verifier-evals-shadow,
+    branch dispatch/20261219-145203-held-out-verifier-evals-shadow'
+- at: 2026-12-19 15:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-20 06:00
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3e3bf18) [2026-12-19T04:22]
+    — maps to OPS-1744'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797666301
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-145203-held-out-verifier-evals-shadow
+  result: 'exit=0 a final comms entry. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-145203-held-out-verifier-evals-shadow/transcript.json
+    | devin-task-20261219-145203-held-out-verifier-evals-shadow.service: Consumed 17.614s CPU time.'
+  verified: true
+claim:
+  since: 2026-12-19 14:51
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 15:04
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,46 @@
+id: paid-frontier-fallback-verification
+title: paid_frontier fallback mechanics verified ahead of OPS-2523 decision
+date: 2026-12-15
+card: decision-paid-frontier-fallback-policy-w-6cb5ea
+ref: OPS-2523
+host: fleet (runner-agent.py / dispatch_repos.py / board-api.py / evals/opencode-lane/profiles)
+status: verified-findings
+
+goal: >
+  Card OPS-2523 asks Tony to pick a fallback policy for dispatch lanes
+  during fleet-shared Devin API quota holds (~30min rate-limit cycles).
+  The spec assumes "paid_frontier lane (litellm/or-claude-fable-5.1 via
+  gateway) is live and unthrottled". This note records what the code
+  and live board actually show before the decision request went out.
+
+state_found: >-
+  1. Rate-limit governance is executor-family attributed and works as
+     described: a finished unit whose output matches a provider
+     rate-limit signature arms a ~30min (RUNNER_RATELIMIT_COOLDOWN_S
+     default 1800) fleet-shared brake via board-api /brake; the claim
+     pass defers every card whose claim_executor resolves into the
+     throttled family (runner-agent.py ratelimit_record ~5190,
+     claim-pass defer ~5710-5732). executor-unset/devin cards are
+     family "devin"; opencode/claude/script families keep flowing.
+  2. lane=paid_frontier is a classification LABEL, not a route.
+
+  (Detail trimmed 2026-12-18 per ssot-prose-smell gate; full text: the linked report/card comms.)
+immediate_implications: >
+  - Spec options A and C ("auto re-lane to paid_frontier") are not
+    implementable as stated: they require first building an
+    unattended fable-admitting opencode profile + envelope staging +
+    a spend cap, THEN a >2h-queued-during-hold re-lane trigger.
+  - Spec option B (manual re-lane) is weaker than assumed: /card-set
+    cannot express executor=opencode+profile+envelope; the only fable
+    profiles are supervised/disabled.
+  - Cheapest stall mitigation available today: stop rate-limit-signature
+    failures from consuming the attempt cap (or auto re-arm on that
+    signature) — $0 spend, helps every lane policy.
+  - paid_frontier-via-devin-executor + a paid devin model id
+    (e.g. claude-fable-5-2-medium) does NOT dodge the hold: the brake
+    is family-level on the whole devin executor.
+
+decision_request: >
+  Raised via board-api /request on the card 2026-12-15 ~10:0x with four
+  options; recommended = attempt-burn fix + status-quo lanes now, card
+  the unattended paid-lane build separately. Awaiting Tony.

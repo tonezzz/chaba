@@ -185,6 +185,127 @@ class SyncModelsCase(unittest.TestCase):
         run_main(self.argv())
         self.assertEqual(self.oc.read_text(), before)
 
+    # ------------------------------------------------------ config seed
+    # OPS-1815: --config-seed fill-missing merge of the stable block.
+
+    def mk_seed(self):
+        seed = {
+            "$schema": "https://opencode.ai/config.json",
+            "providers": {"litellm": {
+                "name": "LiteLLM Proxy",
+                "env": ["LITELLM_KEY"],
+                "package": "@opencode/ai/providers/openai-compatible",
+                "settings": {"baseURL": "http://x:4000/v1"}}},
+            "agent": {
+                "title": {"model": "litellm/good-route"},
+                "general": {"model": "litellm/good-route"}},
+        }
+        p = self.root / "seed.json"
+        p.write_text(json.dumps(seed))
+        return p
+
+    def argv_seed(self, seed, *extra):
+        return self.argv("--config-seed", str(seed), *extra)
+
+    def test_seed_creates_absent_file_on_write(self):
+        seed = self.mk_seed()
+        rc, rep = run_main(self.argv_seed(seed, "--write"))
+        self.assertEqual(rc, 0)
+        cfg = json.loads(self.oc.read_text())
+        lit = cfg["providers"]["litellm"]
+        self.assertEqual(lit["settings"]["baseURL"], "http://x:4000/v1")
+        self.assertEqual(lit["name"], "LiteLLM Proxy")
+        self.assertIn("good-route", lit["models"])
+        self.assertIn("other-route", lit["models"])
+        self.assertEqual(cfg["agent"]["general"]["model"],
+                         "litellm/good-route")
+        self.assertTrue(any("config_seed_created" in n
+                            for n in rep["notes"]))
+        self.assertNotIn("opencode_map_absent",
+                         " ".join(rep["notes"]))
+
+    def test_seed_check_mode_reports_without_writing(self):
+        seed = self.mk_seed()
+        rc, rep = run_main(self.argv_seed(seed))
+        self.assertEqual(rc, 0)
+        self.assertFalse(self.oc.exists())
+        self.assertTrue(any("config_seed_pending_create" in n
+                            for n in rep["notes"]))
+        self.assertTrue(any("opencode_map_absent" in n
+                            for n in rep["notes"]))
+
+    def test_seed_fills_missing_never_overwrites(self):
+        # the omen failure mode: v2 provider block present but the
+        # stable keys (name/env/package/baseURL) were lost — plus
+        # per-host extras that must survive untouched.
+        self.oc.write_text(json.dumps({
+            "$schema": "https://opencode.ai/config.json",
+            "providers": {"litellm": {
+                "settings": {"baseURL": "http://custom:4000/v1",
+                             "apiKey": "{env:LITELLM_KEY}",
+                             "timeout": 300000},
+                "models": {"good-route": {"name": "G"}}}},
+            "agent": {"general": {"model": "litellm/custom"}},
+            "mcp": {"ada-control": {"type": "local"}},
+        }))
+        seed = self.mk_seed()
+        rc, rep = run_main(self.argv_seed(seed, "--write"))
+        self.assertEqual(rc, 0)
+        cfg = json.loads(self.oc.read_text())
+        lit = cfg["providers"]["litellm"]
+        # host values win — nothing overwritten
+        self.assertEqual(lit["settings"]["baseURL"],
+                         "http://custom:4000/v1")
+        self.assertEqual(lit["settings"]["apiKey"],
+                         "{env:LITELLM_KEY}")
+        self.assertEqual(lit["settings"]["timeout"], 300000)
+        self.assertEqual(cfg["agent"]["general"]["model"],
+                         "litellm/custom")
+        # missing stable keys filled
+        self.assertEqual(lit["name"], "LiteLLM Proxy")
+        self.assertEqual(lit["env"], ["LITELLM_KEY"])
+        self.assertEqual(lit["package"],
+                         "@opencode/ai/providers/openai-compatible")
+        self.assertIn("agent.title", " ".join(
+            n for n in rep["notes"] if "config_seed_applied" in n))
+        # per-host extras survive
+        self.assertIn("ada-control", cfg["mcp"])
+        self.assertIn("other-route", lit["models"])
+
+    def test_seed_check_mode_reports_drift_only(self):
+        self.oc.write_text(json.dumps({
+            "providers": {"litellm": {"settings": {}}}}))
+        before = self.oc.read_text()
+        seed = self.mk_seed()
+        rc, rep = run_main(self.argv_seed(seed))
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.oc.read_text(), before)
+        self.assertTrue(any("config_seed_drift" in n
+                            for n in rep["notes"]))
+
+    def test_seed_unreadable_is_breaking(self):
+        seed = self.mk_seed()
+        seed.write_text("{not json")
+        rc, rep = run_main(self.argv_seed(seed, "--write"))
+        self.assertEqual(rc, 1)
+        self.assertTrue(any("config_seed_unreadable" in b
+                            for b in rep["breaking"]))
+        self.assertFalse(self.oc.exists())
+
+    def test_seed_v2_wins_over_legacy_provider_block(self):
+        # un-migrated host: legacy provider.litellm only — the seed
+        # adds the v2 providers.litellm block which provider_map
+        # prefers, so --write lands the map in the v2 schema while the
+        # legacy block is preserved for whatever still reads it.
+        self.mk_opencode({"good-route": {"name": "G"}})
+        seed = self.mk_seed()
+        rc, rep = run_main(self.argv_seed(seed, "--write"))
+        self.assertEqual(rc, 0)
+        cfg = json.loads(self.oc.read_text())
+        self.assertIn("other-route",
+                      cfg["providers"]["litellm"]["models"])
+        self.assertIn("litellm", cfg["provider"])  # legacy kept
+
     # ------------------------------------------------------------- api
 
     def test_from_api_uses_key_env(self):

@@ -1,0 +1,34 @@
+title: Flat-gold (gold_thb) forward-OOS paper ledger leg on set-sector-paper
+subtitle: Card flat-sleeve-paper-ledger-gold-thb-during-f800fe — OPS-2623 follow-up
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-18"
+  summary: |
+    Added a 5th leg to the set-sector-paper job (ssot.jobs.yml, host
+    tony_dell, monthly *-*-02 07:40): set_sector_paper.py --from
+    2026-12-14 --tag sector-mom12-flatgold-oos --regime6m --flat-sleeve
+    gold_thb — holds XAUUSD x USDTHB at 100% weight during
+    regime-gated FLAT months instead of literal cash. Forward-tests the
+    OPS-2623 eval verdict (docs/reports/set-flat-regime-defensive-
+    2026-12-18.md): gated+gold_THB +1010%/Sharpe 0.73/maxDD -26.6% vs
+    cash0 +358%/0.55/-44.1% over 239 months.
+
+    Sleeve: gold_thb (THB terms) per eval Calmar 0.48 vs gold_usd 0.46;
+    names verified against set_sector_paper.py load_sleeve.
+
+    Output: ~/set-eval/paper/ledger_sector_sector-mom12-flatgold-oos_
+    mom12_regime6m_flat-gold_thb.csv + summary json on tony-dell;
+    month-end pairs only, first file ~2027-02-02 fire.
+
+    Verified 2026-12-18 on tony-dell: exact job command rc=0
+    ({"note":"no rows"} expected pre-month-end); full-history check
+    reproduced eval numbers, sleeve_w=1.0 on all 102 FLAT months.
+
+    Install: render-jobs.py --host tony_dell regenerated units;
+    jobs-units-converge installs post-merge + repo-sync. Book is FLAT
+    now, so the sleeve engages from the first OOS mark.
+
+    Gotcha: ledger NaN-sleeve fallback is sw=0 literal cash, NOT the
+    eval BoT accrual — moot for gold_thb (full coverage).

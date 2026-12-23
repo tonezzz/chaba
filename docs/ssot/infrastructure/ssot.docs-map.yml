@@ -205,6 +205,17 @@ stores:
         Education:Index + Education:Due generated)"
       "Reports: (3006)": "protected — member report pages
         (Reports:<type>/<period>, living pages API-overwritten)"
+      "KB: (3014)": "protected — CMS->wiki batch-2 content store
+        (ref MEM-1732); subpage hierarchy KB:Operations/*,
+        KB:Features/*, KB:System/*, KB:Development/*; registered
+        2026-12-19 via wiki-webroot converge (card
+        wiki-kb-namespace-registration). NOTE: specced as 3008/3009 but
+        those ids were already Home/Home_talk — first free pair used"
+      "Music: (3016)": "protected — KK generated-music catalog
+        (OPS-2690/OPS-2651); subpage hierarchy Music:Index,
+        Music:Albums/<album>, Music:Tracks/<track>; per-track pages
+        carry File: audio embed + generation provenance + viz play
+        link; registered 2026-12-19 via wiki-webroot converge"
     content_types: [lessons, member-reports, news-leaves, infra-pages,
       review-drafts]
     write_path: >
@@ -212,8 +223,13 @@ stores:
       (wiki, wiki-private, wiki-education, wiki-reports) via
       scripts/board/publication.py MediaWikiSink; /wiki/page for
       allowlisted support pages; /lesson writes wiki-primary
-      (WIKI_EDUCATION_WRITE=wiki). New namespaces/Lockdown rules =
-      LocalSettings.php via Plesk admin (not agent-automatable).
+      (WIKI_EDUCATION_WRITE=wiki). New namespaces/Lockdown rules are
+      agent-automatable: add the block to
+      ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2 and
+      converge via scripts/ansible-run.sh playbooks/wiki-webroot.yml
+      -e wiki_action=converge -e wiki_apply=true -e card_id=<CARD>
+      on a controller (tony-dell/idc02) — precedent: KB: (3014) added
+      2026-12-19 (card wiki-kb-namespace-registration).
     authority: canonical for Education:/Reports:/News surfaces; wiki
       revision is authoritative for the rendered page
     volatility: living pages + revisioned history

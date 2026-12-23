@@ -1,0 +1,205 @@
+---
+# fs-catalog.yml — weekly read-only fleet filesystem catalog (phase 2).
+#
+# Card fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0 (Tony request
+# 2026-12-05). Sibling of home-catalog.yml / process-catalog.yml —
+# same collector -> playbook -> reports/ pattern. Phase 2 extends the
+# survey beyond /home/tony depth-2: system roots, /var depth-2, and
+# the known config/cache whales at depth-3.
+#
+# Per host, scripts/ops/fs-catalog.py emits JSON: depth-1 children of
+# /etc /var /opt /srv /usr/local /root and every /home/<user> (sizes
+# via du -x -B1), depth-2 children of /var/{lib,log,cache,tmp} and
+# /opt grandchildren, depth-3 children of ~/.config/{containers,
+# systemd,secrets,dell-lane-configs,mn-ha-dev} + ~/.cache top-10 per
+# home user, an age histogram for /var/tmp, df -B1 -PT filesystem
+# usage, and a `tier` guess per entry
+# (declared-data|cache|app-data|residue-candidate|unknown).
+#
+# The play gathers per-host JSON to reports/fs-catalog/raw/<host>.json
+# on the controller, then runs scripts/ops/fs-catalog-report.py ONCE
+# (delegate_to:localhost): it upgrades tiers against the data paths
+# DECLARED in repo SSOT (ssot.storage.yml / ssot.cleanup.yml /
+# ssot.gdrive-roots.yml — repo declarations beat name heuristics, so
+# e.g. idc03's 86G .config/containers podman storage is never-touch),
+# computes per-host stats + deltas vs the previous latest.json
+# (per-path growth, disk-% drift), writes latest.json +
+# <host>-<date>.json + digest-<date>.md, appends stats.jsonl, and
+# (board_notify=true) upserts the ada-cms-pages report `fs-catalog`
+# via board-api /report.
+#
+# Read-only audit: `--check --diff` still runs the collector but skips
+# the report writes, same contract as home-catalog.yml /
+# process-catalog.yml. Unreachable hosts are recorded as
+# {unreachable: true}, not failed.
+#
+# become: the collector task escalates (fs_become, default true) so
+# /root and restricted /var/lib subdirs are fully counted — du/find/
+# df are read-only. Set -e fs_become=false for a user-scope run
+# (partial sizes, /root skipped). Play stays become:false so the
+# controller-side report tasks never escalate.
+#
+# Controller self-detect copied from process-catalog.yml: the playbook
+# matches the machine it runs on against the inventory and gives that
+# host ansible_connection=local — ssh-to-self over the tailnet IP has
+# no key path (OPS-0019). Override with -e self_host=<name>.
+#
+#   ansible-playbook playbooks/fs-catalog.yml
+#   ansible-playbook playbooks/fs-catalog.yml --check --diff
+#   ansible-playbook playbooks/fs-catalog.yml --limit idc03
+#   ansible-playbook playbooks/fs-catalog.yml -e board_notify=true
+#
+# Artifacts: reports/fs-catalog/{latest.json,stats.jsonl,
+#            digest-<date>.md,<host>-<date>.json,raw/<host>.json}
+#
+# Layout: ONE play, like process-catalog — a dedicated `hosts: localhost`
+# play would be filtered out by --limit, so controller-side writes are
+# delegate_to:localhost + run_once tasks at the end.
+
+- name: FS catalog — read-only fleet filesystem survey (phase 2)
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    # Controller identity candidates: all local IPs + host names. Lookups
+    # run on the controller (not the target), need no facts, and survive
+    # missing commands on non-Linux controllers.
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    catalog_out: "{{ playbook_dir }}/../../reports/fs-catalog"
+    catalog_script: "{{ playbook_dir }}/../../scripts/ops/fs-catalog.py"
+    report_script: "{{ playbook_dir }}/../../scripts/ops/fs-catalog-report.py"
+    repo_root: "{{ playbook_dir }}/../.."
+    probe_budget: 90        # seconds; collector degrades gracefully past it
+    fs_become: true         # escalate the collector for /root + /var/lib
+    run_date: "{{ now().strftime('%Y-%m-%d') }}"
+    board_notify: false
+
+  pre_tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+  tasks:
+    - name: Stage the collector on the remote (tmp only; cleaned by ansible)
+      ansible.builtin.copy:
+        src: "{{ catalog_script }}"
+        dest: "/tmp/fs-catalog-{{ inventory_hostname }}.py"
+        mode: "0755"
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Run fs-catalog collector (read-only; also runs under --check)
+      ansible.builtin.shell: |
+        python3 "/tmp/fs-catalog-{{ inventory_hostname }}.py" --budget {{ probe_budget }}
+      become: "{{ fs_become | bool }}"
+      register: fs_catalog_raw
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Parse collector output
+      ansible.builtin.set_fact:
+        fs_catalog: >-
+          {{ (fs_catalog_raw.stdout | default('') | from_json)
+             if (fs_catalog_raw.stdout | default('') | length > 0)
+             else {'host': inventory_hostname, 'error':
+                   ((fs_catalog_raw.stderr | default('')) ~ ' ' ~
+                    (fs_catalog_raw.msg | default('no output')))[:400]} }}
+      when: fs_catalog_raw is defined
+      ignore_unreachable: true
+
+    # --- controller-side consolidation: runs once, delegated to localhost
+    # so --limit can't filter it out (same pattern as process-catalog) ---
+
+    - name: Ensure the report dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ catalog_out }}"
+        - "{{ catalog_out }}/raw"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write expected-host list for the report script
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/raw/_hosts.txt"
+        mode: "0644"
+        content: "{{ audited_hosts | join('\n') }}\n"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host raw collector JSON
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/raw/{{ item }}.json"
+        mode: "0644"
+        content: "{{ hostvars[item].fs_catalog | default({'host': item, 'unreachable': true}) | to_nice_json }}"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      run_once: true
+
+    # No check_mode:no here — under --check this task is skipped entirely
+    # (shell has no check support), which is what we want: the collector
+    # still runs and per-host raw writes show as diffs, but consolidation
+    # (latest.json/digest/stats.jsonl/board post) only happens for real.
+    - name: Consolidate + SSOT tier refine + stats.jsonl + digest
+      ansible.builtin.shell: |
+        python3 "{{ report_script }}" --dir "{{ catalog_out }}" --repo "{{ repo_root }}" {{ '--board' if board_notify | bool else '' }}
+      register: fs_catalog_report
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Show report-script output
+      ansible.builtin.debug:
+        msg: "{{ '(consolidation skipped — check mode)' if fs_catalog_report is skipped else fs_catalog_report.stdout_lines }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Fail on report-script error
+      ansible.builtin.fail:
+        msg: "fs-catalog-report.py failed: {{ fs_catalog_report.stderr | default('') }}"
+      when:
+        - fs_catalog_report is defined
+        - fs_catalog_report.rc | default(0) != 0
+      delegate_to: localhost
+      run_once: true

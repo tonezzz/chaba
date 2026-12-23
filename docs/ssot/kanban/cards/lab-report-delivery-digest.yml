@@ -1,0 +1,140 @@
+id: lab-report-delivery-digest
+title: 'Report delivery digest + dashboard card: close the produced->delivered gap (42 items)'
+column: done
+updated: 2026-12-19 10:09
+brief: Ledger shows 42 produced-undelivered reports — artifacts exist but Tony never sees them. Build a digest (Telegram/board)
+  of newly-produced reports + a dashboard card with open/produced counts.
+priority: high
+tags:
+- lab,process,dashboard
+spec: 'Follow-up to KNB-0070 (report-ledger live: docs/ssot/generated/report-ledger.yml, GET /report-ledger, 259
+  requests: 192 delivered / 42 produced-undelivered / 25 open). Tony ask: ''next to improve?'' — agent recommended
+  closing the delivery gap.
+
+
+  BUILD:
+
+  1. scripts/report-delivery-digest.py: read report-ledger.yml, diff against a state file (data/report-ledger-digest-state.json)
+  to find NEW produced/delivered transitions since last run; emit a compact digest: ''N new reports: <title links>
+  — M still awaiting delivery: < oldest items>''. Post via existing channels: (a) card comms on a standing card
+  or focus-inbox entry, (b) Telegram via the existing publish fan-out (scripts/board/publication.py — PublicationEvent,
+  private-first, noise policy: digest is a real notification, allowed); check how other digests send (news-event
+  --digest precedent posts comms; look at scripts/board/ for telegram helper).
+
+  2. Dashboard card: add a ''Report Ledger'' card to the chaba admin dashboard — counts open/produced-undelivered/oldest-open-age,
+  link to /report-ledger. Follow dashboard conventions (push-dashboard.py flow: mutate live via websocket then sync-ssot-from-live.sh
+  + commit; check how existing cards are defined — likely a dashboard JSON/SSOT).
+
+  3. Cadence: wire digest into nightly-report-ledger-refresh-timer chain (card already exists: nightly-report-ledger-refresh-timer-host-46758e)
+  so ledger regen + digest run together; declare units per host-hygiene, render-jobs --install on the right host.
+
+  4. Done-when: digest fires once manually with correct delta (run twice -> second run shows only new items); dashboard
+  card renders counts; state file prevents re-sends.
+
+
+  Constraints: reuse publication.py sinks, don''t invent a new notify path; Thai+English titles OK; keep digest
+  <20 lines.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797586589
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-164129-follow-up-to-knb-0070-report-l
+  sweep:
+    stale_running: 2026-12-18 17:04
+  verified: true
+comms:
+- at: 2026-12-18 16:36
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-18 16:36
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-18 16:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:36
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.81 > 0.7)'
+- at: 2026-12-18 16:37
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-18 16:37
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 16:37
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-18 16:38
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.39 > 0.75)'
+- at: 2026-12-18 16:40
+  from: idc02
+  text: claimed
+- at: 2026-12-18 16:41
+  from: chaba
+  text: started devin-task-20261218-164129-follow-up-to-knb-0070-report-l on idc02 (dispatch executor=devin)
+- at: 2026-12-18 16:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): conformance-frontier.py `record --verdict-file <path>` treats an existing
+    file a; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo; [devin-session-mining]
+    picked up: session-mining.py + weekly idc03 job already e; Installed units can carry hand-drift the manifest
+    never declared (ConditionPathE; Parent/program cards whose spec is a standing directive produce best as a dated
+    ; Timer-alert cards re-queue a stale spec (runner-agent scp) wh'
+- at: 2026-12-18 16:45
+  from: devin
+  text: 'dispatch started (idc02 worktree): building report-delivery-digest.py, report-ledger app page + chaba-admin
+    tab, nightly job declaration'
+- at: 2026-12-18 16:52
+  from: chaba
+  text: ansible-run playbook playbooks/jobs-units-converge.yml limit=idc03 apply=True check=False rc=0 dur=30s git=345af4aeebc
+    host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 16:56
+  from: devin
+  text: 'DONE pending merge: (1) scripts/report-delivery-digest.py — state-diff digest, verified baseline/delta/idempotent
+    + real /publish fire (comms+telegram ok); (2) /apps/report-ledger/ page live on edge + tony-ha chaba-admin Reports
+    tab pushed via websocket, snapshot resynced; (3) report-ledger-nightly job on idc03 07:45 — timer active next
+    2026-12-19 07:46. Job trail: docs/ssot/jobs/infrastructure/2026-12-18-report-delivery-digest.yml'
+- at: 2026-12-18 17:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-164129-follow-up-to-knb-0070-report-l no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'merge-sweep: merged 0ba44483 (dispatch/20261218-164129-follow-up-to-knb-0070-report-l from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-164129-follow-up-to-knb-0070-report-l.md)
+    — auto-closed'
+- at: 2026-12-18 17:05
+  from: local
+  text: 'pub milestone: card verified: lab-report-delivery-digest on idc03 — merged 0ba44483 (dispatch/20261218-164129-follow-up-to-knb-0070-report-l
+    from idc02) -> origin/master — verified — auto- — merged 0ba44483 (dispatch/20261218-164129-follow-up-to-knb-0070-report-l
+    from idc02) -> origin/master — verified — auto-closed [evt-2816a9c0c0520a0e]'
+- at: 2026-12-18 17:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-164129-follow-up-to-knb-0070-report-l,
+    branch dispatch/20261218-164129-follow-up-to-knb-0070-report-l on idc02'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+ref: KNB-0119
+claim:
+  since: 2026-12-18 16:40
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 17:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-164129-follow-up-to-knb-0070-report-l.md

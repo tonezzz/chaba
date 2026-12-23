@@ -1,0 +1,171 @@
+id: ops-mddb-cms-restart-recover-20261221
+title: Recover wedged mddb-cms (:11027) on idc03 after 6/6 restart cap exhausted
+column: done
+updated: 2026-12-21 08:37
+priority: high
+spec_verified: '2026-12-21'
+tags:
+- ops
+- mddb
+- idc03
+- incident
+spec: 'Live probe 2026-12-21 08:00 ICT confirmed mddb-cms (100.102.134.91:11027) is completely timed out (>10s on
+  /health, /v1/search, /v1/vector-search) after burning its 6/6 daily watchdog restart budget at 02:12 (card mddb-cms-wedge-alert:
+  32 consecutive failures, write admission saturated 16/16). Primary mddb :11023, embed-pool-shim :11436, and bge-rerank
+  omen:11555 are healthy. WORK: (1) On idc03, capture last 80 lines of `journalctl --user -u mddb-cms.service` and
+  `podman logs --tail 80 mddb-cms` before restarting to identify the writer storm between 01:00-03:00 (e.g. prune-old-docs
+  catch-up or job-runs burst). (2) Restart `systemctl --user restart mddb-cms.service` on idc03 and poll `http://100.102.134.91:11027/health`
+  until 200 (allow ~3-5min for bbolt replay + vector rebuild). (3) Verify `/v1/search` and `/v1/vector-search` on
+  `ada-cms-pages` return 200 in <2s, and record `writeAdmission` stats + host load in card comms. (4) Because this
+  is a host-only operational recovery with no repo commit deliverable, post a final comm line starting with `no-op:
+  mddb-cms restarted and verified healthy on idc03` so merge-sweep closes cleanly.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797815184
+  runner: idc02
+  attempts: 1
+  task_id: 20261221-082021-live-probe-2026-12-21-08-00-ic
+  result: 'exit=0 rted: ~/.local/share/devin-dispatch/tasks/20261221-082021-live-probe-2026-12-21-08-00-ic/transcript.json
+    | devin-task-20261221-082021-live-probe-2026-12-21-08-00-ic.service: Consumed 8.326s CPU time, 271.0M memory
+    peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-21 08:36
+ref: OPS-2899
+comms:
+- at: 2026-12-21 08:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, bge, exhausted,
+    ict, load, restart)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares healthy, podman)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares 11027, incident, recovery,
+    restart, timed, wedge)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, pool, record)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-async-wire-memory-search-den-143170'' (review/done
+    shares budget, rerank, search)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.11 > 0.7)'
+- at: 2026-12-21 08:07
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:07
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:11
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:13
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-21 08:19
+  from: idc02
+  text: claimed
+- at: 2026-12-21 08:19
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-21 08:20
+  from: devin
+  text: 'probe confirmed: :11027 /health timeout from idc02. Capturing journal+container logs on idc03 before restart.'
+- at: 2026-12-21 08:20
+  from: chaba
+  text: started devin-task-20261221-082021-live-probe-2026-12-21-08-00-ic on idc02 (dispatch executor=devin)
+- at: 2026-12-21 08:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-cms-wedge-alert] [2026-12-18 08:38] AUTO-RESTART — 3 consecutive /health
+    f; [mddb-cms-wedge-alert] [2026-12-18 10:35] AUTO-RESTART — 3 consecutive /health f; `journalctl --user -u mddb-cms.service
+    | grep "handler finished after the HTTP w; [phone-watchdog-v35-recovery-bypass-livefix-con01] Dispatcher guidance
+    for the l; mddb-cms :11027 binds the tailscale IP only — TCP connect timeout (not refused) ; mddb-cms :11027
+    can wedge with /v1/search AND /v1/add both ti'
+- at: 2026-12-21 08:27
+  from: devin
+  text: 'recovered: journal+podman logs captured pre-restart (write-admission 16/16 saturation began 00:04 after
+    watchdog restart 00:01:54; storm = embedding requeue backlog across ada-cms-pages/ada-cms-automation/infrastructure-ssot
+    + continuous job-runs FTS indexing + /v1/add handlers hitting 2m write-timeout). Restarted mddb-cms.service
+    on idc03 at 08:20:58; /health 200 at 08:22:28; vector index ready ~08:23:56. Verified: /v1/search ada-cms-pages
+    200 in 1.12s, /v1/vector-search 200 in 37ms. writeAdmis'
+- at: 2026-12-21 08:27
+  from: devin
+  text: 'no-op: mddb-cms restarted and verified healthy on idc03 — host-only operational recovery, no repo commit
+    deliverable. Outcome doc: dispatch-outcome-20261221-082021-live-probe-2026-12-21-08-00-ic.md'
+- at: 2026-12-21 08:35
+  from: idc02
+  text: 'finished (ok): exit=0 rted: ~/.local/share/devin-dispatch/tasks/20261221-082021-live-probe-2026-12-21-08-00-ic/transcript.json
+    | devin-'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'session-end checkpoint 1daa44e8: 1 leftover file(s) committed'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: pushed dispatch/20261221-082021-live-probe-2026-12-21-08-00-ic to origin
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-21 08:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-082021-live-probe-2026-12-21-08-00-ic no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 08:37
+  from: chaba
+  text: 'merge-sweep: merged 675049fd (dispatch/20261221-082021-live-probe-2026-12-21-08-00-ic from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261221-082021-live-probe-2026-12-21-08-00-ic.md)
+    — auto-closed'
+- at: 2026-12-21 08:37
+  from: local
+  text: 'pub milestone: card verified: ops-mddb-cms-restart-recover-20261221 on idc03 — merged 675049fd (dispatch/20261221-082021-live-probe-2026-12-21-08-00-ic
+    from idc02) -> origin/master — verified — auto- — merged 675049fd (dispatch/20261221-082021-live-probe-2026-12-21-08-00-ic
+    from idc02) -> origin/master — verified — auto-closed [evt-fcad35e2040e1d01]'
+- at: 2026-12-21 08:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-082021-live-probe-2026-12-21-08-00-ic,
+    branch dispatch/20261221-082021-live-probe-2026-12-21-08-00-ic on idc02'
+claim:
+  since: 2026-12-21 08:19
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 08:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261221-082021-live-probe-2026-12-21-08-00-ic.md

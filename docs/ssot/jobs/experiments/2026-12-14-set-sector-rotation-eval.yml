@@ -1,0 +1,46 @@
+title: SET sector/group rotation eval — pilot benchmark + paper ledger
+subtitle: Card set-sector-rotation-eval-does-sector-mom-de7df9 — Tony directive 2026-12-14
+icon: chart
+
+report:
+  status: completed
+  completed_at: "2026-12-14"
+  summary: |
+    Evaluated whether past sector/group momentum predicts next-month
+    SET sector returns (H1), whether the market regime adds signal
+    (H2), which classification granularity carries it (H3), and whether
+    groups lead each other (H4). Full write-up:
+    docs/reports/set-sector-rotation-2026-12-14.{md,json}.
+
+    Findings (239 months, 2007-01 -> 2026-12, PIT membership union of
+    SET50+SET100, EW group returns, 0.15% cost):
+    - H1: fine-level sector momentum positive but modest — best gross
+      t~2.2 (mom1), net-of-cost spread ~2-6.5%/yr; 13-15/20 positive
+      years. Marginal under multiple-testing; pattern consistent.
+    - H2: strong regime interaction — trailing-6m SET up: mom12 spread
+      +17.4%/yr (t=3.84); down: -5.3%/yr. Sector momentum is a
+      bull-market phenomenon. Demeaned momentum unchanged -> signal is
+      sector rotation, not disguised market beta.
+    - H3: fine (~15 groups) beats coarse (~7 super-sectors) at every
+      lookback.
+    - H4: cross-group lead-lag ~0.10 vs mechanical expectation ~0.07
+      (own-momentum x co-movement) — mostly arithmetic, no robust
+      leader->follower effect. Within-industry corr 0.55 vs between
+      0.52 — clusters weak vs market factor. SYNTEC-style linkage
+      thesis not supported.
+
+    Deliverables:
+    - live/fetch_set_sectors.py — harvests sector/industry codes for
+      all PIT symbols from set.or.th stock overview API ->
+      data/set_pit_sectors.csv (280/323 classified; snapshot, not PIT).
+    - research/set_sector_rotation.py — the eval (H1-H4 + benchmarks).
+    - live/set_sector_paper.py — mark-only monthly paper ledger,
+      fine-sector mom12 top-tercile + regime6m gate. In-sample
+      2007->2026-12: CAGR 7.97% vs SET bh ~4.4%, Sharpe 0.55, maxDD
+      -44%, invested 137/239 months. Ledger at
+      ~/set-eval/paper/ledger_sector_sector-mom12_mom12_regime6m.csv
+      on tony-dell — rerun monthly for forward OOS.
+
+    Gotchas encoded: month-ends use last TRADING day (not
+    resample('ME') calendar labels); live-days=45 delisting gate;
+    UNKNOWN-sector names excluded (mostly delisted).

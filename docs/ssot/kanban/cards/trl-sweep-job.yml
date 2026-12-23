@@ -1,0 +1,143 @@
+id: trl-sweep-job
+title: 'TRL weekly sweep: ansible-deployed stall detection + artifact verification + auto-advance'
+column: done
+updated: 2026-12-19 01:04
+brief: 'The actuator. Ansible playbook + systemd timer (pattern: vi-eval monthly job) that weekly: (1) scans all
+  trading-* / edge-exhaust-* / signal-geom-* / vi-* cards, maps each to its TRL stage; (2) verifies the stage artifact
+  exists and gate passes — missing artifact = stall; (3) auto-files next-stage dispatch card on pass (or flags stall
+  >7d in digest); (4) regenerates scoreboard; (5) posts one digest to card comms/Telegram. DEPENDS on trl-schema-and-registry.'
+priority: medium
+program: trading-lifecycle
+tags:
+- trading
+- lifecycle
+- ansible
+- automation
+- sweep
+spec: 'On idc03. ansible/playbooks/trading-lifecycle-sweep.yml + role; timer trading-lifecycle-sweep.timer weekly
+  (suggest Sun 08:00 after vi-eval). Read board via board-api /cards, artifacts via repo checkout, write digest
+  via /comment on program card. --check mode first. Verify: dry-run produces correct stage map for current ~30 trading
+  cards. Report docs/reports/trading-lifecycle/sweep-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+  status: done
+  queued_at: 1797570787
+  runner: idc03
+  attempts: 1
+  task_id: 20261219-004525-on-idc03-ansible-playbooks-tra
+  result: 20261219-004525-on-idc03-ansible-playbooks-tra finished (inactive) — see `devin-dispatch logs 20261219-004525-on-idc03-ansible-playbooks-tra`
+  verified: true
+ref: OPS-2599
+comms:
+- at: 2026-12-15 19:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 19:55
+  from: devin
+  text: 'TRIPWIRE (add to spec): the sweep must self-limit — if weekly runtime exceeds 30min OR the stall digest
+    flags >50% of mapped cards as stalled, collapse stages 1-5 into a single ''eval'' stage and file a card noting
+    the process overhead is exceeding its value. Guardrail against TRL becoming the bureaucracy it was designed
+    to prevent.'
+- at: 2026-12-18 12:13
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 12:13
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.12 > 0.7)'
+- at: 2026-12-18 18:14
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.68 > 0.7)'
+- at: 2026-12-18 21:33
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-18 22:34
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-18T16:03:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-18 23:02
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-18 23:04
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-19 00:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-19 00:44
+  from: idc03
+  text: claimed
+- at: 2026-12-19 00:45
+  from: chaba
+  text: started devin-task-20261219-004525-on-idc03-ansible-playbooks-tra on idc03 (dispatch executor=devin)
+- at: 2026-12-19 00:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [checkout-divergence-alarm-wiring] primer injected 8 lesson(s): [timer-alert-idc;
+    Parent/program cards whose spec is a standing directive produce best as a dated ; ansible audit playbooks in
+    this repo share a board_notify pattern: opt-in var, /; missing-path QC must gate on the card''s declared action.repo
+    — ada-voice/ada-pi ; audit playbooks'' --check --diff on a FRESH worktree fails on missing reports/ans; [ada-voice-cms-reports-plane-sweep]
+    primer injected 8 lesson('
+- at: 2026-12-19 00:54
+  from: devin
+  text: 'dispatch 20261219-004525 DONE (branch dispatch/20261219-004525-on-idc03-ansible-playbooks-tra, commit 0534dcbcceb,
+    not pushed). Delivered: scripts/trading/trl_sweep.py (stage map + stall>7d + inter-artifact gap detect + auto-advance
+    lowest-owed-stage + tripwire collapse + digest), trl-sweep-commit.sh, ansible/playbooks/trading-lifecycle-sweep.yml
+    + roles/trading-lifecycle-sweep (dry-run under --check, apply gated on trl_sweep_apply+card_id), ssot.jobs.yml
+    trading-lifecycle-sweep idc03 Sun 08:00 '
+- at: 2026-12-19 00:56
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-19 00:59
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 00:59
+  from: chaba
+  text: pushed dispatch/20261219-004525-on-idc03-ansible-playbooks-tra to origin
+- at: 2026-12-19 00:59
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-19 00:59
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-19 00:59
+  from: chaba
+  text: auto-merged 315210cf (dispatch/20261219-004525-on-idc03-ansible-playbooks-tra) → origin/master
+- at: 2026-12-19 00:59
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-004525-on-idc03-ansible-playbooks-tra,
+    branch dispatch/20261219-004525-on-idc03-ansible-playbooks-tra'
+- at: 2026-12-19 01:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 01:00
+  from: chaba
+  text: pushed dispatch/20261219-004525-on-idc03-ansible-playbooks-tra to origin
+- at: 2026-12-19 01:00
+  from: chaba
+  text: dispatch/20261219-004525-on-idc03-ansible-playbooks-tra already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 01:00
+  from: local
+  text: 'pub milestone: card finish: trl-sweep-job on idc03 — finished (inactive) → review — finished (inactive)
+    → review [evt-b163885f2f241918]'
+- at: 2026-12-19 01:00
+  from: local
+  text: 'pub milestone: card verified: trl-sweep-job on idc03 — merged + verified — auto-close follows — merged
+    + verified — auto-close follows [evt-c7ed3d158fef6601]'
+- at: 2026-12-19 01:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-19 00:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 01:04
+  note: verified — evidence checks green, closing itself

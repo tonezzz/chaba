@@ -1,0 +1,218 @@
+id: job-run-wrapper-marks-successful-jobs-fa-98dc01
+title: job-run wrapper marks successful jobs failed when mddb post errors
+column: done
+updated: 2026-12-23 07:58
+priority: medium
+spec: '2026-12-18 observation: during mddb-ops outage, job-run.jsonl entries show {"ok": true, job did its work}
+  but service_result=exit-code rc=1 purely because mddb_error was set (Connection refused/timeout). This makes job-health
+  sweeps + job-auto-health cards report failures for jobs that actually succeeded — noise that hid real signal during
+  the idc03 disk-full event. Options: (a) treat mddb post as warn-only in wrapper exit code, (b) separate job_ok
+  vs report_ok fields, (c) retry mddb post with backoff before failing. File under job-runner semantics.'
+ref: OPS-0062
+comms:
+- at: 2026-12-18 09:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 09:00
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 host=idc02 executor=opencode)
+- at: 2026-12-19 09:00
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 09:00
+  from: chaba
+  text: '[auto-dispatch] wave 58 (2026-12-19 09:00): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 10:09
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 10:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-19 10:16
+  from: idc02
+  text: claimed
+- at: 2026-12-19 10:16
+  from: chaba
+  text: started devin-task-job-run-wrapper-marks-successful-jobs-fa-98dc01-17976 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-19 10:17
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: supervised_required:stage admits supervised runs
+    only (unattended:false) | exit=2 d — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-19 10:17
+  from: chaba
+  text: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)'
+- at: 2026-12-19 10:17
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 10:47'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall: envelope job-run-wrapper-marks-successful-jobs-fa-98dc01 unserved — queued >30m targeting idc02
+    executor=opencode'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 11:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.38 > 0.7)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~65s left)'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 11:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 12:15
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 12:19
+  from: chaba
+  text: 'lane stall: executor=devin fallback also unserved >30m — parked for triage (card stays claimable; /action
+    do=retry re-arms, /card-set re-routes)'
+- at: 2026-12-19 12:19
+  from: local
+  text: 'pub alert: card stalled: job-run-wrapper-marks-successful-jobs-fa-98dc01 on idc03 — lane stall: fallback
+    route unserved — parked — lane stall: fallback route unserved — parked [evt-4510fb5a27d22508]'
+- at: 2026-12-19 12:25
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 12:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 13:28
+  from: con01
+  text: claimed
+- at: 2026-12-19 13:28
+  from: chaba
+  text: started devin-task-20261219-132846-2026-12-18-observation-during- on con01 (dispatch executor=devin)
+- at: 2026-12-19 13:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-con01] 2026-12-18 verify: mass failures this morning traced
+    to ; [job-auto-health-idc02] 2026-12-18 verify: mass failures this morning traced to ; [job-auto-health-idc03]
+    2026-12-18 verify: mass failures this morning traced to ; [job-auto-health-mn01] 2026-12-18 verify: mass failures
+    this morning traced to m; [job-auto-health-tony-dell] 2026-12-18 verify: mass failures this morning traced;
+    [timer-alert-idc03-chaba-bge-education-shadow] investigated o'
+- at: 2026-12-19 13:31
+  from: devin
+  text: 'investigating: job-emit.py (ExecStopPost) already never fails jobs; rc=1 comes from job scripts own exit
+    when their MDDB publish leg fails. Plan: option (b)+(c) in job-emit — stamp emit{jsonl,mddb} sink status into
+    the envelope (job_ok vs report_ok) + retry MDDB mirror with backoff; document warn-only semantics in ssot.jobs.yml'
+- at: 2026-12-19 13:32
+  from: devin
+  text: 'done (commit c2480d9 on dispatch branch). Verified premise: job-emit already never fails jobs (exit 0 +
+    ExecStopPost -); rc=1 was the job scripts own publish-leg exit. Implemented options (b)+(c): envelope gains
+    emit{jsonl,mddb} separating job_ok vs report_ok (JSONL carries final mddb status; MDDB doc carries emit.mddb=self),
+    MDDB mirror retries 0/5/15s backoff. ssot.jobs.yml emit_run doc + trail doc docs/ssot/jobs/ops/2026-12-19-job-emit-report-semantics.yml.
+    Tests: 28 passed (test_job_emit+tes'
+- at: 2026-12-19 13:34
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-132846-2026-12-18-observation-during- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 13:35
+  from: chaba
+  text: 'merge-sweep: merged cdfb0a8b (dispatch/20261219-132846-2026-12-18-observation-during- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-132846-2026-12-18-observation-during-.md)
+    — auto-closed'
+- at: 2026-12-19 13:35
+  from: local
+  text: 'pub milestone: card verified: job-run-wrapper-marks-successful-jobs-fa-98dc01 on idc03 — merged cdfb0a8b
+    (dispatch/20261219-132846-2026-12-18-observation-during- from con01) -> origin/master — verified — auto- — merged
+    cdfb0a8b (dispatch/20261219-132846-2026-12-18-observation-during- from con01) -> origin/master — verified —
+    auto-closed [evt-b5bf6f95973f28a0]'
+- at: 2026-12-19 13:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-132846-2026-12-18-observation-during-,
+    branch dispatch/20261219-132846-2026-12-18-observation-during- on con01'
+- at: 2026-12-19 13:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 13:38
+  from: chaba
+  text: 'session-end checkpoint 04b9d6d5: 1 leftover file(s) committed'
+- at: 2026-12-19 13:38
+  from: chaba
+  text: pushed dispatch/20261219-132846-2026-12-18-observation-during- to origin
+- at: 2026-12-19 13:38
+  from: chaba
+  text: dispatch/20261219-132846-2026-12-18-observation-during- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 13:52
+  from: chaba
+  text: dispatched 20261219-135154-2026-12-18-observation-during- on chaba (executor=devin)
+- at: 2026-12-19 13:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-con01] 2026-12-18 verify: mass failures this morning traced
+    to ; [job-auto-health-idc02] 2026-12-18 verify: mass failures this morning traced to ; [job-auto-health-idc03]
+    2026-12-18 verify: mass failures this morning traced to ; [job-auto-health-mn01] 2026-12-18 verify: mass failures
+    this morning traced to m; [job-auto-health-tony-dell] 2026-12-18 verify: mass failures this morning traced;
+    [timer-alert-idc03-chaba-bge-education-shadow] investigated o'
+- at: 2026-12-19 13:52
+  from: devin
+  text: 'no-op: attempt 3 — work already landed. Prior con01 dispatch merged cdfb0a8b (job-emit emit{jsonl,mddb}
+    envelope + MDDB mirror retry backoff + ssot.jobs.yml docs + trail doc). Verified in this worktree: changes present
+    as ancestor of HEAD, tests/ops/test_job_emit.py 11 passed (needs pyyaml in env — _manifest_job silently returns
+    {} without it).'
+- at: 2026-12-20 09:08
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261219-135154-2026-12-18-observation-during- ended 19h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261219-135154-2026-12-18-observation-during-
+    transcript if the work matters.'
+- at: 2026-12-23 07:58
+  from: chaba
+  text: 'dispatch-wt-sweep reaped dispatch-wt-20261219-135154-2026-12-18-observation-during-: dropped 1 uncommitted
+    file(s) (salvage covers committed HEAD only). Recover from /home/tony/.local/share/devin-dispatch/tasks/20261219-135154-2026-12-18-observation-during-
+    transcript if needed.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797650237
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)
+    | exit=2 devin-task-job-run-wrapper-marks-successful-jobs-fa-98dc01-17976.service: Main process exited, code=exited,
+    status=2/INVALIDARGUMENT | devin-task-job-run-wrapper-marks-successful-jo'
+  last_failure: 'profile admission refused — reasons: supervised_required:stage admits supervised runs only (unattended:false)
+    | exit=2 devin-task-job-run-wrapper-marks-successful-jobs-fa-98dc01-17976.service: Main process exited, code=exited,
+    status=2/INVALIDARGUMENT | devin-task-job-run-wrapper'
+  lane_stall:
+    qts: 1797650237
+    fb_at: 1797655760
+    parked: true
+  runner: con01
+  task_id: 20261219-132846-2026-12-18-observation-during-
+  sweep:
+    stale_running: 2026-12-19 13:34
+  verified: true
+claim:
+  since: 2026-12-19 13:28
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 13:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-132846-2026-12-18-observation-during-.md

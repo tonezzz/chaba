@@ -1,0 +1,68 @@
+title: host-absence-watch — dual-path host-down detector (closes the omen-blind-spot)
+subtitle: card tony-omen-hard-down-2026-12-19-diagnose-866ee0 / OPS-2661 (2026-12-19)
+icon: timer
+
+decision:
+  summary: >
+    The 2026-12-19 ~12:44-13:42+07 tony-omen outage (tailnet+LAN lost
+    together ~1h, resolved as upstream DNS loss — host never crashed,
+    13d uptime continuous) exposed a structural alerting blind spot:
+    EVERY host-down detector runs on the host it must watch.
+    timer-timeline-update + timer-sentinel (the 15min sweep that files
+    timer-alert-host-* cards), ssh-canary, staleness-sentinel and
+    chaba-fleet-status all live on tony_omen; job-health-sweep is
+    per-host self-monitoring by design ("a dead sweep can't report
+    itself"); fleet-status host-vitals only runs inside the daily
+    07:35 chaba-fleet-status job and renders a snapshot — it does not
+    page. Net effect: omen-down was invisible until Tony noticed.
+  root_cause: >
+    Single-point anchoring of the watchdog plane on omen plus daily
+    cadence on the only cross-host vitals probe. The timer-alert-host-*
+    mechanism works for dell/idc02/idc03/mn01 precisely because the
+    collector+sentinel sit on omen — omen is the one host with no
+    external watcher.
+  changes:
+    - id: script
+      detail: >
+        scripts/ops/host-absence-watch.py — probes each WATCH target
+        over ssh on BOTH paths (tailnet alias + LAN IP with
+        HostKeyAlias for known_hosts). both-down >=3 ticks or any
+        single path >=12 ticks opens card host-down-<id> (deterministic
+        id, create-or-comment, auto-close on recovery — same contract
+        as job-health-sweep). State ~/.local/state/host-absence-watch.json.
+        Env HOST_ABSENCE_WATCH overrides the watch map;
+        HOST_ABSENCE_DRY_RUN=1 exercises probes/decisions without POST.
+    - id: manifest
+      detail: >
+        ssot.jobs.yml — host-absence-watch declared on tony_dell,
+        every 5min, timeout 3m. tony_dell chosen because it shares
+        omen's LAN (192.168.2.x) so it can distinguish tailnet-only /
+        LAN-only / both-down; mn01/idc03 are tailnet-only vantage.
+    - id: host-vars
+      detail: >
+        ansible/inventory/host_vars/tony-omen/vars.yml — wake_on_lan
+        block records eno1 MAC b0:22:7a:f0:73:cd (192.168.2.86) and
+        wlo1 MAC d0:57:7b:ea:6a:3c captured on-return; NM
+        802-3-ethernet.wake-on-lan=magic set on the eno1 profile and
+        ethtool already showed Wake-on: g — WoL armed for next time.
+        BIOS-level wake (S5/ErP) still needs a physical check.
+    - id: omen-nm
+      detail: >
+        Applied live on tony-omen via ansible ad-hoc: fallback DNS
+        1.1.1.1/8.8.8.8 was already fixed by the earlier session;
+        this session set nmcli wake-on-lan magic (eno1 ethernet,
+        TONY-WIFI_5G wlan) — idempotent, no connection bounce.
+
+verification:
+  - "python3 -m py_compile scripts/ops/host-absence-watch.py — OK"
+  - "HOST_ABSENCE_DRY_RUN=1 with tailnet probe to live tony-omen — 0 fails, healthy path"
+  - "HOST_ABSENCE_DRY_RUN=1 with dead target 192.0.2.1 — would-open -> would-ping -> would-close transitions verified across ticks"
+  - "render-jobs.py --host tony_dell --check — OK 543 jobs, 8 hosts"
+  - "LAN probe path verified from tony-dell: ssh -o HostKeyAlias=tony-omen tony@192.168.2.86 -> tony-omen (host key checks pass via alias)"
+  - "PENDING: render-jobs.py --host tony_dell --ids host-absence-watch --install after merge + chaba-repo-sync delivers the script to dell's exec checkout — merged-to-master is NOT install evidence for job cards"
+
+followups:
+  - "BIOS WoL/ErP on tony-omen needs a physical check (Tony at the machine) — PMIC wake from S5 is board-dependent"
+  - "GNOME battery suspend still armed: sleep-inactive-battery-type=suspend timeout=900s — omen has BAT0; if undocked+idle it WILL suspend and WoL-from-battery-suspend is unreliable. Left unchanged (workstation UX is Tony's call) — decide: disable battery suspend on this always-on worker or keep"
+  - "eno1 PHY still flapping (444 carrier events 12-18, 671+ on 12-19, 16.7k PCIe AER correctable RxErr) — physical cable/NIC reseat; wifi carries traffic meanwhile"
+  - "ACE-Step resume already handled: run_kk_batch.py running on omen (pid live, GTX 1650 at 99%, model init in /tmp/acestep-batch.log) — started by the earlier recovery session"

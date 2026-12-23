@@ -1,0 +1,144 @@
+id: lab-flow-rotation-overlay
+title: 'Foreign-flow sector-rotation overlay: monthly fz z-score -> basket tilts, backtested vs SET50 BH'
+column: done
+updated: 2026-12-18 19:11
+brief: 'OPS-0128 found cross-sectional signal: fz12>+1.5 -> tourism/estates/operations +3.6-7.2% 3m excess; fz24<-1.5
+  -> petrochem_utilities -4.7%. No timing edge, but a WHICH-BASKET signal. Test as monthly rotation overlay vs buy-hold.'
+priority: high
+tags:
+- lab,trading,flow,rotation
+spec: 'Follow-up to lab-set-foreign-flow-signal (OPS-0128, report docs/reports/set-foreign-flow-2026-12-18.md, research/flow_study.py).
+  Verdict there: signal is cross-sectional (which basket), not temporal (when). This card tests whether that''s
+  harvestable as a rotation overlay.
+
+
+  DATA (all exists):
+
+  - Monthly foreign net buy/sell: experiments/fdi-sector-impact/data/set-foreign-trade.csv (383 obs 1995-01..2026-11,
+  copied from gold-lab setmktstat).
+
+  - z-scores: fz12 (12m z), fz24, 3m flow momentum — definitions already in research/flow_study.py, REUSE them verbatim
+  for consistency.
+
+  - Baskets: sector_map.yml — tourism/estates/operations exist; petrochem_utilities composite exists (IRPC IVL PTT
+  PTTEP PTTGC TOP BCP); SET/SET50 benchmark.
+
+  - Backtest: experiments/fdi-sector-impact/backtest.py (0.70% RT TH cost model); monthly rebalance = ~12 trades/yr
+  per leg, costs matter less than daily.
+
+
+  PRE-REGISTERED RULE VARIANTS (report all, Bonferroni):
+
+  1. LONG-ONLY TILT: when fz12>+1.5 hold equal-weight {tourism,estates,operations} basket, else SET50 BH. Exit/entry
+  at next month-start after signal month.
+
+  2. ROTATION: same entry; when fz24<-1.5 rotate OUT of petrochem_utilities into SET50 (or hold cash proxy = SET50
+  minus? simplest: hold SET50).
+
+  3. COMBINED: both legs simultaneously, cap gross exposure 100%.
+
+  4. Placebo: circular-shifted flow series (OPS-0128''s autocorr-preserving placebo, B>=500) AND era-matched random-month
+  anchors — the shifted-flow placebo is primary since flow is serially correlated.
+
+
+  METRICS: net Sharpe, CAGR, maxDD vs SET50 BH; per-leg attribution; turnover; signal frequency (how often fz12>+1.5
+  fires — if <5% of months the rule is untradeable regardless of Sharpe).
+
+
+  Done-when: >=3 variants scored vs both placebos; report states whether rotation overlay beats SET50 BH net of
+  costs with p<0.10; if yes -> propose live-book integration card (watch_state regime overlay); if no -> flow joins
+  the NULL pile, lane closes.
+
+
+  Constraints: pandas .venv; monthly granularity only (daily collector accruing separately); do NOT re-derive flow
+  data — use the audited CSV.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797594677
+  lane: free_lane
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261218-185220-follow-up-to-lab-set-foreign-f
+  sweep:
+    stale_running: 2026-12-18 19:04
+  verified: true
+comms:
+- at: 2026-12-18 18:50
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-12-18 18:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 18:51
+  from: devin
+  text: 'routing edited: executor=devin by devin: classifier said manual; this is a standard dispatch job'
+- at: 2026-12-18 18:51
+  from: devin
+  text: 'routing edited: lane=free_lane by devin: queue for dispatch: standard lab job'
+- at: 2026-12-18 18:51
+  from: devin
+  text: queued for processing
+- at: 2026-12-18 18:51
+  from: con01
+  text: claimed
+- at: 2026-12-18 18:52
+  from: chaba
+  text: started devin-task-20261218-185220-follow-up-to-lab-set-foreign-f on con01 (dispatch executor=devin)
+- at: 2026-12-18 18:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-set-foreign-flow-signal] primer injected 8 lesson(s): [lab-event-window-fad;
+    Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set; `resample("ME").last().index`
+    yields *calendar* month-end labels, not last tradi; `set_timing_overlay_paper.composite_signal(data, cal, series)`
+    needs the bovespa; [set-overnight-harvest-study] OPS-2442 study COMPLETE — verdict: MONITOR-ONLY, d; Gold `paper_trade.py`
+    has no Sharpe — reconstruct daily equit'
+- at: 2026-12-18 18:59
+  from: devin
+  text: 'progress: data assembled in worktree (set-foreign-trade.csv from tony-dell gold-lab + 87 set_stocks CSVs
+    from idc03 served checkout, both gitignored). Wrote research/flow_rotation_overlay.py reusing flow_study signals
+    verbatim; V1/V2/V3 x lag0/lag1 scored, 500 shifted-flow + 500 random-month placebos each. First pass: all variants
+    net Sharpe 0.35-0.45 vs SET50 BH 0.42 — marginal; placebo p varies by lag. Report pending.'
+- at: 2026-12-18 19:02
+  from: devin
+  text: 'DONE. Verdict: MONITOR-ONLY, no live-book card. lag0 (literal next-month-start): all 3 variants NULL vs
+    SET50 BH (net Sharpe 0.36-0.37 vs 0.42, placebo p 0.19-0.69). lag1 (publication-honest): V1 tilt survives —
+    net Sharpe 0.454 vs 0.422, p_shift<0.002, p_rand=0.010, Bonferroni-clean — BUT era split shows all net excess
+    in 2001-2010 (+24.5%); 2011-2018 -2.5%, 2019-2026 -5.2%. 19 episodes/25y, 7% signal freq, ~+0.7%/yr edge decaying.
+    Flow stays a watch_state regime input; revisit when daily inves'
+- at: 2026-12-18 19:04
+  from: chaba
+  text: 'merge-sweep: devin-task-20261218-185220-follow-up-to-lab-set-foreign-f no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-18 19:05
+  from: chaba
+  text: 'merge-sweep: merged d1b7ae74 (dispatch/20261218-185220-follow-up-to-lab-set-foreign-f from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261218-185220-follow-up-to-lab-set-foreign-f.md)
+    — auto-closed'
+- at: 2026-12-18 19:05
+  from: local
+  text: 'pub milestone: card verified: lab-flow-rotation-overlay on idc03 — merged d1b7ae74 (dispatch/20261218-185220-follow-up-to-lab-set-foreign-f
+    from con01) -> origin/master — verified — auto- — merged d1b7ae74 (dispatch/20261218-185220-follow-up-to-lab-set-foreign-f
+    from con01) -> origin/master — verified — auto-closed [evt-4555f77ebb172164]'
+- at: 2026-12-18 19:05
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261218-185220-follow-up-to-lab-set-foreign-f,
+    branch dispatch/20261218-185220-follow-up-to-lab-set-foreign-f on con01'
+- at: 2026-12-18 19:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-18 19:11
+  from: chaba
+  text: pushed dispatch/20261218-185220-follow-up-to-lab-set-foreign-f to origin
+- at: 2026-12-18 19:11
+  from: chaba
+  text: dispatch/20261218-185220-follow-up-to-lab-set-foreign-f already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-0133
+claim:
+  since: 2026-12-18 18:51
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 19:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261218-185220-follow-up-to-lab-set-foreign-f.md

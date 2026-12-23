@@ -1,0 +1,121 @@
+id: chaba-phone-dcim-native-immich-sync
+title: 'chaba-phone: native DCIM->Immich sync — retire dcim-sync-loop.sh rsync/ssh'
+column: backlog
+updated: 2026-12-23 13:33
+brief: 'OPS-3127 item 3: replace Termux dcim-sync-loop.sh (30min rsync /sdcard/DCIM -> con01:~/immich-import/android-honor
+  via phone->con01 ssh key) with a native MediaStore scan + direct Immich API upload. Removes the rsync hop AND
+  the con01 key from the phone.'
+priority: medium
+tags:
+- chaba-phone
+- termux-offload
+- immich
+- dcim
+spec: 'GOAL: photos/videos landing in /sdcard/DCIM on chaba-phone (Honor X5d) reach Immich without Termux, ssh,
+  or rsync.
+
+
+  CURRENT STATE (verified 2026-12-23, MDDB chaba-phone/device-state): Termux dcim-sync-loop.sh runs dcim-sync.sh
+  every 30min — rsync -a /sdcard/DCIM/ -> tony@con01.taila0626a.ts.net:/home/tony/immich-import/android-honor/ using
+  phone ~/.ssh/id_ed25519, then Immich external-library scan picks files up from /import.
+
+
+  NATIVE DESIGN (recommended):
+
+  - New DcimSyncAgent in dev.chaba.phone (chaba-phone repo): WorkManager periodic worker (~30min, network+not-low-battery
+  constraints — survives doze better than a service loop; alternatively a ChabaService coroutine gated on ConnectivityManager,
+  but WorkManager is the Android-correct answer for periodic upload).
+
+  - MediaStore query: Images + Video collections under DCIM/ (MediaStore handles scoped storage — no all-files permission
+  needed on API 33+; request READ_MEDIA_IMAGES/READ_MEDIA_VIDEO, fallback READ_EXTERNAL_STORAGE).
+
+  - State: SharedPreferences or small Room/JSON file tracking last-synced MediaStore _id + last_modified per file;
+  upload only new/changed.
+
+  - Upload: Immich REST API. Immich runs on con01 — tailnet http://100.72.146.39:2283 (also https://con01.taila0626a.ts.net)
+  and public edge https://photos.surf-thailand.com/api (oauth2-proxy skip-auth ^/api/ for app login, per ssot.routes.yml).
+  Auth = x-api-key header. CONFIRM the exact upload endpoint for the deployed Immich version first (v1-era POST
+  /api/assets multipart {assetData, deviceAssetId, deviceId, fileCreatedAt, fileModifiedAt, isFavorite, duration,
+  localDateTime}; newer versions may differ — check server version via authenticated /api/server/about). Use MediaStore
+  _id as deviceAssetId so Immich dedups re-uploads.
+
+  - CREDENTIAL: IMMICH_API_KEY exists in con01 ~/.config/secrets/immich.env (used by scripts/immich/slip-watch.py)
+  — fetch on a host with con01 access (idc03/tony-dell/con01; mn01 CANNOT ssh con01) and bake into omen ~/.gradle/gradle.properties
+  as IMMICH_API_KEY + IMMICH_BASE_URL, same pattern as ADA_API_KEY. Prefer a dedicated Immich API key/user for the
+  phone if minting is easy; shared key acceptable for pilot.
+
+  - After verified: kill Termux dcim-sync svc wrapper + remove `sup dcim-sync` from phone ~/start-all.sh (backup
+  first — see ~/start-all.sh.pre-offload-20261223 precedent), remove phone->con01 authorized_keys entry for dcim
+  (or leave, note in comms), update MDDB chaba-phone/device-state offload table.
+
+
+  COORDINATION: read MDDB chaba-phone/device-state + OPS-3127 comms first; claim before hands-on. Repo github.com/tonezzz/chaba-phone
+  — build on omen (JDK17 ~/tools/jdk-17*, SDK ~/Android/Sdk) or con01 (gradle assembleDebug verified there 2026-12-23).
+  SEQUENCE AFTER chaba-app-v0-2 and the unmerged dispatch branches (persona-icon-menu, store-forward, fix/fgs-typeless-mask0)
+  land on main to avoid ChabaService.kt/manifest collisions — this card should need ZERO ChabaService changes if
+  WorkManager is used (manifest + new files only). On-device verify: kill Termux dcim-sync, drop a test photo in
+  DCIM, confirm it appears in Immich library. Push dispatch/* branch only — merge to main is Tony''s call.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798007557
+  target_host: con01
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-23 13:32
+  from: chaba
+  text: spec host pin — target_host=con01
+- at: 2026-12-23 13:32
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-23 13:32
+  from: devin
+  text: auto-filed from OPS-3127 offload audit (spec item 3 remainder)
+- at: 2026-12-23 13:32
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, com, endpoint,
+    http, immich, library)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares icon, menu,
+    permission, persona, scoped)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    handle, landing, periodic)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, com, endpoint,
+    http, login, photo)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (backlog/queued shares
+    20261223, com, github, icon, menu, persona)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    authorized, proxy, secret, ssh, store)'
+- at: 2026-12-23 13:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, endpoint,
+    honor, native, x5d)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: OPS-3147

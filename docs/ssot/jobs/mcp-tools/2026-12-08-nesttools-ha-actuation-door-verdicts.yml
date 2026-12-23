@@ -1,0 +1,116 @@
+title: NestTools HA actuation door verdicts — per-surface door /
+  accepted-risk / restricted-allowlist decisions
+subtitle: kanban card nesttools-door-ha-actuation (ref SEC-1910) — SEC-1901
+  audit follow-on; every HA-mutating surface now carries a recorded
+  verdict in ssot.tools.yml notes
+icon: shield
+
+planning:
+  goal: |
+    From docs/reports/nesttools-write-door-audit-2026-12-06.md: decide
+    door vs accepted-risk for HA writes — ha.control_entity,
+    media.tv_action, speaker.enroll (voice lanes, HA REST on
+    backend-held token), devin providers mcp.ha_home / mcp.ha_mn_ha_dev /
+    mcp.ha_michael (ha_mcp_tools, full service control, token-in-URL,
+    filter:none), mcp.google_home_lan (cast/media adjacent). DONE WHEN:
+    a recorded verdict per surface in ssot.tools.yml notes or a
+    follow-on card.
+
+processing:
+  status: done
+  last_updated: "2026-12-08"
+  runner: tony-macbook (devin-dispatch)
+
+verdicts:
+  ha.control_entity: >-
+    accepted-risk-with-reason — acl_decision() (control_policies domain
+    lists + device-grants.json overlay + per-bank allowed_tools) +
+    danger-scoped confirm_token is the declared HA policy boundary for
+    voice lanes; guest keeps light/media verbs + deny patterns. A
+    board-api /ha proxy cannot enforce per-entity/per-speaker tiers
+    until the signed actor envelope lands
+    (docs/kb/lane-identity-contract.md §3) and adds a tailnet hop to
+    every actuation. Real prize = HA token custody, deferred to
+    nesttools-ha-write-proxy-door-board-api-619318. Note: ada-dev
+    declares the surface but the :8005 instance excludes all HA tools
+    (ssot.services.yml ada-dev excluded_tools) — live HA write surface
+    is ada-voice + ada-voice-guest only.
+  media.tv_action: >-
+    accepted-risk-with-reason — same in-lane boundary (CONTROL_TOOLS +
+    acl_decision + confirm gates); writes via HA rest_command.tv_action
+    on the backend token. Deferred with the voice-lane writes. Gate-
+    engagement probe artifact tracked separately on
+    nesttools-bypass-media-tv-action (SEC-1985, backlog).
+  speaker.enroll: >-
+    accepted-risk-with-reason — HA person-binding + voiceprint mutation
+    requires a live speaker session the REST surface cannot forge
+    (handled error verified 2026-12-07, card
+    nesttools-bypass-speaker-enroll); secondary-blocked; who='guest'
+    name-binding ungated by design. Same backend HA token — covered by
+    the door follow-on if built.
+  mcp.ha_home: >-
+    accepted-risk-with-reason — devin = operator lane on
+    agent_lane_hosts (tony_omen + tony_dell); token-in-URL already sits
+    in mcp_config.json so an MCP allowlist is a speed-bump not a
+    boundary; HA has no per-token entity ACL (option (c) per-lane
+    tokens rejected — authenticates the lane, grants no per-entity
+    policy). Tony's own HA; mutation path revisits under the door card.
+  mcp.ha_mn_ha_dev: >-
+    accepted-risk-with-reason — dev HA instance, lowest blast radius;
+    same operator-lane reasoning. Dev work should target this instance
+    rather than michael-ha prod.
+  mcp.ha_michael: >-
+    restricted-allowlist — THIRD-PARTY household (Michael's production
+    HA): devin lane has no per-tool policy and ha_call_service gives
+    full service control; restrict to read tools until a checked
+    mutation path exists. Implementation carded on
+    nesttools-restrict-devin-mcp-ha-michael-484d06 (HTTP variant of
+    mcp-allowlist.py vs ha_mcp_tools-side scoping; OpenClaw's
+    toolFilter read-only precedent exists on tony_omen).
+  mcp.google_home_lan: >-
+    accepted-risk-with-reason — tool surface verified cast/media verbs
+    only (cast_play_media, cast_media_control, cast_volume,
+    cast_quit_app + reads; mcp-servers/google-home-mcp/server.py),
+    reversible actuation on Tony's own Cast devices — same class as
+    nesttools-door-display-vcast (SEC-1912).
+
+options_disposition:
+  a_door: >-
+    DEFERRED, not rejected — carded as
+    nesttools-ha-write-proxy-door-board-api-619318. A door today
+    enforces transport+shape only (no signed actor => cannot verify
+    speaker tiers; asserted actor is forgeable by the lane itself).
+    The durable win is token custody + a single audit point for every
+    actuation; per-entity enforcement lands when the identity contract
+    ships (OPS-1890/1891 consumers).
+  b_accepted_risk: >-
+    TAKEN for voice lanes + tony-owned devin providers —
+    acl_decision() declared the HA policy boundary for voice; devin
+    allowlisting can't reduce capability the lane already has (token
+    readable on host, shell access).
+  c_per_lane_tokens: >-
+    REJECTED — HA long-lived tokens carry no per-entity/per-speaker
+    scoping; authenticates the lane only.
+
+registry_fixes_incidental:
+  - mcp.ha_home backend field corrected tony-dell:9584 -> tony-omen:9584
+    (ha-mcp-endpoint-repoint 2026-10-26 had moved it; ssot.mcp.yml was
+    already correct).
+  - mcp.ha_michael backend field corrected tony-dell:19584 ->
+    100.80.105.88:9584 (same repoint).
+
+cards:
+  produced_by: nesttools-door-ha-actuation
+  follow_ons:
+    - nesttools-ha-write-proxy-door-board-api-619318
+    - nesttools-restrict-devin-mcp-ha-michael-484d06
+  related:
+    - nesttools-door-display-vcast (SEC-1912 — same actuation class as
+      google_home_lan verdict)
+    - nesttools-bypass-media-tv-action (SEC-1985 — gate-engagement probe)
+    - nesttools-bypass-speaker-enroll (done — supplied the verified
+      speaker.enroll session-gate evidence)
+    - nesttools-devin-mcp-provider-gates (backlog — per-provider verdicts
+      for the OTHER devin providers; ha_* verdicts live here)
+    - nesttools-lane-identity-contract (done — the signed-actor
+      dependency the door waits on)

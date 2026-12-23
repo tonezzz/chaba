@@ -1,0 +1,325 @@
+id: lab-signal-processing-sweep
+title: 'Signal-processing sweep: 6 aerospace/telemetry methods vs our price+flow DB (residual-surprise, BOCPD, CUSUM,
+  entropy, wavelet, spectral)'
+column: done
+updated: 2026-12-20 09:42
+brief: 'Apply aerospace signal-processing toolkit to our database: (1) AR/ML residual ''surprise index'' -> forward
+  returns; (2) Bayesian online changepoint detection -> objective USDTHB/XAU/SET regime-break timestamps vs manual
+  zigzag; (3) CUSUM sequential detection on breadth/vol/flow; (4) permutation entropy regime classifier; (5) wavelet
+  multiscale -> which timescale carries each anomaly; (6) spectral/cyclic analysis for non-calendar cycles. Same
+  prereg+placebo+era-split discipline.'
+priority: high
+tags:
+- lab,trading,anomaly,signal-processing,re
+spec: 'Tony-approved (chat 2026-12-19) — ''what else from NASA science about signals and error noise can we explore
+  against our database?'' Aerospace telemetry toolkit applied to our panels. Pre-register ALL in research/signal_sweep.yml
+  BEFORE scoring; same anomaly_sweep.py/breadth_sweep.py machinery (era-matched placebo, era-split, report NULLs).
+
+
+  HYPOTHESES (one row each in prereg):
+
+  1. RESIDUAL-SURPRISE: fit AR(5)-GARCH-lite or simple AR on daily SET50/XAUUSD/USDTHB log returns; standardize
+  residuals -> ''surprise index''. Does |surprise| or signed surprise predict next-5d/21d forward returns (continuation
+  or reversal)? Event-free anomaly — no announcement date needed.
+
+  2. BOCPD LEGS: Bayesian online changepoint detection (or simple binary-segmentation approx if libs unavailable
+  — document choice) on USDTHB + XAUUSD + SET daily. Output: objective regime-break timestamps. VALIDATION USE:
+  compare detected breaks vs the manually-identified legs in docs/reports/usd-thb-deep-legs-2026-12-19.md — does
+  CPD find the same legs + any missed ones? Deliverable is the timestamped break list + a breaks->forward-return
+  table (does post-break drift exist?).
+
+  3. CUSUM on breadth: cumulative sum of (pct_adv - 50%) standardized -> does a CUSUM alarm precede the B2a divergence-top
+  signal or index turns by >5d? Timing-lift test vs the raw signal.
+
+  4. PERMUTATION ENTROPY: compute permutation entropy (order 3, delay 1) on rolling 60d windows of SET50 + XAUUSD
+  + USDTHB returns. Does entropy regime (high=random/efficient vs low=structured) predict forward vol or returns?
+  Compare vs the FLAT-regime ledger concept — is entropy a usable regime feature?
+
+  5. WAVELET TIMESCALE MAP: maximal-overlap DWT (or scipy cwt fallback — no new deps without checking .venv) on
+  SET50 returns; report which scales carry the known anomalies (5d reversal, 21d momentum, TOM) — a ''scale atlas''
+  documenting where each anomaly lives. Descriptive deliverable, not a trade signal.
+
+  6. SPECTRAL/CYCLIC: Lomb-Scargle or FFT periodogram on SET50/XAUUSD/USDTHB daily returns + |returns| (vol cycles);
+  scan periods 5-120d for peaks surviving a permutation null. Non-calendar cycles only (calendar already covered).
+
+
+  METHOD: numpy/scipy/pandas only (check .venv first — pywt/statsmodels may need adding; prefer stdlib+numpy implementations,
+  document approximations). B=1000+ placebo where applicable. All results to docs/reports/signal-sweep-<date>.md
+  + scorecard table.
+
+
+  Done-when: prereg committed before scoring; per-method verdict {SURVIVES|NULL|DESCRIPTIVE}; idea-register updated
+  for survivors; explicit ''which method earned its keep'' summary.
+
+
+  Constraints: reuse existing CSVs (set indexes, xau, usdthb, breadth); no new data harvests; ~10min-class runtime
+  acceptable; gitignore machine outputs under data/ like breadth_sweep did.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797730209
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-19 20:19
+    zero_commit: 2026-12-19 20:19
+    session_gone: 2026-12-19 21:07
+    conflict_sig: db967b8ed774|docs/ssot/idea-register.yml
+    failed_noted: 2026-12-20 07:49
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  lane_stall:
+    qts: 1797686385
+    fb_at: 1797688202
+  runner: tony-dell
+  task_id: 25691220-083058-tony-approved-chat-2026-12-19-
+  verified: true
+comms:
+- at: 2026-12-19 20:17
+  from: chaba
+  text: 'capability floor: kk_mac_local ineligible (repo-code spec) — falls through to lane routing'
+- at: 2026-12-19 20:17
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-19 20:17
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 host=idc02 executor=opencode)
+- at: 2026-12-19 20:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:18
+  from: idc02
+  text: claimed
+- at: 2026-12-19 20:18
+  from: chaba
+  text: started devin-task-lab-signal-processing-sweep-1797686329 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-19 20:19
+  from: chaba
+  text: 'merge-sweep: devin-task-lab-signal-processing-sweep-1797686329 no longer active on idc02 but card still
+    says running — sweeping its branch'
+- at: 2026-12-19 20:19
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-19 20:20
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-19 20:50'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'lane stall: envelope lab-signal-processing-sweep unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'lane stall fallback: dropped staged envelope (lane_envelope, agent_profile, task_class, target_host, artifact)
+    — executor=devin; the card rejoins the devin claim queue'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.79 > 0.7)'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1356MB < 2048MB floor'
+- at: 2026-12-19 20:50
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:51
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 21:07
+  from: con01
+  text: claimed
+- at: 2026-12-19 21:07
+  from: chaba
+  text: started devin-task-20261219-210744-tony-approved-chat-2026-12-19- on con01 (dispatch executor=devin)
+- at: 2026-12-19 21:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-anomaly-survivor-validation] primer injected 8 lesson(s): Daily-book
+    return; Sibling dispatches may already cover part of an "unused data asset" card — check; flow_eval-style "one
+    real signal" claims need the effective-n check first: ffill; [lab-breadth-factor-sweep] primer injected 8 lesson(s):
+    Dispatch worktrees on co; "Merge under markers" wasn''t needed: per-key merge (generated wins, manifest-onl;
+    [lab-event-window-fade-study] primer injected 8 lesson(s): Pl'
+- at: 2026-12-19 21:07
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-lab-signal-processing-sweep-1797686329 on con01 —
+    if the work was never pushed it may be gone'
+- at: 2026-12-19 21:10
+  from: devin
+  text: 'attempt 2 running on con01: prereg research/signal_sweep.yml committed (02e54fc) before scoring; .venv
+    built (numpy/pandas/scipy/pywt/statsmodels); breadth regenerated from PIT panels; writing signal_sweep.py (BOCPD=NIG
+    Adams-MacKay, wavelet=pywt.swt, spectral=Lomb-Scargle + circular-shift null)'
+- at: 2026-12-19 21:18
+  from: devin
+  text: 'DONE (attempt 2, con01): prereg research/signal_sweep.yml committed pre-scoring (02e54fc + calibration
+    0be63d6); scorer experiments/fdi-sector-impact/research/signal_sweep.py B=1000 ~45s. Verdicts: S4 SET50 low-PE->fwd-vol
+    SURVIVES (p=0.001/0.002, Bonferroni-clean, era-stable) -> idea-register perm-entropy-vol-regime; S1 XAUUSD surprise-reversal
+    SURVIVES weak (p=0.017, fails Bonferroni) -> xau-ar-surprise-reversal; S5 wavelet atlas DESCRIPTIVE (5d-reversal
+    lives at 16-64d scales, momentum 64-512'
+- at: 2026-12-19 21:20
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-210744-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/idea-register.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-19 21:20
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261219-210744-tony-approved-chat-2026-12-19-:
+    4 commit(s) conflict with origin/master '
+- at: 2026-12-19 21:26
+  from: con01
+  text: 'finished (ok): exit=0 ch (not pushed). | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261219-210744-tony-approved-chat-'
+- at: 2026-12-19 21:26
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-19 21:26
+  from: chaba
+  text: pushed dispatch/20261219-210744-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-19 21:26
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-19 21:27
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-20 07:27
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-20 07:27
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-20 07:37
+  from: chaba
+  text: 'answer-sweep: ''queue'' deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-20 07:37
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-20 07:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-210744-tony-approved-chat-2026-12-19- failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/20261219-210744-tony-approved-chat-2026-12-19- by
+    hand.'
+- at: 2026-12-20 08:30
+  from: tony
+  text: retry requested
+- at: 2026-12-20 08:30
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 08:31
+  from: chaba
+  text: started devin-task-25691220-083058-tony-approved-chat-2026-12-19- on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 08:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lab-anomaly-survivor-validation] primer injected 8 lesson(s): Daily-book
+    return; [lab-signal-processing-sweep] primer injected 8 lesson(s): [lab-anomaly-survivor; Sibling dispatches
+    may already cover part of an "unused data asset" card — check; flow_eval-style "one real signal" claims need
+    the effective-n check first: ffill; "Merge under markers" wasn''t needed: per-key merge (generated wins, manifest-onl;
+    [lab-breadth-factor-sweep] primer injected 8 lesson(s): Dispa'
+- at: 2026-12-20 08:35
+  from: devin
+  text: 'DONE (attempt 3, tony-dell): resolved the idea-register.yml merge conflict per Tony''s answered request
+    — union-merged master''s new idea entries with the incoming perm-entropy-vol-regime + xau-ar-surprise-reversal
+    entries + signal-sweep experiment count; also fixed a latent YAML quoting bug in the jobs trail file that likely
+    contributed to the held merge. Cherry-picked all 4 con01 commits (prereg->scorer->results->outcome) onto this
+    branch, linear history. RE-VERIFIED the science: rebuilt .venv ('
+- at: 2026-12-20 08:38
+  from: chaba
+  text: 'merge-sweep: merged 3fbe6c19 (dispatch/25691220-083058-tony-approved-chat-2026-12-19- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691220-083058-tony-approved-chat-2026-12-19-.md)
+    — auto-closed'
+- at: 2026-12-20 08:38
+  from: local
+  text: 'pub milestone: card verified: lab-signal-processing-sweep on idc03 — merged 3fbe6c19 (dispatch/25691220-083058-tony-approved-chat-2026-12-19-
+    from tony-dell) -> origin/master — verified — a — merged 3fbe6c19 (dispatch/25691220-083058-tony-approved-chat-2026-12-19-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-ef79eebcd2052536]'
+- at: 2026-12-20 08:38
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-083058-tony-approved-chat-2026-12-19-,
+    branch dispatch/25691220-083058-tony-approved-chat-2026-12-19- on tony-dell'
+- at: 2026-12-20 08:40
+  from: chaba
+  text: 'merge-sweep: dispatch/20261219-210744-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/idea-register.yml,
+    docs/ssot/jobs/lab/2026-12-19-signal-processing-sweep.yml — merge aborted, card stays for human resolution'
+- at: 2026-12-20 08:40
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261219-210744-tony-approved-chat-2026-12-19-:
+    4 commit(s) conflict with origin/master '
+- at: 2026-12-20 08:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 08:43
+  from: chaba
+  text: pushed dispatch/25691220-083058-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-20 08:43
+  from: chaba
+  text: dispatch/25691220-083058-tony-approved-chat-2026-12-19- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-20 09:25
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-20 09:42
+  from: chaba
+  text: '[strand-conflict:db967b8ed774|docs/ssot/idea-register.yml, docs/ssot/jobs/lab/2026-12-19-signal-processing-sweep.yml]
+    merge-sweep: dispatch/20261219-210744-tony-approved-chat-2026-12-19- conflicts with origin/master: docs/ssot/idea-register.yml,
+    docs/ssot/jobs/lab/2026-12-19-signal-processing-sweep.yml — merge aborted. The card is already done+verified;
+    resolve by hand or re-dispatch'
+ref: OPS-2754
+claim:
+  since: 2026-12-20 08:30
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261219-210744-tony-approved-chat-2026-12-19-: 4 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/idea-register.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261219-210744-tony-approved-chat-2026-12-19-
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-19 21:20
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-20 queue (already running)
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261219-210744-tony-approved-chat-2026-12-19-: 4 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/idea-register.yml, docs/ssot/jobs/lab/2026-12-19-signal-processing-sweep.yml.
+    Merge tony-dell: by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-20 08:40
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 08:38
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691220-083058-tony-approved-chat-2026-12-19-.md

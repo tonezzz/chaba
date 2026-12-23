@@ -1,0 +1,87 @@
+id: 2026-12-21-phone-watchdog-v39-locked-verify
+title: chaba-phone — v3.9 widget-thaw LOCKED-window verification + transport outage observation (spec-gap remainder)
+card: phone-watchdog-v39-widget-deploy-spec-gap
+parent_cards: phone-watchdog-v39-widget-deploy (OPS-2934), phone-watchdog-termux-widget-thaw-experiment (OPS-2919)
+date: 2026-12-21
+dispatch: 20261221-183810-remainder-of-phone-watchdog-v3
+status: partial — keyguard verified; clean locked widget-thaw window ~3.5min then phone-wide transport outage ongoing >35min at dispatch end
+
+source: |
+  Remainder dispatch for the two spec_coverage items the 17:15 deploy
+  dispatch left partial: "keyguard" and "10-minute locked verification".
+  Deployed state confirmed unchanged: ~/.local/bin/phone-watchdog.sh on
+  idc03 sha256 5fd9f460a38d... (v3.9, routine_thaw=widget-helper), service
+  active, heartbeats mode=guard locked=yes ssh=ok from ~18:24 (phone
+  naturally locked after Tony's evening use — keyguard never forced).
+
+method: |
+  Sampler /tmp/v39-locked-sampler.sh streamed to idc03, nohup'd, 780s at
+  ~15s cadence -> /tmp/v39-locked-verify.csv (copy committed beside this
+  file). Per sample: one adb shell call returning
+  W=mWakefulness L=mDreamingLockscreen F=mCurrentFocus S=stamp-mtime
+  U=uid_10218/cgroup.freeze P=frozen_pids/total under uid_10218, plus
+  ssh tony@100.92.65.6:8022 probe and GET phoneapp :8000/status.json.
+
+verified_locked_window: |
+  11/11 live samples 18:42:39-18:46:00 +07 (~3.5min contiguous):
+  - mDreamingLockscreen=true in EVERY sample — keyguard stayed engaged
+    through all widget pokes (routine pokes send KEYCODE_WAKEUP only,
+    never wm dismiss-keyguard; only the EP="" rediscovery wake_seq does,
+    and EP stayed live).
+  - Widget thaw executing in production: stamp
+    /sdcard/Android/media/com.termux/watchdog-thaw.stamp mtime age 0-7s
+    at every sample (~5s poke cadence) — the on-phone shortcut task ran
+    on essentially every poke while locked.
+  - ssh:8022 ok + phoneapp :8000 200 in 11/11 samples.
+  - Invisibility/focus: mCurrentFocus=Window{... u0 NotificationShade}
+    in 11/11 samples — keyguard UI held focus, com.termux NEVER
+    foregrounded (widget APP_SHELL path is genuinely invisible).
+  - Freeze: uid_10218/cgroup.freeze=0 and critical pid_5347 (com.termux,
+    sshd host) freeze=0 in all live samples. pid_2445 (com.termux.widget)
+    freeze=0. pid_11700 (com.termux.api, cached) showed freeze=1 at some
+    sample instants — transient CachedFreezer engagement on a non-critical
+    cached process between pokes; not a node-health signal (ssh+phoneapp
+    stayed up).
+  - keyguard item: DONE — lock detection (mDreamingLockscreen) verified
+    live, watchdog heartbeats locked=yes since 18:24, pokes fired only
+    while locked (in-use gate suppressed them during Tony's earlier use).
+
+outage_event: |
+  ~18:46:20 +07 the transport layer died ahead of the thaw layer:
+  - phone-watchdog.log: poke gaps 17s->89s growing from 18:46:20;
+    "adb endpoint 100.92.65.6:5555 dead" 18:46:46; flapping
+    dead/"adb up via" every ~60s through 18:52:07; ssh ok->fail 18:47:20;
+    ssh-fail 123s -> Termux foreground escalation armed 18:49:23;
+    heartbeat 18:57:23 mode=guard locked=no(?) ssh=fail ep=none.
+    (locked=no is a stale-flag artifact: keyguard_locked() returns
+    "unlocked" on query failure during EP="" windows.)
+  - Sampler: all probes ?/-1/fail/000 from 18:46:45 onward (16 samples).
+  - Manual probes from idc03: `adb connect :5555` intermittently
+    succeeded (get-state=device) but `adb shell`/`exec-out` hung (rc=124);
+    after `adb disconnect` reconnect timed out entirely.
+  - `tailscale status` on idc03: chaba-phone OFFLINE, last seen ~18:49.
+    `tailscale ping` no reply. phoneapp :8000 = 000 on tailnet+LAN.
+  - Interpretation: deeper than the classic Termux cgroup blackhole
+    (runbook docs/kb/android-honor-freezer-recovery.md — there adbd
+    shell keeps working). Here adbd TCP itself stopped accepting and
+    the tailscale node went offline -> consistent with full-device
+    suspend/doze, wifi loss, or power event — NOT a widget-path
+    failure: the widget helper executed successfully on every poke up
+    to the last live sample (stamp_age <=7s).
+  - Watchdog self-heal status at doc time (19:21 +07): still dark ~35min,
+    exceeding the ~30min historical dark period; tailscale last seen
+    ~18:50; no adb-up since 18:51:17; recovery watcher
+    /tmp/v39-recovery-watch.log on idc03 logged adb_shell=fail every ~66s
+    through 19:21. LAN path also exhausted: tony-dell (192.168.2.67) nmap
+    -p 8000,8022,5555 across 192.168.2.0/24 found no phone; phone's last
+    reported wifi was TONY-IP 172.20.10.3 (not reachable from any chaba
+    host). Recovery now requires doze-maintenance/alarm/motion wake or
+    physical intervention (runbook: only opening the Termux app or
+    rebooting revives a force-stopped/dead sshd).
+
+spec_coverage_note: |
+  Parent spec items "keyguard" and "10-minute locked verification
+  (brief)": keyguard = verified done. The 10-minute locked window is
+  partial — ~3.5min of clean locked widget-thaw evidence gathered before
+  the phone-wide outage; the outage is documented above as a separate
+  production event for follow-up (watchdog recovery outcome pending).

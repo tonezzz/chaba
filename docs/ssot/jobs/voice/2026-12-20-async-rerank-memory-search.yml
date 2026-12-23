@@ -1,0 +1,107 @@
+id: async-rerank-memory-search-20261220
+title: Async-refine rerank for memory_search — dense-now + background deep rerank (v2-m3 d30)
+date: 2026-12-20
+card: prod-rerank-async-wire-memory-search-den-143170
+hosts: [tony-omen, idc03, idc02, mn-ha-dev]
+repo: [chaba, ada-voice]
+status: lab-verified   # GPU leg live on omen; Drop 28 verified on ada-dev lane 2026-12-20; prod deploy still pending
+
+bench: docs/reports/embed-rerank-bench-2026-12-20.md   # DECISION=ADOPT-ASYNC
+model: BAAI/bge-reranker-v2-m3
+depth: 30            # d50=0.712 / d30=0.674 / dense=0.488 nDCG@10; d10 only +0.04 — never ship <20
+latency: 'sync dead on GTX 1650: v2-m3 d5=2.5s, base d5=0.75s vs ~500ms voice budget;
+  async d30 ~15s background is free'
+fixture: idc03:~/data/embedeval-rerank/ + evals/embed-rerank-bench-2026-12-20/
+
+goal: >
+  memory_search keeps returning dense top-k instantly; a throttled
+  background job reranks the deep pool (~30) on the omen GPU endpoint and
+  the refined ranking serves the next matching query within a 15-min TTL.
+
+what_changed:
+  chaba:
+    - 'scripts/ada/bge-rerank-server.py — RERANK_DTYPE env (auto = fp16 on
+      cuda / fp32 on cpu); fp16 ~1.2 GiB is what lets v2-m3 coexist with
+      the llama pins on the 4 GB GTX 1650 (bench peaked 3.7 GB).'
+    - 'ansible/playbooks/tony-omen-rerank-gpu.yml — removes the
+      CUDA_VISIBLE_DEVICES=-1 drop-in (inverse of
+      archive/tony-omen-gpu-rebalance.yml), restarts bge-rerank.service,
+      asserts /health device=cuda; approval-gated + card_id + rollback note.'
+    - 'docs/ssot/infrastructure/ssot.audit.hosts.yml — bge-rerank note
+      records the CPU-pin history and pending GPU restore.'
+    - 'docs/kb/async-rerank-memory-search.md — runbook: architecture,
+      swap-mechanism decision, env, verify steps.'
+    - 'integrations/ada-voice/ Drop 28 — backend/rerank_refine.py (new),
+      backend/memory_ops.rerank-refine.patch, tests/test_rerank_refine.py;
+      README entry documents install + env prerequisites.'
+  ada-voice (staged, unmerged):
+    - 'backend/rerank_refine.py — schedule()/lookup() cache keyed by
+      sha1(norm query + bank-set + person_entity + instance); TTL 900s;
+      MAX_INFLIGHT=1 semaphore, queue cap 8, 35s timeout; every failure
+      logs one line and stores nothing.'
+    - 'backend/memory_ops.py — both memory_search branches check the
+      refine cache pre-fetch (serve {reranked: true, refined_age_s}) and
+      queue a refine post-result beside _schedule_bge_shadow; gated by
+      ADA_RERANK_REFINE_ENABLED=1 + ADA_RERANK_URL.'
+
+swap_mechanism: >
+  cached-result swap (chosen over follow-up turn injection): the tool
+  path is stateless per call; injection needs provider plumbing +
+  unsolicited-speech risk; the cache benefits voice/REST/ada-ocb with
+  zero critical-path cost. Paraphrase misses are the known limitation —
+  embedding-similarity lookup is the documented follow-up if needed.
+
+env_required:
+  - ADA_RERANK_REFINE_ENABLED=1
+  - ADA_RERANK_URL=http://100.75.102.88:11555
+  - ADA_RERANK_TOKEN=<omen ~/.config/secrets/bge-rerank.env RERANK_AUTH_TOKEN>
+  - optional: ADA_RERANK_DEPTH=30 ADA_RERANK_TTL_S=900 ADA_RERANK_TIMEOUT_S=35
+
+verified:
+  - 'ada-voice scratch clone @ f23ebd63: patch git-apply --check clean;
+    pytest tests/test_rerank_refine.py 5/5; test_bge_memory_shadow +
+    test_tool_runner 311 passed; memory suite 149 passed; tool-lint clean.'
+  - 'bge-rerank-server.py py_compile clean; playbook
+    ansible-playbook --syntax-check clean; ssot.audit.hosts.yml parses.'
+
+follow_through:
+  - 'DONE 2026-12-20 (spec-gap remainder dispatch): ran
+    tony-omen-rerank-gpu.yml for real — /health device=cuda, VRAM
+    3493/4096 MiB, drop-in backed up under
+    ~/.local/share/chaba-backups/tony-omen-rerank-gpu/ on omen.'
+  - 'DONE 2026-12-20: Drop 28 applied to ada-dev lane on tony-omen
+    (~/CascadeProjects/ada-voice working tree, uncommitted) + ADA_RERANK_*
+    env in ada-dev.env; replayed real queries — see lab_verification.'
+  - 'REMAINING for prod: merge Drop 28 into ada-voice main, deploy-ada.sh
+    staging idc02 → prod idc03, set ADA_RERANK_* env on prod units.'
+
+lab_verification_2026-12-20:
+  lane: 'ada-dev.service on tony-omen (100.75.102.88:8005,
+    ADA_INSTANCE_ID=dev, banks=dev-scratch read-only mount of prod mddb)'
+  applied: 'git apply memory_ops.rerank-refine.patch + rerank_refine.py +
+    test_rerank_refine.py onto ~/CascadeProjects/ada-voice @ c6bb041
+    (uncommitted working-tree drop, same pattern as integrations/);'
+  env: 'ADA_RERANK_REFINE_ENABLED=1, ADA_RERANK_URL=http://100.75.102.88:11555,
+    ADA_RERANK_TOKEN copied from ADA_BGE_SHADOW_RERANK_TOKEN in ada-dev.env'
+  results:
+    - 'dense-first: ada_memory_search returned dense hit in ~240 ms;
+      rerank_refine status=ok pool=1 served=1 total_ms=686 (GPU, warm).'
+    - 'refined-served: repeat query → hit carries rerank_score=2.5137,
+      banks_ms=0 (no dense bank fetch), /v1/add use-record replayed.'
+    - 'failure-fallback: ADA_RERANK_URL->dead port + restart → identical
+      dense hits (~90 ms, no rerank_score), journal rerank_refine
+      status=error error_type=ConnectError; env restored, status=ok
+      total_ms=279 after.'
+    - 'auth: POST /rerank without bearer → 401; /health device=cuda.'
+  caveat: >-
+    tool_runner.ada_memory_search drops the top-level
+    reranked/refined_age_s flags from memory_ops — refined hits surface
+    only via per-hit rerank_score + banks_ms=0 timing. Cosmetic; the
+    model never sees the flag. Follow-up card candidate if the flag
+    should reach the tool output.
+  idc02_ada_lab: >-
+    Explored first — reverted: lab mddb :11024 is not listening and the
+    lab registry assigns no banks to instance=lab (banks=0), so the
+    rerank path could not be exercised there. ada-dev is the correct
+    lab lane (ssot.services.yml: "isolated lane for scenarios, benches,
+    dispatch experiments").

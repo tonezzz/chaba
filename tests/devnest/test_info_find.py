@@ -14,6 +14,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[2]
@@ -243,6 +244,84 @@ class SessionIsolationTests(unittest.TestCase):
         audit = (Path(self.tmp.name) / "chaba" / "sessions"
                  / "rec-sess" / "audit.ndjson")
         self.assertTrue(audit.is_file())
+
+
+class FanoutTests(unittest.TestCase):
+    """OPS-2428 — the fanout adapter: declared-source recall layer,
+    hit normalization, and the mddb-supersede contract. subprocess is
+    mocked; no network, no real fanout run."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        os.environ["INFO_FIND_CACHE"] = self.tmp.name
+
+    def tearDown(self):
+        os.environ.pop("INFO_FIND_CACHE", None)
+
+    def test_missing_script_is_unavailable(self):
+        env = inf.ad_fanout(Path(self.tmp.name), "q", {"max_results": 5})
+        self.assertEqual(env["status"], inf.STATUS_UNAVAILABLE)
+        self.assertIn("not in this checkout", env["reason"])
+
+    def test_hits_normalized_with_provenance(self):
+        payload = {"sources": {
+            "bank-txns": {"hits": [{"ref": "txns:1", "title": "T",
+                                    "snippet": "S", "date": "2026-01-01"}],
+                          "freshness": {"kind": "sqlite",
+                                        "age_hours": 1.0}},
+            "dead-src": {"hits": [], "error": "ssh fail"},
+        }}
+        fake = SimpleNamespace(returncode=0,
+                               stdout=json.dumps(payload), stderr="")
+        with patch.object(inf.subprocess, "run", return_value=fake):
+            env = inf.ad_fanout(REPO, "q", {"max_results": 5})
+        self.assertEqual(env["status"], inf.STATUS_OK)
+        r = env["results"][0]
+        self.assertEqual(r["path"], "fanout:bank-txns:txns:1")
+        self.assertEqual(r["citation"]["fanout_source"], "bank-txns")
+        self.assertEqual(r["citation"]["freshness_kind"], "sqlite")
+        self.assertEqual(env["sources"]["dead-src"]["status"], "error")
+        self.assertEqual(env["sources"]["dead-src"]["count"], 0)
+
+    def test_nonzero_rc_is_error(self):
+        fake = SimpleNamespace(returncode=2, stdout="", stderr="boom")
+        with patch.object(inf.subprocess, "run", return_value=fake):
+            env = inf.ad_fanout(REPO, "q", {"max_results": 5})
+        self.assertEqual(env["status"], inf.STATUS_ERROR)
+        self.assertIn("boom", env["reason"])
+
+    def test_all_sources_dead_is_unavailable(self):
+        payload = {"sources": {"a": {"hits": [], "error": "x"},
+                               "b": {"hits": [], "error": "y"}}}
+        fake = SimpleNamespace(returncode=0,
+                               stdout=json.dumps(payload), stderr="")
+        with patch.object(inf.subprocess, "run", return_value=fake):
+            env = inf.ad_fanout(REPO, "q", {"max_results": 5})
+        self.assertEqual(env["status"], inf.STATUS_UNAVAILABLE)
+        self.assertIn("unreachable", env["reason"])
+
+    def test_fanout_ok_supersedes_mddb_leg(self):
+        ok = {"status": "ok", "count": 1, "results": [
+            {"path": "fanout:x:y", "title": "t", "excerpt": "e",
+             "citation": {"fanout_source": "x", "ref": "y"}}],
+            "source": "fanout"}
+        with patch.dict(inf.ADAPTERS, {"fanout": lambda *a: dict(ok)}):
+            out = inf.run("lanes", "s-fan", "chaba", REPO)
+        self.assertEqual(out["sources"]["fanout"]["status"], "ok")
+        self.assertEqual(out["sources"]["mddb"]["status"], "skipped")
+        self.assertIn("superseded", out["sources"]["mddb"]["reason"])
+
+    def test_fanout_failure_leaves_mddb_fallback(self):
+        down = {"status": "unavailable", "reason": "offline mode",
+                "results": [], "source": "fanout"}
+        with patch.dict(inf.ADAPTERS, {"fanout": lambda *a: dict(down)}), \
+                patch.object(inf, "DEFAULT_MDDB_URL", DEAD_BANK):
+            out = inf.run("lanes", "s-fan2", "chaba", REPO)
+        self.assertEqual(out["sources"]["fanout"]["status"],
+                         "unavailable")
+        # mddb must NOT be skipped — the narrow leg is the fallback
+        self.assertNotEqual(out["sources"]["mddb"]["status"], "skipped")
 
 
 class LanePackagingTests(unittest.TestCase):

@@ -1,0 +1,23 @@
+{
+  "unit": "ansible/playbooks/deploy-devin-dispatch-watch.yml",
+  "purpose": "Force-pinned convergence of the devin-dispatch-watch oneshot timer tool to the sha256 pinned in scripts/devin/runner-tooling.manifest.json; isolated single-tool play so the watch rollout cannot redeploy unrelated tools.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Content-hash convergence, not mtime: controller source must equal the manifest sha256 before any copy, installed copy is re-stat'd and asserted against the same pin — matches known_ground_truth.runner_agent_pin semantics in ssot.ansible-change-procedure.yml.",
+    "Manifest pin verified live in this audit: tools.devin_dispatch_watch sha256 364aaa03... == sha256(scripts/devin/devin-dispatch-watch.sh).",
+    "Backup before overwrite (copy backup:true) satisfies the change-procedure backup step; post-install hash assert is producer proof; debug reports REDEPLOYED/in-sync per host.",
+    "Correct no-handler rationale documented: devin-dispatch-watch is a oneshot 5-minute timer service, so the next tick picks up the file — no service restart claimed or needed.",
+    "devin_cli capability declared for every reachable host in ssot.host-software.yml (tony-dell, tony-omen, con01, idc02, idc03, mn01, tony-macbook, kk-macbook)."
+  ],
+  "drift_or_risk": [
+    "hosts: all:!macos:!disabled is broad (includes tony-macbook and kk-macbook-class portables when awake); usage docs mandate --limit tony-omen,mn01 and target_policy requires it, so latent only — same accepted pattern as deploy-devin-dispatch.yml.",
+    "Not in playbook_registry — registry is curated/not exhaustive; noted for completeness only."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook; verified manifest pin vs file sha256 (match); confirmed referenced source/dest paths exist; checked ssot.host-software.yml capability declarations; YAML parse OK"
+}

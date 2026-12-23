@@ -1,0 +1,9 @@
+[Unit]
+Description=NestTools telemetry — emit devin tool_call events to sink (job:tool-events-emit-devin, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/.local/share/devin/cli/sessions.db
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tool-events-emit-devin --host tony_omen --unit %n

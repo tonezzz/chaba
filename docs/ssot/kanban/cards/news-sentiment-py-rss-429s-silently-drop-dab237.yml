@@ -1,0 +1,171 @@
+id: news-sentiment-py-rss-429s-silently-drop-dab237
+title: 'news_sentiment.py: RSS 429s silently drop whole sentiment days — add retry/backoff + failure alerting'
+column: done
+updated: 2026-12-19 17:21
+brief: 'Live evidence 2026-12-19: gold-thb-usd-lab 06:30 run on tony-dell logged HTTP 429 Too Many Requests for
+  ALL three assets (xau/thb/set) -> no sentiment rows written, chain continued silently. The three Google News RSS
+  feeds are fetched back-to-back with zero retry; a missed day can never be backfilled (RSS snapshot). xau csv already
+  shows gaps (missing 2026-12-15, 12-16). Found during USD/THB sentiment wiring session; full weakpoint list in
+  docs/reports/usd-thb-sentiment-wiring-weakpoints-2026-12-19.md'
+priority: high
+tags:
+- lab
+- news-sentiment
+- data-quality
+- gold
+spec: 'In experiments/gold-thb-usd-causality/news_sentiment.py: (1) wrap fetch_headlines per asset with retry —
+  e.g. 3 attempts, exponential backoff 5s/20s/60s + small jitter, and stagger asset fetches (~2-5s apart) since
+  simultaneous hits likely trigger the 429; (2) on persistent failure, emit a WARN that reaches monitoring — stderr
+  is not enough (job exits 0); consider posting an ops-event/MDDB note or writing a sentinel file the watchdogs
+  check; (3) do NOT change the CSV schema or scorer. Done-when: a simulated/observed 429 day either recovers via
+  retry or produces a visible alert; card comms note the change.'
+ref: OPS-2677
+comms:
+- at: 2026-12-19 14:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 14:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD on the card'
+- at: 2026-12-19 14:35
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-19 14:35
+  from: chaba
+  text: classified as devin (kw:wiring conf 1.00)
+- at: 2026-12-19 14:35
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 14:38
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 14:39
+  from: chaba
+  text: started devin-task-25691219-143933-in-experiments-gold-thb-usd-ca on tony-dell (dispatch)
+- at: 2026-12-19 14:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): ocb-eval''s MDDB publish on idc02 has been failing (connection refused) since
+    ~12; [timer-alert-idc03-chaba-bge-education-shadow] done: root cause documented in ca; Dispatch worktrees lack
+    the live `experiments/gold-thb-usd-causality/data/` CSVs; Scorecard reports embed full fundamentals (equity/shares/histories)
+    in run-1 and; The tg-channels-control-surface doc was never committed to the repo — it lives i; Timer-alert
+    cards citing a single past run often mask a *recu'
+- at: 2026-12-19 14:41
+  from: devin
+  text: 'claimed — recon done: fetch_headlines has zero retry, main() catches per-asset exceptions to stderr only
+    (exit 0). Plan: per-asset retry (initial + 3 retries, 5/20/60s backoff + jitter), 2-5s stagger between assets
+    + 1s inter-feed gap, persistent failure posts one chaba-admin warn event via scripts/ada/chaba_event.py (the
+    lane watchdogs already use). CSV schema/scorer untouched.'
+- at: 2026-12-19 14:44
+  from: devin
+  text: 'DONE — commit fde7f44a718 on dispatch/25691219-143933-in-experiments-gold-thb-usd-ca (not pushed). news_sentiment.py:
+    (1) fetch_headlines_retry per asset = initial + 3 retries, 5/20/60s backoff + jitter, retries only 429/5xx/transport
+    (404+parse fail fast); (2) stagger 2-5s between assets + 1s between an asset''s feeds; (3) persistent failure
+    posts ONE chaba-admin warn event (severity=warn, requires_response) via scripts/ada/chaba_event.py + rewrites
+    data/news_sentiment_fetch_status.json sentinel'
+- at: 2026-12-19 14:49
+  from: chaba
+  text: 'merge-sweep: devin-task-25691219-143933-in-experiments-gold-thb-usd-ca no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-19 14:50
+  from: chaba
+  text: 'merge-sweep: merged 235460dd (dispatch/25691219-143933-in-experiments-gold-thb-usd-ca from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-143933-in-experiments-gold-thb-usd-ca.md)
+    — auto-closed'
+- at: 2026-12-19 14:50
+  from: local
+  text: 'pub milestone: card verified: news-sentiment-py-rss-429s-silently-drop-dab237 on idc03 — merged 235460dd
+    (dispatch/25691219-143933-in-experiments-gold-thb-usd-ca from tony-dell) -> origin/master — verified — a — merged
+    235460dd (dispatch/25691219-143933-in-experiments-gold-thb-usd-ca from tony-dell) -> origin/master — verified
+    — auto-closed [evt-f9056e2efe89b76d]'
+- at: 2026-12-19 14:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-143933-in-experiments-gold-thb-usd-ca,
+    branch dispatch/25691219-143933-in-experiments-gold-thb-usd-ca on tony-dell'
+- at: 2026-12-19 14:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 14:51
+  from: chaba
+  text: 'session-end checkpoint ec31774b: 1 leftover file(s) committed'
+- at: 2026-12-19 14:51
+  from: chaba
+  text: pushed dispatch/25691219-143933-in-experiments-gold-thb-usd-ca to origin
+- at: 2026-12-19 14:51
+  from: chaba
+  text: dispatch/25691219-143933-in-experiments-gold-thb-usd-ca already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-19 17:06
+  from: chaba
+  text: classified as devin (kw:wiring conf 1.00)
+- at: 2026-12-19 17:06
+  from: tony
+  text: queued for processing
+- at: 2026-12-19 17:07
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 17:10
+  from: tony-dell
+  text: claimed
+- at: 2026-12-19 17:11
+  from: chaba
+  text: started devin-task-25691219-171119-in-experiments-gold-thb-usd-ca on tony-dell (dispatch)
+- at: 2026-12-19 17:11
+  from: chaba
+  text: 'primer injected 8 lesson(s): [news-sentiment-py-rss-429s-silently-drop-dab237] primer injected 8 lesson(s):
+    o; experiments/gold-thb-usd-causality/data/ in a dispatch worktree holds only TRACK; ocb-eval''s MDDB publish
+    on idc02 has been failing (connection refused) since ~12; [timer-alert-idc03-chaba-bge-education-shadow] done:
+    root cause documented in ca; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs;
+    Scorecard reports embed full fundamentals (equity/shares/hist'
+- at: 2026-12-19 17:12
+  from: devin
+  text: 'no-op: spec already satisfied upstream — dispatch 25691219-143933 implemented fetch_headlines_retry (initial+3
+    tries, 5/20/60s backoff+jitter, 429/5xx/transport only), 2-5s asset stagger + 1s feed gap, news_sentiment_fetch_status.json
+    sentinel + ONE chaba-admin warn event on persistent failure; merged as 235460dd (fde7f44a718), card auto-closed
+    verified 14:50. Re-verified this session: retry classifier correct on simulated 429/503/404/403/URLError/Timeout/Reset/parse
+    errors; py_compile clean. CS'
+- at: 2026-12-19 17:20
+  from: chaba
+  text: 'merge-sweep: merged dc62b8d6 (dispatch/25691219-171119-in-experiments-gold-thb-usd-ca from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691219-171119-in-experiments-gold-thb-usd-ca.md)
+    — auto-closed'
+- at: 2026-12-19 17:20
+  from: local
+  text: 'pub milestone: card verified: news-sentiment-py-rss-429s-silently-drop-dab237 on idc03 — merged dc62b8d6
+    (dispatch/25691219-171119-in-experiments-gold-thb-usd-ca from tony-dell) -> origin/master — verified — a — merged
+    dc62b8d6 (dispatch/25691219-171119-in-experiments-gold-thb-usd-ca from tony-dell) -> origin/master — verified
+    — auto-closed [evt-51508e908542a0b3]'
+- at: 2026-12-19 17:20
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691219-171119-in-experiments-gold-thb-usd-ca,
+    branch dispatch/25691219-171119-in-experiments-gold-thb-usd-ca on tony-dell'
+- at: 2026-12-19 17:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-19 17:21
+  from: chaba
+  text: pushed dispatch/25691219-171119-in-experiments-gold-thb-usd-ca to origin
+- at: 2026-12-19 17:21
+  from: chaba
+  text: dispatch/25691219-171119-in-experiments-gold-thb-usd-ca already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797674800
+  target_host: tony-dell
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-19 14:49
+  runner: tony-dell
+  task_id: 25691219-171119-in-experiments-gold-thb-usd-ca
+  verified: true
+claim:
+  since: 2026-12-19 17:10
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 17:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691219-171119-in-experiments-gold-thb-usd-ca.md

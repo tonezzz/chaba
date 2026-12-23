@@ -1,0 +1,120 @@
+id: trading-skill-gym-tools-for-clawbot-herm-2eef71
+title: 'Trading skill gym: tools for clawbot + hermes to learn and test trading skills'
+column: backlog
+updated: 2026-12-16 09:52
+tags:
+- trading
+- agents
+- research
+- vi-quant
+spec: 'Tony''s verbatim ask: ''what if we make tools for our trade system for clawbot and hermes agent to learn
+  and test multiple trading skills, we can test them in many ways possible.''
+
+
+  Open decisions for Tony:
+
+  1. Scope first slice: (a) test harness only [recommended], (b) skill-learning loop, or (c) full arena?
+
+  2. Market scope: extend existing vi-quant TH-scoped paper trading, or separate crypto (freqtrade-style)?
+
+  3. Where do skills live: chaba SSOT repo, or a new repo?
+
+
+  Anti-overfitting verifier is the critical component - build before skill generation.'
+note: 'Idea from Tony (2026-12-14): build tools on our trade system so clawbot and hermes agents can LEARN and TEST
+  multiple trading skills, tested in many ways.
+
+
+  Research done (see spec). Core design: (1) versioned skill files with provenance, (2) test harness: vectorbt sweeps
+  + walk-forward + regime splits + multi-seed stats vs baselines + sealed OOS + live paper via vi-quant/trade-api,
+  (3) observer learning loop: episodes -> skill extraction -> verifier-gated acceptance -> RAG retrieval, (4) arena: '
+ref: DEV-2430
+comms:
+- at: 2026-12-14 16:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 18:34
+  from: devin
+  text: 'Tony approved 2026-12-14: test harness first (slice a), TH scope. Full systematic evaluation framework
+    designed: (1) METRICS CONTRACT JSON - Spearman IC/ICIR by year, excess vs equal-weight benchmark gross+net at
+    0.15/0.30pct cost, Sharpe/maxDD/turnover, bootstrap CIs, paired sign tests, DEFLATED Sharpe for multiple-testing
+    correction, min-sample floors; (2) PROTOCOL LADDER: cheap sweeps (screen only, never conclude) -> walk-forward
+    PIT -> regime slices -> multi-window bootstrap -> sealed-OOS ru'
+- at: 2026-12-14 18:51
+  from: devin
+  text: 'SLICE 1 DONE (2026-12-14, committed+pushed): scripts/vi-evaluate.py — metrics-contract harness live. First
+    scoreboard: docs/reports/vi-eval-2026-12-14.md — 13 strategies x 79 TH names x 18 quarterly dates, identical
+    evaluation path.
+
+
+    HEADLINE NUMBERS (12m IC / net excess CAGR @0.15% cost / margin over random-control):
+
+    - dividend-owner: IC 0.207, +16.3% (random bar: IC 0.025, +2.7%) — STRONGEST single factor; IC positive 100%
+    of dates, holds +0.22 in 2025 (no decay!)
+
+    - vi-v1-no-quality: IC 0.257,'
+- at: 2026-12-14 19:20
+  from: devin
+  text: 'SLICE 2 DONE (2026-12-14, committed+pushed): stats layer live in vi-evaluate.py — bootstrap CIs (2000 reps,
+    paired indices), paired diff CIs + exact sign tests vs vi-v1 and random-control, PSR/DSR multiple-testing correction.
+    Report updated: docs/reports/vi-eval-2026-12-14.md section ''Statistical confidence''.
+
+
+    DECISION-GRADE READS:
+
+    - consistency-only: CI entirely negative [-19.0,-5.6]% = CONFIDENT removal evidence (see OPS-2441)
+
+    - vi-v1-no-quality paired diff vs vi-v1 CI [+2.7,+10.8]% positive t'
+- at: 2026-12-14 20:22
+  from: chaba
+  text: ansible-run playbook playbooks/vi-eval-run.yml limit=tony-dell apply=True check=False rc=2 dur=57s git=6c10b9c3ca7
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-14 20:28
+  from: devin
+  text: 'SLICE 3 DONE (2026-12-14, committed+pushed+verified end-to-end): ansible actuator + cadence + feedback
+    live.
+
+    - ansible/playbooks/vi-eval-run.yml: prep mode (default read-only: freshness/caches/deps assert) / apply mode
+    (-e vi_eval_apply=true + card_id) running evaluate -> vi-eval-commit.sh (pathspec governed push) -> vi-eval-feedback.py
+    -> verify task that parses the newest report and asserts stats layer present. VERIFIED on tony-dell: full apply
+    run ok=7 changed=4 failed=0 (after jinja fix), pr'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (c777b57) [2026-12-14T11:59]
+    — maps to DEV-2430'
+- at: 2026-12-15 18:23
+  from: devin
+  text: 'SLICE 5 DONE (DEV-2430, card skill-gym-slice5-sealed-oos, commits 133ade27e94 on dispatch branch). Sealed-OOS
+    layer live: vi-evaluate.py seals the last 8 quarter-ends (2024-12-31..2026-09-30) — committed scoreboard is
+    now the pre-seal tuning view; the sealed pass runs only inside vi-eval-refresh.service (cgroup auto-detect,
+    no unit changes) writing job-local data/vi-eval/sealed/*.json + sealed-audit.jsonl (gitignored, unauditable-away).
+    Eval door restricts screen/walk-forward to tuning dates (cl'
+- at: 2026-12-16 08:44
+  from: devin
+  text: 'SKILL-GYM V2 landed on branch feat/skill-gym-v2 (PR #364, not yet merged): (1) strategy_spec expressiveness
+    — optional regime gate {field,agg,op,value} per-date market filter (all kinds incl. random) + products interaction
+    terms for rank_combo flat (mul|agree, re-ranked per date); (2) HTTP eval door scripts/vi-skill-eval-door.py
+    (GET /health|/skills, POST /eval skill_yml|skill_id|skill_path, single-flight, stages 1-2 only — sealed verdicts
+    unreachable by design) + systemd/vi-skill-eval-door.serv'
+- at: 2026-12-16 09:01
+  from: chaba
+  text: ansible-run playbook playbooks/vi-skill-eval-door.yml limit=tony-dell apply=True check=False rc=0 dur=7s
+    git=e0bf310d1ed host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-16 09:02
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-dell apply=True check=False rc=0 dur=5s git=e0bf310d1ed
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-16 09:03
+  from: devin
+  text: 'skill-gym v2 door DEPLOYED on tony-dell (2026-12-16): PRs #364 (spec ext + door), #365 (deploy codification),
+    #366 (path fix) merged. vi-skill-eval-door.service installed via ansible/playbooks/vi-skill-eval-door.yml +
+    started via unit-lifecycle.yml, enabled. Verified live: GET http://100.68.142.13:8791/health 200, GET /skills
+    lists builtins+variants, POST /eval skill_id=dividend-owner returned a real verdict (~6s). Declared in ssot.audit.hosts.yml
+    expected_services + ssot.health.home.tony-dell.y'
+- at: 2026-12-16 09:52
+  from: devin
+  text: 'Agent-lane wiring DONE (2026-12-16): mcp-servers/mcp-vi-skill-eval/server.py merged (PR #368) — FastMCP
+    stdio proxy exposing vi_skill_health / vi_skill_list / vi_skill_eval onto the live door. Registered status:declared
+    in ssot.mcp.yml; allowlist.vi-skill-eval.json converged to tony-dell/macbook/omen/idc02 via deploy-mcp-scripts.yml.
+    CLAWBOT WIRED: openclaw mcp add vi-skill-eval on tony-omen (stdio, cwd ~/CascadeProjects/chaba, timeout 300s)
+    — probe shows 3 tools live; end-to-end vi_skill_health'

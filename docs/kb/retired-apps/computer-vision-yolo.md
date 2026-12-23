@@ -83,6 +83,19 @@ removed only after backup. Camwall image/manifest paths remain in service.
 - Home Assistant YAML backups contain pre-retirement configuration. No
   secrets are copied into this repository.
 
+## Partial revival — vcast gesture lane (2026-12-19)
+
+Card `rebuild-gesture-control-using-yolo-83cf4a` reopened development for the
+VCast hand-gesture lane only. Restored: `/apps/gesture/?engine=yolo` bare
+camera uplink, vcast display `gesture {mode:"hand"}` cursor, and
+`/apps/gesture/screen.html` dwell-click for `src:"yolo"` pointers. New live
+unit: `yolo-gesture.service` on idc02 (codified in
+`ansible/playbooks/idc02-vcast-yolo-gesture.yml`), pulling screen-0 frames
+from the idc03 input-bridge relay and posting pointer msgs via
+`POINTER_SINK=vcast:auto`. Everything else in this document — camwall YOLO
+effect, `/apps/yolo` API, HA sensors/automation, yolo-xiaomi/ipad/detect
+units — remains retired.
+
 ## Restore procedure
 
 Do not restore only the model or a unit in isolation. A revival must first

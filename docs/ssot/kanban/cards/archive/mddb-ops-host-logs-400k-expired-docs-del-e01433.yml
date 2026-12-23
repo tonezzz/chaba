@@ -1,0 +1,126 @@
+id: mddb-ops-host-logs-400k-expired-docs-del-e01433
+title: 'mddb-ops host-logs: ~400k expired docs, deleteWhere drains ~55/min (~120h) — needs bulk-expiry path'
+column: done
+updated: 2026-12-08 04:22
+priority: high
+tags:
+- mddb
+- ops
+- retention
+- disk
+spec: 'Found during mddb-fleet-storage-review (card mddb-fleet-storage-review, jobs/infrastructure/2026-11-29-mddb-fleet-retention.yml).
+  mddb-ops :11026 host-logs collection holds ~400k docs past the 3d retention cutoff (prune-old-docs policy), but
+  the deleteWhere sweep does ~55 docs/min (108s per call at limit=100, full meta-filter eval per call) => ~120h
+  to drain, effectively broken at scale. Host-logs is a search index (journald keeps originals) so bulk expiry is
+  safe in principle. Options: (a) export/filter/reimport of the in-window docs then delete-collection (WARNING:
+  delete-collection on ~260k docs OOM-killed mddb-ops once but committed; now ~730k docs — needs care/low-load window);
+  (b) key-range delete if host-logs keys are time-ordered (check key scheme — likely host|ts or similar); (c) upstream
+  mddbd bulk-TTL/deleteWhere-cursor fix; (d) accept and let it ride while compaction reclaims pages anyway. Verify
+  current expired count first via dry-run of prune-old-docs.py --dry-run or targeted count. Context: docs/kb/mddb-prune-compact.md
+  procedures A/B/C.'
+ref: MEM-1538
+comms:
+- at: 2026-11-30 11:02
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-30 11:17
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-11-30 11:17
+  from: chaba
+  text: queued for processing
+- at: 2026-11-30 11:17
+  from: chaba
+  text: '[auto-dispatch] wave 40 (2026-11-30 11:17): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-30 11:18
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-30 11:18
+  from: con01
+  text: claimed
+- at: 2026-11-30 11:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-30 11:20
+  from: chaba
+  text: started devin-task-20261130-112016-found-during-mddb-fleet-storag on con01 (dispatch)
+- at: 2026-11-30 11:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): bbolt files never shrink on delete — retention (truncate/maxRevisions/deleteWher;
+    mddb /v1/search filterMeta returns arbitrary subsets under limit — verify ops-ev; [mddb-embed-stale-freebytes-metric-20g-vs-1b600f]
+    Root cause found: persistence.; [mddb-ops-regrowth-watch] analysis done: freelist is 6.6MB/8.1G (non-issue);
+    rea; [prune-old-docs-sweep-exits-in-223ms-veri-6e0db7] Root cause found: the /v1/sear; [timer-alert-tony-omen-ada-review-refresh]
+    RESOLVED 2026-11-2'
+- at: 2026-11-30 11:25
+  from: devin
+  text: 'progress: mddb-ops :11026 is DOWN right now — another devin session (mn01, fleet-retention proceed) is
+    running offline compact mddb-compact-ops-20261130 (src 22.4G, compact.db ~5.5G+ at 11:21). I will not touch
+    the compact. Key scheme confirmed: hostlog/<host>/<rt_us last12>-<hash8> — time-ordered per host BUT rt truncated
+    to 12 digits (~11.6d wrap) so pure key-range delete is unsafe across the full expired span; will enumerate exact
+    expired keys on an offline copy of mddb.db and drain via /dele'
+- at: 2026-11-30 11:33
+  from: devin
+  text: 'progress: offline enumeration DONE on a scratch mddbd (127.0.0.1:11099, copy of pre-compact mddb.db). Exact
+    count: host-logs = 752,855 docs, 501,044 expired (>3d) — worse than the ~400k estimate. /v1/export of the whole
+    collection took ~45s on the idle copy -> 373MB NDJSON; keys extracted in 7s. Drain path chosen: /v1/delete-batch
+    chunks of exact {key,lang} (idempotent, notFound-safe) — avoids deleteWhere meta-eval (~55/min) AND the key-range
+    trap (rt_us is truncated to 12 digits = ~11.6d wrap, '
+- at: 2026-11-30 12:04
+  from: devin
+  text: 'DONE (dispatch): exact count 501,044 expired of 752,855 host-logs docs (worse than ~400k est). Chose export+delete-batch
+    over deleteWhere/key-range/delete-collection: shipper keys truncate rt_us to 12 digits (~11.6d wrap) so key-range
+    is unsafe; deleteWhere is ~55/min forever; delete-collection OOM-risk + loses in-window docs. Deliverables on
+    branch dispatch/20261130-112016-found-during-mddb-fleet-storag: sweep_bulk in scripts/ada/prune-old-docs.py
+    (daily 09:30 sweep now uses this path for host-'
+- at: 2026-11-30 12:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261130-112016-found-during-mddb-fleet-storag no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-30 12:14
+  from: chaba
+  text: 'merge-sweep: merged 47f7486e (dispatch/20261130-112016-found-during-mddb-fleet-storag from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261130-112016-found-during-mddb-fleet-storag.md)
+    — auto-closed'
+- at: 2026-11-30 12:14
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-host-logs-400k-expired-docs-del-e01433 on idc03 — merged 47f7486e
+    (dispatch/20261130-112016-found-during-mddb-fleet-storag from con01) -> origin/master — verified — auto- — merged
+    47f7486e (dispatch/20261130-112016-found-during-mddb-fleet-storag from con01) -> origin/master — verified —
+    auto-closed [evt-4ed300ba26038b98]'
+- at: 2026-11-30 12:14
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261130-112016-found-during-mddb-fleet-storag,
+    branch dispatch/20261130-112016-found-during-mddb-fleet-storag on con01'
+- at: 2026-11-30 12:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-30 12:17
+  from: chaba
+  text: banked 1076 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-30 12:18
+  from: chaba
+  text: pushed dispatch/20261130-112016-found-during-mddb-fleet-storag to origin
+- at: 2026-11-30 12:18
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261130-112016-found-during-mddb-fleet-storag - not something
+    we can merge — close will block until merged'
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-30 12:13
+  verified: true
+claim:
+  since: 2026-11-30 11:18
+auto_close:
+  by: merge-sweep
+  at: 2026-11-30 12:14
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261130-112016-found-during-mddb-fleet-storag.md

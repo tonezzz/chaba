@@ -1,0 +1,118 @@
+id: trl-schema-and-registry
+title: 'TRL stage-0: artifact schema + strategy-registry integration + graveyard-search gate'
+column: done
+updated: 2026-12-16 06:04
+brief: 'Foundation layer. Define the standard stage-artifact schema (docs/reports/trading-lifecycle/<card-id>/stage-<N>.json:
+  stage, metrics{}, verdict{pass|fail|marginal|dead}, reproduce_cmd, data_snapshot, cost_model_version, created).
+  Integrate with strategy-registry.json (already has expansion queue + verdicts) so every VERDICT stage writes back.
+  Add Stage-0 gate: any new strategy card must run weaviate trading-verdicts search (OPS-2581) and attach ''not-a-rerun''
+  justification before SCREEN dispatch. Also define stage transition rules: what evidence promotes a card stage-N
+  -> stage-N+1.'
+priority: high
+program: trading-lifecycle
+tags:
+- trading
+- lifecycle
+- schema
+- registry
+spec: 'On idc03 or tony-dell. Deliverables: (1) docs/ssot/trading-lifecycle.yml — stage definitions, entry/exit
+  gates, artifact schema; (2) scripts/trading/trl_stage.py — validate artifact, check gate, emit next-stage card
+  payload; (3) patch strategy-registry writer to consume stage-6 verdicts; (4) retrofit 3 exemplar cards (sector-mom12,
+  mom6, candlestick) into the schema as proof. Unittests for gate logic. Report docs/reports/trading-lifecycle/schema-<date>.md.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691215-193501-on-idc03-or-tony-dell-delivera
+  result: 'exit=0 25691215-193501-on-idc03-or-tony-dell-delivera/transcript.json | devin-task-25691215-193501-on-idc03-or-tony-dell-delivera.service:
+    Consumed 8min 44.847s CPU time over 31min 3.963s wall clock time, 1.5G memory peak, 922.9M memory swap peak.'
+  verified: true
+ref: OPS-2598
+comms:
+- at: 2026-12-15 19:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 19:25
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 19:25
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 19:34
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 19:35
+  from: chaba
+  text: started devin-task-25691215-193501-on-idc03-or-tony-dell-delivera on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 19:35
+  from: chaba
+  text: 'primer injected 8 lesson(s): `lane_gate.py review` run from the dispatch worktree both writes the dated
+    promo; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [strategy-scoreboard-unified-benchmark-re-f75fd8]
+    done: scripts/vi-scoreboard.py; `_self_stale_check`/`_claimable` gate every claim on installed==checkout-ref
+    byt; `lane_gate.py review` is safe to run every attempt: it writes the dated report p; [strategy-eval-holdout-registry-hygiene]
+    DONE on dispatch bra'
+- at: 2026-12-15 19:39
+  from: devin
+  text: 'dispatch picked up: explored registry + exemplar evidence; designing 9-stage TRL (IDEA..LIVE, 0-indexed
+    so VERDICT=stage-6) + trl_stage.py validate/gate/next/registry-apply; no dedicated registry writer exists so
+    registry-apply becomes the canonical stage-6 consume door'
+- at: 2026-12-15 19:55
+  from: devin
+  text: 'SCOPE ADDITION (Tony-approved efficiency pass, 2026-12-15): retrofit ALL live trading cards into the stage
+    schema, not just 3 exemplars.
+
+
+    Current live trading cards needing stage mapping (~30): edge-exhaust-* (sector-mom12-pit, mom6-pit-verify, total-return-prices,
+    pit-universe-delisted, signal-geometry parent + MED-2574/2575 + OPS-2576/2577/2578/2579/2580), signal-geom-*
+    children, trading-* (cost-model-v2-pername OPS-2585, verdicts-weaviate OPS-2581, surrogate OPS-2583, execution-realism-capaci'
+- at: 2026-12-15 20:05
+  from: devin
+  text: 'DONE (dispatch 25691215-193501, commits 5e7671cc4fd + 9e290216a11 on dispatch branch, not pushed). TRL
+    stage-0 foundation landed: (1) docs/ssot/trading-lifecycle.yml — 9-stage gates IDEA→…→LIVE, trl-stage-artifact/v1
+    contract, graveyard gate w/ OPS-2581 fallback, registry writeback contract; (2) schemas/trading-stage-artifact.schema.json
+    + scripts/trading/trl_stage.py (validate/gate/next/registry-apply, dry-run default, resurrect+live guards, idempotent);
+    (3) registry writer: no prior writer exi'
+- at: 2026-12-15 20:08
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691215-193501-on-idc03-or-tony-dell-delivera/transcript.json | devin-task-25691215-193501-on-idc03-or-tony-dell'
+- at: 2026-12-15 20:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 20:08
+  from: chaba
+  text: pushed dispatch/25691215-193501-on-idc03-or-tony-dell-delivera to origin
+- at: 2026-12-15 20:08
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 102.8s)
+- at: 2026-12-15 20:08
+  from: chaba
+  text: auto-merged 8a96a522 (dispatch/25691215-193501-on-idc03-or-tony-dell-delivera) → origin/master
+- at: 2026-12-15 20:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-193501-on-idc03-or-tony-dell-delivera,
+    branch dispatch/25691215-193501-on-idc03-or-tony-dell-delivera'
+- at: 2026-12-15 20:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ab1bed0) [2026-12-15T13:12]
+    — maps to OPS-2598'
+- at: 2026-12-16 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (8a96a52) [2026-12-15T13:10]
+    — maps to OPS-2598'
+claim:
+  since: 2026-12-15 19:34
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 20:19
+  note: verified — evidence checks green, closing itself

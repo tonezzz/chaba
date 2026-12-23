@@ -1,0 +1,120 @@
+id: foreign-flow-signal-on-set-do-net-buys-s-b67e07
+title: Foreign-flow signal on SET — do net buys/sells by foreign investors predict returns?
+column: done
+updated: 2026-12-18 20:13
+tags:
+- trading-strategy-eval
+- set
+- foreign-flow
+- flows
+- regime
+spec: 'Unused data asset: experiments/gold-thb-usd-causality/data/set-foreign-trade.csv (monthly foreign net buy/sell
+  in M baht back to 1995) + set-investor-type-wayback* (investor-category breakdown snapshots). Classic SET anomaly:
+  foreign flows are the marginal price-setter in a retail-dominated market; persistent foreign selling/buying has
+  historically led or coincided with index direction.
+
+
+  Test:
+
+  - Align monthly foreign net flow (set_buy - set_sell) with next-month SET/SET50/SET100 returns; contemporaneous
+  vs lead-lag (does flow lead returns or chase them?).
+
+  - Threshold strategies: e.g. 3-month cumulative net outflow -> forward returns; extreme decile flows -> next-month
+  index return.
+
+  - Investor-type version: foreign vs domestic institution vs retail divergence (wayback files are snapshots — check
+  coverage window first; may be short).
+
+  - Condition on regime6m gate state — does flow add signal ON TOP of the existing sector-mom12 gate, or is it the
+  same information?
+
+  - If predictive: this is a REGIME/timing input for existing strategies, not a standalone book — spec the overlay
+  (e.g. flow-confirmation veto on sector-mom12 entries).
+
+
+  Deliverable: docs/reports/set-foreign-flow-<date>.md + .json.
+
+
+  NOTE: needs tony-dell data — executor=devin pinned at creation.'
+action:
+  type: dispatch
+  executor: devin
+  status: done
+  queued_at: 1797598121
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691218-194932-unused-data-asset-experiments-
+  sweep:
+    stale_running: 2026-12-18 20:07
+  verified: true
+ref: OPS-2625
+comms:
+- at: 2026-12-15 21:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 19:48
+  from: tony
+  text: queued for processing
+- at: 2026-12-18 19:48
+  from: tony-dell
+  text: claimed
+- at: 2026-12-18 19:49
+  from: chaba
+  text: started devin-task-25691218-194932-unused-data-asset-experiments- on tony-dell (dispatch executor=devin)
+- at: 2026-12-18 19:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs,
+    set_pi; Worktree lacks gitignored data/*.csv — copy needed files from `~/CascadeProjects; [lab-flow-rotation-overlay]
+    primer injected 8 lesson(s): [lab-set-foreign-flow-s; dispatch_repos.py is sha256-pinned in scripts/devin/runner-tooling.manifest.json;
+    [signal-geom-spectral-screen] primer injected 8 lesson(s): Dispatch worktrees la; [trading-corporate-action-total-return]
+    primer injected 8 les'
+- at: 2026-12-18 19:53
+  from: devin
+  text: 'Dispatch started. Found sibling coverage: lab-set-foreign-flow-signal (OPS-0128) + lab-flow-rotation-overlay
+    already ran today — cross-sectional sector signal survives, index-level NULL. This card (OPS-2625) is the deferred
+    monthly-alignment/index-timing + regime6m-overlay piece. Running focused gap-fill: lead-lag correlogram, decile
+    thresholds on absolute index returns, regime6m x flow interaction, and a veto-overlay counterfactual on the
+    actual sector-mom12 paper ledger.'
+- at: 2026-12-18 20:05
+  from: devin
+  text: 'DONE. Index-level timing NULL confirmed harder: flow coincides (k=0 corr ~0.55) and chases, forward correlations
+    are return-autocorrelation artifacts (incremental OLS |t|<=1.5); no decile/threshold rule survives; regime6m
+    interaction SET-only/non-replicating. BUT flow-confirmation veto on the real sector-mom12 ledger works in-sample:
+    flat when knowable M-1 net_int<=0 -> 3.58->3.98x, Sharpe 0.548->0.711, maxDD -44%->-25%, placebo p<0.003, both
+    eras -> spec''d as paper variant, follow-up card OPS-0'
+- at: 2026-12-18 20:07
+  from: chaba
+  text: 'merge-sweep: devin-task-25691218-194932-unused-data-asset-experiments- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-18 20:08
+  from: chaba
+  text: 'merge-sweep: merged ed9a2f07 (dispatch/25691218-194932-unused-data-asset-experiments- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691218-194932-unused-data-asset-experiments-.md)
+    — auto-closed'
+- at: 2026-12-18 20:08
+  from: local
+  text: 'pub milestone: card verified: foreign-flow-signal-on-set-do-net-buys-s-b67e07 on idc03 — merged ed9a2f07
+    (dispatch/25691218-194932-unused-data-asset-experiments- from tony-dell) -> origin/master — verified — a — merged
+    ed9a2f07 (dispatch/25691218-194932-unused-data-asset-experiments- from tony-dell) -> origin/master — verified
+    — auto-closed [evt-c34640d3b670a4a0]'
+- at: 2026-12-18 20:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691218-194932-unused-data-asset-experiments-,
+    branch dispatch/25691218-194932-unused-data-asset-experiments- on tony-dell'
+- at: 2026-12-18 20:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-18 20:13
+  from: chaba
+  text: pushed dispatch/25691218-194932-unused-data-asset-experiments- to origin
+- at: 2026-12-18 20:13
+  from: chaba
+  text: dispatch/25691218-194932-unused-data-asset-experiments- already in origin/master (ancestor check after merge
+    failure)
+claim:
+  since: 2026-12-18 19:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-18 20:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691218-194932-unused-data-asset-experiments-.md

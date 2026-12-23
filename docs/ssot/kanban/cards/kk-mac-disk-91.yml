@@ -1,0 +1,143 @@
+id: kk-mac-disk-91
+title: kk-mac disk at 91% — portable host nearly full (new vitals finding)
+column: done
+updated: 2026-12-19 16:52
+brief: '2026-12-18 fleet-status host-vitals (SYS-0003 first live render): kk-mac probed awake, disk 91% — same failure
+  class that took down idc03 this morning, on a portable host with no redundancy.'
+priority: medium
+tags:
+- infra
+- disk
+spec: 'kk-mac (100.108.217.17) disk 91% per host-vitals probe 2026-12-18 10:36. It was offline ~15h before that
+  (portable). Tasks: (1) ssh kk-mac, du breakdown of ~ — likely suspects: devin/dispatch worktrees, mddb or ollama
+  models, browser/cache dirs, old backups; (2) clear safe wins (caches, stale worktrees, logs >30d); (3) if it''s
+  model/data growth, card the retention decision separately; (4) note kk-mac is NOT ansible-managed (macOS) — fix
+  is manual/ssh, document in card comms. Done when: df shows <80% or a documented reason it''s irreducible.'
+ref: SYS-0068
+comms:
+- at: 2026-12-18 10:48
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-18 13:28
+  from: devin
+  text: 'Investigation done inline 2026-12-18 (kk-mac awake, ssh OK): Data volume 388G/460G = 92%, 34Gi free. Breakdown
+    of ~202G home: Library/Caches 54G (Adobe caches alone 47G, com.adobe.Photoshop 2.6G), ~/.cache/huggingface 16G,
+    Desktop 51G + kk-video 31G (user data — leave), .Trash_staging_20261130190836 4.9G (stale trash staging from
+    11-30), .Trash 2.6G, Library/Application Support 18G. Safe-win candidates: .Trash_staging + .Trash (~7.5G, pure
+    trash), Adobe caches (~47G regenerable but KK may have u'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-19 14:45
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-19 14:45
+  from: chaba
+  text: queued for processing
+- at: 2026-12-19 14:45
+  from: chaba
+  text: '[auto-dispatch] wave 59 (2026-12-19 14:45): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.84 > 1.5)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.89 > 0.7)'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:45
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 14:46
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 14:55
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 14:56
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-19 15:17
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 15:18
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 15:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 16:45
+  from: mn01
+  text: claimed
+- at: 2026-12-19 16:46
+  from: chaba
+  text: started devin-task-20261219-164555-kk-mac-100-108-217-17-disk-91- on mn01 (dispatch executor=devin)
+- at: 2026-12-19 16:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] progress: restic-offsite
+    prune ; [job-auto-health-mn01] 2026-12-18 verify: mass failures this morning traced to m; [idc02-disk-92-after-absorbing-idc03-mddb-1a726c]
+    investigation done — full writ; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] auto-merge not done: push rejec;
+    [idc03-disk-full-mddb-growth] dispatch complete (tony-omen). EXECUTED: mddb-ops ; [job-auto-health-con01] 2026-12-18
+    verify: mass failures this'
+- at: 2026-12-19 16:46
+  from: devin
+  text: 'dispatch started: ssh du breakdown of ~, then safe-win cleanup. kk-mac is macOS, manual/ssh only.'
+- at: 2026-12-19 16:51
+  from: devin
+  text: 'DONE: kk-mac Data volume 92%->79% (325Gi/460Gi used, 87Gi free) — verified via df after cleanup. Freed
+    ~51G: AE 26.2 Disk Cache .noindex 46G (AE not running, fully regenerable), uv cache 1.1G, codex-runtimes 1.2G,
+    Sparkle staged update 1.6G, Chrome+Codex caches ~2.3G, old WirelessDiagnostics tarballs 1.0G. LEFT: ~72G model
+    stores (HF blobs 16G, ltx-mlx LTX 27G, adanest ollama 13G+HF 7.1G, ACE-Step ckpts 9.4G, image-renderer sdxl
+    6.5G) + Trash ~7.5G + Desktop/kk-video user data — retention carded'
+- at: 2026-12-19 16:52
+  from: chaba
+  text: 'merge-sweep: devin-task-20261219-164555-kk-mac-100-108-217-17-disk-91- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-19 16:52
+  from: chaba
+  text: 'merge-sweep: merged da2baae8 (dispatch/20261219-164555-kk-mac-100-108-217-17-disk-91- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261219-164555-kk-mac-100-108-217-17-disk-91-.md)
+    — auto-closed'
+- at: 2026-12-19 16:52
+  from: local
+  text: 'pub milestone: card verified: kk-mac-disk-91 on idc03 — merged da2baae8 (dispatch/20261219-164555-kk-mac-100-108-217-17-disk-91-
+    from mn01) -> origin/master — verified — auto-c — merged da2baae8 (dispatch/20261219-164555-kk-mac-100-108-217-17-disk-91-
+    from mn01) -> origin/master — verified — auto-closed [evt-7d12a364ca1150b7]'
+- at: 2026-12-19 16:52
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261219-164555-kk-mac-100-108-217-17-disk-91-,
+    branch dispatch/20261219-164555-kk-mac-100-108-217-17-disk-91- on mn01'
+- at: 2026-12-19 16:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797666305
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261219-164555-kk-mac-100-108-217-17-disk-91-
+  sweep:
+    stale_running: 2026-12-19 16:52
+  verified: true
+claim:
+  since: 2026-12-19 16:45
+auto_close:
+  by: merge-sweep
+  at: 2026-12-19 16:52
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261219-164555-kk-mac-100-108-217-17-disk-91-.md

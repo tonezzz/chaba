@@ -1,0 +1,198 @@
+id: ops-opencode-lanes-mn01-omen
+title: Enable OPENCODE_LANES=1 on mn01 + tony-omen (free-opencode lane capacity)
+column: done
+updated: 2026-12-20 03:52
+brief: 'free-opencode lane spec: mn01/omen pending OPENCODE_LANES=1 enablement (idc02 proven). Each enabled host
+  adds a ~$0 drain slot for chore-class cards. Ansible-managed env/unit change per ssot.devnest-lanes.yml.'
+priority: low
+tags:
+- ops,ansible,devnest,opencode
+spec: 'Tony-approved (chat 2026-12-19). Enable the free-opencode lane on mn01 and tony-omen — lane spec docs/ssot/infrastructure/ssot.devnest-lanes.yml
+  says ''runners with opencode installed + OPENCODE_LANES=1 (idc02 proven; mn01/omen pending)''.
+
+
+  Steps: (1) ansible-first — check existing playbooks for opencode/env management before ad-hoc; (2) verify opencode
+  binary + LiteLLM reachability on both hosts; (3) set OPENCODE_LANES=1 in the runner-agent unit Environment (or
+  wherever idc02 declares it — copy the proven pattern exactly); (4) run opencode-models-sync on both to confirm
+  profiles resolve; (5) smoke: claim a trivial chore-class card or runner-agent self-test if one exists.
+
+
+  Done-when: both hosts report OPENCODE_LANES=1 in their runner env, models-sync green, lane catalog/SSOT updated
+  if status changes, host-hygiene rules followed (declared units, secrets via ~/.config/secrets/).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797684090
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261220-032646-tony-approved-chat-2026-12-19-
+  result: 'exit=0 are/devin-dispatch/tasks/20261220-032646-tony-approved-chat-2026-12-19-/transcript.json | devin-task-20261220-032646-tony-approved-chat-2026-12-19-.service:
+    Consumed 1min 19.466s CPU time over 11min 6.681s wall clock time, 898M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-19 19:41
+  from: chaba
+  text: classified as free_lane (jevos conf 0.89)
+- at: 2026-12-19 19:41
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-19 19:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 19:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-19 19:42
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: spec refs verified live today'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.88 > 0.7)'
+- at: 2026-12-19 19:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.35 > 0.7)'
+- at: 2026-12-19 19:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:43
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:43
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 19:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-19 20:08
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-19 20:18
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1756MB < 2048MB floor'
+- at: 2026-12-19 20:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-19 20:55
+  from: chaba
+  text: 'tony-macbook defers: host overloaded (5m load/core 1.03 > 1.0)'
+- at: 2026-12-19 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-19 22:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
+- at: 2026-12-19 22:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-20 01:42
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
+- at: 2026-12-20 01:43
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:43
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:44
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 01:47
+  from: devin
+  text: 'OPS-2747 pilot complete — RECOMMEND: keep gated, fix-first (do NOT expand yet, do NOT retire). 3 trivial
+    chores dispatched executor=opencode/target=idc02 via staged lane_envelope: 3/3 verifier-passed legs held at
+    closeout (stage-floor bug OPS-2799), 1 verifier-caught hallucination (honest fail), 1 fleet-wide default-model
+    outage (agent-local disabled, OPS-2798). Cost $0.173 list-price / 3 passed gates; wall 12-48s vs devin baseline
+    58-66s. Full data: docs/reports/opencode-lane-pilot-2026-12-20.m'
+- at: 2026-12-20 01:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.70 > 1.6)'
+- at: 2026-12-20 01:51
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 02:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-20 03:26
+  from: mn01
+  text: claimed
+- at: 2026-12-20 03:26
+  from: chaba
+  text: started devin-task-20261220-032646-tony-approved-chat-2026-12-19- on mn01 (dispatch executor=devin)
+- at: 2026-12-20 03:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): ansible-run.sh on tony-omen fails without ~/.config/secrets/ansible-vault-passwo;
+    "The opencode staged-dispatch window is idc02-pinned at FOUR layers (queue stagi; `_self_stale_check`/`_claimable`
+    gate every claim on installed==checkout-ref byt; litellm.env on idc02 is live-only (not a secrets slot); idc03''s
+    IS vault-declare; [fleet-status-host-vitals-heartbeat] primer injected 8 lesson(s): [ansible-host-; A quadlet
+    fix can be DOA on a second missing file: envfile-dr'
+- at: 2026-12-20 03:28
+  from: devin
+  text: 'dispatch started: ansible-first check done — playbooks/runner-lane.yml is the managed path (host_vars runner_lane_dropins).
+    Verified: mn01+omen have opencode v2.4.5 at ~/.opencode/bin; omen has litellm-chaba.env + opencode.json + models-sync
+    job; mn01 lacks litellm secrets + opencode.json + models-sync job (will handle). Note: STAGED_LANE_HOSTS pool
+    is compiled {idc02,con01} — OPENCODE_LANES=1 is groundwork; claim capacity also needs pool membership + per-host
+    lane stage promotion.'
+- at: 2026-12-20 03:37
+  from: devin
+  text: 'DONE (groundwork): OPENCODE_LANES=1 + OPENCODE_BIN live in runner-agent env on mn01 AND tony-omen (opencode-lane.conf
+    drop-in, runner-lane.yml semantics, host_vars declared). mn01 gaps closed: litellm-chaba.env provisioned+slot-declared,
+    opencode.json created via models-sync --config-seed curated to idc02 enabled-7, new hourly opencode-models-sync
+    job (:53) declared+installed rc=0. omen models-sync already green. Smoke: real opencode run litellm/gemini-3.5-flash-free
+    returned ok on BOTH hosts. C'
+- at: 2026-12-20 03:42
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261220-032646-tony-approved-chat-2026-12-19-/transcript.json
+    | devin-task-20261220-032'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-20 03:42
+  from: chaba
+  text: pushed dispatch/20261220-032646-tony-approved-chat-2026-12-19- to origin
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 03:42
+  from: chaba
+  text: auto-merged 263f0c5e (dispatch/20261220-032646-tony-approved-chat-2026-12-19-) → origin/master
+- at: 2026-12-20 03:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-032646-tony-approved-chat-2026-12-19-,
+    branch dispatch/20261220-032646-tony-approved-chat-2026-12-19-'
+- at: 2026-12-20 03:52
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: OPS-2741
+spec_verified: '2026-12-19'
+claim:
+  since: 2026-12-20 03:26
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 03:51
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,76 @@
+id: hw-auto-tony-dell-sdb
+title: Drive tony-dell sdb degrading
+brief: Drive health on tony-dell (sdb) is degrading — check the note for which SMART counters moved, then inspect/replace
+  or close the card.
+column: review
+review_kind: triage
+generated: hw-census-watch
+area: monitoring
+priority: medium
+note: 'tony-dell sdb HGST HTS721010A9E630 931.5GB — flags: interface_crc_errors. health=warn flags=[''interface_crc_errors'']'
+help: 'Re-run ansible/playbooks/hardware-census.yml --limit tony-dell for a fresh probe; runbook docs/kb/hardware-census.md.
+  History: hw-census-trend.jsonl on tony-dell. Crit = pending/media errors or growing reallocated sectors — plan
+  replacement; warn = watch.'
+updated: 2026-12-22 12:09
+comms:
+- at: 2026-12-10 09:58
+  from: tony
+  text: verified
+- at: 2026-12-12 17:12
+  from: tony
+  text: closed by tony
+- at: 2026-12-12 17:26
+  from: devin
+  text: 'ASSESSMENT (2026-12-12): drive = HGST HTS721010A9E630 Travelstar 7K1000, ~15yr-old spinning rust, mounted
+    /dell-backup (293G/916G used, 32% — no capacity pressure). Contents: nvme-root-clone 139G, restic (legacy repo)
+    79G, restic-fleet 42G (ACTIVE fleet backup target), models 33G. Health: kernel log shows ZERO sdb/CRC errors
+    in last 7 days and fleet-restic-backup.service ran clean today 04:30 Result=success — backups ARE landing. The
+    interface_crc_errors SMART flag (199/UDMA_CRC) typically indic'
+- at: 2026-12-12 21:14
+  from: devin
+  text: 'CORROBORATION (2026-12-12 ~21:00): independent check agrees with 17:26 assessment — journalctl -k shows
+    0 sdb/ATA errors in 14d; smartd syslog shows only routine attr changes (temp 56-61C, spin-up 114-123 normal
+    variance), no realloc/pending/UNC; UDMA_CRC(199) stable, no change events in window. dell-restic-critical ran
+    clean 17h ago; home/offsite timers armed. Verdict: interface-level flag, media healthy, backups landing — monitor
+    via smartd+hw-auto cards, no migration warranted now.'
+- at: 2026-12-13 09:23
+  from: devin
+  text: 'Corroborated: 0 sdb/ATA errors in 14d, smartd shows only routine temp/spin-up variance — the ''degrading''
+    alert was a false positive. Closing; smartd remains the watch path.'
+- at: 2026-12-13 09:23
+  from: devin
+  text: moved review -> done
+- at: 2026-12-13 13:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-18 09:07
+  from: devin
+  text: '2026-12-18 sweep: review-column auto card — condition not re-verified this pass (kk-mac unreachable/asleep;
+    sdb already adjudicated false-positive 12-13). Left in review for next monitor cycle.'
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 07:33
+  from: devin
+  text: 'verified closeout sweep: re-closing the already-adjudicated false positive. Prior independent checks found
+    zero sdb/ATA kernel errors in 14d, UDMA_CRC flat, no realloc/pending/uncorrectable growth, and backups landing;
+    ownership/backup follow-ups disk-alert-ownership-tony-dell-sdb-idc02 and backup-second-copy-sdb are both done.
+    The remaining static interface_crc flag is interface-level history, not evidence of active degradation. Closing.'
+- at: 2026-12-22 07:33
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 12:09
+  from: devin
+  text: 'Tony decision 2026-12-22: WATCH sdb, not replace. Context: prior adjudication called this a false positive
+    (zero ATA errors 14d, UDMA_CRC clean) — but that predates tonight''s ~18min boot hang during OPS-2977, which
+    is consistent with fsck on a large degrading disk. Watch = keep alerting, don''t replace yet. Suggested watch
+    mechanism already carded: OPS-2095 hardware-census-weekly (drive-health trend series). If boot hangs recur or
+    SMART counters move, escalate to replace.'
+action:
+  status: done
+claim: {}
+spec_verified: '2026-12-19'
+tags:
+- ops-disk

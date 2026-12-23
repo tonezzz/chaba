@@ -1,0 +1,93 @@
+---
+title: "mddb-embed verify bar — window recheck #5 17:42 +07: green at ~5.4h/24h, timer payload verified end-to-end"
+subtitle: >
+  2026-12-22 ~17:40-17:45 +07: dispatch
+  20261222-173944-remainder-of-mddb-embed-throug (mn01). Fifth
+  re-measurement of the clean window opened by the 12:18 wedge-watchdog
+  restart. All 3 verify axes still green; embed queue depth remains the
+  only axis with headroom risk (burst max 76 vs bar 100). This run also
+  verified the armed auto-remeasure payload end-to-end: timer still
+  armed for 2026-12-23 13:00 +07, deployed poster byte-identical to the
+  merged repo copy, verify-add-bar.py resolves from the idc03 exec
+  checkout (no stale ~/.local/bin shadow), and a --dry-run produced a
+  well-formed verdict comment.
+icon: database-check
+date: 2026-12-22
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+status: window-in-progress-green
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window: "2026-12-22 12:20 -> 2026-12-22 ~17:42 +07 (~5.4h of required 24h; earliest honest close ~12:20 2026-12-23)"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "2026-12-22 12:20" (watchdog canary journal, ~2min cadence)
+  + curl /v1/health + /v1/vector-stats on 100.102.134.91:11027
+  + journalctl queue-depth time series + embed-pool-shim /health
+  + systemctl --user list-timers/cat + md5sum payload checks +
+  verify-add-bar-post.py --dry-run on idc03.
+
+results:
+  canary_add:
+    samples: 161
+    ok: 160
+    fail: 1
+    all_probe_p95_s: 0.0
+    ok_latency: "p50=0.0s p95=0.0s max=0.2s"
+    sole_fail: "same 12:18 boundary probe as prior rechecks (journal-entry-time vs probe-time skew)"
+    verdict: "PASS — p95 axis green"
+  embed_queue_depth:
+    p50: 2
+    p95: 62
+    max: 76
+    violations_ge_100: 0
+    time_series: "bursty, not monotonic — spikes 47-76 during ~15:43-16:21 and ~17:15-17:35 +07, each draining to ~0 within ~20-40min; live depth 15 at 17:41"
+    verdict: "PASS — max 76 < 100 but margin is ~24%; p95=62 elevated vs p95=13 at the 14:35 check"
+  watchdog_restarts: 0
+  cms_service_starts: 0
+  write_timeout_warnings: 0
+  overall: "PASS on all 3 axes — but only ~5.4h of the required 24h elapsed; verify item stays partial"
+
+queue_depth_risk_assessment:
+  driver: "embed-pool-shim (:11436) all-upstream timeouts -> mddb-cms 'ollama API error (status 504): no upstream answered in time' -> embed job requeue churn (maxAttempts=50). 22 embedding-attempt failures since 12:20, concentrated in ada-cms-pages writes; coincides with the 17:15-17:35 queue spike."
+  shim_state: "primary http://100.75.102.88:11434 (tony-omen ollama): wins=2070 fails=4332 lifetime — high churn but consec=0, last_ms=572 at check; deferred tier carries bulk (127.0.0.1:11447 kkmac-admission-shim wins=6413 fails=166). EMBED_POOL_TIMEOUT_S=16, DEFER_AFTER_MS=2500."
+  correlated_symptom: "embed-lane-news.service failed 16:43 'embed lane failed after 3 tries: timed out' (nomic lane, separate store — does NOT touch the mddb-cms verify bar; timer retried 17:41, in progress). Same upstream-saturation signature."
+  constraint: "NO mddb-cms restart or quadlet env change is safe before the bar closes — any restart fails canary probes inside the window and resets the 24h clock. Shim-side tuning (embed-pool-shim.service restart) is technically possible without touching mddb-cms but is a traffic-policy change (deferred-tier promotion) better left to the capacity cards, not a verify-window dispatch."
+  outlook: "bar needs every 2-min canary queue sample <100 for 24h; observed burst ceiling 76. A larger write burst (mass card sync, reindex, batch job) during tomorrow's window could still cross 100 — if the timer verdict FAILs on queue_depth alone, the surface is embed-upstream capacity during bursts, not write admission."
+
+item_3_backpressure_reconfirmed:
+  health: "GET /v1/health -> 200 healthy, writeAdmission{inflight:0, limit:16, refused:0}, vectorIndexCheckpoints{fromDisk:19, partial:0, rebuilt:0}"
+  image: "localhost/mddb:2.19.14-vectorskip (writegate line)"
+  watchdog_state: "consecutive_failures=0, last_status=ok, last_ok_at=17:41, restarts_today=1 (the 12:18 wedge restart), last_queue depth=0->15/4000 dropped=0"
+
+timer_payload_verified:
+  timer: "mddb-embed-verify-24h.timer NEXT Wed 2026-12-23 13:00:00 +07 (systemctl --user list-timers, 17:40)"
+  service: "transient unit ExecStart=/usr/bin/python3 /home/tony/.local/bin/mddb-embed-verify-24h-post.py (no args -> --since '24 hours ago' -> window 2026-12-22 13:00 -> 2026-12-23 13:00 +07, fully post-remediation)"
+  poster_md5: "105ef04e87f402efd25153ff108a66c6 — ~/.local/bin copy == scripts/mddb/verify-add-bar-post.py == idc03 exec checkout copy"
+  bar_resolution: "no ~/.local/bin/verify-add-bar.py shadow; find_bar() falls through to ~/CascadeProjects/chaba/scripts/mddb/verify-add-bar.py md5=3436338a54137a2130d4c5dbe7854e23 == repo copy"
+  dry_run: "--dry-run on idc03 produced well-formed comment (VERDICT=FAIL expected — '24 hours ago' from 17:42 still includes the 12:18 wedge: max=994, restarts=2; at fire time the window excludes it)"
+  actor_path: "posts from=chaba (ACTORS-safe) then /action do=queue wake — both verified live earlier today by the 15:01 manual run"
+
+next_steps: |
+  2026-12-23 13:00 +07 the timer posts [verify-bar] auto-remeasure +
+  do=queue. PASS -> claimed dispatch re-runs verify-add-bar.py --host
+  idc03 --since "24 hours ago" for the trail doc and declares the verify
+  item done. FAIL -> failing axis names the surface; queue_depth
+  failure means embed-upstream burst capacity, see
+  queue_depth_risk_assessment above. If idc03 rebooted before 13:00, no
+  auto-post — re-arm:
+    ssh idc03 'systemd-run --user --on-calendar="<new fire time>" \
+      --unit=mddb-embed-verify-24h --collect \
+      python3 ~/.local/bin/mddb-embed-verify-24h-post.py'
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck.yml (prior recheck #4, 16:55)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml (armed timer mechanism)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml (prior 24h FAIL measurement + method)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 decision)
+  - scripts/mddb/verify-add-bar.py (the measurement)
+  - scripts/mddb/verify-add-bar-post.py (timer payload)

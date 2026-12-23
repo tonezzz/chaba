@@ -1,0 +1,165 @@
+id: service-retirement-env-drift-check-7e3d35
+title: service-retirement-env-drift-check
+column: done
+updated: 2026-12-22 19:15
+brief: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
+  but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit a
+  dead :8791. Fixed live + at source (chaba 683067f6f75).'
+priority: low
+tags:
+- drift
+- secrets
+- retirement
+- process
+spec: 'When a service/unit is retired or repointed, grep ALL consumer surfaces before closing: (1) ansible/inventory/host_vars/*/secrets-config.yml
+  + vault.yml env slots, (2) ~/.config/secrets/*.env on hosts, (3) ssot.jobs.yml env_file consumers, (4) code env
+  defaults. The audit expected_state only checks the unit — it does not check who still points at it. Candidate
+  fix: extend audit-hosts or add a retire-service checklist line: "grep env slots + secrets-config + vault for the
+  unit port/name before marking done". Evidence: bankq cleanup commit 683067f6f75 on chaba master; live env edits
+  on idc03 ~/.config/secrets/{tony-ha/backend.env,ada-chaba.env,ada-ha-tony.env} (backups .bak-bankq-20261222).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797941685
+  lane: codemod
+  lane_source: kw
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-185337-when-a-service-unit-is-retired/transcript.json
+    | devin-task-20261222-185337-when-a-service-unit-is-retired.service: Consumed 2min 40.848s CPU time, 920.9M
+    memory peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-22 19:14
+    zero_commit: 2026-12-22 19:14
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+comms:
+- at: 2026-12-22 18:52
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-22 18:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 18:52
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, inactive, retired)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-session-2284d9bf35-chat-send-p-2c2116'' (backlog/idle
+    shares url)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares default)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    grep)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bankq)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/idle shares default)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    port)'
+- at: 2026-12-22 18:52
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: spec refs verified live 2026-12-22 — audit expected_state
+    + env slots + commit 683067f6f75 all confirmed'
+- at: 2026-12-22 18:52
+  from: con01
+  text: claimed
+- at: 2026-12-22 18:53
+  from: chaba
+  text: started devin-task-20261222-185337-when-a-service-unit-is-retired on con01 (dispatch)
+- at: 2026-12-22 18:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-mn01-chaba-repo-sync] RESOLVED — fixed via Ansible, no physical
+    acc; A quadlet fix can be DOA on a second missing file: envfile-drop patched the quad; Playbook enable-lists
+    drift silently behind SSOT retirements: check every `*_uni; timer-sentinel + drift-reconcile both read `expected_state`
+    from ssot.audit.host; [config-drift-audit] [config-drift-audit 2026-12-22 06:49] drift signature chang; "Stale
+    ansible/systemd/*.service|timer copies are a recurring'
+- at: 2026-12-22 19:03
+  from: devin
+  text: 'progress: built scripts/retire-service-check.py (greps secrets-config + decrypted vault key-paths + ssot.jobs
+    env_file + code defaults + live ~/.config/secrets via --host, values never printed) + R2 checklist line in host-hygiene-rules.md.
+    Verified vs bankq case: declared surfaces clean post-683067f6f75, live env shows deliberate MODE=off, .bak/_attic
+    segregated. Job doc + outcome doc next.'
+- at: 2026-12-22 19:03
+  from: devin
+  text: 'done — committed ac58e081dce on dispatch branch (4 files, +623). Deliverables: scripts/retire-service-check.py
+    (all consumer surfaces: secrets-config + decrypted vault key-paths + ssot.jobs env_file + code defaults + live
+    ~/.config/secrets via --host, values never printed, --strict gate), R2 retirement consumer-grep checklist in
+    docs/kb/host-hygiene-rules.md, job doc docs/ssot/jobs/infrastructure/2026-12-22-service-retirement-env-drift-check.yml,
+    outcome doc dispatch-outcome-20261222-185337-*.md'
+- at: 2026-12-22 19:13
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-185337-when-a-service-unit-is-retired/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 19:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 19:13
+  from: chaba
+  text: pushed dispatch/20261222-185337-when-a-service-unit-is-retired to origin
+- at: 2026-12-22 19:13
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-22 19:13
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-22 19:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-185337-when-a-service-unit-is-retired no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 19:14
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 19:15
+  from: chaba
+  text: 'merge-sweep: merged adad2d45 (dispatch/20261222-185337-when-a-service-unit-is-retired from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-185337-when-a-service-unit-is-retired.md)
+    — auto-closed'
+- at: 2026-12-22 19:15
+  from: local
+  text: 'pub milestone: card verified: service-retirement-env-drift-check-7e3d35 on idc03 — merged adad2d45 (dispatch/20261222-185337-when-a-service-unit-is-retired
+    from con01) -> origin/master — verified — auto- — merged adad2d45 (dispatch/20261222-185337-when-a-service-unit-is-retired
+    from con01) -> origin/master — verified — auto-closed [evt-1b82d30acb8fb0ae]'
+- at: 2026-12-22 19:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-185337-when-a-service-unit-is-retired,
+    branch dispatch/20261222-185337-when-a-service-unit-is-retired on con01'
+- at: 2026-12-22 19:15
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+ref: SEC-3055
+spec_verified: '2026-12-22'
+claim:
+  since: 2026-12-22 18:52
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 19:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-185337-when-a-service-unit-is-retired.md

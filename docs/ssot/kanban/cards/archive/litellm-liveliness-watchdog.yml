@@ -1,0 +1,306 @@
+id: litellm-liveliness-watchdog
+title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
+column: done
+updated: 2026-12-14 04:23
+brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
+  embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
+priority: medium
+tags:
+- infra,litellm,idc03,watchdog
+spec: 'Add a small timer job (ssot.jobs.yml, host idc03, every 5min, timeout 2m) that curls http://100.102.134.91:4000/health/liveliness
+  with a 10s timeout and files a deduped board-api card (or reuses timer-alert pattern) on non-200/timeout. Optionally
+  auto-remediation: restart litellm.service via unit-lifecycle after N consecutive failures — gate that behind a
+  card decision. Related: litellm-weekly-restart-cadence-to-reset-97c28b (heap/swap accumulation may be the wedge
+  mechanism — check if restart cadence should shorten).'
+ref: OPS-1809
+comms:
+- at: 2026-12-05 14:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-05 15:48
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-05 15:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 15:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.35 > 0.7)'
+- at: 2026-12-05 15:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.50 > 1.5)'
+- at: 2026-12-05 15:49
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 15:51
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 15:51
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 15:51
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 15:57
+  from: mn01
+  text: claimed
+- at: 2026-12-05 15:58
+  from: chaba
+  text: started devin-task-20261205-155825-add-a-small-timer-job-ssot-job on mn01 (dispatch)
+- at: 2026-12-05 15:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [net-wedge-watchdog-auto-restart-networkm-35a510] primer injected 8 lesson(s):
+    [; Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact — alwa; [timer-alert-idc03-chaba-host-ready-check]
+    [resolved] mn01 venv probe failed bec; systemd_service tasks and notified handlers both fail in --check on a
+    host where; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [job-auto-health-idc03]
+    [job-health-sweep] 8 NEW failures on '
+- at: 2026-12-05 15:59
+  from: devin
+  text: dispatch started — writing scripts/litellm/liveliness-watchdog.py + ssot.jobs.yml entry (idc03, 5min, timeout
+    2m); will re-render systemd/generated + jobs catalog; auto-remediation will be raised as a board request, not
+    implemented
+- at: 2026-12-05 16:08
+  from: mn01
+  text: 'finished (failed): exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result
+    ''exit-code''. | devin-task-2026120 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 16:08
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-05 16:38'
+- at: 2026-12-05 16:09
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.99 > 0.75)'
+- at: 2026-12-05 16:16
+  from: con01
+  text: claimed
+- at: 2026-12-05 16:18
+  from: chaba
+  text: started devin-task-20261205-161822-add-a-small-timer-job-ssot-job on con01 (dispatch)
+- at: 2026-12-05 16:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact
+    — alwa; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [net-wedge-watchdog-auto-restart-networkm-35a510]
+    primer injected 8 lesson(s): [; systemd_service tasks and notified handlers both fail in --check on a host where;
+    [idle-qa-and-backups-idc] DONE. Premise was stale: qc-scoreboard already on idc0; [job-auto-health-idc03] [job-health-sweep]
+    8 NEW failures on '
+- at: 2026-12-05 16:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-155825-add-a-small-timer-job-ssot-job no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 16:18
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-20261205-155825-add-a-small-timer-job-ssot-job'
+- at: 2026-12-05 16:20
+  from: devin
+  text: 'attempt 2 progress: wrote scripts/litellm/liveliness-watchdog.py (curl -m10 /health/liveliness, 2-consecutive-failure
+    alert threshold, deduped board-api card litellm-liveliness-alert via net-wedge pattern, state counter for future
+    remediation), added ssot.jobs.yml entry (idc03, every 5min, timeout 2m) + rendered systemd/generated/idc03 units.
+    Live probe verified 200/0.4s. Auto-remediation gated — raising board request next.'
+- at: 2026-12-05 16:20
+  from: devin
+  text: 'raised request watchdog-is-built-5-min-liveliness-probe-56c5ae: Watchdog is built (5-min liveliness probe
+    -> deduped alert card). Two decisions: (1) AUTO-REMEDIATION — enable litellm.s'
+- at: 2026-12-05 16:21
+  from: devin
+  text: 'DONE (attempt 2, prior run OOM-killed at exit=137 before writing files — nothing was lost, worktree was
+    clean). Delivered on branch dispatch/20261205-161822-add-a-small-timer-job-ssot-job (commit 7cbccc7): scripts/litellm/liveliness-watchdog.py,
+    ssot.jobs.yml job litellm-liveliness-watchdog (idc03, every 5min, timeout 2m), rendered systemd/generated/idc03
+    units, runbook docs/ssot/jobs/infrastructure/2026-12-05-litellm-liveliness-watchdog.yml. Verified: live probe
+    200/0.4s, failure path tested ag'
+- at: 2026-12-05 16:30
+  from: con01
+  text: 'finished (ok): exit=0 covered or repeated. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261205-161822-add-a-small-tim'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'session-end checkpoint 167756b9: 1 leftover file(s) committed'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:30
+  from: chaba
+  text: pushed dispatch/20261205-161822-add-a-small-timer-job-ssot-job to origin
+- at: 2026-12-05 16:30
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-161822-add-a-small-timer-job-ssot-job,
+    branch dispatch/20261205-161822-add-a-small-timer-job-ssot-job'
+- at: 2026-12-05 19:09
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=34s git=b07c7c185c8
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 19:11
+  from: devin
+  text: 'RECURRENCE EVIDENCE 2026-12-05: third silent wedge today. Timeline: wedge ~12:55-13:0x (fixed), wedge ~17:2x-18:2x
+    (caused wp-news-digest timeout; restarted 18:22), wedge again ~19:0x (liveliness 20s timeout, accept backlog
+    154; restarted 19:1x, healthy 200/0.5s). Lifetime after restart ~40-60min under idc03 load ~8. Suspect root
+    cause in journal: ''Attempting Prisma DB reconnect. reason=db_health_watchdog_connection_error'' at 18:40 —
+    litellm-db (Postgres spend ledger) connection drop may stall t'
+- at: 2026-12-05 19:39
+  from: devin
+  text: 'OVERNIGHT STOPGAP deployed 19:34 ICT (Tony asleep, asked for smooth overnight): hand-installed litellm-liveliness-guard.timer
+    on idc03 — probes :4000/health/liveliness every 5min, restarts litellm.service after 2 consecutive failures,
+    max 3 auto-restarts/day then alert-only (journal). First probe OK. This is option ~(c) from the open request
+    applied temporarily — NOT the permanent watchdog; remove with: systemctl --user disable --now litellm-liveliness-guard.timer.
+    Evidence for decision: 3 wedge'
+- at: 2026-12-06 04:31
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-06 10:02
+  from: tony
+  text: 'answered watchdog-is-built-5-min-liveliness-probe-56c5ae: proceed'
+- at: 2026-12-06 10:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 10:16
+  from: chaba
+  text: 'answer-sweep: ''queue'' deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-06 10:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-155825-add-a-small-timer-job-ssot-job failed — its branch isn''t auto-merged
+    (unverified partial work). Retry the card or merge dispatch/20261205-155825-add-a-small-timer-job-ssot-job by
+    hand.'
+- at: 2026-12-06 11:06
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=92s git=b5fcb3567b1
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 12:41
+  from: tony
+  text: retry requested
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.80 > 1.5)'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.21 > 0.7)'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:42
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 12:43
+  from: con01
+  text: claimed
+- at: 2026-12-06 12:44
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261205-155825-add-a-small-timer-job-ssot-job on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: started devin-task-20261206-124505-add-a-small-timer-job-ssot-job on con01 (dispatch)
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [litellm-liveliness-watchdog] primer injected 8 lesson(s): Timer-alert "ReadTime;
+    [litellm-liveliness-watchdog] primer injected 8 lesson(s): [net-wedge-watchdog-a; [litellm-weekly-restart-cadence-to-reset-97c28b]
+    DONE (attempt 2, con01). KEY FI; Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact —
+    alwa; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [litellm-weekly-restart-cadence-to-reset-97c28b]
+    primer injec'
+- at: 2026-12-06 12:48
+  from: devin
+  text: 'attempt 3: recovered attempt-2 work from origin/dispatch/20261205-161822 (was pushed but never merged —
+    merge-sweep lost it). Merged into this worktree; conflict in ssot.jobs.yml resolved (kept both litellm-restart
+    + liveliness-watchdog entries). Verified: YAML ok, render-jobs --check OK, catalog regenerated (jobs.idc03.yml
+    now lists the job), script --check/--dry-run exercised incl. live FAIL path. LIVE EVIDENCE ~12:50+07: litellm
+    wedged AGAIN — idc03-local curl to :4000/health/liveliness times'
+- at: 2026-12-06 12:48
+  from: devin
+  text: 'DONE (attempt 3). Deliverables on dispatch/20261206-124505-add-a-small-timer-job-ssot-job: recovered+merged
+    attempt-2 work — scripts/litellm/liveliness-watchdog.py, ssot.jobs.yml job (idc03, 5min, 2m timeout, 10s probe
+    -> deduped litellm-liveliness-alert card), rendered systemd units, jobs runbook + regenerated catalog. Verified:
+    YAML/render-check/dry-run all pass. Auto-remediation NOT enabled (gated per answered request; temporary litellm-liveliness-guard
+    still covers restart stopgap). Post-mer'
+- at: 2026-12-06 12:58
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261206-124505-add-a-small-timer-job-ssot-job/transcript.json
+    | devin-t'
+- at: 2026-12-06 12:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 12:58
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 12:58
+  from: chaba
+  text: pushed dispatch/20261206-124505-add-a-small-timer-job-ssot-job to origin
+- at: 2026-12-06 12:58
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 12:58
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-06 12:58
+  from: chaba
+  text: auto-merged fcb0e43e (dispatch/20261206-124505-add-a-small-timer-job-ssot-job) → origin/master
+- at: 2026-12-06 12:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-124505-add-a-small-timer-job-ssot-job,
+    branch dispatch/20261206-124505-add-a-small-timer-job-ssot-job'
+- at: 2026-12-06 12:59
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-14 04:23
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  model: swe-2-flash-medium
+  attempts: 1
+  last_failure: 'exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result ''exit-code''.
+    | devin-task-20261205-155825-add-a-small-timer-job-ssot-job.service: Consumed 15.887s CPU time over 8min 37.871s
+    wall clock time, 354.2M memory peak.'
+  sweep:
+    stale_running: 2026-12-05 16:18
+    no_repo: 2026-12-05 16:18
+    failed_noted: 2026-12-06 10:18
+    session_gone: 2026-12-06 12:44
+  runner: con01
+  repo: chaba
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261206-124505-add-a-small-timer-job-ssot-job/transcript.json
+    | devin-task-20261206-124505-add-a-small-timer-job-ssot-job.service: Consumed 37.900s CPU time, 338.2M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-06 12:43
+requests:
+- id: watchdog-is-built-5-min-liveliness-probe-56c5ae
+  ask: 'Watchdog is built (5-min liveliness probe -> deduped alert card). Two decisions: (1) AUTO-REMEDIATION —
+    enable litellm.service restart after N consecutive failures? Options: (a) no auto-restart, card-only alert [recommended
+    for now — wedge cause unknown, restart may mask it; watchdog already cuts detection to ~10min]; (b) auto-restart
+    via ansible unit-lifecycle after 6 consecutive failures (~30min wedged), max 2/day then card-only; (c) auto-restart
+    after 3 failures (~15min), max 2/day. (2) RESTART CADENCE — related card litellm-weekly-restart-cadence-to-reset-97c28b
+    (weekly, backlog/low) covers heap/swap ratchet; does the 2026-12-05 wedge change your view — shorten to daily,
+    keep weekly, or investigate wedge mechanism first?'
+  status: answered
+  at: 2026-12-05 16:20
+  from: devin
+  options:
+  - proceed
+  - hold
+  escalated_at: 2026-12-06 04:31
+  answer: proceed
+  executed: 2026-12-06 queue (already running)
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:59
+  note: verified — evidence checks green, closing itself

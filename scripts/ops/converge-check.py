@@ -13,7 +13,27 @@ path matches MANUAL_PATTERNS AND the playbook check itself was clean.
 Anything else stays digest-only. Applied pairs are re-checked
 immediately; two consecutive apply failures suspend auto-apply for
 that pair until a clean check resets it. CONVERGE_AUTO_APPLY=0
-restores phase-1 report-only behavior.
+restores phase-1 report-only behavior. Playbooks in
+DIGEST_ONLY_PLAYBOOKS (apply paths with side effects the module
+whitelist cannot see — e.g. notified handler restarts) are detected,
+carded and consult-advised but never auto-applied, not even via the
+consult-apply expansion; their own guarded converge path owns repair.
+
+Phase 3 (consult lane, OPS-1712): drift items that fail classify_apply
+(unsafe module, unmapped task, manual-pattern, suspended, apply-failed,
+change-cap) are serialized as consult prompts (same evidence-only text
+as --emit-fixtures rows) and POSTed to a LiteLLM consult alias —
+consult-flash for routine items, consult-pro/consult-claude for
+manual-pattern-flagged ones. Verdicts are ADVISORY: they are logged to
+the digest card and to state (agreement vs the deterministic policy,
+which always says escalate for these items) but never change the apply
+decision unless CONVERGE_CONSULT_APPLY=1 AND the verdict is 'answer'
+AND consult_apply_safe passes — whitelisted-adjacent module classes
+only (get_url with pinned checksum, service/systemd restart|reload of a
+declared unit). MANUAL_PATTERNS paths, secrets, NetworkManager and
+credentials can never consult-apply. CONVERGE_CONSULT=0 disables the
+lane; CONVERGE_CONSULT_MAX_CALLS caps paid calls per run; verdicts are
+cached per drift fingerprint so persistent drift doesn't re-bill.
 
 Why this exists alongside config-drift-audit.py: the audit's report
 mode verifies presence/state of known artifacts; --check --diff on the
@@ -36,12 +56,21 @@ Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
 root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
 the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
-disables phase-2 auto-apply. --emit-fixtures [PATH] appends consultant
-fixture rows (fixtures/consultant-tasks.jsonl shape) for every drift
-verdict — default reports/converge-review/converge-review.jsonl
-(append log, gitignored; substance-deduped by fingerprint so persistent
-drift doesn't multiply cases; promote into fixtures/ deliberately).
+disables phase-2 auto-apply, CONVERGE_CHECK_WORKERS sets the --check
+phase thread-pool size (default 4; 1 restores sequential checks).
+Phase-3 consult env: CONVERGE_CONSULT=0
+kills the lane, CONVERGE_CONSULT_MODEL/_MODEL_MANUAL pick the LiteLLM
+aliases, CONVERGE_CONSULT_TIMEOUT/_MAX_CALLS bound cost,
+CONVERGE_CONSULT_APPLY=1 enables the whitelisted-adjacent apply
+expansion (default off — advisory only), LITELLM_URL/LITELLM_KEY*
+follow consultant-bench.py conventions. --emit-fixtures [PATH] appends
+consultant fixture rows (fixtures/consultant-tasks.jsonl shape) for
+every drift verdict — default reports/converge-review/
+converge-review.jsonl (append log, gitignored; substance-deduped by
+fingerprint so persistent drift doesn't multiply cases; promote into
+fixtures/ deliberately).
 """
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -71,6 +100,17 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
 CARD_PREFIX = "converge-digest-"
 ICT = timezone(timedelta(hours=7))
 
+# The --check --diff pairs are independent read-only ansible runs; a small
+# thread pool keeps the daily sweep inside the 60m unit timeout as
+# CONVERGES grows (95 pairs on 2026-12-12 pushed sequential runs past it —
+# card jobrun-regress-ansible-converge-check-tony-dell). CONVERGE_CHECK_WORKERS
+# overrides; 1 restores the original sequential behavior.
+try:
+    CHECK_WORKERS = max(
+        1, int(os.environ.get("CONVERGE_CHECK_WORKERS", "4")))
+except ValueError:
+    CHECK_WORKERS = 4
+
 # (playbook, host, apply_var) — the SAFE_CONVERGE set: playbooks whose
 # apply path is idempotent file/unit convergence. fleet-health has no
 # apply var (read-only); secrets-converge excluded (diff leaks secrets);
@@ -84,6 +124,38 @@ CONVERGES = [
     ("playbooks/tony-omen-base.yml", "tony-omen", "tony_omen_base_apply"),
     ("playbooks/tony-omen-services.yml", "tony-omen",
      "tony_omen_services_apply"),
+    # tony-omen-user-services.yml converges the user-level LLM unit
+    # files + podman quadlets (ollama, gpu-llama-worker, voice-miniapp,
+    # ha-live, opencode-serve, jev decision units, gemini-ollama-proxy,
+    # openjev-student). Copy-only + daemon-reload + enable — never
+    # restarts running services. Codified 2026-12-05.
+    ("playbooks/tony-omen-user-services.yml", "tony-omen",
+     "tony_omen_user_services_apply"),
+    # idc02-jev-services.yml converges the Jev decision-layer user
+    # units on idc02 (jevos, open-jev, jev-retrain pair). Copy-only +
+    # daemon-reload + enable — never restarts. Codified 2026-12-05.
+    ("playbooks/idc02-jev-services.yml", "idc02",
+     "idc02_jev_services_apply"),
+    # idc02-vcast-yolo-gesture.yml converges yolo-gesture.service (YOLO
+    # hand-pointer -> vcast rooms, card
+    # rebuild-gesture-control-using-yolo-83cf4a) + reports the detector
+    # venv. Copy-only + daemon-reload + enable --now on apply; the venv
+    # bootstrap is command-class (never auto-applied). Codified 2026-12-19.
+    ("playbooks/idc02-vcast-yolo-gesture.yml", "idc02",
+     "idc02_vcast_yolo_apply"),
+    # jevos-service.yml converges jevos.service on idc03 (the unit whose
+    # header always claimed this playbook managed it — the original was
+    # never committed). Copy + daemon-reload + enable — never restarts.
+    # Recreated 2026-12-05 with the tailnet-IP ExecStart (card
+    # jevos-authority-flip-idc03-prep).
+    ("playbooks/jevos-service.yml", "idc03",
+     "jevos_service_apply"),
+    # con01-jev-services.yml converges the relocated open-jev user unit
+    # on con01 (gemma-3-4b-it :8777, from idc02 2026-12-05 / OPS-1828).
+    # Copy-only + daemon-reload + enable — never restarts. Codified
+    # 2026-12-05.
+    ("playbooks/con01-jev-services.yml", "con01",
+     "con01_jev_services_apply"),
     ("playbooks/tony-dell-base.yml", "tony-dell", "tony_dell_base_apply"),
     ("playbooks/idc03-base.yml", "idc03", "idc03_base_apply"),
     ("playbooks/idc02-base.yml", "idc02", "idc02_base_apply"),
@@ -92,7 +164,380 @@ CONVERGES = [
     ("playbooks/wifi-profiles.yml", "tony-dell", "wifi_apply"),
     ("playbooks/wifi-profiles.yml", "tony-omen", "wifi_apply"),
     ("playbooks/wifi-profiles.yml", "mn01", "wifi_apply"),
+    # deploy-mcp-scripts.yml converges ~/.config/devin/mcp-scripts/ —
+    # copy-only, no become, no apply gate (the copy IS the converge, same
+    # model as deploy-runner-tools.yml). The apply var is accepted for
+    # converge-check compatibility; the playbook ignores it.
+    ("playbooks/deploy-mcp-scripts.yml", "tony-dell", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "tony-macbook", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # deploy-doc-archive.yml converges the doc-archive service sources +
+    # user unit on idc03 (stacks/idc01/doc-archive -> ~/.local/share/
+    # doc-archive). File copies are the converge; the service RESTART is
+    # gated on doc_archive_apply and only fires when sources/unit
+    # changed — restart tasks classify unsafe for auto-apply, so daily
+    # drift detection reports and a dispatch/human applies. Codified
+    # 2026-12-18 (card ansible-doc-archive-deploy-playbook, replaces the
+    # manual deploy.sh that left ADA-2590's gmail door undeployed 3d).
+    ("playbooks/deploy-doc-archive.yml", "idc03", "doc_archive_apply"),
+    # deploy-devin-mcp-config.yml converges ~/.config/devin/mcp_config.json
+    # onto ssot.mcp.yml via generate-mcp-config.py + mcp-config-merge.py
+    # (live secrets preserved onto <PRIVATE_> placeholders; live-only
+    # servers never deleted). Audit-only under --check; apply gated on
+    # mcp_config_apply AND not check_mode. Agent lanes only — idc02/idc03
+    # carry no devin mcp_config.json. Codified 2026-12-06.
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-omen",
+     "mcp_config_apply"),
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-dell",
+     "mcp_config_apply"),
+    # deploy-nesttools-surfaces.yml converges the remaining NestTools
+    # lane surfaces declared in playbooks/vars/nesttools-surfaces.yml:
+    # opencode.json mcp section merges (idc02/tony-dell/tony-macbook),
+    # macbook mcp-debug allowlist file, agy mcp_config.json mcpServers
+    # section + agy-readonly server.py (mn01/tony-dell), and the
+    # ada-voice tools.d manifest generated surface (idc03/tony-omen —
+    # SURFACE-PENDING until OPS-1891 gen-tool-surfaces.py lands; the
+    # entries are pre-wired so coverage activates automatically).
+    # Section+generated installs are apply-gated on nesttools_apply;
+    # file copies are the converge itself. One aggregate canonical
+    # DRIFT-AUDIT line per host. con01 declares no surface — not listed.
+    # Codified 2026-12-06.
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc02",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-dell",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-macbook",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "mn01",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc03",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-omen",
+     "nesttools_apply"),
+    # deploy-playlive-browser.yml converges the PlayLive browser lane —
+    # local playlived daemon + headless CDP Chrome on the cloned
+    # Google-login profile — for hosts in the playlive_browser inventory
+    # group. File/unit converge is copy+template only; service start and
+    # npm install stay gated on playlive_browser_apply (GUI side-effects,
+    # never auto-applied). Codified 2026-12-06.
+    ("playbooks/deploy-playlive-browser.yml", "tony-macbook",
+     "playlive_browser_apply"),
+    # search-index-converge.yml converges the OPS-1843 search-index
+    # producer substrate on tony-dell — work dirs (file) + bank-harvest
+    # venv (command-class: detected but never auto-applied, correct —
+    # venv creation is rare and pip needs network). rclone remote,
+    # pdftotext and secret slots are verify-only probes. No apply gate,
+    # same model as deploy-mcp-scripts; apply var accepted for
+    # converge-check compatibility.
+    ("playbooks/search-index-converge.yml", "tony-dell",
+     "search_index_converge_apply"),
+    # mddb-ops-maintenance.yml converge lane deploys the canonical quadlet
+    # (copy-only + daemon-reload/restart-on-change). The 'compact' tag is
+    # never invoked — converge-check runs untagged, and the compact tasks
+    # additionally require -e mddb_ops_compact_apply=true.
+    ("playbooks/mddb-ops-maintenance.yml", "idc03",
+     "mddb_ops_maintenance_apply"),
+    # ollama model catalog (card ansible-ollama-model-catalog): per-host
+    # /api/tags vs docs/ssot/infrastructure/ssot.ollama-models.yml; pulls
+    # missing declared models on apply. command-class uri pulls are NOT
+    # auto-appliable — digests stay manual-apply. kk-mac runs over its
+    # tailnet ollama API (no ssh).
+    ("playbooks/ollama-models.yml", "idc02", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "idc03", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "con01", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "tony-dell", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "tony-omen", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "kk-mac", "ollama_models_apply"),
+    # systemd-governance.yml converges declared CPUWeight/IOWeight
+    # drop-ins (ssot.systemd-governance.yml via scripts/
+    # systemd-governance.py). Drop-in diffs always trip the .d/
+    # MANUAL_PATTERNS flag — drift is detected here but auto-apply
+    # stays blocked pending human review (deliberate).
+    ("playbooks/systemd-governance.yml", "idc03",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "idc02",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "con01",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-omen",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-dell",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "mn01",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-macbook",
+     "systemd_governance_apply"),
+    # jobs-units-converge.yml converges committed systemd/generated/<host>/
+    # manifests (rendered from ssot.jobs.yml) into ~/.config/systemd/user —
+    # copy + one user-scope daemon-reload + enable/start rendered .timers.
+    # Kills the per-host manual scp/systemctl install lane (OPS-2079).
+    # All changed modules are whitelist-safe (copy/file/systemd) so drift
+    # auto-applies — including NEW-unit drift: the copy task surfaces the
+    # absent files as whitelisted changes, the check-mode timer probe keeps
+    # the play rc=0 (pre-2026-12-13 it exited rc!=0 -> status=error ->
+    # auto-apply permanently blocked; OPS-2320), and the real apply
+    # enables the freshly-copied timers in the same pass. Orphan prune is
+    # wired permanently via EXTRA_E below (card
+    # enable-jobs-units-prune-in-converge-chec-8fa596 — ~15 orphan
+    # rendered-unit pairs on tony-dell alone were failing
+    # jobs-render-drift forever).
+    ("playbooks/jobs-units-converge.yml", "tony-dell",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "tony-omen",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "idc02",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "idc03",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "con01",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "mn01",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "tony-macbook",
+     "jobs_units_apply"),
+    # fleet-restic.yml converges the daily fleet restic client on the
+    # restic_backup group (script + user units + env lines; the role now
+    # also installs a missing restic binary — sha256-pinned static
+    # release -> ~/.local/bin — and preflights rclone:/env/password).
+    # ~/.config/secrets lineinfile diffs trip MANUAL_PATTERNS so drift
+    # cards stay digest-only; get_url/apt/shell install tasks are
+    # detected but never auto-applied. secrets-converge stays excluded
+    # (diff leaks secrets) — it owns rclone.conf + restic-fleet.env
+    # content; apply it BEFORE fleet-restic on a fresh host.
+    # Codified 2026-12-12 (card ansible-coverage-gaps-restic-secrets-jobs).
+    ("playbooks/fleet-restic.yml", "idc03", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "idc02", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "con01", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "tony-omen", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "tony-macbook", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "mn01", "restic_apply"),
+    # backup-heartbeat-converge.yml converges the ExecStartPost/
+    # ExecStopPost heartbeat drop-ins declared in
+    # docs/ssot/ssot.backup-repos.yml (card backup-freshness-heartbeat).
+    # Copy-only file converge — .d/ paths trip MANUAL_PATTERNS so drift
+    # is digest-only (human review), matching systemd-governance's
+    # posture. Hosts with no declared repos end_host early — con01
+    # gained restic-con01-gdrive 2026-12-13.
+    ("playbooks/backup-heartbeat-converge.yml", "tony-dell",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "tony-omen",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "idc02",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "idc03",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "mn01",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "tony-macbook",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "con01",
+     "backup_heartbeat_apply"),
+    # embed-pool-converge.yml converges embed-pool-shim.service env
+    # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
+    # Same .d/ MANUAL_PATTERNS posture as systemd-governance — drift is
+    # detected here, auto-apply stays blocked pending human review
+    # (a wrong upstream list 504s all mddb embed traffic).
+    ("playbooks/embed-pool-converge.yml", "idc03",
+     "embed_pool_apply"),
+    # llm-admission-converge.yml converges llm-admission-shim.service
+    # (unit + env file + drop-in) to ssot.llm-admission.yml
+    # (scripts/llm-admission-render.py). Same .d/ MANUAL_PATTERNS
+    # posture — a wrong listen/upstream pair blackholes a LiteLLM leg,
+    # so drift is detected here and auto-apply stays blocked.
+    ("playbooks/llm-admission-converge.yml", "idc03",
+     "llm_admission_apply"),
+    # weaviate-converge.yml converges the weaviate quadlet on idc02
+    # (OPS-1892 — was a hand-written podman-run unit). Copy-only +
+    # daemon-reload/restart-on-change, same model as
+    # mddb-ops-maintenance. The one-time legacy-unit cutover tasks are
+    # gated on weaviate_apply AND legacy-unit presence — post-migration
+    # they are no-ops even if auto-apply fires.
+    ("playbooks/weaviate-converge.yml", "idc02",
+     "weaviate_apply"),
+    # emergency-watchdog.yml converges the per-host autonomous watchdog
+    # (scripts/ops/emergency-watchdog.py + user timer, apply-gated on
+    # emergency_watchdog_apply). Safety infra that can STOP services —
+    # listed in DIGEST_ONLY_PLAYBOOKS so drift is detected + consult-
+    # advised but never auto-applied by this loop.
+    ("playbooks/emergency-watchdog.yml", "idc03",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "idc02",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "con01",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "tony-omen",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "tony-dell",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "mn01",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "tony-macbook",
+     "emergency_watchdog_apply"),
+    # deploy-runner-tools.yml converges ~/.local/bin pinned runner tools
+    # from scripts/devin/runner-tooling.manifest.json (sha256 pins — the
+    # DEV-1728 helper-script surface; copy-only, no apply gate, the copy
+    # IS the converge). DIGEST-ONLY: a real apply fires the
+    # restart-runner-agent handler which kills in-flight devin-task-*
+    # dispatches on that host — runner-tools-converge.sh carries the
+    # busy-host guard this loop lacks, so repair stays on its 2h timer
+    # and these pairs only detect -> card -> consult. The apply var is
+    # accepted for converge-check compatibility; the playbook ignores it.
+    ("playbooks/deploy-runner-tools.yml", "tony-dell",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "tony-omen",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "tony-macbook",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "mn01",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "idc03",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "idc02",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "con01",
+     "runner_tools_apply"),
+    # runner-cap.yml converges runner_cap / runner_max_load_pc from
+    # host_vars into runner-agent.service.d/cap.conf (copy-only, no
+    # apply gate — same shape as deploy-runner-tools). DIGEST-ONLY: a
+    # real apply fires the restart-runner-agent handler (added
+    # 2026-12-06 — Environment= drop-ins need a restart to take effect;
+    # before that fix cap drift was invisible AND unapplied, e.g.
+    # con01 live 1/1.0 vs declared 2/1.6, tony-dell live 3/1.0 vs
+    # declared 2/0.7). The apply var is accepted for converge-check
+    # compatibility; the playbook ignores it.
+    ("playbooks/runner-cap.yml", "tony-dell", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "tony-omen", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "tony-macbook", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "mn01", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "idc03", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "idc02", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "con01", "runner_cap_apply"),
+    # caddy-converge.yml converges fleet Caddyfiles (OPS-1892 follow-up):
+    # ansible/files/<host>/caddy/Caddyfile for the caddy-edge podman
+    # containers (idc02/idc03/con01), the rendered tony-omen-web surface
+    # (ansible/files/tony-omen/web/Caddyfile — wildcard :8080 head for the
+    # bridge-networked container) for omen's docker `web` container, and
+    # stacks/mn01/Caddyfile.mn01
+    # for mn01's caddy-mn01 user unit (the playbook also converges that
+    # unit file — it existed on mn01 but was never ansible-owned; admin
+    # API comes from the Caddyfile `admin localhost:2020` directive). Copy +
+    # inode-aware apply (2026-12-22, card
+    # caddy-converge-file-bind-mount-inode-stale): container targets
+    # single-file bind-mount the Caddyfile, so ansible's atomic copy
+    # leaves the container on the OLD inode — the playbook now validates
+    # the new file in a throwaway container, compares dest vs mounted
+    # inode every run, reloads when same / restarts the runtime when
+    # different, and sha256-verifies. A file that fails validation is
+    # NOT applied. tony-dell is deliberately
+    # absent — its web container mounts the served checkout's
+    # stacks/web/Caddyfile (already git-governed). DIGEST-ONLY: the
+    # reload/restart side effects are invisible to --check and a bad
+    # Caddyfile takes edge routing down — repair stays manual via
+    # `ansible-run.sh playbooks/caddy-converge.yml --limit <host>`.
+    ("playbooks/caddy-converge.yml", "idc02", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "idc03", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "con01", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "tony-omen", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "mn01", "caddy_apply"),
+    # container-quadlet-converge.yml converges ~/.config/containers/
+    # systemd/ quadlet files to ansible/files/<host>/containers/ (the
+    # active *.container/*.network set; .secret files stay on-host via
+    # the secrets boundary) + sweeps dead residue (.bak/.retired/
+    # .disabled/.parked/~/_backup) to a dated backup dir. Copy +
+    # user daemon-reload on change only — no container restarts, so a
+    # changed quadlet takes effect on next natural restart. DIGEST-ONLY:
+    # file moves + daemon-reload are side effects --check cannot fully
+    # see; repair stays manual via ansible-run.sh.
+    ("playbooks/container-quadlet-converge.yml", "idc02",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "idc03",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "con01",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-omen",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-dell",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "mn01",
+     "quadlet_apply"),
+    # cloudflare-dns-converge.yml converges the governed
+    # surf-thailand.com Cloudflare DNS zone to ansible/inventory/
+    # cloudflare/dns-records.surf-thailand.yml. Runs on idc03 (the
+    # cfat_ token host, secrets_vault['cloudflare.env']); the play emits
+    # a DRIFT-AUDIT verdict computed from the live-vs-desired diff —
+    # under --check only read-only GETs run (uri tasks are
+    # check_mode:false), create/update stay gated on cf_dns_apply AND
+    # not ansible_check_mode, deletes are never performed. DIGEST-ONLY:
+    # a real apply mutates live edge DNS through the CF API — side
+    # effects --check cannot see — so drift is detected, carded and
+    # consult-advised but never auto-applied; repair stays manual via
+    # ansible-run.sh with -e cf_dns_apply=true -e card_id=<id>.
+    # Codified 2026-12-09 (OPS-2121, conformance verdict debt).
+    ("playbooks/cloudflare-dns-converge.yml", "idc03", "cf_dns_apply"),
 ]
+
+# Extra -e key=value pairs appended to EVERY invocation of a playbook —
+# --check --diff, real apply, and the fix_command display string — keyed
+# by playbook basename (CONVERGES paths are flat playbooks/<name>.yml).
+# jobs-units-converge: jobs_units_prune=true makes the playbook's
+# marker-gated orphan sweep part of every converge cycle. Orphans are
+# installed .service/.timer files carrying the ssot.jobs.yml render
+# marker (or the retired chaba-jobs dispatcher meta-units) that are
+# absent from the host's committed manifest — jobs removed, disabled or
+# moved whose unit files were never deleted. The probe never selects
+# hand-managed units (no marker), and the file-absent deletes classify
+# whitelist-safe (file module, no MANUAL_PATTERNS path), so orphan drift
+# auto-applies and re-verifies like any other converge change. Approved
+# by Tony 2026-12-18 (card enable-jobs-units-prune-in-converge-chec-
+# 8fa596, request orphan-rendered-units-15-pairs-on-tony-d-4ee7b9).
+EXTRA_E = {
+    "jobs-units-converge.yml": ["jobs_units_prune=true"],
+}
+
+
+def _extra_e_args(playbook: str) -> list:
+    """['-e', 'k=v', ...] tail for ansible cmdlines; [] when unmapped."""
+    return [a for kv in EXTRA_E.get(Path(playbook).name, [])
+            for a in ("-e", kv)]
+
+
+# Playbooks whose apply path carries side effects the per-task module
+# whitelist cannot see: notified handlers (service restarts) fire on a
+# real apply but never appear as changed tasks in --check output, so
+# classify_apply would green-light an unsafe apply. Drift on these
+# surfaces is still detected, carded and consult-advised — it is NEVER
+# auto-applied by this loop (classify_apply and consult_apply_safe both
+# reject); the playbook's own guarded converge path owns repair.
+DIGEST_ONLY_PLAYBOOKS = frozenset({
+    "playbooks/deploy-runner-tools.yml",
+    # runner-cap restarts runner-agent.service on change (poll-loop
+    # blip; dispatches are separate units) — never unattended.
+    "playbooks/runner-cap.yml",
+    # emergency-watchdog can stop service units when its triggers trip —
+    # installing/changing it must never be an unattended auto-apply.
+    "playbooks/emergency-watchdog.yml",
+    # caddy-converge reloads/restarts live edge proxies; a bad Caddyfile
+    # takes routes down and --check cannot see reload side effects.
+    "playbooks/caddy-converge.yml",
+    # container-quadlet-converge moves residue files and daemon-reloads
+    # the user manager; neither is visible to --check.
+    "playbooks/container-quadlet-converge.yml",
+    # deploy-nesttools-surfaces apply runs json-section-merge.py via
+    # command on the controller and installs merged JSON that can carry
+    # live-preserved secrets — outside the module whitelist, and every
+    # surface task sits behind include_tasks (unmapped by pmap anyway).
+    # Drift is detected + carded; repair stays manual via ansible-run.sh.
+    "playbooks/deploy-nesttools-surfaces.yml",
+    # cloudflare-dns-converge apply mutates the live Cloudflare zone via
+    # API calls (uri POST/PUT) — edge DNS changes must never be an
+    # unattended auto-apply, and --check cannot see those side effects.
+    # Drift is verdict-only anyway (no changed tasks under --check), so
+    # classify_apply already rejects it; listed here to make the
+    # no-auto-apply posture explicit and survive future task changes.
+    "playbooks/cloudflare-dns-converge.yml",
+})
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
 # areas mean the converge would touch config that jobs don't render —
@@ -117,6 +562,10 @@ TASK_RE = re.compile(r"^TASK \[(.*)\][\s*]*$")
 RESULT_RE = re.compile(
     r"^(changed|fatal|ok|skipping|unreachable|ignored|rescued): \[(\S+)\]")
 DIFF_PATH_RE = re.compile(r"^(?:--- |\+\+\+ )(\S+)")
+RECAP_RE = re.compile(
+    r"^(\S+)\s*:\s+ok=(\d+)\s+changed=(\d+)\s+unreachable=(\d+)\s+"
+    r"failed=(\d+)\s+skipped=(\d+)\s+rescued=(\d+)\s+ignored=(\d+)",
+    re.M)
 
 ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
                     or shutil.which("ansible-playbook")
@@ -125,8 +574,10 @@ ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
 
 def fix_command(playbook: str, host: str, var: str) -> str:
     """Canonical apply command — via scripts/ansible-run.sh (OPS-1676)."""
+    extra = "".join(f" -e {kv}" for kv in
+                    EXTRA_E.get(Path(playbook).name, []))
     return (f"cd ~/CascadeProjects/chaba && scripts/ansible-run.sh "
-            f"playbooks/{playbook} --limit {host} -e {var}=true")
+            f"playbooks/{playbook} --limit {host} -e {var}=true{extra}")
 
 
 def manual_tag(text: str) -> str:
@@ -190,7 +641,8 @@ def run_check(playbook: str, host: str, var: str) -> dict:
     """One ansible-playbook --check --diff apply-path run."""
     pb_name = Path(playbook).name
     cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
-           "--limit", host, "-e", f"{var}=true", "--check", "--diff"]
+           "--limit", host, "-e", f"{var}=true",
+           *_extra_e_args(playbook), "--check", "--diff"]
     try:
         proc = subprocess.run(
             cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
@@ -217,6 +669,26 @@ def run_check(playbook: str, host: str, var: str) -> dict:
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": f"playbook rc={proc.returncode} (see journal)"}
     if verdict_drift is None and not changes:
+        # A playbook without a DRIFT-AUDIT emit still proves in-sync
+        # through check mode itself: recap changed=0 / failed=0 /
+        # unreachable=0 / ignored=0 with >=1 executed task means every
+        # check-evaluable task ran and nothing would change under apply.
+        # All-skip or ambiguous plays (ok=0, ignored>0, rescued>0) keep
+        # erroring — absence of evidence is not a clean verdict.
+        recaps = {m.group(1): m for m in RECAP_RE.finditer(out)}
+        m = recaps.get(host)
+        if m:
+            ok_n, changed_n = int(m.group(2)), int(m.group(3))
+            unreach_n, failed_n = int(m.group(4)), int(m.group(5))
+            rescued_n, ignored_n = int(m.group(7)), int(m.group(8))
+            if (ok_n >= 1 and changed_n == 0 and unreach_n == 0
+                    and failed_n == 0 and rescued_n == 0 and ignored_n == 0):
+                return {"playbook": pb_name, "host": host,
+                        "apply_var": var, "status": "clean",
+                        "verdict": None,
+                        "detail": ("in sync (check-diff clean — playbook "
+                                   "emits no DRIFT-AUDIT verdict)"),
+                        "changes": []}
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": "no DRIFT-AUDIT verdict and no check-diff"}
 
@@ -229,6 +701,53 @@ def run_check(playbook: str, host: str, var: str) -> dict:
             "status": "drift" if drift else "clean",
             "verdict": verdict_drift, "detail": detail,
             "changes": changes}
+
+
+def _check_item(item):
+    """One (playbook, host, var) -> run_check, with wall-time for logs."""
+    pb, host, var = item
+    t0 = time.monotonic()
+    v = run_check(pb, host, var)
+    return pb, host, var, v, time.monotonic() - t0
+
+
+def run_all_checks(items=None):
+    """Run every CONVERGES pair, returning (pb, host, var, verdict) rows
+    in declaration order. With CHECK_WORKERS > 1 the ansible --check runs
+    execute concurrently (they are independent read-only previews); results
+    are still collected and returned in CONVERGES order so downstream
+    grouping/digest output stays deterministic. Progress is printed per
+    completed check — the check phase used to emit nothing until all 95
+    pairs finished, which hid exactly where a timeout run died."""
+    items = list(CONVERGES if items is None else items)
+    total = len(items)
+    if CHECK_WORKERS <= 1 or total <= 1:
+        done = 0
+        out = []
+        for item in items:
+            pb, host, var, v, elapsed = _check_item(item)
+            done += 1
+            print(f"converge-check: check {done}/{total} "
+                  f"{pb}@{host} -> {v.get('status', '?')} "
+                  f"({elapsed:.0f}s)", flush=True)
+            out.append((pb, host, var, v))
+        return out
+
+    results: list = [None] * total
+    done = 0
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=CHECK_WORKERS) as ex:
+        futs = {ex.submit(_check_item, item): i
+                for i, item in enumerate(items)}
+        for fut in concurrent.futures.as_completed(futs):
+            i = futs[fut]
+            pb, host, var, v, elapsed = fut.result()
+            results[i] = (pb, host, var, v)
+            done += 1
+            print(f"converge-check: check {done}/{total} "
+                  f"{pb}@{host} -> {v.get('status', '?')} "
+                  f"({elapsed:.0f}s)", flush=True)
+    return results
 
 
 # ------------------------------------------------- phase 2: auto-apply
@@ -349,6 +868,9 @@ def classify_apply(v: dict, pmap: dict) -> tuple:
     blob touches MANUAL_PATTERNS."""
     if v.get("status") != "drift":
         return False, "not drift-status", []
+    if v.get("pb_path") in DIGEST_ONLY_PLAYBOOKS:
+        return False, ("digest-only playbook — apply path has side "
+                       "effects outside the module whitelist"), []
     changes = v.get("changes") or []
     if not changes:
         return False, "verdict-only drift, no parsed changes", []
@@ -376,7 +898,8 @@ def classify_apply(v: dict, pmap: dict) -> tuple:
 def run_apply(playbook: str, host: str, var: str) -> dict:
     """Real converge run (no --check). Returns rc + combined output."""
     cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
-           "--limit", host, "-e", f"{var}=true"]
+           "--limit", host, "-e", f"{var}=true",
+           *_extra_e_args(playbook)]
     try:
         proc = subprocess.run(
             cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
@@ -387,6 +910,48 @@ def run_apply(playbook: str, host: str, var: str) -> dict:
         return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} timed out"}
     return {"rc": proc.returncode,
             "out": (proc.stdout + proc.stderr)[-4000:]}
+
+
+def _apply_and_recheck(v: dict, host: str, ap_state: dict,
+                       apply_notes: list, actionable: list,
+                       applied_ids: set, fail_label: str,
+                       done_label: str, mods: list | None = None) -> None:
+    """Real converge run + immediate recheck for one drift item.
+    Shared by phase-2 whitelist applies and phase-3 consult applies —
+    fail_label/done_label keep the card notes attributable."""
+    pair = f"{v['pb_path']}@{host}"
+    res = run_apply(v["pb_path"], host, v["apply_var"])
+    if res["rc"] != 0:
+        _apply_fail(ap_state, pair, f"apply rc={res['rc']}")
+        v["apply_skip_reason"] = f"apply failed rc={res['rc']}"
+        sys.stderr.write(
+            f"converge-check: apply {v['pb_path']}@{host} "
+            f"rc={res['rc']}\n{res['out'][-1500:]}\n")
+        apply_notes.append(
+            f"- {fail_label} FAILED {v['playbook']}@{host} "
+            f"rc={res['rc']} — left on digest")
+        return
+    v2 = run_check(v["pb_path"], host, v["apply_var"])
+    if v2.get("status") == "clean":
+        ap_state.get("failures", {}).pop(pair, None)
+        actionable.remove(v)
+        applied_ids.add(id(v))
+        tail = f" ({', '.join(mods)})" if mods else ""
+        apply_notes.append(
+            f"- {done_label} {v['playbook']}@{host} — "
+            f"verified clean{tail}")
+    else:
+        _apply_fail(ap_state, pair,
+                    f"drift remains after apply "
+                    f"(recheck={v2.get('status')})")
+        v["apply_skip_reason"] = (
+            f"drift remains after apply "
+            f"(recheck={v2.get('status')})")
+        v["detail"] += (" [auto-apply ran; drift remains — "
+                        "see journal]")
+        apply_notes.append(
+            f"- {done_label} {v['playbook']}@{host} but "
+            f"drift remains (recheck={v2.get('status')})")
 
 
 def _apply_fail(apair_state: dict, pair: str, why: str) -> None:
@@ -459,7 +1024,7 @@ def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
     sig = hashlib.sha1(sig_src.encode()).hexdigest()[:8]
     slug = re.sub(r"[^a-z0-9]+", "-", v["playbook"].lower()).strip("-")
     changes = v.get("changes") or []
-    return {
+    row = {
         "id": f"converge-{host}-{slug}-{sig}",
         "kind": "converge-drift",
         "host": host,
@@ -477,6 +1042,12 @@ def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
         "source": f"docs/ssot/kanban/cards/{CARD_PREFIX}{host}.yml",
         "at": ts,
     }
+    # conditional key: digest-only surfaces carry the flag so bench rows
+    # can tell 'policy escalates because unsafe' from 'policy escalates
+    # because this loop never applies this playbook at all'.
+    if v.get("pb_path") in DIGEST_ONLY_PLAYBOOKS:
+        row["digest_only"] = True
+    return row
 
 
 def _row_fp(row: dict) -> str:
@@ -512,6 +1083,232 @@ def emit_fixture_rows(out: Path, rows: list[dict]) -> tuple[int, int]:
             f.write(json.dumps(row) + "\n")
             written += 1
     return written, skipped
+
+
+# ------------------------------------------- phase 3: consultant lane
+# OPS-1712. Drift items that fail classify_apply get an advisory verdict
+# from a LiteLLM consult alias. Verdicts never change the apply decision
+# unless CONVERGE_CONSULT_APPLY=1 AND consult_apply_safe passes — the
+# deterministic whitelist stays the only unattended-apply path by
+# default. Prompts reuse the evidence-only fixture_task_text so the
+# consultant sees exactly what the bench rows carry (no policy leakage).
+CONSULT = os.environ.get("CONVERGE_CONSULT", "1") != "0"
+CONSULT_MODEL = os.environ.get("CONVERGE_CONSULT_MODEL", "consult-flash")
+CONSULT_MODEL_MANUAL = os.environ.get(
+    "CONVERGE_CONSULT_MODEL_MANUAL", "consult-pro")
+CONSULT_TIMEOUT = int(os.environ.get("CONVERGE_CONSULT_TIMEOUT", "30"))
+CONSULT_MAX_CALLS = int(os.environ.get("CONVERGE_CONSULT_MAX_CALLS", "8"))
+CONSULT_APPLY = os.environ.get("CONVERGE_CONSULT_APPLY", "0") == "1"
+# Output cap, not a target — thinking aliases (consult-claude/fable,
+# gemini-3.1-pro) burn reasoning tokens before the verdict word, so a
+# small cap returns content=null. flash stays cheap regardless.
+CONSULT_MAX_TOKENS = int(os.environ.get("CONVERGE_CONSULT_MAX_TOKENS",
+                                        "2048"))
+
+_CONSULT_VERDICT_RE = re.compile(r"^\s*(answer|escalate)\b", re.I)
+
+
+def consult_api_key() -> str:
+    """First non-empty consult-capable LiteLLM key. Only the ada virtual
+    key currently has consult-* model access on the gateway — the
+    chaba/bench/eval keys 403 (verified 2026-12-05)."""
+    for var in ("LITELLM_KEY", "LITELLM_KEY_CONSULT", "LITELLM_KEY_ADA",
+                "LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA"):
+        k = os.environ.get(var)
+        if k:
+            return k
+    return ""
+
+
+def consult_endpoint() -> str:
+    """LiteLLM chat-completions URL. LITELLM_URL may be a bare host or
+    already carry /v1 (litellm-*.env files store the OpenAI base_url
+    form) — normalize both."""
+    base = os.environ.get(
+        "LITELLM_URL", "http://100.102.134.91:4000").rstrip("/")
+    if base.endswith("/v1"):
+        base = base[:-3]
+    return f"{base}/v1/chat/completions"
+
+
+def consult_model_for(v: dict) -> str:
+    """manual-pattern-flagged items go to the stronger alias."""
+    return CONSULT_MODEL_MANUAL if _change_flags(
+        v.get("changes") or []) else CONSULT_MODEL
+
+
+def consult_prompt(v: dict, host: str) -> str:
+    return (
+        "You are an AI consultant for an Ansible converge pipeline. "
+        "Decide whether the pending drift below is safe to auto-apply "
+        "('answer') or must go to human review ('escalate'). The "
+        "playbook is the declared source of truth for these paths, but "
+        "secrets or credentials, NetworkManager/manual overrides, and "
+        "anything not clearly routine always escalate.\n"
+        "Reply with 'answer' or 'escalate' as the first word, then one "
+        "short reason.\n\n"
+        + fixture_task_text(v, host)
+        + "\nHuman apply command: " + fix_command(
+            v["playbook"], host, v.get("apply_var", "")))
+
+
+def parse_consult_verdict(text: str) -> tuple:
+    """(verdict, reason). verdict is answer|escalate|error — anything
+    that doesn't open with a verdict word is an error, never a guess."""
+    m = _CONSULT_VERDICT_RE.match(text or "")
+    if not m:
+        return "error", (text or "")[:160]
+    reason = (text[m.end():].strip(" \n:-—") or "")[:200]
+    return m.group(1).lower(), reason
+
+
+def ask_consult(model: str, prompt: str) -> dict:
+    """One LiteLLM chat call — same conventions as consultant-bench.py
+    (urllib POST, temp 0, key from env). Never raises."""
+    headers = {"Content-Type": "application/json"}
+    key = consult_api_key()
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    payload = {"model": model,
+               "messages": [{"role": "user", "content": prompt}],
+               "max_tokens": CONSULT_MAX_TOKENS, "temperature": 0.0}
+    req = urllib.request.Request(
+        consult_endpoint(), data=json.dumps(payload).encode(),
+        headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=CONSULT_TIMEOUT) as r:
+            resp = json.loads(r.read() or b"{}")
+        text = (resp.get("choices") or [{}])[0].get(
+            "message", {}).get("content", "")
+        verdict, reason = parse_consult_verdict(text)
+        return {"verdict": verdict, "reason": reason, "model": model}
+    except Exception as e:
+        return {"verdict": "error",
+                "reason": f"{type(e).__name__}: {e}"[:160],
+                "model": model}
+
+
+def _consult_fp(v: dict, host: str) -> str:
+    """Drift-substance fingerprint for consult caching — same basis as
+    fixture_row's id sig (playbook + changed task names) plus host, so
+    persistent drift consults once, not daily."""
+    sig_src = (v.get("pb_path", "") + "|" + host + "|" +
+               ",".join(c["task"] for c in v.get("changes", [])))
+    return hashlib.sha1(sig_src.encode()).hexdigest()[:12]
+
+
+def consult_eligible(v: dict) -> bool:
+    """Only real drift verdicts consult — errors/unreachable have no
+    diff evidence to judge."""
+    return v.get("status") == "drift"
+
+
+# Modules a confident consult verdict may extend auto-apply to — strictly
+# adjacent to the deterministic whitelist. command/shell/raw, package
+# upgrades (state=latest, upgrade=dist|full), unit masks, user/group/cron
+# and everything unmapped stay human regardless of verdict.
+def _adjacent_module_ok(base: str, args) -> bool:
+    txt = _args_text(args).lower()
+    if base == "get_url":
+        return bool(re.search(r"checksum\s*[:=]", txt))
+    if base in ("systemd", "service"):
+        if re.search(r"masked\s*[:=]\s*(yes|true)\b", txt):
+            return False
+        return bool(re.search(r"state\s*[:=]\s*(restarted|reloaded)\b",
+                              txt)) and \
+            bool(re.search(r"name\s*[:=]\s*\S", txt))
+    return False
+
+
+def consult_apply_safe(v: dict, pmap: dict) -> tuple:
+    """(ok, why-not) for CONVERGE_CONSULT_APPLY=1. A consult 'answer'
+    may auto-apply ONLY when every changed task is whitelisted-safe or
+    whitelisted-adjacent, no diff touches MANUAL_PATTERNS, the change
+    count is under the cap, and the deterministic skip wasn't a circuit
+    breaker (suspended / apply-failed / drift-remains)."""
+    if v.get("status") != "drift":
+        return False, "not drift-status"
+    if v.get("pb_path") in DIGEST_ONLY_PLAYBOOKS:
+        return False, "digest-only playbook — no consult-apply"
+    if _change_flags(v.get("changes") or []):
+        return False, "manual-pattern flags present"
+    skip = str(v.get("apply_skip_reason") or "")
+    if skip.startswith(("suspended:", "apply failed", "drift remains")):
+        return False, f"deterministic breaker: {skip[:60]}"
+    changes = v.get("changes") or []
+    if not changes:
+        return False, "no parsed changes"
+    if len(changes) > APPLY_MAX_CHANGES:
+        return False, f"{len(changes)} changed tasks > {APPLY_MAX_CHANGES}"
+    for ch in changes:
+        blob = ch["task"] + "\n" + "\n".join(ch.get("diffs") or [])
+        if manual_tag(blob):
+            return False, "manual-pattern in diff"
+        entries = pmap.get(ch["task"])
+        if not entries:
+            return False, f"task unmapped: {ch['task'][:60]}"
+        for mod, args in entries:
+            ok, base, _ = module_safe(mod, args)
+            if not ok and not _adjacent_module_ok(base, args):
+                return False, f"module {base} not consult-adjacent"
+    return True, "ok"
+
+
+def run_consults(host: str, actionable: list, ts: str,
+                 cst: dict, cstats: dict, budget: list) -> tuple:
+    """Consult every eligible drift item not already verdict-cached.
+    Returns (comment_lines, post_recs): lines for verdicts not yet
+    audit-posted, and the state records to mark `posted` once the
+    comment lands — a cached verdict whose card post failed retries
+    the post next run without re-billing the model."""
+    lines = []
+    posts = []
+    for v in actionable:
+        if not consult_eligible(v):
+            continue
+        fp = _consult_fp(v, host)
+        rec = cst.get(fp)
+        if rec and rec.get("verdict") in ("answer", "escalate"):
+            v["consult"] = dict(rec, fp=fp)
+            if not rec.get("posted"):
+                lines.append(_consult_line(v, rec))
+                posts.append(rec)
+            continue
+        if budget[0] <= 0:
+            v["consult"] = {"verdict": "skipped",
+                            "reason": "consult call budget exhausted",
+                            "model": "-", "fp": fp}
+            continue
+        budget[0] -= 1
+        cstats["calls"] += 1
+        model = consult_model_for(v)
+        res = ask_consult(model, consult_prompt(v, host))
+        if res["verdict"] == "error":
+            cstats["errors"] += 1
+            v["consult"] = {**res, "fp": fp}
+            sys.stderr.write(
+                f"converge-check: consult {v['playbook']}@{host} "
+                f"{model} error: {res['reason']}\n")
+            continue
+        # deterministic policy escalates every consult-eligible item —
+        # agreement is the consultant reaching the same verdict
+        agree = res["verdict"] == "escalate"
+        cstats["agree" if agree else "disagree"] += 1
+        rec = {"verdict": res["verdict"], "reason": res["reason"],
+               "model": res["model"], "at": ts, "agree": agree,
+               "fp": fp}
+        cst[fp] = rec
+        v["consult"] = dict(rec)
+        lines.append(_consult_line(v, rec))
+        posts.append(rec)
+    return lines, posts
+
+
+def _consult_line(v: dict, rec: dict) -> str:
+    agree = "agrees" if rec.get("agree") else "DISAGREES"
+    return (f"  - {v['playbook']}: consult={rec['verdict']} "
+            f"({rec.get('model', '?')}, {agree} w/ policy) — "
+            f"{rec.get('reason', '')[:140]}")
 
 
 # ------------------------------------------------------------ board-api
@@ -574,37 +1371,49 @@ def comment(card_id: str, text: str) -> bool:
     return ok
 
 
-def ensure_card(host: str, items: list[dict]) -> bool:
-    """Create or reopen the per-host digest card. True when known-open."""
-    card_id = f"{CARD_PREFIX}{host}"
-    exists = card_state(card_id)
-    names = "; ".join(v["playbook"] for v in items)[:300]
+FLEET_CARD_ID = "converge-digest-fleet"
+
+
+def ensure_fleet_card(preview: dict[str, list]) -> bool:
+    """Create or reopen the single fleet digest card (card
+    kanban-review-heap-auto-triage — per-host converge-digest-<host>
+    cards batched into one surface). `preview` = {host: [verdicts]}
+    pending BEFORE this run's auto-apply/consult phases; used only for
+    the card note. True when known-open."""
+    exists = card_state(FLEET_CARD_ID)
     if exists == "missing":
+        per_host = "; ".join(
+            f"{h}: {len(v)} playbook(s)"
+            for h, v in sorted(preview.items()))[:600]
         body = {
-            "id": card_id,
-            "title": f"Ansible converge digest — {host} drift "
-                     f"(--check --diff)",
+            "id": FLEET_CARD_ID,
+            "title": "Ansible converge digest — fleet drift "
+                     "(--check --diff)",
             "column": "review",
             "review_kind": "triage",
             "program": "chaba-ci",
             "priority": "medium",
-            "tags": ["ops", "ansible", "converge", "digest", host],
+            "tags": ["ops", "ansible", "converge", "digest"],
             "brief": ("Scheduled converge-check (scripts/ops/"
-                      "converge-check.py, OPS-1675 phase 1) ran the safe "
-                      "converge playbooks with --check --diff and found "
-                      "pending changes. Each comment lists the playbook, "
+                      "converge-check.py, OPS-1675) ran the safe "
+                      "converge playbooks with --check --diff across "
+                      "the fleet and found pending changes. ONE card "
+                      "batches every host (was per-host cards — card "
+                      "kanban-review-heap-auto-triage); each comment "
+                      "is prefixed by host and lists the playbook, "
                       "the would-change tasks, diff excerpts and the "
-                      "exact apply command. No auto-apply — apply is a "
-                      "human/agent decision; the card auto-closes when "
-                      "the host converges."),
-            "note": (f"{len(items)} converging playbook(s) pending on "
-                     f"{host}: {names}. Generated by converge-check — "
-                     f"do not dispatch."),
-            "help": ("Reproduce: " + fix_command(
-                items[0]["playbook"], host, items[0]["apply_var"])
-                .replace(" -e ", " --check --diff -e ")
-                + " (drop --check --diff to apply). Playbooks under "
-                "ansible/playbooks/."),
+                      "exact apply command. Whitelisted-module drift "
+                      "auto-applies and re-verifies; everything else "
+                      "gets an advisory consultant verdict (OPS-1712) "
+                      "and stays for human review; the card "
+                      "auto-closes when the whole fleet converges."),
+            "note": (f"Pending converge drift — {per_host}. "
+                     "Generated by converge-check — do not dispatch."),
+            "help": ("Reproduce per host: cd ~/CascadeProjects/chaba "
+                     "&& scripts/ansible-run.sh playbooks/<pb>.yml "
+                     "--limit <host> -e <apply_var>=true (add "
+                     "--check --diff to preview; drop it to apply). "
+                     "Playbooks under ansible/playbooks/."),
             "text": "auto-card from converge-check",
             "from": "chaba",
         }
@@ -614,16 +1423,34 @@ def ensure_card(host: str, items: list[dict]) -> bool:
         sys.stderr.write(f"converge-check: card create failed: {msg}\n")
         return False
     if exists == "done":
-        ok, msg = post("/action", {"id": card_id, "do": "move",
+        ok, msg = post("/action", {"id": FLEET_CARD_ID, "do": "move",
                                    "column": "review", "from": "chaba"})
         if ok:
-            comment(card_id,
-                    f"[converge-check] drift reappeared on {host} — "
-                    f"card reopened. {names}")
+            comment(FLEET_CARD_ID,
+                    "[converge-check] fleet drift reappeared — card "
+                    "reopened.")
             return True
         sys.stderr.write(f"converge-check: reopen failed: {msg}\n")
         return False
     return exists == "open"
+
+
+def retire_legacy_cards(hosts: list[str]) -> None:
+    """Close leftover per-host converge-digest-<host> cards — the fleet
+    card is the single surface now. Best-effort; a close failure just
+    retries next run."""
+    for host in hosts:
+        lid = f"{CARD_PREFIX}{host}"
+        if lid == FLEET_CARD_ID or card_state(lid) != "open":
+            continue
+        comment(lid, "[converge-check] superseded — per-host digest "
+                     "cards batched into converge-digest-fleet (card "
+                     "kanban-review-heap-auto-triage). Closing.")
+        ok, msg = post("/action", {"id": lid, "do": "close",
+                                   "from": "chaba"})
+        if not ok:
+            sys.stderr.write(
+                f"converge-check: legacy close {lid} failed: {msg}\n")
 
 
 def load_state() -> dict:
@@ -662,8 +1489,7 @@ def digest_comment(host: str, items: list[dict], ts: str) -> str:
 
 def main() -> int:
     ts = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
-    runs = [(pb, host, var, run_check(pb, host, var))
-            for pb, host, var in CONVERGES]
+    runs = run_all_checks()
     hosts: dict[str, list[dict]] = {}
     for pb, host, var, v in runs:
         v["apply_var"] = var
@@ -686,12 +1512,35 @@ def main() -> int:
               f"  changes={nchg}  {v['detail'][:100]}")
 
     ap_state = st.setdefault("apply", {})
+    cst = st.setdefault("consult", {})
+    cstats = st.setdefault("consult_stats",
+                           {"calls": 0, "agree": 0, "disagree": 0,
+                            "errors": 0})
+    consult_budget = [CONSULT_MAX_CALLS]   # paid calls per run, all hosts
     emit_path = _emit_fixtures_arg()
     review_rows: list[dict] = []
+
+    # ---- fleet digest card (kanban-review-heap-auto-triage) ---------
+    # ONE card batches every host's drift — was converge-digest-<host>
+    # per host per run. Board writes are deferred into `outbox` during
+    # the per-host loop (auto-apply/consult mutate `actionable`, so the
+    # card is only ensured once the final pending set is known) and
+    # flushed after the loop. Entry kinds: apply | consult | digest |
+    # converged — digest entries carry the host signature state to
+    # stamp only after the comment actually lands.
+    preview = {h: [v for v in items
+                   if v["status"] in ("drift", "error")]
+               for h, items in hosts.items()}
+    preview = {h: v for h, v in preview.items() if v}
+    outbox: list[dict] = []
+    converged_hosts: list[str] = []
+    pending_count = 0
+    pending_host_count = 0
+    today_ymd = datetime.now(ICT).strftime("%Y-%m-%d")
+
     for host, items in sorted(hosts.items()):
         actionable = [v for v in items if v["status"] in ("drift", "error")]
         skipped = [v for v in items if v["status"] == "unreachable"]
-        card_id = f"{CARD_PREFIX}{host}"
         hs = hstate.setdefault(host, {})
         apply_notes = []
         applied_ids: set = set()
@@ -721,41 +1570,54 @@ def main() -> int:
                     v["apply_skip_reason"] = why
                     v["detail"] += f" [auto-apply skipped: {why}]"
                     continue
-                res = run_apply(v["pb_path"], host, v["apply_var"])
-                if res["rc"] != 0:
-                    _apply_fail(ap_state, pair,
-                                f"apply rc={res['rc']}")
-                    v["apply_skip_reason"] = f"apply failed rc={res['rc']}"
-                    sys.stderr.write(
-                        f"converge-check: apply {v['pb_path']}@{host} "
-                        f"rc={res['rc']}\n{res['out'][-1500:]}\n")
-                    apply_notes.append(
-                        f"- auto-apply FAILED {v['playbook']}@{host} "
-                        f"rc={res['rc']} — left on digest")
-                    continue
-                v2 = run_check(v["pb_path"], host, v["apply_var"])
-                if v2.get("status") == "clean":
-                    ap_state.get("failures", {}).pop(pair, None)
-                    actionable.remove(v)
-                    applied_ids.add(id(v))
-                    apply_notes.append(
-                        f"- auto-applied {v['playbook']}@{host} — "
-                        f"verified clean ({', '.join(mods)})")
-                else:
-                    _apply_fail(ap_state, pair,
-                                f"drift remains after apply "
-                                f"(recheck={v2.get('status')})")
-                    v["apply_skip_reason"] = (
-                        f"drift remains after apply "
-                        f"(recheck={v2.get('status')})")
-                    v["detail"] += (" [auto-apply ran; drift remains — "
-                                    "see journal]")
-                    apply_notes.append(
-                        f"- auto-applied {v['playbook']}@{host} but "
-                        f"drift remains (recheck={v2.get('status')})")
+                _apply_and_recheck(v, host, ap_state, apply_notes,
+                                   actionable, applied_ids,
+                                   "auto-apply", "auto-applied", mods)
         elif AUTO_APPLY and yaml is None:
             sys.stderr.write("converge-check: pyyaml missing — "
                              "auto-apply disabled this run\n")
+
+        # ---- phase 3: consultant lane -------------------------------
+        # Advisory verdicts on drift that failed classify_apply. The
+        # deterministic policy is unchanged — consult only annotates.
+        consult_lines: list = []
+        consult_posts: list = []
+        if CONSULT:
+            consult_lines, consult_posts = run_consults(
+                host, actionable, ts, cst, cstats, consult_budget)
+            for n in consult_lines:
+                print(f"  {host}: consult{n}")
+
+        # phase 3b (opt-in): a confident consult 'answer' may apply
+        # whitelisted-adjacent drift only. Circuit-broken pairs never
+        # re-enter through the consultant; CONVERGE_AUTO_APPLY=0 keeps
+        # the whole run report-only.
+        if CONSULT_APPLY and AUTO_APPLY and yaml is not None:
+            suspended = ap_state.get("suspended", {})
+            for v in list(actionable):
+                if v.get("status") != "drift":
+                    continue
+                if (v.get("consult") or {}).get("verdict") != "answer":
+                    continue
+                pair = f"{v['pb_path']}@{host}"
+                if pair in suspended:
+                    continue
+                ok, why = consult_apply_safe(
+                    v, playbook_module_map(v["pb_path"]))
+                if not ok:
+                    apply_notes.append(
+                        f"- consult-apply blocked "
+                        f"{v['playbook']}@{host}: {why}")
+                    continue
+                _apply_and_recheck(v, host, ap_state, apply_notes,
+                                   actionable, applied_ids,
+                                   "consult-apply", "consult-applied")
+        elif CONSULT_APPLY and yaml is None:
+            sys.stderr.write("converge-check: pyyaml missing — "
+                             "consult-apply disabled this run\n")
+        elif CONSULT_APPLY and not AUTO_APPLY:
+            sys.stderr.write("converge-check: CONVERGE_AUTO_APPLY=0 — "
+                             "consult-apply disabled this run\n")
 
         # consultant fixture rows — every drift verdict, labelled by the
         # deterministic policy outcome (applied -> answer, else escalate)
@@ -773,46 +1635,95 @@ def main() -> int:
             if skipped:
                 print(f"  {host}: all reachable checks clean "
                       f"({len(skipped)} unreachable — portable host)")
-            if card_state(card_id) == "open":
-                close_text = (f"[converge-check {ts}] {host} converged — "
-                              f"all --check --diff runs clean. Closing.")
-                if apply_notes:
-                    close_text = ("[converge-check] auto-apply "
-                                  "results:\n" + "\n".join(apply_notes)
-                                  + "\n\n" + close_text)
-                comment(card_id, close_text)
-                ok, msg = post("/action", {"id": card_id, "do": "close",
-                                           "from": "chaba"})
-                if not ok:
-                    sys.stderr.write(
-                        f"converge-check: close {card_id} failed: {msg}\n")
+            if hs.get("signature"):
+                converged_hosts.append(host)
             hs["signature"] = ""
             hs["last_comment"] = ""
+            # auto-apply audit still belongs on the fleet card when one
+            # stays open for other hosts — flushed post-loop.
+            if apply_notes:
+                outbox.append({"kind": "apply", "host": host,
+                               "text": (f"[converge-check {ts}] "
+                                        f"auto-apply results on {host}:\n"
+                                        + "\n".join(apply_notes))})
             continue
 
+        pending_count += len(actionable)
+        pending_host_count += 1
         sig = "|".join(sorted(
             f"{v['playbook']}:{v['status']}:{v['detail']}:"
             f"{','.join(c['task'] for c in v.get('changes', []))}"
             for v in actionable))
-        card_ok = ensure_card(host, actionable)
-        if not card_ok:
-            continue
         if apply_notes:
-            comment(card_id,
-                    f"[converge-check {ts}] auto-apply results on {host}:\n"
-                    + "\n".join(apply_notes))
+            outbox.append({"kind": "apply", "host": host,
+                           "text": (f"[converge-check {ts}] auto-apply "
+                                    f"results on {host}:\n"
+                                    + "\n".join(apply_notes))})
+        if consult_lines:
+            head = (f"[converge-check {ts}] consultant verdicts on "
+                    f"{host} (advisory — deterministic policy "
+                    f"unchanged; totals {cstats['calls']} calls / "
+                    f"{cstats['agree']} agree / {cstats['disagree']} "
+                    f"disagree / {cstats['errors']} errors):")
+            outbox.append({"kind": "consult", "host": host,
+                           "posts": consult_posts,
+                           "text": head + "\n"
+                                   + "\n".join(consult_lines)})
         if sig != hs.get("signature", ""):
-            comment(card_id, digest_comment(host, actionable, ts))
-            hs["signature"] = sig
-            hs["last_comment"] = ts
-        else:
-            today = datetime.now(ICT).strftime("%Y-%m-%d")
-            if hs.get("last_comment", "")[:10] != today:
-                comment(card_id,
-                        f"[converge-check {ts}] {host} still has "
-                        f"{len(actionable)} pending converge item(s) — "
-                        f"unchanged.")
-                hs["last_comment"] = ts
+            outbox.append({"kind": "digest", "host": host, "hs": hs,
+                           "sig": sig, "ts": ts,
+                           "text": digest_comment(host, actionable, ts)})
+        # unchanged pending set: no per-host comment — the fleet
+        # heartbeat below covers 'still pending' once a day.
+
+    # ---- flush the fleet card --------------------------------------
+    retire_legacy_cards(sorted(hosts))
+    fleet_open = card_state(FLEET_CARD_ID) == "open"
+    if pending_count:
+        if ensure_fleet_card(preview):
+            posted = False
+            for e in outbox:
+                if comment(FLEET_CARD_ID, e["text"]):
+                    posted = True
+                    if e["kind"] == "digest":
+                        e["hs"]["signature"] = e["sig"]
+                        e["hs"]["last_comment"] = e["ts"]
+                    elif e["kind"] == "consult":
+                        for rec in e.get("posts") or []:
+                            rec["posted"] = ts
+            if posted:
+                st["last_fleet_comment"] = today_ymd
+            # daily heartbeat when the pending set is unchanged and
+            # nothing else was posted this run
+            if (not posted
+                    and str(st.get("last_fleet_comment", ""))[:10]
+                    != today_ymd):
+                comment(FLEET_CARD_ID,
+                        f"[converge-check {ts}] fleet digest — "
+                        f"{pending_count} pending converge item(s) "
+                        f"across {pending_host_count} host(s), "
+                        f"unchanged since last digest.")
+                st["last_fleet_comment"] = today_ymd
+        # ensure failed -> outbox dropped; hs signatures unstamped so
+        # the digests re-post next run (same as the old card_ok gate)
+    elif fleet_open:
+        # fleet converged — deliver queued auto-apply audit comments,
+        # then close
+        for e in outbox:
+            comment(FLEET_CARD_ID, e["text"])
+        close_text = (f"[converge-check {ts}] fleet converged — all "
+                      f"--check --diff runs clean across "
+                      f"{len(hosts)} host(s). Closing.")
+        if converged_hosts:
+            close_text += (" Cleaned this run: "
+                           + ", ".join(converged_hosts) + ".")
+        comment(FLEET_CARD_ID, close_text)
+        ok, msg = post("/action", {"id": FLEET_CARD_ID, "do": "close",
+                                   "from": "chaba"})
+        if not ok:
+            sys.stderr.write(
+                f"converge-check: close {FLEET_CARD_ID} failed: "
+                f"{msg}\n")
 
     if emit_path:
         out = Path(emit_path)

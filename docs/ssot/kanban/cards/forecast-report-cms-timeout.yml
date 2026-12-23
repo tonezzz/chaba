@@ -1,0 +1,30 @@
+id: forecast-report-cms-timeout
+title: 'gold-forecast-eval: cms=failed read-timeout after UTC fix — investigate endpoint'
+column: backlog
+updated: 2026-12-19 20:01
+brief: 'After fixing forecast_report.py UTC bug (2026-12-15), report runs but logs ''cms=failed: The read operation
+  timed out'' — CMS write path timing out while tg=sent works. Verify the daily forecast report reaches its durable
+  surface.'
+priority: low
+tags:
+- trading
+- ops
+- forecast
+spec: 'On tony-dell: check forecast_report.py cms write path (endpoint, timeout, retries); run once manually; confirm
+  whether report.md lands on the CMS surface or silently drops. Fix timeout or fail loudly. Small.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+ref: OPS-2564
+comms:
+- at: 2026-12-15 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+spec_verified: '2026-12-19'

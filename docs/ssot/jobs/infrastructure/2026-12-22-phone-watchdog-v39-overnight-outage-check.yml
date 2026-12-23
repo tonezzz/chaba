@@ -1,0 +1,124 @@
+id: 2026-12-22-phone-watchdog-v39-overnight-outage-check
+title: chaba-phone — overnight outage diagnosis 2026-12-22 06:52 +07 (tailnet up, ALL TCP dead, no remote recovery path)
+card: phone-watchdog-v39-overnight-outage-check
+ref: OPS-2961
+date: 2026-12-22
+dispatch: 20261222-065448-status-check-2026-12-22-06-52-
+status: diagnosed — phone OS+tailscaled alive, all service/adbd listeners dead; physical recovery required
+
+source: |
+  Dispatch task: chaba-phone (100.92.65.6) tailscale-active via DERP but
+  TCP 22/5555/8000/8022 refused from the Devin VM; v3.9 had passed a
+  natural-lock verification 21:42:35-21:55:31 +07 (48/48 clean samples).
+  Diagnose from idc03 via fleet ssh; recover via established watchdog
+  path if adb reachable; else report exact manual recovery.
+
+watchdog_state: |
+  phone-watchdog.service on idc03 healthy: v3.9 daemon (PID 1574926,
+  Type=simple Restart=always, up since 2026-12-21 17:37:44 +07), timer
+  backstop active. routine_thaw=widget-helper, inuse_gate=on,
+  immunity_test=off. Still cycling discover() (~15s cadence + 600s
+  scan throttle); heartbeats continue mode=guard locked=no ssh=fail
+  ep=none — daemon itself is NOT the problem.
+
+outage_timeline: |
+  All times +07, from ~/.local/state/phone-watchdog.log on idc03:
+  - 21:55:31 — end of clean v3.9 natural-lock verification (48/48).
+  - 00:37-00:41 — flap episode 1: adb endpoint dead/alive ~60s cycles,
+    ssh ok->fail 00:40:54, fail->ok 00:41:33 (self-recovered, 39s).
+  - 01:04-01:07 — flap episode 2: poke gaps, no ssh transition logged
+    (self-recovered inside the gap).
+  - 03:55:54 — LAST healthy heartbeat: locked=yes ssh=ok ep=100.92.65.6:5555.
+  - 03:59:37 — first anomaly: poke gap 17s; adb endpoint dead 03:59:43;
+    adb up 03:59:57 — transport flapping begins (same signature as the
+    2026-12-21 18:46 incident).
+  - 04:00:48 — ssh ok->fail (mode=guard).
+  - 04:02:32 — ssh fail 122s -> Termux foreground escalation armed
+    (POKE_FG_FLAG; pokes append FG_THAW=am start TermuxActivity).
+  - 04:03-04:15 — adb keeps flapping dead/up ~50-70s; wake sequences
+    fire on each up; ssh never recovers.
+  - 04:15:32 — LAST adb contact: "adb endpoint 100.92.65.6:5555 dead".
+    No adb/ssh activity logged since (~3h at diagnosis time).
+  - Heartbeats continue every ~5-26min (loop mostly blocked inside
+    discover() retries) with ssh=fail ep=none through 07:00.
+
+live_probes_0700: |
+  From idc03 (all ~07:00 +07):
+  - tailscale ping 100.92.65.6 -> pong via DIRECT 124.120.213.156:60727
+    in 89ms (not DERP from idc03; same home-NAT IP as tony-dell/tony-omen/
+    mn01). Phone OS + tailscaled definitively alive and well-networked.
+  - adb connect 100.92.65.6:5555 -> "Connection refused" (fast RST —
+    host reachable, nothing listening).
+  - TCP 5555/8022/8000/22 via /dev/tcp -> all closed.
+  - FULL port scan 1-65535 on 100.92.65.6 (asyncio, same technique as
+    watchdog scan_adb_port) -> ZERO open ports. No adbd tcpip, no
+    wireless-debugging TLS listener anywhere in ephemeral range, no
+    sshd, no phoneapp.
+  - adb mdns services -> empty (expected: mDNS is link-local, cannot
+    cross tailscale).
+  - adb connect 192.168.2.78:5555 (PHONE_LAN fallback) -> unreachable;
+    idc03 has no route to the home LAN (ip route sends it out eth0 to
+    the DC gateway). LAN path is a dead end from idc03 regardless.
+  - phone-watchdog.sh --once -> "ssh unreachable - adb wake" ->
+    discover() exhausted -> "no adb endpoint" rc=1 (logged 07:00:08/
+    07:00:22). Established recovery path attempted: NO adb endpoint
+    exists to recover through.
+
+interpretation: |
+  Signature = phone OS restarted or Termux+adbd both died ~04:15 while
+  tailscaled survived/restarted (it is a persistent/always-on-VPN app).
+  Evidence against a simple CachedFreezer freeze: adbd is a system
+  process immune to the UID cgroup freeze — during freezes adb shell
+  keeps working (runbook). Here adb TCP itself refuses, meaning the
+  adbd listener is gone: tcpip :5555 is runtime state lost on adbd
+  restart/reboot, and NO wireless-debugging TLS port is listening
+  (full scan), so the reboot-surviving fallback is also absent.
+  sshd :8022 + phoneapp :8000 dead = Termux process not running.
+  termux-boot (00-start.sh -> start-all.sh) is installed per
+  ssot.apps.android-node.yml — a clean FULL reboot should have restored
+  sshd via BOOT_COMPLETED. It did not -> most consistent with an
+  Android runtime soft-restart (system_server crash: kills all apps,
+  delivers NO BOOT_COMPLETED) or a boot where the Termux boot chain
+  failed. Cannot distinguish remotely — no shell access remains.
+  Recurring pre-outage flaps (00:37, 01:04, 03:59) match the known
+  deep-doze/transport instability; the 04:15 event was terminal.
+
+widget_helper_fallback: |
+  routine_thaw=widget-helper was armed; during the 04:03-04:15 flap
+  window pokes fired (incl. FG_THAW escalation after ssh-fail 122s) but
+  the adb transport itself was dead/dying — the widget/FileReceiver
+  thaws never got a live shell. After 04:15:32 there is no adb at all,
+  so no on-phone poke path (widget, FileReceiver, or TermuxActivity)
+  can execute. Fallback behavior is moot, not failed: it never had a
+  transport to run on. No widget token material was read or logged.
+
+recovery_required: |
+  PHYSICAL/MANUAL — no remote path exists (adb dead, ssh dead,
+  phoneapp dead, mDNS empty, LAN unrouted, TLS adb absent):
+  1. Physically unlock the phone (fingerprint/PIN).
+  2. Open the Termux app once — clears any force-stop and starts the
+     process; sshd :8022 + phoneapp :8000 + svc.sh respawn loops
+     self-heal in ~1-2min. If services do not come back, run
+     `bash ~/start-all.sh` inside Termux (idempotent).
+  3. Watchdog self-detection: idc03 phone-watchdog probes ssh ~every
+     60s; on recovery it logs ssh fail->ok and runs start-all.sh
+     itself — no agent action needed for service heal once Termux runs.
+  4. To restore the adb guard/poke path (without it the phone is
+     defenseless against the CachedFreezer blackout cycle returning):
+     Settings -> Developer options -> Wireless debugging ON (port is
+     ephemeral — I can re-scan 30000-50000 and adb-connect; RSA keys
+     already authorized, no pairing needed on MagicOS), OR USB cable +
+     `adb tcpip 5555`.
+  5. Root-cause follow-ups for Tony: Honor Settings -> Battery -> App
+     launch -> com.termux -> Manage manually (auto-launch + secondary
+     launch + run in background) — STILL the pending durable fix;
+     check Honor "scheduled power on/off" and scheduled-restart
+     settings as a possible ~04:15 trigger; consider Termux:Boot
+     verification after next reboot.
+
+verification: |
+  After physical recovery, verify from idc03:
+  ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 'echo ok'
+  curl -s http://100.92.65.6:8000/status.json
+  tail ~/.local/state/phone-watchdog.log   # expect ssh fail->ok +
+  # "ssh recovered - running start-all.sh on phone"

@@ -1,0 +1,263 @@
+id: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
+title: idc03 disk 89% — mddb data 93G + backups 68G; needs retention/GC decision
+column: done
+updated: 2026-12-23 07:03
+tags:
+- idc03
+- disk
+- mddb
+- sweep-2026-12-12
+spec: '2026-12-12 sweep: idc03 / at 89% (257G/290G), drift threshold 85%.
+
+
+  Breakdown of /home/tony (214G): .config/containers/*/data = mddb 44G + mddb-ops 36G(+3G stale mddb.db.precompact-1796536549
+  leftover from 12-06) + mddb-cms 11G; restic-offsite 38G; mddb-backups 30G; .local 21G; CascadeProjects 14G.
+
+
+  podman image prune freed ~0 (images in use). Quick win: delete the 3G precompact leftover after verifying compaction
+  completed 12-06.
+
+
+  DECISIONS: mddb collection retention/GC policy (host-logs is highest-volume), restic-offsite prune policy, whether
+  mddb-backups 30G duplicates restic-offsite.
+
+
+  DONE WHEN: / < 80% with a documented retention policy.'
+ref: MEM-2190
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 17:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.92 > 0.7)'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 17:17
+  from: tony-dell
+  text: claimed
+- at: 2026-12-12 17:18
+  from: chaba
+  text: started devin-task-25691212-171806-2026-12-12-sweep-idc03-at-89-2 on tony-dell (dispatch)
+- at: 2026-12-12 17:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): `/home/tony/ada-nest-videos` in card text is stale — real archive is `tony-dell:;
+    [authelia-totp-sso-pilot] primer injected 8 lesson(s): [idc03-earlyoom-parity] D; [conformance-ocb-playbook-registry-gap]
+    merge-sweep: landing devin-task-20261206; [dispatch-runner-liveness-stale-run-1-log-b5d53c] merge-sweep: landing
+    devin-tas; [job-auto-health-tony-dell] [job-health-sweep] NEW failure on tony_dell: log-shi; [job-auto-health-tony-dell]
+    [job-health-sweep] NEW failure on'
+- at: 2026-12-12 17:18
+  from: devin
+  text: dispatch picked up — verifying idc03 disk state, precompact leftover, and backup duplication before any
+    deletes
+- at: 2026-12-12 17:30
+  from: devin
+  text: 'progress: 90%->84% so far. Deleted precompact rollback (emergency clause <50G free), ran first-ever mddb-backup-offload
+    (12GiB -> idc02, rsync in flight), image prune -a (+3.8G), HF whisper cache (+4G), UNVERIFIED backup artifact
+    (+3.9G), stale devin CLI versions. Retention policy doc drafted at docs/ssot/jobs/infrastructure/2026-12-12-idc03-disk-sweep-retention.yml.
+    Decisions escalated: restic-offsite has NO prune (39 snaps/38G unbounded), mddb-backup headroom guard unreachable
+    while ops DB=36G'
+- at: 2026-12-12 17:34
+  from: devin
+  text: 'raised request disk-done-79-was-90-but-3-retention-deci-4a5785: Disk done (79%, was 90%) but 3 retention
+    decisions need your call: (1) restic-offsite on idc03 has NO prune policy — 39 '
+- at: 2026-12-12 17:37
+  from: devin
+  text: 'DONE: / now 79% (229G/62G free, was 90%). Reclaimed ~29G: precompact rollback (emergency clause), first-ever
+    mddb-backup-offload run (12GiB -> idc02 verified+pruned), UNVERIFIED artifact, podman image prune -a, HF whisper
+    cache, stale devin versions/logs. All 3 mddb containers still running. Deliverables: docs/ssot/jobs/infrastructure/2026-12-12-idc03-disk-sweep-retention.yml
+    + dispatch outcome doc (commit 41bcf96). Open request raised for 3 retention decisions (restic-offsite prune,
+    backup head'
+- at: 2026-12-12 17:45
+  from: tony-dell
+  text: 'finished (ok): exit=0 91212-171806-2026-12-12-sweep-idc03-at-89-2/transcript.json | devin-task-25691212-171806-2026-12-12-sweep-idc03-a'
+- at: 2026-12-12 17:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 17:45
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:45
+  from: chaba
+  text: pushed dispatch/25691212-171806-2026-12-12-sweep-idc03-at-89-2 to origin
+- at: 2026-12-12 17:45
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because a p — close will block until merged"
+- at: 2026-12-12 17:45
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691212-171806-2026-12-12-sweep-idc03-at-89-2,
+    branch dispatch/25691212-171806-2026-12-12-sweep-idc03-at-89-2'
+- at: 2026-12-12 17:46
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691212-171806-2026-12-12-sweep-idc03-at-89-2 on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-12 18:46
+  from: tony
+  text: 'answered disk-done-79-was-90-but-3-retention-deci-4a5785: proceed'
+- at: 2026-12-12 18:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 18:47
+  from: chaba
+  text: 'answer-sweep: executed ''proceed'' -> queued for processing'
+- at: 2026-12-12 18:47
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 18:48
+  from: chaba
+  text: started devin-task-20261212-184801-2026-12-12-sweep-idc03-at-89-2 on tony-macbook (dispatch)
+- at: 2026-12-12 18:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] auto-merge not done: push
+    rejec; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] primer injected 8 lesson(s): `/; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b]
+    merge-sweep: no session/worktre; [authelia-totp-sso-pilot] primer injected 8 lesson(s): [idc03-earlyoom-parity]
+    D; [conformance-ocb-playbook-registry-gap] merge-sweep: landing devin-task-20261206; [dispatch-runner-liveness-stale-run-1-log-b5d53c]
+    merge-sweep'
+- at: 2026-12-12 18:48
+  from: devin
+  text: 'attempt 2 (tony-macbook): Tony answered proceed on the 3 retention decisions. Recovered prior deliverables
+    via cherry-pick (8c49fc2). Now executing: restic-offsite prune policy, mddb-ops regrowth/backup-headroom fix,
+    compaction cadence for leader+cms.'
+- at: 2026-12-12 19:16
+  from: devin
+  text: 'progress: restic-offsite prune ran clean but reclaimed ~0 (dedup — repo is 97% live referenced data); retention
+    policy codified anyway (monthly forget group-by host,tags keep-last4+weekly4 + prune, ssot.jobs.yml). Compaction
+    lane generalized to all 3 banks (-e mddb_compact_target), headroom gate relaxed 2x->1.2x+10GiB (compact-to can
+    never exceed input; lane assert already required 1.2x). cms compaction RUNNING now (gates passed, ~18min in).
+    ops+leader next.'
+- at: 2026-12-12 19:19
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=2 dur=1382s
+    git=8c49fc2664b host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 19:38
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1053s
+    git=8c49fc2664b host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 19:41
+  from: devin
+  text: 'progress: cms compact DONE+verified (11G->6.6G, 290317 docs ok, rollback deleted). ops compact DONE+verified
+    (36G->5.6G, 632303 docs ok, write probe 0s, 36G rollback deleted) — disk now 68% (96G free, was 79%). leader
+    compact RUNNING now (49G DB, gates passed, ~45-60min; watching replication to con01 after).'
+- at: 2026-12-12 19:56
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1066s
+    git=8c49fc2664b host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'verify ~20:15 (devin session): leader compact DONE - mddb data dir now 8.3G total (mddb.db 8.1GiB, was
+    ~49G); container healthy post-restart, writes flowing (binlog retention + stats OK at 20:06). All 3 banks compacted:
+    cms 11G->6.6G, ops 36G->5.6G, leader ~49G->8.1G. Disk now 55% (133G free) - was 89% at card open, 79% mid-sweep.
+    Restic prune ran (0 reclaimed, dedup) + monthly retention codified in ssot.jobs.yml. Card still doing - close
+    when running session confirms con01 replication healthy.'
+- at: 2026-12-12 20:16
+  from: devin
+  text: 'con01 replication VERIFIED healthy (devin ~20:16): leader ''replication leader started'' 20:13:39 currentLSN=8861532798;
+    follower ''streaming binlog'' 20:13:44 fromLSN=8861532798 = exact match, zero lag at connect. No stream errors
+    since reconnect; follower binlog actively written 20:15:13. All retention decisions executed + verified: disk
+    89%->55% (133G free), 3 banks compacted (ops 36G->5.6G, cms 11G->6.6G, leader ~49G->8.1G), restic monthly prune
+    codified. NOTE for later: con01 follower DB still '
+- at: 2026-12-12 20:16
+  from: devin
+  text: closed by devin
+- at: 2026-12-12 20:30
+  from: devin
+  text: 'DONE — all 3 retention decisions executed. idc03 / now 55% (133G free, was 79%). Compactions live-verified:
+    cms 11G->6.6G, ops 36G->5.6G, leader 49G->8.2G; con01 replication lag 0; all health 200. Codified: weekly per-bank
+    compact jobs (Sun ops/Mon cms/Wed leader), dell-restic-offsite-prune monthly, retention SSOT updated. Fixed
+    lane bugs en route: headroom gate 2x->1.2x, countsPending stats-warmup false-fail. Note: mddb-cms wedged ~1h
+    during triple warmup, restarted clean at 20:22 (vector index'
+- at: 2026-12-12 20:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 20:32
+  from: chaba
+  text: banked 2 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 20:32
+  from: chaba
+  text: pushed dispatch/20261212-184801-2026-12-12-sweep-idc03-at-89-2 to origin
+- at: 2026-12-12 20:32
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-12 20:32
+  from: chaba
+  text: auto-merged 87afa37b (dispatch/20261212-184801-2026-12-12-sweep-idc03-at-89-2) → origin/master
+- at: 2026-12-12 20:32
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-184801-2026-12-12-sweep-idc03-at-89-2,
+    branch dispatch/20261212-184801-2026-12-12-sweep-idc03-at-89-2'
+- at: 2026-12-14 07:01
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=38s
+    git=f1dfc90a216 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-16 07:18
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=877s
+    git=801b668c532 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-18 08:35
+  from: devin
+  text: 'RECURRENCE 2026-12-18: disk hit 100% (0 free) this morning — ansible unreachable, 27 idc03 job failures.
+    Root drivers now: mddb-cms container data 74G + mddb-ops 42G + mddb 17G (=133G container data, still growing),
+    restic-offsite 42G, /tmp leaked 85 stale merge-sweep-* dirs ~35G + takeout 2.1G. Mitigated to 83%/52G free by
+    deleting 2 stale precompact leftovers (15G) + /tmp merge-sweep/takeout/opencode (~37G). Maintenance playbook
+    compaction alone is not holding — mddb-cms growth rate exceeds it'
+- at: 2026-12-18 08:40
+  from: devin
+  text: '2026-12-18: recurrence tracked forward in SYS-0001 (idc03-disk-full-mddb-growth) — disk mitigated to 83%/52G
+    free via stale /tmp merge-sweep + precompact cleanup; open decision is permanent retention/GC policy for mddb-cms/mddb-ops
+    (growth exceeds compaction playbook). This card stays done as the historical record.'
+- at: 2026-12-21 07:00
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=40s
+    git=ec87884e544 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-23 07:03
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=17s
+    git=85f8c5ff29f host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 91212-171806-2026-12-12-sweep-idc03-at-89-2/transcript.json | devin-task-25691212-171806-2026-12-12-sweep-idc03-at-89-2.service:
+    Consumed 2min 26.874s CPU time over 19min 12.588s wall clock time, 901.6M memory peak, 676.1M memory swap peak.'
+  sweep:
+    session_gone: 2026-12-12 17:46
+  runner: tony-macbook
+claim:
+  since: 2026-12-12 18:47
+requests:
+- id: disk-done-79-was-90-but-3-retention-deci-4a5785
+  ask: 'Disk done (79%, was 90%) but 3 retention decisions need your call: (1) restic-offsite on idc03 has NO prune
+    policy — 39 snaps/38G in 3 weeks, grows forever; recommend monthly restic forget --keep-last 8 --prune from
+    tony-dell — approve policy+cadence? (2) mddb-backup headroom guard needs 2x dump size free — impossible while
+    mddb-ops DB is 36G, so nightly backups keep failing; compaction cant run either (needs 82G free, we have 62G)
+    — ops DB regrows ~5.5G/day, back over 80% in ~2 days. Options: shrink host-logs retention 3d->1d, move ops DB
+    off idc03, or expand disk. (3) leader :11023 (46G) + mddb-cms :11027 (11G) not on compaction cadence — extend
+    mddb-ops-compact to them? Full analysis: docs/ssot/jobs/infrastructure/2026-12-12-idc03-disk-sweep-retention.yml'
+  status: answered
+  at: 2026-12-12 17:34
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+  executed: 2026-12-12 queue
+review_kind: verify

@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Periodic snapshot of mcp-health status without desktop notifications.
-// Spawns mcp-health via the SSH wrapper, calls get_health_status, logs to file,
-// and posts to the focus inbox via board-api only when something is failing.
+// Spawns mcp-health via the SSH wrapper, calls check_health (the only tool
+// that writes health_checks rows — get_health_status is a pure read of
+// whatever the last interactive check left behind; AUD-0130), logs to file,
+// verifies row freshness afterwards, and posts to the focus inbox via
+// board-api only when something is failing or the pipeline is stale.
 import { spawn } from "child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
@@ -18,21 +21,29 @@ const BOARD_API = (process.env.BOARD_API ||
 const WRAPPER = "/home/tony/.config/devin/mcp-scripts/mcp-health-ssh.sh";
 const STATE_FILE = "/home/tony/.local/state/mcp-health-snapshot.json";
 const ALERT_REPEAT_MS = 6 * 3600 * 1000;
+// health_checks rows must be younger than ~2x the 15min cadence; anything
+// older means the writer side of the pipeline is dead again (AUD-0130).
+const FRESHNESS_MAX_AGE_MS = 45 * 60 * 1000;
 
 mkdirSync(LOG_DIR, { recursive: true });
 mkdirSync(dirname(STATE_FILE), { recursive: true });
 
-function lastAlertAt() {
+function lastAlertAt(kind) {
   try {
-    return JSON.parse(readFileSync(STATE_FILE, "utf8")).at || 0;
+    return JSON.parse(readFileSync(STATE_FILE, "utf8"))[kind] || 0;
   } catch {
     return 0;
   }
 }
 
-function markAlerted() {
+function markAlerted(kind) {
+  let state = {};
   try {
-    writeFileSync(STATE_FILE, JSON.stringify({ at: Date.now() }));
+    state = JSON.parse(readFileSync(STATE_FILE, "utf8")) || {};
+  } catch { /* first write */ }
+  state[kind] = Date.now();
+  try {
+    writeFileSync(STATE_FILE, JSON.stringify(state));
   } catch (e) {
     log(`state write failed: ${e.message}`);
   }
@@ -93,7 +104,7 @@ async function runSnapshot() {
     if (txt) log(`server: ${txt}`);
   });
 
-  const request = (name, args = {}) =>
+  const request = (name, args = {}, timeoutMs = 120000) =>
     new Promise((resolve, reject) => {
       const id = requestId++;
       pending.set(id, { resolve, reject });
@@ -103,7 +114,7 @@ async function runSnapshot() {
           pending.delete(id);
           reject(new Error(`Timeout waiting for ${name}`));
         }
-      }, 120000);
+      }, timeoutMs);
     });
 
   try {
@@ -121,7 +132,9 @@ async function runSnapshot() {
     // Wait briefly for initialize to be acknowledged before making calls
     await new Promise((r) => setTimeout(r, 500));
 
-    const result = await request("get_health_status");
+    // check_health is the only tool that writes health_checks; ~60s for the
+    // full 132-service sweep, so give it headroom over the default timeout.
+    const result = await request("check_health", {}, 300000);
     if (result.error) {
       throw new Error(result.error.message);
     }
@@ -143,7 +156,7 @@ async function runSnapshot() {
 
     if (failing.length > 0) {
       log(`failing services: ${failing.map((s) => s.service).join(", ")}`);
-      if (Date.now() - lastAlertAt() < ALERT_REPEAT_MS) {
+      if (Date.now() - lastAlertAt("failing") < ALERT_REPEAT_MS) {
         log("alert suppressed — posted within the last 6h");
       } else {
       const text = failing.map((s) =>
@@ -170,7 +183,7 @@ async function runSnapshot() {
         if (!res.ok) {
           log(`inbox post failed: HTTP ${res.status}`);
         } else {
-          markAlerted();
+          markAlerted("failing");
           log("inbox alert posted via board-api");
         }
       } catch (e) {
@@ -179,6 +192,52 @@ async function runSnapshot() {
       }
     } else {
       log("all healthy");
+    }
+
+    // Freshness watchdog: check_health returned live results, but verify the
+    // rows actually persisted — a writer that silently stops inserting would
+    // leave get_health_status serving stale data again (the AUD-0130 bug).
+    try {
+      const fresh = await request("get_health_status");
+      const freshText = fresh.result?.content?.[0]?.text;
+      if (freshText) {
+        const freshStatus = JSON.parse(freshText);
+        const ages = Object.values(freshStatus.services_by_category || {})
+          .flat()
+          .map((s) => (s.last_checked ? Date.now() - Date.parse(s.last_checked) : Infinity));
+        const maxAge = ages.length ? Math.max(...ages) : Infinity;
+        if (maxAge > FRESHNESS_MAX_AGE_MS) {
+          log(`health_checks stale: newest row ${Math.round(maxAge / 60000)}min old`);
+          if (Date.now() - lastAlertAt("stale") >= ALERT_REPEAT_MS) {
+            const body = {
+              text: `mcp-health pipeline stale: newest health_checks row is ${Math.round(maxAge / 60000)}min old (limit ${FRESHNESS_MAX_AGE_MS / 60000}min) — check_health may not be persisting`,
+              label: "mcp-health: pipeline stale",
+              priority: "high",
+              tags: ["health", "monitoring", "snapshot", "mcp-health", "staleness"],
+              owner: "tony",
+              session: "mcp-health-snapshot",
+            };
+            const res = await fetch(`${BOARD_API}/inbox`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+              signal: AbortSignal.timeout(20000),
+            });
+            if (res.ok) {
+              markAlerted("stale");
+              log("stale-pipeline alert posted via board-api");
+            } else {
+              log(`stale alert post failed: HTTP ${res.status}`);
+            }
+          } else {
+            log("stale alert suppressed — posted within the last 6h");
+          }
+        } else {
+          log(`health_checks fresh: newest row ${Math.round(maxAge / 1000)}s old`);
+        }
+      }
+    } catch (e) {
+      log(`freshness check failed: ${e.message}`);
     }
 
     proc.stdin.end();
