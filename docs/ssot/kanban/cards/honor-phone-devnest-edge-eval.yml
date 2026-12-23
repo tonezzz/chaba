@@ -31,12 +31,6 @@ ref: OPS-0061
 comms:
 - at: 2026-12-21 17:21
   from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11
-    4096'' 2>&1 | tail -1); true`:
-
-    NCTEST:nc: connect to 100.123.163.11 port 4096 (tcp) timed out: Operation now in progress'
-- at: 2026-12-21 17:21
-  from: chaba
   text: '[honor-x5d] phone-cmd `exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection:
     close\r\n\r\n" | timeout 8 ss`:
 
@@ -1346,6 +1340,16 @@ comms:
   text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88 ''cd
     \$HOME/chaba-phone && echo G:\$(git rev-parse --short HEAD); find app/src/main/java -type f | sed \"s|.*/||\"
     | sort | tr \"\\n\" , | cut -c1-300''" 2>&1; echo RC:$?; true'
+- at: 2026-12-23 16:07
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88
+    ''cd \$HOME/chaba-phone && echo`:
+
+    G:4af65f9
+
+    BoardApi.kt,BootReceiver.kt,ChabaHome.kt,ChabaNotifications.kt,ChabaService.kt,ControlAgent.kt,DeviceOps.kt,HeartbeatAgent.kt,IdentityGate.kt,InboxAgent.kt,InboxScreen.kt,LocationTracker.kt,MainActivity.kt,MediaStoreSink.kt,Modules.kt,MusicScreen.kt,NeedsYouScreen.kt,Personas.kt,PhoneCmdAgent.kt,Rec
+
+    RC:0'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
