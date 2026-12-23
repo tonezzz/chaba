@@ -9615,13 +9615,16 @@ def phone_status_view() -> dict:
         return {"ok": False, "device": "chaba-phone", "now": now_ts,
                 "error": "phone watchdog status not written yet",
                 "hint": "phone-watchdog v3.10+ writes "
-                        "~/.local/state/phone-watchdog-status.json"}
+                        "~/.local/state/phone-watchdog-status.json",
+                "app": phone_app_view(now_ts)}
     except (OSError, ValueError) as e:
         return {"ok": False, "device": "chaba-phone", "now": now_ts,
-                "error": f"phone watchdog status unreadable: {e}"}
+                "error": f"phone watchdog status unreadable: {e}",
+                "app": phone_app_view(now_ts)}
     if not isinstance(raw, dict):
         return {"ok": False, "device": "chaba-phone", "now": now_ts,
-                "error": "phone watchdog status is not a json object"}
+                "error": "phone watchdog status is not a json object",
+                "app": phone_app_view(now_ts)}
     watchdog = dict(raw)
     try:
         updated = float(watchdog.get("updated_at") or 0)
