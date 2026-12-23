@@ -1,7 +1,7 @@
 id: ci-guard-reject-bash-array-length-expans-3ee253
 title: 'CI guard: reject ''${#'' bash array-length expansion in ansible playbook shell blocks'
 column: doing
-updated: 2026-12-23 15:01
+updated: 2026-12-23 15:02
 priority: medium
 program: chaba-ci
 tags:
@@ -37,6 +37,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261223-150244-recurring-bug-class-verified-2
 comms:
 - at: 2026-12-23 14:09
   from: chaba
@@ -163,6 +164,17 @@ comms:
 - at: 2026-12-23 15:01
   from: mn01
   text: claimed
+- at: 2026-12-23 15:02
+  from: chaba
+  text: started devin-task-20261223-150244-recurring-bug-class-verified-2 on mn01 (dispatch executor=devin)
+- at: 2026-12-23 15:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): Inside ansible `shell: |` blocks, bash array-length expansion (${#arr[@]})
+    conta; ansible `shell: |` blocks: never use bash `${#arr[@]}` (brace+hash reads as jinj; ansible `shell:`/`script:`
+    blocks are jinja2-templated AND quote-counted: bash `; Jinja parses `{#` inside shell `${#var[@]}` as a comment
+    opener — ansible task a; ansible''s shell/command arg splitter treats an apostrophe inside a python heredo;
+    ansible shell-task arg splitting treats an apostrophe inside '
 ref: OPS-3158
 claim:
   since: 2026-12-23 15:01
+  session: 20261223-150244-recurring-bug-class-verified-2
