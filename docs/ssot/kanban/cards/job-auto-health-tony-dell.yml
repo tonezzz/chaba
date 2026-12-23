@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-23 16:27
+updated: 2026-12-23 18:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,18 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 13:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: network-scan-tony (Tony LAN Network Scan) — consecutive-failures:3
-    — journal: 348 attempt(s), 334 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "network-scan-tony",
-    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb
-    200"}'''
-  req: jhs-tony_dell-network-scan-tony-new-e12
-- at: 2026-12-19 13:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: queue-mgr (Queue mgr — mirror ada-nest Drive queue to WP nest_job)
-    — timer-no-next-elapse — journal: 1043 attempt(s), 1043 success(es), consec-fail=0'
-  req: jhs-tony_dell-queue-mgr-new-e43
 - at: 2026-12-19 13:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-mcp-health (Query tony-omen mcp-health critical
@@ -1076,5 +1064,17 @@ comms:
   text: '[job-health-sweep] NEW failure on tony_dell: portfolio-my-page (My-Portfolio wiki page — cross-asset snapshot
     upsert) — timer-inactive:inactive — journal: 108 attempt(s), 108 success(es), consec-fail=0'
   req: jhs-tony_dell-portfolio-my-page-new-e0
+- at: 2026-12-23 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devnest-capacity-broker (DevNest shared capacity broker) —
+    consecutive-failures:8 — journal: 663 attempt(s), 333 success(es), consec-fail=8 — last error: ''{"ok": true,
+    "job": "devnest-capacity-broker", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": "mddb 20'''
+  req: jhs-tony_dell-devnest-capacity-broker-new-e18
+- at: 2026-12-23 18:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
+    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 55 attempt(s), 55 success(es), consec-fail=0'
+  req: jhs-tony_dell-opencode-models-verify-new-e45
 action:
   status: done
