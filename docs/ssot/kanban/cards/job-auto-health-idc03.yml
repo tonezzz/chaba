@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-23 10:26
+updated: 2026-12-23 12:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,17 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 11:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: report-distill (Report distill (L1 bank -> L2 domain digests))
-    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
-    — last error: ''{"ok": true, "job": "report-distill", "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_error"'''
-  req: jhs-idc03-report-distill-new-e0
-- at: 2026-12-20 11:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e32
 - at: 2026-12-20 11:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse; consecutive-failures:20),
@@ -1051,5 +1040,24 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — timer-no-next-elapse
     — last error: ''Failed with result ''signal'''''
   req: jhs-idc03-prune-old-docs-new-e9
+- at: 2026-12-23 12:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (6 job(s)):
+
+    - board-janitor: consecutive-failures:25 (consec=25, failing since 2026-12-23)
+
+    - chaba-bge-education-shadow: consecutive-failures:4 (consec=4, failing since 2026-12-19)
+
+    - chaba-kanban-brief: consecutive-failures:86 (consec=86, failing since 2026-12-19)
+
+    - god-benchmark-wiki-refresh: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
+    since 2026-12-19)
+
+    - llm-usage-digest: zero-successes:1 attempt(s), 0 succes'
+  req: jhs-idc03-summary-2026-12-23
+- at: 2026-12-23 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: prune-old-docs — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-prune-old-docs-rec-e10
 action:
   status: done
