@@ -1,7 +1,7 @@
 id: ada-voice-card-triage-session
 title: Ada voice card-triage session — walk the board hands-free
-column: backlog
-updated: 2026-12-23 14:56
+column: review
+updated: 2026-12-23 15:11
 priority: medium
 tags:
 - ada-voice
@@ -148,6 +148,17 @@ comms:
   from: devin
   text: 'Dispatch held — Tony asked to process in-session. Build target: ada-ha-ada :8006 (lab); promote to ada-ha-tony
     :8002 after live-scenario pass. Spec already names this.'
+- at: 2026-12-23 15:11
+  from: devin
+  text: 'Implemented + deployed 2026-12-23 (ada-voice c993deb + c35f799). action=triage picks next backlog card
+    + triage_menu (queue/skip/ask/read/stop); triage_choice resolves against fresh state — skip writes a triage:skip
+    comms marker, queue reuses the confirm-gated _queue path. Stateless like next_choice; secondary voices get triage
+    read only. Verified: 110 kanban tests + full suite 2215 pass on idc02 staging; deployed via deploy-ada.sh; ada-ha-ada
+    :8006 restarted (not in default deploy set) and live'
+- at: 2026-12-23 15:11
+  from: tony
+  text: moved backlog -> review
 note: 'Tony 2026-12-23: add card triage to ada-dev for voice-channel card processing away from PC.'
 ref: KNB-3163
 spec_verified: '2026-12-23'
+review_kind: verify
