@@ -3674,6 +3674,11 @@ jobs:
   name: BGE education shadow refresh (lesson sync + snapshot + report)
   host: idc03
   dispatch: systemd
+  enabled: false      # RETIRED 2026-12-23 — orphan of the :11028 retire
+                      # (mddb-embed-11028-retire-execution, MEM-2709): all
+                      # three legs hit BGE_HYBRID_MDDB_URL -> 100.123.163.11:11028
+                      # which is masked+retired; verdict was 'shadow compared
+                      # bge vs bge' — no signal to lose. Daily rc=1 since Dec-20.
   emit_run: true
   on_calendar: '*-*-* 07:00:00'
   persistent: true
