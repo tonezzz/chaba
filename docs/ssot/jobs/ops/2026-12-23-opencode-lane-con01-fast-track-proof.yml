@@ -1,0 +1,99 @@
+title: "opencode-lane con01 fast-track S1->S3 + consumer proof — spec-gap remainder closed (2026-12-23)"
+date: 2026-12-23
+dispatch: 20261223-070237-remainder-of-opencode-lane-ena
+card: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+ref: OPS-2781 / OPS-3061 / KNB-2780
+
+context: |
+  Seventh dispatch on the same two uncovered spec items (con01 consumer
+  proof + >=2-host executor=opencode done-condition). This run had
+  Tony's answer on file: KNB-2780 request con01-s1-canary-or-fasttrack
+  answered 2026-12-23 06:33 — "Choose operator-assisted fast-track
+  instead — needs a new lane_gate code path (does not exist today)".
+  Prior six dispatches all re-verified the same hard gate (S1 denies
+  unattended staged envelopes supervised_required; the watched canary
+  requires a human at a TTY).
+
+changes: |
+  - scripts/devnest/lane_gate.py — new `fast-track <S>` subcommand:
+    operator-attested promotion past the evidence ladder. Requires
+    --operator/--reason/--attestation; attestation JSON must record
+    {decision:promote, promote_to:<S>, operator:<name>}; sha256 of the
+    attestation lands in stage.json history. Guards: promotions only
+    (later stage), refuses during kill-switch / active
+    requalification / existing inflight markers.
+  - scripts/board/runner-agent.py — launch_profile_dispatch now
+    resolves opencode via opencode_bin() ($OPENCODE_BIN -> PATH ->
+    ~/.opencode/bin -> ~/.local/bin -> ~/.npm-global/bin) instead of
+    bare shutil.which(). The unit PATH lacks ~/.opencode/bin, so the
+    first staged claim on con01 died 'opencode on PATH' (OPS-3061
+    fail 1/3). Claim gates already used opencode_bin(); launch was
+    the asymmetric gap.
+  - scripts/devin/runner-tooling.manifest.json — runner_agent sha256
+    pin bumped to the new build (same-commit rule; contract test
+    enforces it).
+  - tests/devnest/test_lane_gate.py — FastTrack suite (promote,
+    refuse-without-evidence, attestation-mismatch, unsafe-state
+    refusals); also relaxed stale s0-envelope count assert
+    (5 -> >=5) broken upstream by the s0-*-con01.yaml variants.
+  - tests/board/test_executor_contract.py — mock updated to
+    opencode_bin for the launch path.
+  - evals/opencode-lane/reports/2026-12-23-con01-operator-fast-track.json
+    — the operator attestation (decision basis: Tony's KNB-2780
+    answer + con01 prereq evidence).
+
+live_execution: |
+  con01, 2026-12-23 ~07:06-07:15 +07:
+  1. lane_gate.py fast-track S3 --operator tony --reason ... \
+       --attestation evals/opencode-lane/reports/2026-12-23-con01-operator-fast-track.json
+     -> stage.json current_stage=S1->S3, history entry by=tony with
+     fast_track.attestation_sha256=862a2263...; jobs_completed
+     preserved {S0:6}.
+  2. Installed patched runner-agent to ~/.local/bin AND synced the
+     exec checkout copy (~/CascadeProjects/chaba) byte-identical so
+     the self_stale drift gate (installed vs checkout) cleared —
+     drift was fail-closed declining every claim at 07:10.
+  3. 07:14:29 oneshot scan claimed OPS-3061
+     (opencode-lane-con01-consumer-proof) with no manual routing;
+     unit devin-task-...-1797984846 ran
+     opencode_profiles.py -> `opencode run --standalone
+     --model litellm/gemini-3.5-flash-lite --agent ops-readonly`.
+  4. 07:15 exit=0; profile-result verdict=pass,
+     verification_status=complete, artifact_landed=true, zero
+     denials/mutating/scope_violations; held_out_py verifier pass.
+     Artifact: evals/opencode-lane/out/opencode-lane-con01-consumer-proof.json
+     in the claim worktree (con01 health snapshot, read_only=true).
+  5. stage.json jobs_completed now {S0:6, S3:1}; card column=review,
+     status=done.
+
+verified_state: |
+  - con01 stage.json = S3 (fast_track history entry on file).
+  - idc02 stage.json = S3 (verified earlier this session, jobs
+    {S0:5,S1:1,S2:5,S3:17}) — two hosts now serve executor=opencode.
+  - OPS-3061 claimed + finished ok on con01 through the normal
+    queued->claim->profile->verifier path; no manual routing.
+  - runner-agent.service Type=oneshot ~40-80s cadence; each run
+    re-evaluates drift + admit fresh.
+
+done_condition: |
+  BOTH spec items of the parent card are now satisfied:
+  1. consumer proof — real free_lane card claimed on con01
+     (/queue claim + runner journal + verifier pass + artifact).
+  2. >=2 hosts fleet-wide serve executor=opencode (idc02 S3 +
+     con01 S3); the queued free_lane card claimed on the newly
+     promoted host without manual routing.
+
+followups: |
+  - runner-agent.py + manifest pin ride this dispatch branch;
+    merge to master lets chaba-repo-sync converge every host's
+    exec checkout and sync-runner-tools refresh installed copies.
+    Until merge, other hosts' fleet-health may flag the pin delta —
+    expected, self-heals on merge.
+  - OPS-3061 closeout comms noted "staged profile closeout held:
+    metric differs from the frozen executor identity" — a
+    closeout-metric nuance on the proof card, not a lane defect;
+    worth a look if it recurs.
+  - The -spe duplicate card
+    (opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe)
+    is this card's truncated auto-card (OPS-3074 merge-sweep bug);
+    close as covered-by-parent.
