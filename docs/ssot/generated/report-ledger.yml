@@ -1,43 +1,56 @@
-generated_at: '2026-12-22T07:47:55'
+generated_at: '2026-12-23T07:49:04'
 window_days: null
 guardrail: 'generated index over existing sinks — no hand-maintained registry; capture rule: docs/kb/report-request-ledger.md'
 sources:
   kanban_cards:
-    scanned: 1045
-    matched: 339
-    noise_skipped: 321
+    scanned: 1122
+    matched: 338
+    noise_skipped: 334
   focus_inbox:
-    scanned: 4160
-    preaimed: 4160
+    scanned: 4300
+    preaimed: 4300
     matched: 2
-    noise_skipped: 2725
+    noise_skipped: 2764
     untagged_candidates: 4
   docs_reports:
     status: ok
-    count: 222
+    count: 227
   ada_cms_pages:
     status: ok
-    count: 1981
+    count: 2008
   wp_report_cpt:
     status: ok
     count: 2
 summary:
-  total: 341
+  total: 340
   by_status:
-    delivered: 261
-    open: 38
-    produced: 42
+    produced: 47
+    delivered: 243
+    open: 50
   open_over_14d: 3
-  produced_undelivered: 42
-  heuristic_matches: 337
+  produced_undelivered: 47
+  heuristic_matches: 334
 requests:
+- request_id: card:asset-allocation-report-card-tg-38eeb3
+  source_sink: kanban-card
+  match: tagged
+  ask: 'Tony 2026-12-22: consolidated allocation report for ChabaGold TG — (1) overnight re-eval of yesterday''s
+    5 SET near52w picks, (2) gold & USD buy risk + strategy view, (3) VI trade top-3 recommendations, (4) proper
+    report card format with consolidation/dedup vs existing reports.'
+  requester: tony
+  requested_at: '2026-12-23'
+  age_days: 0
+  artifact_link: docs/reports/allocation-card-2026-12-22.md
+  artifact_match: direct
+  status: produced
+  column_or_status: backlog
 - request_id: card:xrdp-xsession-path-readonly-check
   source_sink: kanban-card
   match: heuristic
   ask: Collect the exact Xsession facts needed to validate the candidate governed xrdp repair; read-only only.
   requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: null
   status: delivered
@@ -48,7 +61,7 @@ requests:
   ask: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
   requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -61,11 +74,11 @@ requests:
     doc.'
   requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/dev-1209-unattended-session-storm-diagnosis-2026-11-26.md
   artifact_match: heuristic
-  status: produced
-  column_or_status: doing
+  status: delivered
+  column_or_status: done
 - request_id: card:xrdp-consumer-failure-readonly-diagnosis
   source_sink: kanban-card
   match: heuristic
@@ -73,11 +86,164 @@ requests:
     before any repair or rollback decision.
   requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/dev-1209-unattended-session-storm-diagnosis-2026-11-26.md
   artifact_match: heuristic
   status: produced
   column_or_status: review
+- request_id: card:web-srv-caddy-stale-bind-mount
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Found 2026-12-22 during ada-hub-persona-media-pwa: ansible copy in caddy-converge.yml writes ~/web-srv/caddy/Caddyfile
+    via tempfile+rename (new inode), but the podman web container bind-mounts the single FILE — the mount keeps
+    the OLD inode. On idc02 the container /etc/caddy/Caddyfile is dated Dec 12 13:53 (md5 f05d2e17) while the host
+    file is current (md5 a8a3e13c) — every converge since ~Dec 12 '
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:services-idc02
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:tony-dell-repo-sync-vault-conflict
+  source_sink: kanban-card
+  match: heuristic
+  ask: tony-dell chaba-repo-sync failing every 15min — vault.yml merge conflict, exec checkout 500+ commits behind
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: backlog
+- request_id: card:timer-sentinel-unchanged-log-spam-host-logs-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 25691222-163158-found-2026-12-22-during-host-l covered only part of
+    timer-sentinel-unchanged-log-spam-host-logs''s spec — these items were declared not-done/partial in its outcome
+    doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:ada-dev-to-fix-casting-issue
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:timer-sentinel-unchanged-log-spam-host-logs
+  source_sink: kanban-card
+  match: heuristic
+  ask: timer-sentinel UNCHANGED stdout lines ship to host-logs (~7k docs/day on tony-omen)
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:ada-dev-to-fix-casting-issue
+  artifact_match: heuristic
+  status: produced
+  column_or_status: review
+- request_id: card:tg-relay-dispatch-command
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Tony 2026-12-22: asked how the phone works with Devin Cloud and whether the same works for Devin on dell/macbook/omen.
+    Answer: cloud sessions are reachable via app.devin.ai/mobile/iMessage, but local CLI/Desktop sessions are not
+    — except through our own plumbing. Chaba already has the whole pipeline: kanban-dispatch.timer drains action.status=queued
+    -> devin-dispatch start on the target host. The '
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:set-anomaly-sector-trans
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
+    noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/set-anomaly-scan-2026-12-22.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: review
+- request_id: card:set-anomaly-sector-food
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
+    noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/set-anomaly-scan-2026-12-22.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: review
+- request_id: card:set-anomaly-sector-bank
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
+    noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/set-anomaly-scan-2026-12-22.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: review
+- request_id: card:service-retirement-env-drift-check-7e3d35
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
+    but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit
+    a dead :8791. Fixed live + at source (chaba 683067f6f75).'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/ada-ocb-ansible-audit-2026-11-24.md
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:retrieval-bench-mddb-semantic-vs-weaviat-896911
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Specced in docs/kb/jev-weaviate-architecture-assessment.md (bench/report plan, item 4) but never built.
+    Build a small benchmark: ~50 real queries (mixed English/Thai — household is bilingual) run against (a) mddb
+    vector/hybrid search over ada-cms-pages + kb collections (gemini-embedding-2 768-dim space) and (b) Weaviate
+    hybrid search (alpha=0.5, MiniLM-L6-v2) over its collections. Score recall@5 a'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:mddb-index-build-benchmark
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:restart-cadence-evidence-2026-12
+  source_sink: kanban-card
+  match: heuristic-report
+  ask: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
+    and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
+    peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at
+    their cap (cam-frame-refresh 10s cap every ~10s; timer-health-conver'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: backlog
+- request_id: card:postboot-verify-stale-expectations-tony-dell
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'After the 2026-12-22 fleet reboot, host-postboot.yml on tony-dell failed must-checks for containers that
+    were deliberately retired: weaviate.service.parked, mddb.container in migrated-off/ (follower of RETIRED idc01!),
+    mn-ha-dev.container migrated-off. Verify expectations must match declared reality or every reboot goes red.'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:mddb-follower-migration-plan
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
 - request_id: card:phone-watchdog-v39-overnight-outage-check
   source_sink: kanban-card
   match: heuristic
@@ -85,19 +251,19 @@ requests:
     loss, or network state, and recover if safely possible.
   requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:devin-status-report-20261002
   artifact_match: heuristic
-  status: produced
-  column_or_status: review
+  status: delivered
+  column_or_status: done
 - request_id: card:ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
   source_sink: kanban-card
   match: heuristic
   ask: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
     drain'
-  requester: unknown
+  requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -109,29 +275,428 @@ requests:
     embeds ~2-4.5s vs 2.5s breaker'
   requester: unknown
   requested_at: '2026-12-22'
+  age_days: 1
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:opencode-lane-idc02-s3-quota-exhausted-2-0ec954
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'opencode lane: idc02 S3 quota exhausted (20/20) — fleet free_lane capacity zero'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-150843-remainder-of-opencode-lane-ena covered only part of
+    opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap''s spec — these items were declared not-done/partial
+    in its outcome doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:needs-you-standalone-surface
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Tony 2026-12-22: needs-you should be a first-class surface beyond the board2 rail — native module in the
+    chaba-phone Android app, and the phone PWA evaluates the iframe-embed method with the same UX/UI/functionality.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/fund-index-trend-rule-eval-2026-12-19.md
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:memory-recall-bench-v1
+  source_sink: kanban-card
+  match: heuristic-report
+  ask: 'Build a real recall benchmark for Ada''s MDDB memory banks: expanded golden set (doc-level expect_key/subject/text
+    + bank-routing labels), runner mirroring memory_search merge logic, metrics recall@1/3/5/10 + MRR + per-bank
+    routing accuracy + latency, held-out split, baseline run, artifacts under docs/reports/. Existing recall-canary
+    is 12 cases pass/fail; bankq corpus gives routing labels. Goal: q'
+  requester: tony
+  requested_at: '2026-12-22'
   age_days: 0
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
-  column_or_status: review
+  column_or_status: backlog
+- request_id: card:mddb-data-consolidation-eval
+  source_sink: kanban-card
+  match: heuristic
+  ask: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
+    tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank
+    alone has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) —
+    this extends the same measured approach to the memory plane and content tier
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: backlog
 - request_id: card:mddb-cms-int8-recall-tradeoff-decision
   source_sink: kanban-card
   match: heuristic
   ask: 'Decision: mddb-cms int8 recall residual vs checkpoint persistence'
   requester: tony
   requested_at: '2026-12-22'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md
   artifact_match: heuristic
   status: produced
   column_or_status: backlog
+- request_id: card:lab-flip-live-thb-sentiment-scorer-to-ll-ced026-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 25691222-224207-news-sentiment-py-already-supp covered only part of
+    lab-flip-live-thb-sentiment-scorer-to-ll-ced026''s spec — these items were declared not-done/partial in its
+    outcome doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:llm-gateway-spend-ledger
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:kasset-portfolio-settlement-watch
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
+    baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
+    reconciles trades+NAV into kasset_summary.json; experiments/kasset-fund-recon/live/my_funds.py renders the My-Funds-Portfolio
+    lesson page; thai-assets-lab daily NAV harvest mar'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/fund-index-trend-rule-eval-2026-12-19.md
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:idc03-zram-swap-dead-kernel-6-8-0-155
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
+    counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
+    zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
+    reports swap total 4095MiB vs 12287MiB pre-reboot — ~8GB swap capa'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:host-logs-inflow-3x-estimate-100k-day-pr-845311-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-152348-found-2026-12-22-during-idc03- covered only part of
+    host-logs-inflow-3x-estimate-100k-day-pr-845311''s spec — these items were declared not-done/partial in its
+    outcome doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:host-logs-inflow-3x-estimate-100k-day-pr-845311
+  source_sink: kanban-card
+  match: heuristic
+  ask: host-logs inflow 3x estimate (~100k/day) + prune-old-docs cannot keep up — sweep throughput vs retention
+    math
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: review
+- request_id: card:honor-phone-native-app-spec-gap-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-214529-remainder-of-honor-phone-nativ covered only part of
+    honor-phone-native-app-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/devnest-fl-pilot-1-doc.md
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:honor-phone-native-app-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-210941-parent-eval-ops-0061-honor-pho covered only part of
+    honor-phone-native-app''s spec — these items were declared not-done/partial in its outcome doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:openjev-verdict-benchmark
+  artifact_match: heuristic
+  status: produced
+  column_or_status: review
+- request_id: card:github-devin-loop-phase-2-review-context-0b9a67
+  source_sink: kanban-card
+  match: tagged
+  ask: 'github-devin-loop phase 2: review-context, autoapprover eval, dependabot, /devin convention'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:devin-session-audit-2026-10-17
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:gcp-oauth-client-hygiene
+  source_sink: kanban-card
+  match: heuristic
+  ask: AI Hub capture 2026-12-22 of console credentials page + fleet client-id sweep identified OAuth clients with
+    no live consumer. GCP console is human-only — Tony to delete or confirm keep.
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/ansible-kanban-phase0-map-2026-11-25.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:digest-engine-multi-source-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-115700-concept-one-digest-engine-n-so covered only part of
+    digest-engine-multi-source''s spec — these items were declared not-done/partial in its outcome doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:dell-systemd-user-unit-parked-bak-gravey-c13d5f
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'host-hygiene declared-or-dead: tony-dell ~/.config/systemd/user/ holds ~117 *.parked and *.bak unit files
+    (weaviate.service.parked was one — removed 2026-12-22 under postboot-verify-stale-expectations-tony-dell). .parked
+    files are invisible to systemd but violate declared-or-dead; each needs a per-unit decision: delete (canonical
+    lives in ssot.jobs.yml/systemd/generated or stacks/) vs declare. Als'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: backlog
+- request_id: card:conformance-lib-bench-ungated-staging
+  source_sink: kanban-card
+  match: heuristic-report
+  ask: 'lib-bench.yml: staging tasks ungated — default run is not read-only; controller HOME leaked into remote
+    command'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:conformance-fleet-converge-broken
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'converge-fleet-services.yml is broken: missing fleet-converge.sh.j2 template + dropped mcp_health vars'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/ada-ocb-ansible-audit-2026-11-24.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:chrome-remote-desktop-dell-host-exits-clean-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-150551-observed-2026-12-22-on-tony-de covered only part of
+    chrome-remote-desktop-dell-host-exits-clean''s spec — these items were declared not-done/partial in its outcome
+    doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:chrome-remote-desktop-dell-host-exits-clean
+  source_sink: kanban-card
+  match: heuristic
+  ask: chrome-remote-desktop@tony on tony-dell exits ~1min after start, Restart=no — remote access drops
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: review
+- request_id: card:chaba-phone-termux-boot-did-not-restore-9494a6
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'After the Honor NAA-LX2 rebooted ~06:50 +07 on 2026-12-22, tailnet came up but zero Termux services ran
+    (no sshd:8022, no phoneapp:8000, no svc.sh) even though com.termux.boot is installed/enabled-default. Phone
+    sat dark ~5h until manual USB-adb recovery via tony-macbook. Investigate: does ~/.termux/boot/ contain a start-all
+    hook? Did Termux:Boot receive BOOT_COMPLETED (check dumpsys activity broa'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:house-timeline-con01-svc-device-telemetry
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:chaba-phone-phase-0-spike-termux-ws-voic-0f06d9
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'chaba-phone Phase-0 spike: Termux WS voice client — protocol check + latency baseline'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:ada-deploy-pipeline
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:caddy-dell-web-git-replace-stale-inode
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Found during caddy-converge-file-bind-mount-inode-stale audit (2026-12-22): tony-dell quadlet web.container
+    single-file bind-mounts ~/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile. Every git pull/checkout that
+    touches the file replaces it atomically -> new inode -> container keeps serving the OLD inode until manual restart
+    (caddy reload validates/serves stale config). Currently in sync (ino'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: backlog
+- request_id: card:caddy-converge-file-bind-mount-inode-stale
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'ansible/playbooks/caddy-converge.yml copies the canonical Caddyfile over ~/.config/caddy/Caddyfile then
+    runs `caddy reload` — but caddy-edge bind-mounts the FILE, so an atomic replace leaves the container reading
+    the old inode and reload reports ''config is unchanged''. Observed 2026-12-22 deploying musics/photos blocks:
+    converge reported changed=5 yet the running config lacked the new site blocks u'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:board2-slim-poll-activity-visuals
+  source_sink: kanban-card
+  match: heuristic
+  ask: cards.json is ~9MB polled every 10s; switch board2 to slim /cards projection + lazy /card/<id>, add per-card
+    activity chip + rich detail popup
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:house-timeline-chuangmi-077ac1-7d2c-switch-status-2
+  artifact_match: heuristic
+  status: produced
+  column_or_status: backlog
+- request_id: card:board2-needs-you-parity
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Tony 2026-12-22: board2 needs-you rows show less detail and fewer buttons than the classic board page, and
+    the panel flashes on every 10s poll. Port classic.html needsYou() item kinds + actBtns into render-board2.py''s
+    dock panel, and make renderNeedsYou() skip unchanged re-renders.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/set-foreign-flow-index-timing-2026-12-18.md
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:automated-update-loop-20261222
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Self-driving fleet software-update loop: probe -> MDDB -> policy -> act -> verify'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
+- request_id: card:audit-dangling-desktop-launcher-paths
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Guard against dangling launcher paths: ~/.local/bin symlinks + desktop Exec= into retired repo dirs'
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:local-bin-census-codify-ops-1788-fleet-wide-card-l
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:ada-voice-ws-api-key-leaks-into-uvicorn-2248c0-spec-gap
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Auto-carded by merge-sweep: dispatch 20261222-204833-found-2026-12-22-during-chaba- covered only part of
+    ada-voice-ws-api-key-leaks-into-uvicorn-2248c0''s spec — these items were declared not-done/partial in its outcome
+    doc.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/2026-10-28-model-key-usage-audit.md
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:ada-voice-ws-api-key-leaks-into-uvicorn-2248c0
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'ada-voice: WS api_key leaks into uvicorn access logs'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: docs/reports/2026-10-28-model-key-usage-audit.md
+  artifact_match: heuristic
+  status: produced
+  column_or_status: review
+- request_id: card:ada-voice-deploy-sec3081-idc03-20261222
+  source_sink: kanban-card
+  match: heuristic
+  ask: SEC-3081 (device_id hashing + ada-key.* WS subprotocol auth) merged to ada-voice origin/main at 23:00 but
+    the deploy step never ran — idc03 still serves a12ce31. Deploy-only card; no code changes.
+  requester: unknown
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: cms:local-bin-census-codify-ops-1788-fleet-wide-card-l
+  artifact_match: heuristic
+  status: delivered
+  column_or_status: done
+- request_id: card:ada-memory-context-loop
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Close the memory recall loop: richer session prime (per-bank key index + precomputed digest doc), durable
+    per-search telemetry ledger on ops plane, weekly CMS rollup feeding bench golden-set growth. Live API has no
+    prompt caching — optimize signal-per-token. Design from 2026-12-22 session.'
+  requester: tony
+  requested_at: '2026-12-22'
+  age_days: 0
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
+  column_or_status: review
 - request_id: card:ssot-ci-prose-smell-recurrence-14
   source_sink: kanban-card
   match: heuristic
   ask: 'SSOT CI validate red: prose-smell recurrence across 14 job/assessment records'
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:ada-deep-research-assessment
   artifact_match: heuristic
   status: produced
@@ -144,7 +709,7 @@ requests:
     PR branch or earlier branch head.'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/branch-code-gate-2026-11-02.md
   artifact_match: heuristic
   status: delivered
@@ -155,7 +720,7 @@ requests:
   ask: decide whether to implement widget-based phone-watchdog v3.9
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -166,7 +731,7 @@ requests:
   ask: deploy phone-watchdog v3.8 launcher reset to idc03
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/dispatcher-systemd-migration-2026-10-30-selective-install.md
   artifact_match: heuristic
   status: delivered
@@ -177,7 +742,7 @@ requests:
   ask: deploy fixed phone-watchdog v3.8 to idc03 via mn01 ssh
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/2026-12-01-remote-branch-gc-dryrun.md
   artifact_match: heuristic
   status: delivered
@@ -188,7 +753,7 @@ requests:
   ask: deploy fixed phone-watchdog v3.8 launcher reset to idc03
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/dispatcher-systemd-migration-2026-10-30-selective-install.md
   artifact_match: heuristic
   status: delivered
@@ -199,7 +764,7 @@ requests:
   ask: Controlled live experiment for the residual once-per-sleep Termux landing; no production script change.
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:house-timeline-con01-svc-device-telemetry
   artifact_match: heuristic
   status: delivered
@@ -210,7 +775,7 @@ requests:
   ask: 'phone-watchdog: test foreground broadcast invisible thaw'
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:house-timeline-esp32-test-node-status
   artifact_match: heuristic
   status: delivered
@@ -221,7 +786,7 @@ requests:
   ask: 'phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell'
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:services-idc02
   artifact_match: heuristic
   status: produced
@@ -235,9 +800,9 @@ requests:
   requester: unknown
   requested_at: '2026-12-21'
   age_days: 1
-  artifact_link: cms:ada-session-health
-  artifact_match: heuristic
-  status: produced
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
   column_or_status: review
 - request_id: card:ops-mddb-cms-quantization-fleet-all-20261221
   source_sink: kanban-card
@@ -247,7 +812,7 @@ requests:
     to checkpoint the remaining 19 CMS collections.
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md
   artifact_match: heuristic
   status: delivered
@@ -259,7 +824,7 @@ requests:
     cap exhausted)'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md
   artifact_match: heuristic
   status: delivered
@@ -272,7 +837,7 @@ requests:
     and check why 71-83d Ada drafts are not expiring.
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:memory-inspect-note-tony
   artifact_match: heuristic
   status: delivered
@@ -284,7 +849,7 @@ requests:
     phantom_write_claim + phantom_claim_revoice events in mddb-ops.
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -298,7 +863,7 @@ requests:
     is stored only in Termux private mode-600 file; never print/store se'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: null
   status: open
@@ -309,7 +874,7 @@ requests:
   ask: tony-dell OpenChamber xrdp/Chrome read-only root-cause diagnosis
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -320,7 +885,7 @@ requests:
   ask: retry corrected OpenChamber RDP launcher apply on tony-dell
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:memory-yml-proposal
   artifact_match: heuristic
   status: delivered
@@ -331,9 +896,9 @@ requests:
   ask: apply fixed governed OpenChamber RDP launcher on tony-dell
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
-  artifact_link: cms:ada-session-health
-  artifact_match: heuristic
+  age_days: 1
+  artifact_link: null
+  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:openchamber-rdp-launcher-governed-apply
@@ -342,7 +907,7 @@ requests:
   ask: apply governed OpenChamber RDP launcher on tony-dell
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:services-tony-omen
   artifact_match: heuristic
   status: delivered
@@ -353,7 +918,7 @@ requests:
   ask: tony-dell OpenChamber desktop icon read-only diagnosis
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/corporate-group-linkage-2026-12-15.md
   artifact_match: heuristic
   status: delivered
@@ -365,7 +930,7 @@ requests:
     follow-up cards.
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -378,7 +943,7 @@ requests:
     loaded.'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: cms:mddb-index-build-benchmark
   artifact_match: heuristic
   status: delivered
@@ -391,7 +956,7 @@ requests:
     in its outcome doc.'
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -402,7 +967,7 @@ requests:
   ask: 'mddb-fork: cms write-path saturation controls — 429 backpressure, durable embed queue, vector checkpoints'
   requester: unknown
   requested_at: '2026-12-21'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -413,7 +978,7 @@ requests:
   ask: Honor App-launch exemption not reaching CachedFreezerManager.mExemptPkgList
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -424,7 +989,7 @@ requests:
   ask: 'Conformance drift: stale ansible unit installers vs ssot.jobs.yml rendered manifests'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: docs/reports/ada-ocb-ansible-audit-2026-11-24.md
   artifact_match: heuristic
   status: produced
@@ -436,7 +1001,7 @@ requests:
     audit-fail-ada-market-quote''s spec — these items were declared not-done/partial in its outcome doc.'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -449,7 +1014,7 @@ requests:
     no actionable reason.'
   requester: tony
   requested_at: '2026-12-21'
-  age_days: 0
+  age_days: 1
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -460,7 +1025,7 @@ requests:
   ask: Auto-filed by trl_stage.py next from edge-exhaust-sector-mom12-pit stage-3 verdict=pass. Stage 4=book.
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -472,11 +1037,22 @@ requests:
     — success path unreachable'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/opencode-lane-pilot-2026-12-20.md
   artifact_match: heuristic
   status: produced
   column_or_status: backlog
+- request_id: card:runner-tool-drift-fleet
+  source_sink: kanban-card
+  match: heuristic
+  ask: Runner tool drift from audit-runner-tools.yml — re-arm convergence
+  requester: unknown
+  requested_at: '2026-12-20'
+  age_days: 2
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: delivered
+  column_or_status: done
 - request_id: card:prod-rerank-async-wire-memory-search-den-143170-spec-gap
   source_sink: kanban-card
   match: heuristic-report
@@ -485,7 +1061,7 @@ requests:
     outcome doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/embed-rerank-bench-2026-12-20.md
   artifact_match: heuristic
   status: delivered
@@ -496,7 +1072,7 @@ requests:
   ask: Prod rerank async-wire — memory_search dense-now + background deep rerank (v2-m3 d30) swap-in
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/embed-rerank-bench-2026-12-20.md
   artifact_match: heuristic
   status: delivered
@@ -510,7 +1086,7 @@ requests:
     rebuild.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/embed-rerank-bench-2026-12-20.md
   artifact_match: direct
   status: delivered
@@ -521,7 +1097,7 @@ requests:
   ask: Investigate v3.4 Termux flash regression and find truly invisible keepalive
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: cms:house-timeline-esp32-test-node-status
   artifact_match: heuristic
   status: delivered
@@ -532,7 +1108,7 @@ requests:
   ask: Deploy and verify phone-watchdog v3.4 on idc03
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/ansible-kanban-phase0-map-2026-11-25.md
   artifact_match: heuristic
   status: delivered
@@ -543,7 +1119,7 @@ requests:
   ask: Probe non-focus lifecycle thaw mechanisms for chaba-phone
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -556,10 +1132,10 @@ requests:
     outcome doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
-  artifact_link: cms:ada-session-health
-  artifact_match: heuristic
-  status: produced
+  age_days: 2
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
   column_or_status: review
 - request_id: card:ops-report-distill-flaky-mdbl-timeouts-spec-gap
   source_sink: kanban-card
@@ -568,10 +1144,10 @@ requests:
     ops-report-distill-flaky-mdbl-timeouts''s spec — these items were declared not-done/partial in its outcome doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
-  artifact_link: cms:ada-session-health
-  artifact_match: heuristic
-  status: produced
+  age_days: 2
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
   column_or_status: review
 - request_id: card:ops-report-distill-flaky-mdbl-timeouts
   source_sink: kanban-card
@@ -579,10 +1155,10 @@ requests:
   ask: report-distill on con01 flaky ~50%/week — MDDB scan+registry timeouts stall all cms-auto-* digest pages
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
-  artifact_link: cms:ada-session-health
-  artifact_match: heuristic
-  status: produced
+  age_days: 2
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
   column_or_status: review
 - request_id: card:opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
   source_sink: kanban-card
@@ -592,11 +1168,11 @@ requests:
     outcome doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
-  column_or_status: review
+  column_or_status: doing
 - request_id: card:mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap
   source_sink: kanban-card
   match: heuristic
@@ -605,7 +1181,7 @@ requests:
     doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -617,7 +1193,7 @@ requests:
     mddb-fork-cms-write-path-backpressure''s spec — these items were declared not-done/partial in its outcome doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -630,7 +1206,7 @@ requests:
     and frees the hourly embed-lane-banks ollama budget.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: cms:services-idc03
   artifact_match: heuristic
   status: delivered
@@ -642,7 +1218,7 @@ requests:
     lab-news-event-stock-study''s spec — these items were declared not-done/partial in its outcome doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/jh-live-eval-2026-12-15-events.md
   artifact_match: heuristic
   status: delivered
@@ -656,7 +1232,7 @@ requests:
     show ~10.1k candidates (not ~16.7k); event_news_'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: null
   status: open
@@ -667,11 +1243,11 @@ requests:
   ask: 'lab: flip live THB sentiment scorer to LLM (NEWS_SENTIMENT_SCORER=llm) — construct upgrade, backfill-independent'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/usd-thb-sentiment-wiring-weakpoints-2026-12-19.md
   artifact_match: heuristic
   status: produced
-  column_or_status: backlog
+  column_or_status: review
 - request_id: card:kanban-review-heap-auto-triage-spec-gap-spec-gap
   source_sink: kanban-card
   match: heuristic-report
@@ -680,7 +1256,7 @@ requests:
     doc.'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/ansible-kanban-phase0-map-2026-11-25.md
   artifact_match: heuristic
   status: delivered
@@ -694,7 +1270,7 @@ requests:
     auto_done_when card (job_green etc.) silently stops auto-closin
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -707,7 +1283,7 @@ requests:
     triage card. Fix on the host; the pin auto-closes when the job recovers.'
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: null
   status: delivered
@@ -721,7 +1297,7 @@ requests:
     group; never a blanket all: run).'
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: cms:migration-analysis-idc01
   artifact_match: heuristic
   status: delivered
@@ -734,7 +1310,7 @@ requests:
     which tested levels, not sequence structure.
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: docs/reports/chirp-matched-filter-pilot-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -745,10 +1321,10 @@ requests:
   ask: 'chaba-phone: find a non-foreground keepalive — PowerGenius ignores am unfreeze --sticky'
   requester: tony
   requested_at: '2026-12-20'
-  age_days: 1
-  artifact_link: cms:ada-session-health
-  artifact_match: heuristic
-  status: produced
+  age_days: 2
+  artifact_link: null
+  artifact_match: hub-suppressed
+  status: open
   column_or_status: backlog
 - request_id: card:ada-voice-icon-merge-rescue
   source_sink: kanban-card
@@ -756,7 +1332,7 @@ requests:
   ask: Rescue stranded Ada voice icon branch merge/deploy
   requester: unknown
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: cms:ada-deploy-pipeline
   artifact_match: heuristic
   status: delivered
@@ -767,7 +1343,7 @@ requests:
   ask: Diagnose chaba-phone Ada websocket error after invite redeem
   requester: ada
   requested_at: '2026-12-20'
-  age_days: 1
+  age_days: 2
   artifact_link: cms:ada-dev-to-fix-casting-issue
   artifact_match: heuristic
   status: delivered
@@ -781,7 +1357,7 @@ requests:
     if we can explore findout anything digging out of our extensive data & '
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/usd-thb-deep-legs-2026-12-19.md
   artifact_match: heuristic
   status: produced
@@ -795,7 +1371,7 @@ requests:
     (Settings>Connections) enabling /devin PR comments -> sessions, /'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-01-remote-branch-gc-dryrun.md
   artifact_match: heuristic
   status: produced
@@ -806,7 +1382,7 @@ requests:
   ask: 'XAU->SET 1-day lead-lag: controlled study (OPS-2735 follow-up)'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -819,7 +1395,7 @@ requests:
     and lacks an image-upload path.
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:cms-page-standard
   artifact_match: heuristic
   status: delivered
@@ -832,7 +1408,7 @@ requests:
     on OPS-2708) plus the declared-but-unrun sensitivity cells from the phase-0 freeze.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -846,7 +1422,7 @@ requests:
     registry plan: blocks are prose, not machine-evaluable. First TG-visible trendline '
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-14-mm-dir-signal-validation.md
   artifact_match: heuristic
   status: delivered
@@ -860,7 +1436,7 @@ requests:
     Prior art: stock-trend DEAD on PIT (per-stock SMA timing lost to B'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/trading-strategy-eval/trendline-god-family-phase0-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -874,7 +1450,7 @@ requests:
     to wave_1; brief format is dense jargon (~30 lines daily even on NO-OP da'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -887,7 +1463,7 @@ requests:
     when correlations -> 1 in crashes; regime classifiers must not whipsaw. Cheap to build, high reuse.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/god-survivor-stress-2026-12-18.md
   artifact_match: heuristic
   status: produced
@@ -900,7 +1476,7 @@ requests:
     This card explores the single-name pairs + residual-neutral group version under the same 5-gate contract.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -913,7 +1489,7 @@ requests:
     purged-WF+DSR, paper promotion). Move set must be SMALL and pre-registered — free search dies to DSR at N~1151.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -927,7 +1503,7 @@ requests:
     rules.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -940,7 +1516,7 @@ requests:
     on the other incubate/candidate books where a daily trend signal exists.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/trading-strategy-eval/donchian-overlay-ext-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -953,7 +1529,7 @@ requests:
     174G, model-bench 34G, .venvs 24G, var/cache/devnest ltx-mlx model 24G) — needs his hands/decisions.
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -964,7 +1540,7 @@ requests:
   ask: tony-omen hard-down 2026-12-19 — diagnose on return + enable remote recovery (WoL/watchdog)
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -975,7 +1551,7 @@ requests:
   ask: 'superseded-branch-audit: add global deadline + partial output (idc02 timeout fix)'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:fleet-jobs-report
   artifact_match: heuristic
   status: delivered
@@ -988,7 +1564,7 @@ requests:
     MAI dual-mom, gold MTF, vi-paper) — the same role mtf_score proved for gold.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-13-gold-jump-hazard-thb-leg.md
   artifact_match: heuristic
   status: delivered
@@ -1002,7 +1578,7 @@ requests:
     — test it on the PIT small-cap basket with real costs before bel'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1015,18 +1591,7 @@ requests:
     nonlinear-dynamics complement to signal-geom-causality (transfer entropy + wavelet coherence, OPS-2577).
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 3
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:runner-tool-drift-fleet
-  source_sink: kanban-card
-  match: heuristic
-  ask: Runner tool drift from audit-runner-tools.yml — re-arm convergence
-  requester: unknown
-  requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1037,7 +1602,7 @@ requests:
   ask: 'Robustness pass: political_event PROMOTE (subtype split + cluster dedup + tradability)'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-14-signal-screen-wave3-robustness.md
   artifact_match: heuristic
   status: produced
@@ -1048,7 +1613,7 @@ requests:
   ask: Join political-alignment scores with VI scores (inverted-sector check)
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/political-alignment-2026-12-19.md
   artifact_match: heuristic
   status: produced
@@ -1061,7 +1626,7 @@ requests:
     in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:memory-yml-proposal
   artifact_match: heuristic
   status: delivered
@@ -1075,7 +1640,7 @@ requests:
     OPS-2741 capacity expansion is justified.
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:devin-job-report-fail
   artifact_match: heuristic
   status: delivered
@@ -1089,7 +1654,7 @@ requests:
     for lab/research-tagged cards.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-10-14-cms-lab-eval.md
   artifact_match: heuristic
   status: delivered
@@ -1101,7 +1666,7 @@ requests:
     two points: classify-time floor + retry-time re-route.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/set-margin-credit-probe-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -1115,7 +1680,7 @@ requests:
     (4) generated coverage matrix answering ''what''s unstudied''. Must '
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1127,7 +1692,7 @@ requests:
     the manual scan into a recurring audit job: freshness, gaps, dups, schema drift per dataset, escalate on findings.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-10-28-model-key-usage-audit.md
   artifact_match: heuristic
   status: delivered
@@ -1136,9 +1701,9 @@ requests:
   source_sink: kanban-card
   match: heuristic
   ask: 'opencode-lane: promote con01 lane stage S0->S3 (qualification program)'
-  requester: unknown
+  requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1149,7 +1714,7 @@ requests:
   ask: 'opencode lane: enable OPENCODE_LANES=1 on a second runner host (ansible-assisted)'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1160,7 +1725,7 @@ requests:
   ask: 'Music visualization + music video pipeline: chaba-phone compose -> PC screens (macbook/omen)'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1174,7 +1739,7 @@ requests:
     ~30d before re-test (~2027-01). Still worth landin'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/usd-thb-regime-legs-2026-12-19.md
   artifact_match: heuristic
   status: delivered
@@ -1186,7 +1751,7 @@ requests:
     stable across sub-periods? If cycles are not stable, the whole idea dies cheaply.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/spectral-stability-2026-12-19.md
   artifact_match: heuristic
   status: delivered
@@ -1200,7 +1765,7 @@ requests:
     multiscale -> which timescale carries each anomaly; (6) spectral/c'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/set-anomaly-scan-2026-12-21.md
   artifact_match: heuristic
   status: delivered
@@ -1212,7 +1777,7 @@ requests:
     provision, positioning proxies (short-sale/NVDR accruing). Test what daily OHLCV+flow data supports TODAY.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-18-set-pead-study.md
   artifact_match: heuristic
   status: delivered
@@ -1224,7 +1789,7 @@ requests:
     survives liquidity floors. Next gate: can it be held and does it survive forward?'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1238,7 +1803,7 @@ requests:
     recon whether history is harvestable now.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/investor-type-harvest-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1250,7 +1815,7 @@ requests:
     off. Study the recovery path — not anomaly hunting, actual money.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/gold-book-recovery-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1263,7 +1828,7 @@ requests:
     + XAU price).'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/usd-thb-regime-legs-2026-12-19.md
   artifact_match: heuristic
   status: delivered
@@ -1277,7 +1842,7 @@ requests:
     gold-eval/paper exists so the pipeline ran historically. Dis'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:system-map
   artifact_match: heuristic
   status: delivered
@@ -1289,7 +1854,7 @@ requests:
     data lives. Build a generated catalog over existing stores — same index-don't-registry pattern as KNB-0070.
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:mddb-index-build-benchmark
   artifact_match: heuristic
   status: delivered
@@ -1302,7 +1867,7 @@ requests:
     event-study vs matched placebo.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/event-study-corporate-political-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1314,7 +1879,7 @@ requests:
     runs: prereg -> CAR -> era-split -> placebo -> verdict. Near-zero harvest cost.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/event-batch-cataloged-2026-12-19.md
   artifact_match: heuristic
   status: delivered
@@ -1327,7 +1892,7 @@ requests:
     signal adds anything over mechanical distance-from-52w-high correlation before any promotion talk.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/breadth-divergence-retest-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1339,7 +1904,7 @@ requests:
     signals into advisory text on My-Portfolio so signals reach the decision surface.
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-14-gold-flow-backtest.md
   artifact_match: heuristic
   status: delivered
@@ -1351,7 +1916,7 @@ requests:
     get promotion path; all results documented.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/anomaly-sweep-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1363,7 +1928,7 @@ requests:
     liquidity floors, realistic costs, and capacity? Same rigor that gated lowvol.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1374,7 +1939,7 @@ requests:
   ask: KK music composer — AI icon on chaba-phone (copyright-safe pipeline)
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1387,7 +1952,7 @@ requests:
     (or KK) can reclaim space.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:ada-dev-to-fix-casting-issue
   artifact_match: heuristic
   status: produced
@@ -1399,7 +1964,7 @@ requests:
     kanban-review-heap-auto-triage''s spec — these items were declared not-done/partial in its outcome doc.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/ansible-kanban-phase0-map-2026-11-25.md
   artifact_match: heuristic
   status: delivered
@@ -1411,7 +1976,7 @@ requests:
     alerts nobody reviews. Real items drown. Producers must file cards that close themselves.
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1424,7 +1989,7 @@ requests:
     on those while still catching live-card ambiguity.
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/nesttools-write-door-audit-2026-12-06.md
   artifact_match: heuristic
   status: delivered
@@ -1437,7 +2002,7 @@ requests:
     not the data.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md
   artifact_match: heuristic
   status: delivered
@@ -1448,7 +2013,7 @@ requests:
   ask: 'Intraday chirp tier: microstructure matched-filter on set_intraday data'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1461,7 +2026,7 @@ requests:
     an owner can execute without re-discovering the whales.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1472,7 +2037,7 @@ requests:
   ask: 'gold-thb-usd: thb-leg hazard model lacks Thai rates/flow features — add BOT policy rate + US-TH gap'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/usd-thb-deep-legs-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1483,7 +2048,7 @@ requests:
   ask: 'gold-thb-usd-lab: fresh data CSVs live only as uncommitted WIP on tony-dell — satellites analyze stale data'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -1497,7 +2062,7 @@ requests:
     backfill — produce per-sender/per-domain '
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-20-gmail-old-mail-census.md
   artifact_match: heuristic
   status: delivered
@@ -1508,7 +2073,7 @@ requests:
   ask: 'github-devin-integration: connect app, auto-review, blueprint, branch-protection decision'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:memory-yml-proposal
   artifact_match: heuristic
   status: produced
@@ -1521,7 +2086,7 @@ requests:
     data (HYPOTHESES.md §battery-level rules).'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/geopolitical-risk-event-study-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1534,7 +2099,7 @@ requests:
     cells.
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/geopolitical-risk-event-study-2026-12-19.md
   artifact_match: heuristic
   status: delivered
@@ -1547,7 +2112,7 @@ requests:
     exposure matrix so Phase 3 can run the event studies.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1561,18 +2126,18 @@ requests:
     to 5 profile allowlists — the route exists in stacks/idc02/lite'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/dispatcher-systemd-migration-2026-10-30-selective-install.md
   artifact_match: heuristic
-  status: produced
-  column_or_status: backlog
+  status: delivered
+  column_or_status: done
 - request_id: card:event-study-thai-political-protest-unres-2141ce
   source_sink: kanban-card
   match: heuristic-report
   ask: 'Event-study: Thai political-protest/unrest episodes — index+sector CAR battery'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-14-set-overnight-intraday-decomposition.md
   artifact_match: heuristic
   status: delivered
@@ -1583,7 +2148,7 @@ requests:
   ask: 'Event-study: Thai government stimulus/support packages — sector CAR battery'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/set-sector-ls-2026-12-15.md
   artifact_match: heuristic
   status: delivered
@@ -1594,7 +2159,7 @@ requests:
   ask: 'Event-study: Thai factory-closure/layoff/labor-dispute announcements — CAR battery'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-18-gdelt-backfill-event-news.md
   artifact_match: heuristic
   status: produced
@@ -1605,7 +2170,7 @@ requests:
   ask: 'Event-study: Thai EIA/environmental/factory-approval events — CAR battery'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-18-gdelt-backfill-event-news.md
   artifact_match: heuristic
   status: delivered
@@ -1616,7 +2181,7 @@ requests:
   ask: 'Event-study: SET contract-win/BOI-promotion announcements — positive-event CAR battery'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-18-gdelt-backfill-event-news.md
   artifact_match: heuristic
   status: delivered
@@ -1630,7 +2195,7 @@ requests:
     spec.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/board-read-bench-2026-10-31-synth.md
   artifact_match: heuristic
   status: delivered
@@ -1644,10 +2209,24 @@ requests:
     on OPS-1733+OPS-2680 to prove the engine; do not start before they la'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
+  column_or_status: review
+- request_id: card:devin-sandbox-partial-containment-acp-review-blocked
+  source_sink: kanban-card
+  match: heuristic
+  ask: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
+    --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but
+    /tmp stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches.
+    (2) ACP review agent (devin acp --agent-type review) on tony-omen: hand'
+  requester: tony
+  requested_at: '2026-12-19'
+  age_days: 3
+  artifact_link: docs/reports/dev-1209-unattended-session-storm-diagnosis-2026-11-26.md
+  artifact_match: heuristic
+  status: produced
   column_or_status: backlog
 - request_id: card:conformance-idc03-base-sudoers-password-scrub
   source_sink: kanban-card
@@ -1658,7 +2237,7 @@ requests:
     in host_vars/idc03/vault-become.yml), so the repo copy is pur'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:memory-yml-proposal
   artifact_match: heuristic
   status: produced
@@ -1670,7 +2249,7 @@ requests:
     PR #378). Batch 1 (lessons+reports) already done; this covers the remaining human-readable CMS content.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: cms:mddb-index-build-benchmark
   artifact_match: heuristic
   status: delivered
@@ -1684,7 +2263,7 @@ requests:
     uncontrolled (lab column exists). Renderer bugs are symptoms; bad data en'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md
   artifact_match: heuristic
   status: delivered
@@ -1695,7 +2274,7 @@ requests:
   ask: 'Bonus/dividend season deep-dive: full dividend harvest + ex-date event study at scale'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/2026-12-16-event-news-window-study.md
   artifact_match: heuristic
   status: produced
@@ -1707,7 +2286,7 @@ requests:
     board2-density-pass''s spec — these items were declared not-done/partial in its outcome doc.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1720,7 +2299,7 @@ requests:
     is 18px inflating all rem-based Tailwind sizing.'
   requester: tony
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1733,7 +2312,7 @@ requests:
     of AUD-2763 — program slug chaba-ops was unregistered.)
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md
   artifact_match: heuristic
   status: delivered
@@ -1745,7 +2324,7 @@ requests:
     probes, then recommend retire / overflow-lane / cutover.'
   requester: unknown
   requested_at: '2026-12-19'
-  age_days: 2
+  age_days: 3
   artifact_link: docs/reports/bge-cutover-probes-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -1756,7 +2335,7 @@ requests:
   ask: vi-quality-value PIT fundamentals audit — verify no lookahead before first quarterly mark
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/vi-quality-value-pit-audit-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -1767,7 +2346,7 @@ requests:
   ask: SET short-leg feasibility — unblock sector-mom12-ls + set-daily-gainer-ls
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/set-short-leg-feasibility-2026-12-18.md
   artifact_match: direct
   status: delivered
@@ -1779,7 +2358,7 @@ requests:
     code'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1790,7 +2369,7 @@ requests:
   ask: sector-mom12-ls forward paper ledger — OOS evidence for LS candidate
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/set-short-leg-feasibility-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -1801,7 +2380,7 @@ requests:
   ask: 'Portfolio construction layer: sizing, concentration caps, vol target (consultant review)'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1812,11 +2391,11 @@ requests:
   ask: merge-sweep false-fails report lanes whose artifact is gitignored
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/branch-code-gate-2026-11-02.md
   artifact_match: heuristic
-  status: produced
-  column_or_status: backlog
+  status: delivered
+  column_or_status: done
 - request_id: card:nightly-report-ledger-refresh-timer-host-46758e
   source_sink: kanban-card
   match: heuristic-report
@@ -1825,7 +2404,7 @@ requests:
     entry + systemd/generated unit + install evidence on the card.'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/dispatcher-systemd-migration-2026-10-30-selective-install.md
   artifact_match: heuristic
   status: produced
@@ -1836,7 +2415,7 @@ requests:
   ask: mddb-cms CPU saturation — embed retry storm + 5-min stats duty cycle
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1847,7 +2426,7 @@ requests:
   ask: mcp-health snapshot reads stale data — wire check_health writer + freshness watchdog
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: cms:fleet-jobs-report
   artifact_match: heuristic
   status: delivered
@@ -1858,7 +2437,7 @@ requests:
   ask: 'PIT/lookahead audit: macro series timestamps in backtests (consultant review)'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-10-28-model-key-usage-audit.md
   artifact_match: heuristic
   status: delivered
@@ -1871,7 +2450,7 @@ requests:
     backtest.py+placebo proven tonight.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-16-event-news-window-study.md
   artifact_match: heuristic
   status: delivered
@@ -1883,7 +2462,7 @@ requests:
     may predict drawdowns. Timeboxed probe of endpoint availability/history, then quick signal check if data exists.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/set-margin-credit-probe-2026-12-18.md
   artifact_match: direct
   status: delivered
@@ -1896,7 +2475,7 @@ requests:
     existing backtest.py.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/set-foreign-flow-index-timing-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -1908,7 +2487,7 @@ requests:
     index aggregating cards/focus-inbox/ada-cms-pages/docs-reports into one ledger view.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1920,7 +2499,7 @@ requests:
     of newly-produced reports + a dashboard card with open/produced counts.
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -1932,7 +2511,7 @@ requests:
     articles for ~200 known event dates (2019-2026) so rumor-aggregation hypotheses get real n.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-18-gdelt-backfill-event-news.md
   artifact_match: direct
   status: delivered
@@ -1945,7 +2524,7 @@ requests:
     buy-hold.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/set-foreign-flow-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -1957,7 +2536,7 @@ requests:
     Test the inverse: does fading pre-event windows produce positive net P&L after costs? Pre-register before looking.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-18-event-window-fade-backtest.md
   artifact_match: heuristic
   status: delivered
@@ -1969,7 +2548,7 @@ requests:
     hold export-exposed basket t-5..t0+5 around scheduled releases vs always-hold.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-18-scheduled-event-preposition-backtest.md
   artifact_match: heuristic
   status: delivered
@@ -1980,9 +2559,9 @@ requests:
   ask: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
-  artifact_link: null
-  artifact_match: hub-suppressed
+  age_days: 4
+  artifact_link: cms:memory-search-ledger-20261222
+  artifact_match: heuristic
   status: delivered
   column_or_status: done
 - request_id: card:job-run-wrapper-marks-successful-jobs-fa-98dc01
@@ -1991,7 +2570,7 @@ requests:
   ask: job-run wrapper marks successful jobs failed when mddb post errors
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: cms:devin-job-report-fail
   artifact_match: heuristic
   status: delivered
@@ -2004,7 +2583,7 @@ requests:
     triage card. Fix on the host; the pin auto-closes when the job recovers.'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: null
   status: open
@@ -2016,7 +2595,7 @@ requests:
     jobs, board-api HTTP 500s, mddb connection-refused seen from tony-omen ~01:30-02:14.
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: cms:fleet-jobs-report
   artifact_match: heuristic
   status: delivered
@@ -2027,18 +2606,18 @@ requests:
   ask: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: cms:openjev-verdict-benchmark
   artifact_match: heuristic
   status: produced
-  column_or_status: backlog
+  column_or_status: review
 - request_id: card:honor-phone-devnest-edge-eval
   source_sink: kanban-card
   match: heuristic
   ask: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
-  requester: tony
+  requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: cms:ada-chaba-kaewta-comparison-report
   artifact_match: heuristic
   status: produced
@@ -2049,7 +2628,7 @@ requests:
   ask: Survivor stress-test batch — walk-forward gates, borrow-constrained LS replay, sensitivity, correlation
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/god-survivor-stress-2026-12-18.md
   artifact_match: direct
   status: delivered
@@ -2062,7 +2641,7 @@ requests:
     domain (board-api on same full disk returned 500 to omen''s alert fires).'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: cms:chaba-systemwide-assessment
   artifact_match: heuristic
   status: delivered
@@ -2075,7 +2654,7 @@ requests:
     02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2086,7 +2665,7 @@ requests:
   ask: Enable jobs_units_prune in converge-check — orphan rendered units accumulate forever
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2099,7 +2678,7 @@ requests:
     — codify it.'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2113,7 +2692,7 @@ requests:
     and mom6_pit_stress.py — every futu
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/edge-exhaust/walkforward-harness-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -2127,22 +2706,8 @@ requests:
     screen (close>SMA200 & r5<=0) on the ~20 names; (3) shadow via set_trail'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-14-signal-horizon-screen.md
-  artifact_match: heuristic
-  status: produced
-  column_or_status: backlog
-- request_id: card:devin-sandbox-partial-containment-acp-review-blocked
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
-    --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but
-    /tmp stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches.
-    (2) ACP review agent (devin acp --agent-type review) on tony-omen: hand'
-  requester: tony
-  requested_at: '2026-12-18'
-  age_days: 3
-  artifact_link: docs/reports/dev-1209-unattended-session-storm-diagnosis-2026-11-26.md
   artifact_match: heuristic
   status: produced
   column_or_status: backlog
@@ -2154,7 +2719,7 @@ requests:
     report — fix the map or the unit behind a separate card; this audit never mutates hosts.
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2167,7 +2732,7 @@ requests:
     report — fix the map or the unit behind a separate card; this audit never mutates hosts.
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2178,7 +2743,7 @@ requests:
   ask: 'Deploy-map drift on `tony-omen`: 2 finding(s)'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2189,7 +2754,7 @@ requests:
   ask: 'Deploy-map drift on `tony-dell`: 3 finding(s)'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2200,7 +2765,7 @@ requests:
   ask: 'Deploy-map drift on `idc03`: 3 finding(s)'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2211,7 +2776,7 @@ requests:
   ask: 'Deploy-map drift on `idc02`: 3 finding(s)'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2222,7 +2787,7 @@ requests:
   ask: 'Deploy-map drift on `con01`: 1 finding(s)'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2233,7 +2798,7 @@ requests:
   ask: Verified USB cam capability report saved to lesson-b15cae6063c3; needs scope decision + prod wiring on dell/omen.
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2244,7 +2809,7 @@ requests:
   ask: Daily trading loop v2 — shadow book for gated strategies, plan→paper positions, distance-to-trigger
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2258,7 +2823,7 @@ requests:
     for the unit, run fetch_crypto_bars.py manually once. If it works, BTC/ETH bec'
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2272,7 +2837,7 @@ requests:
     the open-jev.service pattern already in the file.
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/ada-ocb-ansible-audit-2026-11-24.md
   artifact_match: heuristic
   status: produced
@@ -2283,7 +2848,7 @@ requests:
   ask: Wire checkout-divergence detection to a schedule + service-code freshness check
   requester: tony
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2297,7 +2862,7 @@ requests:
     load+parses+saves these under the card flock; kanban-commit re-commit'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md
   artifact_match: heuristic
   status: delivered
@@ -2311,7 +2876,7 @@ requests:
     + gmail-netdata-hygiene.{service,timer} user units — raw-deployed, a'
   requester: unknown
   requested_at: '2026-12-18'
-  age_days: 3
+  age_days: 4
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2322,7 +2887,7 @@ requests:
   ask: ops-digest samples an arbitrary 100 of ~18.5k ops-event docs — recent events invisible
   requester: unknown
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: docs/reports/jh-live-eval-2026-12-15-events.md
   artifact_match: heuristic
   status: produced
@@ -2334,7 +2899,7 @@ requests:
     have — collect the data, define surprises, measure stock/FX response historically.
   requester: tony
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: docs/reports/moc-trade-release-events-2026-12-16.md
   artifact_match: heuristic
   status: delivered
@@ -2347,7 +2912,7 @@ requests:
     drift.'
   requester: tony
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: docs/reports/2026-12-16-event-news-window-study.md
   artifact_match: direct
   status: delivered
@@ -2358,7 +2923,7 @@ requests:
   ask: host-login-screen.yml dual-writes screen-blank-seat units vs ssot.jobs.yml rendered units
   requester: unknown
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2369,7 +2934,7 @@ requests:
   ask: Dead-cat gainer-reversion v2 — borrow coverage, entry timing, uptick rule, pooled baskets
   requester: tony
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: docs/reports/set-daily-gainer-2026-12-15.md
   artifact_match: heuristic
   status: delivered
@@ -2380,7 +2945,7 @@ requests:
   ask: Daily trading loop — pre-open opportunities brief, intraday tracking, post-close benchmark
   requester: tony
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2391,7 +2956,7 @@ requests:
   ask: Daily trading loop Phase 3 — weekly learning digest (Sunday)
   requester: tony
   requested_at: '2026-12-16'
-  age_days: 5
+  age_days: 6
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2402,22 +2967,8 @@ requests:
   ask: Daily trading loop Phase 2 — intraday tracking vs plan (~12:45/16:00 ICT)
   requester: tony
   requested_at: '2026-12-16'
-  age_days: 5
-  artifact_link: docs/reports/2026-12-14-set-overnight-intraday-decomposition.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:vi-us-asof-pit-completeness
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Follow-up from edge-exhaust-vi-score-pit-audit (AUD-2539, report docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md
-    section 6): --asof mode filters EDGAR facts by filed<=asof but still uses TODAY price (BAR_START=2025-06-01
-    fixed window, end=today) and today Yahoo insider/shares/sector fill - any historical score produced this way
-    is lookahead-contaminated. Latent only (no scheduled job pa'
-  requester: unknown
-  requested_at: '2026-12-15'
   age_days: 6
-  artifact_link: docs/reports/vi-quality-value-pit-audit-2026-12-18.md
+  artifact_link: docs/reports/2026-12-14-set-overnight-intraday-decomposition.md
   artifact_match: heuristic
   status: delivered
   column_or_status: done
@@ -2430,7 +2981,7 @@ requests:
     forward — or run a dedicated PIT ablation isolating which v1abs component'
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2441,7 +2992,7 @@ requests:
   ask: 'VI scorecard coverage gap: post-2025 listings invisible to scorer'
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-12-12-vi-score-phase0-run2.md
   artifact_match: heuristic
   status: delivered
@@ -2453,7 +3004,7 @@ requests:
     - the unified paper-variant board depends on manual runs. Job proposal is already written in the report.
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2464,7 +3015,7 @@ requests:
   ask: 'VI rank-book pilot: 300k THB live tracking vs pit:rank sim (Stage-1 paid forward test)'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/vi-rank-pilot-2026-12-18.md
   artifact_match: direct
   status: delivered
@@ -2478,7 +3029,7 @@ requests:
     Fed by trl-sweep-job; also manually regenerable. This is the page Tony/tea'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2492,7 +3043,7 @@ requests:
     ~50x compute cut on future screens. DEPENDS on trading-verdicts-weav
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/edge-exhaust/surrogate-2026-12-18.md
   artifact_match: direct
   status: delivered
@@ -2506,63 +3057,11 @@ requests:
     standard artifacts per stage; auto-advance on pass; stall dete'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/trading-lifecycle/sweep-2026-12-20.md
   artifact_match: direct
   status: produced
   column_or_status: backlog
-- request_id: card:trading-cost-model-v2-pername
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Flat cost assumptions (0.15% SET / 0.4% VI RT) are now the biggest known measurement flaw: mom6 died on
-    cost sensitivity, and surviving strategies pick the LEAST liquid names where flat costs are most wrong. Total-return
-    layer landed 2026-12-15 so price data is TR-clean. Build per-name cost estimates: effective-spread proxy from
-    Amihud illiquidity (|ret|/turnover-value) + volatility + participatio'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:strategy-scoreboard-unified-benchmark-re-f75fd8
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Strategy scoreboard: unified benchmark report across all live paper variants'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:skill-gym-slice4-skill-registry-eval-door
-  source_sink: kanban-card
-  match: heuristic
-  ask: Slices 1-3 built the evaluation harness (vi-evaluate.py, stats layer, monthly job). Nothing lets an agent
-    submit a skill and get a verdict. Build the skill registry schema, the eval door, and wire acceptance to the
-    existing DSR/sealed-OOS/promotion bars.
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: cms:agent-harness-landscape
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:signal-geom-spectral-screen
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Cheap first screen. Decompose SET index, MAI, XAU-THB, DXY into wavelet bands (pywt) or EMD IMFs; compute
-    per-band momentum/mean-reversion -> forward returns at 1d/5d/20d/63d; clustered_edge stats + IS/OOS + cost.
-    Question: does any frequency carry predictive power that mom6 (126d lookback) misses? Also SOPWAV-style: sum-of-selected-bands
-    forecast vs historical mean.'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/edge-exhaust/spectral-screen-2026-12-15.md
-  artifact_match: direct
-  status: delivered
-  column_or_status: done
 - request_id: card:signal-geom-ordinal-grammar
   source_sink: kanban-card
   match: heuristic
@@ -2571,7 +3070,7 @@ requests:
     'market vocabulary' — complements MED-2575 determinism screen.
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/edge-exhaust/ordinal-grammar-2026-12-15.md
   artifact_match: direct
   status: delivered
@@ -2584,37 +3083,9 @@ requests:
     horizon ~1/lambda days; near-zero => stochastic, only statistical edges possible. Cheap negative-result generator.'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/edge-exhaust/lyapunov-2026-12-15.md
   artifact_match: direct
-  status: delivered
-  column_or_status: done
-- request_id: card:signal-geom-determinism-screen
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Nonlinear-dynamics feature screen. Compute rolling permutation entropy (ordpy), RQA determinism/laminarity
-    (pyunicorn), visibility-graph Hurst (pyunicorn) on SET index, MAI, XAU-THB. Test: do low-entropy/high-determinism
-    states predict forward returns/vol better than the MTF score did for gold? These become candidate regime gates
-    for existing books.'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/set-flat-regime-defensive-2026-12-18.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:signal-geom-causality
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Gold regime map (OPS-2541) found the edge is a THB-weakness phenomenon. Next question: direction of causality.
-    Test transfer entropy + wavelet coherence/phase lag between XAU, USDTHB, DXY, SET index, MAI at lags 1-63d.
-    If THB weakness LEADS goldTHB returns, it''s a tradeable predictor; if coincident, the ''edge'' is just gold
-    beta in disguise. Also DXY->XAU lead-lag (classic). Nonparametric, no linea'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/2026-12-13-gold-jump-hazard-thb-leg.md
-  artifact_match: heuristic
   status: delivered
   column_or_status: done
 - request_id: card:set-sector-momentum-dollar-neutral-long-0bda5d
@@ -2623,7 +3094,7 @@ requests:
   ask: SET sector momentum — dollar-neutral long-short variant for FLAT regime
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/set-flat-regime-defensive-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -2634,7 +3105,7 @@ requests:
   ask: SET index reconstitution event study — do SET50/SET100 adds/drops drift?
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/ops-scheduled-events-index-reconstitution-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -2645,7 +3116,7 @@ requests:
   ask: 'Royal/establishment-group factor study: are SCB/SCG-type firms measurably more reliable?'
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/assessments/index-2026-12-15.md
   artifact_match: direct
   status: delivered
@@ -2656,7 +3127,7 @@ requests:
   ask: Recurring SET gainer/loser anomaly scan — auto-file cards for persistent patterns
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2667,7 +3138,7 @@ requests:
   ask: 'Per-bank credit detail harvest: segment loans, NPL, coverage, guidance (BBL+KBANK pilot follow-up)'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/bank-credit-channel-2026-12-15.md
   artifact_match: heuristic
   status: delivered
@@ -2678,7 +3149,7 @@ requests:
   ask: Research digest section in comms digest — ada persona → ada-ha group
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: cms:ada-decision-flow
   artifact_match: heuristic
   status: delivered
@@ -2689,7 +3160,7 @@ requests:
   ask: Scheduled/calendar/causal-events alpha program — predictable-time trades on SET
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/ops-scheduled-events-bot-rate-drift-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -2700,7 +3171,7 @@ requests:
   ask: Build unattended paid_frontier lane — paid-report profile + budget gate (OPS-2523 option A)
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: cms:llm-gateway-spend-ledger
   artifact_match: heuristic
   status: delivered
@@ -2711,7 +3182,7 @@ requests:
   ask: MDDB cms write storm — ssot-mddb-sync retry flood wedging /v1/add
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-11-19-cms-to-wiki-storage-assessment.md
   artifact_match: heuristic
   status: delivered
@@ -2722,7 +3193,7 @@ requests:
   ask: Incident->history analog matcher + wave-riding playbook (get ahead, ride, jump off)
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/incident-analog-matcher-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -2733,7 +3204,7 @@ requests:
   ask: 'Event study: disease/regulatory shocks on Thai healthcare names (PR9, CHG, BDMS, BPK pilot)'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/ops-health-event-study-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -2744,7 +3215,7 @@ requests:
   ask: Geopolitical risk factor study — event taxonomy, country-exposure matrix, hypothesis battery
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-12-19-geopolitical-risk-phase1.md
   artifact_match: direct
   status: delivered
@@ -2755,7 +3226,7 @@ requests:
   ask: Election-window abnormal returns + political pump study (TH)
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/election-window-study-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -2766,33 +3237,7 @@ requests:
   ask: 'Execute decision C: promote opencode lane S0→S3 for free read-only/report dispatch'
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:nesttools-phase-4-wire-gen-tool-surfaces-382494
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Phase 3 generators landed 2026-12-06 (OPS-1891) but phase 4 adoption is partial: generated artifacts in
-    docs/ssot/generated/tool-surfaces/ are review references, not consumed by lanes, and the --check drift gate
-    is not wired into tools-lint/CI. This is the highest-leverage tool-federation item — it stops surface drift
-    at the source.'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:mai-dual-mom-tradable-mapping
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'OPS-2536 verdict: edge is crisis-alpha on the MAI INDEX series (not tradable). Either map signals to a tradable
-    SET small-cap basket (liquidity-gated, PIT membership) or formally demote to macro regime indicator.'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2803,7 +3248,7 @@ requests:
   ask: 'Fleet library-bench: systematic code-library eval for efficiency'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2814,7 +3259,7 @@ requests:
   ask: Lane-routing consistency fixes — stale lane_envelope, claim-time executor check, data-locality routing
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -2826,32 +3271,8 @@ requests:
     item Tony/Ada surfaces gets mapped to affected tickers/sectors and measured for abnormal returns.
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-12-16-event-news-window-study.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:lab-news-event-feeds-review
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Grow the news-event pipeline: candidates JSONL is write-only until there''s a review surface; sector feeds
-    miss stock-specific news; nothing runs on a schedule.'
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:lab-event-calendar-analysis
-  source_sink: kanban-card
-  match: heuristic
-  ask: Some event classes are calendar-regular or drift — prove it on history, then advance-monitor the predicted
-    windows instead of reacting to headlines.
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/ops-scheduled-events-bot-rate-drift-2026-12-18.md
   artifact_match: heuristic
   status: delivered
   column_or_status: done
@@ -2861,7 +3282,7 @@ requests:
   ask: 'jh-trade-eval: regime→position P&L backtest across all jump episodes'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-12-13-gold-jump-hazard-thb-leg.md
   artifact_match: heuristic
   status: delivered
@@ -2875,7 +3296,7 @@ requests:
     vs actual verdicts. If it can''t separate survivors from dead on retro'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/edge-exhaust/jev-gate-dryrun-2026-12-21.md
   artifact_match: direct
   status: delivered
@@ -2886,7 +3307,7 @@ requests:
   ask: 'GPU pilot: xgboost-cuda vs sklearn-HGB on walk-forward kernel'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2900,30 +3321,18 @@ requests:
     excess -16/d vs base -51/d in the ms=+4 regime). Promote a '
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
   column_or_status: backlog
-- request_id: card:god-session-intraday-h0-eval1
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: Initial H0 evaluation on the already-accumulated set_intraday archive. Follow-up to god-session-intraday-h0
-    (registration card, done). Discovery pass now; forward-OOS re-run ~2027-01-25 is the arbiter.
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
 - request_id: card:foreign-flow-signal-on-set-do-net-buys-s-b67e07
   source_sink: kanban-card
   match: heuristic
   ask: Foreign-flow signal on SET — do net buys/sells by foreign investors predict returns?
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/set-foreign-flow-index-timing-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -2936,7 +3345,7 @@ requests:
     surface.'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -2947,22 +3356,9 @@ requests:
   ask: FLAT-regime allocation — what should the book hold when SET mom6 gate is off?
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/set-flat-regime-defensive-2026-12-18.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-vi-us-universe-bound
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: US sleeve scored ~zero edge in vi-backtest and the live shadow book is day-1, but its universe is a fixed
-    ~89-name large-cap list - delisted losers absent. Bound the bias cheaply by rescoring on progressively wider
-    current universes; true PIT US membership needs paid data (document as residual).
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:edge-exhaust-vi-th-pit-book
@@ -2973,46 +3369,9 @@ requests:
     fallback, EW, quarterly, 0.4% RT) on a true PIT TH universe built from set_pit_stocks + set_constituents_pit.csv.
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-vi-score-pit-audit
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: vi-us-shadow-book and vi-th book are accumulating forward marks, but if the scorer uses data before it was
-    public (EDGAR period-end vs acceptance datetime, SET factsheet filing dates vs period end) every backtest number
-    is inflated. Audit before the books mature.
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/edge-exhaust/vi-score-pit-audit-2026-12-15.md
-  artifact_match: direct
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-vi-cohort-decay
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: vi-backtest showed the score's edge concentrated pre-2025 (rho decayed to ~+0.06 in 2025 cohort). Determine
-    whether that's a market-regime effect (recoverable) or factor death (retire) using PIT data already collected
-    - cheap, high information.
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-total-return-prices
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Edge-exhaust: dividend/split-adjusted prices in book-level sims'
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: null
   status: delivered
   column_or_status: done
 - request_id: card:edge-exhaust-signal-geometry
@@ -3024,56 +3383,7 @@ requests:
     are established regime/predictability features (ordpy, pyunicorn); '
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-sector-mom12-pit
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: sector-mom12 insample +358.3%/Sharpe 0.55 vs bench +112.1% (2007-01->2026-12, summary_sector_sector-mom12_mom12_regime6m.json)
-    but the universe is all-ever-index-members from set_pit_stocks (295 names) - stocks selectable before they joined
-    SET50/100 and absent if never members. Quantify and bound the residual lookahead/survivorship.
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-registry-multiple-testing
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: ~9 registered strategies x multiple variants each have been tried; the best survivors (MAI dual-mom Sharpe
-    0.63, sector-mom12 0.55) may be within the expected max of pure noise. Quantify the multiple-testing bar every
-    candidate must clear.
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/2026-12-14-gold-flow-backtest.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-pit-universe-delisted
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Edge-exhaust: extend PIT universe to delisted + MAI names (true survivorship bound)'
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/edge-exhaust/pit-universe-delisted-2026-12-15.md
-  artifact_match: direct
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-mom6-pit-verify
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: mom6 on SET50-PIT insample +29.7%/Sharpe 0.22 vs bench +24.4% (summary_insample_mom6.json) - marginal edge,
-    needs to prove it survives realistic costs and parameter perturbation or be retired.
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3087,7 +3397,7 @@ requests:
     either survive when ''trade MAI'' becomes ''hold the PIT small-cap basket'' (O'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3098,35 +3408,9 @@ requests:
   ask: 'Edge-exhaust: MAI dual-mom px>=sma200 entry-gated variant — register as separate candidate'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/jh-live-eval-2026-12-15-events.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-mai-dual-mom
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Strongest surviving candidate: canonical insample +75.1%/Sharpe 0.63/54 trades vs MAI buyhold -67.9% (2015-06->2026-12,
-    ~/set-eval/paper/summary_insample.json). Verify faithfully and stress it.'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/2026-12-14-signal-screen-wave3-robustness.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:edge-exhaust-gold-regime-map
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'First pass done 2026-12-15 on tony-dell (inline analysis, not yet committed): strategy P&L concentrates
-    when lagged mtf_score <= -2 (+21.6 THB/day avg) and is NEGATIVE when score > 2 (-1.9 THB/day) - the rule earns
-    on post-bearish bounces and loses during trending rallies it sells out of. Needs formalization into a committed
-    report + deeper conditioning.'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:edge-exhaust-candlestick-screen
@@ -3137,7 +3421,7 @@ requests:
     it deserves a registry slot.
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3148,7 +3432,7 @@ requests:
   ask: dispatch repos.conf drift — ada-pi legacy alias missing on tony-dell
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md
   artifact_match: heuristic
   status: produced
@@ -3159,41 +3443,8 @@ requests:
   ask: Dispatch hygiene — JEV_LANE lock-free write, ops_event dead collection, push-probe under flock
   requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: docs/reports/2026-10-28-model-key-usage-audit.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:devins-lane-serialization-global-concurr-9b0ff1
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Devins-lane serialization: global concurrency cap + hold-on-rate-limit (stop the thundering herd)'
-  requester: unknown
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:corporate-group-registry-v1-canonical-th-afcd69
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Corporate-group registry v1: canonical Thai group map from Form 56-1 shareholder data'
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:corporate-group-linkage-wave-3-do-listed-fefd7e
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Corporate-group linkage wave-3: do listed siblings lead-lag within family groups (PTT/SCG/CP/Central)?'
-  requester: tony
-  requested_at: '2026-12-15'
-  age_days: 6
-  artifact_link: docs/reports/corporate-group-linkage-2026-12-15.md
   artifact_match: heuristic
   status: delivered
   column_or_status: done
@@ -3206,7 +3457,7 @@ requests:
     Either add macbook to the converge playbook scope or docu'
   requester: unknown
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -3215,20 +3466,20 @@ requests:
   source_sink: kanban-card
   match: heuristic
   ask: Advisor benchmark loop — multi-venue suggestion ledger + scoring
-  requester: unknown
+  requester: tony
   requested_at: '2026-12-15'
-  age_days: 6
+  age_days: 7
   artifact_link: null
   artifact_match: hub-suppressed
-  status: open
-  column_or_status: backlog
+  status: delivered
+  column_or_status: done
 - request_id: card:yomi-thai-search-verification
   source_sink: kanban-card
   match: heuristic
   ask: Verify yomi MCP Thai search — FTS5 tokenizer may silently miss Thai content
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: cms:ada-dev-to-fix-casting-issue
   artifact_match: heuristic
   status: delivered
@@ -3241,19 +3492,8 @@ requests:
     evidence.'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/nesttools-write-door-audit-2026-12-06.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:vi-verdict-calibration-loop-watch-trigge-50757d
-  source_sink: kanban-card
-  match: heuristic
-  ask: vi-verdict calibration loop + watch-trigger checks (TOA/SYNTEC pattern)
-  requester: unknown
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: cms:openjev-verdict-benchmark
   artifact_match: heuristic
   status: delivered
   column_or_status: done
@@ -3263,7 +3503,7 @@ requests:
   ask: 'VI-US extension build: EDGAR adapter + US universe + sector overrides'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-14-neglect-liquidity-pit-universe.md
   artifact_match: heuristic
   status: delivered
@@ -3274,20 +3514,9 @@ requests:
   ask: 'vi-score reweighting: drop dead quality pillars, upweight valuation/dividend (evidence from vi-eval scoreboard)'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/vi-score-v2-proposal-2026-12-13.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:vi-paper-shadow-book-promotion-review-pr-fab7ac
-  source_sink: kanban-card
-  match: heuristic
-  ask: vi-paper shadow-book promotion review — pre-registered criteria at quarterly refresh
-  requester: unknown
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: null
-  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:vi-paper-promotion-review-delta-auto-pro-819572
@@ -3296,20 +3525,9 @@ requests:
   ask: 'vi-paper promotion review DELTA: auto-promote + notify (OPS-2409 follow-up)'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/jh-live-eval-2026-12-15-events.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:verdict-triage-ranking-order-assessment-15a1c7
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Verdict-triage ranking: order assessment drafts by information value for Tony'
-  requester: unknown
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: null
-  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:trading-wave2-replacement-god-tournament
@@ -3319,7 +3537,7 @@ requests:
     Dual-Momentum, using the same registry, scorecard, Oracle, cost, and OOS discipline.
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/trading-strategy-eval/wave2-replacement-tournament.md
   artifact_match: direct
   status: delivered
@@ -3333,7 +3551,7 @@ requests:
     real execution Tony-gated. Canonical review brief: Reports:Trading-Str'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3347,7 +3565,7 @@ requests:
     support.
   requester: unknown
   requested_at: '2026-12-14'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3360,58 +3578,22 @@ requests:
     SET data refresh so feed deaths surface as alerts, not as quietly carried marks.
   requester: unknown
   requested_at: '2026-12-14'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
   column_or_status: backlog
-- request_id: card:trading-corporate-action-total-return
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'All Wave-1 scoring uses unadjusted siamchart EOD closes — dividends ignored (price return only) and corporate-action
-    basis breaks undetected. THAI is the concrete case: delist->relist prints +216% across a share-basis change
-    that no holder could realize. Harvest SET corporate-action/dividend history and add adjustment + break detection.'
-  requester: unknown
-  requested_at: '2026-12-14'
-  age_days: 8
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:technology-shock-event-study-catalog-pro-28b3f5
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Technology-shock event study: catalog product/tech breakthroughs -> stock impact test'
-  requester: unknown
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/event-batch-cataloged-2026-12-19.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
 - request_id: card:ssot-jobs-stale-dupe-render
   source_sink: kanban-card
   match: heuristic
   ask: ssot.jobs.yml stale dual-host dupes — mail-* tony_dell copies of idc03-canonical jobs still in manifest
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: cms:fleet-jobs-report
   artifact_match: heuristic
   status: produced
   column_or_status: backlog
-- request_id: card:ssot-jobs-dup-declarations-resurrected
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'ssot.jobs.yml: merge 473fe63cba8 re-resurrected ~47 duplicate job declarations (OPS-2274 dedup clobbered
-    again)'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: cms:fleet-jobs-report
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
 - request_id: card:set-stock-jobs-pit-review
   source_sink: kanban-card
   match: heuristic
@@ -3421,7 +3603,7 @@ requests:
     retune, or retire.'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3432,7 +3614,7 @@ requests:
   ask: 'SET overnight-return anomaly: verify + cost-adjusted harvest study'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-14-set-overnight-intraday-decomposition.md
   artifact_match: direct
   status: delivered
@@ -3443,7 +3625,7 @@ requests:
   ask: Source-usage analytics — which indexes actually win finds
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/kk-video-c9f99fee6146-source-audit-2026-10-28.md
   artifact_match: heuristic
   status: produced
@@ -3454,7 +3636,7 @@ requests:
   ask: search catalog drift detector — flag sources that exist but aren't cataloged
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: null
   artifact_match: null
   status: delivered
@@ -3465,7 +3647,7 @@ requests:
   ask: 'Scorer sanity harness: bounds checks + degenerate-model detection for vi-score inputs/outputs'
   requester: unknown
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/scorer-sanity-2026-12-15.md
   artifact_match: heuristic
   status: delivered
@@ -3476,9 +3658,9 @@ requests:
   ask: 'Political-alignment classification pilot: revealed-reaction clustering + ownership validation'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: null
-  artifact_match: hub-suppressed
+  age_days: 8
+  artifact_link: docs/reports/set-sector-momfit-cluster-2026-12-22.md
+  artifact_match: heuristic
   status: delivered
   column_or_status: done
 - request_id: card:news-feed-health-monitor
@@ -3489,21 +3671,9 @@ requests:
     sentiment quality degrades invisibly. WP fin-* feeds and market-news-feeds share the same blind spot.'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: cms:news-headline
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:market-theory-reality-ledger-8f4d2a
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: Review design for immutable market forecast/outcome ledger, horizon scoring, daily CMS report and short TG
-    summary.
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: cms:market-theory-reality-ledger-design
-  artifact_match: direct
   status: delivered
   column_or_status: done
 - request_id: card:market-calls-auto-score
@@ -3512,23 +3682,9 @@ requests:
   ask: Market-Outlook auto-scoring + horizon-tagged calls — close the benchmark loop
   requester: unknown
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-14-signal-horizon-screen.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:impulse-response-study
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Tony question 2026-12-14: ''explore impulse response''. Two flavors, both cheap on existing data: (a) EMPIRICAL
-    event-study IRF — after a ±k-sigma daily move in variable X, the mean forward path of Y over h=1..20 days (does
-    the impulse revert, persist, or propagate?); (b) VAR-based IRF — orthogonalized impulse responses on the returns
-    panel showing cross-variable transmission (a THB shock → gold/SET'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/2026-12-15-impulse-response.md
-  artifact_match: direct
   status: delivered
   column_or_status: done
 - request_id: card:idea-evaluation-pipeline-v1-register-cro-2c52ff
@@ -3537,23 +3693,9 @@ requests:
   ask: 'Idea-evaluation pipeline v1: register + cross-check + batch screen + status view'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-14-signal-horizon-screen.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:hurst-regime-detector
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Cross-cutting upgrade identified 2026-10-14: Hurst exponent (H<0.45 mean-reverting, ~0.5 random, >0.55 trending)
-    tells whether a series is in spring-mode or trend-mode — exactly the regime question every God faces. Current
-    regime gates are crude (sector-mom12 uses fixed 6m momentum >0). Build rolling Hurst (R/S + DFA) on our price
-    panel and test it AS a gate on existing strategies before adopting.'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/trading-strategy-eval/hurst-regime-2026-12-15.md
-  artifact_match: direct
   status: delivered
   column_or_status: done
 - request_id: card:gold-lab-step-failure-visibility
@@ -3562,7 +3704,7 @@ requests:
   ask: 'gold-thb-usd-lab: silent step failures — || true masking hid benchmark.py ModuleNotFoundError ~24h'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-13-gold-jump-hazard-thb-leg.md
   artifact_match: heuristic
   status: delivered
@@ -3573,7 +3715,7 @@ requests:
   ask: 'gold-lab: add DXY as feature/correlate variant (OPS-2426 H-C survivor)'
   requester: unknown
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-15-gold-jump-hazard-dxy-macro.md
   artifact_match: direct
   status: delivered
@@ -3585,39 +3727,11 @@ requests:
     the 2.5% tail?'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/jh-live-eval-2026-12-15.md
   artifact_match: direct
   status: produced
   column_or_status: backlog
-- request_id: card:gold-flow-backtest
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Tony 2026-10-14: ''can we verify SPDR/Chinese/institutional buying-selling and backtest it?'' — the data
-    already exists unexploited: gld_flows.csv (daily GLD tonnes/ounces/volume/premium since 2004), cot_gc.csv (weekly
-    COT mm/swap/producer positioning since 2006), and score_window.py already has a cotgate variant stub. Extend
-    the existing OOS harness to test whether flows predict returns.'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:god-wiki-pages-template
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: Wiki design section 2 specifies one page per God (definition, edge hypothesis, failure modes, equity curve,
-    drawdown, rolling Sharpe, exposure, regime returns, signal timeline, trade table, sensitivity, Oracle comparison,
-    verdict). NO per-God pages exist yet — only the master program page (Reports:Trading-Strategy-Evaluation-Program,
-    pageid 519) + Journal. Build the template and stub pages for all
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/2026-12-15-god-pit-liquidity-premium.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
 - request_id: card:god-vi-quality-value
   source_sink: kanban-card
   match: heuristic
@@ -3627,7 +3741,7 @@ requests:
     away from the daily-trading signals that all just died.'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3641,25 +3755,11 @@ requests:
     when ~4-6 weeks of bars exist.
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
   column_or_status: review
-- request_id: card:god-pit-native-liquidity-premium
-  source_sink: kanban-card
-  match: heuristic
-  ask: Honest resurrection of the retired Neglect/Liquidity idea. The index-member version collapsed on PIT (-23.5%)
-    because the effect may live OUTSIDE index membership — the liquidity premium is a real academic factor and the
-    PIT machinery + broad stock data now exist. Rank ALL ~400 SET-listed names by turnover (not just SET100 members),
-    test whether neglected names earn a premium where it's actually i
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/2026-12-15-god-pit-liquidity-premium.md
-  artifact_match: direct
-  status: delivered
-  column_or_status: done
 - request_id: card:god-news-event-overlay
   source_sink: kanban-card
   match: heuristic
@@ -3669,22 +3769,8 @@ requests:
     position), not standalone signal. Cheaper to test than building a new signal'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/news-sentiment-overlay-eval-2026-12-14.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:god-mean-reversion
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Tony directive 2026-12-14: ''all downtrends eventually revert'' — evaluate honestly. Spec: Ornstein-Uhlenbeck
-    framework (deviation from mean pulled back at speed kappa, half-life=ln2/kappa), ADF stationarity pre-check
-    (single prices usually FAIL — spreads/cointegrated pairs are the honest venue), rolling Hurst regime gate (only
-    trade reversion when H<0.45), volume-climax confirmation (extreme volume'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/usd-thb-regime-legs-2026-12-19.md
   artifact_match: heuristic
   status: delivered
   column_or_status: done
@@ -3697,33 +3783,8 @@ requests:
     a proxy the God can never leave incubate.'
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-15-mai-executable-proxy.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:god-benchmark-wiki-refresh
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Tony directive 2026-12-14: ''keep them update''. The wiki benchmark (Reports:Trading-Strategy-Evaluation-Program)
-    is currently hand-updated per slice — it already drifted once today (Neglect retirement needed a manual edit).
-    Registry statuses change via dispatches; the wiki table should reflect them without manual edits. Build the
-    refresh path: score_wave1.py/registry → generated benchmark section →'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:global-index-macro-bars-ingest-regime-le-dbcdb1
-  source_sink: kanban-card
-  match: heuristic
-  ask: Global index/macro bars ingest + regime & lead-lag studies (SPX/Dow/Nasdaq/RUT/VIX/DXY/US10Y)
-  requester: unknown
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/usd-thb-regime-legs-2026-12-19.md
   artifact_match: heuristic
   status: delivered
   column_or_status: done
@@ -3733,7 +3794,7 @@ requests:
   ask: Eval v1 trend rules on KAsset NAVs + SET indices — does portfolio_snapshot advice have edge?
   requester: unknown
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/fund-index-trend-rule-eval-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -3744,7 +3805,7 @@ requests:
   ask: FDI/project announcement -> sector impact study + cross-country expansion framework
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: docs/reports/2026-12-16-event-news-window-study.md
   artifact_match: heuristic
   status: delivered
@@ -3758,44 +3819,9 @@ requests:
     map drift is invisible until a deploy does not deploy. The SSOT l
   requester: tony
   requested_at: '2026-12-14'
-  age_days: 7
+  age_days: 8
   artifact_link: null
   artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
-- request_id: card:contract-intelligence-pipeline-governmen-b10102
-  source_sink: kanban-card
-  match: heuristic-report
-  ask: 'Contract-intelligence pipeline: government bids + SET material disclosures -> catalog, match, watch'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/set-sector-rotation-2026-12-14.md
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:con01-self-ssh-publickey-gap-b3f7e1
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'runner-tools-converge on con01 exits 1: deploy-runner-tools.yml targets con01 over ssh as tony@100.72.146.39
-    and gets Permission denied (publickey). Same class as the documented idc02 self-ssh issue. No runner-tool drift
-    is actually involved.'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: cms:ada-chaba-kaewta-comparison-report
-  artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:bank-report-exploitation-pilot-credit-by-133cb4
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Bank-report exploitation pilot: credit-by-sector harvesting + fundamental-channel test'
-  requester: tony
-  requested_at: '2026-12-14'
-  age_days: 7
-  artifact_link: docs/reports/bank-credit-channel-2026-12-15.md
-  artifact_match: heuristic
   status: delivered
   column_or_status: done
 - request_id: card:vi-paper-shadow-variants-cap-n-6-sector-1da1b5
@@ -3804,7 +3830,7 @@ requests:
   ask: 'vi-paper shadow variants: cap-n=6 + sector-cap from replay ablation'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: docs/reports/vi-replay-ablation-2026-12-13.md
   artifact_match: heuristic
   status: delivered
@@ -3815,7 +3841,7 @@ requests:
   ask: 'vi-paper shadow book: run rule variants in parallel without contaminating live track'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3826,7 +3852,7 @@ requests:
   ask: 'vi forensic flags: auto red-flag scorecard per scored name (Layer 1.5)'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3837,25 +3863,11 @@ requests:
   ask: 'ssot.audit.hosts.yml: declare earlyoom.service + per-host EARLYOOM_ARGS on every host that runs it'
   requester: unknown
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: cms:bench-jev
   artifact_match: heuristic
   status: produced
   column_or_status: backlog
-- request_id: card:set-all-universe-expand
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
-    in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
-    isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy).
-    Current collector covers only 52 non-index tickers.'
-  requester: tony
-  requested_at: '2026-12-13'
-  age_days: 8
-  artifact_link: null
-  artifact_match: hub-suppressed
-  status: delivered
-  column_or_status: done
 - request_id: card:sentiment-backfill-backtest
   source_sink: kanban-card
   match: heuristic
@@ -3865,7 +3877,7 @@ requests:
     to 2015), score with the existing lexicon, run the lab''s existing varian'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3877,7 +3889,7 @@ requests:
     run
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3891,20 +3903,9 @@ requests:
     content/threshold drift, not plane bugs. Ops-event emitted to ad'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: cms:memory-inspect-purchase
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:opencode-lane-promotion-decision
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'DECISION: opencode lane promotion path — invest in S2->S3 or accept devin as the only code executor'
-  requester: tony
-  requested_at: '2026-12-13'
-  age_days: 8
-  artifact_link: null
-  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:node-red-cms-live-report-11027-plane
@@ -3915,7 +3916,7 @@ requests:
     just recreates the wrong-plane trap.
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: docs/reports/set-foreign-flow-2026-12-18.md
   artifact_match: heuristic
   status: delivered
@@ -3928,7 +3929,7 @@ requests:
     into continuous evidence.
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3941,7 +3942,7 @@ requests:
     completes the page's story.
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -3954,23 +3955,9 @@ requests:
     silently score ~1 week less than available.'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: docs/reports/2026-10-14-cms-lab-eval.md
   artifact_match: heuristic
-  status: delivered
-  column_or_status: done
-- request_id: card:lab-job-output-csvs-vs-repo-sync-recover
-  source_sink: kanban-card
-  match: heuristic
-  ask: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
-    but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover
-    resets wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs
-    commit (was 12-06 while Yahoo had 12-11). Runbook: docs/ssot/job'
-  requester: tony
-  requested_at: '2026-12-13'
-  age_days: 8
-  artifact_link: null
-  artifact_match: hub-suppressed
   status: delivered
   column_or_status: done
 - request_id: card:idc02-aide-scope-exclude-volatile-data-d-7b63e1
@@ -3982,7 +3969,7 @@ requests:
     post-AUD-2191 took 8.5h+ at ~108% CPU.'
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: docs/reports/ada-ocb-ansible-audit-2026-11-24.md
   artifact_match: heuristic
   status: delivered
@@ -3995,7 +3982,7 @@ requests:
     until a human notices.
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: cms:devin-session-audit-2026-10-29
   artifact_match: heuristic
   status: delivered
@@ -4006,7 +3993,7 @@ requests:
   ask: Queue-time classifier stages opencode envelopes for work the lane can never execute
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: docs/reports/opencode-lane-status-2026-10-30.md
   artifact_match: heuristic
   status: delivered
@@ -4017,7 +4004,7 @@ requests:
   ask: Audit dev-kanban CMS report accuracy vs live board
   requester: tony
   requested_at: '2026-12-13'
-  age_days: 8
+  age_days: 9
   artifact_link: docs/reports/2026-12-19-dev-kanban-cms-accuracy-audit.md
   artifact_match: direct
   status: delivered
@@ -4031,7 +4018,7 @@ requests:
     via paper_trade.py harness; (3) execut'
   requester: tony
   requested_at: '2026-12-12'
-  age_days: 9
+  age_days: 10
   artifact_link: docs/reports/set-trading-strategy-oos-2026-12-19.md
   artifact_match: direct
   status: delivered
@@ -4045,7 +4032,7 @@ requests:
     -> POST /memory bank=<slug> op=put|delet'
   requester: tony
   requested_at: '2026-12-12'
-  age_days: 9
+  age_days: 10
   artifact_link: docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md
   artifact_match: heuristic
   status: delivered
@@ -4059,7 +4046,7 @@ requests:
     (~14:00 ICT, SET close/bias/support-resistance/top picks) + ''Daily Rese'
   requester: tony
   requested_at: '2026-12-12'
-  age_days: 9
+  age_days: 10
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -4070,7 +4057,7 @@ requests:
   ask: OpenCode lane stuck at S2 — S3 envelopes auto-denied, promotion review broken
   requester: tony
   requested_at: '2026-12-08'
-  age_days: 13
+  age_days: 14
   artifact_link: docs/reports/opencode-lane-pilot-2026-12-20.md
   artifact_match: heuristic
   status: delivered
@@ -4081,12 +4068,12 @@ requests:
   ask: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
     each audit run (AUD-0831 loop).
   requester: unknown
-  requested_at: '2026-12-07'
+  requested_at: '2026-12-08'
   age_days: 14
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
-  column_or_status: doing
+  column_or_status: review
 - request_id: card:nesttools-parity-bench
   source_sink: kanban-card
   match: heuristic-report
@@ -4096,7 +4083,7 @@ requests:
     too.'''
   requester: tony
   requested_at: '2026-12-06'
-  age_days: 15
+  age_days: 16
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -4109,7 +4096,7 @@ requests:
     state — door or blanket accepted-risk.'
   requester: unknown
   requested_at: '2026-12-06'
-  age_days: 15
+  age_days: 16
   artifact_link: docs/reports/nesttools-write-door-audit-2026-12-06.md
   artifact_match: heuristic
   status: produced
@@ -4120,7 +4107,7 @@ requests:
   ask: 'Conformance findings: audit-mcp-verify macos drift + audit-log-shipper env-value echo'
   requester: tony
   requested_at: '2026-12-06'
-  age_days: 15
+  age_days: 16
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -4131,7 +4118,7 @@ requests:
   ask: Reconcile OR fleet-key rotation vs AUD-0054 dell strip before 2026-12-23 expiry
   requester: unknown
   requested_at: '2026-12-04'
-  age_days: 17
+  age_days: 18
   artifact_link: cms:local-bin-census-codify-ops-1788-fleet-wide-card-l
   artifact_match: heuristic
   status: produced
@@ -4142,7 +4129,7 @@ requests:
   ask: 'LLM key rotation: registry + auto-renewal job (OR provisioning API)'
   requester: tony
   requested_at: '2026-12-03'
-  age_days: 18
+  age_days: 19
   artifact_link: null
   artifact_match: hub-suppressed
   status: open
@@ -4152,8 +4139,8 @@ requests:
   match: heuristic
   ask: 'Ansible audit: stale chaba exec checkouts detected'
   requester: tony
-  requested_at: '2026-11-28'
-  age_days: 23
+  requested_at: '2026-12-01'
+  age_days: 22
   artifact_link: docs/reports/ada-ocb-ansible-audit-2026-11-24.md
   artifact_match: heuristic
   status: delivered
@@ -4166,7 +4153,7 @@ requests:
     for the first probe: Jev/nest picks the block skeleton, NCM generates the detail levels.'
   requester: tony
   requested_at: '2026-11-24'
-  age_days: 27
+  age_days: 28
   artifact_link: docs/reports/branch-code-gate-2026-11-02.md
   artifact_match: heuristic
   status: produced
@@ -4179,7 +4166,7 @@ requests:
     + fixes itself.'
   requester: tony
   requested_at: '2026-10-24'
-  age_days: 58
+  age_days: 59
   artifact_link: null
   artifact_match: hub-suppressed
   status: delivered
@@ -4190,7 +4177,7 @@ requests:
   ask: 📋 Review digest — what needs Tony's eyes
   requester: tony
   requested_at: '2026-10-11'
-  age_days: 71
+  age_days: 72
   artifact_link: null
   artifact_match: null
   status: delivered
