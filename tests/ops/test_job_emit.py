@@ -175,3 +175,5 @@ def test_mirror_mddb_meta_carries_ts_utc(monkeypatch):
     env["ts_end"] = "2026-12-13T17:00:00+07:00"
     assert je._mirror_mddb(env) == "mddb 200"
     assert captured["body"]["meta"]["ts"] == ["2026-12-13T10:00:00+00:00"]
+    # TTL backstop rides every ledger doc (21d+1h default, env-tunable)
+    assert captured["body"]["ttl"] == je.DOC_TTL == 21 * 86400 + 3600

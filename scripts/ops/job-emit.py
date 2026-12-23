@@ -94,6 +94,14 @@ MDDB_RETRY_DELAYS_S = tuple(
     float(x) for x in os.environ.get(
         "JOB_EMIT_MIRROR_RETRY_DELAYS", "0,5,15").split(",") if x)
 MIRROR = os.environ.get("JOB_EMIT_MIRROR", "1") != "0"
+# Per-doc TTL (seconds from ingest) — mddb TTLManager backstop so ledger
+# docs self-reap even when the daily prune-old-docs sweep can't finish
+# (same pattern as host-logs, card timer-alert-idc03-prune-old-docs /
+# commit bfe57a3f). Must stay >= the declared job-runs retention
+# (ssot.mddb-retention.yml, currently 21d) so the sweep stays the primary
+# deleter and TTL only fires on sweep outages. 0 disables.
+DOC_TTL = int(os.environ.get(
+    "JOB_EMIT_DOC_TTL", str(21 * 86400 + 3600)))
 
 
 def _now() -> datetime:
@@ -324,6 +332,8 @@ def _mirror_mddb(env: dict) -> str:
         # (card job-runs-growth-policy-retention-30d-21d-6a2e6e).
         "options": {"skipEmbeddings": True},
     }
+    if DOC_TTL > 0:
+        body["ttl"] = DOC_TTL
     req = urllib.request.Request(
         f"{MDDB}/v1/add", data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"})
