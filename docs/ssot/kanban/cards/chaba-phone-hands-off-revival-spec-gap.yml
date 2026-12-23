@@ -1,0 +1,122 @@
+id: chaba-phone-hands-off-revival-spec-gap
+title: 'chaba-phone-hands-off-revival: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2026-12-23 09:28
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-091517-context-2026-12-23-morning-pho covered only part of
+  chaba-phone-hands-off-revival''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-hands-off-revival — spec_coverage gap declared by dispatch 20261223-091517-context-2026-12-23-morning-pho
+  (outcome doc dispatch-outcome-20261223-091517-context-2026-12-23-morning-pho.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-hands-off-revival.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 1. NATIVE REVIVE VERB — PhoneCmdAgent revive/termux_up firing Termux launch intents + bashrc/start-all.sh verification
+
+  - 2. WIRELESS DEBUGGING PERSISTENCE TEST — Tony enables once, reboot, verify adbd TLS returns without re-pairing
+
+  - VERIFY — kill Termux remotely, trigger revive via board comm, confirm sshd:8022 + 5 svc.sh <60s
+
+
+  --- parent spec (context) ---
+
+  CONTEXT: 2026-12-23 morning — phone rebooted ~23:00, FBE withheld BOOT_COMPLETED, Tony unlocked ~06:00 but Termux
+  stack stayed dead (sshd refused, phoneapp dead). Native agent v0.4.0 alive throughout. phone-watchdog on idc03
+  blind since 05:58 (ep=none — wireless debugging off after reboot, adb tcpip 5555 does not persist). KB: docs/kb/android-honor-freezer-recovery.md.
+
+
+  HARD FLOOR (document, do not fight): FBE means first unlock after EVERY reboot is mandatory — no remote path exists.
+  Everything else should be automatic.
+
+
+  WORK ITEMS:
+
+  1. NATIVE REVIVE VERB: Chaba App PhoneCmdAgent add ''revive'' (or ''termux_up'') — fires launch intent at Termux
+  (try in order: com.termux/.app.TermuxActivity, Termux:Widget noHistory receiver used by phone-watchdog v3.4, com.termux.service.TermuxService
+  if exported). On success the Termux session rc / ~/.bashrc should run ~/start-all.sh — VERIFY that hook exists
+  on-device first (read ~/.bashrc, ~/.profile, termux.properties); if absent, the revive verb should instead broadcast/launch
+  a path that executes it, or document that one manual ''bash ~/start-all.sh'' is still needed (then add a Termux:Boot-independent
+  trigger).
+
+  2. WIRELESS DEBUGGING PERSISTENCE TEST: Tony enables once (Developer options). Reboot phone at a convenient time,
+  verify adbd TLS port comes back WITHOUT re-pairing on MagicOS 9. If yes -> watchdog self-heals post-reboot thaws;
+  if no -> document and rely on layer 1.
+
+  3. TERMUX:BOOT GAP: determine why 00-start.sh did not run post-unlock (logcat via adb when available, or Termux:Boot
+  known issues). If Termux requires open-once-after-boot on Android 12+, the revive verb (item 1) IS the fix — say
+  so explicitly.
+
+  4. REDUNDANCY: keep both paths — watchdog adb poke AND native revive — they cover different failure modes (freeze
+  vs dead-Termux).
+
+
+  VERIFY: kill Termux stack remotely (force-stop com.termux via adb or phone-cmd), trigger revive via board comm,
+  confirm sshd:8022 + all 5 svc.sh services return <60s without touching the phone.
+
+
+  COORDINATION: read OPS-0061 comms + MDDB chaba-phone/device-state + docs/kb/android-honor-freezer-recovery.md
+  first; claim before hands-on. Repo: github.com/tonezzz/chaba-phone.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797992921
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 09:28
+  from: chaba
+  text: classified as devin (fallback conf 0.17)
+- at: 2026-12-23 09:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-hands-off-revival'' (review/done shares adb, boot,
+    broadcast, cmd, debugging, did)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-adb-tcpip-persistence'' (doing/running shares adb,
+    blind, none, persistence, reboot, tcpip)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app-spec-gap'' (review/done shares 0061, honor,
+    native, parent, pho)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    mode, pairing, reboot, termux)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares else, everything)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    reboot, stayed, they)'
+- at: 2026-12-23 09:28
+  from: chaba
+  text: auto-carded from chaba-phone-hands-off-revival's spec_coverage gap — dispatch 20261223-091517-context-2026-12-23-morning-pho
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-091517-context-2026-12-23-morning-pho.md)
+    carry the context
+ref: OPS-3121
