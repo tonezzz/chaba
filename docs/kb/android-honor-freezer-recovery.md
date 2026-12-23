@@ -361,6 +361,41 @@ Caveat: revive launches TermuxActivity, whose interactive session runs
 run `bash ~/start-all.sh` once in Termux, then add the hook:
 `grep -q start-all ~/.bashrc || echo '~/start-all.sh &' >> ~/.bashrc`.
 
+## Update 2026-12-23 (later) — revive verb + wireless-debugging persistence VERIFIED LIVE (OPS-3121)
+
+Full trail: `docs/ssot/jobs/infrastructure/2026-12-23-chaba-phone-hands-off-revival-verify.yml`.
+
+- **~/.bashrc hook EXISTS** (verified on-device): line 5 is
+  `( flock -n 9 || exit 0; bash ~/start-all.sh ) 9>>~/start-all.lock >>~/start-all.log 2>&1 &`
+  — every Termux session self-heals the stack; no manual step needed.
+- **Wireless debugging PERSISTS across reboot on MagicOS 9**: adbd TLS
+  returned post-reboot on a new ephemeral port (39493 vs 35179) with NO
+  re-pairing — pairing keys survive while the Developer-options toggle
+  stays on. Port randomizes per boot (discover via `adb mdns services`
+  or 30000-50000 scan; idc03 phone-watchdog automates this).
+- **Native revive verified end-to-end**: `phone-cmd: revive` on
+  honor-phone-devnest-edge-eval → uid-10260 TermuxActivity+widget
+  launches → bashrc → start-all.sh → sshd:8022 + all 5 svc.sh +
+  phoneapp:8000 <60s after `am force-stop com.termux`.
+- **SYSTEM_ALERT_WINDOW is LOAD-BEARING**: it was default-denied;
+  granted via `adb shell appops set dev.chaba.phone.debug
+  SYSTEM_ALERT_WINDOW allow`. Without it background revive launches
+  are silently dropped (BAL). Check `appops get` after any reinstall —
+  appops survive updates but a fresh install resets to default.
+- **Stale-APK hazard**: a v0.7.0 build installed 09:41 predated the
+  e7de017 merge — phone ran "0.7.0" WITHOUT the revive verb for ~20min.
+  Version string ≠ feature content; verify behavior, not versionName.
+- **App-update kills the agent**: `adb install -r` stops ChabaService
+  and START_STICKY does not revive it while locked/cached (pending
+  start sat callStart=false >5min). Remote recovery:
+  `am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity`
+  then `run-as dev.chaba.phone.debug am startservice --user 0 -n
+  dev.chaba.phone.debug/dev.chaba.phone.ChabaService`.
+- **Watchdog v3.12 app-heartbeat suppression cannot engage during an
+  outage**: every failed ssh probe refreshes APP_POKE_HOLD_UNTIL=+1800s,
+  so with adb up the watchdog always wins the revive race — native
+  revive's unique coverage remains the ep=none (adb dead) case.
+
 Hard floor unchanged: FBE first-unlock-after-every-reboot is mandatory;
-no remote path exists. Wireless-debugging TLS persistence on MagicOS 9
-is still an open test (card request to Tony).
+no remote path exists. Everything after first unlock is now automated
+on two independent layers (watchdog adb poke + native revive).
