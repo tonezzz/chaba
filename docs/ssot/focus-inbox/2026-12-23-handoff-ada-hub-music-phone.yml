@@ -1,0 +1,85 @@
+title: Session handoff — Ada Hub / Chaba Music / chaba-phone v0.9.1
+subtitle: Devin session 2026-12-23 — hub+music+native-app integration arc
+icon: robot
+
+focus:
+  label: ada-hub-music-phone-20261223
+  text: >-
+    Session wrapped the Ada Hub + shared music + native-app integration arc.
+    Everything shipped is live; remaining open items are carded. See handoff
+    packet below for state, refs, and next actions.
+  branch: master
+  priority: medium
+  status: draft
+  tags: [handoff, ada-hub, music, chaba-phone]
+  missing_info: []
+  safe_to_parallel:
+    value: true
+    reason: All work merged/pushed; nothing in-flight owned by this session.
+  subtasks:
+    - label: Tony to try portrait voice layout + Music tile on phone; report feel
+      status: not_started
+    - label: Public edges for /apps/music + Immich still need Google OAuth client (kk-music-public-edge, immich-public-edge-photos)
+      status: not_started
+    - label: OPS-3014 stale Caddy bind-mount recurs on every web-root git pull — proper fix carded (web-srv-caddy-stale-bind-mount)
+      status: not_started
+
+handoff:
+  objective: >-
+    Integrate music/photos/board into Ada Hub and chaba-phone side by side;
+    ship shared /apps/music/ client; unlock navidrome on the native app.
+  as_of: '2026-12-23T18:30+07:00'
+  current_state:
+    status: done
+    evidence:
+      - 'chaba master f1b0a8b39ed — /apps/music/ app + board2 overlay + phoneapp button + routes'
+      - 'chaba master 3ebcf5bed7b — /apps/phoneapp proxy + hub Board tab'
+      - 'ada-voice 227f17a — portrait PWA layout, deployed idc03 (2141 tests green)'
+      - 'chaba master 683067f6f75 — bankq env drift removed at vault source'
+      - 'chaba-phone dispatch/20261223-dcim-immich-sync @7f9e981 — music merge + WorkManager fix, pushed to dell remote'
+      - 'phone: dev.chaba.phone.debug v0.9.1 installed, Music unlocked (15 albums verified via CDP)'
+  canonical_refs:
+    - 'https://tony-dell.taila0626a.ts.net/apps/ada/'
+    - 'https://tony-dell.taila0626a.ts.net/apps/music/'
+    - 'https://tony-dell.taila0626a.ts.net/apps/phoneapp/kanban'
+    - 'github.com/tonezzz/chaba-phone (omen ~/chaba-phone = build checkout; dell ~/CascadeProjects/chaba-phone = non-bare mirror -> origin)'
+  open_asks_decisions:
+    - item: Google OAuth client for public edges
+      owner: tony
+      sink: cards kk-music-public-edge, immich-public-edge-photos
+    - item: portrait voice layout feel — tune #idle-face 78% if needed
+      owner: tony
+      sink: this entry
+    - item: dcim-sync branch on-device verify with v0.7.8+ (superseded by v0.9.1 install)
+      owner: dispatch session
+      sink: card chaba-phone-dcim-native-immich-sync
+  next_action: >-
+    Tony uses phone: Hub -> Board tab, Music tile in native app, portrait
+    voice. If music creds ever needed again on a fresh install: token is
+    md5(nav_pw + "chabamusic") into localStorage chaba_music_auth, or
+    re-run CDP seed (webview debugging still enabled in debug builds).
+  where_filed:
+    - 'music module shipped -> card kk-music-composer-ai-icon-on-chaba-phone-c7588b comms'
+    - 'native app version/module -> card honor-phone-native-app comms'
+    - 'WM double-init fix -> card chaba-phone-dcim-native-immich-sync comms'
+    - 'env-drift lesson -> card SEC-3055 service-retirement-env-drift-check'
+    - 'memory-search outage fix -> MEM-3022 (ada-voice, deployed)'
+    - 'hub PWA -> card ada-hub-persona-media-pwa'
+  notes: >-
+    Repo topology gotcha: omen chaba-phone pushes to dell non-bare checkout
+    are rejected (main checked out) — sync via dell `git fetch omen` +
+    ff-merge then push origin. Two agent sessions collided on versionCodes
+    and a worktree reset mid-session; merged result preserved at 7f9e981.
+    phoneapp.py on-device patches (chaba-pwa rename, boardui skin, music
+    button, /apps/phoneapp prefix) are uncommitted on-device files with
+    .bak-* backups — port to repo if phoneapp ever moves to git.
+
+ownership:
+  owner: tony
+  session: devin-20261223-ada-hub-music-phone
+  locked: false
+  lock_reason: ''
+
+source:
+  session: devin-20261223-ada-hub-music-phone
+  date: '2026-12-23'
