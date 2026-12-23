@@ -1,7 +1,7 @@
 id: chaba-phone-find-a-non-foreground-keepal-8426bb
 title: 'chaba-phone: find a non-foreground keepalive — PowerGenius ignores am unfreeze --sticky'
 column: backlog
-updated: 2026-12-23 09:13
+updated: 2026-12-23 09:14
 priority: high
 tags:
 - phone-node
@@ -211,6 +211,14 @@ comms:
     unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-23T07:38: 8 host(s) reported, stressed:
     tony-macbook (column -> backlog)'
+- at: 2026-12-23 09:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-090129-live-verification-2026-12-20-c conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-23 09:14
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261223-090129-live-verification-2026-12-20-c:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: failed
@@ -224,6 +232,7 @@ action:
     stale_running: 2026-12-23 08:59
     zero_commit: 2026-12-23 09:13
     zero_commit_streak: 2
+    conflict_sig: 028f48c3dc40|docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
@@ -234,3 +243,22 @@ action:
 claim:
   since: 2026-12-23 09:00
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261223-090129-live-verification-2026-12-20-c: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-12-23-phone-nonforeground-keepalive-decision.yml.
+    Merge con01: by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-23 09:14
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
