@@ -1,0 +1,88 @@
+id: runner-tooling-catalog-apply-declare-leaf
+title: Apply runner-tooling declare_leaf + package_managed manifest additions (OPS-3174)
+column: backlog
+updated: 2026-12-23 18:22
+brief: Apply the classified declare_leaf (~45 names) and package_managed (~45 names) verdicts from the OPS-3174
+  audit-gap classification into scripts/devin/runner-tooling.manifest.json as ONE additive commit.
+priority: low
+program: chaba-ci
+tags:
+- ansible
+- runner-tools
+- catalog
+- manifest
+spec: 'Source of truth: docs/reports/2026-12-23-runner-tooling-catalog-gaps-classification.yml (uncataloged_classification.declare_leaf
+  + package_managed; reaudit_delta_2026-12-23-18xx confirms 0 unclassified findings remain).
+
+
+  Work: add deploys entries for every declare_leaf name with the source/hosts/delivery listed per entry; extend
+  package_managed.names/prefixes/patterns/link_markers for the package_managed set (pip stubs, tool-installed binaries
+  — prefer extending link_markers/patterns over growing names where the report says so). catalog_only names (ocb-converge.sh,
+  fleet-converge.sh, chaba-session-capture, mcp-health-ssh.sh, jevos-swap-reclaim.sh) have NO manifest slot yet
+  — that is the schema-gap card, do NOT force them into deploys (want=sha256 can never match rendered/inline installs).
+
+
+  Expect intentional DRIFT-INFO on phone-watchdog.sh, cms-h3-publish.sh, chaba-ask, barrier-pin-vt.sh, gpu-llama-worker.py,
+  restic-gdrive-mirror.sh, cast-desktop-run.sh, mcp-debug-h3-sync.sh(omen), fleet-restic-backup.sh(con01) — that
+  IS the signal working; note it in the commit message.
+
+
+  Verify: python3 -m pytest tests/devin/test_runner_tooling_contract.py tests/devin/test_tooling_catalog.py -x -q;
+  regenerate tooling_catalog --audit-context and confirm the added names no longer appear as UNCATALOGED on a --limit
+  spot check if ansible is available. Report-only card parent: runner-tooling-catalog-gaps.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: codemod
+ref: OPS-3185
+comms:
+- at: 2026-12-23 18:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares cast, confirm)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    longer)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-catalog-gaps'' (doing/running shares classification,
+    info, tooling, uncataloged)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares declare, jevo)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-tooling-catalog-v2-unify-runner-to-4bb113'' (review/done
+    shares tooling, uncataloged)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, confirm)'
+- at: 2026-12-23 18:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/queued
+    shares growing, reclaim)'
+awaiting_action: true
