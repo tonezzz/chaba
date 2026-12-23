@@ -265,6 +265,22 @@ if [ "${CHABA_PRECOMMIT_ANSIBLE:-1}" != "0" ]; then
     fi
 fi
 
+# --- Ansible jinja-literal gate (card ci-guard-reject-bash-array-length-expans) --
+# `${#arr[@]}` inside a jinja-templated surface (playbook task args, .j2
+# templates, template:-rendered repo files) reads as a jinja2 `{#` comment
+# opener and kills ansible's task loader — repo-sync-recover was dead ~1d
+# (2026-12-23). Cheap staged-file grep; opt out: CHABA_PRECOMMIT_JINJA=0
+# or --no-verify. Legit rare use: mark the line 'ansible-jinja-ok'.
+if [ "${CHABA_PRECOMMIT_JINJA:-1}" != "0" ] \
+   && git diff --cached --name-only --diff-filter=ACM \
+      | grep -qE '^(ansible/|scripts/)'; then
+    if ! python3 scripts/ops/check-ansible-jinja-literals.py --staged; then
+        echo "❌ jinja-literal gate failed — see above." >&2
+        echo "   Bypass: CHABA_PRECOMMIT_JINJA=0 or git commit --no-verify." >&2
+        exit 1
+    fi
+fi
+
 # --- secrets_slots regression guard (SEC-1936, 2026-12-07) -----------------
 # Three stale-file commits silently truncated secrets_slots in
 # ansible/inventory/host_vars/*/vars.yml (fa899652c53 dropped 6 on

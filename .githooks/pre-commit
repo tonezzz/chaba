@@ -95,4 +95,17 @@ if [ -n "$staged_files" ]; then
     fi
 fi
 
+# Ansible jinja-literal gate (card ci-guard-reject-bash-array-length-expans):
+# `${#arr[@]}` inside a jinja-templated surface reads as a jinja2 `{#`
+# comment opener and kills ansible's task loader (repo-sync-recover outage
+# 2026-12-23). Warn-only here? No — same hard gate as .husky/pre-commit.
+if [ "${CHABA_PRECOMMIT_JINJA:-1}" != "0" ] \
+   && echo "$staged_files" | grep -qE '^(ansible/|scripts/)'; then
+    if ! python3 scripts/ops/check-ansible-jinja-literals.py --staged; then
+        echo "❌ jinja-literal gate failed — see above." >&2
+        echo "To bypass this check, use: git commit --no-verify"
+        failed=1
+    fi
+fi
+
 exit "$failed"

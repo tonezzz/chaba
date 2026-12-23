@@ -40,3 +40,10 @@ jobs:
 
       - name: Run ansible-lint
         run: ansible-lint
+
+      # '${#' (bash array-length) inside jinja-templated surfaces reads as a
+      # jinja2 '{#' comment opener and kills the task loader — the
+      # repo-sync-recover outage of 2026-12-23. Cheap grep gate; same check
+      # runs staged-file-scoped in .husky/pre-commit.
+      - name: Jinja-literal gate (${# bash expansion)
+        run: python3 ../scripts/ops/check-ansible-jinja-literals.py
