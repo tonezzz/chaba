@@ -1,0 +1,123 @@
+---
+title: "mddb-embed verify bar — window recheck #8 07:40 +07: queue axis FAILS (overnight embed-pool upstream outage); shim fix + tunnel revived"
+subtitle: >
+  2026-12-23 ~07:28-07:45 +07: dispatch
+  20261223-072758-remainder-of-mddb-embed-throug (mn01). Eighth
+  re-measurement of the window opened by the 2026-12-22 12:18
+  wedge-watchdog restart — and the first one that catches a real
+  regression: embed queue depth exceeded 100 for ~2h overnight
+  (max 733, still ~760 at check time). Root cause is NOT the write
+  path (canary p95=0.1s, 0 watchdog restarts, 0 cms starts) — it is
+  embed-pool upstream saturation: tony-omen ollama dead-for-embeds
+  (~10h), tony-dell tunnel silently broken, kk-mac 503, nest-bridge
+  workerless; only idc02+con01 carried the pool at 11-24s/embed.
+  This run restarted embed-pool-shim to activate the same-day
+  park-mark-recovery fix (9aeb6b1f24a) and revived the tony-dell
+  tunnel; drain is ~7 embeds/min but arrivals match it — backlog
+  persists.
+icon: database-alert
+date: 2026-12-23
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+status: window-failed-queue-axis-remediation-deployed
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window: "2026-12-22 12:20 -> 2026-12-23 ~07:40 +07 (~19.3h of required 24h)"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "2026-12-22 12:20" (watchdog canary journal, ~2min cadence)
+  + journalctl queue-depth series 19:00->07:40 + mddb-cms embed-failure
+  journal + embed-pool-shim /health stats + capacity records + direct
+  /api/embed probes to every upstream + systemctl restart of
+  embed-pool-shim.service and tonydell-ollama-tunnel.service on idc03.
+
+results:
+  canary_add:
+    samples: 573
+    ok: 572
+    fail: 1
+    all_probe_p95_s: 0.1
+    ok_latency: "p50=0.0s p95=0.0s max=2.5s"
+    sole_fail: "12:18 boundary probe (journal-entry-time vs probe-time skew, same as every prior recheck)"
+    verdict: "PASS — p95 axis green; write path never wedged"
+  embed_queue_depth:
+    n: 572
+    p50: 7
+    p95: 520
+    max: 733
+    violations_ge_100: 62
+    time_series: >
+      clean until ~20:27 (bursts 102/110 at 20:29-20:31, ~107 at
+      23:44-23:48, 100 at 00:12, ~117 at 03:43-03:47 — all self-drained
+      within minutes); SUSTAINED backlog from ~05:42: 117 -> 733 by
+      07:27, ~750-770 flat through 07:37 post-remediation. dropped=0
+      throughout (cap 4000 never approached).
+    verdict: "FAIL — strictest reading broken; queue >100 for ~2h+ and counting"
+  watchdog_restarts: 0
+  cms_service_starts: 0
+  write_timeout_warnings: 0
+  overall: "FAIL on queue_depth axis only — p95 and zero-restart axes green"
+
+root_cause_chain:
+  trigger: "tony-omen ollama (sole EMBED_POOL_UPSTREAMS primary) saturated/dead-for-embeds since ~20:00 Dec 22 — /api/version 200 in 36ms but /api/embed >25s; pool marked it dead (439 consec fails pre-restart)"
+  amplifier1: "tonydell-ollama-tunnel ssh session alive but every forwarded connect failed ('open failed') since ~when — tony-dell ollama itself healthy (direct ssh curl 200/0.7ms); 81-127 consec embed fails"
+  amplifier2: "kk-mac admission shim 503 (host offline), nest-bridge :11440 worker_alive=false — 2 more dead deferred legs"
+  amplifier3: "pre-fix shim code: park marks cleared ONLY by winning a race; saturated-primary yield absent so deferred legs waited defer_after_ms=2500 + capacity defer 4000ms; effective survivors idc02 (~12-13s/embed) + con01 (~11-24s/embed) vs shim timeout_s=16"
+  symptom: "mddb-cms embed attempts 504 'no upstream answered in time' -> requeue (maxAttempts=50) -> queue climbs; provider circuit breaker pauses attempts in 30s-1m backoff windows"
+  why_writes_stayed_fast: "write-admission backpressure (item 3) + embed decoupling — /v1/add returns without waiting for embed; canary p95 0.1s proves the write path absorbed the storm gracefully"
+
+remediation_this_run:
+  - "07:30:43 systemctl --user restart embed-pool-shim.service on idc03 — loads merged fix 9aeb6b1f24a (half-open recovery probe 30s + saturated-primary yield; exec checkout had it since ~06:28 merge+sync but the 06:15:54-started process predated the 06:22 commit). Verified live: /health now reports probe_interval_s=30/probe_timeout_s=12/probe_model=bge-m3:latest; stats reset, idc02 26 wins + con01 26 wins in ~7min (~7 embeds/min)"
+  - "07:33 systemctl --user restart tonydell-ollama-tunnel.service — stale ssh forward revived; 127.0.0.1:11446/api/version now 200/15ms (was connect-refused all night). Embed leg still slow (>30s, dell host loaded) but recovery prober will re-add it when it speeds up"
+  - "post-restart pool state: idc02+con01 winning but slow_evicted (last_ms 12.7s/14.4s > slow_ms 8000) — slow-eviction + 30s half-open probes now self-heal instead of permanent park (the exact bug fixed this morning)"
+  - "kk-mac 503, nest-bridge workerless, tony-omen saturated — genuinely unavailable, correctly parked; prober rechecks every 30s"
+
+verify_item_status: >
+  The 24h window CANNOT pass — 62 queue-depth violations are already
+  banked in the journal window the 13:00 timer measures ("24 hours
+  ago" -> includes tonight's backlog). Timer mddb-embed-verify-24h
+  still armed NEXT 2026-12-23 13:00 +07 (poster md5
+  105ef04e87f402efd25153ff108a66c6 == repo) and will post the official
+  FAIL verdict + re-queue the card. An honest PASS needs a NEW clean
+  24h window starting once queue depth stays <100 — realistically
+  after the ~760-deep backlog drains (at ~7 embeds/min net of arrivals,
+  hours not minutes, while the dispatch fleet keeps writing CMS pages).
+  The write-side bar IS met: p95=0.1s, 0 watchdog restarts, 0 cms
+  starts, 0 write-timeouts — the system degraded to 'embeds backlog'
+  instead of 'writes wedge', which was the incident's actual harm.
+
+capacity_note: >
+  Fleet embed capacity is the binding constraint, not mddb-cms:
+  idc02/con01 are dispatch-busy hosts (load/core >1.5 flagged all
+  night), tony-omen LLM-saturated, tony-dell loaded, kk-mac offline.
+  CPU-only bge-m3 at fleet load gives ~7-13s/embed vs <1s idle —
+  ~4-7 embeds/min total vs CMS write bursts. This is the 'capacity
+  option' half of Tony's 2026-12-20 answer ('Both in parallel —
+  dispatch MEM-2768 AND pick a capacity option') still open; MEM-2768
+  (writegate) is deployed and working.
+
+next_steps: |
+  2026-12-23 13:00 +07 timer posts [verify-bar] FAIL (queue axis) +
+  do=queue -> next dispatch should: (1) re-measure queue trend — if
+  <100 stable, re-arm mddb-embed-verify-24h for +24h from stability
+  point (systemd-run --user --on-calendar=... --unit=
+  mddb-embed-verify-24h --collect python3
+  ~/.local/bin/mddb-embed-verify-24h-post.py); (2) consider whether
+  queue<100-sustained is the right bar during fleet-busy hours vs
+  'queue drains to <100 within N min of burst end' — escalate to Tony
+  if the strict reading can't hold overnight; (3) embed-pool capacity
+  card may be worth filing if none covers 'fleet embed throughput
+  under dispatch load'.
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-window-recheck-7.yml (prior recheck #7)
+  - docs/ssot/jobs/mddb/2026-12-23-embed-pool-shim-park-mark-recovery.yml (shim fix that went live this run)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 decision)
+  - docs/ssot/jobs/mddb/2026-12-20-writegate-deploy-executed.yml (item 3 deploy)
+  - scripts/mddb/verify-add-bar.py (the measurement)
+  - scripts/mddb/verify-add-bar-post.py (timer payload)
+  - scripts/nest/embed-pool-shim.py (recovery probe + saturated-primary yield)
