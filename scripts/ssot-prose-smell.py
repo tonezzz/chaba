@@ -11,6 +11,8 @@ This script walks every YAML string value and flags those with more
 than --lines (default 40) lines where sentence-like lines dominate
 (>50%). Code/config-shaped blocks (systemd units, shell, env files,
 JSON) are not prose and are ignored — the check targets narrative.
+Job records (docs/ssot/jobs/**) are exempt: they are the designated
+operational-history sink, not config prose (see _is_job_record).
 
 Output: one line per flagged value: file :: dotted key path :: total
 lines :: prose% :: first prose line. Exit 1 when any flagged (--warn
@@ -60,6 +62,20 @@ def _is_prose_line(line: str) -> bool:
     return letters / len(s) > 0.75
 
 
+def _is_job_record(rel: str) -> bool:
+    """docs/ssot/jobs/** are operational-history records, not config prose.
+
+    Same exemption class as the data-isolation scan in
+    ssot-validate-all.mjs: job records quote real commands, endpoints and
+    evidence from the work they document, and the dispatch trail
+    convention makes them the designated sink for that detail. Research
+    and analysis still belong in lessons/docs/kb; a job's own evidence
+    stays with the job.
+    """
+    rel = rel.replace("\\", "/")
+    return rel.startswith("docs/ssot/jobs/") or "/docs/ssot/jobs/" in rel
+
+
 def _iter_strings(obj, path):
     if isinstance(obj, dict):
         for k, v in obj.items():
@@ -100,6 +116,8 @@ def main():
         if not a.include_kanban and "kanban" in f.parts:
             continue
         rel = f.relative_to(REPO).as_posix() if f.is_absolute() else str(f)
+        if _is_job_record(rel):
+            continue
         try:
             data = yaml.safe_load(f.read_text(encoding="utf-8"))
         except yaml.YAMLError as e:
