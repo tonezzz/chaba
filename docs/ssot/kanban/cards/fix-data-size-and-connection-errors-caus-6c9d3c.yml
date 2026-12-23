@@ -3,15 +3,35 @@ title: Fix data size and connection errors causing tool failures
 column: backlog
 updated: 2026-12-23 06:31
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
-note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
-  across retries. Error trace in previous session logs.
+note: User reported multiple tool failures (Google Drive, media control) due to data size or connection
+  persistent across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
 - at: 2026-12-23 06:31
   from: ada
-  text: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
-    across retries. Error trace in previous session logs.
+  text: User reported multiple tool failures (Google Drive, media control) due to data size or connection
+    persistent across retries. Error trace in previous session logs.
 - at: 2026-12-23 06:31
   from: chaba
   text: 'possible duplicate/overlap: live card ''fix-system-data-size-connection-errors-i-955305'' (backlog/idle
     shares connection, size)'
+- at: 2026-12-23 07:24
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+requests:
+- id: the-user-reported-tool-failure-9e260f
+  ask: The user reported tool failures related to data size and persistent connection errors across Google
+    Drive and media control, but the exact repository and host where these tools are implemented cannot
+    be definitively determined from the card text or potential overlap with card 'fix-system-data-size-connection-errors-i-955305'.
+    To proceed with fixing these failures, the owner must select the correct target repository and scope
+    for the error handling improvements.
+  options:
+  - ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations
+    reside.
+  - Postpone this card until the duplicate card 'fix-system-data-size-connection-errors-i-955305' is resolved
+    and merged.
+  - Split the card into separate tasks for Google Drive and media control errors across respective service
+    boundaries.
+  status: open
+  at: 2026-12-23 07:24
+  from: backlog-spec-enrich
