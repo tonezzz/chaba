@@ -1,7 +1,7 @@
 id: gemini-api-paused-by-spend-caps-gcp-budg-a771a4
 title: Gemini API paused by spend caps + GCP budget at 90-100%
 column: doing
-updated: 2026-12-23 16:29
+updated: 2026-12-23 16:30
 priority: high
 tags:
 - ops
@@ -242,6 +242,13 @@ comms:
     200 ~16:00). Found+fixed latent hazard: lane backend.env GEMINI_API_KEY was vault-managed but live-drifted by
     the 12-22 stopgap — added rotating_vars to the 4 idc03 lane slots (SEC-1801) so secrets-converge --apply can
     no longer revert lane keys to stale vault seeds; vault-sync pushes live values back. Writing outcome doc.'
+- at: 2026-12-23 16:30
+  from: devin
+  text: 'DONE (con01 16:19 dispatch). Spec already satisfied by merged evidence: decision=raise-cap-now (Tony 13:17,
+    executed ~11:40, verified all keys 200 + paid LiteLLM groups serving ~16:00); consumer map + failure analysis
+    in docs/ssot/jobs/infrastructure/2026-12-23-gemini-paid-cap-pause-assessment.yml; no job intentionally paused.
+    This run added the missing hardening: GEMINI_API_KEY declared rotating_vars on all 4 idc03 lane backend.env
+    slots so secrets-converge --apply cannot revert the 12-22 stopg'
 action:
   type: dispatch
   status: running
