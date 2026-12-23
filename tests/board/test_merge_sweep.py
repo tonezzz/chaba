@@ -2228,5 +2228,329 @@ class SpecGapAutoCardTest(unittest.TestCase):
                          (saved.get("action") or {}).get("sweep") or {})
 
 
+class SpecGapChainBudgetTest(unittest.TestCase):
+    """Chain-wide attempt/progress budget for spec-gap follow-ups
+    (merge-sweep-spec-gap-chain-budget — the PR #394 review thread
+    'Unbounded dispatches for unchanged spec gaps'). Each auto-carded
+    child used to start a fresh dispatch budget, so a follow-up
+    re-reporting the SAME uncovered items recursed forever (the
+    ops-report-distill-*spec-gap* and mddb-embed-throughput chains).
+    Ancestry comes from the spec's REMAINDER-of/Parent-card pointers +
+    the carried spec-gap-chain marker — never id truncation."""
+
+    ITEMS = ["Verify: sustained p95 < 5s over 24h", "queue depth < 100"]
+    GAP = {"kind": "uncovered", "tid": "20261223-000000-x",
+           "doc": "dispatch-outcome-20261223-000000-x.md",
+           "uncovered": ITEMS}
+
+    def setUp(self) -> None:
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.cards = self.tmp / "cards"
+        self.cards.mkdir()
+        self._mod = {"CARD_DIR": ms.CARD_DIR, "API": ms.API}
+        ms.CARD_DIR = self.cards
+        ms.API = "http://127.0.0.1:9"
+        ms._commit_ctx_cache.clear()
+        self.posts = []
+
+    def tearDown(self) -> None:
+        for k, v in self._mod.items():
+            setattr(ms, k, v)
+        self._td.cleanup()
+
+    # ---------------------------------------------------- fixtures
+    def _write(self, card: dict) -> None:
+        (self.cards / f"{card['id']}.yml").write_text(
+            yaml.safe_dump(card, allow_unicode=True, sort_keys=False))
+
+    def _read(self, cid: str) -> dict:
+        return yaml.safe_load(
+            (self.cards / f"{cid}.yml").read_text())
+
+    def _chain_card(self, cid: str, parent_id: str, items,
+                    column: str = "done", marker=None) -> dict:
+        """An auto-carded spec-gap child as merge-sweep writes it:
+        REMAINDER-of + Parent-card header, optional chain marker,
+        UNCOVERED block, embedded parent spec."""
+        sig = ms._spec_gap_sig(items)
+        head = [
+            f"REMAINDER of {parent_id} — spec_coverage gap declared "
+            "by dispatch t-1 (outcome doc d.md).",
+            f"Parent card: docs/ssot/kanban/cards/{parent_id}.yml — "
+            "read its spec and comms for full context; deliver ONLY "
+            "the uncovered items below.",
+        ]
+        if marker:
+            gen, root, run = marker
+            head.append(f"spec-gap-chain: gen={gen} root={root} "
+                        f"sig={sig} run={run}")
+        spec = ("\n".join(head) + "\n\nUNCOVERED SPEC ITEMS:\n"
+                + "".join(f"- {i}\n" for i in items)
+                + "\n--- parent spec (context) ---\nparent spec")
+        return {"id": cid, "column": column, "spec": spec,
+                "tags": ["process", "dispatch", "spec-gap"],
+                "comms": [],
+                "action": {"type": "dispatch", "status": "done",
+                           "repo": "chaba"}}
+
+    def _fake_post(self, path, body):
+        self.posts.append((path, dict(body)))
+        if path == "/request":
+            # behave like board-api: persist the request on the card
+            p = self.cards / f"{body.get('id')}.yml"
+            c = yaml.safe_load(p.read_text())
+            c.setdefault("requests", []).append(
+                {"id": body.get("request_id"), "ask": body.get("ask"),
+                 "status": "open", "options": body.get("options"),
+                 "suggested": body.get("suggested"),
+                 "at": "2026-12-23 00:00", "from": "chaba"})
+            p.write_text(yaml.safe_dump(
+                c, allow_unicode=True, sort_keys=False))
+        return {"message": "ok", "id": body.get("id")}
+
+    def _posts_to(self, path):
+        return [b for p, b in self.posts if p == path]
+
+    # ------------------------------------------------- ancestry parse
+    def test_parent_id_ignores_nested_ancestor_blocks(self):
+        # a spec whose own header lacks REMAINDER-of but embeds a
+        # parent's spec containing one must NOT inherit that link —
+        # only the card's own header counts
+        spec = ("plain spec\n\n--- parent spec (context) ---\n"
+                "REMAINDER of some-other-card — context\n"
+                "UNCOVERED SPEC ITEMS:\n- x\n")
+        self.assertEqual(ms._spec_gap_parent_id({"spec": spec}), "")
+        own = ("REMAINDER of real-parent — ctx\n\n"
+               "--- parent spec (context) ---\n"
+               "REMAINDER of other — nested\n")
+        self.assertEqual(
+            ms._spec_gap_parent_id({"spec": own}), "real-parent")
+
+    def test_id_depth_counts_legacy_and_hash_forms(self):
+        self.assertEqual(ms._spec_gap_id_depth("plain-card"), 0)
+        self.assertEqual(
+            ms._spec_gap_id_depth("a-spec-gap-spec-gap"), 2)
+        h = ms._spec_gap_child_id("r" * 55)
+        self.assertIn("-spec-gap-", h)
+        self.assertEqual(ms._spec_gap_id_depth(h), 1)
+        self.assertEqual(ms._spec_gap_id_depth(h + "-spec-gap"), 2)
+        # pre-#394 truncated '-spe' tail still counts once
+        self.assertEqual(
+            ms._spec_gap_id_depth("x-spec-gap-spec-gap-spe"), 3)
+
+    # ------------------------------------------------- budget paths
+    def test_short_legacy_chain_same_gap_exhausts(self):
+        # root -> c1 -> c2 -> c3(current): every generation re-reported
+        # the identical uncovered set; ancestors are done (the state
+        # that lets chains recurse — live-dup only sees live cards)
+        items = list(self.ITEMS)
+        root = {"id": "chain-root", "column": "done",
+                "spec": "multi phase spec", "comms": []}
+        c1 = self._chain_card("chain-root-spec-gap", "chain-root",
+                              items)
+        c2 = self._chain_card("chain-root-spec-gap-spec-gap",
+                              "chain-root-spec-gap", items)
+        c3 = self._chain_card(
+            "chain-root-spec-gap-spec-gap-spec-gap",
+            "chain-root-spec-gap-spec-gap", items, column="review")
+        by_id = {c["id"]: c for c in (root, c1, c2, c3)}
+        for c in (root, c1, c2, c3):
+            self._write(c)
+        card = self._read(c3["id"])
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(card, dict(self.GAP), dry=False,
+                                    by_id=by_id)
+        self.assertEqual(self._posts_to("/card"), [])
+        reqs = self._posts_to("/request")
+        self.assertEqual(len(reqs), 1)
+        self.assertEqual(reqs[0]["request_id"], "spec-gap-budget")
+        self.assertTrue(reqs[0]["options"])
+        self.assertTrue(reqs[0]["suggested"])
+        saved = self._read(c3["id"])
+        sweep = (saved.get("action") or {}).get("sweep") or {}
+        spent = next(v for k, v in sweep.items()
+                     if k.startswith("spec_gap_budget_"))
+        self.assertEqual(spent["sig"], ms._spec_gap_sig(items))
+        self.assertGreater(spent["run"], ms.SPEC_GAP_SAME_RUN)
+        # second pass: tombstone + open request -> fully silent
+        self.posts.clear()
+        card = self._read(c3["id"])
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(card, dict(self.GAP), dry=False,
+                                    by_id=by_id)
+        self.assertEqual(self._posts_to("/card"), [])
+        self.assertEqual(self._posts_to("/request"), [])
+
+    def test_hash_suffixed_chain_ancestry_via_spec_not_id(self):
+        # 55-char root forces '-spec-gap-<sha6>' child ids whose 44-char
+        # prefixes are identical across generations — id parsing cannot
+        # see depth; the REMAINDER-of pointer carries it
+        root_id = "r" * 55
+        root = {"id": root_id, "column": "done",
+                "spec": "multi phase spec", "comms": []}
+        c1id = ms._spec_gap_child_id(root_id)
+        c2id = ms._spec_gap_child_id(c1id)
+        c3id = ms._spec_gap_child_id(c2id)
+        self.assertNotIn(root_id, c3id)   # ancestry is NOT in the id
+        items = list(self.ITEMS)
+        c1 = self._chain_card(c1id, root_id, items)
+        c2 = self._chain_card(c2id, c1id, items)
+        c3 = self._chain_card(c3id, c2id, items, column="review")
+        by_id = {c["id"]: c for c in (root, c1, c2, c3)}
+        for c in (root, c1, c2, c3):
+            self._write(c)
+        card = self._read(c3id)
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(card, dict(self.GAP), dry=False,
+                                    by_id=by_id)
+        self.assertEqual(self._posts_to("/card"), [])
+        self.assertEqual(len(self._posts_to("/request")), 1)
+
+    def test_progress_transition_resets_run_then_bounds(self):
+        # root reported {A,B}; c1 covered A and reported {B}; the
+        # identical-set run starts at c1's report — c2/c3 re-reports
+        # are inside budget, c4's is the one that exhausts
+        a_items = ["item A done later", "Verify: sustained p95"]
+        b_items = ["Verify: sustained p95"]
+        root = {"id": "prog-root", "column": "done",
+                "spec": "multi phase spec", "comms": []}
+        c1 = self._chain_card("prog-root-spec-gap", "prog-root",
+                              a_items)
+        c2 = self._chain_card("prog-root-spec-gap-spec-gap",
+                              "prog-root-spec-gap", b_items)
+        c3 = self._chain_card(
+            "prog-root-spec-gap-spec-gap-spec-gap",
+            "prog-root-spec-gap-spec-gap", b_items)
+        c4 = self._chain_card(
+            "prog-root-spec-gap-spec-gap-spec-gap-spec-gap",
+            "prog-root-spec-gap-spec-gap-spec-gap", b_items,
+            column="review")
+        base = [root, c1, c2, c3]
+        for c in base + [c4]:
+            self._write(c)
+        gap_b = dict(self.GAP, uncovered=b_items)
+        # c3 (run=3) is still inside budget -> cards the next gen,
+        # marker carries gen=4 run=3
+        by_id3 = {c["id"]: c for c in base}
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(c3["id"]),
+                                    dict(gap_b), dry=False, by_id=by_id3)
+        cards = self._posts_to("/card")
+        self.assertEqual(len(cards), 1)
+        self.assertIn("spec-gap-chain: gen=4", cards[0]["spec"])
+        self.assertIn("run=3", cards[0]["spec"])
+        # c4 re-reports the same {B} -> run=4 -> exhausted
+        self.posts.clear()
+        by_id4 = {c["id"]: c for c in base + [c4]}
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(c4["id"]),
+                                    dict(gap_b), dry=False, by_id=by_id4)
+        self.assertEqual(self._posts_to("/card"), [])
+        self.assertEqual(len(self._posts_to("/request")), 1)
+
+    def test_changed_gap_text_is_new_evidence(self):
+        # deep in a same-sig chain, a DIFFERENT uncovered set resets the
+        # run — new evidence may continue within the depth cap
+        items = list(self.ITEMS)
+        root = {"id": "chg-root", "column": "done",
+                "spec": "multi phase spec", "comms": []}
+        c1 = self._chain_card("chg-root-spec-gap", "chg-root", items)
+        c2 = self._chain_card("chg-root-spec-gap-spec-gap",
+                              "chg-root-spec-gap", items)
+        c3 = self._chain_card(
+            "chg-root-spec-gap-spec-gap-spec-gap",
+            "chg-root-spec-gap-spec-gap", items, column="review")
+        by_id = {c["id"]: c for c in (root, c1, c2, c3)}
+        for c in (root, c1, c2, c3):
+            self._write(c)
+        new_items = ["brand new uncovered item"]
+        gap = dict(self.GAP, uncovered=new_items)
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(c3["id"]), gap,
+                                    dry=False, by_id=by_id)
+        cards = self._posts_to("/card")
+        self.assertEqual(len(cards), 1)
+        self.assertIn("spec-gap-chain: gen=4", cards[0]["spec"])
+        self.assertIn("run=1", cards[0]["spec"])
+
+    def test_marker_carries_budget_without_by_id(self):
+        # ancestors archived out of cards/ -> walk sees nothing; the
+        # spec-gap-chain marker still bounds the chain
+        sig = ms._spec_gap_sig(self.ITEMS)
+        card = self._chain_card(
+            "archived-ancestor-child", "gone-parent", self.ITEMS,
+            column="review", marker=(7, "old-root", 3))
+        self._write(card)
+        # marker run=3 + same sig -> run=4 > SAME_RUN -> exhausted
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(card["id"]),
+                                    dict(self.GAP), dry=False,
+                                    by_id=None)
+        self.assertEqual(self._posts_to("/card"), [])
+        self.assertEqual(len(self._posts_to("/request")), 1)
+        # a fresh-sig report on a gen-7 card still cards (run resets)
+        self.posts.clear()
+        gap = dict(self.GAP, uncovered=["different items now"])
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(card["id"]), gap,
+                                    dry=False, by_id=None)
+        self.assertEqual(len(self._posts_to("/card")), 1)
+
+    def test_depth_cap_bounds_sig_alternating_chains(self):
+        # run stays 1 (sig changes every generation) but depth hits the
+        # cap — the backstop for whack-a-mole chains
+        sig = ms._spec_gap_sig(self.ITEMS)
+        card = self._chain_card(
+            "deep-chain-child", "gone", self.ITEMS, column="review",
+            marker=(ms.SPEC_GAP_MAX_DEPTH, "old-root", 1))
+        self._write(card)
+        gap = dict(self.GAP, uncovered=["yet another new item"])
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(card["id"]), gap,
+                                    dry=False, by_id=None)
+        self.assertEqual(self._posts_to("/card"), [])
+        self.assertEqual(len(self._posts_to("/request")), 1)
+        # one below the cap -> allowed, marker carries gen+1
+        self.posts.clear()
+        card2 = self._chain_card(
+            "deep-chain-child-2", "gone", self.ITEMS, column="review",
+            marker=(ms.SPEC_GAP_MAX_DEPTH - 1, "old-root", 1))
+        self._write(card2)
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(card2["id"]), gap,
+                                    dry=False, by_id=None)
+        cards = self._posts_to("/card")
+        self.assertEqual(len(cards), 1)
+        self.assertIn(
+            f"gen={ms.SPEC_GAP_MAX_DEPTH}", cards[0]["spec"])
+
+    def test_live_dup_still_dedupes_before_budget(self):
+        # a live spec-gap card carrying the identical remainder remains
+        # the vehicle — dedupe precedes the budget check
+        root = {"id": "dup-root", "column": "done",
+                "spec": "multi phase spec", "comms": []}
+        c1 = self._chain_card("dup-root-spec-gap", "dup-root",
+                              self.ITEMS)
+        cur = self._chain_card(
+            "dup-root-spec-gap-spec-gap", "dup-root-spec-gap",
+            self.ITEMS, column="review")
+        live = self._chain_card("dup-root-spec-gap-dup", "dup-root",
+                                self.ITEMS, column="doing")
+        by_id = {c["id"]: c for c in (root, c1, cur, live)}
+        for c in (root, c1, cur, live):
+            self._write(c)
+        with mock.patch.object(ms, "api_post", self._fake_post):
+            ms._maybe_card_spec_gap(self._read(cur["id"]),
+                                    dict(self.GAP), dry=False,
+                                    by_id=by_id)
+        self.assertEqual(self._posts_to("/card"), [])
+        self.assertEqual(self._posts_to("/request"), [])
+        saved = self._read(cur["id"])
+        self.assertEqual(
+            (saved.get("action") or {}).get("sweep", {})
+            .get("spec_cov_carded"), live["id"])
+
+
 if __name__ == "__main__":
     unittest.main()
