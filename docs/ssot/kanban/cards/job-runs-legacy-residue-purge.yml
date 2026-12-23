@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
 column: doing
-updated: 2026-12-23 21:25
+updated: 2026-12-23 21:41
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -169,6 +169,13 @@ comms:
     primer injected 8 lesson(s): [job-runs-growth-po; bbolt files never shrink on delete — retention (truncate/maxRevisions/deleteWher;
     [idc03-disk-full-mddb-growth] 2026-12-22 dig: mddb-ops 39.8G is 99% host-logs — ; "/v1/export on mddb-ops cannot
     materialize the host-logs coll'
+- at: 2026-12-23 21:41
+  from: devin
+  text: 'attempt 2 (idc02) picked up attempt-1 state on mn01: spool verified (112,196 ts-less docs NDJSON backup
+    intact), 103,674 candidates pinned. Found+fixed a resume blocker: re-classify drifted cutoff/age_days -> candidates
+    sha mismatch would refuse apply; patched script pins cutoff + drops run-time fields (scripts/ops/mddb-jobruns-residue-purge.py).
+    Also verified /v1/stats documentCount is TTL-cached ~24h (MDDB_STATS_TTL=86400) — deletes verified via filtered
+    X-Total-Count instead: ts-less now 96,4'
 ref: OPS-3190
 claim:
   since: 2026-12-23 21:24
