@@ -34,6 +34,16 @@ const WARNINGS_REL = "reports/SSOT_OPTIMIZATION_WARNINGS.json";
 const WARNINGS_PATH = join(REPO, WARNINGS_REL);
 const KINDS = ["bloat", "data_isolation", "other"];
 
+// Kanban cards are board data, mutated continuously by board-api, so their
+// warnings can never stay baselined: a card written minutes after a baseline
+// refresh re-reds master CI. Same exemption class as the bloat check
+// (2026-12-05 card ssot-optimize-gate-whack-a-mole-kanban-c-df8fae). The
+// warnings stay visible in ssot-optimize.mjs output for whoever triages the
+// board; they just do not gate.
+const BOARD_DATA_PREFIXES = ["kanban/cards/", "kanban/card-archive/"];
+const isBoardData = (w) =>
+  BOARD_DATA_PREFIXES.some((p) => String(w.file).startsWith(p));
+
 const normKey = (w) => `${w.file}\n${String(w.warning).replace(/\d+/g, "#")}`;
 
 function gitShow(spec) {
@@ -67,9 +77,11 @@ function main() {
     console.log("ssot-optimize-gate: no warnings file — nothing to gate");
     return 0;
   }
-  const current = parseWarnings(readFileSync(WARNINGS_PATH, "utf8"), WARNINGS_PATH);
-  if (current === null) return 1;
-  if (current.length === 0) {
+  const currentAll = parseWarnings(readFileSync(WARNINGS_PATH, "utf8"), WARNINGS_PATH);
+  if (currentAll === null) return 1;
+  const current = currentAll.filter((w) => !isBoardData(w));
+  const boardIgnored = currentAll.length - current.length;
+  if (currentAll.length === 0) {
     console.log("ssot-optimize-gate: no warnings");
     return 0;
   }
@@ -95,7 +107,8 @@ function main() {
 
   if (fresh.length === 0) {
     console.log(
-      `ssot-optimize-gate: ${current.length} warning(s), all covered by baseline (${baselineSource})`
+      `ssot-optimize-gate: ${current.length} warning(s), all covered by baseline (${baselineSource})` +
+        (boardIgnored ? `; ${boardIgnored} board-data warning(s) not gated` : "")
     );
     return 0;
   }
