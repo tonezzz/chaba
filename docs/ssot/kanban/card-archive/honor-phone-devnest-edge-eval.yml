@@ -349,3 +349,13 @@ comms:
     -q -oBatchMode=yes tony@100.72.146.39 nc 100.123.163.11 4096'' >/dev/null 2>&1 & sleep 2; echo PROXY:$(pgrep
     -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time 8 http://127.0.0.1:4096/global/health
     2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:18
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
+    EXEC:''ssh -q -oBatchMode=yes `:
+
+    PROXY:17133,
+
+    curl: (28) Operation timed out after 8001 milliseconds with 0 bytes received
+
+    HEALTH:000RC:28'

@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 14:40
+updated: 2026-12-23 15:53
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,16 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:18
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
-    EXEC:''ssh -q -oBatchMode=yes `:
-
-    PROXY:17133,
-
-    curl: (28) Operation timed out after 8001 milliseconds with 0 bytes received
-
-    HEALTH:000RC:28'
 - at: 2026-12-21 17:20
   from: devin
   text: 'phone-cmd: exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11 4096''
@@ -1346,6 +1336,12 @@ comms:
 
     {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
     "wifi_rssi": -44, "uptime": "up 5 hours, 29 minutes", "last_gps": null, "last_telemetry": "2026-12-23T07:27:24.504326+00:00"}'
+- at: 2026-12-23 15:53
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes -oConnectTimeout=6 tony@100.75.102.88
+    ''echo H:\$(hostname) R:\$(test -d \$HOME/chaba-phone && echo yes || echo no) G:\$(git -C \$HOME/chaba-phone
+    rev-parse --short HEAD 2>/dev/null || echo no) F:\$(ls \$HOME/chaba-phone/app/src/main 2>/dev/null | tr \"\\n\"
+    , | cut -c1-80)''" 2>&1; echo RC:$?; true'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
