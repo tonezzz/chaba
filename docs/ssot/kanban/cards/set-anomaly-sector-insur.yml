@@ -63,6 +63,7 @@ action:
   task_id: 25691223-203711-recurring-set-anomaly-detected
   sweep:
     stale_running: 2026-12-23 20:49
+    conflict_sig: 664fd419d174|docs/reports/set-sector-momfit-cluster-2026-12-22.md
 ref: OPS-3192
 comms:
 - at: 2026-12-23 20:34
@@ -138,6 +139,33 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691223-203711-recurring-set-anomaly-detected no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-23 20:49
+  from: chaba
+  text: 'merge-sweep: dispatch/25691223-203711-recurring-set-anomaly-detected conflicts with origin/master: docs/reports/set-sector-momfit-cluster-2026-12-22.md
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-23 20:49
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691223-203711-recurring-set-anomaly-detected:
+    1 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-23 20:35
   session: 25691223-203711-recurring-set-anomaly-detected
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691223-203711-recurring-set-anomaly-detected: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/reports/set-sector-momfit-cluster-2026-12-22.md. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691223-203711-recurring-set-anomaly-detected
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-23 20:49
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
