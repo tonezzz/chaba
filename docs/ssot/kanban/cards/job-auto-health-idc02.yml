@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
-column: done
-updated: 2026-12-23 10:26
+column: review
+updated: 2026-12-23 17:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,19 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-17 00:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
-    monitor page)) — timer-no-next-elapse — journal: 714 attempt(s), 714 success(es), consec-fail=0'
-  req: jhs-idc02-chaba-host-loads-new-e14
-- at: 2026-12-17 00:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-kk-mac-model-status-rec-e31
-- at: 2026-12-17 00:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e24
 - at: 2026-12-17 00:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
@@ -1026,5 +1013,16 @@ comms:
 - at: 2026-12-23 10:26
   from: chaba
   text: closed by chaba
+- at: 2026-12-23 17:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-23 17:23
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-23 17:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 50 attempt(s), 50 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e45
 action:
   status: done
