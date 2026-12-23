@@ -1,0 +1,52 @@
+id: phone-adb-ansible-connection-plugin
+title: Vendor adb ansible connection plugin for frozen-state phone probes
+column: backlog
+updated: 2026-12-23 15:57
+brief: 'Optional: vendor the community adb connection-plugin prototype so ansible can run raw/shell tasks against
+  the phone over adb for frozen-state probes (dumpsys powergenius, cgroup.freeze reads, keyevent pokes).'
+priority: low
+tags:
+- phone
+- ansible
+- chaba-phone
+spec: 'No official ansible-core adb connection plugin exists; prototype at https://gist.github.com/rpavlik/a0c785fbe568fd4c7fbb67893ec4507a
+  (adb.py). If adopted: vendor under ansible/ as a collection or connection_plugins dir, add chaba-phone-adb inventory
+  alias using the TLS endpoint discovery (ephemeral port — needs mDNS/scan or EPFILE handoff from phone-watchdog),
+  and restrict to read-only raw probes; mutating pokes stay in phone-watchdog.sh. Only worth it if frozen-state
+  probing via ansible becomes recurring — the ssh target (phone-ansible-ssh-target) covers the unfrozen case with
+  real modules.'
+ref: OPS-3172
+comms:
+- at: 2026-12-23 15:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares ephemeral)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-ada-pi-alias-drift-tony-dell'' (backlog/idle
+    shares alia)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares alia)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-data-size-and-connection-errors-caus-6c9d3c'' (backlog/idle
+    shares connection)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-system-data-size-connection-errors-i-955305'' (backlog/idle
+    shares connection)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-router-fallbacks-for-raw-paid-ge-4e2ece'' (backlog/queued
+    shares raw)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares optional)'
+- at: 2026-12-23 15:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares handoff)'
