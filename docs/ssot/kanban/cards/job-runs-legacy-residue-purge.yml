@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
-column: doing
-updated: 2026-12-23 22:02
+column: review
+updated: 2026-12-23 22:10
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -37,20 +37,21 @@ spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e 
   sweep died SIGTERM at ~2h partly due to collection size).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798035845
   lane: codemod
   lane_source: kw
   repo: chaba
   attempts: 2
-  result: 'stagnation-gate HALT (noul p=0.33105124215772214, choice=halt, streak=2): no exit record — unit not-found
-    reports collected defaults (unproven, not ok) job-ru.service: Sending signal SIGTERM to process 3058243 (sleep)
-    on client request. | devin-task-20261223-202213-mem-1855-follow-up-card-job-ru.ser'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261223-212502-mem-1855-follow-up-card-job-ru/transcript.json
+    | devin-task-20261223-212502-mem-1855-follow-up-card-job-ru.service: Consumed 5min 26.715s CPU time, 421.7M
+    memory peak, 0B memory swap peak.'
   last_failure: 'stagnation-gate HALT (noul p=0.33105124215772214, choice=halt, streak=2): no exit record — unit
     not-found reports collected defaults (unproven, not ok) job-ru.service: Sending signal SIGTERM to process 3058243
     (sleep) on client request. | devin-task-20261223-202213-mem-1855-follo'
   runner: idc02
   task_id: 20261223-212502-mem-1855-follow-up-card-job-ru
+  verified: true
 comms:
 - at: 2026-12-23 20:19
   from: chaba
@@ -183,7 +184,37 @@ comms:
     the sha guard), 10 pytest cases, trail doc docs/ssot/jobs/mddb/2026-12-23-jobruns-legacy-residue-purge.yml,
     retention SSOT updated. DRAIN IN FLIGHT on mn01 detached: --apply resumed batch 20/208, ~49 done, filtered ts-less
     total 96,418->87,483 and fall'
+- at: 2026-12-23 22:10
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261223-212502-mem-1855-follow-up-card-job-ru/transcript.json
+    | devin-task-2'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261223-212502-mem-1855-follow-up-card-job-ru'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 1 le'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: pushed dispatch/20261223-212502-mem-1855-follow-up-card-job-ru to origin
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 22:10
+  from: chaba
+  text: auto-merged 532d905e (dispatch/20261223-212502-mem-1855-follow-up-card-job-ru) → origin/master
+- at: 2026-12-23 22:10
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
 ref: OPS-3190
 claim:
   since: 2026-12-23 21:24
-  session: 20261223-212502-mem-1855-follow-up-card-job-ru
+review_kind: verify
