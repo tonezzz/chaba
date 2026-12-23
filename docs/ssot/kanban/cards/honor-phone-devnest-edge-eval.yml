@@ -29,15 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 16:48
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec ssh -f -N -o BatchMode=yes -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096
-    tony@100.72.146.39 2>&1;`:
-
-    __ERR__ Command ''ssh -f -N -o BatchMode=yes -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096
-    tony@100.72.146.39 2>&1; rc=$?; sleep 2; echo TUNNEL_RC:$rc; pgrep -af "4096:100.123.163.11:4096"; curl -sS
-    -o /dev/null -w "HEALTH:%{http_code}\n" --max-time 8 http://127.0.0.1:4096/global/health'' returned non-zero
-    exit status 56.'
 - at: 2026-12-21 16:53
   from: devin
   text: 'phone-cmd: exec rm -f $HOME/opencode-ssh.log $HOME/opencode-curl.log; ssh -N -o ExitOnForwardFailure=yes
@@ -1341,6 +1332,21 @@ comms:
     RC:0
 
     RC:0'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''D=\$HOME/.local/bin/phone-wa`:
+
+    H:82bfa200c6e8 A:active
+
+    2026-12-23T09:58:27+07:00 v3.11 daemon start (tick=6s poke_sleep=5s ssh_every=60s probe_every=20s test_every=1800s
+    test_secs=120s fg_af
+
+    2026-12-23T09:58:27+07:00 adb up via 100.92.65.6:39493 - wake sequence
+
+    2026-12-23T09:58:33+07:00 ssh fail->ok (mode=guard)
+
+    2026-12-23T09:58:34+07:00 ssh recovered - running start-all.sh on phone'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
