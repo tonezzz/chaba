@@ -1,7 +1,7 @@
 id: chaba-phone-dcim-native-immich-sync
 title: 'chaba-phone: native DCIM->Immich sync — retire dcim-sync-loop.sh rsync/ssh'
 column: doing
-updated: 2026-12-23 16:00
+updated: 2026-12-23 16:05
 brief: 'OPS-3127 item 3: replace Termux dcim-sync-loop.sh (30min rsync /sdcard/DCIM -> con01:~/immich-import/android-honor
   via phone->con01 ssh key) with a native MediaStore scan + direct Immich API upload. Removes the rsync hop AND
   the con01 key from the phone.'
@@ -164,6 +164,12 @@ comms:
   text: 'E2E VERIFIED on device: WorkManager worker scanned 5 DCIM files, uploaded all 5 to Immich (0 fail). dcim-verify-20261223.jpg
     confirmed in library 15:58 ICT. Two on-device fixes landed on dispatch branch (MediaStore.Files _display_name
     column + eager cursor drain). APK vc14/0.7.6 installed. Next: retire Termux dcim-sync + docs.'
+- at: 2026-12-23 16:05
+  from: devin
+  text: 'DONE. Termux dcim-sync-loop.sh RETIRED (svc killed, start-all.sh line removed w/ backup ~/start-all.sh.pre-dcim-retire-20261223,
+    zero procs). Native path live: WorkManager 30min -> MediaStore.Files -> Immich /api/assets, dedicated key chaba-phone-dcim,
+    vc14/0.7.6-debug installed+verified (5/5 DCIM files uploaded, test asset in library). Branch dispatch/20261223-dcim-immich-sync
+    @959e71c on tony-dell (github push guard-blocked; merge=Tony call). MDDB device-state updated; job doc docs/ssot/jobs/i'
 ref: OPS-3147
 claim:
   since: 2026-12-23 15:02
