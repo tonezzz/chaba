@@ -1101,6 +1101,50 @@ sessions:
   - 'git log --name-only with ONE glob pathspec (dispatch-outcome-2569*) is ~50x faster than 298 separate pathspecs
     on this repo — use glob pathspecs for bulk history lookups'
 
+- date: '2026-12-23'
+  session: devin-20261223-ada-hub-music-phone
+  focus: Ada Hub + shared Chaba Music + chaba-phone native integration
+  source: user request (board tab eval, music side-by-side, unlock on phone)
+  plan:
+  - Embed phoneapp kanban in Ada Hub via /apps/phoneapp proxy; ship /apps/music/ shared client into hub+board2+phoneapp
+  - Add Music module to native chaba-phone app; unlock navidrome on device
+  done:
+  - 'Ada Hub Board tab live (/apps/phoneapp/* proxy -> phone :8000, prefix-aware phoneapp.py); commits 3ebcf5b +
+    f1b0a8b on chaba master'
+  - '/apps/music/ navidrome client live; embedded in Ada Hub, board2 overlay, phoneapp panel — one implementation,
+    four surfaces'
+  - 'phoneapp.py restyled to board2 skin + renamed Chaba PWA (on-device, .bak backups kept)'
+  - 'Portrait voice layout deployed to all persona PWAs (ada-voice 227f17a, 2141 tests green)'
+  - 'chaba-phone v0.9.1 on device with Music tile; navidrome token seeded via CDP (webview_devtools_remote + adb
+    forward) — 15 albums verified'
+  - 'WorkManager double-init crash fixed on dispatch/20261223-dcim-immich-sync @7f9e981 (provider + manifest
+    tools:node=remove); merged main into branch, pushed to dell remote'
+  - 'bankq env drift removed at vault source (683067f6f75) — converge-proof; SEC-3055 filed for the drift class'
+  follow_up:
+  - 'Tony to sanity-check portrait voice face size + Music tile; tune #idle-face 78% if needed'
+  - 'Public edges for music/photos still blocked on Google OAuth client (kk-music-public-edge, immich-public-edge-photos)'
+  - 'phoneapp.py on-device patches uncommitted — port to repo if phoneapp moves to git'
+  - 'OPS-3014 stale Caddy bind-mount still recurring (web-srv-caddy-stale-bind-mount carded)'
+  next_action: Tony uses phone surfaces; next session triages focus-inbox handoff 2026-12-23-handoff-ada-hub-music-phone
+  decisions:
+  - id: music-single-implementation
+    title: One /apps/music/ page embedded everywhere vs per-surface clients
+    chosen_option: shared static app iframed by hub/board2/phoneapp/WebView module — features land once
+  - id: native-music-webview
+    title: Native app music = WebView to hosted page vs native Subsonic client
+    chosen_option: WebView (matches board-webview-module pattern; zero duplicate client code)
+  - id: wm-init-correct-pattern
+    title: WorkManager init with Configuration.Provider
+    chosen_option: provider on Application + WorkManagerInitializer removed via manifest tools:node=remove;
+      dependencies()=emptyList — declaring the dep keeps deprecated auto-init alive and double-inits
+  kb_items:
+  - 'chaba-phone repo topology: omen ~/chaba-phone is the build checkout; push to dell non-bare main is rejected —
+    sync via dell git fetch omen + ff-merge, then push origin (github tonezzz/chaba-phone)'
+  - 'Navidrome token seed without UI: WebView.setWebContentsDebuggingEnabled(true) in debug build + adb forward
+    tcp:9222 localabstract:webview_devtools_remote_<pid> + CDP Runtime.evaluate localStorage — no password in repo'
+  - 'Android installed-PWA name/icon is cached — rename requires remove + re-add to home screen'
+  - 'adb install -r preserves app localStorage — credential seeds survive APK updates'
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
