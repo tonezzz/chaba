@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
 column: doing
-updated: 2026-12-23 20:22
+updated: 2026-12-23 20:30
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -113,6 +113,13 @@ comms:
     on delete — retention (truncate/maxRevisions/deleteWher; [idc03-disk-full-mddb-growth] 2026-12-22 dig: mddb-ops
     39.8G is 99% host-logs — ; "/v1/export on mddb-ops cannot materialize the host-logs collection anymore — 95;
     "kanban-act''s job_green reads the MDDB job-runs plane (:11027'
+- at: 2026-12-23 20:30
+  from: devin
+  text: 'dispatch started (mn01). Script written: scripts/ops/mddb-jobruns-residue-purge.py — export-spool -> classify
+    -> dry-run report -> --apply delete-batch(500,1s pacing,resumable) -> stats. Spec correction found: POST /v1/compact
+    does NOT exist on this mddb fork (404 verified) — byte reclaim stays on the offline mddbd -compact-db ansible
+    lane (weekly job:mddb-cms-compact Mon 07:00 picks it up via size gate); script prints the manual command. Live
+    stats now: job-runs 707,089 docs (spec est ~315k — g'
 ref: OPS-3190
 claim:
   since: 2026-12-23 20:21
