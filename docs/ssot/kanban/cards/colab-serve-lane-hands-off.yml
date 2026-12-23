@@ -1,7 +1,7 @@
 id: colab-serve-lane-hands-off
 title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
 column: review
-updated: 2026-12-23 18:33
+updated: 2026-12-23 18:44
 brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
   colab-t4-connect.mjs or fold into the same timer.
 priority: medium
@@ -98,6 +98,13 @@ comms:
   from: devin
   text: 'raised request authorize-the-colab-serve-pubkey-on-idc0-a9d53e: Authorize the Colab serve pubkey on idc03
     (sudo needed — see comms for exact command). Tunnel self-connects within 15s a'
+- at: 2026-12-23 18:44
+  from: devin
+  text: 'CORRECTION to my earlier request — the key WAS accepted (sshd: ''Accepted publickey for colabtun'' 18:43)
+    but sessions open+close instantly: my suggested authorized_keys line used permitopen= which only covers -L forwarding;
+    -R needs permitlisten=. Fix on idc03: in /home/colabtun/.ssh/authorized_keys change ''permitopen="127.0.0.1:11434"''
+    to ''permitlisten="127.0.0.1:11434"'' on the colab-serve-worker line (restrict may stay). Tunnel retries every
+    15s; self-completes.'
 spec_verified: '2026-12-23'
 review_kind: verify
 requests:
