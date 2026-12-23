@@ -51,6 +51,36 @@ STATE = Path(os.environ.get("RENDER_GUARD_STATE",
                             "/tmp/chaba-board-render-guard.json"))
 THRESHOLD = 2
 
+# Removed-feature regression gate (card KNB-3115, 2026-12-23): the
+# popup-modal refactor (3a859522) was authored on a stale base and
+# silently resurrected the card-cycle-control dock — git saw no
+# conflict, the removal just vanished. Assert removed markers stay
+# absent from generated pages so the next stale-base merge trips this
+# guard (ops-board-render-fail card) instead of silently shipping.
+# Markers must be strings that ONLY the removed feature emitted —
+# 'cp-rows'/'cp-rk'/'cp-rv' stay (detail Activity table still uses them).
+REMOVED_MARKERS = {
+    "stacks/web/public/apps/board2/index.html": (
+        'id="control"', "renderControl(", "cpFetchLive", "cp-head",
+        "cpPane", "cpSection",
+    ),
+}
+
+
+def removed_marker_hits(checks: dict | None = None) -> list:
+    """Scan generated pages for markers of deliberately removed features."""
+    hits = []
+    for rel, markers in (checks or REMOVED_MARKERS).items():
+        try:
+            txt = (REPO / rel).read_text(encoding="utf-8",
+                                         errors="replace")
+        except OSError:
+            continue
+        for m in markers:
+            if m in txt:
+                hits.append(f"{rel}: removed marker present: {m!r}")
+    return hits
+
 
 def now() -> str:
     return datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M")
@@ -155,6 +185,10 @@ def main() -> int:
                 tail = (p.stderr or p.stdout or "").strip().splitlines()
                 fails.append(f"{r.name} rc={p.returncode}"
                              + (f" — {tail[-1][:200]}" if tail else ""))
+    # Removed-feature gate runs even when --if-changed skipped both
+    # renders — a stale-base merge can resurrect markup without touching
+    # the renderer's inputs.
+    fails.extend(removed_marker_hits())
     st = _load_state()
     if not fails:
         st["fails"] = 0
@@ -216,6 +250,17 @@ def _selftest() -> None:
     assert _load_state()["fails"] == 2
     STATE.unlink()
     assert _load_state() == {}
+
+    # removed-marker gate: hits on a planted file, clean on absent one
+    marker_tmp = tmp / "gen.html"
+    marker_tmp.write_text('<div id="control"></div> renderControl(')
+    checks = {"gen.html": ('id="control"', "renderControl(", "cp-head")}
+    globals()["REPO"] = tmp
+    hits = removed_marker_hits(checks)
+    assert len(hits) == 2 and "gen.html" in hits[0]
+    marker_tmp.write_text("<div>clean</div>")
+    assert removed_marker_hits(checks) == []
+    globals()["REPO"] = Path(__file__).resolve().parent.parent.parent
 
     print("selftest ok")
 
