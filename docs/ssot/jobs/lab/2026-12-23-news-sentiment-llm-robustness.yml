@@ -1,0 +1,71 @@
+title: 'Lab: news_sentiment score_with_llm robustness — per-key timeout retry + flash-lite default model'
+subtitle: OPS-3066 / card lab-news-sentiment-score-with-llm-fails-3c461b — two defects found during OPS-2827 live verification 2026-12-22
+icon: flask
+
+decision:
+  summary: >
+    Two defects in experiments/gold-thb-usd-causality/news_sentiment.py
+    made the LLM scorer fragile for any caller that does not carry the
+    gold-thb-usd-lab env override. (1) score_with_llm() broke out of the
+    key loop on ANY non-HTTPError exception, so a single gateway timeout
+    on the first key aborted the attempt even though llm_keys() returns
+    3-4 virtual keys — a per-key timeout can be key/model-specific, not
+    gateway-wide. Transport failures (the same _RETRYABLE_NET tuple the
+    RSS fetch path uses: URLError/TimeoutError/ConnectionError/
+    RemoteDisconnected/IncompleteRead) now continue to the next key,
+    bounded at LLM_MAX_TIMEOUTS=2 so a truly jammed gateway still fails
+    to lexicon in <=~4min instead of burning every key. Non-transport
+    exceptions (unparseable reply, JSON/programming errors) still break
+    fast — same model+prompt for every key, retrying buys nothing.
+    (2) The NEWS_SENTIMENT_LLM_MODEL default was `summary`, which
+    resolves to qwen3:14b@tony-omen — a reasoning lane that timed out at
+    LLM_TIMEOUT=120s on the real 30-headline THB prompt, verified twice
+    2026-12-22. Default is now `gemini-2.5-flash-lite`, the cheap lane
+    the lab job already runs (~4s/call, rides its $0-first fallback
+    chain onto gemini-3.5-flash-lite legs). The OPS-2827 env override
+    masked defect (2) for the lab job only; sentiment_eval.py and ad-hoc
+    runs took the trap. Lexicon fallback behavior unchanged.
+  changes: >
+    experiments/gold-thb-usd-causality/news_sentiment.py:
+      - LLM_MAX_TIMEOUTS = 2 (new constant beside LLM_TIMEOUT).
+      - score_with_llm(): transport exceptions -> continue, bounded;
+        other exceptions -> break (unchanged fail-fast); default model
+        summary -> gemini-2.5-flash-lite.
+      - Header docstring + LLM_TIMEOUT comment updated to match.
+    tests/test_news_sentiment_llm_retry.py (new, 11 tests, all mocked —
+    no network).
+
+verification:
+  - >-
+    python3 -m unittest tests.test_news_sentiment_llm_retry
+    tests.test_news_sentiment_dual_write — 20/20 pass. Covers: timeout
+    and URLError fall-through to next key, LLM_MAX_TIMEOUTS bound
+    (4 keys all timing out -> exactly 2 _chat_once calls then
+    RuntimeError), bound counting across mixed 401/timeout sequences,
+    parse-error fail-fast (1 call), 401-continue / 500-raise HTTP
+    semantics, new default model, env override, gateway-default base
+    fallback, no-keys early raise.
+  - >-
+    Live smoke on mn01 (dispatch host): `NEWS_SENTIMENT_SCORER=llm
+    python3 news_sentiment.py --dry-run xau` — real Google News RSS
+    fetch + real gateway call with the NEW default (no env override):
+    "score=-0.033 n=30 scorer=llm lexicon=+0.033", per-headline
+    used/lex pairs printed, nothing written (dry-run). The call
+    completed well inside LLM_TIMEOUT — the summary-lane 120s timeout
+    trap is gone for default callers.
+  - >-
+    First scheduled proof after merge: 2026-12-24 06:30 +07
+    gold-thb-usd-lab run on tony-dell — unit already pins
+    NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite so behavior is
+    identical; the retry path only fires if a leg actually times out.
+
+followups:
+  - >-
+    If `summary` (or any reasoning lane) is wanted for batch scoring
+    again, it needs a bigger LLM_TIMEOUT or chunked prompts — the
+    120s budget was sized for ~6s flash-lite calls. Not carded; the
+    default no longer points there.
+  - >-
+    sentiment_eval.py reads the CSV series, not score_with_llm
+    directly — no change needed there; it benefits automatically via
+    the script default on any future re-score run.

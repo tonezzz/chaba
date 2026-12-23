@@ -65,9 +65,13 @@ virtual key reachable: LITELLM_KEY / LITELLM_KEY_CHABA /
 LITELLM_KEY_MDDB / LITELLM_KEY_BENCH are picked up from
 ~/.config/secrets/{litellm-chaba,litellm-keys,mddb-gemini}.env;
 GEMINI_API_KEY still wins when set. Model via
-NEWS_SENTIMENT_LLM_MODEL (default `summary`; `chat-local` is $0-only
-but too small for batch prompts per ssot.llm-gateway notes). Any LLM
-failure falls back to lexicon so the daily chain never stalls.
+NEWS_SENTIMENT_LLM_MODEL (default `gemini-2.5-flash-lite` — the cheap
+lane, ~2-6s/call live-verified 2026-12-22; the old `summary` default
+resolves to qwen3:14b@tony-omen, a reasoning lane that timed out at
+LLM_TIMEOUT=120s on the real 30-headline prompt, verified twice
+2026-12-22 — OPS-3066. `chat-local` is $0-only but too small for
+batch prompts per ssot.llm-gateway notes). Any LLM failure falls
+back to lexicon so the daily chain never stalls.
 
 Parallel lexicon series (spec-gap remainder of the 2026-12-22 LLM
 flip, card lab-flip-live-thb-sentiment-scorer-to-ll-ced026): every
@@ -211,9 +215,14 @@ LOOKBACK_H = 30  # default: score articles published within this window.
                  # firehose, so thin feeds (thb/set) need a wider window
                  # to score a usable n; their daily score then reflects
                  # trailing-window sentiment rather than one news day.
-LLM_TIMEOUT = 120  # summary lane answers in ~6s when healthy; a leg
-                   # needing >2min is jammed — fail to lexicon instead
-                   # of stalling the daily chain
+LLM_TIMEOUT = 120  # flash-lite lane answers in ~2-6s when healthy; a
+                   # leg needing >2min is jammed — fail to lexicon
+                   # instead of stalling the daily chain
+# Transport failures (timeout/URLError-class) are per-KEY, not
+# gateway-wide: another virtual key can land on a healthier leg, so
+# score_with_llm continues to the next key — but bounded, so a truly
+# jammed gateway still fails fast to lexicon (OPS-3066).
+LLM_MAX_TIMEOUTS = 2
 
 # Google News RSS throttles bursts with HTTP 429 — the 2026-12-19 lab
 # run lost ALL three assets (xau/thb/set) to back-to-back feed hits and
@@ -972,9 +981,11 @@ def score_with_llm(cfg, headlines):
         raise RuntimeError("no LLM base URL (GEMINI_BASE_URL unset)")
     if not keys:
         raise RuntimeError("no LLM key in secrets env files")
-    model = env.get("NEWS_SENTIMENT_LLM_MODEL", "summary")
+    model = env.get("NEWS_SENTIMENT_LLM_MODEL",
+                    "gemini-2.5-flash-lite")
     prompt = llm_prompt(cfg, headlines)
     last_err = None
+    timeouts = 0
     for key in keys:
         try:
             return _chat_once(base, key, model, prompt)
@@ -983,9 +994,20 @@ def score_with_llm(cfg, headlines):
             if e.code in (401, 403, 429):
                 continue  # wrong key for this gateway — try the next one
             raise
+        except _RETRYABLE_NET as e:
+            # transport failure (timeout/connreset) — per-KEY, not
+            # gateway-wide: the next virtual key can land on a
+            # healthier leg. Bounded by LLM_MAX_TIMEOUTS so a truly
+            # jammed gateway still fails to lexicon quickly.
+            last_err = e
+            timeouts += 1
+            if timeouts >= LLM_MAX_TIMEOUTS:
+                break
+            continue
         except Exception as e:
             last_err = e
-            break  # timeout/network — other keys hit the same gateway
+            break  # reply parse/programming error — same model+prompt
+                   # for every key, retrying buys nothing
     raise RuntimeError(f"llm scorer failed: {last_err}")
 
 
