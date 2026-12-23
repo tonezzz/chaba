@@ -339,12 +339,43 @@ def _cache_get(path: Path) -> dict | None:
         return None
 
 
-def fetch_fundamentals(y: Yahoo, symbol: str, refresh: bool) -> dict:
+def fundamentals_stale(symbol: str, max_age_days: int) -> bool:
+    """True when the fundamentals cache is missing, unreadable, or its
+    fetched_at is older than max_age_days. Missing/unparseable counts
+    as stale so callers refetch rather than silently freeze."""
+    path = FUND_DIR / (re.sub(r"[^A-Za-z0-9.]", "_", symbol) + ".json")
+    rec = _cache_get(path)
+    if rec is None:
+        return True
+    try:
+        age = (datetime.now(timezone.utc)
+               - datetime.fromisoformat(rec["fetched_at"])).days
+    except (KeyError, ValueError, TypeError):
+        return True
+    return age > max_age_days
+
+
+def fetch_fundamentals(y: Yahoo, symbol: str, refresh: bool,
+                       max_age_days: int | None = None) -> dict:
+    """quoteSummary+timeseries record, disk-cached under FUND_DIR.
+
+    max_age_days=None preserves the historical forever-cache; when set,
+    a cache hit older than that (or with an unparseable fetched_at) is
+    refetched — same age-check pattern as vi-paper.py's
+    fetch_fundamentals_fresh (FUND_MAX_AGE_DAYS=75)."""
     path = FUND_DIR / (re.sub(r"[^A-Za-z0-9.]", "_", symbol) + ".json")
     if not refresh:
         hit = _cache_get(path)
         if hit:
-            return hit
+            if max_age_days is None:
+                return hit
+            try:
+                age = (datetime.now(timezone.utc)
+                       - datetime.fromisoformat(hit["fetched_at"])).days
+            except (KeyError, ValueError, TypeError):
+                age = max_age_days + 1
+            if age <= max_age_days:
+                return hit
     qs = y.quote_summary(symbol)
     ts = y.timeseries(symbol)
     rec = {"symbol": symbol, "fetched_at": datetime.now(
@@ -863,6 +894,9 @@ def main() -> int:
                          "v1-no-quality = v1 minus quality pillars")
     ap.add_argument("--json", type=Path, default=None)
     ap.add_argument("--md", type=Path, default=None)
+    ap.add_argument("--fund-max-age", type=int, default=75,
+                    help="refetch fundamentals cache older than N days "
+                         "(0 = never expire, pre-2026-12-23 behavior)")
     args = ap.parse_args()
 
     today = datetime.now().strftime("%Y-%m-%d")
@@ -880,7 +914,8 @@ def main() -> int:
     results = []
     for idx, (sym, region) in enumerate(universe):
         try:
-            rec = fetch_fundamentals(y, sym, args.refresh)
+            rec = fetch_fundamentals(y, sym, args.refresh,
+                                     args.fund_max_age or None)
         except Exception as e:  # noqa: BLE001
             print(f"[{idx+1}/{len(universe)}] {sym}: FUNDAMENTALS FAIL {e}",
                   file=sys.stderr)

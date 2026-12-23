@@ -89,15 +89,24 @@ def covered_symbols() -> set[str]:
 
 
 def missing_names(vs, top_n: int, symbols: list[str] | None,
-                  force: bool) -> tuple[list[str], list[str]]:
-    """(to_score, universe_th). --symbols overrides the diff."""
+                  force: bool, max_age: int = 75
+                  ) -> tuple[list[str], list[str], list[str]]:
+    """(to_score, universe_th, stale_covered). --symbols overrides the
+    diff. to_score = uncovered names PLUS covered names whose
+    fundamentals cache is older than max_age days — without the stale
+    leg the scorecard silently froze at first-fetch dates (the
+    forever-cache defect fixed in vi-score.py --fund-max-age, OPS-3154).
+    """
     universe = vs.thai_universe(top_n, refresh=False)
     if symbols is not None:
-        return list(symbols), universe
+        return list(symbols), universe, []
     if force:
-        return list(universe), universe
+        return list(universe), universe, []
     covered = covered_symbols()
-    return [s for s in universe if s not in covered], universe
+    missing = [s for s in universe if s not in covered]
+    stale = [s for s in universe
+             if s in covered and vs.fundamentals_stale(s, max_age)]
+    return missing + stale, universe, stale
 
 
 # ---------------------------------------------------------- score leg -----
@@ -124,14 +133,15 @@ def _profile(vs, y, sym: str) -> dict:
     return out
 
 
-def score_missing(vs, symbols: list[str], refresh: bool) -> tuple[list[dict], list[dict]]:
+def score_missing(vs, symbols: list[str], refresh: bool,
+                  max_age: int = 75) -> tuple[list[dict], list[dict]]:
     """vi-score.py's per-name pipeline, TH region. Returns (rows, skipped)."""
     y = vs.Yahoo(refresh=refresh)
     rows: list[dict] = []
     skipped: list[dict] = []
     for i, sym in enumerate(symbols):
         try:
-            rec = vs.fetch_fundamentals(y, sym, refresh)
+            rec = vs.fetch_fundamentals(y, sym, refresh, max_age)
         except Exception as e:  # noqa: BLE001
             print(f"[{i+1}/{len(symbols)}] {sym}: FUND FAIL {e}",
                   file=sys.stderr)
@@ -316,27 +326,34 @@ def main() -> int:
 
     explicit = ([s.strip() for s in args.symbols.split(",") if s.strip()]
                 if args.symbols else None)
-    todo, universe = missing_names(vs, args.thai, explicit, args.force)
+    todo, universe, stale = missing_names(vs, args.thai, explicit,
+                                          args.force, args.max_age)
     covered = covered_symbols()
     print(f"universe(top-{args.thai} TH)={len(universe)} "
-          f"covered={len(covered)} missing={len(todo)}")
+          f"covered={len(covered)} to_score={len(todo)} "
+          f"(uncovered={len(todo) - len(stale)} stale={len(stale)})")
     for s in todo:
-        print(f"  missing: {s}")
+        tag = "stale" if s in stale else "new"
+        print(f"  {tag}: {s}")
     if args.check:
         return 0
     if not todo:
-        print("coverage complete — nothing to score")
+        print("coverage complete and all caches fresh — nothing to score")
         return 0
 
-    rows, skipped = score_missing(vs, todo, args.refresh)
+    rows, skipped = score_missing(vs, todo, args.refresh, args.max_age)
     scored_syms = {r["symbol"] for r in rows}
-    delta_note = (f"missing from committed scorecards as of {today}: "
-                  f"{', '.join(todo)}")
+    delta_note = (f"to-score as of {today}: uncovered + fundamentals-stale "
+                  f"(>{args.max_age}d) names: {', '.join(todo)}")
     j, m = write_scorecard(vs, rows, skipped, universe, todo, today,
                            delta_note)
     print(f"wrote {j}\nwrote {m}")
     print(f"scored={len(rows)} gated={sum(1 for r in rows if r['gate'])} "
           f"skipped={len(skipped)}")
+    if todo and not rows:
+        print("WARNING: 0 names scored — every attempt skipped; the "
+              "report is coverage-empty, investigate before trusting "
+              "downstream consumers", file=sys.stderr)
 
     if not args.no_flags:
         vf = _vflags()
