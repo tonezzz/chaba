@@ -17,6 +17,8 @@ sys.path.insert(0, str(HERE))
 import my_portfolio as mp  # noqa: E402
 
 STATE = mp.BANK / "portfolio_digest_state.json"
+HISTORY = mp.BANK / "portfolio_history.jsonl"
+CHART = mp.BANK / "portfolio_chart.png"
 WIKI = ("https://wiki.h3.gizmo-thailand.com/index.php"
         "?title=Education%3AMy-Portfolio")
 
@@ -102,6 +104,25 @@ def main():
         resp = tg_send.send_relay(8919, text, project_id="portfolio")
     ok = bool(resp and resp.get("ok"))
     print(f"tg send: {resp}")
+    # history + chart are best-effort: a render failure must not kill
+    # the digest or its day-over-day state.
+    try:
+        with HISTORY.open("a") as f:
+            f.write(json.dumps({
+                "at": datetime.now().isoformat(), **values}) + "\n")
+    except OSError as e:
+        print(f"history append failed: {e}", file=sys.stderr)
+    try:
+        import portfolio_chart
+        hist = portfolio_chart.load_history()
+        snap["generated"] = snap["generated"].isoformat()
+        png = portfolio_chart.render(snap, hist, CHART)
+        photo = tg_send.send_gold_bot_photo(
+            png, caption=f"Portfolio {datetime.now():%Y-%m-%d} — "
+                         f"allocation + NW trend")
+        print(f"chart: {png} tg photo: {photo}")
+    except Exception as e:
+        print(f"chart/photo failed (non-fatal): {e}", file=sys.stderr)
     if ok:
         STATE.write_text(json.dumps(
             {"at": datetime.now().isoformat(), "values": values}) + "\n")
