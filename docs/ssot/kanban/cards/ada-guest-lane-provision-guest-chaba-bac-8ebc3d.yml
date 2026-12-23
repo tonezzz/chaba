@@ -1,0 +1,96 @@
+id: ada-guest-lane-provision-guest-chaba-bac-8ebc3d
+title: 'ada-guest lane: provision guest Chaba backend for chaba-phone Guest persona'
+column: backlog
+updated: 2026-12-23 10:59
+spec: 'Backend half of card chaba-phone-persona-icon-menu (OPS-3126). The chaba-phone app v0.8.0 ships a Guest persona
+  tile rendering ''soon'' until ADA_API_KEY_GUEST is baked — this card provisions the lane it points at.
+
+
+  Follow the checklist in docs/kb/chaba-guest-service.md ''Standing up a guest lane'' verbatim:
+
+  1. New ada-guest.service on idc03 — same pwa_server.py ExecStart pattern as ada-ha-tony/ada-kk, own port (~8010
+  next free), EnvironmentFile=~/.config/secrets/ada-guest.env.
+
+  2. Env: CHABA_MEMORY=1 (file-backed guest memory, NOT MDDB banks), ADA_PWA_NAME=''Chaba — guests'', Gemini key
+  from the shared FREE pool only (never a per-lane paid key), ADA_EXCLUDED_TOOLS extended only if a read leaks.
+
+  3. HA credentials = the real fence: dedicated svc-chaba-guest HA account on tony-ha with entity allowlist (lights/media/common
+  areas) — never the owner token. Zero-HA-token lane is an acceptable v1 per the checklist''s open decision.
+
+  4. Dedicated ada-ha-guest-keys.json for device pairing.
+
+  5. No bank/CMS envs — guest mode ignores MDDB banks by design.
+
+  6. Add ada-guest to deploy-ada.sh SERVICES + ssot.jobs.yml entry (job-card done-when: rendered unit exists + timer/service
+  active evidence).
+
+  7. Cgroup caps: MemoryMax=512M CPUQuota=50% drop-in.
+
+  8. Do NOT add a guest persona to LINE_NAME_BACKENDS.
+
+
+  Done-when: WS endpoint live (pick route e.g. /apps/ha/ada-guest/ws matching the other lanes), a minted device
+  key delivered to tony-omen ~/.gradle/gradle.properties as ADA_API_KEY_GUEST, chaba-phone rebuilt with the Guest
+  tile live, and one guest-mode smoke session verified (enroll speaker -> ada_remember kind=guest -> recall). Open
+  decisions on the KB doc (guest device surface, HA allowlist vs zero-token) default to: zero HA token v1, chaba-phone
+  is the guest surface.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797998391
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-23 10:59
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-23 10:59
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 10:59
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 10:59
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (doing/running shares guest, icon,
+    menu, persona)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares mode,
+    pairing, secret)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares credential, secret)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-supervisor-reconcile'' (backlog/idle shares svc)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-drift-stale-unit-installers-20261221'' (backlog/idle
+    shares rendered)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares allowlist)'
+- at: 2026-12-23 10:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/queued
+    shares owner)'
+ref: ADA-3133
