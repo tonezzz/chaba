@@ -1,0 +1,100 @@
+title: Runner tooling catalog gaps — classification of audit-runner-tools.yml findings
+subtitle: >-
+  Every UNCATALOGED / DRIFT-INFO / MISSING-INFO / UNJUDGED finding from the
+  catalog-v2 audit classified. Report-only — no manifest edits, no deletions
+  (the card is the classification queue; apply is a follow-up). Full
+  per-name table: docs/reports/2026-12-23-runner-tooling-catalog-gaps-classification.yml
+icon: catalog
+version: 1
+maintainer: devin
+date: 2026-12-23
+status: classified-awaiting-apply
+card: runner-tooling-catalog-gaps
+ref: OPS-3174
+parent: OPS-3151 (fleet-tooling-catalog-v2-unify-runner-to-4bb113)
+check: reports/local-bin-audit/{raw,uncataloged-evidence.json,hash-matches.json}
+  + fresh per-host audit re-runs
+
+context:
+  symptom: "audit-runner-tools.yml (catalog v2) reported 240 host-findings /
+    159 unique names fleet-wide: UNCATALOGED binaries, deploy-registry
+    DRIFT-INFO/MISSING-INFO, UNJUDGED entries — all needing human
+    classification (pin / declare leaf-or-catalog-only / remove)."
+  method: >-
+    Re-ran the audit playbook's python block verbatim on all 7 hosts with a
+    freshly generated --audit-context (10 tools, 66 deploys, 5 external);
+    deploy verdicts recomputed vs `git show origin/master:<source>` exactly
+    like tooling_catalog._blob_sha256. The committed census under
+    reports/local-bin-audit/raw/ is stale (2026-12-22 20:13, pre-14:45
+    converge wave) — its pinned-tool 'DRIFT' lines are artifacts; all live
+    pins verify OK.
+
+verdict_summary:
+  declare_leaf: "~45 names — repo source exists; installed bytes match or
+    drift is the intended signal"
+  catalog_only: "5 names — ansible-rendered/content:-inline managed
+    (ocb-converge, fleet-converge, chaba-session-capture, mcp-health-ssh,
+    jevos-swap-reclaim); deploys want=sha256(file) can never match"
+  package_managed: "~45 names — pip entry-point stubs + tool-installed
+    binaries/link-marker gaps"
+  remove_candidates: "~15 names — runner-agent.py x5, deploy-ada.sh x4,
+    devin-cleanup.sh x2, stale duplicates, .bak/.old + stray data files"
+  promote_then_declare: "~30 names — host-local scripts with live unit/job
+    references needing a repo home first"
+  converge_only: "3 deploy drifts already correctly declared — redeploy,
+    no manifest change (dell-restic-offsite-copy.sh, job-run,
+    playlive-chrome-launch.sh)"
+  no_action: "5 findings — by-design absences (emergency-watchdog.py
+    digest-only playbook; leaf tools cards-dump/report-ledger-rs/
+    card_schema.py not yet fleet-deployed)"
+  unjudged: "zero UNJUDGED tokens observed in any fresh audit"
+
+key_findings:
+  - "con01 gaps: fleet-restic-backup.sh + sidecar-collector have live units
+    but were never in the deploys hosts lists — manifest coverage bug."
+  - "audit-cast.sh on tony-dell is byte-identical to the omen ansible source
+    and unit-live on both hosts — only omen was declared."
+  - "idc03 has 6 phone-watchdog.sh.bak-v310-* files created TODAY — manual
+    deploys bypassing ansible; repo is already at v3.12, needs a declared
+    delivery path."
+  - "deploy-ada.sh exists as 3 divergent copies on 4 hosts; only an archived
+    playbook ever installed it — leftover manual copies."
+  - "runner-agent.py (~/.local/bin, 5 hosts) is the stale pre-rename copy;
+    live tool is pin-verified runner-agent."
+  - "staleness-sentinel.sh on tony-omen went from DRIFT to MISSING between
+    census and audit — file deleted; leaf class, verify intent."
+
+manifest_schema_gaps:
+  - "Rendered/inline ansible installs have no deploys slot — need a
+    catalog-only or rendered-source class (5 names affected)."
+  - "package_managed.names is becoming a dumping ground (~45 additions);
+    better to teach the audit pip-stub + shebang-into-tool-dir detection."
+  - "link_markers misses .local/share/{esphome,esp32-tools,uv/python,
+    batch-transcribe}, .local/node, opt/node-*, .hermes."
+  - "package_managed.patterns misses .bak-<date>/.old-<ver> suffixes."
+  - "deploys per-host-source assumption strains on cross-host identical
+    copies (dell==omen cast files, con01==omen sidecar-collector)."
+
+recommended_followups:
+  - "Apply the declare_leaf set in one additive manifest commit — expect
+    intentional DRIFT-INFO on phone-watchdog.sh, cms-h3-publish.sh,
+    chaba-ask, barrier-pin-vt.sh, gpu-llama-worker.py,
+    restic-gdrive-mirror.sh, cast-desktop-run.sh, fleet-restic-backup.sh
+    (con01); that IS the signal working."
+  - "Converge the 3 declared drifts (tony-dell-base offsite-copy,
+    deploy-playlive-browser macbook, manual job-run to dell)."
+  - "Remove-candidates need operator hands (dispatch-guard blocks
+    deploy/promote): runner-agent.py x5, deploy-ada.sh x4, .bak strays."
+  - "Card: phone-watchdog deploy-path cleanup (6 .bak-v310 in 2 days)."
+  - "Card: manifest schema gaps (rendered-source class + audit-side
+    package detection) — they regenerate noise every audit run."
+
+deliverable: docs/reports/2026-12-23-runner-tooling-catalog-gaps-classification.yml
+
+verification:
+  - "Fresh audit outputs this session: /tmp/findings/*-fresh.txt;
+    authoritative live reports ~/.local/state/chaba/runner-tooling-audit.json
+    on idc02/tony-dell/tony-macbook."
+  - "Per-name evidence cites sha256 prefixes vs repo sources; hash-match
+    map at reports/local-bin-audit/hash-matches.json."
+  - "No manifest or host state modified — classification only."
