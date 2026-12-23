@@ -1,7 +1,7 @@
 id: chaba-phone-telemetry-residual-port-or-descope
 title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
 column: doing
-updated: 2026-12-23 14:33
+updated: 2026-12-23 14:43
 brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
   sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
   matters, descope the rest, retire telemetry.py.'
@@ -63,6 +63,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-134034-goal-close-out-ops-3127-item-2
+  sweep:
+    stale_running: 2026-12-23 14:43
 comms:
 - at: 2026-12-23 13:33
   from: chaba
@@ -175,6 +177,10 @@ comms:
     detail, net_ip, data_state, tel/sim op, mem_avail, storage_free, accel/light/orientation, 10min gps) DESCOPED
     — no consumer as of 2026-12-23. On phone: wrapper 23862+child 23867 killed, sup telemetry removed from start-all.sh
     (backup .pre-telemetry-retire-20261223), nest-agent.p'
+- at: 2026-12-23 14:43
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-134034-goal-close-out-ops-3127-item-2 no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-3149
 claim:
   since: 2026-12-23 13:39
