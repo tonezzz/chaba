@@ -243,10 +243,19 @@ def check_diff(repo: Path, base: str, findings: list, refs: set,
                     or _git_hit(repo, base, n, guard_files)]
         if not relevant:
             continue  # not a deploy-relevant unit — no map obligation
+        # Only a unit an actual deploy map names obliges a deploy-map
+        # edit; an SSOT-only mention (e.g. a job moved between hosts)
+        # just needs the SSOT updated.
+        map_relevant = any(
+            n in refs or _git_hit(repo, base, n, MAP_FILES)
+            for n in relevant)
+        ssot_relevant = any(
+            n in ssot or _git_hit(repo, base, n, SSOT_FILES)
+            for n in relevant)
         missing = []
-        if not map_touched:
+        if map_relevant and not map_touched:
             missing.append("deploy map")
-        if not ssot_touched:
+        if ssot_relevant and not ssot_touched:
             missing.append("SSOT")
         if missing:
             _finding(findings, "FAIL", "unit-map-drift", label,
