@@ -1,0 +1,102 @@
+id: colab-lane-hardening-2
+title: 'Colab lane hardening: serve heartbeat, auth-expiry detection, failure alerting'
+column: backlog
+updated: 2026-12-23 16:55
+priority: medium
+tags:
+- colab
+spec: 'Weakpoints found in the OPS-3166 arbiter/serve-connect review (2026-12-23), ranked:
+
+
+  1. Serve lane is invisible to the arbiter except via HTTP probe http://100.102.134.91:11448/api/tags — crosses
+  tailnet to idc03; if the route flakes the arbiter thinks serve is dead while its VM still holds the GPU -> batch
+  connect collides (free tier = 1 session). Same hole mid-startup: kernel connected but tunnel not yet up => serveAlive()=false.
+  FIX: colab-serve-connect.mjs writes a Drive-side heartbeat record (queue/runtime-sessions/, kind=serve-worker,
+  same channel batch uses); arbiter prefers Drive signal, HTTP probe becomes secondary.
+
+
+  2. Preemption proxy is tunnel liveness, not session ownership — same root cause as #1; preemptServe() only runs
+  when serving==true.
+
+
+  3. No auth-expiry detection — if the Google session signs out, connect clicks land on login page; scripts burn
+  40 attempts x 450s (~5h) then GAVE-UP, timer refires forever. Silent dark lane. FIX: detect accounts.google.com/login
+  redirect in pageState -> abort fast + emit a Drive event (queue/oauth-consent/ pattern already exists).
+
+
+  4. No circuit breaker / alerting — repeated GAVE-UP across ticks is invisible; state JSONL is local to tony-macbook.
+  colab-lane-doctor.sh exists but is unscheduled. FIX: schedule doctor (timer or mcp-health probe) + alert on N
+  consecutive lane failures or stale heartbeat.
+
+
+  5. Double-fire race — colab-t4-connect.service is enabled (WantedBy=default.target, fires at login) AND colab-lane.timer
+  fires 3min post-boot: two playwright drivers can hit the same notebook tab. FIX: flock in the lane scripts or
+  drop the .service [Install] section.
+
+
+  6. Demand coverage gap — demand markers only come from colab_pack_submit; packs dropped via raw rclone/other tools
+  don''t preempt serve. Consider scanning packs/ for fresh (<72h) undone packs as demand.
+
+
+  7. Cell re-execution on retry not idempotent — partial run then retry re-runs ollama install/Popen/ssh/pull. Mostly
+  harmless; a per-attempt done-marker would clean it up.
+
+
+  8. Runner churn — every tick on a fresh runtime spawns a runner even with an empty queue (epoch 19 in ~40min on
+  2026-12-23). Cheap but noisy; skip autoqueue if queue drained <N min ago.
+
+
+  Done-condition: items 1-5 fixed and verified; 6-8 optional.'
+ref: OPS-3181
+comms:
+- at: 2026-12-23 16:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 102,
+    134, boot, dark, false, race)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-serve-lane-hands-off'' (review/idle shares colab, connect,
+    mjs, serve, worker)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares churn, side, weakpoint)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares mostly, sign)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, com, google,
+    http, login, oauth)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares attempt, jsonl, liveness, record, side)'
+- at: 2026-12-23 16:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares pull,
+    serve, serving, side)'
+awaiting_action: true
