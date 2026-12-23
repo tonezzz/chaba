@@ -1,0 +1,16 @@
+[Unit]
+Description=Colab lane arbiter timer — keep the single T4 session arbitrated
+# Fires colab-lane.service 3min after boot and every 20min after it goes
+# inactive. Supersedes colab-t4-connect.timer (2026-12-23, OPS-3166): the
+# arbiter subsumes the batch revive and adds serve-vs-batch arbitration.
+# The chosen lane script exits fast when its lane is already satisfied,
+# so steady-state cost is a few rclone registry reads per tick.
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=20min
+Persistent=true
+Unit=colab-lane.service
+
+[Install]
+WantedBy=timers.target

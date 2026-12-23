@@ -640,7 +640,9 @@ One door — `mcp-colab` — routes each step to the right backend:
 
 | Step | Backend | Notes |
 |---|---|---|
-| Runtime lifecycle (open notebook, T4 select, Connect, cell-1 register, auto-queue) | `colab-t4-connect.service` → playwright over CDP Chrome :9228 (tony-macbook, fleet-adoptable per `colab-t4-connect-lane.md`) | only lane that can click Connect / pick GPU; hands-off verified 2026-12-23 (boot 6dd7d62c) |
+| Lane arbitration (which notebook gets the single T4) | `colab-lane.service` + `.timer` → `scripts/colab/colab-lane-arbitrate.mjs` every 20min (OPS-3166) | fresh job-console runtime → batch already-fresh; pending demand (`queue/demand/<pack>.json` from `colab_pack_submit`, or un-acked `control/requests/`) → batch revive, preempting a live serve session; else → serve revive as idle-fill |
+| Runtime lifecycle — batch (open notebook, T4 select, Connect, cell-1 register, auto-queue) | `colab-t4-connect.mjs` via the arbiter (or `colab-t4-connect.service` manually) → playwright over CDP Chrome :9228 | only lane that can click Connect / pick GPU; hands-off verified 2026-12-23 (boot 6dd7d62c) |
+| Runtime lifecycle — serve (ollama qwen3:8b + colabtun → LiteLLM) | `colab-serve-connect.mjs` via the arbiter → same CDP primitives, runs all code cells, verifies `:11448/api/tags` | notebook `eval-colab-qwen3-serve-worker.ipynb` (Drive `12KkgeoTHTJMM-mU0JuUlIyQj-K6gzf-m`); demand markers expire 72h, requests 24h so gated packs can't starve serve |
 | Kernel cells on an attached notebook | `colab-mcp` (`colab` server key, googlecolab/colab-mcp) | needs `open_colab_browser_connection`; kernel busy on serve-worker |
 | Batch packs / queue / runtime registry / results | `mcp-colab` pack tools (Drive `ada-nest`) | managed runtimes only |
 | Colab web UI fallback (dialogs, session/quota pages, Connect nudge) | `mcp-colab.colab_ui` → AI Hub bridge on tony-dell | navigate/capture/click/fill; eval_js CSP-blocked, no `window.colab` access; 60s command poll |

@@ -566,6 +566,19 @@ def colab_pack_submit(local_dir: str, pack_name: str) -> str:
     if inp.is_dir():
         rc2, out2 = _rclone("copy", str(inp), f"{_pack_dir(pack_name)}/inputs")
         notes.append("inputs uploaded" if rc2 == 0 else f"inputs failed: {out2.strip()[:120]}")
+    # Demand marker for the lane arbiter (OPS-3166): a submitted pack is
+    # intent-to-run — the arbiter treats queue/demand/<pack>.json as batch
+    # demand (preempting serve if needed) until packs/<pack>/done exists.
+    demand_dir = f"{NEST}/queue/demand"
+    _rclone("mkdir", demand_dir)
+    marker = json.dumps({"pack": pack_name, "ts": time.time(),
+                         "source": "colab_pack_submit"})
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+        f.write(marker + "\n")
+        marker_path = f.name
+    rc3, out3 = _rclone("copyto", marker_path, f"{demand_dir}/{pack_name}.json")
+    os.unlink(marker_path)
+    notes.append("demand marker" if rc3 == 0 else f"demand marker failed: {out3.strip()[:120]}")
     return "; ".join(notes)
 
 
