@@ -1,7 +1,7 @@
 id: chaba-phone-telemetry-residual-port-or-descope
 title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
 column: doing
-updated: 2026-12-23 14:26
+updated: 2026-12-23 14:27
 brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
   sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
   matters, descope the rest, retire telemetry.py.'
@@ -154,6 +154,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.38440329032911097 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-23 14:27
+  from: devin
+  text: 'CONSUMER SWEEP DONE (step1): telemetry.jsonl — NO remote consumer; on-phone only nest-agent.py last_gps()
+    reads tail (feeds phone-cmd status + 15min /job honor-x5d note garnish). status.json — served by phoneapp /status.json;
+    sole automated consumer = phone-watchdog phoneapp_ok = HTTP-200 liveness probe only, no vitals parsing. No grafana/prometheus;
+    device-telemetry MDDB collection = host beacons only (phone not enrolled); ada-cms-pages has no phone-vitals
+    reports; nest Outbox telemetry-batch k'
 ref: OPS-3149
 claim:
   since: 2026-12-23 13:39
