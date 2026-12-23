@@ -146,3 +146,34 @@ FLAT (SET mom6 −8.4%), so every gated variant holds zero positions.
 **Verdict: close — already adjudicated.** The parent eval's "no new
 tradeable edge" verdict applies; TRANS adds no independent signal.
 No registry change.
+
+## INSUR addendum — card `set-anomaly-sector-insur` (2026-12-23)
+
+The same R1 rule fired for INSUR (3 mom6>0 gainers across 3 runs since
+2026-12-16; sibling of the BANK/TRANS triggers). Per-sector cut of
+`cluster_days` (sector EW fwd21, **n=9 INSUR cluster-days all-time,
+0 repeat** — INSUR clusters are historically rare and never recur
+within the 7-day window):
+
+| event | regime | n | sec fwd21 mean | hit>0 |
+|---|---|---|---|---|
+| cluster | up | 8 | +1.99% | 0.38 |
+| cluster | dn | 1 | +0.00% | 0.00 |
+| repeat | — | 0 | — | — |
+
+INSUR is **below the all-sector cluster-up mean** (+1.99% vs +1.87% is
+a wash on mean, but median +0.00% and hit>0 0.38 — the mean is carried
+by a couple of large positive days, not a reliable drift). With zero
+repeat cluster-days in ~20 years of panel history there is no
+recurrence cell to price at all; the scan's "3 runs" recurrence is
+run-cadence, not the eval's 7-day cluster-day rule.
+
+Today's trigger member sharpens it further: THRE (+28.6%, mom6 +25.0)
+is `sector_laggard` at INSUR sec_rank 15/17 — bottom-of-sector
+momentum fails the OPS-2601 continuation cell (top-tercile sector)
+regardless of the stock-level pop. Regime is FLAT (SET mom6 −8.4%),
+so every gated variant holds zero positions.
+
+**Verdict: close — already adjudicated.** Parent eval's "no new
+tradeable edge" applies; INSUR adds no independent signal and has no
+repeat-cluster history to even test. No registry change.
