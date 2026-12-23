@@ -1,0 +1,87 @@
+id: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5
+title: chaba-app UX/UI icon audit — persona glyphs, module grid, emoji cleanup
+column: backlog
+updated: 2026-12-23 16:21
+priority: low
+tags:
+- chaba-phone
+- ux
+- icons
+spec: 'Audit of app/src/main/java/dev/chaba/phone/ui + modules/Modules.kt on branch dispatch/20261223-persona-icon-menu
+  (8c27c58).
+
+
+  Findings:
+
+  1. DUPLICATE persona selection: PersonaRow icons (ChabaHome) AND three voice-* module tiles (voice-chaba/kaewta/ada-dev
+  in Modules.kt) both switch lane + open VoiceScreen. 4 tiles -> 1 screen. Recommend removing persona module tiles;
+  PersonaRow is the single selector.
+
+  2. Persona glyph collisions: CHABA and ADA_DEV both use Icons.Filled.Person; KAELWTA=Face, GUEST=Group, ADA_LAB=Science
+  — reads as user-type not identity, and Triage/Science reads ''experiment'' not ''card triage''. Recommend per-persona
+  monogram avatars (colored initial in circle) or distinct extended-set glyphs (Chaba=Apartment/Hub, Kaewta=Face,
+  Guest=Group, AdaDev=Terminal, AdaLab=FactCheck or ViewList for triage).
+
+  3. Half the module grid is dead: 11 tiles, only ~5 live — location/camera/screen/files/settings all render ModulePlaceholder
+  (''lands in vX''); settings has no screen at all. Recommend pruning to live modules or a collapsed ''Coming soon''
+  row.
+
+  4. NeedsYouScreen mixes Material icons with emoji/text glyphs: ''✔ verify'', ''❓ ask'', ''▶ queue it'' — inconsistent
+  icon language, emoji render varies by device. Replace with Icons.Filled.CheckCircle/HelpOutline/PlayArrow.
+
+  5. VoiceScreen primary controls are text-only buttons; a large mic FAB for PTT/start + colored link-status dot
+  would match platform conventions.
+
+  6. Launcher icon is generic adaptive icon — no Chaba mark yet (low priority).
+
+
+  Done-when: persona selection has one surface; persona icons are distinguishable at a glance; placeholder tiles
+  pruned or grouped; NeedsYouScreen uses Material icons consistently.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798017667
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-23 16:21
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-23 16:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 16:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares ask, guest,
+    icon, kaewta, menu, person)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares device, mic, ptt)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (doing/running shares
+    20261223, icon, menu, persona)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares hub, kaewta, persona)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (backlog/queued
+    shares guest, persona)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward'' (review/done shares device, location)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cleanup, filled)'
+- at: 2026-12-23 16:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares filled)'
+ref: AUD-3176
