@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ansible-repo-sync-tooling
 title: Timer ansible-repo-sync-tooling on idc02 failing
 column: backlog
-updated: 2026-12-23 07:01
+updated: 2026-12-23 14:04
 priority: high
 tags:
 - timer-alert
@@ -66,6 +66,18 @@ comms:
 - at: 2026-12-23 07:01
   from: tony
   text: moved done -> backlog
+- at: 2026-12-23 14:04
+  from: devin
+  text: 'ROOT CAUSE FOUND + FIX VERIFIED (2026-12-23).
+
+
+    Failure: ansible-playbook playbooks/repo-sync-recover.yml exits 4 at task-load — ''[ERROR]: failed at splitting
+    arguments, either an unbalanced jinja2 block or quotes'' at the ''Recover eligible checkout'' shell task (line
+    ~430). Reproduced locally with --syntax-check on the canonical checkout.
+
+
+    Cause: merge cfee02a8f10 (12-13 Devin checkpoint, OPS-2329 rescue-exclude feature) vs the 12-15 preserve-paths
+    implementation (7f1a2daf/15ebe09d). The 12-22 mer'
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host
