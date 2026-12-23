@@ -771,6 +771,91 @@ check "O: stale prose not committed" \
 check "O: refusal explained on stderr" \
   "grep -qi 'stale prose staged' '$TMP/o.err'"
 
+# --- P: ansible-vault whole-file conflict resolves upstream-wins ------
+# vault-yml-multi-writer-conflict-secrets-c36908 (incident 2026-12-22):
+# ansible-vault re-encrypts the whole file per write, so the hourly
+# secrets-vault-sync commit racing an ad-hoc vault edit on master was a
+# guaranteed whole-file conflict — 'conflict outside generated paths'
+# wedged chaba-repo-sync every 15min for ~4.5h. ansible/inventory/**
+# vault*.yml is now in GENERATED_RE (safe-pull default AND the
+# kanban-commit override): rebase + merge-fallback resolve upstream-
+# wins, the local side kept as a .local-conflict-* sidecar.
+VAULTP="ansible/inventory/host_vars/testhost/vault.yml"
+mkdir -p "$TMP/served/ansible/inventory/host_vars/testhost" \
+         "$TMP/other/ansible/inventory/host_vars/testhost"
+(
+  cd "$TMP/other" || exit 1
+  bash "$SAFE_PULL" . >/dev/null 2>&1
+  printf '$ANSIBLE_VAULT;1.1;AES256\n61626364\n' > "$VAULTP"
+  git add -A && git commit -qm "other: vault base" || exit 1
+  git push -q origin master || exit 1
+)
+bash "$SAFE_PULL" "$TMP/served" >/dev/null 2>&1
+# P1: local vault commit (the vault-sync shape) vs upstream vault edit
+printf '$ANSIBLE_VAULT;1.1;AES256\n6c6f63616c31\n' > "$TMP/served/$VAULTP"
+git -C "$TMP/served" add -A \
+  && git -C "$TMP/served" commit -qm "served: vault local-1" || exit 1
+(
+  cd "$TMP/other" || exit 1
+  bash "$SAFE_PULL" . >/dev/null 2>&1
+  printf '$ANSIBLE_VAULT;1.1;AES256\n757073747265616d31\n' > "$VAULTP"
+  git commit -qam "other: vault upstream-1" || exit 1
+  git push -q origin master || exit 1
+)
+bash "$SAFE_PULL" "$TMP/served" >/dev/null 2>"$TMP/p1.err"; rc_p1=$?
+check "P1: safe-pull exits 0 on vault.yml rebase conflict" "[ $rc_p1 -eq 0 ]"
+check "P1: upstream vault content won" \
+  "grep -q '757073747265616d31' '$TMP/served/$VAULTP'"
+check "P1: local vault side preserved as sidecar" \
+  "ls '$TMP/served/$VAULTP.local-conflict-'* >/dev/null 2>&1 && grep -q '6c6f63616c31' '$TMP/served/$VAULTP.local-conflict-'*"
+check "P1: HEAD contains upstream" \
+  "git -C '$TMP/served' merge-base --is-ancestor origin/master HEAD"
+# REBASE_HEAD legitimately lingers after a finished rebase — the real
+# in-progress signal is the state dir (same as _rebase_in_progress)
+check "P1: no rebase in progress" \
+  "! { [ -d '$TMP/served/.git/rebase-merge' ] || [ -d '$TMP/served/.git/rebase-apply' ]; }"
+# P2: same race through kanban-commit — its SAFE_PULL_GENERATED_RE
+# override must carry the vault pattern too
+printf '$ANSIBLE_VAULT;1.1;AES256\n6c6f63616c32\n' > "$TMP/served/$VAULTP"
+git -C "$TMP/served" add -A \
+  && git -C "$TMP/served" commit -qm "served: vault local-2" || exit 1
+echo "title: tick-p" > "$TMP/served/docs/ssot/kanban/cards/tick-p.yml"
+(
+  cd "$TMP/other" || exit 1
+  bash "$SAFE_PULL" . >/dev/null 2>&1
+  printf '$ANSIBLE_VAULT;1.1;AES256\n757073747265616d32\n' > "$VAULTP"
+  git commit -qam "other: vault upstream-2" || exit 1
+  git push -q origin master || exit 1
+)
+bash "$KANBAN_COMMIT" >/dev/null 2>"$TMP/p2.err"; rc_p2=$?
+check "P2: kanban-commit exits 0 on vault.yml pull conflict" "[ $rc_p2 -eq 0 ]"
+check "P2: upstream vault content won via kanban pull" \
+  "grep -q '757073747265616d32' '$TMP/served/$VAULTP'"
+check "P2: board commit reached origin" \
+  "git -C '$TMP/origin.git' log master --format=%s | grep -q 'board: live card updates'"
+# P3: merge-fallback leg (SAFE_PULL_NO_REBASE) — mid-merge --theirs is
+# upstream, same GENERATED_RE gate
+printf '$ANSIBLE_VAULT;1.1;AES256\n6c6f63616c33\n' > "$TMP/served/$VAULTP"
+git -C "$TMP/served" add -A \
+  && git -C "$TMP/served" commit -qm "served: vault local-3" || exit 1
+(
+  cd "$TMP/other" || exit 1
+  bash "$SAFE_PULL" . >/dev/null 2>&1
+  printf '$ANSIBLE_VAULT;1.1;AES256\n757073747265616d33\n' > "$VAULTP"
+  git commit -qam "other: vault upstream-3" || exit 1
+  git push -q origin master || exit 1
+)
+SAFE_PULL_NO_REBASE=1 bash "$SAFE_PULL" "$TMP/served" >/dev/null 2>"$TMP/p3.err"; rc_p3=$?
+check "P3: merge fallback exits 0 on vault.yml conflict" "[ $rc_p3 -eq 0 ]"
+check "P3: upstream vault content won via merge" \
+  "grep -q '757073747265616d33' '$TMP/served/$VAULTP'"
+check "P3: local side preserved as sidecar" \
+  "ls '$TMP/served/$VAULTP.local-conflict-'* >/dev/null 2>&1"
+check "P3: no merge in progress" \
+  "! git -C '$TMP/served' rev-parse -q --verify MERGE_HEAD >/dev/null"
+# converge the fixture for cleanliness
+git -C "$TMP/served" push -q origin master 2>/dev/null || true
+
 echo
 echo "passed: $PASS  failed: $FAIL"
 [ $FAIL -eq 0 ]

@@ -5943,7 +5943,19 @@ jobs:
     always-on host with ansible-vault and ssh reach to the fleet (idc03 has
     no ansible). secrets-converge.yml preserves live rotating vars on apply,
     so the vault copy is a provisioning seed + disaster-recovery snapshot;
-    this job keeps the seed fresh. Never logs secret values.'
+    this job keeps the seed fresh. Never logs secret values.
+    Single-writer coordination (card
+    vault-yml-multi-writer-conflict-secrets-c36908, incident 2026-12-22):
+    this is the ONLY scheduled
+    vault.yml writer fleet-wide — verified no secrets-vault-sync unit
+    exists on idc03/other hosts. ansible-vault whole-file ciphertext
+    makes any concurrent vault.yml write a guaranteed conflict, so
+    git-safe-pull/git-safe-push carry ansible/inventory/**/vault*.yml in
+    GENERATED_RE: conflicts resolve upstream-wins with the local side
+    kept as .local-conflict-* (reconcile-local-conflicts flags + archives
+    it); rotating vars self-heal next run. Ad-hoc vault edits still go
+    through dispatch->master merges — dispatch_repos keeps vault
+    conflicts manual on purpose (secrets-config/vault edits are paired).'
 
 # --- timer-catalog batch-2 follow-up (2026-12-05) ---
 # Remaining UNKNOWN user timers fleet-wide codified verbatim from live

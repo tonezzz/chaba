@@ -41,7 +41,11 @@ REPO="${KANBAN_REPO:-$HOME/CascadeProjects/chaba-tony-dell}"
 # upstream-wins'd hand-edited SSOT source on pull races — silent local
 # loss (data-census manifest, job entries). Producer-owned paths only
 # now; hand-edited files surface as visible conflicts instead.
-GENERATED_RE='^(docs/ssot/generated/|docs/ssot/jobs/|docs/ssot/focus-inbox/|docs/ssot/kanban/cards/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/)'
+# ansible/inventory/**/vault*.yml mirrors the safe-pull default (card
+# vault-yml-multi-writer-conflict-secrets-c36908): ansible-vault files
+# are producer-owned snapshots — upstream-wins + .local-conflict-*
+# sidecar beats a whole-file-ciphertext stall.
+GENERATED_RE='^(docs/ssot/generated/|docs/ssot/jobs/|docs/ssot/focus-inbox/|docs/ssot/kanban/cards/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/|ansible/inventory/.*/vault[^/]*\.yml$)'
 # Auto-writer ownership boundary (incidents 4af10b4c5c and 56aac6476c):
 # this sweep owns GENERATED board state only. It must never commit code or
 # the hand-maintained SSOT prose — both used to ride in from a stale writer

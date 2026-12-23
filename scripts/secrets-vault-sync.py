@@ -10,11 +10,20 @@ into that host's vault.yml, so converge seeds and disaster recovery
 stay fresh. secrets-converge.yml preserves live rotating vars on apply
 (SEC-1801) — this script is the other half of the round-trip.
 
-Runs on idc03 (always-on). Remote hosts are read over ssh using the
-inventory host_vars dir name as the ssh alias; unreachable hosts are
-skipped with a warning (their vault seed simply stays stale until the
-host is reachable again — env files are also covered by
-secrets-collect.sh age backups).
+Runs on tony_dell (the always-on ansible controller; idc03 has no
+ansible). Remote hosts are read over ssh using the inventory host_vars
+dir name as the ssh alias; unreachable hosts are skipped with a warning
+(their vault seed simply stays stale until the host is reachable again —
+env files are also covered by secrets-collect.sh age backups).
+
+Git coordination (card vault-yml-multi-writer-conflict-secrets-c36908):
+vault.yml is ansible-vault whole-file ciphertext — any concurrent write
+(re-encrypt) is a guaranteed merge conflict. This job is the ONLY
+scheduled vault.yml writer fleet-wide; ad-hoc vault edits arrive via
+dispatch->master merges. git-safe-pull/git-safe-push resolve vault.yml
+conflicts upstream-wins (GENERATED_RE) with the local side preserved as
+a .local-conflict-* sidecar — a lost local snapshot self-heals on the
+next run since rotating vars are re-read from live env files.
 
 Never prints secret values — output names hosts/slots/vars only.
 
