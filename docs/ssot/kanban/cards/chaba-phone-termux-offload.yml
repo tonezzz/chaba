@@ -1,7 +1,7 @@
 id: chaba-phone-termux-offload
 title: 'chaba-phone: migrate Termux services into Chaba App to shrink Termux dependency'
-column: doing
-updated: 2026-12-23 13:34
+column: review
+updated: 2026-12-23 13:39
 brief: 'Tony ask 2026-12-23: what can move from Termux into the native app so Termux is needed less. Candidates
   ranked: board-watch notifications, telemetry, dcim photo sync, kanban UI — all feasible natively. sshd/exec/nmap
   stay Termux (no native equivalent).'
@@ -43,21 +43,21 @@ spec: 'GOAL: reduce reliance on the Termux stack (doze/PowerGenius kills it; eve
   chaba-app-v0-2 (doing) and persona-icon-menu land to avoid src collisions.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798002086
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261223-115933-goal-reduce-reliance-on-the-te.service: Failed with result ''exit-code''.
-    | devin-task-20261223-115933-goal-reduce-reliance-on-the-te.service: Consumed 3.952s CPU time over 3.866s wall
-    clock time, 253.9M memory peak.'
+  result: 'exit=0 are/devin-dispatch/tasks/20261223-132529-goal-reduce-reliance-on-the-te/transcript.json | devin-task-20261223-132529-goal-reduce-reliance-on-the-te.service:
+    Consumed 1min 806ms CPU time over 9min 37.975s wall clock time, 787.1M memory peak.'
   last_failure: 'exit=1 evin-task-20261223-115933-goal-reduce-reliance-on-the-te.service: Failed with result ''exit-code''.
     | devin-task-20261223-115933-goal-reduce-reliance-on-the-te.service: Consumed 3.952s CPU time over 3.866s wall
     clock time, 253.9M memory peak.'
   runner: mn01
   task_id: 20261223-132529-goal-reduce-reliance-on-the-te
+  verified: true
 comms:
 - at: 2026-12-23 10:20
   from: chaba
@@ -194,7 +194,23 @@ comms:
     (backup ~/start-all.sh.pre-offload-20261223), no respawn. Item5 already done (PhoneCmdAgent). Item2 PARTIAL
     (vitals+GPS native; sensor/mem/op fields unported, no consumer) -> OPS-3149. Item3 NOT DONE -> OPS-3147 (MediaStore+Immich
     API, kills rsync+con01 key). Item4 NOT DONE -> KN'
+- at: 2026-12-23 13:39
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261223-132529-goal-reduce-reliance-on-the-te/transcript.json
+    | devin-task-20261223-132'
+- at: 2026-12-23 13:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 13:39
+  from: chaba
+  text: pushed dispatch/20261223-132529-goal-reduce-reliance-on-the-te to origin
+- at: 2026-12-23 13:39
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 13:39
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
 ref: OPS-3127
 claim:
   since: 2026-12-23 13:24
-  session: 20261223-132529-goal-reduce-reliance-on-the-te
+review_kind: verify
