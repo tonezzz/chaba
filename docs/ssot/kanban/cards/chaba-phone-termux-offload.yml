@@ -1,7 +1,7 @@
 id: chaba-phone-termux-offload
 title: 'chaba-phone: migrate Termux services into Chaba App to shrink Termux dependency'
 column: doing
-updated: 2026-12-23 13:31
+updated: 2026-12-23 13:34
 brief: 'Tony ask 2026-12-23: what can move from Termux into the native app so Termux is needed less. Candidates
   ranked: board-watch notifications, telemetry, dcim photo sync, kanban UI — all feasible natively. sshd/exec/nmap
   stay Termux (no native equivalent).'
@@ -187,6 +187,13 @@ comms:
     12:02 (id=43) during v0-2 verify; item2 partial — HeartbeatAgent+LocationTracker cover batt/net/GPS, sensor/mem/operator
     fields unported (no consumer found); item3+4 not done. Plan: retire board-watch.py now (native proven, low-risk,
     reversible), update MDDB device-state manife'
+- at: 2026-12-23 13:34
+  from: devin
+  text: 'DONE (audit+verify scope, attempt 2/mn01). Item1 DONE live: board-watch.py RETIRED on phone — InboxAgent
+    (/board/needs-you superset, live-fired 12:02 id=43) covers it; svc wrapper+child killed, start-all.sh line removed
+    (backup ~/start-all.sh.pre-offload-20261223), no respawn. Item5 already done (PhoneCmdAgent). Item2 PARTIAL
+    (vitals+GPS native; sensor/mem/op fields unported, no consumer) -> OPS-3149. Item3 NOT DONE -> OPS-3147 (MediaStore+Immich
+    API, kills rsync+con01 key). Item4 NOT DONE -> KN'
 ref: OPS-3127
 claim:
   since: 2026-12-23 13:24
