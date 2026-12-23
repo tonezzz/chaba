@@ -1,7 +1,7 @@
 id: chaba-phone-agent-survives-app-update
 title: 'chaba-phone: ChabaService must auto-restart after app self-update (MY_PACKAGE_REPLACED)'
 column: review
-updated: 2026-12-23 11:21
+updated: 2026-12-23 11:28
 brief: App update kills the takeover agent — add MY_PACKAGE_REPLACED receiver so ChabaService restarts itself after
   self-update.
 priority: medium
@@ -32,6 +32,8 @@ action:
   result: 'exit=0 share/devin-dispatch/tasks/20261223-103210-found-2026-12-23-during-ops-31/transcript.json | devin-task-20261223-103210-found-2026-12-23-during-ops-31.service:
     Consumed 54.159s CPU time over 42min 34.990s wall clock time, 611.6M memory peak.'
   verified: true
+  sweep:
+    close_held: 2026-12-23 11:28
 comms:
 - at: 2026-12-23 10:13
   from: chaba
@@ -170,6 +172,11 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-103210-found-2026-12-23-during-ops-31,
     branch dispatch/20261223-103210-found-2026-12-23-during-ops-31'
+- at: 2026-12-23 11:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261223-103210-found-2026-12-23-during-ops-31.md
+    declares not-done/partial: "DONE-WHEN: install -r a new debug APK over a running service", "Alternative/complement:
+    JobScheduler periodic keepalive or W")'
 ref: OPS-3125
 claim:
   since: 2026-12-23 10:31
