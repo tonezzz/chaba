@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 18:20
+updated: 2026-12-23 18:23
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,16 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:43
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
-    2>/dev/null | tail -1); echo MEDIA_RC:$`:
-
-    MEDIA_STAMP:1797849470 29425
-
-    MEDIA_RC:0
-
-    OLD_STAMP:'
 - at: 2026-12-21 17:49
   from: devin
   text: 'phone-cmd: exec echo MEDIA_STAMP:$(cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null
@@ -1369,6 +1359,11 @@ comms:
     'echo TD0vdG1wL29wczMwNjcvYXBw`:\nservice=['loaded', 'active', 'running', 'static'] result=in-sync source=b5ec7902e15bb3502c8d11128a1a191fdc5374b1b31a11df2fd3c25827988a04
     installed=b5ec7902e15bb3502c8d11128a1a191fdc5374b1b31a11df2fd3c25827988a04 backup=none service=['loaded', 'active',
     'running', 'static'] status_file=True phone_ssh_rc=0 phoneapp_rc=0 phoneapp_http=200 \nRC:0"
+- at: 2026-12-23 18:23
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.68.142.13 ''git
+    -C \$HOME/CascadeProjects/chaba worktree remove /tmp/ops3067/wt 2>/dev/null && echo WT_REMOVED || echo WT_KEEP''"
+    2>&1; echo RC:$?; true'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
