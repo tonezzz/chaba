@@ -221,6 +221,7 @@ PAGE = r"""<!doctype html>
     </div>
     <button id="rail-btn" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px" title="toggle the side panel rail">☰ panels</button>
     <a href="archive.html" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px;text-decoration:none" title="archived done cards">🗄 archive</a>
+    <button id="music-btn" class="zoom-btn" style="width:auto;padding:0 8px;font-size:12px" title="music library (Navidrome)">🎵 Music</button>
     <div class="ml-auto flex items-center gap-2">
       <span id="ny-pill" class="badge bg-amber-800/70 text-amber-100 px-2 py-0.5 rounded cursor-pointer hidden"></span>
       <span id="gen" class="text-[10px] text-slate-500"></span>
@@ -253,6 +254,17 @@ PAGE = r"""<!doctype html>
       </div>
       <div class="overflow-y-auto p-3" id="dmodal-body"></div>
     </div>
+  </div>
+
+  <!-- music overlay: full-screen embed of /apps/music/ (the shared
+       Navidrome client — same app the Chaba PWA iframes). iframe src is
+       lazy-set on first open so the library isn't fetched on board load. -->
+  <div id="mmodal" class="hidden fixed inset-0 z-[80] flex flex-col" style="background:#0b1120">
+    <div class="flex items-center gap-2 px-3 py-2 bg-card border-b border-slate-700 shrink-0">
+      <span class="text-[10px] uppercase tracking-wide text-slate-500">Music</span>
+      <button class="dock-x ml-auto" title="close music (Esc)">✕</button>
+    </div>
+    <iframe title="music" class="flex-1 w-full border-0"></iframe>
   </div>
 
 <script>
@@ -1153,6 +1165,7 @@ document.addEventListener('keydown', (e) => {
 // one layer at a time (card → rail overlay → keyboard focus)
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!document.getElementById('mmodal').classList.contains('hidden')) { closeMusic(); return; }
     if (sel) { closePanel(); setRail(false); }
     else if (railOpen) setRail(false);
     else if (kbId) { kbId = null; kbClearFocus(); }
@@ -1336,6 +1349,23 @@ function closePanel() {
   history.replaceState(null, '', location.pathname);
   renderPanel();
 }
+
+// music overlay — full-screen /apps/music/ embed. Sits above the card
+// modal; Esc closes it first (see the keydown handler below).
+function openMusic() {
+  const el = document.getElementById('mmodal');
+  const f = el.querySelector('iframe');
+  if (!f.dataset.loaded) { f.src = '/apps/music/'; f.dataset.loaded = '1'; }
+  el.classList.remove('hidden');
+}
+function closeMusic() {
+  document.getElementById('mmodal').classList.add('hidden');
+}
+document.getElementById('music-btn').onclick = openMusic;
+document.getElementById('mmodal').querySelector('.dock-x').onclick = closeMusic;
+document.getElementById('mmodal').addEventListener('click', (e) => {
+  if (e.target.id === 'mmodal') closeMusic();
+});
 
 async function api(path, body) {
   try {
