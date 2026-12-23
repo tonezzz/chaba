@@ -32,6 +32,12 @@ CASH_SUMMARY = BANK / "cash_summary.json"
 STATE = BANK / "my_portfolio_state.json"
 # repo layout: experiments/portfolio-snapshot/live/this file
 GOLD_DIR = Path(__file__).resolve().parents[2] / "gold-thb-usd-causality"
+# live SET book from the AI Hub WMA extract (settrade-aihub-portfolio
+# timer, MEM-3123) — preferred over statement marks while fresh.
+SET_LIVE = Path(os.environ.get(
+    "SET_POSITIONS_LIVE_JSON",
+    Path.home() / "set-eval" / "set_positions_aihub.json"))
+SET_LIVE_STALE_H = 26
 
 
 def baht(v):
@@ -104,6 +110,71 @@ def gold_section(prices):
     return g
 
 
+def _settrade_live():
+    """Fresh AI Hub WMA extract -> {ticker: position} or None when
+    missing/stale. Positions carry qty/avg_cost/mkt_price/mkt_value/
+    status/px_src in the set_positions_live.json shape."""
+    try:
+        d = _j(SET_LIVE)
+        gen = d.get("generated_at") or ""
+        ts = datetime.fromisoformat(gen)
+        if ts.tzinfo is None:
+            ts = ts.astimezone()
+        age_h = (datetime.now(ts.tzinfo) - ts).total_seconds() / 3600
+        if age_h > SET_LIVE_STALE_H:
+            return None
+    except Exception:
+        return None
+    out = {}
+    for acct in d.get("accounts") or []:
+        for p in acct.get("positions") or []:
+            t = p.get("ticker")
+            if t:
+                out[t] = p
+    return out or None
+
+
+def _overlay_set_live(securities, live):
+    """Re-mark statement securities with live WMA prices. Keeps the
+    statement cost basis; live qty/avg_cost win when present."""
+    out = []
+    for sec in securities:
+        sec = dict(sec)
+        positions = []
+        hit = False
+        for p in sec.get("positions") or []:
+            lp = live.get(p.get("ticker"))
+            if not lp:
+                positions.append(p)
+                continue
+            hit = True
+            qty = lp.get("qty") if lp.get("qty") is not None \
+                else p.get("qty")
+            cost = lp.get("avg_cost") if lp.get("avg_cost") is not None \
+                else p.get("cost")
+            positions.append({
+                "ticker": p["ticker"], "qty": qty, "cost": cost,
+                "price": lp.get("mkt_price"),
+                "value": lp.get("mkt_value"),
+                "status": lp.get("status") or "",
+                "px_src": lp.get("px_src") or "settrade-wma"})
+        if hit:
+            sec["positions"] = positions
+            sec["value_thb"] = round(sum(
+                p.get("value") or 0.0 for p in positions), 2)
+            sec["cost_thb"] = round(sum(
+                (p.get("qty") or 0.0) * (p.get("cost") or 0.0)
+                for p in positions), 2)
+            sec["unrealized_thb"] = round(
+                sec["value_thb"] - sec["cost_thb"], 2)
+            sec["live_marks"] = True
+            sec["px_src"] = "settrade-wma"
+            sec["as_of"] = (_j(SET_LIVE).get("as_of")
+                            or _j(SET_LIVE).get("generated_at"))
+        out.append(sec)
+    return out
+
+
 def snapshot():
     """Structured portfolio state — shared by render() and
     portfolio_digest.py so page and Telegram digest read identically."""
@@ -129,6 +200,9 @@ def snapshot():
     cash = _j(CASH_SUMMARY)
     ctot = cash.get("totals") or {}
     securities = cash.get("securities") or []
+    live = _settrade_live()
+    if live:
+        securities = _overlay_set_live(securities, live)
     sec_val = sum(s.get("value_thb") or 0.0 for s in securities)
     sec_cost = sum(s.get("cost_thb") or 0.0 for s in securities)
     sec_unr = sum(s.get("unrealized_thb") or 0.0 for s in securities)
@@ -203,7 +277,9 @@ def render():
         tot_val += sec.get("value_thb") or 0.0
         tot_cost += sec.get("cost_thb") or 0.0
         stale_sec = sec.get("as_of") and sec["as_of"] < "2026-10-01"
-        p(f"| {sec.get('broker', 'Broker')} (SET){' ⚠' if stale_sec else ''} || "
+        live_tag = " ·live" if sec.get("live_marks") else ""
+        p(f"| {sec.get('broker', 'Broker')} (SET){live_tag}"
+          f"{' ⚠' if stale_sec else ''} || "
           f"{tick} || {baht(sec.get('value_thb'))} || "
           f"{baht(sec.get('cost_thb'))} || "
           f"{(sec.get('unrealized_thb') or 0):+,.0f}")
@@ -284,8 +360,9 @@ def render():
         p(f"== Advisory ==\n_advisory block unavailable ({e})_")
         p("")
     p("Detail: [[Education:My-Gold]] · [[Education:My-Funds-Portfolio]]")
-    p("_Gold unrealized/cost shown FIFO; TTB Wealth marked at Aug-2026 "
-      "statement; KTB/Paotang cash is Apr-2026 vintage._")
+    p("_Gold unrealized/cost shown FIFO; SET marked live from the AI Hub "
+      "WMA extract when fresh (<26h), else TTB Wealth statement; "
+      "KTB/Paotang cash is Apr-2026 vintage._")
     return "\n".join(L) + "\n"
 
 
