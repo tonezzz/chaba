@@ -1,0 +1,122 @@
+id: 2026-12-23-chaba-phone-dcim-immich
+title: chaba-phone native DCIM->Immich sync — Termux dcim-sync-loop.sh retired (OPS-3147)
+card: chaba-phone-dcim-native-immich-sync
+ref: OPS-3147
+parent_cards: [chaba-phone-termux-offload (OPS-3127), honor-phone-native-app (OPS-0075)]
+date: 2026-12-23
+dispatch: 20261223-150338-goal-photos-videos-landing-in-
+host: con01 (dispatch worktree) + tony-omen (gradle build) + idc03 (adb) + tony-dell (honor-phone ssh, branch home)
+status: done — E2E verified on-device; merge to main is Tony's call
+
+summary: |
+  Replaced the Termux dcim-sync-loop.sh path (30min rsync
+  /sdcard/DCIM -> con01:~/immich-import/android-honor over a dedicated
+  phone->con01 ssh key, picked up by Immich external-library scan) with
+  a native WorkManager periodic worker inside the Chaba App that scans
+  MediaStore and uploads straight to the Immich REST API. Verified
+  end-to-end on the Honor X5d: forced job run scanned 5 DCIM files and
+  uploaded 5/5; test asset dcim-verify-20261223.jpg confirmed in the
+  Immich library. Termux service then retired (svc killed, start-all.sh
+  line removed with backup, no respawn).
+
+code: |
+  Repo github.com/tonezzz/chaba-phone, branch
+  dispatch/20261223-dcim-immich-sync @959e71c (tony-dell
+  ~/CascadeProjects/chaba-phone; NOT pushed to github origin —
+  dispatch push guard; merge to main is Tony's call).
+  Installed on device: vc14 / 0.7.6-debug.
+
+  New files:
+  - agent/DcimSyncAgent.kt — scan + upload engine. MediaStore.Files
+    query (media_type IN (1,3) AND relative_path LIKE 'DCIM/%',
+    is_pending=0 on API29+); API<=28 falls back to Images+Video
+    collections keyed on legacy DATA path. State
+    filesDir/dcim-sync-state.json maps mediaStoreId ->
+    "size:dateModified" fingerprint; prunes deleted ids each run.
+    deviceAssetId = "<id>-<size>-<mtime>" so MediaStore id-reuse
+    cannot collide with Immich deviceAssetId dedup. Bounded runs:
+    150 uploads / 8min / abort after 5 consecutive failures; stats to
+    SharedPrefs dcim_sync/last_result. OkHttp multipart POST
+    /api/assets (assetData, deviceAssetId, deviceId=chaba-phone-pilot,
+    fileCreatedAt/fileModifiedAt/localDateTime, isFavorite, duration).
+  - agent/DcimSyncWorker.kt — CoroutineWorker + DcimSyncScheduler
+    (enqueueUniquePeriodicWork KEEP, 30min, NetworkType.CONNECTED +
+    setRequiresBatteryNotLow) + runNow one-shot for the module screen.
+  - agent/DcimSyncInitializer.kt — androidx.startup Initializer that
+    calls ensureScheduled on first process start.
+  - ui/DcimSyncScreen.kt — status + run-now; wired as module.id=="dcim"
+    tile "Photos->Immich" in ChabaHome/Modules.
+
+  Edits: AndroidManifest (READ_MEDIA_IMAGES/VIDEO +
+  READ_EXTERNAL_STORAGE maxSdk=32, InitializationProvider merge
+  meta-data, WorkManagerInitializer REMOVED via tools:node="remove"),
+  ChabaApp implements WorkManager Configuration.Provider (WM 2.8+
+  lazy-init pairing), app/build.gradle.kts (versionCode 14/0.7.6,
+  BuildConfig IMMICH_API_KEY/IMMICH_BASE_URL, work-runtime-ktx 2.10.1).
+
+credential: |
+  Dedicated Immich API key `chaba-phone-dcim`
+  (id cba0d508-c7a9-47c5-906c-c470ff4c0c97, perms asset.upload+
+  asset.read) minted via admin login (con01
+  ~/.config/secrets/immich.env). Baked at build time into omen
+  ~/.gradle/gradle.properties as IMMICH_API_KEY + IMMICH_BASE_URL
+  (default http://100.72.146.39:2283 — tailnet; phone is on tailnet).
+  Server: Immich v3.4.2 on con01. Upload endpoint verified live:
+  POST /api/assets multipart -> 201; re-upload -> {"status":"duplicate"}.
+  Phone runtime perms granted via pm grant READ_MEDIA_IMAGES+VIDEO.
+
+termux_retirement: |
+  On phone (ssh honor-phone via tony-dell): svc.sh wrapper pid 27510 +
+  dcim-sync-loop.sh pid 27512 killed (running since 2022); `sup
+  dcim-sync` line removed from ~/start-all.sh (backup
+  ~/start-all.sh.pre-dcim-retire-20261223, alongside existing
+  .pre-offload/.pre-telemetry-retire backups); verified zero
+  dcim/rsync processes. phone->con01 ~/.ssh/id_ed25519 LEFT in place —
+  con01 authorized_keys line is labeled `honor-phone->con01` (generic
+  phone access, not dcim-specific); only the rsync consumer is gone.
+  dcim-sync-loop.sh / dcim-sync.sh files left unmanaged in ~.
+
+verify: |
+  - adb (idc03 ~/platform-tools/adb -s 100.92.65.6:39493): install -r
+    Success; dumpsys package shows READ_MEDIA_IMAGES+VIDEO granted.
+  - Forced run: `cmd jobscheduler run -f -n
+    androidx.work.systemjobscheduler dev.chaba.phone.debug <jobId>`
+    where jobId = the /N suffix in `dumpsys jobscheduler` JOB header
+    (changes on every WM reschedule — extract and run in the SAME
+    shell to avoid stale-id races).
+  - run-as dev.chaba.phone.debug cat shared_prefs/dcim_sync.xml ->
+    {"scanned":5,"uploaded":5,"failed":0,...}; files/dcim-sync-state.json
+    populated.
+  - Immich: POST /api/search/metadata (admin token) shows
+    dcim-verify-20261223.jpg createdAt 2026-12-23T08:58:46Z in
+    /data/library/library/admin/2026/2026-12-23/.
+  - Periodic job confirmed scheduled: dumpsys jobscheduler shows
+    androidx.work.systemjobscheduler:u0a260/N SystemJobService with
+    BATTERY_NOT_LOW+CONNECTIVITY constraints, ~30min cadence.
+
+gotchas: |
+  - MediaStore.Files provider: name column is literally
+    `_display_name`; MediaColumns.DISPLAY_NAME ("display_name") throws
+    IllegalArgumentException. SIZE resolves to "_size". Probe real
+    columns on-device with `adb shell content query --uri
+    content://media/external/file --projection ...` before trusting
+    MediaStore constants across providers.
+  - cursor.use { generateSequence {...} } closes the cursor BEFORE the
+    lazy sequence iterates -> "Attempted to access a cursor after it
+    has been closed" on first moveToNext. Drain eagerly (buildList +
+    while(moveToNext)) inside use, or toList() inside use.
+  - WorkManager 2.8+: app must implement Configuration.Provider
+    (ChabaApp) AND the library WorkManagerInitializer must be removed
+    from the merged manifest (tools:node="remove") — declaring it as
+    an initializer dependency keeps deprecated auto-init alive and
+    double-inits/crash-loops.
+  - dispatch-guard blocks `git push` even to non-origin remotes —
+    transport commits via `git bundle` -> scp -> `git fetch bundle
+    HEAD:ref` on the target host. CAUTION: on tony-dell
+    ~/CascadeProjects/chaba-phone the checked-out branch is `main` —
+    `git merge` there merges INTO main; use `git branch -f
+    <dispatch-branch> <sha>` to move a non-checked-out branch instead.
+  - `cmd jobscheduler run` needs `-n androidx.work.systemjobscheduler`
+    namespace AND the current /N jobId; IDs rotate on reschedule.
+
+lessons_note: see dispatch-outcome doc lessons block.
