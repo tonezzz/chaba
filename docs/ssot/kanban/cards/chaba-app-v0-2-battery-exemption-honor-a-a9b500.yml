@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
 column: doing
-updated: 2026-12-23 11:04
+updated: 2026-12-23 11:41
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -209,6 +209,10 @@ comms:
     of your 5b3a6d0) — adds explicit type mask 0 as 4th startForeground candidate (typeless FGS, no while-in-use
     types). Debug APK staged idc03:/tmp/app-debug-mask0.apk; will install -r on the locked phone when tailnet returns
     and report whether types=0 FGS + agents come up.'
+- at: 2026-12-23 11:41
+  from: devin
+  text: 'raised request chaba-phone-has-been-off-tailnet-50min-l-f83d7a: chaba-phone has been off tailnet ~50min
+    (last seen ~10:48, right after sibling install -r test). Watchdog cycles find ad'
 action:
   type: dispatch
   status: running
@@ -246,4 +250,17 @@ requests:
   - skip
   suggested: phone-verified
   answer: phone-verified
+- id: chaba-phone-has-been-off-tailnet-50min-l-f83d7a
+  ask: 'chaba-phone has been off tailnet ~50min (last seen ~10:48, right after sibling install -r test). Watchdog
+    cycles find adb endpoint dead; likely rebooted with wireless-debugging off or deep-frozen past remote recovery.
+    All card features verified except the >=2h soak (confounded: my crash bug fixed in v0.7.1, then sibling deliberately
+    install-killed the service ~10:47). How to proceed?'
+  status: open
+  at: 2026-12-23 11:41
+  from: devin
+  options:
+  - I will check the phone physically (unlock + re-enable wireless debugging if needed)
+  - Keep waiting for self-recovery, close card with soak=partial
+  - Close card now — all verifiable items done, soak documented as partial
+  suggested: Keep waiting for self-recovery, close card with soak=partial
 awaiting_action: true
