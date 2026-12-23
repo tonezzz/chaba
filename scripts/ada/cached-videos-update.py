@@ -175,9 +175,11 @@ def scan_playables():
 
 # ---------- render ----------
 
-def render_block(now, en=True):
-    real, stray, subs = scan_cache()
-    playables = scan_playables()
+def render_block(now, en=True, scan=None, playables=None):
+    # en and th render the same facts: scan once per run and share it.
+    real, stray, subs = scan if scan is not None else scan_cache()
+    if playables is None:
+        playables = scan_playables()
     total = sum(e["size"] for e in real) + sum(e["size"] for e in stray)
     L = [BLOCK_BEGIN]
     if en:
@@ -344,8 +346,12 @@ def main():
 
     status, error = "ok", None
     try:
-        en_block, summary = render_block(now, en=True)
-        th_block, _ = render_block(now, en=False)
+        scan = scan_cache()
+        playables = scan_playables()
+        en_block, summary = render_block(now, en=True, scan=scan,
+                                         playables=playables)
+        th_block, _ = render_block(now, en=False, scan=scan,
+                                   playables=playables)
 
         en_body = apply_block((get_page("en") or {}).get("contentMd") or
                               "# Cached Videos\n", en_block)
