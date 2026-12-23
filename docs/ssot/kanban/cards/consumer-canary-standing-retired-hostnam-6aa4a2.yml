@@ -1,7 +1,7 @@
 id: consumer-canary-standing-retired-hostnam-6aa4a2
 title: 'consumer-canary: standing retired-hostname audit across live surfaces'
 column: done
-updated: 2026-12-23 03:41
+updated: 2026-12-23 09:42
 priority: low
 tags:
 - ops
@@ -14,11 +14,6 @@ note: 'Born of the OPS-0731 miss: producers migrated + health-checked green whil
   ~/.config/{home-assistant,ada-ha}/www/*.js on omen, (3)'
 ref: OPS-0755
 comms:
-- at: 2026-11-08 13:22
-  from: devin
-  text: '[resolved 2026-11-08] Both standing findings cleared: mn01 /apps/board* repointed tony-dell:443 -> idc02:443
-    (live + repo stacks/mn01/Caddyfile.mn01 synced); ada-ha chaba-admin Node-RED iframe -> idc02 /apps/node-red/.
-    Canary CLEAN x2. See timer-alert-idc03-consumer-canary + docs/ssot/jobs/monitoring/2026-11-08-consumer-canary-timer-alert.yml'
 - at: 2026-11-12 13:20
   from: devin
   text: "[consumer-canary] live retired-host refs found (1):\n- idc02:caddy-edge: 612:\treverse_proxy https://tony-dell.taila0626a.ts.net:8443
@@ -1077,6 +1072,17 @@ comms:
     --proxy-prefix=/viz --upstream=http://tony-dell.taila0626a.ts.net:8322 --redirect-url=https://mus
 
     - idc02:u'
+- at: 2026-12-23 09:42
+  from: devin
+  text: '[consumer-canary] live-surface audit findings (8):
+
+    - idc02:apps-index: /home/tony/web-srv/public/apps/apps.yml:264:  host_url: https://tony-dell.taila0626a.ts.net
+
+    - idc02:apps-index: /home/tony/web-srv/public/apps/apps.yml:456:  host_url: https://tony-dell.taila0626a.ts.net
+
+    - idc02:apps-index: /home/tony/web-srv/public/apps/apps.yml:463:  host_url: https://tony-dell.taila0626a.ts.net
+
+    - idc02:units: /home/tony/.config/containers/systemd/oauth2-proxy-viz.container:13:Exec=--http-address=127.0.0.1:'
 action:
   type: dispatch
   status: done
