@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: backlog
-updated: 2026-12-23 08:59
+updated: 2026-12-23 09:40
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,12 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-19 21:02
-  from: tony
-  text: retry requested
-- at: 2026-12-19 21:04
-  from: chaba
-  text: 'tony-omen defers: disk headroom 1270MB < 2048MB floor'
 - at: 2026-12-19 22:28
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.97 > 0.8)'
@@ -794,25 +788,25 @@ comms:
     unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-23T07:38: 8 host(s) reported, stressed:
     tony-macbook'
+- at: 2026-12-23 09:40
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1797991059
+  status: queued
+  queued_at: 1797993659
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 0
   sweep:
     stale_running: 2026-12-19 17:34
     zero_commit: 2026-12-23 08:59
     zero_commit_streak: 11
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  result: 'exit=1 evin-task-20261223-085034-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
+  last_failure: 'exit=1 evin-task-20261223-085034-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261223-085034-follow-ups-a-decide-if-sandbox.service: Consumed 3.137s CPU time over 3.733s wall
     clock time, 204.4M memory peak.'
-  verified: false
 claim:
   since: 2026-12-23 08:49
 spec_verified: '2026-12-19'
