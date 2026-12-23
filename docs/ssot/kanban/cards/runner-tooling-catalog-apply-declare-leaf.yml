@@ -1,7 +1,7 @@
 id: runner-tooling-catalog-apply-declare-leaf
 title: Apply runner-tooling declare_leaf + package_managed manifest additions (OPS-3174)
 column: backlog
-updated: 2026-12-23 20:17
+updated: 2026-12-24 00:15
 brief: Apply the classified declare_leaf (~45 names) and package_managed (~45 names) verdicts from the OPS-3174
   audit-gap classification into scripts/devin/runner-tooling.manifest.json as ONE additive commit.
 priority: low
@@ -96,6 +96,13 @@ comms:
     +1 deploys entry — crd-apply-wallpaper.sh, source ansible/files/crd/crd-apply-wallpaper.sh, hosts [tony-dell,mn01,tony-omen,tony-macbook],
     deploy ansible:crd-host-wallpaper.yml, class leaf, required false, delivery [ansible]. NOTE: installed bytes
     (77953af3edf2) are a newer UNCOMMITTED revision than repo (6746fd89a6f0) — declarin'
+- at: 2026-12-24 00:15
+  from: devin
+  text: 'scope update from runner-tooling-catalog-gaps 00xx re-audit (reaudit_delta_2026-12-24-00xx): BOTH CRD entries
+    are now declare-clean. (1) crd-apply-wallpaper.sh — the uncommitted-v2 caveat is RESOLVED: repo file is the
+    v2 rev (77c2da9220d, sha256 77953af3edf2) == installed on all 4 CRD hosts; expect OK not DRIFT-INFO. (2) NEW
+    second entry — crd-host-overlay.py: repo source exists (520694dedd6, ansible/files/crd/crd-host-overlay.py,
+    sha256 0ce4e4220333) == installed on mn01/dell/macbook/omen, and '
 spec_verified: '2026-12-23'
 ansible: 'na: repo-only manifest edit verified by pytest contract tests; optional read-only audit --limit spot check,
   no playbook apply'
