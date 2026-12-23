@@ -188,8 +188,10 @@ HELP = {
         "Give it a push-capable deploy key per repo and declare "
         "push:<repo> in RUNNER_LABELS, or drop it from the fleet.",
     "local-bin":
-        "A ~/.local/bin script declared in scripts/devin/"
-        "local-bin-deploys.manifest.json differs from its repo source "
+        "A ~/.local/bin script declared in the deploys section of "
+        "scripts/devin/runner-tooling.manifest.json (catalog v2, "
+        "OPS-3151; formerly local-bin-deploys.manifest.json) differs "
+        "from its repo source "
         "at origin/master (or a required deploy is missing). Converge "
         "via the entry's deploy path — the ansible playbook for "
         "ansible-managed entries, or scp the repo source for 'manual' "
@@ -329,12 +331,14 @@ out["repos"] = repos
 # The probe has just fetched origin above, so this is today's reference.
 pins = {"ok": False, "tools": {}, "sources": {}, "checkout": {},
         "dests": {}, "err": ""}
+catalog_doc = {}
 try:
     prc, pso, pse = run(["git", "-C", str(HOME / "CascadeProjects/chaba"),
                          "show", "origin/master:scripts/devin/"
                                  "runner-tooling.manifest.json"])
     if prc == 0:
-        for key, val in json.loads(pso).get("tools", {}).items():
+        catalog_doc = json.loads(pso)
+        for key, val in (catalog_doc.get("tools") or {}).items():
             pins["tools"][key] = (val.get("sha256") or "")[:16]
             rel = val.get("source") or ""
             pins["sources"][key] = rel
@@ -349,20 +353,28 @@ out["tool_pins"] = pins
 
 # ~/.local/bin deploy registry — repo->bin copies outside the runner
 # tooling pin set (card local-bin-drift-check-beyond-runner-agent,
-# OPS-2047): ansible/files pools, playbook-deployed scripts, and
+# OPS-2047; folded into the v2 catalog by fleet-tooling-catalog-v2,
+# OPS-3151): ansible/files pools, playbook-deployed scripts, and
 # repo-canonical manual installs (desktop-standard.sh et al). Expected
 # content is read from origin/master — never the host's possibly-stale
 # checkout — same rule as tool_pins above. Judge-side filters entries
-# by the manifest's per-entry hosts list.
+# by the manifest's per-entry hosts list. v2 reads deploys from the
+# catalog itself; the pre-v2 sibling file is the fallback during
+# migration.
 lb = {"ok": False, "err": "", "entries": {}}
 try:
-    mrc, mso, mse = run(
-        ["git", "-C", str(HOME / "CascadeProjects/chaba"),
-         "show", "origin/master:scripts/devin/"
-                 "local-bin-deploys.manifest.json"], timeout=30)
-    if mrc != 0:
-        lb["err"] = (mse or mso or "")[:160]
-    else:
+    deploys = catalog_doc.get("deploys")
+    if deploys is None:
+        mrc, mso, mse = run(
+            ["git", "-C", str(HOME / "CascadeProjects/chaba"),
+             "show", "origin/master:scripts/devin/"
+                     "local-bin-deploys.manifest.json"], timeout=30)
+        if mrc != 0:
+            lb["err"] = (mse or mso or "")[:160]
+            deploys = {}
+        else:
+            deploys = json.loads(mso).get("deploys") or {}
+    if not lb["err"]:
         chaba_dir = HOME / "CascadeProjects/chaba"
 
         def blob_sha(rel):
@@ -379,7 +391,7 @@ try:
                 return None
             return hashlib.sha256(r.stdout).hexdigest()[:16]
 
-        for key, ent in (json.loads(mso).get("deploys") or {}).items():
+        for key, ent in deploys.items():
             dest = ent.get("dest") or ""
             src = ent.get("source") or ""
             dst = HOME / ".local/bin" / dest if dest else None

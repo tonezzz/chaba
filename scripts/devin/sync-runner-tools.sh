@@ -32,6 +32,11 @@
 #                                  pin in runner-tooling.manifest.json in
 #                                  the SAME commit — never hot-patch a pin
 #                                  on a host to make a sync go through)
+#                                  Catalog v2 (OPS-3151): the manifest is
+#                                  now the fleet tooling catalog — tools
+#                                  (this sync set), deploys (other repo->bin
+#                                  copies, audited not synced) and external
+#                                  pointers. Only `tools` entries sync here.
 #   * dest identical            -> skip
 #   * dest differs, src clean   -> syntax-check src, install -m 0755
 #   * dest newer-mtime + differs-> warn + keep (never downgrade — a manual

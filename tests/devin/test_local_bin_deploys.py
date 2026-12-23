@@ -1,15 +1,19 @@
-"""Contract + judge tests for scripts/devin/local-bin-deploys.manifest.json.
+"""Contract + judge tests for the deploys section of the v2 tooling catalog.
 
 Card local-bin-drift-check-beyond-runner-agent (OPS-2047): the manifest
 is the registry of repo->~/.local/bin deploys OUTSIDE the runner-tooling
-pin set. runner-fleet-health.py's probe reads it from origin/master on
-each host, hashes the installed dest, and judge() turns a mismatch into
-a local-bin violation — the same channel runner-agent drift uses.
+pin set. Catalog v2 (OPS-3151) folded it into the `deploys` section of
+scripts/devin/runner-tooling.manifest.json — the retired sibling file
+local-bin-deploys.manifest.json must stay gone. runner-fleet-health.py's
+probe reads deploys from origin/master on each host (v1 fallback to the
+sibling file during migration), hashes the installed dest, and judge()
+turns a mismatch into a local-bin violation — the same channel
+runner-agent drift uses.
 
 These tests pin the contract so a malformed entry can't silently go
 unjudged: every declared source must exist in the repo, every (host,
 dest) pair must be unique, declared hosts must be real fleet members,
-and the registry must stay disjoint from runner-tooling.manifest.json
+and the registry must stay disjoint from the pinned tools section
 (which has its own pin-based check).
 """
 from __future__ import annotations
@@ -22,8 +26,9 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-MANIFEST = REPO / "scripts" / "devin" / "local-bin-deploys.manifest.json"
-TOOLING = REPO / "scripts" / "devin" / "runner-tooling.manifest.json"
+MANIFEST = REPO / "scripts" / "devin" / "runner-tooling.manifest.json"
+LEGACY = REPO / "scripts" / "devin" / "local-bin-deploys.manifest.json"
+TOOLING = MANIFEST
 sys.path.insert(0, str(REPO / "scripts" / "board"))
 os.environ.setdefault("CHABA_REPO", str(REPO))
 
@@ -74,6 +79,28 @@ def entry(dest="x.sh", source="scripts/devin/x.sh", hosts=("tony-dell",),
 
 
 class ManifestContract(unittest.TestCase):
+    def test_legacy_sibling_manifest_is_gone(self):
+        # Single-catalog rule (OPS-3151): the deploys registry lives in
+        # runner-tooling.manifest.json only.
+        self.assertFalse(LEGACY.exists(),
+                         f"{LEGACY.name} must stay deleted — deploys "
+                         f"belong in the v2 catalog")
+
+    def test_catalog_is_schema_v2(self):
+        doc = json.loads(MANIFEST.read_text())
+        self.assertEqual(doc.get("schemaVersion"), 2)
+        for section in ("tools", "deploys", "external",
+                        "package_managed"):
+            self.assertIn(section, doc)
+
+    def test_deploy_entries_carry_v2_fields(self):
+        for key, e in deploys().items():
+            with self.subTest(entry=key):
+                self.assertIn(e.get("class"), ("required", "leaf",
+                                               "catalog-only"))
+                self.assertIsInstance(e.get("delivery"), list)
+                self.assertTrue(e["delivery"], f"{key}: empty delivery")
+
     def test_every_entry_is_well_formed(self):
         deps = deploys()
         self.assertGreater(len(deps), 40,

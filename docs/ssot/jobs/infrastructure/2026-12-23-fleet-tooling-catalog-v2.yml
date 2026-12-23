@@ -1,0 +1,91 @@
+title: Fleet tooling catalog v2 — single ~/.local/bin registry + uncataloged-binary audit
+subtitle: runner-tooling.manifest.json schemaVersion 2 absorbs the local-bin deploy registry, references ssot.software-versions.yml, and feeds a report-only UNCATALOGED audit
+icon: catalog
+version: 1
+maintainer: devin
+date: 2026-12-23
+status: deployed-pending-merge
+card: fleet-tooling-catalog-v2-unify-runner-to-4bb113
+ref: OPS-3151
+check: tests/devin/test_tooling_catalog.py + tests/devin/test_local_bin_deploys.py + tests/board/test_runner_tooling_contract.py
+
+context:
+  symptom: "Three overlapping catalogs described managed software:
+    runner-tooling.manifest.json (7 sha256 pins), the retired
+    local-bin-deploys.manifest.json (66 repo->bin deploys), and
+    ssot.software-versions.yml (5 versioned tools) — plus ~40
+    package-managed and stray binaries in ~/.local/bin that nothing
+    classified. Write paths (ansible | repo-sync | self-update |
+    manual) were undeclared per tool."
+  root_cause: "The pin manifest only covered the dispatch-tool subset;
+    the deploy registry lived in a sibling file the pin consumers
+    couldn't see, and no audit enumerated what ~/.local/bin actually
+    contains."
+
+changes:
+  - "scripts/devin/runner-tooling.manifest.json -> schemaVersion 2.
+    tools: the original 7 entries byte-identical (same sha256 pins —
+    NOT recomputed) plus class (required|leaf), delivery
+    ([ansible|repo-sync|self-update|manual]), scope, bootstrap,
+    update_policy, note. required = runner_agent + devin_dispatch;
+    the other five are leaf (update-only, never bootstrapped — the
+    _provisioned() semantics are unchanged). deploys: all 66 entries
+    migrated verbatim from local-bin-deploys.manifest.json plus
+    normalized class + delivery fields. external: 5 pointers into
+    ssot.software-versions.yml (opencode_standalone, opencode_cli_npm,
+    openchamber_web, devin_cli, devin_desktop) — probe/policy stay
+    there, the catalog holds only the pointer + bin names."
+  - "scripts/devin/local-bin-deploys.manifest.json DELETED — the v2
+    catalog is the single registry (contract test enforces)."
+  - "scripts/devin/tooling_catalog.py (new, stdlib): shared reader —
+    v1/v2 manifest normalization, deploy want-sha256 via
+    `git show origin/master:` (fleet-health's canonical reference,
+    working-tree fallback), package_managed filters, host-scoped
+    uncataloged() classifier, and --audit-context JSON export for
+    ansible lookup('pipe')."
+  - "ansible/playbooks/audit-runner-tools.yml: play 1 now audits the
+    whole catalog per host — pinned tools keep OK/DRIFT/MISSING-DEST
+    (leaf missing -> MISSING-INFO), deploys byte-check vs origin/master
+    source as report-only DRIFT-INFO/MISSING-INFO/UNJUDGED, and a new
+    UNCATALOGED pass lists ~/.local/bin entries the catalog doesn't
+    account for after subtracting package-managed names/prefixes/
+    patterns and symlink-into-package-dir heuristics. The kanban
+    notify play's drift regex was tightened to '^(DRIFT |MISSING-DEST)'
+    so INFO tokens can't false-positive the drift card."
+  - "scripts/board/runner-drift-rearm.py: parses the new tokens into a
+    separate report class — writes ~/.local/state/chaba/
+    runner-tooling-audit.json and upserts the
+    runner-tooling-catalog-gaps card with fingerprint-deduped comments.
+    Actionable DRIFT/MISSING-DEST -> runner-tool-drift-fleet exactly
+    as before. Report-only: never deletes, never re-arms."
+  - "ansible/playbooks/verify-runner-tools-sync.yml: tool list +
+    rsync --include filters + required/leaf classification are now
+    generated from the manifest (class:required -> required); adds
+    devin-dispatch-watch as a leaf."
+  - "scripts/board/runner-fleet-health.py REMOTE_PROBE: reads deploys
+    from the v2 catalog's deploys section; falls back to the retired
+    sibling file for pre-v2 origin/master during migration."
+  - "Consumers verified v2-compatible unchanged: sync-runner-tools.sh,
+    runner-tools-converge.sh (checkout_sources_clean), tooling_pin_gate
+    + pin_contract_gate + runner-agent._self_pin_ok (all read .tools),
+    deploy-runner-tools.yml + deploy-devin-dispatch*.yml (.tools.<key>)."
+
+verification:
+  - "tests: 116 passed incl. new tests/devin/test_tooling_catalog.py
+    (13 tests), updated test_local_bin_deploys.py (14) and
+    test_runner_tooling_contract.py CatalogV2Test (6 new)."
+  - "live audit simulation on mn01 against real ~/.local/bin: all 7
+    pinned tools OK (drift:false); surfaced 3 real deploy drifts
+    (fleet-restic-backup.sh, job-run, emergency-watchdog.py missing)
+    and 5 uncataloged names (agy, archive-pack.py,
+    backend-test-tools, backup-heartbeat-report.sh,
+    runner-agent.py) — exactly the classification queue the audit
+    exists for."
+  - "one full converge+audit cycle: pending — mn01 has no ansible;
+    the runner-tools-converge.timer fleet pass on tony-dell runs the
+    cycle post-merge (2h cadence). The audit playbook is read-only so
+    the first post-merge tick doubles as verification."
+
+rollback: "git revert the merge; consumers read v1 shape during
+  migration (fleet-health falls back to the sibling file, tooling_
+  catalog iter_* tolerate missing sections)."
