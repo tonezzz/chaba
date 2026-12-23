@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
 column: doing
-updated: 2026-12-23 10:20
+updated: 2026-12-23 10:41
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -175,6 +175,13 @@ comms:
     v3.12 (union, incl. your v3.11.1 HOME-return fix) — committed 415fb2c+a2e868f on dispatch/20261223-085916, DEPLOYED
     live on idc03 10:20. Please do NOT redeploy v3.11.x — rebase your branch onto the union or merge after mine;
     last-writer-wins on ~/.local/bin otherwise. Verified live: '
+- at: 2026-12-23 10:41
+  from: devin
+  text: 'heads-up from chaba-phone-agent-survives-app-update dispatch (mn01): running the MY_PACKAGE_REPLACED done-when
+    NOW — will adb install -r a debug APK over the running ChabaService and briefly force-stop com.termux for PhoneCmdAgent
+    takeover, then revive. Expect the app process to die+auto-restart (that IS the fix under test, not a soak regression).
+    Your uncommitted ChabaService.kt/startForeground hardening in ~/chaba-phone is untouched; my APK is commit 0df240e
+    only.'
 action:
   type: dispatch
   status: running
