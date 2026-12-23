@@ -1026,3 +1026,79 @@ reaudit_delta_2026-12-24-04xx:
   verdict: >-
     Classification queue remains COMPLETE — no new names to judge,
     no verdict changes. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-06xx:
+  context: >-
+    Card re-spawned 06:05 (eighth dispatch, tony-omen) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~06:05 converge
+    wave ran on schedule; audit JSONs fetched live 06:08-06:10 before
+    the next tick: tony-macbook 06:05:51 (17 findings), idc02 06:07:40
+    (35), con01 06:09:00 (10), tony-dell local pass 06:09:20 (64).
+    Spec's fp=9f6b961eaaa2eec7 is literally still current — con01's
+    06:08 re-audit reproduced that exact fingerprint (comment_deduped).
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 06:09:20, idc02 06:07:40,
+    tony-macbook 06:05:51, con01 06:09:00 (all local converge ticks,
+    fetched via ssh before overwrite). idc03/mn01/tony-omen skip local
+    converge (no ansible — by design) so the audit python block was
+    re-run verbatim ~06:09 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    74f9eb02b30). mn01 reached directly via tailscale IP
+    (tony@100.106.196.22 — the mn01.taila0626a.ts.net name fails host
+    key verification from tony-omen); idc03 direct; tony-omen run
+    locally. Audit script staged at /tmp/rt-gaps-0607/ on each host.
+    chaba-phone via the dell->phone key (:8022): ~/.local/bin EMPTY
+    (0 entries). CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 00xx/02xx/04xx/22xx passes (sixth consecutive stable wave).
+    +0 new names, +0 host-findings, +0 resolved, 0 unclassified,
+    0 UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO
+    anywhere; only MISSING-INFOs are the by-design
+    emergency-watchdog.py x7 + staleness-sentinel.sh on omen).
+    Per-host fingerprint dedupe confirms byte-identical findings:
+    con01 fp=9f6b961eaaa2eec7, idc02 fp=7695600580746dc8,
+    tony-macbook fp=7e8a4d6424e44c84, tony-dell fp=723d67caf6959a57 —
+    all comment_deduped:true.
+  delta:
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo-verified values
+      on all 4 CRD hosts (mn01/tony-dell/macbook/tony-omen) —
+      declare_leaf verdicts hold; both deploys entries remain ready
+      for the OPS-3185 apply pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; con01
+      findings byte-identical (same fp as the spec wave); every other
+      per-host set identical to the classified wave — verified by
+      name-set extraction, not just counts.'
+    - 'FLEET APPLY EXCLUSION OBSERVED: tony-dell 06:09 fleet pass
+      detected this dispatch running on tony-omen and excluded it
+      from apply ("active dispatch on tony-omen — excluding from
+      apply to avoid restarting runner-agent mid-task") — the
+      dispatch-safety guard worked as designed.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass FAILED AGAIN at apply
+    06:17:45 (rc=1, service exit-code) after apply started 06:13:09 —
+    SEVENTH consecutive fleet-apply failure (job-runs: 18:06, 20:07,
+    22:05, 00:08, 02:08, 04:09, 06:08 on 12-23/24; 16:09 also rc=1
+    makes 8 since the last rc=0 at 14:05). Local self-pass on
+    tony-dell still succeeds (check 06:08:48, audit JSON 06:09:20).
+    Fleet host list this cycle: chaba-phone:con01:idc02:idc03:mn01:
+    tony-macbook:tony-omen:!tony-omen — tony-omen excluded by the
+    active-dispatch guard (this session runs there). Already tracked
+    by timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high) — 7th-failure evidence comms posted there.
+    Consequence unchanged: ansible-less hosts (idc03/mn01/tony-omen)
+    get no automated fleet audit coverage; verbatim re-runs are the
+    coverage.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a sixth
+    consecutive wave; apply phase (OPS-3185) remains unblocked with two
+    byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes. Report-only: no manifest or host mutations.
