@@ -1,0 +1,63 @@
+id: tg-report-system-consolidation
+title: TG report system consolidation — assess all producers, unify into efficient report bus with rendered images
+column: backlog
+updated: 2026-12-23 12:08
+brief: 'Tony 2026-12-23: ''assess all tg reports, add this report and give me an outline of a good efficient report
+  system out of all of our reports. Including rendered image (trendline, market cap, etc.).'' Inventory: ~15 TG
+  producers across 4 transports (gold bot direct, devnest relay :8919, ada-tg-relay :8911, board_notify), all text-only,
+  overlapping surfaces (portfolio digest vs My-Portfolio page vs morning-advice vs risk brief; 3 news digests; ops
+  notify at 5m cadence). Proposal outline in spec.'
+priority: medium
+tags:
+- reports
+- telegram
+spec: 'ASSESSMENT (2026-12-23): TG producers = gold-tg-report(30m edit-in-place), gold-watch(30m), gold-report/ext-watchdog,
+  set-stock-screen(07:20 buy-zone card), trading-shadow-alerts(07:45), trading-daily-brief(08:45 /publish->TG topic),
+  track-midday/close(material-deviation only), trading-daily-reconcile(17:30), portfolio-morning-digest(07:00),
+  portfolio-morning-advice(page), market-calls-score(page), ada-morning-brief(07:35 DM), ada-market-report(06:45),
+  wp-news-morning-brief/wp-news-digest/wiki-market-news-digest(3 overlapping news), weekly-digest, chaba-unattended-report(08:30+TG
+  milestone), ops-health-report(15m), devnest-report-feed, chaba-report-feed, report-delivery-digest, mail digests
+  x3 (netdata/tierc/finance), gmail+hotmail-mail-watch, kanban-notify(5m), nest-queue-watch, devin-dispatch-tg-watch,
+  flood-alert, rika-wx-alert, system-report-watchdog, ci-master-transition-watch, vi-paper-refresh. PROBLEMS: (1)
+  no rendered images anywhere - all text; (2) 4 surfaces for portfolio data; (3) 3 news digests overlap; (4) transports/bots/topics
+  fragmented; (5) freshness unstated (stmt vs live vs EOD). OUTLINE: (a) canonical ReportEvent schema {id,kind,title,sections,artifacts[{type:text|png,ref}],sources,freshness,actions}
+  emitted by producers, rendered once, fanned out via existing /publish sinks; (b) 3 TG surfaces: Market brief (merge
+  08:45 brief+gold card+screen into one message w/ charts), Portfolio (07:00 digest w/ allocation bar + holdings),
+  Ops/alerts (throttled, material-only); (c) image pipeline: matplotlib PNGs - sparkline trendlines (NW, XAU-THB,
+  SET50), allocation market-cap bar, per-position mark table; sendPhoto via gold bot direct API (relay needs photo
+  extension); (d) freshness badge on every number; (e) keep edit-in-place for the 30m gold card; fold midday/close
+  tracks into brief thread; (f) migrate producers incrementally - portfolio digest first (already has live SET marks),
+  then market brief. DONE WHEN: one TG topic per surface, >=1 chart per daily report, zero duplicate-surface reports.'
+ref: KNB-3143
+comms:
+- at: 2026-12-23 12:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''asset-allocation-report-card-tg-38eeb3'' (backlog/idle shares allocation,
+    buy, consolidation, risk)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares extension,
+    holding, portfolio)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares bar, buy, kind, number)'
+- at: 2026-12-23 12:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares buy, stock, zone)'
