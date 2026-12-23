@@ -477,10 +477,13 @@ STORE_SEEDS = [
     dict(id="set-eval-state", kind="dir", host="tony_dell",
          path="~/set-eval",
          schema="dir: screen_state.json, set_positions_live.json, "
+                "set_positions_aihub.json, settrade-portfolio/, "
                 "shadow-alerts/, paper/, mean-reversion/ — SET paper "
-                "eval state",
+                "eval state + broker-book feeds",
          consumers=["trading-strategy-eval/daily_loop.py",
-                    "set-paper-trade", "trading-shadow-alerts"],
+                    "set-paper-trade", "trading-shadow-alerts",
+                    "portfolio-pulse", "portfolio-morning-advice",
+                    "settrade-aihub-portfolio"],
          owner=None, match="set-eval",
          sensitivity="internal", stale_after_h=96.0,
          notes="Trading-day store — 96h covers weekends."),
