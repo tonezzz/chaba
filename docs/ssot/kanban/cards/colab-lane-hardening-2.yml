@@ -1,7 +1,7 @@
 id: colab-lane-hardening-2
 title: 'Colab lane hardening: serve heartbeat, auth-expiry detection, failure alerting'
-column: doing
-updated: 2026-12-23 17:55
+column: review
+updated: 2026-12-23 18:39
 priority: medium
 tags:
 - colab
@@ -116,5 +116,21 @@ comms:
     1. Cell-2 false failure: runAllCells regexed innerText for /failed/ and matched "install.sh failed" in rendered
     output while lastExecutionFailed stayed false — 13 wasted attempts on one kernel. ALSO innerText is CodeMirror-viewport-truncated
     so ''while True'' keep-alive detection f'
+- at: 2026-12-23 18:39
+  from: devin
+  text: 'All items 1-6 shipped to master + deployed on tony-macbook; item 7 mitigated (disconnect-on-failure gives
+    clean retries), item 8 skipped (negligible churn).
+
+
+    End-to-end status: serve revive ran the FULL fixed pipeline live at 18:22 — T4 connect, Drive-notebook reload,
+    10 cells via model.type/textModel/lastExecutionFailed, keepalive fired, smoke test ''colab worker ready''. Currently
+    in :11448 verify window.
+
+
+    One EXTERNAL blocker remains (not code): colabtun authorized_keys on idc03 lacks the Colab'
+- at: 2026-12-23 18:39
+  from: devin
+  text: moved doing -> review
 spec_verified: '2026-12-23'
 ansible: ansible/playbooks/deploy-playlive-browser.yml
+review_kind: verify
