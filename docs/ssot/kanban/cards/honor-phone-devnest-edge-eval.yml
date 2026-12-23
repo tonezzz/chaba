@@ -31,10 +31,6 @@ ref: OPS-0061
 comms:
 - at: 2026-12-21 17:27
   from: devin
-  text: 'phone-cmd: exec echo TN:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
-    ''nc -vz -w2 100.123.163.11 4096''" 2>&1 | tail -1); true'
-- at: 2026-12-21 17:27
-  from: devin
   text: 'phone-cmd: exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection: close\r\n\r\n"
     | timeout 8 ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11 ''nc 100.123.163.11
     4096''" 2>/dev/null | head -1); echo RAW2:$out; true'
@@ -1357,6 +1353,14 @@ comms:
     R:\$(cat /tmp/ops3067/setup.rc 2>/dev/null || echo run) W:\$(test -x /tmp/ops3067/wt/scripts/ansible-run.sh
     && echo yes || echo no) H:\$(git -C /tmp/ops3067/wt rev-parse --short HEAD 2>/dev/null || echo no) L:\$(tail
     -1 /tmp/ops3067/setup.log 2>/dev/null | cut -c1-100)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-23 18:05
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.68.142.13
+    ''cd \$HOME/CascadeProjects/cha`:
+
+    SETUP_STARTED
+
+    RC:0'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
