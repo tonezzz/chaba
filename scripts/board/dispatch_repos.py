@@ -2746,6 +2746,19 @@ def blocker_released(card: dict | None) -> bool:
     return a.get("status") == "done" and a.get("verified") is not False
 
 
+def ansible_disposition_gap(card: dict) -> str:
+    """OPS-3150 ansible-first gate predicate — delegates to
+    card_schema (INFRA_RE + the `ansible:` field live there; single
+    source shared by the write-door warnings and every claim gate).
+    Fail-open: '' when card_schema can't be imported — a schema bug
+    must not brick the claim fleet."""
+    try:
+        import card_schema as cs
+        return cs.ansible_disposition_gap(card)
+    except Exception:
+        return ""
+
+
 def unsatisfiable_reasons(card: dict, fleet: dict | None = None,
                           local_host: str = "",
                           push_probe=None) -> list:
@@ -2765,11 +2778,18 @@ def unsatisfiable_reasons(card: dict, fleet: dict | None = None,
         return [f"action.executor={ex!r} names no known executor"]
     if ex == "manual" or str(a.get("lane") or "") == "manual":
         return []                # Tony's hands — deliberate, not a gap
+    # OPS-3150 ansible-first gate: a queued card whose spec cites live
+    # infra must carry an `ansible:` disposition before any runner
+    # claims it. Spec evidence, not fleet evidence — it surfaces even
+    # with no declared fleet, and joins the reasons list so
+    # _flag_unclaimable / /queue wait-reason / runner /ready all say
+    # WHY the card waits.
+    agap = ansible_disposition_gap(card)
     fleet = fleet_capabilities() if fleet is None else fleet
     if not fleet:
-        return []                # no declared evidence — never flag
+        return [agap] if agap else []
     needs = set(a.get("labels") or [])
-    reasons = []
+    reasons = [agap] if agap else []
     fleet_canon = {canon_host(h): h for h in fleet}
     cands = set(fleet)
     for pin_key in ("host", "target_host", "runner"):

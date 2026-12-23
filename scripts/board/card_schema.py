@@ -130,6 +130,36 @@ def program_warning(program: str) -> "str | None":
             "mint phantom sections on program-grouped surfaces)")
 
 
+def ansible_disposition_gap(card: dict) -> str:
+    """OPS-3150 ansible-first gate — '' when the card carries its
+    triage disposition, else the reason it doesn't.
+
+    A spec/brief that references live infra (INFRA_RE: fleet
+    hostnames, systemd units, HA entity ids, tailscale names) must
+    record the ansible-first check outcome in a top-level `ansible:`
+    field: either a playbook path (the change goes through
+    scripts/ansible-run.sh / ansible/playbooks/deploy-*.yml) or
+    `na: <reason>` for the exemptions the ansible-first skill triage
+    defines (local/repo work, board-api surfaces, read-only
+    diagnosis). A bare `na`/`none`/`-` without a reason does NOT
+    count — the point is the recorded triage, not the field's
+    presence. Done cards are exempt (history, not a live contract)."""
+    if not isinstance(card, dict):
+        return ""
+    if str(card.get("column") or "") == "done":
+        return ""
+    v = str(card.get("ansible") or "").strip()
+    if v and not re.fullmatch(r"(?i)(?:n/?a|none|-+|no)\s*:?\s*", v):
+        return ""
+    text = "\n".join(str(card.get(k) or "")
+                     for k in ("spec", "brief"))
+    if not INFRA_RE.search(text):
+        return ""
+    return ("spec/brief references live infra but `ansible:` is "
+            "missing or lacks a reason — set ansible: <playbook path> "
+            "or `na: <reason>` (ansible-first triage; card OPS-3150)")
+
+
 def card_warnings(card: dict, today: "date | None" = None) -> list:
     """Write-door warnings for one card dict — non-blocking by design
     during burn-in. Returns a list of human-readable strings."""
@@ -170,6 +200,9 @@ def card_warnings(card: dict, today: "date | None" = None) -> list:
                 f"spec_verified is {why} — re-verify the references "
                 "and stamp spec_verified: YYYY-MM-DD via "
                 "POST /card-set {set:{spec_verified}}")
+    agap = ansible_disposition_gap(card)
+    if agap:
+        out.append("ansible-first: " + agap)
     return out
 
 

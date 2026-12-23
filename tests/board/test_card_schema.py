@@ -101,5 +101,49 @@ class ProgramRegistryTest(unittest.TestCase):
         self.assertFalse(any("spec_verified" in w for w in ws), ws)
 
 
+class AnsibleDispositionTest(unittest.TestCase):
+    """OPS-3150 ansible-first gate: infra-citing specs must carry an
+    `ansible:` disposition (playbook path or `na: <reason>`)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load()
+
+    def _card(self, **kw):
+        c = {"id": "x", "column": "backlog", "title": "t",
+             "spec": "restart chaba-repo-sync.timer on tony-dell"}
+        c.update(kw)
+        return c
+
+    def test_infra_without_field_gaps(self):
+        self.assertTrue(self.mod.ansible_disposition_gap(self._card()))
+
+    def test_playbook_path_disposition(self):
+        self.assertEqual(self.mod.ansible_disposition_gap(
+            self._card(ansible="ansible/playbooks/restart.yml")), "")
+
+    def test_na_with_reason_disposition(self):
+        self.assertEqual(self.mod.ansible_disposition_gap(
+            self._card(ansible="na: read-only diagnosis over SSH")), "")
+
+    def test_bare_na_does_not_count(self):
+        for v in ("na", "n/a", "none", "-", "na:", "NA"):
+            self.assertTrue(self.mod.ansible_disposition_gap(
+                self._card(ansible=v)), v)
+
+    def test_prose_spec_exempt(self):
+        self.assertEqual(self.mod.ansible_disposition_gap(
+            self._card(spec="write a poem about the backlog")), "")
+
+    def test_done_column_exempt(self):
+        self.assertEqual(self.mod.ansible_disposition_gap(
+            self._card(column="done")), "")
+
+    def test_warning_surfaces_in_card_warnings(self):
+        ws = self.mod.card_warnings(self._card())
+        self.assertTrue(any(w.startswith("ansible-first:") for w in ws),
+                        ws)
+
+
 if __name__ == "__main__":
     unittest.main()

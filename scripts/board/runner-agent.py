@@ -2499,6 +2499,18 @@ def _claimable(card: dict) -> tuple:
             return "", "script task needs cmd+repo+git"
     elif typ != "dispatch":
         return "", f"unknown type {typ!r}"
+    # OPS-3150 ansible-first gate: strict mode only — warn-mode
+    # visibility lives on the kanban-dispatch/board-api surfaces (the
+    # claim still proceeds during burn-in). A spec citing live infra
+    # with no `ansible:` disposition is not claimable; the reason
+    # feeds /ready verdicts like every other gate here. Fail-open when
+    # dispatch_repos/card_schema can't be resolved on this host.
+    if os.environ.get("KANBAN_ANSIBLE_GATE", "warn") == "strict":
+        dr = dr_module()
+        if dr is not None:
+            agap = dr.ansible_disposition_gap(card)
+            if agap:
+                return "", f"ansible-first gate: {agap}"
     return typ, ""
 
 
