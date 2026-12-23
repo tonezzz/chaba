@@ -1,5 +1,5 @@
 /* Ada Hub — unified persona + media shell (OPS card ada-hub-persona-media-pwa)
-   Tabs: Voice | Chat | Music | Photos | Personas | Board (phoneapp kanban via /apps/phoneapp proxy).
+   Tabs: Voice | Chat | Music | Photos | Personas | Board | Remote (guacamole iframe).
    Personas are separate ada-voice backends — the hub routes, never merges. */
 "use strict";
 
@@ -15,7 +15,7 @@ const PERSONAS = [
 ];
 let activePersona = localStorage.getItem("ada_hub_persona") || "tony";
 const personaHealth = {};   // id -> "up" | "down" | "checking"
-const frameLoaded = { chat: false };
+const frameLoaded = { chat: false, remote: false };
 
 function persona() { return PERSONAS.find((p) => p.id === activePersona) || PERSONAS[0]; }
 
@@ -81,7 +81,7 @@ function syncPersona() {
 }
 
 /* ---------- tabs ---------- */
-const TABS = ["voice", "chat", "music", "photos", "personas", "board"];
+const TABS = ["voice", "chat", "music", "photos", "personas", "board", "remote"];
 $("#tabs").querySelectorAll("button").forEach((b) => {
   b.onclick = () => {
     $("#tabs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
@@ -89,6 +89,12 @@ $("#tabs").querySelectorAll("button").forEach((b) => {
     const tab = b.dataset.tab;
     if (tab === "chat" && !frameLoaded.chat) {
       frameLoaded.chat = true; $("#chat-frame").src = persona().base + "chat.html";
+    }
+    /* Guacamole lives on the tony-dell edge only — absolute URL so the hub
+       still works when opened via idc02 (same pattern as NAV_BASE). */
+    if (tab === "remote" && !frameLoaded.remote) {
+      frameLoaded.remote = true;
+      $("#remote-frame").src = "https://tony-dell.taila0626a.ts.net/apps/guac/";
     }
     if (tab === "music") musicBoot();
     if (tab === "photos") photoBoot();
