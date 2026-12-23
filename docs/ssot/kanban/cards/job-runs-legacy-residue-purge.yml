@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
-column: backlog
-updated: 2026-12-23 20:20
+column: doing
+updated: 2026-12-23 20:21
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -37,10 +37,13 @@ spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e 
   sweep died SIGTERM at ~2h partly due to collection size).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798031979
   lane: codemod
   lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 20:19
   from: chaba
@@ -96,4 +99,9 @@ comms:
 - at: 2026-12-23 20:20
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.68 > 0.7)'
+- at: 2026-12-23 20:21
+  from: mn01
+  text: claimed
 ref: OPS-3190
+claim:
+  since: 2026-12-23 20:21
