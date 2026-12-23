@@ -1,7 +1,7 @@
 id: idc02-aide-dailyaidecheck-7h-98pct-cpu
 title: idc02 dailyaidecheck ~7h at 98% CPU daily — scope audit (402min CPU on 2026-12-13 run)
 column: done
-updated: 2026-12-23 18:33
+updated: 2026-12-23 20:20
 brief: aide --update via dailyaidecheck.service running since 02:30 on idc02, 402min CPU at 98% single-core — ~7h
   wall for a daily integrity check is scope creep, not normal. Likely scanning grown paths (containers? mddb-backups?
   worktrees?). Audit /etc/aide/aide.conf + a daily check on other hosts for the same pattern; consider excluding
@@ -110,6 +110,13 @@ comms:
     wt-salvage, tony-projects, audio-cpp-eval, .hermes, micro-bench, mddb-bench, venv-embeddings, .venvs, .opencode,
     .npm, gods-eye-view, jev-bench, jev-student. KEPT under Full: all system dirs + /home/tony dotfiles (.config/.ssh/.gnupg/.local/bin).
     Gotcha found: aide 0.18 lexer reject'
+- at: 2026-12-23 20:20
+  from: chaba
+  text: '2026-12-23 Devin: Option A COMPLETE. aideinit -y finished rc=0 in 45m (vs ~12h old scope) — new aide.db
+    = 125M vs 706M (82% smaller; old kept as aide.db.pre-20261223-excludes rollback). Excludes verified working:
+    init warnings only show kept-scope files (.config/.local/state/var/log) — zero hits under CascadeProjects/backups/web-srv/data
+    trees. EXPECTED: tonight 02:30 dailyaidecheck drops from ~12h/~14h-CPU to ~30-45min (check does same walk+hash
+    as init minus DB write). Correction to my earlier'
 action:
   type: dispatch
   status: done
