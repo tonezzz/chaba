@@ -1,0 +1,66 @@
+id: colab-serve-lane-hands-off
+title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
+column: backlog
+updated: 2026-12-23 15:13
+brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
+  colab-t4-connect.mjs or fold into the same timer.
+priority: medium
+tags:
+- colab
+- litellm
+spec: 'From OPS-3161 capacity pass 2026-12-23: the colab-serve lane (scripts/colab/colab-serve-worker.ipynb — ollama
+  gemma3:12b + reverse-SSH colabtun@idc03 exposing :11434 -> upstream-fwd-11448 -> LiteLLM model colab-gemma3) is
+  DOWN: idc03:11448 accepts TCP then resets (no tunnel backend). It has NO hands-off revive path — unlike the job-console
+  lane which now has colab-t4-connect.service+.timer.
+
+
+  Constraints: (1) serve-worker and job-console are ALTERNATIVE uses of the single free-T4 session — a revive script
+  must not fight the job-console runtime; needs a mode/priority decision (serve vs batch per session). (2) Notebook
+  URL + cell layout differ (Run-all vs cell1+cell2). (3) colabtun keypair lives on idc03; health probe = curl http://100.102.134.91:11448/api/tags
+  or LiteLLM colab-gemma3 1-token probe (mcp-colab colab_model_probe).
+
+
+  Done-condition: documented decision on serve-vs-batch session arbitration + a revive path (script+unit or explicit
+  ''manual-only by design'' record) verified once live.'
+ref: OPS-3166
+comms:
+- at: 2026-12-23 15:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 102,
+    134)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab, mode, tunnel)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    http, reverse, serve)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares colab, runtime)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, ssh)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares cell, fwd)'
+- at: 2026-12-23 15:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (backlog/queued
+    shares backend)'
