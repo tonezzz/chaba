@@ -1,7 +1,7 @@
 id: wiki-table-lint-merge-verify
 title: 'wiki-table-lint: merge PR #424, verify regenerated pages stay clean'
 column: backlog
-updated: 2026-12-23 16:27
+updated: 2026-12-23 18:04
 tags:
 - wiki
 - follow-up
@@ -67,3 +67,10 @@ comms:
     ~/CascadeProjects/chaba lacks |- emitters). PREVENTION: stopped portfolio-my-page/kasset-my-page/gold-my-page
     timers on tony-dell until PR #424 merges + chaba-repo-sync delivers fix — restart them after merge (systemctl
     --user start portfolio-my-page.timer kasset-my-page.timer go'
+- at: 2026-12-23 18:04
+  from: devin
+  text: 'Verified 2026-12-23 ~18:10 ICT: /lesson wikitext path IS lint-covered. Both write modes route through WikiLessonSink.publish
+    -> MediaWikiSink.publish which calls publication.lint_wikitext_tables on the final wikitext (publication.py
+    ~L911) — covers format=wikitext verbatim AND html->wikitext conversion, in both dual (_lesson_wiki_write) and
+    wiki-primary (_lesson_wiki_primary) modes. Lint failure raises Skip -> write blocked. Only remaining gap: board-api
+    on idc03 must be redeployed/running post-'
