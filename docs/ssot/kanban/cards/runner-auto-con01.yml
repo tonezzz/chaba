@@ -8,18 +8,19 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: git fetch origin failed AND 138 commits behind last-fetched ref — clone can''t refresh (Command
-  ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'', ''fetch'', ''-q'', ''origi). Info: chaba origin is push-capable;
+note: 'Failing: chaba clone 119796 commits behind origin/master (limit 200). Info: chaba origin is push-capable;
   ada-voice: push probe fails (fatal: could not read Username for ''https://github.com'': No ) — ada-voice dispatches
   defer to a pushable host; stranded work relays via board-api; ada-pi: push probe fails (fatal: could not read
   Username for ''https://github.com'': No ) — ada-voice dispatches defer to a pushable host; stranded work relays
   via board-api; sunsynk-card: push probe fails (fatal: could not read Username for ''https://github.com'': No )
   — sunsynk-card dispatches defer to a pushable host; stranded work relays via board-api; mddb-fork: push probe
   fails (fatal: could not read Username for ''https://github.com'': No ) — mddb-fork dispatches defer to a pushable
-  host; stranded work '
+  host; stranded work relays via board-api; gods-eye-view: push probe ok — declare push:gods-eye-view in RUNNER_LABELS
+  for the fast'
 help: 'Per-check fixes:
 
-  - clone-fetch: git fetch origin fails on the host — check egress/DNS to github.com from <host>.'
+  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
+  on missing dispatch_repos helpers (idc01, 860 behind).'
 updated: '2026-12-23'
 comms:
 - at: 2026-11-26 13:30
