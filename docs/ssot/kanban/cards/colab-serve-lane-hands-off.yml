@@ -1,7 +1,7 @@
 id: colab-serve-lane-hands-off
 title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
 column: backlog
-updated: 2026-12-23 15:13
+updated: 2026-12-23 15:43
 brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
   colab-t4-connect.mjs or fold into the same timer.
 priority: medium
@@ -68,4 +68,15 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-23 by devin: serve-lane-down verified live via :11448 reset probe;
     job-console timer deployed same day'
+- at: 2026-12-23 15:43
+  from: devin
+  text: 'Implemented + deployed hands-off (commit 4211d75 on master).
+
+
+    What shipped:
+
+    - scripts/colab/colab-lane-arbitrate.mjs — single decision point per tick: fresh job-console runtime -> batch
+    already-fresh; pending demand -> batch revive (preempts live serve via Runtime->Disconnect, LiteLLM chains fall
+    through by design); no demand + no serve -> colab-serve-connect.mjs idle-fill revive. Demand = queue/demand/<pack>.json
+    markers (written by colab_pack_submit) + un-acked control/requests; markers expire'
 spec_verified: '2026-12-23'
