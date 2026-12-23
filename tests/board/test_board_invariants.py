@@ -150,3 +150,35 @@ def test_a1_ignores_unqueued_and_prose_cards(tmp_path):
               spec="restart chaba-repo-sync.timer on tony-dell"),
     ])
     assert finds == []
+
+
+def _a2(tmp_path, cards):
+    _write(tmp_path, cards)
+    orig = bi.CARD_DIR
+    bi.CARD_DIR = tmp_path
+    try:
+        return bi.check_cards()["A2"]
+    finally:
+        bi.CARD_DIR = orig
+
+
+def test_a2_counts_nonqueued_infra_cards(tmp_path):
+    # OPS-3150: backlog/review debt stays visible before strict flip
+    finds = _a2(tmp_path, [
+        _card("d1", {"type": "dispatch", "status": "idle"},
+              spec="restart chaba-repo-sync.timer on tony-dell"),
+        _card("d2", {"type": "dispatch", "status": "queued"},
+              spec="restart chaba-repo-sync.timer on tony-dell"),
+        _card("d3", {"type": "dispatch", "status": "idle"},
+              spec="restart chaba-repo-sync.timer on tony-dell",
+              ansible="na: local work"),
+    ])
+    # d1 counts (non-queued); d2 is A1 not A2; d3 exempt
+    assert len(finds) == 1 and "1 live cards" in finds[0]
+
+
+def test_a2_quiet_when_no_debt(tmp_path):
+    assert _a2(tmp_path, [
+        _card("e1", {"type": "dispatch", "status": "idle"},
+              spec="write a poem about the backlog"),
+    ]) == []

@@ -30,6 +30,14 @@ Catches the wound classes that keep recurring (see ssot.repeat-asks.yml):
       dependent forever (runner-agent read a missing blocker as
       unreleased with no comms). Scoped to backlog/doing — the claim
       queue where the gate actually bites.
+  A1  action.status == queued, live column, spec/brief/action cites
+      live infra, but no valid `ansible:` disposition — the
+      ansible-first gate (OPS-3150) holds it in strict mode; this
+      class keeps YAML-bypass writes visible.
+  A2  count-only companion to A1: every OTHER live card missing the
+      `ansible:` disposition — the pre-gate backlog debt that stays
+      invisible until each card queues. One summary finding, not a
+      per-card list.
 
 Read-only by design: prints findings; --alert writes one focus-inbox
 file per violation class with findings (deduped by filename, so a
@@ -164,8 +172,9 @@ def _blocked_by_targets() -> set:
 def check_cards():
     now = dt.datetime.now()
     finds = {k: [] for k in ("R1", "R2", "R3", "R4", "V1", "S1", "S2",
-                             "Q1", "D1", "A1")}
+                             "Q1", "D1", "A1", "A2")}
     pending_bb = []  # (cid, blocked_by) — resolved after the card scan
+    a2_count = 0     # A2: live non-queued cards missing ansible:
     for p in sorted(CARD_DIR.glob("*.yml")):
         try:
             c = yaml.safe_load(p.read_text()) or {}
@@ -250,14 +259,17 @@ def check_cards():
         # `ansible:` disposition — the ansible-first gate holds it in
         # strict mode and warns in warn mode; this class keeps the
         # debt visible on the board even for YAML-bypass writes that
-        # skipped the board-api door warnings. Queued-scope only:
-        # backlog cards aren't in the claim pipeline yet and the gate
-        # catches them when they queue.
-        if col in ("backlog", "doing") and \
-                str(act.get("status") or "") == "queued":
-            agap = dr.ansible_disposition_gap(c)
-            if agap:
+        # skipped the board-api door warnings. Queued offenders are
+        # A1; every OTHER live card missing the disposition counts
+        # into A2 so the pre-gate backlog debt stays visible before
+        # it stalls the queue at strict flip.
+        agap = dr.ansible_disposition_gap(c)
+        if agap:
+            if col in ("backlog", "doing") and \
+                    str(act.get("status") or "") == "queued":
                 finds["A1"].append(f"{cid}: queued — {agap}")
+            else:
+                a2_count += 1
 
         # D1 collects here; resolution needs the whole-board index so
         # it runs once after the scan, and only when something carries
@@ -277,6 +289,12 @@ def check_cards():
                 finds["D1"].append(
                     f"{cid}: blocked_by {', '.join(missing)} resolves "
                     "to no card (cards/ or archive/)")
+    if a2_count:
+        finds["A2"].append(
+            f"{a2_count} live cards cite infra without an `ansible:` "
+            "disposition (queued offenders are class A1) — pre-gate "
+            "backlog debt; each needs ansible: <playbook> or "
+            "`na: <reason>` before KANBAN_ANSIBLE_GATE=strict")
     return finds
 
 
@@ -315,6 +333,7 @@ def write_alerts(finds):
         "S1": "stale-running-claims", "S2": "parked-doing-claims",
         "Q1": "starved-queued-cards", "D1": "dangling-blocked-by",
         "A1": "missing-ansible-disposition",
+        "A2": "ansible-disposition-backlog-debt",
     }
     today = dt.date.today().isoformat()
     wrote = []

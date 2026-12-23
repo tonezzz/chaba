@@ -131,6 +131,30 @@ class AnsibleDispositionTest(unittest.TestCase):
             self.assertTrue(self.mod.ansible_disposition_gap(
                 self._card(ansible=v)), v)
 
+    def test_free_text_is_not_a_disposition(self):
+        # OPS-3150 weakpoint fix: 'yes'/'done' used to pass the gate —
+        # only a path/file-ish value or prefix+reason counts
+        for v in ("yes", "done", "idk", "handled"):
+            self.assertTrue(self.mod.ansible_disposition_gap(
+                self._card(ansible=v)), v)
+
+    def test_exempt_prefixes_with_reason(self):
+        for v in ("manual: tony does it by hand",
+                  "waived: covered by deploy-runner-tools.yml",
+                  "skip: read-only audit"):
+            self.assertEqual(self.mod.ansible_disposition_gap(
+                self._card(ansible=v)), "", v)
+
+    def test_action_script_cmd_counts_as_infra_surface(self):
+        # infra refs hiding in action.script.cmd can no longer bypass
+        # the gate behind a prose-only spec
+        c = self._card(spec="prose only", action={
+            "status": "queued", "type": "script",
+            "script": {"cmd": "ssh idc03 systemctl restart foo"}})
+        self.assertTrue(self.mod.ansible_disposition_gap(c))
+        c["action"]["script"]["cmd"] = "echo hi"
+        self.assertEqual(self.mod.ansible_disposition_gap(c), "")
+
     def test_prose_spec_exempt(self):
         self.assertEqual(self.mod.ansible_disposition_gap(
             self._card(spec="write a poem about the backlog")), "")

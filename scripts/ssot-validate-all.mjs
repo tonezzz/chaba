@@ -295,17 +295,26 @@ KANBAN_SSOT = '${SSOT_DIR}/kanban/ssot.kanban.yml'
 COLUMN_ENUM_FALLBACK = {'backlog', 'doing', 'review', 'done', 'lab'}
 SPEC_FRESHNESS_FALLBACK_DAYS = 90
 
-INFRA_RE = re.compile(
-    r'(?:'
-    r'\\b(?:tony-omen|tony-dell|tony-macbook|kk-macbook|kk-mac|'
-    r'michael-ha|mn01|idc0[1-9]|con0[1-9])\\b'
-    r'|[\\w.-]+\\.taila0626a\\.ts\\.net'
-    r'|\\b[a-zA-Z0-9_.-]+\\.(?:service|timer|socket|path|mount)\\b'
-    r'|\\b(?:sensor|binary_sensor|switch|light|fan|media_player|person|'
-    r'script|automation|input_boolean|input_number|input_select|'
-    r'input_datetime|zone|device_tracker|weather|sun)\\.[a-z0-9_]+\\b'
-    r')'
-)
+# OPS-3150: prefer card_schema.infra_re() — it merges ansible
+# inventory hostnames into the base alternation so the lint corpus
+# tracks ansible/inventory/hosts.yml without a code edit. Static
+# fallback keeps the gate alive if the import path breaks.
+try:
+    sys.path.insert(0, '${SSOT_DIR}/../../scripts/board')
+    import card_schema as _card_schema
+    INFRA_RE = _card_schema.infra_re()
+except Exception:
+    INFRA_RE = re.compile(
+        r'(?:'
+        r'\\b(?:tony-omen|tony-dell|tony-macbook|kk-macbook|kk-mac|'
+        r'michael-ha|mn01|idc0[1-9]|con0[1-9])\\b'
+        r'|[\\w.-]+\\.taila0626a\\.ts\\.net'
+        r'|\\b[a-zA-Z0-9_.-]+\\.(?:service|timer|socket|path|mount)\\b'
+        r'|\\b(?:sensor|binary_sensor|switch|light|fan|media_player|person|'
+        r'script|automation|input_boolean|input_number|input_select|'
+        r'input_datetime|zone|device_tracker|weather|sun)\\.[a-z0-9_]+\\b'
+        r')'
+    )
 
 
 def _kanban_lint_sev(lint_cfg, rule):

@@ -187,6 +187,7 @@ _sync_one "scripts/devin/claude-dispatch.sh"      "$BIN/claude-dispatch"
 _sync_one "scripts/devin/devin-dispatch-prune.sh" "$BIN/devin-dispatch-prune"
 _sync_one "scripts/devin/dispatch-queue.sh"       "$BIN/dispatch-queue"
 _sync_one "scripts/board/dispatch_repos.py"       "$BIN/dispatch_repos.py"
+_sync_one "scripts/board/card_schema.py"          "$BIN/card_schema.py"
 _sync_one "scripts/devin/devin-dispatch-watch.sh" "$BIN/devin-dispatch-watch"
 
 # --- repos.conf audit (card: audit dispatch_repos.conf drift in the same
