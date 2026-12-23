@@ -29,10 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:22
-  from: devin
-  text: 'phone-cmd: exec echo LHOST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
-    ''nc -vz -w3 127.0.0.1 4096''" 2>&1 | tail -1); true'
 - at: 2026-12-21 17:24
   from: chaba
   text: '[honor-x5d] phone-cmd `exec echo LHOST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
@@ -1350,6 +1346,14 @@ comms:
     ''cd \$HOME/CascadeProjects/chaba && echo H:\$(hostname) S:\$(git rev-parse --short HEAD) C:\$(git status --short|wc
     -l) A:\$(ansible-playbook --version 2>/dev/null | sed -n \"s/.*core \\([0-9.]*\\).*/\\1/p\" | head -1)''" 2>&1;
     echo RC:$?; true'
+- at: 2026-12-23 18:01
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes -oConnectTimeout=8
+    tony@100.68.142.13 ''cd \$HOME/`:
+
+    H:tony-dell S:75bf94d6441 C:27 A:2.20.1
+
+    RC:0'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
