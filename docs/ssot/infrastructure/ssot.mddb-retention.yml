@@ -202,12 +202,15 @@ sweeps:
       collection) but deletes up to 1000/call — daily expiry (~15k) drains
       in tens of minutes inside the 3h job cap. First sweep on the cms
       bank — BANK_URLS.cms resolves MDDB_CMS_URL/MDDB_BASE -> :11027.
-      KNOWN RESIDUE: the ~328k docs written before meta.ts existed have
-      no ts field, so neither the read filter nor this sweep matches
-      them — they are permanent bounded residue (no backfill per
-      job-run-distill-mddb-scan-fix). A one-off purge would need an
-      export+contentMd-ts_end-parse pass; only worth it if the residue
-      itself becomes a problem.
+      KNOWN RESIDUE: the ~300-500k docs written before meta.ts existed
+      have no ts field, so neither the read filter nor this sweep matches
+      them (card job-runs-legacy-residue-purge, 2026-12-23). The one-off
+      purge is scripts/ops/mddb-jobruns-residue-purge.py: export-spool ->
+      contentMd ts_end parse -> delete-batch drain -> stats; --dry-run
+      default, --apply deletes only ts-less docs older than the window.
+      Byte reclaim still needs the offline compact lane (no /v1/compact
+      endpoint) — weekly job:mddb-cms-compact picks it up via the size
+      gate.
 
 external_enforcement:
   - collection: device-telemetry
