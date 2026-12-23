@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 09:56
+updated: 2026-12-23 09:58
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,11 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 16:47
-  from: devin
-  text: 'phone-cmd: exec ssh -f -N -o BatchMode=yes -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096
-    tony@100.72.146.39 2>&1; rc=$?; sleep 2; echo TUNNEL_RC:$rc; pgrep -af "4096:100.123.163.11:4096"; curl -sS
-    -o /dev/null -w "HEALTH:%{http_code}\n" --max-time 8 http://127.0.0.1:4096/global/health'
 - at: 2026-12-21 16:48
   from: chaba
   text: '[honor-x5d] phone-cmd `exec ssh -f -N -o BatchMode=yes -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096
@@ -1338,6 +1333,14 @@ comms:
     adb at 09:56 for native revive test; watch`:
 
     unknown command ''revive'' — native allowlist: status location photo mic wake'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''R=\$HOME/CascadeProjects/cha`:
+
+    RC:0
+
+    RC:0'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,

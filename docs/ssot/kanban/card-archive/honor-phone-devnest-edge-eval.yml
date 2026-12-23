@@ -156,3 +156,8 @@ comms:
   text: '[honor-x5d] phone-cmd `exec pkill -x sshd; sleep 1; sshd -p 8022; sleep 1; pgrep -x sshd`:
 
     22011'
+- at: 2026-12-21 16:47
+  from: devin
+  text: 'phone-cmd: exec ssh -f -N -o BatchMode=yes -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096
+    tony@100.72.146.39 2>&1; rc=$?; sleep 2; echo TUNNEL_RC:$rc; pgrep -af "4096:100.123.163.11:4096"; curl -sS
+    -o /dev/null -w "HEALTH:%{http_code}\n" --max-time 8 http://127.0.0.1:4096/global/health'
