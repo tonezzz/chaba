@@ -29,12 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:16
-  from: devin
-  text: 'phone-cmd: exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:''ssh
-    -q -oBatchMode=yes tony@100.72.146.39 nc 100.123.163.11 4096'' >/dev/null 2>&1 & sleep 2; echo PROXY:$(pgrep
-    -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time 8 http://127.0.0.1:4096/global/health
-    2>&1; echo RC:$?; true'
 - at: 2026-12-21 17:18
   from: chaba
   text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
@@ -1345,6 +1339,13 @@ comms:
     test, SYSTEM_ALERT_WINDOW granted via ad`:
 
     unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native must
+    stay quiet)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -44, "uptime": "up 5 hours, 29 minutes", "last_gps": null, "last_telemetry": "2026-12-23T07:27:24.504326+00:00"}'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
