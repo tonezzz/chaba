@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
 column: backlog
-updated: 2026-12-22 20:22
+updated: 2026-12-23 08:58
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -181,4 +181,11 @@ comms:
     60s->2m, telemetry-ha-push-ada 60s->2m, staleness-sentinel 2m->5m (both hosts). Verified TimeoutStartUSec on-host
     after converge. report-distill dropped: master already runs it on idc03 with a 60m cap. Remaining: structural-overlap
     jobs (cam-frame-refresh) and full-repr'
+- at: 2026-12-23 08:58
+  from: chaba
+  text: 'Batch 3 done 2026-12-23 (PR #414, master 9a59fcbe54b): ops-health-report cap 2m->5m; cam-frame-refresh
+    cap 10s->30s; mddb-ops restart cadence 24h -> 6h (OnCalendar 04,10,16,22:30) = the pre-registered experiment
+    starts now, review 2026-12-30 against the mddb-memory-sampler series. Success: 0 /health failures, <=4 restarts/day,
+    max memory.current < MemoryHigh; fail -> revert to 24h and optimize the ops write path. Verified on-host: OnCalendar
+    04,10,16,22:30, ops-health-report 5min, cam-frame-refr'
 spec_verified: '2026-12-22'
