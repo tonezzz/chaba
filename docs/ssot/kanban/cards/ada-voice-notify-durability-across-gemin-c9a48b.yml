@@ -1,7 +1,7 @@
 id: ada-voice-notify-durability-across-gemin-c9a48b
 title: 'ada-voice: notify durability across Gemini Live provider swaps + reconnect observability'
-column: doing
-updated: 2026-12-23 12:15
+column: review
+updated: 2026-12-23 12:19
 priority: high
 tags:
 - ada-voice
@@ -45,13 +45,16 @@ spec: 'Four items, all in ada-voice pwa_server.py + backend/realtime_provider.py
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1798000322
   lane: devin
   lane_source: fallback
   runner: tony-dell
   attempts: 1
   task_id: 25691223-115904-four-items-all-in-ada-voice-pw
+  result: 'exit=0 s.image.version=1.11.0, org.opencontainers.image.licenses=MIT) | devin-task-25691223-115904-four-items-all-in-ada-voice-pw.service:
+    Consumed 5min 47.265s CPU time over 16min 6.138s wall clock time, 1.9G memory peak, 913.1M memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-23 11:32
   from: chaba
@@ -168,9 +171,24 @@ comms:
     closed-guards + close() cancels tracked _flush_task; L3 sess.notify_parked (bounded 20 drop-oldest) drained
     urgent-first post-reconnect AND on any successful notify; L4 three INFO logs (resumption handle change, context
     rotate, client-PCM silence>120s — log on'
+- at: 2026-12-23 12:19
+  from: tony-dell
+  text: 'finished (ok): exit=0 s.image.version=1.11.0, org.opencontainers.image.licenses=MIT) | devin-task-25691223-115904-four-items-all-in-ada'
+- at: 2026-12-23 12:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 12:19
+  from: chaba
+  text: pushed dispatch/25691223-115904-four-items-all-in-ada-voice-pw to origin
+- at: 2026-12-23 12:19
+  from: chaba
+  text: 'test gate failed — merge held: tests/test_notify_durability.py::ObservabilityLogTests::test_resumption_handle_update_logged_on_change_only'
+- at: 2026-12-23 12:19
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
 note: 'Server-side half of gemini-live-1008-flaps-on-chaba-phone-te-53041b (ADA-3057). Design/analysis: chaba docs/ssot/jobs/ada/2026-12-23-gemini-live-1008-flaps-design.yml
   — journal-verified on idc03 2026-12-22.'
 ref: ADA-3138
 claim:
   since: 2026-12-23 11:58
-  session: 25691223-115904-four-items-all-in-ada-voice-pw
+review_kind: verify
