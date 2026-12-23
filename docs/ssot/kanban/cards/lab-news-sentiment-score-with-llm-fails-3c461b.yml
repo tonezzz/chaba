@@ -1,7 +1,7 @@
 id: lab-news-sentiment-score-with-llm-fails-3c461b
 title: 'lab: news_sentiment score_with_llm fails-fast on first timeout + default summary model is a proven trap'
 column: doing
-updated: 2026-12-23 15:19
+updated: 2026-12-23 15:22
 priority: medium
 tags:
 - gold-thb-usd
@@ -152,6 +152,13 @@ comms:
   from: devin
   text: picked up — fixing score_with_llm timeout fail-fast + summary-lane default in news_sentiment.py; will add
     mocked retry tests + trail doc
+- at: 2026-12-23 15:22
+  from: devin
+  text: 'done — commit 2c941960c84 on dispatch/20261223-151719-found-during-ops-2827-live-ver. (1) score_with_llm
+    now continues to next key on _RETRYABLE_NET transport failures, bounded at LLM_MAX_TIMEOUTS=2; parse/programming
+    errors still fail fast. (2) NEWS_SENTIMENT_LLM_MODEL default summary -> gemini-2.5-flash-lite. Lexicon fallback
+    untouched. Verified: 20/20 unittests (new tests/test_news_sentiment_llm_retry.py, 11 tests) + live dry-run on
+    mn01 scored n=30 scorer=llm with no env override. Trail: doc'
 action:
   type: dispatch
   status: running
