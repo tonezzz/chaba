@@ -34,8 +34,9 @@
 #     (2026-12-07, card local-bin-drift-check-beyond-runner-agent —
 #     desktop-standard.sh had been a manual copy that drifted AHEAD of
 #     repo with the power-profile block; ansible is now the single
-#     canonical deploy path, tracked in
-#     scripts/devin/local-bin-deploys.manifest.json).
+#     canonical deploy path, tracked in the deploys section of
+#     scripts/devin/runner-tooling.manifest.json — catalog v2,
+#     OPS-3151; formerly local-bin-deploys.manifest.json).
 #   xfconf keyboard-layout channel (us,th + grp:win_space_toggle) ->
 #     Thai input in the XFCE/CRD session, desktop-standard.sh parity
 #     (2026-12-07 — GNOME input-sources alone never reached XFCE;
@@ -212,7 +213,7 @@
     # drifted AHEAD of repo (power-profile block) and a repo-driven
     # redeploy would have regressed the host. scripts/devin/ is the
     # single canonical source now; drift is audited by
-    # scripts/devin/local-bin-deploys.manifest.json via
+    # scripts/devin/runner-tooling.manifest.json deploys via
     # runner-fleet-health.py.
     - name: Deploy desktop-standard script (repo-canonical source)
       ansible.builtin.copy:

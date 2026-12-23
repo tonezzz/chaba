@@ -2,12 +2,18 @@
 # audit-runner-tools.yml — fleet drift audit for ~/.local/bin runner tools.
 #
 # Read-only companion to scripts/devin/sync-runner-tools.sh (job
-# 2026-11-18-runner-tooling-selfheal-sync, OPS-1026). For each host it
-# compares sha256 of the installed snapshot against the CONTENT PINS in
-# the controller's scripts/devin/runner-tooling.manifest.json — not against
-# that host's checkout, which can be ahead of or behind master and used to
-# create false DRIFT reports. Prints one line per tool:
-#   OK / DRIFT / MISSING-DEST
+# 2026-11-18-runner-tooling-selfheal-sync, OPS-1026). Catalog v2
+# (OPS-3151): the audit is driven by scripts/devin/runner-tooling.manifest.json
+# via scripts/devin/tooling_catalog.py — pinned tools compare sha256 of the
+# installed snapshot against the CONTENT PINS (not against that host's
+# checkout, which can be ahead of or behind master and used to create
+# false DRIFT reports); deploys-registry entries byte-check against the
+# source blob at origin/master as report-only DRIFT-INFO/MISSING-INFO;
+# and an UNCATALOGED pass lists ~/.local/bin binaries the catalog doesn't
+# account for (package-managed names filtered). Actionable tokens:
+#   OK / DRIFT / MISSING-DEST      -> runner-drift-rearm.py drift card
+#   DRIFT-INFO / MISSING-INFO /
+#   UNJUDGED / UNCATALOGED         -> report artifact + catalog-gaps card
 #
 # Usage (from ansible/ on the controller):
 #   ansible-playbook playbooks/audit-runner-tools.yml
@@ -22,39 +28,117 @@
   become: false  # read-only audit of the login user's files — no sudo
   strategy: free
   vars:
-    tool_pins: "{{ lookup('file', playbook_dir + '/../../scripts/devin/runner-tooling.manifest.json') | from_json }}"
-    runner_tools:
-      - dest: runner-agent
-        pin: "{{ tool_pins.tools.runner_agent.sha256 }}"
-      - dest: devin-dispatch
-        pin: "{{ tool_pins.tools.devin_dispatch.sha256 }}"
-      - dest: claude-dispatch
-        pin: "{{ tool_pins.tools.claude_dispatch.sha256 }}"
-      - dest: devin-dispatch-prune
-        pin: "{{ tool_pins.tools.devin_dispatch_prune.sha256 }}"
-      - dest: dispatch-queue
-        pin: "{{ tool_pins.tools.dispatch_queue.sha256 }}"
-      - dest: dispatch_repos.py
-        pin: "{{ tool_pins.tools.dispatch_repos.sha256 }}"
+    # v2 catalog (OPS-3151): tools pins + deploys registry + external
+    # pointers + package-managed filters, all computed controller-side
+    # by scripts/devin/tooling_catalog.py. want-sha for deploys is
+    # sha256 of the source blob at origin/master — the same reference
+    # runner-fleet-health.py judges against.
+    catalog: "{{ lookup('pipe', 'python3 ' ~ playbook_dir ~ '/../..' ~ '/scripts/devin/tooling_catalog.py --repo ' ~ playbook_dir ~ '/../..' ~ ' --audit-context') | from_json }}"
 
   tasks:
-    - name: Compare installed tools against controller pins
+    - name: Compare installed tools against controller catalog
       ansible.builtin.shell: |
         set -u
         python3 <<'PYEOF'
-        import hashlib, os
-        tools = {{ runner_tools | to_json }}
-        for t in tools:
-            dst = os.path.expanduser("~/.local/bin/" + t["dest"])
-            if not os.path.isfile(dst):
-                print(f"MISSING-DEST {t['dest']}")
+        import fnmatch, hashlib, json, os
+        host = "{{ inventory_hostname }}"
+        cat = json.loads(os.environ["AUDIT_CATALOG"])
+        BIN = os.path.expanduser("~/.local/bin/")
+        pkg = cat.get("package") or {}
+        pkg_names = set(pkg.get("names") or [])
+        pkg_prefixes = pkg.get("prefixes") or []
+        pkg_patterns = pkg.get("patterns") or []
+        link_markers = pkg.get("link_markers") or []
+
+        def sha12(p):
+            try:
+                with open(p, 'rb') as fh:
+                    return hashlib.sha256(fh.read()).hexdigest()[:12]
+            except Exception:
+                return None
+
+        def is_pkg_link(name):
+            p = os.path.join(BIN, name)
+            if not os.path.islink(p):
+                return False
+            try:
+                tgt = os.path.realpath(p)
+            except Exception:
+                return False
+            return any(m in tgt for m in link_markers)
+
+        def pkg_managed(name):
+            return (name in pkg_names
+                    or any(name.startswith(x) for x in pkg_prefixes)
+                    or any(fnmatch.fnmatch(name, x) for x in pkg_patterns)
+                    or is_pkg_link(name))
+
+        # --- pinned tools: OK / DRIFT / MISSING-DEST. Leaf-class tools
+        # are update-only — a missing leaf dest is INFO, not drift
+        # (verify-runner-tools-sync.yml documents leaf absence as normal).
+        for t in cat.get("tools") or []:
+            dst = os.path.join(BIN, t["dest"])
+            if not os.path.exists(dst):
+                tok = ("MISSING-DEST" if t.get("class") == "required"
+                       else "MISSING-INFO")
+                print(f"{tok} {t['dest']}")
                 continue
-            with open(dst, 'rb') as fh:
-                d = hashlib.sha256(fh.read()).hexdigest()[:12]
-            p = t["pin"][:12]
+            d = sha12(dst)
+            p = (t.get("sha256") or "")[:12]
             print(("OK     " if p == d else "DRIFT  ") +
                   f"{t['dest']} pin={p} inst={d}")
+
+        # --- deploys registry (catalog v2): byte-check vs the repo
+        # source, REPORT-ONLY — repair stays with each entry's declared
+        # delivery path (ansible playbook / manual redeploy) and the
+        # fleet-health local-bin violations. Manual-delivery drift is
+        # always INFO by construction here.
+        nd = 0
+        for t in cat.get("deploys") or []:
+            hosts = t.get("hosts") or []
+            if hosts and host not in hosts:
+                continue
+            nd += 1
+            dst = os.path.join(BIN, t["dest"])
+            want = (t.get("want_sha256") or "")[:12]
+            if not os.path.exists(dst):
+                print(f"MISSING-INFO {t['dest']} ({t.get('source') or '?'})")
+                continue
+            if not want:
+                print(f"UNJUDGED {t['dest']} source unreadable on controller")
+                continue
+            d = sha12(dst)
+            if d != want:
+                print(f"DRIFT-INFO {t['dest']} want={want} inst={d} "
+                      f"({t.get('source') or '?'})")
+        if nd:
+            print(f"DEPLOYS-CHECKED {nd}")
+
+        # --- uncataloged binaries (OPS-3151): anything in ~/.local/bin
+        # the catalog doesn't account for and no package manager owns.
+        # Report-only — a human decides pin / declare leaf / remove.
+        known = set()
+        for t in cat.get("tools") or []:
+            known.add(t["dest"])
+        for t in cat.get("deploys") or []:
+            hosts = t.get("hosts") or []
+            if not hosts or host in hosts:
+                known.add(t["dest"])
+        for e in cat.get("external") or []:
+            known.update(e.get("bins") or [])
+        try:
+            names = os.listdir(BIN)
+        except Exception:
+            names = []
+        for n in sorted(names):
+            if n.startswith(".") or n in known:
+                continue
+            if pkg_managed(n):
+                continue
+            print(f"UNCATALOGED {n}")
         PYEOF
+      environment:
+        AUDIT_CATALOG: "{{ catalog | to_json }}"
       args:
         executable: /bin/bash
       register: audit
@@ -124,7 +208,7 @@
           {%- set out = [] -%}
           {%- for h in audited_hosts -%}
             {%- set lines = (hostvars[h].audit.stdout_lines | default([])) if (h in hostvars and hostvars[h].audit is defined) else [] -%}
-            {%- set bad = lines | select('match', '^(DRIFT|MISSING-DEST)') | list -%}
+            {%- set bad = lines | select('match', '^(DRIFT |MISSING-DEST)') | list -%}
             {%- if bad | length > 0 -%}{%- set _ = out.append({'host': h, 'issues': bad}) -%}{%- endif -%}
           {%- endfor -%}
           {{ out }}
@@ -132,7 +216,7 @@
           {%- set out = [] -%}
           {%- for h in audited_hosts -%}
             {%- set lines = (hostvars[h].audit.stdout_lines | default([])) if (h in hostvars and hostvars[h].audit is defined) else [] -%}
-            {%- set bad = lines | select('match', '^(DRIFT|MISSING-DEST)') | list -%}
+            {%- set bad = lines | select('match', '^(DRIFT |MISSING-DEST)') | list -%}
             {%- if bad | length > 0 -%}{%- set _ = out.append(h ~ ':' ~ (bad | length)) -%}{%- endif -%}
           {%- endfor -%}
           {{ out | join('|') }}

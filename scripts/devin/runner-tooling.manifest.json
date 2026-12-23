@@ -1,47 +1,1106 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "updated": "2026-12-23",
-  "purpose": "Content pins for the single-file tools that scripts/devin/sync-runner-tools.sh installs into ~/.local/bin. A change to any source below MUST update its sha256 in the SAME commit: tests/board/test_runner_tooling_contract.py fails CI otherwise, sync-runner-tools.sh refuses to install an unpinned/mismatched source, and runner-fleet-health.py compares every host's installed and checkout copies against these pins read from origin/master (never from the host's possibly-stale checkout).",
+  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
       "dest": "runner-agent",
-      "sha256": "5369010ce441c376aaeeb8111e67b78bdd15376e5df5ffdd08749a79b17bf07b"
+      "sha256": "5369010ce441c376aaeeb8111e67b78bdd15376e5df5ffdd08749a79b17bf07b",
+      "class": "required",
+      "delivery": [
+        "repo-sync",
+        "self-update",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": true,
+      "update_policy": "content-pin",
+      "note": "claim path; _self_update() is the fast path, sync-runner-tools.sh + deploy-runner-tools.yml the convergers"
     },
     "devin_dispatch": {
       "source": "scripts/devin/devin-dispatch.sh",
       "dest": "devin-dispatch",
-      "sha256": "7f39ebe643405126b7940faf8612f2f8a4cd05bbc70c84c9a56906fa3178efff"
+      "sha256": "7f39ebe643405126b7940faf8612f2f8a4cd05bbc70c84c9a56906fa3178efff",
+      "class": "required",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": true,
+      "update_policy": "content-pin",
+      "note": "dispatch session starter; absent only where no devin executor is declared"
     },
     "claude_dispatch": {
       "source": "scripts/devin/claude-dispatch.sh",
       "dest": "claude-dispatch",
-      "sha256": "c77b463bf2db37562fa7399905ec0dadd99c36e2d45373dc7c057210900a3fa5"
+      "sha256": "c77b463bf2db37562fa7399905ec0dadd99c36e2d45373dc7c057210900a3fa5",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": false,
+      "update_policy": "content-pin",
+      "note": "leaf: update-only in repo-sync, never bootstrapped without provisioning evidence"
     },
     "devin_dispatch_prune": {
       "source": "scripts/devin/devin-dispatch-prune.sh",
       "dest": "devin-dispatch-prune",
-      "sha256": "c769a01e41f2c74149e1132481da1bef5f92a2587c1d874f76155f4a67aa28dc"
+      "sha256": "c769a01e41f2c74149e1132481da1bef5f92a2587c1d874f76155f4a67aa28dc",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": false,
+      "update_policy": "content-pin",
+      "note": "leaf: dell-local timer tool"
     },
     "dispatch_queue": {
       "source": "scripts/devin/dispatch-queue.sh",
       "dest": "dispatch-queue",
-      "sha256": "8e083ef8d05f059f0b38ea5cd517317d6efbd535febba5ad8c30621f302b311a"
+      "sha256": "8e083ef8d05f059f0b38ea5cd517317d6efbd535febba5ad8c30621f302b311a",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": false,
+      "update_policy": "content-pin",
+      "note": "leaf: dell-local queue tool"
     },
     "dispatch_repos": {
       "source": "scripts/board/dispatch_repos.py",
       "dest": "dispatch_repos.py",
-      "sha256": "338c529a3cc2d9264ba61ddc047fd1af514cdf5e4bd3bd4f739629eb04f10330"
+      "sha256": "338c529a3cc2d9264ba61ddc047fd1af514cdf5e4bd3bd4f739629eb04f10330",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": false,
+      "update_policy": "content-pin",
+      "note": "leaf: update-only shadow of the checkout copy in runner-agent.dr_module()"
     },
     "card_schema": {
       "source": "scripts/board/card_schema.py",
       "dest": "card_schema.py",
-      "sha256": "f1b81fa3f5ab9148c4c8e504b32215ffbf7c2721b401413434d1e6bdb6b557d6"
+      "sha256": "f1b81fa3f5ab9148c4c8e504b32215ffbf7c2721b401413434d1e6bdb6b557d6",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": false,
+      "update_policy": "content-pin",
+      "note": "leaf: card-schema lib shadow for dispatch worktrees; repo-sync update-only (no _provisioned case), deploy-runner-tools.yml still converges it"
     },
     "devin_dispatch_watch": {
       "source": "scripts/devin/devin-dispatch-watch.sh",
       "dest": "devin-dispatch-watch",
-      "sha256": "51ddc92229a5106dd1fcb57e3a5faff636b18842887757a3282c026fbd425792"
+      "sha256": "51ddc92229a5106dd1fcb57e3a5faff636b18842887757a3282c026fbd425792",
+      "class": "leaf",
+      "delivery": [
+        "repo-sync",
+        "ansible"
+      ],
+      "scope": "runner-fleet",
+      "bootstrap": true,
+      "update_policy": "content-pin",
+      "note": "job ledger terminal writer; sync installs only where watch units exist (provisioned-gated)"
     }
+  },
+  "deploys": {
+    "dell_restic_backup": {
+      "dest": "dell-restic-backup.sh",
+      "source": "ansible/files/tony-dell/local-bin/dell-restic-backup.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "dell_restic_offsite_copy": {
+      "dest": "dell-restic-offsite-copy.sh",
+      "source": "ansible/files/tony-dell/local-bin/dell-restic-offsite-copy.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "dell_mcp_debug_h3_sync": {
+      "dest": "mcp-debug-h3-sync.sh",
+      "source": "ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "dell_nbapi": {
+      "dest": "nbapi",
+      "source": "ansible/files/tony-dell/local-bin/nbapi",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "dell_nlm": {
+      "dest": "nlm",
+      "source": "ansible/files/tony-dell/local-bin/nlm",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "dell_nlm_add": {
+      "dest": "nlm-add",
+      "source": "ansible/files/tony-dell/local-bin/nlm-add",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "dell_sidecar_collector": {
+      "dest": "sidecar-collector",
+      "source": "ansible/files/tony-dell/local-bin/sidecar-collector",
+      "hosts": [
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-dell-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_audit_cast": {
+      "dest": "audit-cast.sh",
+      "source": "ansible/files/tony-omen/local-bin/audit-cast.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_cast_browser_server": {
+      "dest": "cast-browser-server.mjs",
+      "source": "ansible/files/tony-omen/local-bin/cast-browser-server.mjs",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_cast_ha_selected": {
+      "dest": "cast-ha-selected.sh",
+      "source": "ansible/files/tony-omen/local-bin/cast-ha-selected.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_cast_stream_http": {
+      "dest": "cast-stream-http.sh",
+      "source": "ansible/files/tony-omen/local-bin/cast-stream-http.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_gev_workspace_guard": {
+      "dest": "gev-workspace-guard.sh",
+      "source": "ansible/files/tony-omen/local-bin/gev-workspace-guard.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_gev_workspace": {
+      "dest": "gev-workspace.sh",
+      "source": "ansible/files/tony-omen/local-bin/gev-workspace.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_ha_stall_watchdog": {
+      "dest": "ha-stall-watchdog.sh",
+      "source": "ansible/files/tony-omen/local-bin/ha-stall-watchdog.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_notebooklm_rest_auth_refresh": {
+      "dest": "notebooklm-rest-auth-refresh",
+      "source": "ansible/files/tony-omen/local-bin/notebooklm-rest-auth-refresh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_ollama_warm_bge": {
+      "dest": "ollama-warm-bge.sh",
+      "source": "ansible/files/tony-omen/local-bin/ollama-warm-bge.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_plug_watch": {
+      "dest": "plug-watch.py",
+      "source": "ansible/files/tony-omen/local-bin/plug-watch.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_rika_cloud_watchdog": {
+      "dest": "rika-cloud-watchdog.py",
+      "source": "ansible/files/tony-omen/local-bin/rika-cloud-watchdog.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_sidecar_collector": {
+      "dest": "sidecar-collector",
+      "source": "ansible/files/tony-omen/local-bin/sidecar-collector",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "omen_wake_screens": {
+      "dest": "wake-screens-on-activity.sh",
+      "source": "ansible/files/tony-omen/local-bin/wake-screens-on-activity.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-omen-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc02_gdrive_backup": {
+      "dest": "gdrive-backup.sh",
+      "source": "ansible/files/idc02/local-bin/gdrive-backup.sh",
+      "hosts": [
+        "idc02"
+      ],
+      "required": true,
+      "deploy": "ansible:idc02-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc02_wp_watch": {
+      "dest": "wp-watch.py",
+      "source": "ansible/files/idc02/local-bin/wp-watch.py",
+      "hosts": [
+        "idc02"
+      ],
+      "required": true,
+      "deploy": "ansible:idc02-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc02_sidecar_collector": {
+      "dest": "sidecar-collector",
+      "source": "ansible/files/idc02/local-bin/sidecar-collector",
+      "hosts": [
+        "idc02"
+      ],
+      "required": true,
+      "deploy": "ansible:idc02-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc02_trip_wiki_refresh": {
+      "dest": "trip-wiki-refresh.sh",
+      "source": "ansible/files/idc02/local-bin/trip-wiki-refresh.sh",
+      "hosts": [
+        "idc02"
+      ],
+      "required": true,
+      "deploy": "ansible:idc02-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_litellm_liveliness_guard": {
+      "dest": "litellm-liveliness-guard.sh",
+      "source": "ansible/files/idc03/local-bin/litellm-liveliness-guard.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_obsidian_vault_backup": {
+      "dest": "obsidian-vault-backup.sh",
+      "source": "ansible/files/idc03/local-bin/obsidian-vault-backup.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_or_key_watch": {
+      "dest": "or-key-watch.py",
+      "source": "ansible/files/idc03/local-bin/or-key-watch.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_rika_hmi_watch": {
+      "dest": "rika-hmi-watch.sh",
+      "source": "ansible/files/idc03/local-bin/rika-hmi-watch.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_wp_heartbeat": {
+      "dest": "wp-heartbeat.py",
+      "source": "ansible/files/idc03/local-bin/wp-heartbeat.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_yomi_backup": {
+      "dest": "yomi-backup.sh",
+      "source": "ansible/files/idc03/local-bin/yomi-backup.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "idc03_sidecar_collector": {
+      "dest": "sidecar-collector",
+      "source": "ansible/files/idc03/local-bin/sidecar-collector",
+      "hosts": [
+        "idc03"
+      ],
+      "required": true,
+      "deploy": "ansible:idc03-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "macbook_lid_blank_watch": {
+      "dest": "lid-blank-watch",
+      "source": "ansible/files/tony-macbook/local-bin/lid-blank-watch",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "macbook_sidecar_collector": {
+      "dest": "sidecar-collector",
+      "source": "ansible/files/tony-macbook/local-bin/sidecar-collector",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "mn01_canary": {
+      "dest": "mn01-canary.sh",
+      "source": "scripts/ops/mn01-canary.sh",
+      "hosts": [
+        "mn01"
+      ],
+      "required": true,
+      "deploy": "ansible:mn01-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "macbook_day_awake": {
+      "dest": "macbook-day-awake.sh",
+      "source": "scripts/ops/macbook-day-awake.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "devin_desktop_watchdog": {
+      "dest": "devin-desktop-watchdog.sh",
+      "source": "scripts/devin/devin-desktop-watchdog.sh",
+      "hosts": [
+        "tony-macbook",
+        "tony-omen",
+        "tony-dell"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml (macbook); manual on tony-omen/tony-dell \u2014 devin-watchdog.service ExecStart",
+      "class": "required",
+      "delivery": [
+        "ansible",
+        "manual"
+      ]
+    },
+    "desktop_standard": {
+      "dest": "desktop-standard.sh",
+      "source": "scripts/devin/desktop-standard.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "display_scale_check": {
+      "dest": "display-scale-check",
+      "source": "scripts/devin/display-scale-check.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "incident_capture": {
+      "dest": "incident-capture.sh",
+      "source": "scripts/devin/incident-capture.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:tony-macbook-base.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "run_cpu_job": {
+      "dest": "run-cpu-job.sh",
+      "source": "scripts/ada/run-cpu-job.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen",
+        "tony-macbook",
+        "mn01",
+        "idc02",
+        "idc03",
+        "con01"
+      ],
+      "required": true,
+      "deploy": "ansible:host-load-guard.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "fleet_restic_backup": {
+      "dest": "fleet-restic-backup.sh",
+      "source": "scripts/ops/fleet-restic-backup.sh",
+      "hosts": [
+        "idc03",
+        "idc02",
+        "tony-omen",
+        "tony-macbook",
+        "mn01"
+      ],
+      "required": true,
+      "deploy": "ansible:fleet-restic.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "emergency_watchdog": {
+      "dest": "emergency-watchdog.py",
+      "source": "scripts/ops/emergency-watchdog.py",
+      "hosts": [
+        "idc03",
+        "idc02",
+        "con01",
+        "tony-omen",
+        "tony-dell",
+        "mn01",
+        "tony-macbook"
+      ],
+      "required": false,
+      "deploy": "ansible:emergency-watchdog.yml",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "ada_start_stagger": {
+      "dest": "ada-start-stagger.sh",
+      "source": "stacks/idc03/ada-start-stagger/ada-start-stagger.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "ansible:verify-ada-stagger.yml (verify); stacks/idc03 source",
+      "class": "leaf",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "kk_external_backup": {
+      "dest": "kk-external-backup.sh",
+      "source": "scripts/ops/kk-external-backup.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:kk-external-backup.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "playlive_chrome_cdp_open": {
+      "dest": "chrome-cdp-open.sh",
+      "source": "ansible/files/playlive/chrome-cdp-open.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:deploy-playlive-browser.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "playlive_chrome_cdp_profile": {
+      "dest": "chrome-cdp-profile.sh",
+      "source": "ansible/files/playlive/chrome-cdp-profile.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:deploy-playlive-browser.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "playlive_chrome_launch": {
+      "dest": "playlive-chrome-launch.sh",
+      "source": "ansible/files/playlive/playlive-chrome-launch.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:deploy-playlive-browser.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "playlive_keyring_unlock": {
+      "dest": "gnome-keyring-secrets-unlock.sh",
+      "source": "ansible/files/playlive/gnome-keyring-secrets-unlock.sh",
+      "hosts": [
+        "tony-macbook"
+      ],
+      "required": true,
+      "deploy": "ansible:deploy-playlive-browser.yml",
+      "class": "required",
+      "delivery": [
+        "ansible"
+      ]
+    },
+    "job_run": {
+      "dest": "job-run",
+      "source": "scripts/devin/job-run.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen",
+        "mn01"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/devin/job-run.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "session_harvest": {
+      "dest": "session-harvest",
+      "source": "scripts/devin/session-harvest.py",
+      "hosts": [
+        "tony-dell",
+        "tony-omen",
+        "mn01"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/devin/session-harvest.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "devin_usage": {
+      "dest": "devin-usage",
+      "source": "scripts/devin/devin-usage.py",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/devin/devin-usage.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "health_snapshot": {
+      "dest": "health-snapshot.sh",
+      "source": "scripts/health-snapshot.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/health-snapshot.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "prune_devin_sessions": {
+      "dest": "prune-devin-sessions.sh",
+      "source": "scripts/prune-devin-sessions.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen",
+        "tony-macbook"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/prune-devin-sessions.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "staleness_sentinel": {
+      "dest": "staleness-sentinel.sh",
+      "source": "scripts/ops/staleness-sentinel.sh",
+      "hosts": [
+        "tony-dell",
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual bin copy (tony-dell unit ExecStarts ~/.local/bin; tony-omen unit runs the repo path \u2014 bin copy is a stray)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_cast_detect": {
+      "dest": "yt-cast-detect.py",
+      "source": "scripts/ops/yt-cast-detect.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_diarize": {
+      "dest": "yt-diarize.py",
+      "source": "scripts/ops/yt-diarize.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_diarize_remote": {
+      "dest": "yt-diarize-remote.sh",
+      "source": "scripts/ops/yt-diarize-remote.sh",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_live_api": {
+      "dest": "yt-live-api.py",
+      "source": "scripts/ops/yt-live-api.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_vtt_dub": {
+      "dest": "yt-vtt-dub.py",
+      "source": "scripts/ops/yt-vtt-dub.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_vtt_translate": {
+      "dest": "yt-vtt-translate.py",
+      "source": "scripts/ops/yt-vtt-translate.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "omen_yt_whisper_vtt": {
+      "dest": "yt-whisper-vtt.py",
+      "source": "scripts/ops/yt-whisper-vtt.py",
+      "hosts": [
+        "tony-omen"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "mn01_yt_transcript": {
+      "dest": "yt-transcript.sh",
+      "source": "scripts/ops/yt-transcript.sh",
+      "hosts": [
+        "mn01"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "idc02_cf_dns_upsert": {
+      "dest": "cf-dns-upsert-when-ready.sh",
+      "source": "scripts/ops/cf-dns-upsert-when-ready.sh",
+      "hosts": [
+        "idc02"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ops/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "idc03_line_chat_timeline": {
+      "dest": "line-chat-timeline.py",
+      "source": "scripts/ada/line-chat-timeline.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/ada/)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "idc03_mddb_restart_with_health": {
+      "dest": "mddb-restart-with-health.sh",
+      "source": "scripts/mddb/restart-with-health.sh",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/mddb/restart-with-health.sh)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    },
+    "idc03_rika_wx_alert": {
+      "dest": "rika-wx-alert.py",
+      "source": "scripts/rika-wx-alert.py",
+      "hosts": [
+        "idc03"
+      ],
+      "required": false,
+      "deploy": "manual (repo-canonical scripts/rika-wx-alert.py)",
+      "class": "leaf",
+      "delivery": [
+        "manual"
+      ]
+    }
+  },
+  "external": {
+    "opencode_standalone": {
+      "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
+      "bins": [
+        "opencode"
+      ],
+      "note": "versioned probe/latest/actuator/policy live in ssot.software-versions.yml; binary at ~/.opencode/bin (outside ~/.local/bin) \u2014 catalog-only pointer"
+    },
+    "opencode_cli_npm": {
+      "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
+      "bins": [
+        "opencode"
+      ],
+      "note": "npm global @opencode/cli; host-divergent ownership (report policy) \u2014 pointer only"
+    },
+    "openchamber_web": {
+      "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
+      "bins": [
+        "openchamber"
+      ],
+      "note": "npm global @openchamber/web; idc02 contract-pinned, tony-dell unmanaged soak \u2014 pointer only"
+    },
+    "devin_cli": {
+      "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
+      "bins": [
+        "devin"
+      ],
+      "note": "~/.local/bin/devin vendor self-update; version probe + update playbook live in ssot.software-versions.yml \u2014 pointer only, never byte-pinned"
+    },
+    "devin_desktop": {
+      "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
+      "bins": [],
+      "note": ".deb via windsurf-stable apt repo; approval-gated update \u2014 pointer only"
+    }
+  },
+  "package_managed": {
+    "names": [
+      "pip",
+      "pip3",
+      "pipx",
+      "uv",
+      "uvx",
+      "easy_install",
+      "wheel",
+      "pygmentize",
+      "npm",
+      "npx",
+      "ansible",
+      "ansible-playbook",
+      "ansible-inventory",
+      "ansible-galaxy",
+      "ansible-vault",
+      "ansible-console",
+      "ansible-doc",
+      "ansible-pull",
+      "yt-dlp",
+      "websocat",
+      "rclone",
+      "podman-compose",
+      "vncdo",
+      "vncdo-replay",
+      "vncdotool",
+      "vnclog",
+      "f2py",
+      "numpy-config",
+      "env",
+      "env.fish",
+      "check-node",
+      "check-model",
+      "eget",
+      "python",
+      "python3"
+    ],
+    "prefixes": [
+      "ansible-",
+      "pipx-"
+    ],
+    "patterns": [
+      "*.old",
+      "*.bak",
+      "*.orig",
+      "*.pre-*",
+      "*~",
+      "*.pyc",
+      "__pycache__*"
+    ],
+    "link_markers": [
+      ".local/share/pipx",
+      "lib/node_modules",
+      ".local/share/uv/tools",
+      "site-packages",
+      "dist-packages",
+      ".local/lib/python",
+      ".nvm/",
+      ".volta/",
+      ".local/share/mise"
+    ]
   }
 }
