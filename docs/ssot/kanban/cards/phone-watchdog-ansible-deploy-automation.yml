@@ -1,7 +1,7 @@
 id: phone-watchdog-ansible-deploy-automation
 title: Automate phone-watchdog deployment to idc03 with Ansible
 column: review
-updated: 2026-12-23 18:15
+updated: 2026-12-23 18:22
 brief: phone-watchdog production deploys still rely on manual copy/restart; make the repeatable path governed and
   idempotent.
 priority: medium
@@ -81,5 +81,17 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/phone-watchdog-deploy.yml limit=idc03 apply=True check=False rc=0 dur=14s
     git=c1bb66d3527 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-23 18:22
+  from: devin
+  text: 'card stamped: ansible=ansible/playbooks/phone-watchdog-deploy.yml by devin: OPS-3067 playbook implemented,
+    merged, and host-verified'
+- at: 2026-12-23 18:22
+  from: devin
+  text: 'Final host verification 2026-12-23: probe rc=0 ok=9 changed=0 failed=0; plan --check --diff rc=0 ok=12
+    changed=0 failed=0; gated apply rc=0 ok=20 changed=0 failed=0 skipped=3, 14s, controller tony-dell clean worktree
+    @ c1bb66d3527. Verification report: result=in-sync; source=installed sha256 b5ec7902e15bb3502c8d11128a1a191fdc5374b1b31a11df2fd3c25827988a04;
+    backup=none because no content delta; service=[loaded,active,running,static]; status_file=True; phone_ssh_rc=0;
+    phoneapp_rc=0 http=200. Rollb'
 spec_verified: '2026-12-22'
 review_kind: verify
+ansible: ansible/playbooks/phone-watchdog-deploy.yml
