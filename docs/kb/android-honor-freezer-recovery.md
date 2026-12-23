@@ -326,3 +326,41 @@ node lives in freeze/unfreeze cycles covered by idc03's phone-watchdog.timer
   service-restart chips were never actually deployed.
 - `screen_off_timeout` was raised to 600000 (10 min) during diagnosis; Honor
   still sleeps the display on lock, so it has marginal effect — left in place.
+
+## Update 2026-12-23 — dead-Termux layer: native revive verb (OPS-3119)
+
+New failure mode covered: phone rebooted ~23:00 locked → FBE withheld
+BOOT_COMPLETED → unlock ~06:00 did NOT restore the stack this time
+(Termux:Boot post-FBE delivery is best-effort — see
+`docs/ssot/jobs/infrastructure/2026-12-22-chaba-phone-termux-boot-fbe-unlock-gate.yml`
+and `2026-12-23-chaba-phone-hands-off-revival.yml`). adb was blind too
+(`ep=none` — wireless debugging does not survive reboot; `adb tcpip 5555`
+never persists). The Chaba App native agent (v0.4.0+, separate uid, own
+FGS) stayed alive — that is the whole point of the takeover design.
+
+chaba-phone commit `e7de017` adds:
+
+- `phone-cmd: revive` (aliases `termux_up`, `termux`) on the OPS-0061
+  card: fires launch intents at com.termux in order — launcher intent,
+  explicit `.app.TermuxActivity`, Termux:Widget
+  `TermuxLaunchShortcutActivity` (best-effort; real shortcuts need the
+  device-local token), `TermuxService` probe — then polls :8000/:8022
+  for 55s and reports back on the card.
+- AUTO-REVIVE: takeover engages only when BOTH ports REFUSE (a freeze
+  still completes TCP handshakes, so it cannot misfire). Dead stack
+  >3min → one revive attempt, then max once per 30min, each logged to
+  card comms.
+- Manifest: `SYSTEM_ALERT_WINDOW` (required — Android 10+ silently
+  drops background activity starts without the "Display over other
+  apps" app-op; grant once in Settings > Apps > Chaba App) and
+  `<queries>` for com.termux/com.termux.widget.
+
+Caveat: revive launches TermuxActivity, whose interactive session runs
+~/.bashrc — whether that rc chains to ~/start-all.sh is UNVERIFIED
+(phone offline during implementation). If ports stay dead after revive,
+run `bash ~/start-all.sh` once in Termux, then add the hook:
+`grep -q start-all ~/.bashrc || echo '~/start-all.sh &' >> ~/.bashrc`.
+
+Hard floor unchanged: FBE first-unlock-after-every-reboot is mandatory;
+no remote path exists. Wireless-debugging TLS persistence on MagicOS 9
+is still an open test (card request to Tony).
