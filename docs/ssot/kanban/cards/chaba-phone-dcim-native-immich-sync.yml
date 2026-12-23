@@ -1,7 +1,7 @@
 id: chaba-phone-dcim-native-immich-sync
 title: 'chaba-phone: native DCIM->Immich sync — retire dcim-sync-loop.sh rsync/ssh'
 column: doing
-updated: 2026-12-23 16:05
+updated: 2026-12-23 16:13
 brief: 'OPS-3127 item 3: replace Termux dcim-sync-loop.sh (30min rsync /sdcard/DCIM -> con01:~/immich-import/android-honor
   via phone->con01 ssh key) with a native MediaStore scan + direct Immich API upload. Removes the rsync hop AND
   the con01 key from the phone.'
@@ -66,6 +66,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-150338-goal-photos-videos-landing-in-
+  sweep:
+    stale_running: 2026-12-23 16:13
 comms:
 - at: 2026-12-23 13:32
   from: chaba
@@ -170,6 +172,10 @@ comms:
     zero procs). Native path live: WorkManager 30min -> MediaStore.Files -> Immich /api/assets, dedicated key chaba-phone-dcim,
     vc14/0.7.6-debug installed+verified (5/5 DCIM files uploaded, test asset in library). Branch dispatch/20261223-dcim-immich-sync
     @959e71c on tony-dell (github push guard-blocked; merge=Tony call). MDDB device-state updated; job doc docs/ssot/jobs/i'
+- at: 2026-12-23 16:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-150338-goal-photos-videos-landing-in- no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-3147
 claim:
   since: 2026-12-23 15:02
