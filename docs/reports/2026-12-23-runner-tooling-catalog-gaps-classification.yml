@@ -688,3 +688,85 @@ reaudit_delta_2026-12-23-18xx:
     apply phase is unblocked (declare_leaf ~45 / catalog_only 5 /
     package_managed ~45 per the tables above; remove_candidates and
     converge_only-resolved need no further classification).
+
+reaudit_delta_2026-12-23-20xx:
+  context: >-
+    Card re-spawned 20:07 (third dispatch) after the ~20:0x converge wave —
+    tony-dell posted fp=2cd1ad8368d0e022 at 20:08. The wave coincides with
+    the CRD per-host wallpaper rollout (commit 81c2a10d73a, 19:51) which
+    installed new ~/.local/bin entries fleet-wide at ~20:10.
+  method: >-
+    Fresh per-host audit JSONs: con01 20:08:11, idc02 20:09:26 (local),
+    tony-dell 20:08:41, tony-macbook 20:10:02. idc03/mn01/tony-omen skip
+    local converge (no ansible — by design) and their fleet-pass coverage
+    depends on tony-dell, so the audit python block was re-run verbatim
+    with a fresh --audit-context (10 tools / 66 deploys / 5 external)
+    ~20:15. chaba-phone checked directly via the dell->phone key (8022):
+    ~/.local/bin EMPTY (0 entries).
+  totals: >-
+    156 unique names / 234 host-findings across 8 hosts. +2 new names vs
+    the 18:24 pass (154), -5 resolved, 0 actionable (no DRIFT /
+    MISSING-DEST / DRIFT-INFO / UNJUDGED anywhere; drift card still
+    fp=cleared since 2026-12-10).
+  new_names:
+    - name: crd-apply-wallpaper.sh
+      hosts: [mn01, tony-dell, tony-omen, tony-macbook]
+      verdict: declare_leaf -> deploys registry entry
+      evidence: >-
+        ansible-managed: ansible/playbooks/crd-host-wallpaper.yml copies
+        ansible/files/crd/crd-apply-wallpaper.sh to ~/.local/bin on exactly
+        these 4 hosts (its `hosts:` list). Installed 20:10 on all 4.
+      proposed_entry:
+        dest: crd-apply-wallpaper.sh
+        source: ansible/files/crd/crd-apply-wallpaper.sh
+        hosts: [tony-dell, mn01, tony-omen, tony-macbook]
+        required: false
+        deploy: ansible:crd-host-wallpaper.yml
+        class: leaf
+        delivery: [ansible]
+      caveat: >-
+        INSTALLED BYTES ARE A NEWER UNCOMMITTED REVISION: installed
+        sha256 77953af3edf2 (3036B) vs repo 6746fd89a6f0 (2831B) on all 4
+        hosts — the deployed copy adds the phase-3 crd-host-overlay.py
+        launcher that commit 81c2a10d73a does not contain. The CRD session
+        is iterating live; expect intentional DRIFT-INFO after declaration
+        until the v2 revision is committed and the playbook re-converges.
+        (Process note: crd-host-wallpaper.yml has no dirty-checkout guard
+        like deploy-runner-tools.yml — it happily deploys uncommitted bytes.)
+    - name: crd-host-overlay.py
+      hosts: [mn01, tony-omen]
+      verdict: promote_then_declare (in-flight — verify before apply)
+      evidence: >-
+        2202B GTK always-on-top click-through hostname chip for CRD
+        sessions (sha256 0ce4e4220333, identical on both hosts), deployed
+        ~20:10, RUNNING as live processes (mn01 pid 2999309, omen pid
+        225265). NOT in the repo (not in 81c2a10d73a, absent at
+        origin/master 2b49940dfad), no playbook installs it, no
+        autostart/systemd/session hook — launched manually and by the
+        uncommitted v2 crd-apply-wallpaper.sh when present. Only 2 of the
+        4 CRD hosts have it (dell/macbook absent).
+      note: >-
+        Same CRD hostname-distinction effort as the wallpaper commit —
+        xfdesktop proved unreliable so the overlay window is the reliable
+        surface. Needs ansible/files/crd/ home + playbook wiring (or a
+        session-hook entry) once the experiment settles. If the owning
+        session abandons it, it is a remove-candidate instead — do NOT
+        declare until a repo source exists.
+  resolved_since_18xx:
+    - 'card_schema.py + cards-dump: leaf tools now OK fleet-wide (were
+      MISSING-INFO absences) — by-design verdict confirmed.'
+    - 'dell-restic-offsite-copy.sh + job-run DRIFT-INFOs stay converged —
+      still absent from findings.'
+    - 'pnpm: no longer flagged anywhere (package-managed gap closed).'
+    - 'phone-watchdog.sh.bak-v310 strays on idc03: 3 remain (was 6 at first
+      pass — partial cleanup already happened).'
+  coverage: >-
+    After classifying the 2 new names above, 0 unclassified findings
+    remain across all 8 hosts. Every current UNCATALOGED / MISSING-INFO
+    carries a verdict in this document. 0 UNJUDGED tokens.
+  followup_routing: >-
+    crd-apply-wallpaper.sh belongs to the OPS-3185 apply pass (deploys
+    entry, leaf class) — comms left on that card. crd-host-overlay.py is
+    in-flight uncommitted work; the CRD session should land it in-repo,
+    after which it becomes a second deploys entry (same playbook). No
+    remove-candidate or schema-gap action needed for either.
