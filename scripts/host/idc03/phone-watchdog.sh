@@ -554,7 +554,7 @@ typeall_inject(){ # v3.11 deadlock breaker — see header notes
   # interleave — rate-limited by TYPEALL_EVERY and only fires during a
   # sustained ssh outage, where a stray idempotent command is acceptable.
   timeout 20 "$ADB" -s "$EP" shell \
-    'am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1; sleep 6; input text "bash%s~/start-all.sh"; input keyevent 66' \
+    'am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1; sleep 6; input text "bash%s~/start-all.sh"; input keyevent 66; sleep 2; am start -f 0x10000000 -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true' \
     >/dev/null 2>&1 || true
 }
 
