@@ -1,0 +1,80 @@
+---
+title: "job-runs legacy residue purge — ts-less docs export/classify/delete-batch drain on mddb-cms :11027"
+subtitle: >
+  2026-12-23 ~21:40 ICT, card job-runs-legacy-residue-purge (MEM-1855
+  follow-up, idc02 dispatch attempt 2; attempt 1 on mn01 spool+classify,
+  SIGTERM'd mid-apply by the stagnation gate). One-off purge of the
+  ~114k job-run docs written before meta.ts stamping (~2026-12-13)
+  that the 21d prune-old-docs sweep can never match. Spool-first NDJSON
+  backup on mn01, then resumable /v1/delete-batch drain.
+icon: database-search
+date: 2026-12-23
+card: job-runs-legacy-residue-purge
+status: in-progress
+owner: devin
+
+summary: |
+  The job-runs collection on the mddb CMS plane (:11027, mddb 2.19.14)
+  carried ~114k ts-less residue docs (of ~707k total, 7.07GB mddb.db).
+  Attempt 1 (mn01) built the full pipeline in
+  scripts/ops/mddb-jobruns-residue-purge.py: filtered /v1/search spool
+  ({ts:{exists:false}}, 3 workers, offset-paged) -> classify by
+  contentMd-envelope ts_end -> candidates.jsonl -> /v1/delete-batch
+  chunks of 500 with retry/backoff, resumable via state.json.
+  /v1/export CANNOT drain this collection (120s MDDB_HTTP_WRITE_TIMEOUT
+  kills it at ~200k/707k docs) and /v1/compact does not exist (404) —
+  byte reclaim stays on the offline `mddbd -compact-db` ansible lane
+  (weekly job:mddb-cms-compact picks it up via the size gate).
+
+  Attempt 2 (idc02) resumed the drain: fixed a resume blocker (re-classify
+  drifted cutoff + age_days -> candidates sha mismatch would refuse
+  apply; now cutoff is pinned from state and candidates.jsonl carries
+  only {key,lang,ts_end}), cleared the stale apply_candidates_sha pin,
+  and relaunched --apply detached on mn01. ~18k ts-less docs had already
+  drained before resume (apply's first 20 batches plus orphaned
+  server-side delete commits and an unexplained concurrent deleter —
+  batches 20-31 of the resume were 100% notFound); filtered
+  X-Total-Count is the live drain signal because /v1/stats
+  documentCount is TTL-cached (MDDB_STATS_TTL=86400 — a confirmed /get
+  404 did not move documentCount; already carded as
+  mddb-cms-stats-ttl-live-canonical-drift).
+
+verified_state:
+  spool: "~/backups/mddb-cms-jobruns-residue-20261223 on mn01 — 3 NDJSON parts, 112,196 lines, export_verified=true, 0 bad lines; covers exactly the ts-less class (the only docs ever deleted)"
+  candidates: "103,674 unique {key,lang,ts_end} — ALL aged 10-30d at --days 10 (spec default 21d yields ZERO: residue is only 10-16d old, ts_end 2026-12-07..13; --days 10 is the spec-sanctioned override)"
+  live_signal: "POST /v1/search {filter:{ts:{exists:false}},limit:1} X-Total-Count: 114,455 at spool -> 96,418 at apply resume -> draining"
+  stats_stale: "/v1/stats job-runs documentCount=707,089, metaIndexCount=6,741,533, dbSize=7,069,147,136 — TTL-cached up to 24h, do NOT use for delete verification"
+  delete_semantics: "/v1/delete-batch {collection,documents:[{key,lang}]} -> {deleted,notFound,failed,errors}; verified live: real candidate deleted (404 after), fake key -> notFound"
+  deleteWhere_probe: "POST /v1/documents:deleteWhere {filter:{ts:{lt:21d-ago}},dryRun:true} -> matched=0 (sweep currently has nothing pending — consistent, not a bug)"
+  doc_shape: "residue docs carry meta{kind,job_id,host,unit,rc,service_result,written_by,...} but NO meta.ts and NO ttl field (per-doc ttl landed 2026-12-23 13:57 ICT, post-residue)"
+
+resume_mechanics:
+  - "state.json pins spool_total/workers, classify_cutoff, apply_done_batches, cumulative counters; candidates.jsonl sha guards against re-spool reshuffles"
+  - "classify() reuses state.classify_cutoff when --days matches -> candidates.jsonl byte-stable; attempt-1's file had run-time age_days which broke this (fixed: field dropped)"
+  - "batches are idempotent: re-running a done index just re-deletes -> notFound; only fully-failed batches stay out of done_batches"
+  - "server-side orphan risk: a delete-batch that outlives the 120s write timeout still commits server-side (OPS-1502 shape) — resume notFounds them harmlessly"
+
+straggler_plan: |
+  The offset-paged spool skipped ~2-10k ts-less docs (filtered total
+  114,455 vs 103,674 unique candidates). After --apply drains, re-probe
+  X-Total-Count: if a small residue remains, re-spool the (now tiny)
+  filtered set with --reexport and run a second classify+apply so every
+  deleted doc still has an NDJSON backup line. --apply-where
+  (deleteWhere {ts:{exists:false}}) exists as a fast drain but refuses
+  unless classify kept zero ts-less docs AND would delete never-spooled
+  docs with no backup — last resort only.
+
+compact_handoff: |
+  Deletes do NOT shrink mddb.db (bbolt). After the drain verifies,
+  byte reclaim goes through the offline lane:
+    ansible-playbook ansible/playbooks/mddb-ops-maintenance.yml \
+      --limit idc03 --tags compact -e mddb_compact_target=cms \
+      -e mddb_ops_compact_apply=true
+  or wait for weekly job:mddb-cms-compact (Mon 07:00) once its size gate
+  sees the reclaim. Prior compact: 2026-12-21/22 fts-reindex-purge card
+  took mddb.db 69.37GB -> 5.93GB.
+
+verification:
+  - "apply-resume.log on mn01: batch progress lines now include live ts-less remaining=X-Total-Count"
+  - "final: filtered X-Total-Count -> ~0 (or straggler count); /get spot-checks on deleted keys -> 404"
+  - "apply-result.json in the backup dir carries before/after stats + filtered totals"
