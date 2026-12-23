@@ -1,7 +1,7 @@
 id: chaba-phone-adb-tcpip-persistence
 title: 'chaba-phone: restore durable adb endpoint across reboots (ep=none blind spot after ~22:55 reboot)'
 column: doing
-updated: 2026-12-23 09:10
+updated: 2026-12-23 09:20
 priority: high
 tags:
 - phone-node
@@ -147,6 +147,11 @@ comms:
   text: 'pre-reboot state verified: ep=100.92.65.6:35179 (TLS), adb_wifi_enabled=1, sys.boot_completed=1, widget-thaw
     helper+token present on /data/local/tmp, com.termux+widget+api running. Issuing adb reboot now to test whether
     TLS endpoint returns WITHOUT physical access.'
+- at: 2026-12-23 09:20
+  from: devin
+  text: 'adb reboot test in progress: phone rebooted ~09:11, ~15min post-boot still pre-unlock dark (wifi up, no
+    TLS adb port on LAN or tailnet IP, no tailscale) — confirms TLS adb is ALSO unlock-gated on MagicOS. Asked operator
+    to unlock once; will verify endpoint+widget thaw after unlock.'
 ref: OPS-3120
 claim:
   since: 2026-12-23 09:07
