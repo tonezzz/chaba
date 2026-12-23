@@ -1,7 +1,7 @@
 id: embed-pool-converge-drift-trigger
 title: embed-pool-converge has no drift trigger — ssot.embed-pool.yml changes never reach the shim
-column: backlog
-updated: 2026-12-23 15:15
+column: done
+updated: 2026-12-23 18:34
 priority: medium
 spec: 'Found 2026-12-22: phase-2 capacity-aware racing (card embed-pool-capacity-aware-racing, deployed ~12-13)
   never activated — the rendered drop-in on idc03 predated the capacity env vars and embed-pool-converge.yml was
@@ -52,3 +52,15 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares producer,
     rendered)'
+- at: 2026-12-23 18:34
+  from: devin
+  text: 'Resolved — premise corrected + fix shipped (b8b4fba321a). FINDING: converge-check DID detect the drift
+    the whole time. embed-pool-converge.yml@idc03 has been in CONVERGES since Phase-1 (91737574b08, 12-06); idc03
+    digest card explicitly listed it 2026-12-13; journal shows drift flagged 12-22 07:34 and clean 12-23 07:36 post-converge.
+    The 9-day latency was an ATTENTION gap, not detection: .d/ drop-in paths trip MANUAL_PATTERNS so drift is digest-only
+    by design (wrong upstream list 504s all mddb em'
+- at: 2026-12-23 18:34
+  from: devin
+  text: closed by devin
+action:
+  status: done
