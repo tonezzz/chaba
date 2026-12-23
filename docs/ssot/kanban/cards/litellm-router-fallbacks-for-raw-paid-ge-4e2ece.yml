@@ -1,6 +1,6 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: doing
+column: backlog
 updated: 2026-12-23 11:57
 priority: medium
 tags:
@@ -29,15 +29,19 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797999594
+  status: queued
+  queued_at: 1798001850
   task_class: report_triage
   executor: claude
   executor_source: queue
-  runner: tony-omen
   repo: chaba
   attempts: 1
-  task_id: 20261223-115710-evidence-2026-12-23-card-gemin
+  result: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
+    clock time, 201.5M memory peak.'
+  last_failure: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+    | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
+    clock time, 201.5M memory peak.'
 comms:
 - at: 2026-12-23 11:19
   from: chaba
@@ -137,7 +141,13 @@ comms:
     bare model_name legs re-expand their own chain; LiteLLM 1.105 resolves fallbacks recursively — a bare leg naming
     a model with it; LiteLLM `resp_model` shows the actually-served deployment, not the requested ali; Some litellm
     model-list entries (or-free-north-code, gemini-2'
+- at: 2026-12-23 11:57
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 11:57
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-23 12:27'
 ref: OPS-3134
 claim:
   since: 2026-12-23 11:55
-  session: 20261223-115710-evidence-2026-12-23-card-gemin
