@@ -1,0 +1,71 @@
+id: chaba-phone-vad-gate
+title: 'chaba-phone: on-device VAD gate before voice streaming'
+column: backlog
+updated: 2026-12-23 10:27
+brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
+  leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
+priority: medium
+spec: 'FEATURE: in Chaba App (github.com/tonezzz/chaba-phone) VoiceSession path, gate mic capture behind on-device
+  VAD.
+
+
+  REQUIREMENTS:
+
+  - While in listening state (PTT held or wake-word active), run a lightweight VAD (webrtcvad, Silero VAD tflite,
+  or Android SpeechRecognizer offline API — evaluate smallest footprint for MT6768/P35).
+
+  - Only stream PCM/opus frames upstream when speech is detected; keep a small pre-roll ring buffer (~300ms) so
+  first phonemes aren''t clipped.
+
+  - Endpointing: stop streaming after ~800ms trailing silence (configurable).
+
+  - MUST respect the TTS-echo guard: never run VAD/trigger logic on audio while TTS is playing (see ssot.learning.speaker-id-tts-echo.2026-10-03
+  — the midnight self-talk incident class). Mute mic path during playback, not just ignore results.
+
+  - Metrics: log vad-triggered vs raw seconds streamed so we can measure battery delta.
+
+
+  VERIFY: hold PTT in quiet room -> near-zero upstream bytes; speak -> full duplex audio; TTS playing -> mic gated.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797996434
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 10:27
+  from: chaba
+  text: classified as devin (fallback conf 0.04)
+- at: 2026-12-23 10:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    vad, wake, word)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-meshtastic-th'' (lab/idle shares listening, radio)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares noise, respect,
+    small)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares held, logic, metric)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares result, speak)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    echo, incident)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, native)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares leave, trailing)'
+ref: OPS-3129
