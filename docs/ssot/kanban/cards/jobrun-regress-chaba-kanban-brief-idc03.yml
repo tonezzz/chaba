@@ -1,7 +1,7 @@
 id: jobrun-regress-chaba-kanban-brief-idc03
 title: Job-run regression — chaba-kanban-brief on idc03
 column: review
-updated: 2026-12-23 15:34
+updated: 2026-12-23 15:41
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -59,13 +59,20 @@ comms:
   from: devin
   text: 'raised request job-runs-ledger-is-716k-docs-330k-perman-684757: job-runs ledger is 716k docs: ~330k permanent
     no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge residue? Mecha'
+- at: 2026-12-23 15:41
+  from: tony
+  text: 'answered job-runs-ledger-is-716k-docs-330k-perman-684757: purge — one-off script purges the 330k no-ts
+    docs — shrinks every unfiltered scan + meta-index cost'
+- at: 2026-12-23 15:41
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: job-runs-ledger-is-716k-docs-330k-perman-684757
   ask: 'job-runs ledger is 716k docs: ~330k permanent no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge
     residue? Mechanism verified: /v1/search filter {ts:{exists:false}} isolates exactly 330,423 docs; drain via
     export + delete-batch chunks (the prune-old-docs bulk path, ~500doc/1s, ~1-2h one-off). All residue is >30d
     old — past every consumer window. Irreversible but bounded.'
-  status: open
+  status: answered
   at: 2026-12-23 15:34
   from: devin
   options:
@@ -75,3 +82,5 @@ requests:
   - id: leave
     label: bounded residue — costs are only per-scan; the fetch fix removes the urgent one
     action: none
+  answer: purge — one-off script purges the 330k no-ts docs — shrinks every unfiltered scan + meta-index cost
+awaiting_action: true
