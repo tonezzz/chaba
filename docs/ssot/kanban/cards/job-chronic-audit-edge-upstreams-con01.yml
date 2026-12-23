@@ -1,7 +1,7 @@
 id: job-chronic-audit-edge-upstreams-con01
 title: Chronic job failure — audit-edge-upstreams on con01
 column: review
-updated: 2026-12-23 20:08
+updated: 2026-12-24 00:26
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -53,6 +53,11 @@ comms:
   text: 'VERIFIED 2026-12-23: exits 1 = real signal, not job bug. 4 dead upstreams all cascaded from idc02 :8790
     = gev-cmd-relay — root was gev-gemini podman deadlock (Created-state containers blocking each other''s rm).
     Cleared both, services active, :8790 listening again on 100.123.163.11. Next tick should go green.'
+- at: 2026-12-24 00:26
+  from: chaba
+  text: '[job-health-sweep] CHRONIC pin — audit-edge-upstreams on con01 still failing: consec=125, failing since
+    2026-12-18, reasons: consecutive-failures:125'
+  req: jhs-chronic-con01-job-chronic-audit-edge-upstreams-con01-2026-12-24
 auto_done_when:
 - job_green:audit-edge-upstreams@con01
 autonomy: t2
