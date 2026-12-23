@@ -1,7 +1,7 @@
 id: chaba-phone-store-forward
 title: 'chaba-phone: store-and-forward queue for heartbeats + phone-cmd results'
-column: doing
-updated: 2026-12-23 12:02
+column: review
+updated: 2026-12-23 12:11
 brief: Native agent + Termux services lose heartbeats/results when tailnet/WiFi drops. Add a persistent on-device
   outbox (Room/DataStore) so /job heartbeats, location pings, phone-cmd replies, and board-watch events queue locally
   and flush on reconnect — ordered, idempotent.
@@ -31,7 +31,7 @@ spec: 'FEATURE: durable outbox in Chaba App (github.com/tonezzz/chaba-phone) —
   in order; kill app mid-queue -> nothing lost.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797996443
   lane: devin
   lane_source: fallback
@@ -39,6 +39,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-113948-feature-durable-outbox-in-chab
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261223-113948-feature-durable-outbox-in-chab/transcript.json
+    | devin-task-20261223-113948-feature-durable-outbox-in-chab.service: Consumed 4min 58.293s CPU time, 693.8M
+    memory peak, 0B memory swap peak.'
+  merge_pending: true
 comms:
 - at: 2026-12-23 10:27
   from: chaba
@@ -129,7 +133,14 @@ comms:
     defer, cap-200 eviction never dropping phone-cmd-result, UUID idem/request_id) wired into HeartbeatAgent+PhoneCmdAgent+ChabaService;
     queue depth in phone-cmd status. assembleDebug BUILD OK on tony-omen (needed JDK17 — system JDK25 crashes Gradle
     Kotlin DSL). board-api /jo'
+- at: 2026-12-23 12:11
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261223-113948-feature-durable-outbox-in-chab/transcript.json
+    | devin-task-2'
+- at: 2026-12-23 12:11
+  from: chaba
+  text: ran under executor=devin provider=devin
 ref: OPS-3130
 claim:
   since: 2026-12-23 11:38
-  session: 20261223-113948-feature-durable-outbox-in-chab
+review_kind: verify
