@@ -29,15 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 16:54
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec rm -f $HOME/opencode-ssh.log $HOME/opencode-curl.log; ssh -N -o ExitOnForwardFailure=yes
-    -o BatchMode=yes -o Connec`:
-
-    __ERR__ Command ''rm -f $HOME/opencode-ssh.log $HOME/opencode-curl.log; ssh -N -o ExitOnForwardFailure=yes -o
-    BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096 tony@100.72.146.39
-    >$HOME/opencode-ssh.log 2>&1 & echo $! >$HOME/opencode-ssh.pid; sleep 4; pid=$(cat $HOME/opencode-ssh.pid 2>/dev/null);
-    echo PID'
 - at: 2026-12-21 16:55
   from: devin
   text: 'phone-cmd: exec echo SSHPIDS:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code}
@@ -1347,6 +1338,14 @@ comms:
 
     {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
     "wifi_rssi": -42, "uptime": "up 47 minutes", "last_gps": {"lat": 13.610574999999999, "lon": 100.71706833333334,
+    "alt": -36.400000000000006, "acc": 7.5}, "last_telemetry": "2026-12-23T02:58:24.767161+00:00"}'
+- at: 2026-12-23 09:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -43, "uptime": "up 47 minutes", "last_gps": {"lat": 13.610574999999999, "lon": 100.71706833333334,
     "alt": -36.400000000000006, "acc": 7.5}, "last_telemetry": "2026-12-23T02:58:24.767161+00:00"}'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
