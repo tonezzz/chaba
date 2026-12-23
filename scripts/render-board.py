@@ -699,6 +699,10 @@ let openCard = null;
 const busyCards = new Set();
 let nyCollapsed = false;
 try {{ nyCollapsed = localStorage.getItem('board-ny-collapsed') === '1'; }} catch (e) {{}}
+// signature gates (2026-12-23, same fix board2 got 2026-10-22): the poll
+// rebuilds innerHTML every POLL_SECONDS — identical html skips the swap so
+// scroll position, focus and half-typed answers survive the tick.
+let sigCols = null, sigList = null, sigNy = null, sigWip = null, modalSig = null;
 
 const esc = s => String(s == null ? '' : s)
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -1070,42 +1074,47 @@ function render() {{
       `<span class="col-title" data-en="${{esc(col.title)}}" data-th="${{esc(col.title)}}">${{esc(col.title)}}</span> · ${{counts[col.id] || 0}}</div>` +
       `<div class="bg-slate-800/40 border border-slate-700/60 rounded-lg p-2 min-h-[80px]">${{body}}</div></div>`;
   }}
-  document.getElementById('board-cols').innerHTML = cols;
+  if (cols !== sigCols) {{
+    document.getElementById('board-cols').innerHTML = cols;
+    sigCols = cols;
+  }}
 
   // needs-you band
-  const nyInVals = {{}};
-  let nyFocus = null;
-  document.querySelectorAll('#needs-you .rq-in,#needs-you .ask-in').forEach(i => {{
-    const key = i.dataset.id + '|' + (i.dataset.rq || 'ask');
-    nyInVals[key] = i.value;
-    if (document.activeElement === i) nyFocus = key;
-  }});
   const nyItems = needsYou();
   const nyEl = document.getElementById('needs-you');
-  if (!nyItems.length) {{
-    nyEl.innerHTML = '';
-  }} else {{
-    const n = nyItems.length;
-    nyEl.innerHTML =
-      `<div class="bg-amber-900/40 border border-amber-600/60 rounded mb-3">` +
-      `<button id="ny-toggle" class="w-full text-left px-2.5 py-2 text-amber-100 text-sm flex items-center gap-2">` +
-      `<span id="ny-caret">${{nyCollapsed ? '▸' : '▾'}}</span>` +
-      `<b>${{n}} thing${{n === 1 ? '' : 's'}} need${{n === 1 ? 's' : ''}} you</b></button>` +
-      `<div id="ny-body" class="px-2.5 pb-2.5 space-y-2${{nyCollapsed ? ' hidden' : ''}}">` +
-      nyItems.map(nyItemHtml).join('') + '</div></div>';
-    document.getElementById('ny-toggle').onclick = () => {{
-      nyCollapsed = !nyCollapsed;
-      try {{ localStorage.setItem('board-ny-collapsed', nyCollapsed ? '1' : '0'); }} catch (e) {{}}
-      document.getElementById('ny-body').classList.toggle('hidden', nyCollapsed);
-      document.getElementById('ny-caret').textContent = nyCollapsed ? '▸' : '▾';
-    }};
+  const n = nyItems.length;
+  const nyHtml = !n ? '' :
+    `<div class="bg-amber-900/40 border border-amber-600/60 rounded mb-3">` +
+    `<button id="ny-toggle" class="w-full text-left px-2.5 py-2 text-amber-100 text-sm flex items-center gap-2">` +
+    `<span id="ny-caret">${{nyCollapsed ? '▸' : '▾'}}</span>` +
+    `<b>${{n}} thing${{n === 1 ? '' : 's'}} need${{n === 1 ? 's' : ''}} you</b></button>` +
+    `<div id="ny-body" class="px-2.5 pb-2.5 space-y-2${{nyCollapsed ? ' hidden' : ''}}">` +
+    nyItems.map(nyItemHtml).join('') + '</div></div>';
+  if (nyHtml !== sigNy) {{
+    sigNy = nyHtml;
+    const nyInVals = {{}};
+    let nyFocus = null;
     document.querySelectorAll('#needs-you .rq-in,#needs-you .ask-in').forEach(i => {{
-      const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
-      if (k in nyInVals) {{
-        i.value = nyInVals[k];
-        if (nyFocus === k) {{ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }}
-      }}
+      const key = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+      nyInVals[key] = i.value;
+      if (document.activeElement === i) nyFocus = key;
     }});
+    nyEl.innerHTML = nyHtml;
+    if (n) {{
+      document.getElementById('ny-toggle').onclick = () => {{
+        nyCollapsed = !nyCollapsed;
+        try {{ localStorage.setItem('board-ny-collapsed', nyCollapsed ? '1' : '0'); }} catch (e) {{}}
+        document.getElementById('ny-body').classList.toggle('hidden', nyCollapsed);
+        document.getElementById('ny-caret').textContent = nyCollapsed ? '▸' : '▾';
+      }};
+      document.querySelectorAll('#needs-you .rq-in,#needs-you .ask-in').forEach(i => {{
+        const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+        if (k in nyInVals) {{
+          i.value = nyInVals[k];
+          if (nyFocus === k) {{ i.focus(); i.setSelectionRange(i.value.length, i.value.length); }}
+        }}
+      }});
+    }}
   }}
 
   let list = '';
@@ -1118,11 +1127,18 @@ function render() {{
     }}
     if (!any) list += '<div class="text-slate-600 text-xs px-2">—</div>';
   }}
-  document.getElementById('card-list').innerHTML = list;
+  if (list !== sigList) {{
+    document.getElementById('card-list').innerHTML = list;
+    sigList = list;
+  }}
 
-  document.getElementById('wip-warn').innerHTML = (DATA.over_limit || []).length
+  const wipHtml = (DATA.over_limit || []).length
     ? `<div class="bg-amber-900/50 border border-amber-600 rounded p-3 mb-4 text-amber-200 text-sm">WIP limit exceeded (doing > ${{DATA.doing_limit}}/session): ${{esc(DATA.over_limit.join(', '))}}</div>`
     : '';
+  if (wipHtml !== sigWip) {{
+    document.getElementById('wip-warn').innerHTML = wipHtml;
+    sigWip = wipHtml;
+  }}
   document.getElementById('gen-note').textContent =
     `Rendered ${{DATA.generated}} — cards in docs/ssot/kanban/cards/ · live (polls ${{POLL_SECONDS}}s) · v${{BUILT}}`;
 
@@ -1137,13 +1153,17 @@ function render() {{
   const rqVals = {{}};
   document.querySelectorAll('#card-modal .rq-in,#card-modal .ask-in').forEach(i => {{ if (i.value) rqVals[i.dataset.rq || 'ask'] = i.value; }});
   if (openCard && !typing) {{
-    showCard(openCard);
-    if (cmtVal) {{ const i = document.getElementById('cm-comment'); if (i) i.value = cmtVal; }}
-    for (const rq in rqVals) {{
-      const sel = rq === 'ask' ? '#card-modal .ask-in'
-        : `#card-modal .rq-in[data-rq="${{CSS.escape(rq)}}"]`;
-      const i = document.querySelector(sel);
-      if (i) i.value = rqVals[rq];
+    const mc = DATA.cards.find(x => x.id === openCard);
+    const msig = mc ? JSON.stringify(mc) : null;
+    if (msig !== modalSig) {{
+      showCard(openCard);
+      if (cmtVal) {{ const i = document.getElementById('cm-comment'); if (i) i.value = cmtVal; }}
+      for (const rq in rqVals) {{
+        const sel = rq === 'ask' ? '#card-modal .ask-in'
+          : `#card-modal .rq-in[data-rq="${{CSS.escape(rq)}}"]`;
+        const i = document.querySelector(sel);
+        if (i) i.value = rqVals[rq];
+      }}
     }}
   }}
 }}
@@ -1187,6 +1207,7 @@ function showCard(id) {{
   }};
   document.getElementById('cm-comment').onkeydown = e => {{ if (e.key === 'Enter') document.getElementById('cm-send').click(); }};
   wire(); // modal buttons (.abtn/.mv-btn/.rq-*) are injected after render — bind them now
+  modalSig = JSON.stringify(c);
   modal.classList.remove('hidden');
 }}
 
