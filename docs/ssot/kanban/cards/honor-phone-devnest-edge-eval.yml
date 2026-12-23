@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 12:02
+updated: 2026-12-23 14:40
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,81 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:07
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
-    -oBatchMode=yes tony@100.123.163.11 'm`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
-    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
-    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nAuthorized
-    access only. All activity may be monitored and report"
-- at: 2026-12-21 17:07
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec kill $(pgrep -x ssh) 2>/dev/null; sleep 1; ssh -f -N -oExitOnForwardFailure=yes
-    -oBatchMode=yes -oStrictHostKeyChec`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
-    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
-    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nSSHRC:0"
-- at: 2026-12-21 17:07
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code}
-    --max-time 6 http://127.0.0.1:`:
-
-    SSH:15985,
-
-    curl: (56) Recv failure: Connection reset by peer
-
-    HEALTH:000RC:56'
-- at: 2026-12-21 17:10
-  from: devin
-  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 "ssh -oBatchMode=yes
-    tony@100.123.163.11 ''grep -vF \"$pk\" ~/.ssh/authorized_keys > ~/.ssh/aktmp 2>/dev/null; cat ~/.ssh/aktmp >
-    ~/.ssh/authorized_keys; rm -f ~/.ssh/aktmp''"; kill $(pgrep -x ssh) 2>/dev/null; echo UNDO:$?; true'
-- at: 2026-12-21 17:10
-  from: devin
-  text: 'phone-cmd: exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39 ''echo
-    NC:$(command -v nc || command -v netcat || echo no)'' 2>&1; true'
-- at: 2026-12-21 17:12
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
-    -oBatchMode=yes tony@100.123.163.11 'g`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
-    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
-    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nAuthorized
-    access only. All activity may be monitored and report"
-- at: 2026-12-21 17:12
-  from: chaba
-  text: "[honor-x5d] phone-cmd `exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39
-    'echo NC:$(command -v nc || comma`:\nSOCAT:no\n** WARNING: connection is not using a post-quantum key exchange
-    algorithm.\r\n** This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may
-    need to be upgraded. See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored
-    and reported.\nNC:/usr/bin/nc"
-- at: 2026-12-21 17:13
-  from: devin
-  text: 'phone-cmd: exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v socat || echo
-    no); true'
-- at: 2026-12-21 17:13
-  from: devin
-  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
-    "ssh -q -oBatchMode=yes tony@100.123.163.11 ''grep -qF \"$pk\" ~/.ssh/authorized_keys && echo PRESENT || echo
-    ABSENT''" 2>/dev/null); true'
-- at: 2026-12-21 17:15
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v
-    socat || echo no); true`:
-
-    PKGRC:0
-
-    SOCAT:/data/data/com.termux/files/usr/bin/socat'
-- at: 2026-12-21 17:15
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
-    "ssh -q -oBatchMode=yes `:
-
-    KEYCHECK:ABSENT'
-- at: 2026-12-21 17:16
-  from: devin
-  text: 'phone-cmd: exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:''ssh
-    -q -oBatchMode=yes tony@100.72.146.39 nc 100.123.163.11 4096'' >/dev/null 2>&1 & sleep 2; echo PROXY:$(pgrep
-    -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time 8 http://127.0.0.1:4096/global/health
-    2>&1; echo RC:$?; true'
 - at: 2026-12-21 17:18
   from: chaba
   text: '[honor-x5d] phone-cmd `exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr
@@ -1347,6 +1272,80 @@ comms:
     -> monkey launch -> 6s later ChabaService isForeground=true (types 0xC8) + Voice screen shows ''link: live''.
     Open app = assistant ready now works. Built on omen ~/chaba-phone-devin-build (throwaway dir, main@a0ac37b +
     local vc bump); canonical change is on GitHub main. TESTING.md suite applies from here.'
+- at: 2026-12-23 14:18
+  from: devin
+  text: 'install: chaba-phone v0.7.3-recorder (feat/record-module e329635+fix) — Record module WAV capture; installing
+    now via adb'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -44, "uptime": "up 5 hours, 17 minutes", "last_gps": null, "last_telemetry": "2026-12-23T07:27:24.504326+00:00"}'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via adb
+    at 09:56 for native revive test; watch`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install
+    predated e7de017 merge), ChabaService`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path
+    test, SYSTEM_ALERT_WINDOW granted via ad`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:29
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native must
+    stay quiet)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -46, "uptime": "up 5 hours, 17 minutes", "last_gps": null, "last_telemetry": "2026-12-23T07:27:24.504326+00:00"}'
+- at: 2026-12-23 14:34
+  from: devin
+  text: 'installed chaba-phone v0.7.3 (main@6276df8) — Record module verified end-to-end: 11s take -> chaba_rec_*.wav
+    in /sdcard/Music/Chaba (valid PCM16 WAV, mono 16kHz default; 8k/44.1k + stereo selectable). NOTE: install race
+    observed — a parallel board-wt build (v0.7.2 +Board tile) briefly overwrote; main now has Record, board-wt tree
+    does not. Dispatches should rebuild from main to converge.'
+- at: 2026-12-23 14:38
+  from: chaba
+  text: '[chaba-phone] phone-cmd `status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native
+    must stay quiet)`:
+
+    {"dev":"honor-naa-lx2","agent":"chaba-phone-native","batt_pct":100,"batt_status":"FULL","batt_temp_c":36.9,"wifi_ip":"192.168.2.79","wifi_rssi":-43,"uptime":"up
+    0 days, 5 hours, 27 minutes","last_gps":{"latitude":13.610385,"longitude":100.71772166666666,"altitude":-62.300000000000004,"accuracy":8.1,"provider":"gps","time":1798011443934}}'
+- at: 2026-12-23 14:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via adb
+    at 09:56 for native revive test; watch`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install
+    predated e7de017 merge), ChabaService`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path
+    test, SYSTEM_ALERT_WINDOW granted via ad`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native must
+    stay quiet)`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -44, "uptime": "up 5 hours, 29 minutes", "last_gps": null, "last_telemetry": "2026-12-23T07:27:24.504326+00:00"}'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,

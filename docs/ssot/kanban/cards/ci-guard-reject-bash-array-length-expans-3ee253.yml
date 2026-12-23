@@ -1,0 +1,234 @@
+id: ci-guard-reject-bash-array-length-expans-3ee253
+title: 'CI guard: reject ''${#'' bash array-length expansion in ansible playbook shell blocks'
+column: done
+updated: 2026-12-23 15:16
+priority: medium
+program: chaba-ci
+tags:
+- ansible
+- ci
+- recurrence-preventer
+- repo-sync-recover
+spec: 'RECURRING BUG CLASS (verified 2026-12-23): ansible/playbooks/repo-sync-recover.yml failed to parse for ~1
+  day because a merge resurrected ''${#DATA_PAT[@]}'' — bash array-length expansion. ''${#'' is a jinja2 comment
+  opener ({#...#}), so ansible''s task loader dies with ''failed at splitting arguments, either an unbalanced jinja2
+  block or quotes'' and the whole playbook (incl. the tooling_refresh self-repair lane) cannot run. The file''s
+  own comments already warn about this sequence, but nothing enforces it.
+
+
+  WORK: add a cheap static check — either (a) a pre-commit/CI grep over ansible/**/*.yml + scripts/**/*.sh deployed-via-ansible
+  for the literal ''${#'' (false-positive risk low: legitimate uses are rare and can be allowlisted), or (b) extend
+  scripts/ops/ssot-validate or the existing playbook lint lane to run `ansible-playbook --syntax-check` on changed
+  playbooks in CI. Option (a) is simpler and catches the bug at commit time before merge.
+
+
+  DONE WHEN: a commit containing ''${#'' inside a playbook shell block fails CI/pre-commit with a pointer to the
+  ''[*]:-''/''[*]+'' emptiness-test pattern; repo-sync-recover.yml and existing playbooks pass clean.
+
+
+  REF: card timer-alert-idc02-ansible-repo-sync-tooling (the incident this prevents).'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798009760
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261223-150244-recurring-bug-class-verified-2
+  sweep:
+    stale_running: 2026-12-23 15:14
+  verified: true
+comms:
+- at: 2026-12-23 14:09
+  from: chaba
+  text: classified as free_lane (jevos conf 0.75)
+- at: 2026-12-23 14:09
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 14:09
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 14:09
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, false, sequence)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-profiles-live-write-race'' (review/done shares because,
+    clean, resurrected)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares containing, quote)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares enforce, tooling)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cards-dump-json-loader'' (backlog/idle shares expansion, loader)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-ci-prose-smell-recurrence-14'' (backlog/idle shares recurrence,
+    validate)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either, validate)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.90 > 0.7)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.60 > 1.5)'
+- at: 2026-12-23 14:10
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 14:10
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.80 > 0.7)'
+- at: 2026-12-23 14:15
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.31 > 0.8)'
+- at: 2026-12-23 14:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-23 14:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-23 14:30
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:30
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:30
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:30
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 15:00
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~184s left)'
+- at: 2026-12-23 15:00
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~239s left)'
+- at: 2026-12-23 15:00
+  from: chaba
+  text: 'mn01 defers: staggered release window (~30s left)'
+- at: 2026-12-23 15:01
+  from: mn01
+  text: claimed
+- at: 2026-12-23 15:02
+  from: chaba
+  text: started devin-task-20261223-150244-recurring-bug-class-verified-2 on mn01 (dispatch executor=devin)
+- at: 2026-12-23 15:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): Inside ansible `shell: |` blocks, bash array-length expansion (${#arr[@]})
+    conta; ansible `shell: |` blocks: never use bash `${#arr[@]}` (brace+hash reads as jinj; ansible `shell:`/`script:`
+    blocks are jinja2-templated AND quote-counted: bash `; Jinja parses `{#` inside shell `${#var[@]}` as a comment
+    opener — ansible task a; ansible''s shell/command arg splitter treats an apostrophe inside a python heredo;
+    ansible shell-task arg splitting treats an apostrophe inside '
+- at: 2026-12-23 15:04
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 15:11
+  from: devin
+  text: 'done: added scripts/ops/check-ansible-jinja-literals.py — greps literal ${# over jinja-exposed surface
+    (ansible/**/*.{yml,yaml,j2}, scripts/**/*.j2, template:-rendered repo srcs; copy:/script: verbatim .sh exempt).
+    Wired into .husky + .githooks pre-commit (--staged) and CI ansible-lint.yml + repo-lint.yml. ALSO fixed 2 live
+    violations still in tree: repo-sync-recover.yml (${#DATA_PAT[@]} x3 -> _EXCL [*]:- tests; DATA_PAT was undefined
+    — rescue_data_paths/rescue_excluded_dirty would never have fi'
+- at: 2026-12-23 15:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-150244-recurring-bug-class-verified-2 no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 15:14
+  from: chaba
+  text: 'merge-sweep: merged 3af37777 (dispatch/20261223-150244-recurring-bug-class-verified-2 from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-150244-recurring-bug-class-verified-2.md)
+    — auto-closed'
+- at: 2026-12-23 15:14
+  from: local
+  text: 'pub milestone: card verified: ci-guard-reject-bash-array-length-expans-3ee253 on idc03 — merged 3af37777
+    (dispatch/20261223-150244-recurring-bug-class-verified-2 from mn01) -> origin/master — verified — auto-c — merged
+    3af37777 (dispatch/20261223-150244-recurring-bug-class-verified-2 from mn01) -> origin/master — verified — auto-closed
+    [evt-bc880391b022df8a]'
+- at: 2026-12-23 15:14
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-150244-recurring-bug-class-verified-2,
+    branch dispatch/20261223-150244-recurring-bug-class-verified-2 on mn01'
+- at: 2026-12-23 15:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-150244-recurring-bug-class-verified-2 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261223-150244-recurring-bug-class-verified-2.md) — auto-closed'
+- at: 2026-12-23 15:14
+  from: local
+  text: 'pub milestone: card verified: ci-guard-reject-bash-array-length-expans-3ee253 on idc03 — dispatch/20261223-150244-recurring-bug-class-verified-2
+    already in origin/master — verified — auto-closed — dispatch/20261223-150244-recurring-bug-class-verified-2
+    already in origin/master — verified — auto-closed [evt-f7b0295a290079ad]'
+- at: 2026-12-23 15:16
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 15:16
+  from: chaba
+  text: pushed dispatch/20261223-150244-recurring-bug-class-verified-2 to origin
+- at: 2026-12-23 15:16
+  from: chaba
+  text: dispatch/20261223-150244-recurring-bug-class-verified-2 already in origin/master (ancestor check after merge
+    failure)
+ref: OPS-3158
+claim:
+  since: 2026-12-23 15:01
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 15:14
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-150244-recurring-bug-class-verified-2.md

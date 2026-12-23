@@ -505,12 +505,12 @@
             # rescue commit (pattern miss) so a data wipe stays visible in
             # the report; rescue_excluded_dirty counts the excluded paths
             # left dirty in the worktree — the appends the rescue preserved.
-            if [ -n "$COMMITTED" ] && [ "${#DATA_PAT[@]}" -gt 0 ]; then
-              DIP=$(git -C "$REPO" diff --name-only "${BR}^" "$BR" -- "${DATA_PAT[@]}" | tr '\n' ',' | sed 's/,$//; s/"/\\"/g')
+            if [ -n "$COMMITTED" ] && [ -n "${_EXCL[*]:-}" ]; then
+              DIP=$(git -C "$REPO" diff --name-only "${BR}^" "$BR" -- "${_EXCL[@]}" | tr '\n' ',' | sed 's/,$//; s/"/\\"/g')
               [ -n "$DIP" ] && RESULT="$RESULT"' ,"rescue_data_paths": "'"$DIP"'"'
             fi
-            if [ "${#DATA_PAT[@]}" -gt 0 ]; then
-              EXCL=$(git -C "$REPO" status --porcelain -- "${DATA_PAT[@]}" | wc -l | tr -d ' ')
+            if [ -n "${_EXCL[*]:-}" ]; then
+              EXCL=$(git -C "$REPO" status --porcelain -- "${_EXCL[@]}" | wc -l | tr -d ' ')
               RESULT="$RESULT"' ,"rescue_excluded_dirty": '"$EXCL"
             fi
           fi

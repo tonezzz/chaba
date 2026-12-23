@@ -7,13 +7,13 @@ review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '95% used (22.3 GiB free) top grower 24h: /home/tony/.cache +3.6 GiB, /home/tony/.cache/pip/ +3.0 GiB, /home/tony/.cache/huggingface/
+note: '95% used (21.8 GiB free) top grower 24h: /home/tony/.cache +3.6 GiB, /home/tony/.cache/pip/ +3.0 GiB, /home/tony/.cache/huggingface/
   +1.1 GiB'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-23 12:02
+updated: 2026-12-23 14:32
 comms:
 - at: 2026-12-06 16:38
   from: devin
@@ -60,6 +60,13 @@ comms:
 - at: 2026-12-23 12:02
   from: chaba
   text: 'review-sweep: still pressured — /home 94% used, 24.0GiB free. Card stays in review.'
+- at: 2026-12-23 14:32
+  from: devin
+  text: '2026-12-23 ~14:15 ICT: pip cache purge freed 3.2 GiB (428 files) — /home now 94% / 26G free (was 95% /
+    ~22G). huggingface cache is 6.7G — left alone (model store, not safe to purge blindly). RECURRENCE: pip cache
+    grew +3.0G in 24h — something on tony-omen pip-installs ~daily (GPU host, likely torch/ML wheels ~2-3G each).
+    Card stays in review at 94%; durable fix = identify the daily pip consumer (journal/cron/ML job) or cap it (PIP_NO_CACHE_DIR
+    for that job, or a weekly cache-clean timer). Recomm'
 spec_verified: '2026-12-19'
 tags:
 - ops-disk

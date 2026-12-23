@@ -1,0 +1,54 @@
+id: embed-pool-converge-drift-trigger
+title: embed-pool-converge has no drift trigger — ssot.embed-pool.yml changes never reach the shim
+column: backlog
+updated: 2026-12-23 15:15
+priority: medium
+spec: 'Found 2026-12-22: phase-2 capacity-aware racing (card embed-pool-capacity-aware-racing, deployed ~12-13)
+  never activated — the rendered drop-in on idc03 predated the capacity env vars and embed-pool-converge.yml was
+  never re-run, so the shim ran unweighted racing for 9 days while producers published every 2min. Same disease
+  as OPS-2740 (jobs render->install gap) one layer down: manifest changes do not propagate without a manual converge.
+  Options: (a) converge-check.py already lists embed-pool as a consumer — verify it diffs rendered-vs-live drop-in
+  and surfaces drift on the daily ansible-converge-check card; (b) add a pre-commit/CI render-drift gate for ssot.embed-pool.yml
+  analogous to jobs-render-drift; (c) auto-converge on manifest change via a repo-sync hook. Recommend (a)+(b).'
+ref: MEM-3167
+comms:
+- at: 2026-12-23 15:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''review-heap-tranche-2-machine-alert-producers'' (review/done shares
+    disease, producer)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares aware)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares recommend)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-drift-stale-unit-installers-20261221'' (backlog/idle
+    shares manifest, rendered)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-con01-consumer-proof'' (review/done shares consumer,
+    reach)'
+- at: 2026-12-23 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares producer,
+    rendered)'

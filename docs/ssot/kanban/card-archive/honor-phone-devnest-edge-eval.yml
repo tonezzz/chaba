@@ -274,3 +274,78 @@ comms:
   from: devin
   text: 'phone-cmd: exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time
     6 http://127.0.0.1:4096/global/health 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:07
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
+    -oBatchMode=yes tony@100.123.163.11 'm`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
+    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
+    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nAuthorized
+    access only. All activity may be monitored and report"
+- at: 2026-12-21 17:07
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec kill $(pgrep -x ssh) 2>/dev/null; sleep 1; ssh -f -N -oExitOnForwardFailure=yes
+    -oBatchMode=yes -oStrictHostKeyChec`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
+    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
+    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nSSHRC:0"
+- at: 2026-12-21 17:07
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code}
+    --max-time 6 http://127.0.0.1:`:
+
+    SSH:15985,
+
+    curl: (56) Recv failure: Connection reset by peer
+
+    HEALTH:000RC:56'
+- at: 2026-12-21 17:10
+  from: devin
+  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 "ssh -oBatchMode=yes
+    tony@100.123.163.11 ''grep -vF \"$pk\" ~/.ssh/authorized_keys > ~/.ssh/aktmp 2>/dev/null; cat ~/.ssh/aktmp >
+    ~/.ssh/authorized_keys; rm -f ~/.ssh/aktmp''"; kill $(pgrep -x ssh) 2>/dev/null; echo UNDO:$?; true'
+- at: 2026-12-21 17:10
+  from: devin
+  text: 'phone-cmd: exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39 ''echo
+    NC:$(command -v nc || command -v netcat || echo no)'' 2>&1; true'
+- at: 2026-12-21 17:12
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
+    -oBatchMode=yes tony@100.123.163.11 'g`:\n** WARNING: connection is not using a post-quantum key exchange algorithm.\r\n**
+    This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may need to be upgraded.
+    See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored and reported.\nAuthorized
+    access only. All activity may be monitored and report"
+- at: 2026-12-21 17:12
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39
+    'echo NC:$(command -v nc || comma`:\nSOCAT:no\n** WARNING: connection is not using a post-quantum key exchange
+    algorithm.\r\n** This session may be vulnerable to \"store now, decrypt later\" attacks.\r\n** The server may
+    need to be upgraded. See https://openssh.com/pq.html\r\nAuthorized access only. All activity may be monitored
+    and reported.\nNC:/usr/bin/nc"
+- at: 2026-12-21 17:13
+  from: devin
+  text: 'phone-cmd: exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v socat || echo
+    no); true'
+- at: 2026-12-21 17:13
+  from: devin
+  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes tony@100.123.163.11 ''grep -qF \"$pk\" ~/.ssh/authorized_keys && echo PRESENT || echo
+    ABSENT''" 2>/dev/null); true'
+- at: 2026-12-21 17:15
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v
+    socat || echo no); true`:
+
+    PKGRC:0
+
+    SOCAT:/data/data/com.termux/files/usr/bin/socat'
+- at: 2026-12-21 17:15
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes `:
+
+    KEYCHECK:ABSENT'
+- at: 2026-12-21 17:16
+  from: devin
+  text: 'phone-cmd: exec pkill -x socat 2>/dev/null; nohup socat TCP-LISTEN:4096,bind=127.0.0.1,fork,reuseaddr EXEC:''ssh
+    -q -oBatchMode=yes tony@100.72.146.39 nc 100.123.163.11 4096'' >/dev/null 2>&1 & sleep 2; echo PROXY:$(pgrep
+    -x socat | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time 8 http://127.0.0.1:4096/global/health
+    2>&1; echo RC:$?; true'

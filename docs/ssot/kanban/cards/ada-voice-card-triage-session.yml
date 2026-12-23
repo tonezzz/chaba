@@ -1,0 +1,164 @@
+id: ada-voice-card-triage-session
+title: Ada voice card-triage session — walk the board hands-free
+column: review
+updated: 2026-12-23 15:11
+priority: medium
+tags:
+- ada-voice
+- kanban
+- voice
+- triage
+spec: 'Goal: Tony can say "Ada, triage my board" on a voice channel (lab instance / LINE relay) and walk cards hands-free.
+
+
+  What already exists (ada-voice backend/tools.d/kanban.py, manifest-declared for all instances): action=list/read/next/next_choice/comment/move/queue/ask/file/draft/respond
+  with the authority matrix (free reads/comments, gated moves behind confirm_token, queue behind Tony yes on gated
+  cards). The next_menu already ranks doing/review/backlog.
+
+
+  Gap = a dedicated triage FLOW, not new primitives:
+
+  1. Trigger phrase -> triage session: walk backlog/review cards one at a time, read a compact summary aloud, offer
+  voice options (queue / skip / reprioritize / comment / ask-Tony).
+
+  2. Batched confirm UX: today each gated write needs its own confirm_token replay; a triage loop should present
+  options per card and execute only after Tony''s spoken yes — avoid re-asking per write.
+
+  3. Instance check: ada-dev.service (:8005) is DEAD since 2026-12-22 per card ada-dev-service-retire-or-start —
+  superseded by ada-ha-ada "Ada Lab" (:8006). Confirm target instance and that it carries kanban tool + owner-tier
+  policy identity.
+
+  4. Optional later: LINE-relay path so triage works from phone without the PWA.
+
+
+  Hard limits: no writes without Tony''s spoken confirm for gated actions; prod/security/high-priority cards stay
+  ask-only; audit via comms from=ada as today.
+
+
+  Verify: live scenario on the lab instance — "triage my board" walks >=3 real cards, each proposed action lands
+  only after spoken yes, comms show from=ada.'
+verify: 'live voice scenario on ada-ha-ada (or whichever lab instance is live): triage walks >=3 cards, gated actions
+  execute only after spoken confirm, comms from=ada'
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1798011072
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'capability floor: kk_mac_local ineligible (repo-code spec) — falls through to lane routing'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: classified as devin (fallback conf 0.27)
+- at: 2026-12-23 14:31
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 14:31
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares 8005, 8006,
+    dev, instance, retire, superseded)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/queued
+    shares carry, execute, owner)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (backlog/idle shares high,
+    policy, replay)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares ask, menu)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later, move)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm, high)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares present)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (backlog/queued
+    shares backend)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.27 > 0.8)'
+- at: 2026-12-23 14:31
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-23 by devin: references verified live: kanban.py tool exists in ada-voice
+    tools.d, ada-dev dead card ada-dev-service-retire-or-start confirmed on board'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.35 > 0.7)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.05 > 0.7)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.95 > 1.5)'
+- at: 2026-12-23 14:31
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:56
+  from: devin
+  text: put on hold — Devin session implementing in-session per Tony 2026-12-23 — dispatch held to avoid duplicate
+    work
+- at: 2026-12-23 14:56
+  from: devin
+  text: 'Dispatch held — Tony asked to process in-session. Build target: ada-ha-ada :8006 (lab); promote to ada-ha-tony
+    :8002 after live-scenario pass. Spec already names this.'
+- at: 2026-12-23 15:11
+  from: devin
+  text: 'Implemented + deployed 2026-12-23 (ada-voice c993deb + c35f799). action=triage picks next backlog card
+    + triage_menu (queue/skip/ask/read/stop); triage_choice resolves against fresh state — skip writes a triage:skip
+    comms marker, queue reuses the confirm-gated _queue path. Stateless like next_choice; secondary voices get triage
+    read only. Verified: 110 kanban tests + full suite 2215 pass on idc02 staging; deployed via deploy-ada.sh; ada-ha-ada
+    :8006 restarted (not in default deploy set) and live'
+- at: 2026-12-23 15:11
+  from: tony
+  text: moved backlog -> review
+note: 'Tony 2026-12-23: add card triage to ada-dev for voice-channel card processing away from PC.'
+ref: KNB-3163
+spec_verified: '2026-12-23'
+review_kind: verify

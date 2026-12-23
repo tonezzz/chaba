@@ -1,7 +1,7 @@
 id: ansible-gate-enforcement
 title: Enforce ansible-first check mechanically before infra-touching jobs
 column: backlog
-updated: 2026-12-23 13:38
+updated: 2026-12-23 14:45
 brief: 'Tony asked: ''can ansible help? how can we enforce check if ansible can help before we start any job?''
   The ansible-first skill exists but is advisory — agent-invoked, easily skipped. Evidence shows the pattern works
   (runner-tooling.manifest + deploy-runner-tools.yml already converges pinned tools fleet-wide; jobs like mddb-ops-maintenance
@@ -81,4 +81,25 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-23 by devin: verified against ansible-first skill + runner-tooling
     manifest + card_schema/board-invariants surfaces this session'
+- at: 2026-12-23 14:36
+  from: devin
+  text: 'IMPLEMENTED — branch feat/ansible-gate pushed (commit 2324e749992, rebased on origin/master, awaiting merge).
+
+
+    Shipped design = A+C+backstop layered, one predicate:
+
+    - card_schema.ansible_disposition_gap(): INFRA_RE hit on spec/brief + no top-level ansible: field -> gap. ansible:
+    accepts a playbook path OR `na: <reason>`; bare na/none/- without a reason does NOT count (the recorded triage
+    is the point). Done column exempt.
+
+    - Layer A (write door): card_warnings() emits ''ansible-first: ...'' — surfa'
+- at: 2026-12-23 14:45
+  from: devin
+  text: 'MERGED to master: 9d3e8b9429f (gate) + edb1596a2a2 (door fix).
+
+
+    Weakpoint found in self-review and fixed before it could matter: `ansible:` was NOT settable through board-api
+    — /card builds fields explicitly and /card-set meta_keys lacked it, so compliance required a YAML bypass (the
+    exact thing class A1 exists to catch). Now admitted at both doors: /card {ansible:...} at create, /card-set
+    {set:{ansible:...}} ('''' clears), board-cli card-set --ansible. Shape unvalidated at the door by design — ca'
 spec_verified: '2026-12-23'

@@ -1,7 +1,7 @@
 id: chaba-phone-telemetry-residual-port-or-descope
 title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
-column: doing
-updated: 2026-12-23 13:43
+column: done
+updated: 2026-12-23 14:46
 brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
   sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
   matters, descope the rest, retire telemetry.py.'
@@ -55,14 +55,18 @@ spec: 'GOAL: close out OPS-3127 item 2 — either port the remaining telemetry.p
   real consumer needing fields, card the port separately and leave telemetry.py running until it lands.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798007594
+  status: done
+  queued_at: 1798011854
   lane: codemod
   lane_source: kw
-  runner: con01
   repo: chaba
   attempts: 1
-  task_id: 20261223-134034-goal-close-out-ops-3127-item-2
+  sweep:
+    stale_running: 2026-12-23 14:44
+    zero_commit: 2026-12-23 14:44
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 comms:
 - at: 2026-12-23 13:33
   from: chaba
@@ -150,7 +154,77 @@ comms:
   from: devin
   text: 'claimed (con01, attempt 1). Starting step 1 consumer sweep: repo grep + MDDB device-state + remote hosts
     for telemetry.jsonl/status.json/vitals consumers.'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.38440329032911097 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-23 14:27
+  from: devin
+  text: 'CONSUMER SWEEP DONE (step1): telemetry.jsonl — NO remote consumer; on-phone only nest-agent.py last_gps()
+    reads tail (feeds phone-cmd status + 15min /job honor-x5d note garnish). status.json — served by phoneapp /status.json;
+    sole automated consumer = phone-watchdog phoneapp_ok = HTTP-200 liveness probe only, no vitals parsing. No grafana/prometheus;
+    device-telemetry MDDB collection = host beacons only (phone not enrolled); ada-cms-pages has no phone-vitals
+    reports; nest Outbox telemetry-batch k'
+- at: 2026-12-23 14:27
+  from: devin
+  text: 'DESCOPE (step3): fields batt_temp_c, wifi_ssid/ip/rssi detail, net_ip, data_state, tel_operator, sim_operator,
+    mem_avail_mb, storage_free, accel[3], light_lux, orientation, 10-min gps — NO consumer as of 2026-12-23 (sweep
+    above). gps covered better natively by LocationTracker 3min/50m -> /job honor-x5d; batt/net/uptime covered by
+    HeartbeatAgent->/phone-heartbeat (endpoint now merged) + nest-agent /job 15min + DeviceOps.status on-demand.
+    storage_free early-warning: no alerter exists to consume it'
+- at: 2026-12-23 14:33
+  from: devin
+  text: 'DONE — telemetry.py RETIRED on honor-phone (OPS-3127 item2 closed). Consumer sweep: no remote telemetry.jsonl
+    reader; status.json only feeds watchdog liveness probe (no vitals parse); all residual fields (batt_temp, wifi
+    detail, net_ip, data_state, tel/sim op, mem_avail, storage_free, accel/light/orientation, 10min gps) DESCOPED
+    — no consumer as of 2026-12-23. On phone: wrapper 23862+child 23867 killed, sup telemetry removed from start-all.sh
+    (backup .pre-telemetry-retire-20261223), nest-agent.p'
+- at: 2026-12-23 14:43
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-134034-goal-close-out-ops-3127-item-2 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-23 14:44
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-23 14:44
+  from: chaba
+  text: 'merge-sweep: merged f3fe5076 (dispatch/20261223-134034-goal-close-out-ops-3127-item-2 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261223-134034-goal-close-out-ops-3127-item-2.md)
+    — auto-closed'
+- at: 2026-12-23 14:44
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-telemetry-residual-port-or-descope on idc03 — merged f3fe5076
+    (dispatch/20261223-134034-goal-close-out-ops-3127-item-2 from con01) -> origin/master — verified — auto- — merged
+    f3fe5076 (dispatch/20261223-134034-goal-close-out-ops-3127-item-2 from con01) -> origin/master — verified —
+    auto-closed [evt-de19ba22db7ee253]'
+- at: 2026-12-23 14:44
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:44
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:44
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-134034-goal-close-out-ops-3127-item-2,
+    branch dispatch/20261223-134034-goal-close-out-ops-3127-item-2 on con01'
+- at: 2026-12-23 14:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 14:45
+  from: chaba
+  text: pushed dispatch/20261223-134034-goal-close-out-ops-3127-item-2 to origin
+- at: 2026-12-23 14:46
+  from: chaba
+  text: dispatch/20261223-134034-goal-close-out-ops-3127-item-2 already in origin/master (ancestor check after merge
+    failure)
 ref: OPS-3149
 claim:
   since: 2026-12-23 13:39
-  session: 20261223-134034-goal-close-out-ops-3127-item-2
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 14:44
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-134034-goal-close-out-ops-3127-item-2.md

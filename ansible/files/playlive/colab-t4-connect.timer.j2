@@ -1,0 +1,17 @@
+[Unit]
+Description=Colab T4 connect retry timer — keep the DevNest GPU lane revived
+# Fires colab-t4-connect.service 3min after boot and every 20min after the
+# service goes inactive. The service itself exits 0 fast when a fresh
+# managed runtime is already registered (already-fresh path still drops
+# the armed auto-queue request so warm-VM packs keep draining), so steady-
+# state cost is one rclone registry read per tick. During a capacity
+# drought each fire starts a fresh MAX_ATTEMPTS=40 (~5h) retry run.
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=20min
+Persistent=true
+Unit=colab-t4-connect.service
+
+[Install]
+WantedBy=timers.target
