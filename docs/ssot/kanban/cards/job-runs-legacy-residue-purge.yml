@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
 column: done
-updated: 2026-12-23 22:15
+updated: 2026-12-24 01:18
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -217,6 +217,18 @@ comms:
 - at: 2026-12-23 22:15
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-24 01:18
+  from: devin
+  text: 'job-runs residue purge APPLIED: 88999/103674 candidates deleted (notFound 14675, failed 0) on job-runs
+    @100.102.134.91:11027/v1
+
+    ts-less filtered total 96418 -> 8862 (live X-Total-Count — /v1/stats documentCount is TTL-cached ~24h and lags
+    deletes)
+
+    documentCount 707089 -> 707089; metaIndexCount 6741533 -> 6741533; dbSize 7069147136 -> 7698579456 (pre-compact
+    — file shrinks only after the offline compact lane)
+
+    Byte reclaim: bbolt deletes do NOT shrink mddb.db — run the offline compact lane (or let'
 ref: OPS-3190
 claim:
   since: 2026-12-23 21:24
