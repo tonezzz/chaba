@@ -1,7 +1,7 @@
 id: gemini-api-paused-by-spend-caps-gcp-budg-a771a4
 title: Gemini API paused by spend caps + GCP budget at 90-100%
 column: done
-updated: 2026-12-23 17:12
+updated: 2026-12-23 18:09
 priority: high
 tags:
 - ops
@@ -313,6 +313,13 @@ comms:
 - at: 2026-12-23 17:12
   from: chaba
   text: ran under executor=devin provider=devin
+- at: 2026-12-23 18:09
+  from: devin
+  text: 'Correction + hardening on the ada-kk borrow (follow-up to my 18:55 comment): (1) CORRECTION — kk side-tools
+    do NOT ride the borrowed key: kk-ha/backend.env sets ADA_GEMINI_REST_BASE_URL=http://100.102.134.91:4000 so
+    all REST side-calls go through the LiteLLM gateway virtual key; GEMINI_API_KEY feeds ONLY the Live voice ws.
+    No side-tool spill to the TONY project. (2) Added ADA_LANE_MONTHLY_BUDGET_USD=10 to kk-ha/backend.env — lane_budget.status()
+    verified armed: spent_usd 0.33 vs cap 10 (warn at '
 action:
   type: dispatch
   status: done
