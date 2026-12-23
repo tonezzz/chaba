@@ -1,7 +1,7 @@
 id: chaba-phone-vad-gate
 title: 'chaba-phone: on-device VAD gate before voice streaming'
 column: doing
-updated: 2026-12-23 13:05
+updated: 2026-12-23 13:15
 brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
   leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
 priority: medium
@@ -128,7 +128,24 @@ comms:
     already merged). Gate applies whenever mic path is open (ptt/wake windows AND open mode — flagging: open mode
     becomes client-VAD gated, kill-switch pref included). TTS mute = upstream silence while assistantSpeaking+playback
     drain. Building+unit-testing state machine on omen, br'
+- at: 2026-12-23 13:15
+  from: devin
+  text: 'raised request vad-gate-scope-i-gated-all-mic-open-mode-b27f54: VAD gate scope: I gated ALL mic-open modes
+    (open/PTT/wake/clip) since silence is dead bytes everywhere. Open mode was pr'
 ref: OPS-3129
 claim:
   since: 2026-12-23 12:56
   session: 20261223-125706-feature-in-chaba-app-github-co
+requests:
+- id: vad-gate-scope-i-gated-all-mic-open-mode-b27f54
+  ask: 'VAD gate scope: I gated ALL mic-open modes (open/PTT/wake/clip) since silence is dead bytes everywhere.
+    Open mode was previously a continuous stream to server-side Gemini VAD — a webrtcvad false negative could now
+    clip a quiet utterance start (pref vad_enabled=false is the kill-switch). Keep gate in all modes, or restrict
+    to PTT/wake only?'
+  status: open
+  at: 2026-12-23 13:15
+  from: devin
+  options:
+  - Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
+  - Restrict VAD to PTT/wake modes only — open mode streams continuous to server VAD as before
+  suggested: Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
