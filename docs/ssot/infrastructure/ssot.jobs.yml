@@ -685,11 +685,11 @@ jobs:
     MDDB_REINDEX_SKIP_COLLECTIONS support to vector-reindex.py in the
     same change. Requires jobs-render + unit install on con01.
 - id: mddb-ops-daily-restart
-  name: MDDB ops-bank daily restart — bbolt freelist/RSS hygiene
+  name: MDDB ops-bank restart every 6h (OPS-3039 experiment) — bbolt freelist/RSS hygiene
   host: idc03
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 04:30:00'
+  on_calendar: '*-*-* 04,10,16,22:30:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/ops-daily-restart.sh
@@ -701,6 +701,11 @@ jobs:
     restart. Script skips while mddb-backup runs and health-gates on :11026.
     Sunday overlap is harmless — ops restart at 04:30, full-bank restart at
     05:00. Long-term fix is host-logs retention (MEM-1730 follow-up).
+    OPS-3039 (2026-12-23): the 24h cadence proved too long — ops sat above
+    MemoryHigh ~12h after restart and wedged 2026-12-22; 6h experiment
+    until 2026-12-30. Success: 0 /health failures, <=4 restarts/day, max
+    memory.current < MemoryHigh (series: mddb-memory-sampler). On fail:
+    revert to 24h and optimize the ops write path.
 - id: mddb-memory-sampler
   name: MDDB service memory sampler -> restart-cadence time series
   host: idc03
@@ -1799,7 +1804,7 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 5s
-  timeout: 10s
+  timeout: 30s
   exec: '%h/.config/home-assistant/update-cam-frame.sh'
   note: 5s cadence — below the dispatcher floor, proves the dispatch boundary
 - id: wp-cam-snapshot
@@ -2873,7 +2878,7 @@ jobs:
   emit_run: true
   on_calendar: '*-*-* *:0/15:00'
   persistent: true
-  timeout: 2m
+  timeout: 5m
   after: network-online.target
   cwd: '%h/CascadeProjects/ada-voice'
   env_file: '%h/.config/secrets/tony-ha/backend.env'

@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-TimeoutStartSec=120
+TimeoutStartSec=300
 ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python scripts/ops-health-report.py
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ops-health-report --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/ada-voice
