@@ -1,0 +1,146 @@
+diff --git a/tests/test_speaker_id.py b/tests/test_speaker_id.py
+index e7303a4..0669c8b 100644
+--- a/tests/test_speaker_id.py
++++ b/tests/test_speaker_id.py
+@@ -608,17 +608,17 @@ class SpeakerReloadTest(unittest.TestCase):
+         self.assertTrue(os.path.exists(self.path))
+         self.assertIsNotNone(self.ident._profiles_sig)
+         # Simulate the second process editing the file, then this process
+-        # saving again — the drift warning must fire (the overwrite
+-        # itself is the documented hazard reload() exists to fix).
++        # saving again — the drift warning must fire. With the save-time
++        # merge (spec option b) the external KK entry is KEPT and Tony —
++        # deleted on disk while unchanged locally — is NOT resurrected.
+         self._write_profiles([("KK", 77)])
+         with self.assertLogs("voice.speaker_id", level="WARNING") as cm:
+             self.ident._save_enrolled()
+         self.assertTrue(any("changed on disk" in m for m in cm.output))
+-        # Our save won — file now holds this process's state.
+         with open(self.path) as f:
+             data = json.load(f)
+-        self.assertIn("Tony", data)
+-        self.assertNotIn("KK", data)
++        self.assertIn("KK", data)
++        self.assertNotIn("Tony", data)
+         # After our save the sig is fresh — a second save stays quiet.
+         with self.assertNoLogs("voice.speaker_id", level="WARNING"):
+             self.ident._save_enrolled()
+@@ -640,3 +640,118 @@ class SpeakerReloadTest(unittest.TestCase):
+             signal.signal(signal.SIGHUP, prev_handler)
+             (cls._sighup_installed, cls._sighup_previous,
+              cls._instance) = old
++
++
++class SpeakerMergeSaveTest(unittest.TestCase):
++    """_save_enrolled three-way merge (card speaker-profiles-live-write-
++    race, spec option b): on mtime drift the save re-reads the file and
++    merges — external deletes are not resurrected, external adds/edits
++    are preserved, and this process's own changes still land. The merge
++    resyncs in-memory state afterwards so the next save's base is the
++    file we just wrote."""
++
++    def setUp(self):
++        import tempfile
++        self._td = tempfile.TemporaryDirectory()
++        self.addCleanup(self._td.cleanup)
++        self.path = os.path.join(self._td.name, "speaker_profiles.json")
++        self.ident = speaker_id.SpeakerIdentifier()
++        self.ident._profiles_path = speaker_id.Path(self.path)
++        self.ident._enrolled = {}
++        self.ident._prints = {}
++        self.ident._metadata = {}
++        self.ident._profiles_sig = None
++        self.ident._file_state = {}
++
++    def _write_profiles(self, specs, extra=None):
++        """specs: list of (name, vec_seed) — one print per profile;
++        extra: {name: {field: value}} merged into that entry."""
++        import base64, json
++        data = {}
++        for name, seed in specs:
++            v = _vec(seed)
++            enc = base64.b64encode(v.tobytes()).decode("ascii")
++            data[name] = {
++                "embedding": enc,
++                "dim": int(v.shape[0]),
++                "ha_person": f"person.{name.lower()}",
++                "prints": [enc],
++            }
++        for name, fields in (extra or {}).items():
++            data.setdefault(name, {}).update(fields)
++        with open(self.path, "w") as f:
++            json.dump(data, f)
++
++    def _read(self):
++        import json
++        with open(self.path) as f:
++            return json.load(f)
++
++    def _local_edit(self, name="Tony", **meta):
++        """A local mutation — set_metadata triggers _save_enrolled."""
++        self.ident.set_metadata(name, **meta)
++
++    def test_external_delete_not_resurrected(self):
++        # The incident shape: KK deleted by a second process while this
++        # one holds stale memory; the next save must not bring KK back.
++        self._write_profiles([("Tony", 80), ("KK", 81)])
++        self.ident.reload()
++        self._write_profiles([("Tony", 80)])  # KK deleted on disk
++        self._local_edit("Tony", display_name="Tony")
++        data = self._read()
++        self.assertIn("Tony", data)
++        self.assertNotIn("KK", data)
++        # Memory resynced — KK is gone here too, so later saves stay clean.
++        self.assertNotIn("KK", self.ident.enrolled_names())
++        with self.assertNoLogs("voice.speaker_id", level="WARNING"):
++            self._local_edit("Tony", display_name="Tony2")
++        self.assertNotIn("KK", self._read())
++
++    def test_external_add_preserved(self):
++        self._write_profiles([("Tony", 82)])
++        self.ident.reload()
++        self._write_profiles([("Tony", 82), ("Mgr", 83)])
++        self._local_edit("Tony", display_name="Tony")
++        data = self._read()
++        self.assertIn("Tony", data)
++        self.assertIn("Mgr", data)  # external addition survives
++        self.assertIn("Mgr", self.ident.enrolled_names())
++
++    def test_external_edit_to_untouched_profile_preserved(self):
++        self._write_profiles([("Tony", 84), ("KK", 85)])
++        self.ident.reload()
++        # Second process edits KK's display_name, prints unchanged.
++        self._write_profiles([("Tony", 84), ("KK", 85)],
++                             extra={"KK": {"display_name": "KK External"}})
++        self._local_edit("Tony", display_name="Tony")
++        data = self._read()
++        self.assertEqual(data["KK"]["display_name"], "KK External")
++        self.assertEqual(data["Tony"]["display_name"], "Tony")
++
++    def test_local_delete_beats_disk_keep(self):
++        self._write_profiles([("Tony", 86), ("KK", 87)])
++        self.ident.reload()
++        self.ident.remove("KK")  # local delete -> _save_enrolled inside
++        data = self._read()
++        self.assertNotIn("KK", data)
++        self.assertIn("Tony", data)
++
++    def test_missing_file_writes_memory_without_merge(self):
++        self._write_profiles([("Tony", 88)])
++        self.ident.reload()
++        os.remove(self.path)
++        with self.assertLogs("voice.speaker_id", level="WARNING") as cm:
++            self._local_edit("Tony", display_name="Tony")
++        self.assertTrue(os.path.exists(self.path))
++        self.assertIn("Tony", self._read())
++        self.assertTrue(any("unreadable" in m for m in cm.output))
++
++    def test_no_drift_save_is_fast_path(self):
++        self._write_profiles([("Tony", 89)])
++        self.ident.reload()
++        self._local_edit("Tony", display_name="Tony")
++        # Second save with no intervening disk write: sig matches, the
++        # merge is skipped entirely — no warning, file holds our edit.
++        with self.assertNoLogs("voice.speaker_id", level="WARNING"):
++            self._local_edit("Tony", display_name="Tony")
++        self.assertEqual(self._read()["Tony"]["display_name"], "Tony")

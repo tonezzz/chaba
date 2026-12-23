@@ -1,7 +1,7 @@
 # ada-voice drop-ins
 
 Staged files for the **ada-voice repo** (`tonezzz/ada-voice`), produced by
-chaba dispatches. Thirty-two drops live here:
+chaba dispatches. Thirty-three drops live here:
 
 **Patch currency (audited 2026-11-13 vs ada-voice `main` @ `8223b56`,
 card `chaba-merge-gate-ada-drops-rot-audit`):** a staged `.patch` has
@@ -2511,3 +2511,100 @@ All three patches `patch -p1 --dry-run` clean vs ada-voice `main` @
 in the chaba dispatch worktree: `python3 -m unittest
 tests.test_speaker_id` — 40/40 OK incl. 6 new `SpeakerReloadTest`
 cases. Not yet applied upstream.
+
+## Drop 33 — speaker profiles merge-on-save + admin CLI (spec b+c)
+
+**Status (2026-12-23): STAGED** — remainder of card
+`speaker-profiles-live-write-race` (spec-gap card
+`speaker-profiles-live-write-race-spec-gap`); **stacks on Drop 32** —
+apply Drop 32's three patches first. Job doc
+`docs/ssot/jobs/voice/2026-12-23-speaker-profiles-merge-save.yml`.
+
+### Why
+
+Drop 32 gave live processes a refresh path (SIGHUP / POST reload) but
+`_save_enrolled` still last-writer-wins: any save between an
+out-of-band edit and the next reload overwrote it. Spec options (b)
+and (c) close the rest: the save itself merges, and admins get a
+service-talking CLI plus the "never edit the file" rule.
+
+### What the drop does
+
+- **`backend/speaker_id.py`
+  (`backend/speaker_id.save-merge.patch`, applies AFTER
+  `speaker_id.live-reload.patch`)** —
+  - `_save_enrolled()` now calls `_merge_disk_state()`: on mtime/size
+    drift it re-reads `speaker_profiles.json` and three-way merges
+    against `_file_state` (the raw file dict at last load/save — the
+    merge base, tracked by `_load_enrolled`/`_save_enrolled`). Per
+    profile: locally-changed entries win, untouched entries take the
+    disk version (external edits preserved), local deletes stand,
+    external additions are kept. `_canon_entry()` fingerprints entries
+    semantically (derived fields `embedding`/`dim`/`samples` dropped)
+    so a load->save round-trip compares equal to its source bytes.
+  - After a merge that changed the outcome, `_save_enrolled` resyncs
+    through `reload()` — in-memory state converges to the file just
+    written, so a stale profile can't come back as a fake "local
+    addition" on the next save. Merge doubles as an opportunistic
+    reload: the process learns external adds/edits immediately.
+  - Unchanged file -> fast path (one stat, no parse). Missing/
+    unreadable/non-dict file -> in-memory state written as before
+    (same policy as `_load_enrolled`). Drifted saves log a WARNING
+    naming the merge counts — the ops signal that someone is still
+    editing out-of-band.
+- **`tests/test_speaker_id.py`
+  (`tests/test_speaker_id.save-merge.patch`)** — `SpeakerMergeSaveTest`
+  (6 cases: external delete not resurrected + memory resync, external
+  add preserved, external edit to untouched profile preserved, local
+  delete stands, missing file writes memory, no-drift fast path) and
+  `test_save_roundtrip_and_drift_warning` updated to merge semantics.
+- **`scripts/speaker_admin.py` (NEW file — `cp` into
+  `<ada-voice>/scripts/`)** — the admin CLI that talks to the service:
+  `list`, `reload`, `remove`, `metadata`, `match <clip>`,
+  `enroll <clip>`. Wraps `GET/POST/DELETE/PUT /api/speakers*` with
+  `X-Api-Key` auth (`--api-key` / `$ADA_API_KEY` / `--env-file`).
+  `.pcm`/`.wav` read directly; other formats decode via ffmpeg.
+- **`scripts/enroll_speakers.py`
+  (`scripts/enroll_speakers.live-store-warning.patch`)** — warns on
+  stderr when run without `--profiles` (i.e. against the LIVE store)
+  and points at `speaker_admin.py`; `--profiles` stays the
+  test/staging path.
+
+### Ops contract (the "never edit the file" half)
+
+- **NEVER edit `speaker_profiles.json` directly** — not by hand, not
+  via a second `SpeakerIdentifier` process, not via
+  `enroll_speakers.py` without `--profiles`. The file is the SSOT but
+  every process caches it; mutations must go through a live service:
+  the `speaker_profiles` tool, `/api/speakers/*`, or
+  `scripts/speaker_admin.py`.
+- If an out-of-band edit still happens, the merge-on-save now preserves
+  it instead of overwriting — but refresh live processes afterwards
+  anyway (`kill -HUP` / `POST /api/speakers/reload` /
+  `speaker_admin.py reload`) so in-memory state converges without
+  waiting for the next save.
+- `speaker_admin.py` covers the REST surface (list/reload/remove/
+  metadata/match/enroll). Richer ops (alias, media flag, rename,
+  re-enroll, match_file) stay on the `speaker_profiles` tool inside a
+  session — the REST API has no endpoints for them yet.
+
+### Install (ada-voice worktree)
+
+1. Apply Drop 32 first: `git apply <chaba>/integrations/ada-voice/backend/speaker_id.live-reload.patch`
+   `.../pwa_server.speaker-reload.patch` `.../tests/test_speaker_id.live-reload.patch`
+2. `git apply <chaba>/integrations/ada-voice/backend/speaker_id.save-merge.patch`
+3. `git apply <chaba>/integrations/ada-voice/tests/test_speaker_id.save-merge.patch`
+4. `git apply <chaba>/integrations/ada-voice/scripts/enroll_speakers.live-store-warning.patch`
+5. `cp <chaba>/integrations/ada-voice/scripts/speaker_admin.py scripts/`
+6. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+All patches `git apply --check` clean in sequence vs ada-voice `main`
+@ `375d17f` (Drop 32 applied first — the save-merge patch is stacked on
+it); fresh clone + all six drops + `speaker_admin.py`: `python3 -m
+unittest tests.test_speaker_id` — **46/46 OK** (6 new
+`SpeakerMergeSaveTest` cases). `speaker_admin.py --help` and both
+`--url` positions exercised; connection-error path verified. Not yet
+applied upstream.

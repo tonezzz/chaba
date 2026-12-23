@@ -1,0 +1,186 @@
+diff --git a/backend/speaker_id.py b/backend/speaker_id.py
+index 8fdc912..f195c36 100644
+--- a/backend/speaker_id.py
++++ b/backend/speaker_id.py
+@@ -198,6 +198,29 @@ def _cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:
+     return dot / (na * nb)
+ 
+ 
++def _canon_entry(entry: Any) -> dict[str, Any]:
++    """Semantic fingerprint of one speaker_profiles.json entry, for the
++    save-time three-way merge (card speaker-profiles-live-write-race).
++
++    Derived fields are dropped — ``embedding`` is the centroid of
++    ``prints`` (recomputed on every save) and ``dim``/``samples`` are
++    counts — so an entry that round-tripped through load->save compares
++    equal to the file bytes it came from. ``audio``/``aliases`` compare
++    sorted: their order carries no meaning."""
++    if not isinstance(entry, dict):
++        return {}
++    prints = entry.get("prints") or (
++        [entry["embedding"]] if entry.get("embedding") else [])
++    return {
++        "prints": [str(p) for p in prints],
++        "ha_person": entry.get("ha_person"),
++        "display_name": entry.get("display_name"),
++        "audio": sorted(str(a) for a in entry.get("audio") or []),
++        "media": bool(entry.get("media")),
++        "aliases": sorted(str(a) for a in entry.get("aliases") or []),
++    }
++
++
+ def _decode_with_av(path: Path, sample_rate: int,
+                     max_seconds: float) -> bytes:
+     """PyAV decode — bundled ffmpeg libs, no CLI dependency (idc03 has
+@@ -369,6 +392,9 @@ class SpeakerIdentifier:
+         # reload() skip no-op work and _save_enrolled() spot out-of-band
+         # edits it is about to overwrite.
+         self._profiles_sig: tuple[int, int] | None = None
++        # Raw file dict at last load/save — the merge base for
++        # _save_enrolled's three-way merge against out-of-band edits.
++        self._file_state: dict[str, Any] = {}
+         self._load_enrolled()
+ 
+     # -- model -----------------------------------------------------------
+@@ -539,6 +565,7 @@ class SpeakerIdentifier:
+         self._enrolled = enrolled
+         self._metadata = metadata
+         self._profiles_sig = (st.st_mtime_ns, st.st_size)
++        self._file_state = data
+         logger.info("loaded %d enrolled speaker profiles from %s", len(self._enrolled), self._profiles_path)
+         return True
+ 
+@@ -588,25 +615,79 @@ class SpeakerIdentifier:
+             if "audio" in meta and len(kept) != len(meta["audio"]):
+                 meta["audio"] = kept
+ 
+-    def _save_enrolled(self) -> None:
+-        self._profiles_path.parent.mkdir(parents=True, exist_ok=True)
+-        self._prune_stale_audio()
+-        # Drift warning (card speaker-profiles-live-write-race): the file
+-        # changed on disk since this process last loaded/saved it — this
+-        # write will overwrite that external edit. The journal line is the
+-        # ops signal to reload (SIGHUP / POST /api/speakers/reload) after
+-        # out-of-band mutations.
++    def _merge_disk_state(self, data: dict[str, Any]) -> dict[str, Any]:
++        """Three-way merge of in-memory profiles with the on-disk file
++        (card speaker-profiles-live-write-race, spec option b).
++
++        ``self._file_state`` is the file content at last load/save — the
++        merge base. Per profile name:
++
++        - changed locally (canon != base)  -> the in-memory entry wins;
++        - unchanged locally                -> the disk entry wins, so
++          out-of-band edits survive this save;
++        - in base but absent locally       -> the local delete stands;
++        - absent locally and not in base   -> an external addition, kept.
++
++        The mtime/size signature gates the re-read: an unchanged file
++        takes the fast path with no parse. A missing/unreadable/non-dict
++        file returns ``data`` unchanged — with no disk truth to merge
++        against, in-memory state is the best available (the same policy
++        _load_enrolled uses)."""
+         try:
+             st = self._profiles_path.stat()
+-            if (self._profiles_sig is not None
+-                    and (st.st_mtime_ns, st.st_size) != self._profiles_sig):
+-                logger.warning(
+-                    "speaker_profiles.json changed on disk since last "
+-                    "load/save — in-memory profiles may be stale and this "
+-                    "save overwrites the external edit; reload live "
+-                    "services after out-of-band profile edits")
++            sig = (st.st_mtime_ns, st.st_size)
+         except OSError:
+-            pass
++            sig = None
++        if sig is not None and sig == self._profiles_sig:
++            return data
++        try:
++            disk = json.loads(self._profiles_path.read_text())
++        except (OSError, ValueError) as exc:
++            logger.warning(
++                "speaker_profiles.json unreadable at save (%s) — "
++                "writing in-memory state without merge", exc)
++            return data
++        if not isinstance(disk, dict):
++            logger.warning(
++                "speaker_profiles.json is not a JSON object at save — "
++                "writing in-memory state without merge")
++            return data
++        base = self._file_state if isinstance(self._file_state, dict) else {}
++        base_c = {n: _canon_entry(e) for n, e in base.items()
++                  if isinstance(e, dict)}
++        merged: dict[str, Any] = {}
++        kept_external = local_wins = 0
++        for name, raw in disk.items():
++            if name not in data:
++                if name not in base_c:
++                    merged[name] = raw  # external addition
++                    kept_external += 1
++                # in base but gone locally -> this process's delete stands
++                continue
++            if _canon_entry(data[name]) != base_c.get(name):
++                merged[name] = data[name]  # local change wins the conflict
++                local_wins += 1
++            else:
++                merged[name] = raw  # untouched locally -> disk wins
++                kept_external += 1
++        for name, entry in data.items():
++            if name in disk:
++                continue
++            if name not in base_c or _canon_entry(entry) != base_c[name]:
++                merged[name] = entry  # local add/edit survives a disk delete
++                local_wins += 1
++            # unchanged locally and gone on disk -> their delete stands
++        logger.warning(
++            "speaker_profiles.json changed on disk since last load/save "
++            "— merged out-of-band state (%d disk entries kept, %d local "
++            "changes written); prefer mutating profiles via the live "
++            "service or scripts/speaker_admin.py, then reload",
++            kept_external, local_wins)
++        return merged
++
++    def _save_enrolled(self) -> None:
++        self._profiles_path.parent.mkdir(parents=True, exist_ok=True)
++        self._prune_stale_audio()
+         data = {}
+         for name, emb in self._enrolled.items():
+             meta = self._metadata.get(name, {})
+@@ -629,17 +710,31 @@ class SpeakerIdentifier:
+             if meta.get("aliases"):
+                 entry["aliases"] = list(meta["aliases"])
+             data[name] = entry
++        # Merge against the on-disk file first — an out-of-band edit
++        # (second process, hand edit) is preserved instead of overwritten
++        # (spec option b); only profiles THIS process changed are written
++        # over disk state.
++        out = self._merge_disk_state(data)
+         # Atomic replace — several processes share this file (live
+         # services, one-off scripts); a torn write_text would hand
+         # reload()/other loaders invalid JSON mid-write.
+         tmp = self._profiles_path.with_name(self._profiles_path.name + ".tmp")
+-        tmp.write_text(json.dumps(data, indent=2))
++        tmp.write_text(json.dumps(out, indent=2))
+         os.replace(tmp, self._profiles_path)
+-        try:
+-            st = self._profiles_path.stat()
+-            self._profiles_sig = (st.st_mtime_ns, st.st_size)
+-        except OSError:
+-            pass
++        if out != data:
++            # The merge changed the outcome (external adds kept, external
++            # deletes honored) — in-memory state is now stale vs the file
++            # we just wrote. Resync through reload() so the next save's
++            # merge base and dicts match disk; otherwise a stale profile
++            # would look like a local addition and be resurrected.
++            self.reload()
++        else:
++            self._file_state = out
++            try:
++                st = self._profiles_path.stat()
++                self._profiles_sig = (st.st_mtime_ns, st.st_size)
++            except OSError:
++                pass
+ 
+     # -- public API ------------------------------------------------------
+ 

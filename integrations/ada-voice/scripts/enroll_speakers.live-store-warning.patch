@@ -1,0 +1,20 @@
+diff --git a/scripts/enroll_speakers.py b/scripts/enroll_speakers.py
+index f25d59e..97495b1 100644
+--- a/scripts/enroll_speakers.py
++++ b/scripts/enroll_speakers.py
+@@ -77,6 +77,15 @@ def main() -> int:
+ 
+     if args.profiles:
+         os.environ["ADA_SPEAKER_PROFILES"] = args.profiles
++    else:
++        print(
++            "warning: writing the LIVE speaker_profiles.json directly — "
++            "every running SpeakerIdentifier caches it in memory and the "
++            "next _save_enrolled can overwrite this write "
++            "(speaker-profiles-live-write-race). Prefer "
++            "scripts/speaker_admin.py enroll ... which goes through the "
++            "running service; --profiles is for test/staging stores.",
++            file=sys.stderr)
+     ha_people = _kv_map(args.ha_person)
+     displays = _kv_map(args.display)
+ 

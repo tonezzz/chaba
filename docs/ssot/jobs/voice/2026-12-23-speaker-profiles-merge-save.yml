@@ -1,0 +1,91 @@
+id: speaker-profiles-merge-save-20261223
+title: Speaker profiles merge-on-save + admin CLI — spec options (b)+(c)
+date: 2026-12-23
+card: speaker-profiles-live-write-race-spec-gap
+parent_card: speaker-profiles-live-write-race
+hosts: [idc03, idc02]
+repo: [chaba, ada-voice]
+status: staged   # Drop 33 staged in chaba integrations/ada-voice; ada-voice apply + deploy pending (stacks on Drop 32)
+
+found_during: >
+  Spec-gap remainder of speaker-profiles-live-write-race. Drop 32
+  (merged 1ae2e73f) shipped option (a) — SIGHUP/REST reload — but
+  declared (b) merge/mtime-check save and (c) docs + admin CLI
+  uncovered; merge-sweep auto-carded the gap. This dispatch delivers
+  both.
+
+spec_chosen: >
+  (b) implemented as a three-way merge, not just an mtime check:
+  _save_enrolled re-reads speaker_profiles.json on (mtime_ns,size)
+  drift and merges per profile name against _file_state (raw file dict
+  at last load/save). Locally-changed entries win; untouched entries
+  take the disk version (external edits preserved); local deletes
+  stand; external additions are kept. A merge that changes the outcome
+  resyncs in-memory state via reload() — required, else stale profiles
+  would look like local additions on the next save and resurrect (the
+  original incident). Merge doubles as opportunistic reload.
+  (c) documented "never edit the file directly" in the Drop 33 ops
+  contract and shipped scripts/speaker_admin.py — a REST client for
+  GET/POST/DELETE/PUT /api/speakers* (list, reload, remove, metadata,
+  match, enroll) with X-Api-Key auth; enroll_speakers.py now warns
+  when pointed at the live store.
+
+gap: >
+  Even with reload() available, any _save_enrolled firing between an
+  out-of-band edit and the next SIGHUP/REST reload still overwrote the
+  edit (auto-learn fires per identified chunk — the window was
+  minutes). Merge-on-save closes it at the write itself; the admin CLI
+  removes the reason to hand-edit in the first place.
+
+what_changed:
+  chaba:
+    - 'integrations/ada-voice/backend/speaker_id.save-merge.patch —
+      _merge_disk_state() three-way merge + _canon_entry() semantic
+      fingerprint + _file_state merge-base tracking + reload() resync
+      after outcome-changing merges; STACKED on speaker_id.live-reload.patch.'
+    - 'integrations/ada-voice/tests/test_speaker_id.save-merge.patch —
+      SpeakerMergeSaveTest (6 cases) + drift-warning test updated to
+      merge semantics.'
+    - 'integrations/ada-voice/scripts/speaker_admin.py (NEW) — admin
+      CLI over /api/speakers*: list, reload, remove, metadata, match,
+      enroll; --url/--api-key/--env-file; pcm/wav native + ffmpeg decode.'
+    - 'integrations/ada-voice/scripts/enroll_speakers.live-store-warning.patch
+      — stderr warning when run without --profiles (live store).'
+    - 'integrations/ada-voice/README.md — Drop 33 section (why/what/ops
+      contract/install/verified); drop count 32->33.'
+
+ada-voice (staged, not yet applied — apply Drop 32 first):
+  - 'backend/speaker_id.py — merge-on-save (see patch above).'
+  - 'tests/test_speaker_id.py — SpeakerMergeSaveTest.'
+  - 'scripts/speaker_admin.py — NEW admin CLI.'
+  - 'scripts/enroll_speakers.py — live-store warning.'
+
+ops_contract: >
+  NEVER edit speaker_profiles.json directly — mutate via the
+  speaker_profiles tool, /api/speakers/*, or scripts/speaker_admin.py.
+  After any out-of-band edit still refresh live processes (SIGHUP /
+  POST /api/speakers/reload / speaker_admin.py reload); merge-on-save
+  preserves the edit meanwhile and resyncs memory on the next save.
+  Drifted saves log a WARNING with merge counts — the signal that
+  out-of-band writes are still happening.
+
+verified: >
+  Fresh clone of ada-voice origin/main @ 375d17f: all six drop
+  artifacts applied in order (3x Drop 32 patches, then
+  speaker_id.save-merge, test_speaker_id.save-merge,
+  enroll_speakers.live-store-warning + cp speaker_admin.py).
+  `python3 -m unittest tests.test_speaker_id` — 46/46 OK (6 new
+  SpeakerMergeSaveTest cases). speaker_admin.py --help exercised, both
+  --url flag positions verified, connection-error path verified.
+  Deploy gates still owed post-merge: tool-lint + pytest on idc02
+  staging, then deploy-ada.sh on idc03.
+
+followups:
+  - 'REST surface gaps: alias/media/rename/re-enroll/match_file have no
+    /api/speakers endpoints — speaker_admin.py covers list/reload/
+    remove/metadata/match/enroll only; extend pwa_server.py + CLI if
+    ops wants full parity with the speaker_profiles tool.'
+  - 'TOCTOU note: merge reads-then-writes without a lock — a writer
+    landing between stat and os.replace is still overwritten, but the
+    next save on the other side drift-merges ours back (self-healing).
+    flock on the profiles file would close it if it ever matters.'
