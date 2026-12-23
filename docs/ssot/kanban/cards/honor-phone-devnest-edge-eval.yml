@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 18:03
+updated: 2026-12-23 18:05
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,11 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:26
-  from: devin
-  text: 'phone-cmd: exec echo SVC:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
-    ''systemctl --user is-active opencode-serve.service 2>&1; systemctl --user is-enabled opencode-serve.service
-    2>&1''" 2>/dev/null | tr "\n" "/" | cut -c1-100); true'
 - at: 2026-12-21 17:27
   from: devin
   text: 'phone-cmd: exec echo TN:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
@@ -1356,6 +1351,12 @@ comms:
     \$HOME/CascadeProjects/chaba && mkdir -p /tmp/ops3067 && rm -f /tmp/ops3067/setup.rc && (GIT_TERMINAL_PROMPT=0
     git fetch -q origin master && git worktree add --detach /tmp/ops3067/wt origin/master; echo \$? >/tmp/ops3067/setup.rc)
     >/tmp/ops3067/setup.log 2>&1 & echo SETUP_STARTED''" 2>&1; echo RC:$?; true'
+- at: 2026-12-23 18:05
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.68.142.13 ''echo
+    R:\$(cat /tmp/ops3067/setup.rc 2>/dev/null || echo run) W:\$(test -x /tmp/ops3067/wt/scripts/ansible-run.sh
+    && echo yes || echo no) H:\$(git -C /tmp/ops3067/wt rev-parse --short HEAD 2>/dev/null || echo no) L:\$(tail
+    -1 /tmp/ops3067/setup.log 2>/dev/null | cut -c1-100)''" 2>&1; echo RC:$?; true'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
