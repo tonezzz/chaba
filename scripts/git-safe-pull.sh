@@ -224,7 +224,19 @@ done
 # the two hot append-mostly YAMLs. kanban/cards/ stays upstream-wins
 # as last-resort pressure valve behind the card-union driver — a
 # pathological card conflict must not stall every checkout's pull.
-GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$}"
+# ansible/inventory/**/vault*.yml joins the set (card
+# vault-yml-multi-writer-conflict-secrets-c36908, incident 2026-12-22):
+# ansible-vault re-encrypts the whole file per write, so ANY concurrent
+# vault.yml change — the hourly secrets-vault-sync rotating-vars commit
+# vs an ad-hoc vault edit — is a guaranteed whole-file conflict that
+# wedged tony-dell's exec checkout ~4.5h (chaba-repo-sync failing every
+# 15min). Vault content is a producer-owned snapshot of live secrets —
+# secrets-vault-sync rewrites rotating vars from ~/.config/secrets every
+# run — so upstream-wins is semantically safe: the local side is kept as
+# a .local-conflict-* sidecar and the next sync regenerates fresher
+# values anyway. Deliberate vault edits still land via dispatch->master
+# merges upstream; only same-window races auto-resolve.
+GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$|^ansible/inventory/.*/vault[^/]*\.yml$}"
 GC_DAYS="${SAFE_PULL_AUTOSTASH_GC_DAYS:-7}"
 ARCHIVE_DIR="${SAFE_PULL_STASH_ARCHIVE:-$HOME/.local/share/chaba-stash-archive}"
 

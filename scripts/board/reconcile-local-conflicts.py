@@ -70,6 +70,13 @@ import card_io
 REPO = Path(__file__).resolve().parents[2]
 CARD_DIR_REL = Path("docs/ssot/kanban/cards")
 GENERATED_REL = Path("docs/ssot")
+# Non-card .local-conflict-* files also land under ansible/inventory —
+# ansible-vault whole-file conflicts (vault.yml, vault-become.yml)
+# resolve upstream-wins with the local side kept as a sidecar (card
+# vault-yml-multi-writer-conflict-secrets-c36908). Scan both roots so
+# vault sidecars get the same flag + TTL-archive treatment as ssot ones
+# instead of accumulating invisibly in the checkout.
+NONCARD_SCAN_ROOTS = (GENERATED_REL, Path("ansible/inventory"))
 LOCK = Path("/tmp/board-api.lock")
 ALERT_CARD_ID = "ops-local-conflict-guard"
 SERVED = Path(os.environ.get(
@@ -648,6 +655,19 @@ def reconcile_one(conflict_path: Path, repo: Path, dry: bool) -> bool:
     return True
 
 
+def noncard_conflicts(repo: Path, card_dir: Path) -> list:
+    """Non-card .local-conflict-* files under NONCARD_SCAN_ROOTS —
+    docs/ssot generated state plus ansible/inventory vault sidecars."""
+    out = []
+    for root_rel in NONCARD_SCAN_ROOTS:
+        root = repo / root_rel
+        if not root.is_dir():
+            continue
+        out += [p for p in root.rglob("*.local-conflict-*")
+                if card_dir not in p.parents and p.parent != card_dir]
+    return out
+
+
 def run(repo: Path, dry: bool) -> int:
     card_dir = repo / CARD_DIR_REL
     leftovers = 0
@@ -670,27 +690,23 @@ def run(repo: Path, dry: bool) -> int:
     # gone) are archived instead: upstream already won, keeping them
     # just dirties the checkout. A file whose flag already landed inside
     # the dedup window stays quiet — no repeat stderr, no leftover.
-    ssot = repo / GENERATED_REL
-    if ssot.is_dir():
-        stray = [p for p in ssot.rglob("*.local-conflict-*")
-                 if card_dir not in p.parents and p.parent != card_dir]
-        for p in stray:
-            if over_budget():
-                deferred += 1
-                continue
-            status = expire_noncard(p, repo, dry)
-            if status == "expired":
-                continue
-            detail = ("no canonical base — kept" if status == "orphan"
-                      else "needs manual reconcile — file kept")
-            if flag_card(card_dir, None,
-                         f"non-card local-conflict "
-                         f"{p.relative_to(repo)} {detail}",
-                         dry) == "dedup":
-                continue
-            print(f"reconcile: non-card conflict kept: "
-                  f"{p.relative_to(repo)}", file=sys.stderr)
-            leftovers += 1
+    for p in noncard_conflicts(repo, card_dir):
+        if over_budget():
+            deferred += 1
+            continue
+        status = expire_noncard(p, repo, dry)
+        if status == "expired":
+            continue
+        detail = ("no canonical base — kept" if status == "orphan"
+                  else "needs manual reconcile — file kept")
+        if flag_card(card_dir, None,
+                     f"non-card local-conflict "
+                     f"{p.relative_to(repo)} {detail}",
+                     dry) == "dedup":
+            continue
+        print(f"reconcile: non-card conflict kept: "
+              f"{p.relative_to(repo)}", file=sys.stderr)
+        leftovers += 1
     if deferred:
         print(f"reconcile: deferred {deferred} conflict file(s) — "
               f"budget {BUDGET_S:.0f}s exhausted, next cycle continues",
@@ -705,10 +721,7 @@ def run(repo: Path, dry: bool) -> int:
         if card_dir.is_dir():
             remaining += sum(
                 1 for _ in card_dir.glob("*.local-conflict-*"))
-        if ssot.is_dir():
-            remaining += sum(
-                1 for p in ssot.rglob("*.local-conflict-*")
-                if card_dir not in p.parents and p.parent != card_dir)
+        remaining += len(noncard_conflicts(repo, card_dir))
         if remaining == 0:
             res = close_guard_card(card_dir, dry)
             if res == "closed":
