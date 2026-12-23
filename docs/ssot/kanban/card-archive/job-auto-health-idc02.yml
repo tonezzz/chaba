@@ -2802,3 +2802,31 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
     timer-no-next-elapse — journal: 60 attempt(s), 59 success(es), consec-fail=0'
   req: jhs-idc02-log-shipper-new-e24
+- at: 2026-12-17 01:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-chaba-host-loads-rec-e15
+- at: 2026-12-18 09:03
+  from: devin
+  text: '2026-12-18 verify: mass failures this morning traced to mddb-ops container down during idc03 disk-full
+    (100%) — crash-looped until ~08:52 restart. /health on :11026 now ok. Affected jobs show ok:true payloads but
+    exit-code because the job-run wrapper fails on mddb_error — wrapper semantics worth noting (job succeeded, report
+    failed). Expect self-heal on next timer cadence; leave open until sweep confirms.'
+- at: 2026-12-18 09:26
+  from: chaba
+  text: '[job-health-sweep] 7 NEW failures on idc02 (1/1):
+
+    - ada-ocb-eval[consecutive-failures consec=5]
+
+    - litellm-ledger[consecutive-failures consec=6]
+
+    - log-shipper[consecutive-failures consec=29]
+
+    - log-shipper-severe[consecutive-failures consec=29]
+
+    - opencode-models-verify-publish[consecutive-failures consec=3]
+
+    - process-catalog[consecutive-failures consec=3]
+
+    - retry-storm-watch[timer-no-next-elapse]'
+  req: jhs-idc02-newbatch-2026-12-18-0
