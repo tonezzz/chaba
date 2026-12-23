@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-wp-lane-timeline
 title: Timer wp-lane-timeline on tony-dell disabled
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 15:20
 priority: high
 tags:
 - timer-alert
@@ -26,6 +26,14 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 15:20
+  from: devin
+  text: 'Stale alert: job relocated to idc03 (OPS-2274 dedup). Verified 2026-12-23: ssot.jobs.yml host=idc03; idc03
+    timer active + service Result=success; no tony_dell unit remains. Dell-side condition is intentional, not a
+    failure.'
+- at: 2026-12-23 15:20
+  from: devin
+  text: closed by devin
 spec: 'Goal: Ensure `wp-lane-timeline.timer` is enabled and active on `tony-dell` as per the critical list audit.
   Host/Repo: host `tony-dell`, repo `chaba`. Constraints: Verify whether the disabled state is deliberate before
   taking action; if not deliberate, execute `systemctl --user enable --now wp-lane-timeline.timer` on `tony-dell`.
@@ -33,3 +41,5 @@ spec: 'Goal: Ensure `wp-lane-timeline.timer` is enabled and active on `tony-dell
   wp-lane-timeline.timer` both return active/enabled status on `tony-dell`, or explicit confirmation that the disabled
   state was deliberate.'
 spec_verified: '2026-12-19'
+action:
+  status: done
