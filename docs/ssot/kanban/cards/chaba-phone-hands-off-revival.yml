@@ -1,7 +1,7 @@
 id: chaba-phone-hands-off-revival
 title: 'chaba-phone: hands-off revival — native revive verb + persistent wireless debugging'
 column: review
-updated: 2026-12-23 09:28
+updated: 2026-12-23 09:40
 brief: 'Make chaba-phone recovery hands-off except the unavoidable FBE first-unlock-after-reboot. Three layers:
   (1) Chaba App gains phone-cmd verb ''revive'' that fires a Termux launch intent directly (no adb) -> Termux session
   -> start-all.sh; (2) wireless debugging re-enabled once by Tony so idc03 phone-watchdog regains its adb poke-thaw
@@ -210,6 +210,13 @@ comms:
     (3 item(s): 1. NATIVE REVIVE VERB — PhoneCmdAgent revive/termux_up firing Termux launch intents + bashrc/start-all.sh
     verification; 2. WIRELESS DEBUGGING PERSISTENCE TEST — Tony enables once, reboot, verify adbd TLS returns without
     re-pairing; VERIFY — kill Termux remotely, trigger revive via board comm, confirm sshd:8022 + 5 svc.sh <60s)'
+- at: 2026-12-23 09:40
+  from: tony
+  text: 'answered wireless-debugging-persistence-test-need-4d9ac9: done — wireless debugging enabled + rebooted,
+    verify now'
+- at: 2026-12-23 09:40
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: OPS-3119
 claim:
   since: 2026-12-23 09:13
@@ -219,7 +226,7 @@ requests:
     then reboot at a convenient time so we can verify the adbd TLS port returns WITHOUT re-pairing on MagicOS 9.
     Until then native revive (just shipped in chaba-phone e7de017) is the dead-Termux path. Also one-time grant
     needed: Settings > Apps > Chaba App > Display over other apps (required for background revive launches).'
-  status: open
+  status: answered
   at: 2026-12-23 09:18
   from: devin
   options:
@@ -228,4 +235,6 @@ requests:
   - skip the adb test — rely on native revive only
   - also grant Display-over-other-apps to Chaba App now
   suggested: done — wireless debugging enabled + rebooted, verify now
+  answer: done — wireless debugging enabled + rebooted, verify now
 review_kind: verify
+awaiting_action: true
