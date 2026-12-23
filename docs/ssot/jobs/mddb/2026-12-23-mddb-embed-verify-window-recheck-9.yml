@@ -1,0 +1,98 @@
+---
+title: "mddb-embed verify bar — window recheck #9 10:15 +07: backlog drained 08:27, clean window PASSing; re-armed fresh 24h timer for 2026-12-24 09:00"
+subtitle: >
+  2026-12-23 ~10:06-10:20 +07: dispatch
+  25691223-100520-remainder-of-mddb-embed-throug (tony-dell). Ninth
+  re-measurement. The overnight embed-pool outage resolved ~08:27:
+  queue collapsed 279 -> 13 -> 0 in under 4 minutes once deferred
+  upstream legs (kk-mac, tony-dell tunnel, idc02, con01) carried the
+  pool. Queue depth has stayed <20 since; the post-drain window
+  measures PASS on all three axes. The still-armed 13:00 remeasure
+  timer's "24 hours ago" window contains the banked overnight
+  violations — its FAIL was foregone — so it was replaced with a
+  fresh-window fire at 2026-12-24 09:00 +07 (measures 09:00->09:00,
+  fully post-drain).
+icon: database-check
+status: clean-window-in-progress-fresh-timer-armed
+date: 2026-12-23
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window: "clean sub-window 2026-12-23 08:30 -> ~10:10 +07 (~1.7h of required 24h); fresh full window armed 2026-12-23 09:00 -> 2026-12-24 09:00 +07"
+
+method: |
+  journalctl --user -u mddb-cms-wedge-watchdog.service queue-depth +
+  canary series on idc03; scripts/mddb/verify-add-bar.py --host idc03
+  --since "2026-12-23 08:30"; /v1/health + /v1/vector-stats on
+  100.102.134.91:11027; embed-pool-shim /health :11436 upstream stats;
+  systemctl --user list-timers/cat for the transient verify timer;
+  timer swap: stop mddb-embed-verify-24h.timer (was OnCalendar
+  2026-12-23 13:00) then systemd-run --user --on-calendar
+  "2026-12-24 09:00:00" --unit=mddb-embed-verify-24h --collect
+  /usr/bin/python3 ~/.local/bin/mddb-embed-verify-24h-post.py.
+
+results:
+  drain_event:
+    last_violation_sample: "2026-12-23 08:25:28 depth=279"
+    collapse: "08:27:30 depth=13 -> 08:29:28 depth=0 (first fully-clean sample)"
+    clean_since: "2026-12-23 08:29:28 +07 (~1h45m at check time)"
+    peak_backlog: "~856 at ~07:5x (recheck-8 measured max 733 to 07:40; series kept climbing to ~856 before recovery)"
+    dropped: 0
+  clean_subwindow_verify_add_bar:
+    command: "python3 scripts/mddb/verify-add-bar.py --host idc03 --since \"2026-12-23 08:30\""
+    probes: "48 ok / 0 fail"
+    ok_latency: "p50=0.0s p95=0.0s max=0.1s | all-probe p95=0.0s"
+    queue: "n=48 p50=0 p95=17 max=18 violations(>=100)=0"
+    watchdog_restarts: 0
+    cms_starts: 0
+    write_timeout_warnings: 0
+    verdict: "PASS (partial — ~1.7h of the required 24h)"
+  writegate_item3_reconfirmed:
+    endpoint: "http://100.102.134.91:11027/v1/health"
+    image: "localhost/mddb:2.19.14-vectorskip (writegate line)"
+    writeAdmission: "{inflight:0, limit:16, refused:0}"
+    vectorIndexCheckpoints: "{fromDisk:19, partial:0, rebuilt:0}"
+    note: "12-22 journal showed 78x503 fast-fails — backpressure engages under saturation exactly as designed; refused=0 now because inflight is low"
+  embed_pool_state_1015:
+    alive: "idc02 (last 9.8s), con01 (1.3s), kk-mac (0.2s, 3197 wins — carrying the pool), tony-dell tunnel (1.6s)"
+    dead: "tony-omen primary (387 consec fails — LLM-saturated again), nest-bridge :11440 (289 consec, workerless)"
+    shim: "embed-pool-shim.service active; probe_interval_s=30 live (park-mark recovery fix 9aeb6b1f24a active since 07:30 restart)"
+
+window_reset_decision: |
+  The 13:00 +07 firing would have measured --since "24 hours ago"
+  = 2026-12-22 13:00 -> 2026-12-23 13:00, which contains the 62
+  banked queue violations (05:42->08:27 backlog + earlier bursts) —
+  a foregone FAIL that only costs a re-dispatch for zero information.
+  Replaced with OnCalendar=2026-12-24 09:00:00 +07: window
+  2026-12-23 09:00 -> 2026-12-24 09:00 sits entirely after the
+  08:29 drain (30min margin). Poster payload unchanged
+  (~/.local/bin/mddb-embed-verify-24h-post.py md5
+  105ef04e87f402efd25153ff108a66c6 == repo
+  scripts/mddb/verify-add-bar-post.py) — it still posts [verify-bar]
+  + do=queue at fire time. Reversible: systemctl --user stop +
+  systemd-run can re-arm any window; the contaminated window's FAIL
+  remains on record in this trail + recheck-8.
+
+risks_for_fresh_window:
+  - "tonight 02:34 mddb-backup /v1/backup leg (~17min) — assessed safe in recheck-7 (backup_active guard + writes nothing to cms)"
+  - "fleet dispatch load drives ada-cms-pages bursts; degraded-pool nights saw self-draining 100-117 spikes — strict <100 reading fails on any such burst even if it clears in ~4min; if the fresh window fails on a brief burst rather than sustained backlog, escalate bar interpretation to Tony (drain-time bound vs every-sample <100)"
+  - "tony-omen primary dead-again + nest-bridge workerless — pool runs on 4 deferred legs; another multi-leg outage would re-backlog the queue (writes still fast-fail via writeAdmission)"
+  - "idc03 uptime/reboot would orphan the transient timer — verified armed at 10:15, NEXT 2026-12-24 09:00 +07"
+
+verify_item_status: >
+  partial — cannot honestly declare done until the armed timer posts
+  its verdict ~2026-12-24 09:05 +07. All three axes are green on the
+  post-drain sub-window so far. Item (3) remains done (writeAdmission
+  live, refused counter engaged historically, 0 refused now).
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-23-mddb-embed-verify-window-recheck-8.yml (prior recheck #8 — banked FAIL window)
+  - docs/ssot/jobs/mddb/2026-12-23-embed-pool-shim-park-mark-recovery.yml (shim fix live since 07:30)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml (timer mechanism)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 decision)
+  - docs/ssot/jobs/mddb/2026-12-20-writegate-deploy-executed.yml (item 3 deploy)
+  - scripts/mddb/verify-add-bar.py + scripts/mddb/verify-add-bar-post.py
