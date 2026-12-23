@@ -1,0 +1,101 @@
+id: gemini-live-1008-flaps-on-chaba-phone-te-53041b-spec-gap
+title: 'gemini-live-1008-flaps-on-chaba-phone-te-53041b: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-23 11:44
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-112230-recurring-gemini-live-websocke covered only part of
+  gemini-live-1008-flaps-on-chaba-phone-te-53041b''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of gemini-live-1008-flaps-on-chaba-phone-te-53041b — spec_coverage gap declared by dispatch 20261223-112230-recurring-gemini-live-websocke
+  (outcome doc dispatch-outcome-20261223-112230-recurring-gemini-live-websocke.md).
+
+  Parent card: docs/ssot/kanban/cards/gemini-live-1008-flaps-on-chaba-phone-te-53041b.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (c) notify_or_defer should queue delivery across reconnects instead of dropping after caller timeout
+
+
+  --- parent spec (context) ---
+
+  Recurring Gemini Live websocket instability seen on the chaba-phone/Termux voice path (raw-PCM /ws client):
+
+
+  Evidence 2026-12-22:
+
+  - Session 6cd899932c (07:40-07:51 +07): Live stream aborted 1008 at 07:48:59, reconnected 07:49:05, closed on
+  client inactivity 07:51:05 — ~4min dead air mid-conversation.
+
+  - Session d31924678c (14:36-14:44 +07): repeated 1008 aborts + reconnects.
+
+  - Session 2284d9bf35 (~15:05-15:20 +07): provider reconnect at 15:18:36 (resumed=False); every chat_send completion
+  notify to /api/notify timed out because notify_or_defer retried while provider was not-connected — Ada never learned
+  jobs finished, re-sent duplicates, claimed phantom success.
+
+  - Termux spike notes: WS dropped at ~40-50s in several runs; reconnect required.
+
+
+  Impact: perceived lag, dropped turns, phantom tool-result claims, failed background-job notifications.
+
+
+  Investigate: (a) why Gemini closes with 1008 policy-violation on client-inactivity — is the Termux/PWA client
+  actually silent too long (VAD/keepalive), or does Gemini mis-detect inactivity while PCM keeps streaming? (b)
+  session resume — reconnects come back resumed=False, losing context; check if session resumption handle is supported/used.
+  (c) notify_or_defer should queue delivery across reconnects instead of dropping after caller timeout. (d) PWA
+  keepalive track already exists (phone-watchdog-v39 cards) — this card is the server/Gemini-side half.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798001054
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 11:44
+  from: chaba
+  text: classified as devin (fallback conf 0.24)
+- at: 2026-12-23 11:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-live-1008-flaps-on-chaba-phone-te-53041b'' (review/done
+    shares 1008, 53041b, client, flap, gemini, notify)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/queued shares stream, streaming,
+    vad)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b'' (backlog/queued
+    shares gemini, notify, provider, reconnect)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares investigate,
+    sent, timed)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares finished,
+    handle)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    server, vad)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, parent)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares impact, merged)'
+- at: 2026-12-23 11:44
+  from: chaba
+  text: auto-carded from gemini-live-1008-flaps-on-chaba-phone-te-53041b's spec_coverage gap — dispatch 20261223-112230-recurring-gemini-live-websocke
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-112230-recurring-gemini-live-websocke.md)
+    carry the context
+ref: OPS-3142
