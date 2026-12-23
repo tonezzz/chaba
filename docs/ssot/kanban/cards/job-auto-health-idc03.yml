@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-23 17:26
+updated: 2026-12-23 19:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,15 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 12:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-cached-videos — was failing (consecutive-failures:28), now
-    green.'
-  req: jhs-idc03-chaba-cached-videos-rec-e5
-- at: 2026-12-20 12:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:29), now green.'
-  req: jhs-idc03-chaba-tony-ideas-rec-e12
 - at: 2026-12-20 13:28
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
@@ -1055,5 +1046,17 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-kanban-sync-rec-e30
+- at: 2026-12-23 19:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: focus-dispatcher-overnight (Chaba Overnight Focus Review) — zero-successes:1
+    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
+    ''Validating: focus-inbox/handoff-devin-handoff-habit-tracking-error.yml'''
+  req: jhs-idc03-focus-dispatcher-overnight-new-e3
+- at: 2026-12-23 19:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: unit:chaba-bge-education-shadow (undeclared unit chaba-bge-education-shadow)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc03-unit:chaba-bge-education-shadow-new-e0
 action:
   status: done
