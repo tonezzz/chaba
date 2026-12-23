@@ -2,7 +2,7 @@ id: git-reflog-pruned-commits-warning-storm-idc03
 title: git reflog "references pruned commits" warning storm on idc03 served checkout (~14k host-logs docs/day since
   12-20)
 column: review
-updated: 2026-12-22 17:33
+updated: 2026-12-23 18:34
 priority: medium
 tags:
 - git
@@ -216,6 +216,11 @@ comms:
     14:21:22 ICT, ~3.1h clean across 51 unit runs (kanban-commit/kanban-sync/chaba-repo-sync/merge-sweep), _gc_hygiene+healer
     live on idc03 served+exec, no gc.log, direct git status/log -g probe clean. 24-48h tail cannot fit in-session:
     time-gated re-check carded as OPS-3051 (backlog, unarmed, gate 2026-12-23 14:30 ICT) + trail doc docs/ssot/jobs/infrastructure/2026-12-22-git-reflog-pruned-comm'
+- at: 2026-12-23 18:34
+  from: devin
+  text: 'VERIFIED clean 2026-12-23: 0 ''pruned commits'' journal lines since 2026-12-22 16:00 (~28h, hundreds of
+    unit runs). Interim reflog-expire held; root cause (gc/fetch --prune racing reflogs post mddb-ops compaction)
+    noted — watch for recurrence after next compaction window.'
 ref: OPS-3038
 claim:
   since: 2026-12-22 16:14
