@@ -1,7 +1,7 @@
 id: jobrun-regress-chaba-kanban-brief-idc03
 title: Job-run regression — chaba-kanban-brief on idc03
 column: review
-updated: 2026-12-23 15:25
+updated: 2026-12-23 15:34
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -48,3 +48,30 @@ comms:
     every 5m, latest 200 at 15:20) — it just doesn''t bind loopback, so my 127.0.0.1 curl was a bad probe. The env
     vars are fine; the timeout is purely the jobruns-ledger fetch loop (385k docs, 8x1000-page cap). If the LLM
     leg also proves slow it''s secondary — fix the fetch first.'
+- at: 2026-12-23 15:34
+  from: devin
+  text: 'FIX pushed 97e09fb: jobruns.fetch_runs now pushes job_id+host into the MetaFilter server-side — check_job_green
+    went from ~8 whole-window pages (385k docs in the 45d window, ~45s/fetch, looping until the 5m kill) to 1 page
+    (668 docs, 0.7s verified live). idc03 picks it up on next repo-sync; the streak should die on the next tick.
+    The 385k-window number also maps the ledger: 716k docs total = ~330k pre-meta-ts residue (permanent, unmatched
+    by the 21d sweep) + ~8.6k/day inflow. Residue is purgeabl'
+- at: 2026-12-23 15:34
+  from: devin
+  text: 'raised request job-runs-ledger-is-716k-docs-330k-perman-684757: job-runs ledger is 716k docs: ~330k permanent
+    no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge residue? Mecha'
+requests:
+- id: job-runs-ledger-is-716k-docs-330k-perman-684757
+  ask: 'job-runs ledger is 716k docs: ~330k permanent no-ts residue (sweep can''t match) + inflow ~8.6k/day. Purge
+    residue? Mechanism verified: /v1/search filter {ts:{exists:false}} isolates exactly 330,423 docs; drain via
+    export + delete-batch chunks (the prune-old-docs bulk path, ~500doc/1s, ~1-2h one-off). All residue is >30d
+    old — past every consumer window. Irreversible but bounded.'
+  status: open
+  at: 2026-12-23 15:34
+  from: devin
+  options:
+  - id: purge
+    label: one-off script purges the 330k no-ts docs — shrinks every unfiltered scan + meta-index cost
+    action: none
+  - id: leave
+    label: bounded residue — costs are only per-scan; the fetch fix removes the urgent one
+    action: none
