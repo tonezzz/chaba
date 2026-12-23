@@ -1,7 +1,7 @@
 id: merge-sweep-spec-gap-chain-budget
 title: 'merge-sweep: bound spec-gap follow-up chains'
 column: doing
-updated: 2026-12-23 12:27
+updated: 2026-12-23 12:37
 brief: Prevent unchanged spec-gap prerequisites from consuming unlimited fresh dispatch budgets across recursive
   follow-up cards.
 priority: medium
@@ -127,6 +127,13 @@ comms:
   text: 'design settled: ancestry via REMAINDER-of/Parent-card spec pointers (id-form agnostic) + self-describing
     spec-gap-chain marker carried on each child; budget = same-sig run cap + chain depth cap; exhaustion stamps
     + raises board request. implementing in merge-sweep.py now'
+- at: 2026-12-23 12:37
+  from: devin
+  text: 'done — chain-wide spec-gap budget implemented in merge-sweep.py (commit 210eb0ce97f on dispatch branch).
+    Ancestry via spec REMAINDER-of/Parent-card pointers + carried spec-gap-chain marker (id-truncation proof); run>3
+    same-sig reports or depth>=8 exhausts auto-carding behind a spec-gap-budget board request (retry/hold/close).
+    9 new regression tests, 111/111 pass; real-board replay shows mddb + ops-report-distill chains now stop at run=4.
+    Trail: docs/ssot/jobs/ops/2026-12-23-merge-sweep-spec-gap-'
 action:
   type: dispatch
   status: running
