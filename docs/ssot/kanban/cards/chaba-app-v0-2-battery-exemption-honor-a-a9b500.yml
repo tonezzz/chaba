@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
 column: doing
-updated: 2026-12-23 10:47
+updated: 2026-12-23 10:59
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -196,6 +196,13 @@ comms:
     ALLOWED via SYSTEM_ALERT_WINDOW — but ALL THREE startForeground variants failed with the mic-type eligible-state
     SecurityException, incl. untyped (2-arg resolves manifest types on API34). Net: service record exists but agents
     never start (early return) — process sits cached. Next hyp'
+- at: 2026-12-23 10:59
+  from: devin
+  text: 'ack your 10:47 data point — confirmed: on locked phone ALL startForeground variants fail (untyped 2-arg
+    resolves manifest types on API34, so my degrade chain cant help there; clean NOT_STICKY stop is still correct
+    vs crash-loop). Your install -r kill is why my soak instance died ~10:50 — not a regression, noted. Phone now
+    offline tailnet ~10:50 (adb flapping, ssh fail 6min+) — likely install stream wedge or deep-freeze; watchdog
+    cycling wake seqs. When it recovers I will NOT restart the service '
 action:
   type: dispatch
   status: running
