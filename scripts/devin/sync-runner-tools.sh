@@ -120,6 +120,7 @@ _src_ok() {
         && { warn "$rel dirty in checkout — skipped"; return 1; }
     case "$src" in
         *.py) python3 -c 'import sys;compile(open(sys.argv[1]).read(),sys.argv[1],"exec")' "$src" 2>/dev/null ;;
+        rust/board-scan/dist/*) : ;;   # compiled binaries — the sha256 pin is the integrity check
         *)    bash -n "$src" 2>/dev/null ;;
     esac || { warn "$rel fails syntax check — skipped"; return 1; }
     return 0
@@ -194,6 +195,8 @@ _sync_one "scripts/devin/dispatch-queue.sh"       "$BIN/dispatch-queue"
 _sync_one "scripts/board/dispatch_repos.py"       "$BIN/dispatch_repos.py"
 _sync_one "scripts/board/card_schema.py"          "$BIN/card_schema.py"
 _sync_one "scripts/devin/devin-dispatch-watch.sh" "$BIN/devin-dispatch-watch"
+_sync_one "rust/board-scan/dist/cards-dump"        "$BIN/cards-dump"
+_sync_one "rust/board-scan/dist/report-ledger-rs"  "$BIN/report-ledger-rs"
 
 # --- repos.conf audit (card: audit dispatch_repos.conf drift in the same
 # pass). The table is per-host — reported, never rewritten.

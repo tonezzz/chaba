@@ -32,10 +32,12 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-import yaml
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import waiting_cards as wc
+from lib import card_json
 
 def _act(card: dict) -> dict:
     """card['action'] read accessor — schema says dict, but marker cards
@@ -53,15 +55,6 @@ PUBLISH_API = os.environ.get(
 ICT = timezone(timedelta(hours=7))
 
 
-def _load(path: Path) -> dict:
-    try:
-        c = yaml.safe_load(path.read_text()) or {}
-    except Exception:
-        return {}
-    c.setdefault("id", path.stem)
-    return c
-
-
 def _today() -> str:
     return datetime.now(ICT).strftime("%Y-%m-%d")
 
@@ -74,10 +67,8 @@ def _day(card: dict) -> str:
 def collect() -> dict:
     """Board snapshot for the digest."""
     cards = []
-    for f in sorted(CARDS_DIR.glob("*.yml")):
-        c = _load(f)
-        if not c.get("id"):
-            continue
+    for _f, c in card_json.load_cards(CARDS_DIR):
+        c.setdefault("id", _f.stem)
         a = _act(c)
         st = str(a.get("status") or "").lower()
         if st in ("queued", "starting", "running", "held") \

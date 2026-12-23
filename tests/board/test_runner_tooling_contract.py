@@ -193,7 +193,8 @@ class CatalogV2Test(unittest.TestCase):
                 if v.get("class") == "leaf"}
         self.assertEqual(leaf, {"devin_dispatch_watch", "claude_dispatch",
                                 "devin_dispatch_prune", "dispatch_queue",
-                                "dispatch_repos", "card_schema"})
+                                "dispatch_repos", "card_schema",
+                                "cards_dump", "report_ledger_rs"})
         required = {k for k, v in self.doc["tools"].items()
                     if v.get("class") == "required"}
         self.assertEqual(required, {"runner_agent", "devin_dispatch"})

@@ -22,7 +22,9 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import card_io
+from lib import card_json
 
 REPO = Path(__file__).resolve().parents[2]
 CARD_DIR = REPO / "docs/ssot/kanban/cards"
@@ -44,13 +46,8 @@ def main(cards=None) -> int:
             if cid:
                 c_iter.append((CARD_DIR / f"{cid}.yml", c, cid))
     else:
-        c_iter = []
-        for p in sorted(CARD_DIR.glob("*.yml")):
-            try:
-                c = load(p)
-                c_iter.append((p, c, c.get("id") or p.stem))
-            except Exception:
-                continue
+        c_iter = [(p, c, c.get("id") or p.stem)
+                  for p, c in card_json.load_cards(CARD_DIR)]
 
     for p, c, cid in c_iter:
         if cid == DIGEST_ID:
