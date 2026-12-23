@@ -7,15 +7,16 @@
 #   2. ansible.utils.ipaddr refuses targets outside the declared tailnet CIDR.
 #
 # The drift preview uses ansible.posix.synchronize with rsync's --dry-run +
-# --itemize-changes. NOTHING is written on any host. The six canonical tools
-# are staged once on the controller and compared in ONE rsync connection per
+# --itemize-changes. NOTHING is written on any host. The catalog's pinned
+# tools are staged once on the controller and compared in ONE rsync connection per
 # host (--include/--exclude filters) — important because idc02's UFW has a
 # 22/tcp LIMIT rule (6 new connections / 30s) that rejected the previous
-# six-connection version of this play.
+# six-connection version of this play. The tool list is generated from
+# scripts/devin/runner-tooling.manifest.json (catalog v2, OPS-3151).
 #
 # Tool classes — required vs leaf:
 #   scripts/devin/sync-runner-tools.sh installs a MISSING dest only for
-#   runner-agent and devin-dispatch; the other four are leaf tools,
+#   runner-agent and devin-dispatch; the rest are leaf tools,
 #   update-only and never bootstrapped. Leaf absence is normal on VPS hosts
 #   (idc02/idc03 CLAUDE_LANES=0, dispatch-queue is dell-local, prune is a
 #   dell-local timer, dispatch_repos.py falls back to the checkout copy).
@@ -49,25 +50,14 @@
 
     # dest is the filename used in the staging dir and in ~/.local/bin.
     # required=true -> failure on drift; false -> informational only.
-    runner_tools:
-      - src: scripts/board/runner-agent.py
-        dest: runner-agent
-        required: true
-      - src: scripts/devin/devin-dispatch.sh
-        dest: devin-dispatch
-        required: true
-      - src: scripts/devin/claude-dispatch.sh
-        dest: claude-dispatch
-        required: false
-      - src: scripts/devin/devin-dispatch-prune.sh
-        dest: devin-dispatch-prune
-        required: false
-      - src: scripts/devin/dispatch-queue.sh
-        dest: dispatch-queue
-        required: false
-      - src: scripts/board/dispatch_repos.py
-        dest: dispatch_repos.py
-        required: false
+    # v2 catalog (OPS-3151): the list is generated from
+    # runner-tooling.manifest.json tools — class:required maps to
+    # required=true, everything else is leaf (update-only, absence
+    # tolerated). devin-dispatch-watch joined the set as a leaf.
+    tool_manifest: "{{ lookup('file', playbook_dir ~ '/../../scripts/devin/runner-tooling.manifest.json') | from_json }}"
+    runner_tools: "{{ [{'src': v.source, 'dest': v.dest, 'required': (v['class'] | default('leaf')) == 'required'} for v in tool_manifest.tools.values()] }}"
+    runner_rsync_opts: "{{ ['--dry-run', '--itemize-changes'] + (runner_tools | map(attribute='dest') | map('regex_replace', '^', '--include=') | list) + ['--exclude=*'] }}"
+    runner_required_names: "{{ runner_tools | selectattr('required') | map(attribute='dest') | map('regex_escape') | join('|') }}"
 
   tasks:
     - name: Validate the sync policy against its JSON Schema
@@ -122,16 +112,7 @@
         checksum: true
         compress: false
         delete: false
-        rsync_opts:
-          - --dry-run
-          - --itemize-changes
-          - --include=runner-agent
-          - --include=devin-dispatch
-          - --include=claude-dispatch
-          - --include=devin-dispatch-prune
-          - --include=dispatch-queue
-          - --include=dispatch_repos.py
-          - --exclude=*
+        rsync_opts: "{{ runner_rsync_opts }}"
       register: sync_preview
       changed_when: false  # --dry-run never writes
 
@@ -141,8 +122,8 @@
 
     - name: Classify drift into required and leaf
       ansible.builtin.set_fact:
-        required_drift: "{{ drift_all | select('search', '(runner-agent|devin-dispatch)$') | list }}"
-        leaf_drift: "{{ drift_all | reject('search', '(runner-agent|devin-dispatch)$') | list }}"
+        required_drift: "{{ drift_all | select('search', '(' ~ runner_required_names ~ ')$') | list }}"
+        leaf_drift: "{{ drift_all | reject('search', '(' ~ runner_required_names ~ ')$') | list }}"
 
     - name: Report per-host drift
       ansible.builtin.debug:
