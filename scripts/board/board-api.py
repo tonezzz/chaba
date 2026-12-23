@@ -204,11 +204,15 @@ Endpoints (after prefix strip):
                   backup-freshness-watch job on idc03 reads
                   GET /backup-heartbeat and alerts on staleness.
   GET  /backup-heartbeat -> {ok, repos:{<repo>: {at, ok, age_h, ...}}}
+  POST /phone-heartbeat {device?, version?, ws_state?, battery_pct?,
+                  net?, ...} -> Chaba App liveness beat (OPS-3032);
+                  writes ~/.local/state/phone-app-heartbeat.json for
+                  phone-watchdog poke suppression + /phone-status app{}
   GET  /phone-status -> narrow chaba-phone watchdog/outage status for
                   Chaba App modules. Reads the idc03 watchdog's small
                   machine-readable status file; no active probing and no
                   5MB card dump. Shape: {ok, device, now, watchdog:{...,
-                  age_s, stale}, app:{available:false}}.
+                  age_s, stale}, app:{available, at, age_s, stale, ...}}.
   GET  /report-ledger[?status=&source=&min_age=&limit=]
                 -> filtered view of docs/ssot/generated/report-ledger.yml
                   (report-request ledger, card lab-report-request-ledger;
@@ -9534,12 +9538,90 @@ def backup_heartbeat_view() -> dict:
     return {"ok": True, "repos": state.get("repos") or {}}
 
 
+# --- chaba-phone app heartbeat ingest (OPS-3032 / Chaba App v0.7) ------
+# ChabaService's HeartbeatAgent POSTs /phone-heartbeat every 5 min. Same
+# off-repo-state contract as /backup-heartbeat: one tiny JSON file the
+# idc03 phone-watchdog reads (mtime freshness -> suppress adb GUARD
+# pokes) and /phone-status exposes as the `app` section. `at` is always
+# server-side receipt time so a producer clock can't skew staleness.
+PHONE_APP_HB_FILE = Path(os.environ.get(
+    "BOARD_API_PHONE_APP_HB",
+    str(Path.home() / ".local/state/phone-app-heartbeat.json")))
+PHONE_APP_HB_LOCK = Path(os.environ.get("BOARD_API_PHONE_APP_HB_LOCK",
+                                       "/tmp/board-api-phone-app-hb.lock"))
+PHONE_APP_STALE_S = float(os.environ.get(
+    "BOARD_API_PHONE_APP_STALE_S", "900"))
+PHONE_APP_FIELDS = ("version", "version_code", "ws_state", "battery_pct",
+                    "battery_status", "battery_exempt", "net", "persona",
+                    "input_mode", "uptime_s", "src")
+
+
+def do_phone_heartbeat(body: dict) -> str:
+    """POST /phone-heartbeat — one Chaba App liveness beat.
+
+    {device?=chaba-phone, ...whitelisted fields} — latest record wins
+    wholesale; unknown/oversized values are dropped, never stored raw."""
+    device = str(body.get("device") or "chaba-phone").strip()[:64] \
+        or "chaba-phone"
+    rec = {"at": time.time(), "device": device}
+    for k in PHONE_APP_FIELDS:
+        v = body.get(k)
+        if v is None:
+            continue
+        if isinstance(v, bool):
+            rec[k] = v
+        elif isinstance(v, (int, float)):
+            if isinstance(v, float) and (v != v or
+                                         v in (float("inf"), float("-inf"))):
+                continue
+            rec[k] = v
+        else:
+            s = str(v).strip()
+            if s:
+                rec[k] = s[:120]
+    PHONE_APP_HB_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = PHONE_APP_HB_FILE.parent / (PHONE_APP_HB_FILE.name + ".tmp")
+    tmp.write_text(json.dumps(rec, ensure_ascii=False))
+    tmp.replace(PHONE_APP_HB_FILE)
+    return f"heartbeat recorded for {device}"
+
+
+def phone_app_view(now_ts: float) -> dict:
+    """App section of GET /phone-status — the heartbeat ingest mirror."""
+    try:
+        raw = json.loads(PHONE_APP_HB_FILE.read_text())
+    except FileNotFoundError:
+        return {"available": False,
+                "note": "no Chaba App heartbeat yet — app POSTs "
+                        "/phone-heartbeat every 5min"}
+    except (OSError, ValueError) as e:
+        return {"available": False,
+                "error": f"heartbeat unreadable: {e}"}
+    if not isinstance(raw, dict):
+        return {"available": False,
+                "error": "heartbeat is not a json object"}
+    app = dict(raw)
+    try:
+        at = float(app.get("at") or 0)
+    except (TypeError, ValueError):
+        at = 0.0
+    if at > 0:
+        age = max(0.0, now_ts - at)
+        app["age_s"] = round(age, 1)
+        app["stale"] = age > PHONE_APP_STALE_S
+    else:
+        app["age_s"] = None
+        app["stale"] = True
+    app["available"] = True
+    return app
+
+
 # --- chaba-phone watchdog status (OPS-3050 / Chaba App integration) -----
 # Read-only file handoff: phone-watchdog.sh and board-api both run on
 # idc03. The watchdog owns all probing/recovery; this endpoint only wraps
 # its small status JSON so the app never repeats adb/ssh probes or parses
-# card comms. A future Chaba App heartbeat can add an `app` section here
-# without changing the watchdog contract.
+# card comms. The `app` section is filled by phone_app_view() above —
+# the v0.7 heartbeat ingest (OPS-3032).
 PHONE_WATCHDOG_STATUS_FILE = Path(os.environ.get(
     "BOARD_API_PHONE_WATCHDOG_STATUS",
     str(Path.home() / ".local/state/phone-watchdog-status.json")))
@@ -9556,13 +9638,16 @@ def phone_status_view() -> dict:
         return {"ok": False, "device": "chaba-phone", "now": now_ts,
                 "error": "phone watchdog status not written yet",
                 "hint": "phone-watchdog v3.10+ writes "
-                        "~/.local/state/phone-watchdog-status.json"}
+                        "~/.local/state/phone-watchdog-status.json",
+                "app": phone_app_view(now_ts)}
     except (OSError, ValueError) as e:
         return {"ok": False, "device": "chaba-phone", "now": now_ts,
-                "error": f"phone watchdog status unreadable: {e}"}
+                "error": f"phone watchdog status unreadable: {e}",
+                "app": phone_app_view(now_ts)}
     if not isinstance(raw, dict):
         return {"ok": False, "device": "chaba-phone", "now": now_ts,
-                "error": "phone watchdog status is not a json object"}
+                "error": "phone watchdog status is not a json object",
+                "app": phone_app_view(now_ts)}
     watchdog = dict(raw)
     try:
         updated = float(watchdog.get("updated_at") or 0)
@@ -9579,8 +9664,7 @@ def phone_status_view() -> dict:
             "device": str(watchdog.get("device") or "chaba-phone"),
             "now": now_ts,
             "watchdog": watchdog,
-            "app": {"available": False,
-                    "note": "Chaba App heartbeat ingest is not implemented yet"}}
+            "app": phone_app_view(now_ts)}
 
 
 REPORT_LEDGER_YML = REPO / "docs/ssot/generated/report-ledger.yml"
@@ -10733,6 +10817,27 @@ class H(BaseHTTPRequestHandler):
                 lf, _w = got
                 try:
                     msg = do_backup_heartbeat(body)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "message": msg,
+                                        "via": ident})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+
+        # chaba-phone app heartbeat — off-repo state under its own flock,
+        # same shape as /backup-heartbeat (no card writes, no re-render)
+        if path == "/phone-heartbeat":
+            try:
+                got = acquire_lock(PHONE_APP_HB_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "phone-heartbeat lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    msg = do_phone_heartbeat(body)
                 finally:
                     lf.close()
                 return self._send(200, {"ok": True, "message": msg,
