@@ -1,7 +1,7 @@
 id: phone-ansible-ssh-target
 title: chaba-phone as governed ansible ssh target (Termux python)
 column: backlog
-updated: 2026-12-23 16:01
+updated: 2026-12-23 16:03
 brief: 'Make the Honor phone a first-class ansible target: Termux already has python3.14; needs a dell->phone ssh
   key, inventory entry, and host_vars so ansible can run real modules (copy/template/service) against phoneapp/svc.sh
   instead of ad-hoc scp+ssh via idc03.'
@@ -77,4 +77,11 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 16:03
+  from: devin
+  text: 'DONE inline 2026-12-23 (merged master c64ffaa): dedicated dell->phone ed25519 key ~/.ssh/id_ed25519_phone_dell
+    authorized on phone via idc03 hop (idc03 key untouched); ''phones'' inventory group in ansible/inventory/hosts.yml
+    with ansible_become=false + Termux python3.14 interpreter; ssot.apps.android-node.yml sshd note updated. Verified:
+    ansible-run.sh ad chaba-phone -m ping -> pong; -m command uptime -> live 6:50 uptime. Frozen-state caveat documented
+    in inventory comment (CachedFreezerManager b'
 ansible: 'na: one-off key+inventory provisioning; governed phone ops playbook is OPS-3171'
