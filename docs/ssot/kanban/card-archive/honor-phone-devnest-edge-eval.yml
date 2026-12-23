@@ -186,3 +186,7 @@ comms:
     BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096 tony@100.72.146.39
     >$HOME/opencode-ssh.log 2>&1 & echo $! >$HOME/opencode-ssh.pid; sleep 4; pid=$(cat $HOME/opencode-ssh.pid 2>/dev/null);
     echo PID'
+- at: 2026-12-21 16:55
+  from: devin
+  text: 'phone-cmd: exec echo SSHPIDS:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code}
+    --max-time 6 http://127.0.0.1:4096/global/health 2>&1; echo RC:$?; true'
