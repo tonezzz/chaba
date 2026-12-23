@@ -1,7 +1,7 @@
 id: chaba-phone-telemetry-residual-port-or-descope
 title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
 column: doing
-updated: 2026-12-23 14:27
+updated: 2026-12-23 14:33
 brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
   sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
   matters, descope the rest, retire telemetry.py.'
@@ -168,6 +168,13 @@ comms:
     above). gps covered better natively by LocationTracker 3min/50m -> /job honor-x5d; batt/net/uptime covered by
     HeartbeatAgent->/phone-heartbeat (endpoint now merged) + nest-agent /job 15min + DeviceOps.status on-demand.
     storage_free early-warning: no alerter exists to consume it'
+- at: 2026-12-23 14:33
+  from: devin
+  text: 'DONE — telemetry.py RETIRED on honor-phone (OPS-3127 item2 closed). Consumer sweep: no remote telemetry.jsonl
+    reader; status.json only feeds watchdog liveness probe (no vitals parse); all residual fields (batt_temp, wifi
+    detail, net_ip, data_state, tel/sim op, mem_avail, storage_free, accel/light/orientation, 10min gps) DESCOPED
+    — no consumer as of 2026-12-23. On phone: wrapper 23862+child 23867 killed, sup telemetry removed from start-all.sh
+    (backup .pre-telemetry-retire-20261223), nest-agent.p'
 ref: OPS-3149
 claim:
   since: 2026-12-23 13:39
