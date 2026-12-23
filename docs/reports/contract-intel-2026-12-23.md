@@ -1,6 +1,6 @@
 # Contract intel scan — 2026-12-23
 
-Window: last 45 days (since 2026-11-08). Catalog total: 158 events (exported 158 to contract_events.jsonl).
+Window: last 45 days (since 2026-11-08). Catalog total: 164 events (exported 164 to contract_events.jsonl).
 
 Advisory only — contract events inform verdicts and the industry-linkage study; nothing here trades.
 
@@ -10,14 +10,14 @@ Advisory only — contract events inform verdicts and the industry-linkage study
 |---|---|---|
 | govradar-egp | live | 150 |
 | egp-official | blocked | 0 |
-| set-news | live | 0 |
+| set-news | live | 6 |
 | rss-thestandard | live | 3 |
 | rss-bangkokpost | live | 5 |
 | boi-promotions | blocked | 0 |
 | sector-authorities | planned | 0 |
 | set-pit-sectors | live | 0 |
 
-Match pass: 3 events name-matched to universe symbols, 3 got SET-sector tags.
+Match pass: 5 events name-matched to universe symbols, 9 got SET-sector tags.
 
 ## Watchlist hits (held + buy/watch verdicts)
 
@@ -26,6 +26,11 @@ Match pass: 3 events name-matched to universe symbols, 3 got SET-sector tags.
 | 2026-12-23 | award | 484,840 | AMATA.BK | [ซื้อหนังสือเรียนสำหรับนักศึกษาระดับการขั้นพื้นฐาน สกร.ระดับอำเภอภูเวียง ภาคเรียนที่ ๒ ปีกา](https://www.gov-radar.app/project/69129429395) |
 | 2026-12-23 | award | 351,110 | PTT.BK | [ซื้อน้ำมันดีเซลหมุนเร็ว B๗ จำนวน ๑ รายการ โดยวิธีเฉพาะเจาะจง](https://www.gov-radar.app/project/69129431682) |
 | 2026-12-23 | news_context | — | PTT.BK | [PTTEP to develop 5 more Malaysia oil projects](https://www.bangkokpost.com/business/general/3377591/pttep-to-develop-5-more-malaysia-oil-projects) |
+| 2026-12-22 | material_disclosure | — | CK.BK | [แจ้งการลงนามสัญญาจ้างกับ บริษัท ทีทีดับบลิว จำกัด (มหาชน)](https://www.set.or.th/th/market/news-and-alert/newsdetails?id=108566801&symbol=CK) |
+| 2026-12-18 | material_disclosure | — | TOP.BK | [แจ้งการลงนามต่อสัญญารายการเกี่ยวโยงกันประเภทการให้หรือรับความช่วยเหลือทางการเงิน](https://www.set.or.th/th/market/news-and-alert/newsdetails?id=108540001&symbol=TOP) |
+| 2026-12-18 | material_disclosure | — | PTT.BK | [การลงนามสัญญากู้ยืมและสัญญาให้กู้ยืมเงินระยะสั้นระหว่าง ปตท.สผ. กับ ปตท.](https://www.set.or.th/th/market/news-and-alert/newsdetails?id=108527201&symbol=PTTEP) |
+| 2026-12-18 | material_disclosure | — | PTT.BK | [การลงนามสัญญากู้ยืมเงินระหว่างกันของ บริษัท ปตท. จำกัด (มหาชน) และบริษัทในกลุ่ม](https://www.set.or.th/th/market/news-and-alert/newsdetails?id=108533101&symbol=PTT) |
+| 2026-12-18 | material_disclosure | — | PTT.BK | [การลงนามต่อสัญญาวงเงินกู้ระยะสั้น ("ICBL") ระหว่างบริษัทฯ กับ ปตท.](https://www.set.or.th/th/market/news-and-alert/newsdetails?id=108508601&symbol=GPSC) |
 
 ## Sector contract activity (value THB per quarter)
 
@@ -41,10 +46,13 @@ Match pass: 3 events name-matched to universe symbols, 3 got SET-sector tags.
 | industrial | 1.46B (9) | 1.46B |
 | it | 118.2M (8) | 118.2M |
 | prop | 484,840 (1) | 484,840 |
-| propcon | 484,840 (1) | 484,840 |
-| energ | 351,110 (2) | 351,110 |
-| resourc | 351,110 (2) | 351,110 |
+| propcon | 484,840 (2) | 484,840 |
+| energ | 351,110 (6) | 351,110 |
+| resourc | 351,110 (6) | 351,110 |
 | finance | 0 (1) | 0 |
+| cons | 0 (1) | 0 |
+| comm | 0 (1) | 0 |
+| service | 0 (1) | 0 |
 
 ## Top awards (who is winning contracts)
 
