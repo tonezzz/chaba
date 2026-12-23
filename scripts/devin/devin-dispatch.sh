@@ -32,6 +32,14 @@
 # doc-archive task died after two rejections). Worktree isolation +
 # the no-push/no-deploy prompt rails are the real guardrails.
 #
+# Guardrail hook (DEV-1709 follow-up): cmd_start merges a PreToolUse hook
+# into <worktree>/.devin/hooks.v1.json (never clobbering an existing hooks
+# file) that runs scripts/devin/dispatch-guard-hook.py on exec calls and
+# blocks push/deploy/tailscale/board-api-write/card-write/system-systemctl/
+# unchecked-ansible commands. Off switch: DISPATCH_GUARD=off. Escape hatch:
+# DISPATCH_GUARD_ALLOW=1 plus an approved-push marker file in the task dir.
+# Full deny list, marker name and log location: the hook's docstring.
+#
 # Gotcha: worktrees are cut from origin/<default_branch> as last fetched —
 # files committed on another host won't exist in the worktree until
 # tony-dell pulls/fetches (cmd_start does a best-effort fetch first).
@@ -329,6 +337,50 @@ print(f"mcp shadow: {sorted(servers)} -> {out}")
 PY
 }
 
+# --- Dispatch guardrail (DEV-1709 follow-up) ------------------------------
+# Devin hooks are config-only (probe 2026-12-19): .devin/hooks.v1.json in the
+# worktree, PreToolUse exit 2 blocks the tool call. The guard script lives in
+# the chaba checkout; the installed ~/.local/bin/devin-dispatch copy has no
+# sibling script, so the canonical-checkout fallbacks below cover it.
+_guard_hook_path() {
+  local self_dir c
+  self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for c in "$self_dir/dispatch-guard-hook.py" \
+           "$HOME/.local/bin/dispatch-guard-hook" \
+           "$HOME/CascadeProjects/chaba/scripts/devin/dispatch-guard-hook.py" \
+           "$HOME/CascadeProjects/chaba-tony-dell/scripts/devin/dispatch-guard-hook.py"; do
+    [ -f "$c" ] && { printf '%s\n' "$c"; return 0; }
+  done
+  return 1
+}
+
+# Keep the harness-written hooks file out of the dispatch branch. The exclude
+# file is shared by every worktree of the repo, so the append is idempotent.
+_git_exclude_add() { # worktree pattern
+  local wt="$1" pat="$2" excl
+  excl="$(git -C "$wt" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null \
+          || git -C "$wt" rev-parse --git-path info/exclude 2>/dev/null || true)"
+  [ -n "$excl" ] || return 0
+  case "$excl" in /*) ;; *) excl="$wt/$excl" ;; esac
+  grep -qxF "$pat" "$excl" 2>/dev/null || echo "$pat" >> "$excl"
+}
+
+_dispatch_guard_write() { # worktree
+  local wt="$1" guard
+  [ -d "$wt" ] || return 0
+  if [ "${DISPATCH_GUARD:-on}" = off ]; then
+    echo "dispatch-guard: disabled via DISPATCH_GUARD=off" >&2
+    return 0
+  fi
+  guard="$(_guard_hook_path)" || {
+    echo "warn: dispatch-guard hook script not found — dispatch continues unguarded" >&2
+    return 0
+  }
+  python3 "$guard" --install "$wt" \
+    || echo "warn: dispatch-guard wiring failed for $wt" >&2
+  _git_exclude_add "$wt" '.devin/hooks.v1.json'
+}
+
 _devin_run() { # unit worktree prompt_file extra-args...
   local unit="$1" wt="$2" prompt="$3"; shift 3
   # Model preflight BEFORE systemd-run (devin-executor-model-routing):
@@ -365,6 +417,8 @@ _devin_run() { # unit worktree prompt_file extra-args...
     ${DISPATCH_UNIT_PROPS:-} \
     --setenv=HOME="$HOME" --setenv=PATH="$PATH" \
     --setenv=DEVIN_BIN="$DEVIN_BIN" --setenv=PERMISSION_MODE="$PERMISSION_MODE" \
+    ${DISPATCH_GUARD:+--setenv=DISPATCH_GUARD="$DISPATCH_GUARD"} \
+    ${DISPATCH_GUARD_ALLOW:+--setenv=DISPATCH_GUARD_ALLOW="$DISPATCH_GUARD_ALLOW"} \
     ${MODEL:+--setenv=DEVIN_MODEL="$MODEL"} \
     ${data_dir_env[@]+"${data_dir_env[@]}"} \
     --setenv=PROMPT="$prompt" --setenv=TASK_DIR="$(dirname "$prompt")" \
@@ -426,6 +480,7 @@ cmd_start() {
   git -C "$root" worktree add "$wt" -b "dispatch/$id" "$base" >/dev/null 2>&1 || {
     echo "worktree failed for $root (base $base)" >&2; exit 1; }
   _mcp_shadow_write "$wt"
+  _dispatch_guard_write "$wt"
   cat > "$dir/prompt.txt" <<EOF
 You are running unattended via devin-dispatch (a headless, user-triggered
 session). Work only inside this worktree. Do not commit to the default
