@@ -146,3 +146,38 @@ FLAT (SET mom6 −8.4%), so every gated variant holds zero positions.
 **Verdict: close — already adjudicated.** The parent eval's "no new
 tradeable edge" verdict applies; TRANS adds no independent signal.
 No registry change.
+
+## ENERG addendum — card `set-anomaly-sector-energ` (2026-12-23)
+
+The same R1 rule fired for ENERG (6 mom6>0 gainers across 2 runs since
+2026-12-16; today's cluster members RPC +2.6%/mom6 +8.3, AI +1.8%/+17.4,
+BAFS +1.6%/−6.7 dead_cat; ENERG sec_rank 4/17, top tercile). Per-sector
+cut of `cluster_days` (sector EW fwd21, n=571 ENERG cluster-days
+all-time, 370 repeat):
+
+| event | regime | n | sec fwd21 mean | med | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 152 | +0.50% | +0.76% | 0.53 |
+| cluster | dn | 50 | −0.03% | −0.97% | 0.42 |
+| repeat | up | 333 | **+1.26%** | +0.89% | 0.58 |
+| repeat | dn | 36 | +1.26% | +1.52% | 0.56 |
+
+ENERG is **below the all-sector cluster mean**: repeat-up +1.26% vs
++2.26% cross-sector, and far below the standout sectors (BANK +5.49%,
+CONMAT +5.20%, CONS +4.10%). Non-repeat cluster days in up regimes are
+barely positive (+0.50%, hit>0 0.53 — coin-flip). The dn-regime repeat
+cell (+1.26%, n=36) is the only cell at/above baseline, but dn-regime
+positions are gated out by the SET-mom6 regime filter anyway, and n is
+small.
+
+Today's tape adds a caution flag the BANK/TRANS days didn't have: the
+same top-tercile ENERG sector is printing **both** gainers and heavy
+losers simultaneously (SUPER −8.3% breakdown, TOP/GPSC/BGRIM −3 to
+−4% pullbacks all ENERG 4/17,T) — intra-sector dispersion, not clean
+sector momentum. Regime remains FLAT (SET mom6 −8.4%), so every gated
+variant holds zero positions regardless.
+
+**Verdict: close — already adjudicated.** The parent eval's "no new
+tradeable edge" verdict applies; ENERG adds no independent signal and
+is weaker than the cross-sector repeat-cluster average. No registry
+change.
