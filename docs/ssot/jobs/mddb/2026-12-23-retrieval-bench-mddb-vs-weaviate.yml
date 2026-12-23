@@ -1,0 +1,72 @@
+---
+title: "Retrieval bench — mddb-semantic vs weaviate-hybrid recall@5 + latency"
+subtitle: >
+  2026-12-23 ~09:30-09:45 +07: dispatch
+  retrieval-bench-mddb-semantic-vs-weaviat-896911 (plan item 4 of
+  docs/kb/jev-weaviate-architecture-assessment.md — the bench that was
+  specced but never built). 62 known-item queries (50 shared repo-doc
+  corpus EN/TH + 12 ada-cms-pages) against both live systems.
+icon: gauge
+card: retrieval-bench-mddb-semantic-vs-weaviat-896911
+ref: MEM-3019
+status: done
+owner: devin
+
+summary: |
+  Built scripts/bench-retrieval-mddb-weaviate.py (+ inventory helper
+  bench-retrieval-inventory.py) and fixture
+  fixtures/bench-retrieval-mddb-weaviate.json. Qrels are known-item:
+  each query was written from a real indexed doc's head; relevant = the
+  doc's repo-relative path (shared) or ada-cms-pages key (cms). Corpus
+  intersection was computed live: weaviate SSOTDocument (588 unique
+  docs) ∩ mddb :11027 collections = 557 shared paths.
+
+  Arms:
+    mddb     :11027 /v1/vector-search fan-out (text query, server-side
+              bge-m3 embed via embed-pool) over ada-cms-pages +
+              infrastructure-ssot + kb-* + chaba-docs, topK=15/coll,
+              merged by score, chunk→doc dedupe.
+    weaviate :8084 GraphQL hybrid α=0.5 on SSOTDocument, query embedded
+              client-side via :5000/embed-single (all-MiniLM-L6-v2 384d
+              CPU on idc02).
+
+  Results (run 2, embed pool healthy):
+    shared corpus n=50:  mddb recall@5 0.46 / MRR 0.39 / p50 184ms
+                         weaviate recall@5 0.98 / MRR 0.94 / p50 260ms
+    all scored n=62:     mddb recall@5 0.50 (incl. cms 0.67) / p50 175ms
+                         weaviate n=50 (no cms corpus — coverage gap)
+    lang split:          en mddb 0.49 / wv 0.98 · th mddb 0.56 / wv 1.00
+                         (n=9/6 — small but no Thai regression on either)
+
+  Run 1 (~10 min earlier, embed pool degraded ~2.5-3.5s/query embed,
+  mddb topK=8): mddb shared recall@5 0.32, p50 2865ms — recall is
+  topK-sensitive under chunk→doc dedupe (+14pt at topK=15) and latency
+  is hostage to embed-pool health (15x swing). Weaviate embed stayed
+  0.2-0.6s throughout. Both benchmark docs published:
+  bench/retrieval-mddb-vs-weaviate-20261223-093853 (run1) and
+  -093939 (run2) in ada-ha-scenario-reports.
+
+verdict: |
+  On the shared repo-doc corpus weaviate-hybrid beats mddb-semantic
+  decisively on recall@5 (0.98 vs 0.46) at comparable-or-better
+  latency — the BM25 leg carries keyword-ish queries that pure bge-m3
+  vector search misses (spot-verified: javascript-best-practices-
+  patterns.md absent from every mddb collection's top-15, rank 1 on
+  weaviate). BUT weaviate has zero coverage of ada-cms-pages (~2k docs)
+  and the other mddb content collections — it cannot replace mddb for
+  Ada memory/CMS recall as-is. Data supports: keep mddb as the memory
+  plane; weaviate's scope is repo-doc KB search (or a new CMS
+  collection if that scope is ever wanted). If mddb-semantic is ever
+  expected to match hybrid on keyword queries, it needs a lexical leg
+  — pure vector is the bottleneck, not the index.
+
+verification:
+  - "python3 scripts/bench-retrieval-mddb-weaviate.py --limit 3 --no-publish (smoke)"
+  - "docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md + .json (committed)"
+  - "kind:benchmark docs bench/retrieval-mddb-vs-weaviate-20261223-093853/-093939 in ada-ha-scenario-reports (:11025)"
+  - "curl :11027/v1/vector-search + :8084/v1/graphql hybrid — both live at bench time"
+
+followups:
+  - "Weaviate scope decision is now data-backed — card can close; if a CMS/weaviate collection is wanted later it is new ingest work, not config"
+  - "mddb topK sensitivity under chunk→doc dedupe (8 vs 15 = 14pt recall@5) — worth noting for consumers choosing topK"
+  - "embed-pool degradation dominates mddb end-to-end latency (see ops-embed-pool-degraded-to-single-upstre-ba85be) — orthogonal fix, already carded"
