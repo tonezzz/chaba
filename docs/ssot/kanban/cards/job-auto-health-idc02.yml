@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-24 02:23
+updated: 2026-12-24 04:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,29 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-18 10:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper-severe — was failing (consecutive-failures:29), now
-    green.'
-  req: jhs-idc02-log-shipper-severe-rec-e5
-- at: 2026-12-18 10:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-retry-storm-watch-rec-e13
-- at: 2026-12-18 11:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: embed-pool-capacity-idc02 (Embed-pool capacity producer (idc02
-    -> MDDB embed-pool-capacity)) — timer-no-next-elapse — journal: 2372 attempt(s), 2366 success(es), consec-fail=0'
-  req: jhs-idc02-embed-pool-capacity-idc02-new-e7
-- at: 2026-12-18 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: ada-nest-heartbeat-idc02 — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc02-ada-nest-heartbeat-idc02-rec-e10
-- at: 2026-12-18 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-chaba-host-loads-rec-e16
 - at: 2026-12-18 11:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
@@ -996,5 +973,35 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-cam-wall-pull-vps-rec-e51
+- at: 2026-12-24 04:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-audit-board (Daily ansible read-only audits -> board-api)
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''=== ansible-audit-board: one or more playbooks failed ==='''
+  req: jhs-idc02-ansible-audit-board-new-e3
+- at: 2026-12-24 04:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
+    recovery) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''    RESULT="$RESULT"'', "preserve_reapplied": false, "preserve_failed": true'''''
+  req: jhs-idc02-ansible-repo-sync-recover-ff-new-e3
+- at: 2026-12-24 04:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-report (Daily chaba exec-checkout drift report
+    -> board-api) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''    RESULT="$RESULT"'', "preserve_reapplied": false, "preserve_failed": true'''''
+  req: jhs-idc02-ansible-repo-sync-report-new-e3
+- at: 2026-12-24 04:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-tooling (Daily sync-tooling refresh (patch git-safe-pull
+    et al from origin/master)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''    RESULT="$RESULT"'', "preserve_reapplied": false, "preserve_failed":
+    true'''''
+  req: jhs-idc02-ansible-repo-sync-tooling-new-e3
+- at: 2026-12-24 04:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e48
 action:
   status: done
