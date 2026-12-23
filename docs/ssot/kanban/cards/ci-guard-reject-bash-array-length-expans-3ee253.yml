@@ -1,7 +1,7 @@
 id: ci-guard-reject-bash-array-length-expans-3ee253
 title: 'CI guard: reject ''${#'' bash array-length expansion in ansible playbook shell blocks'
 column: doing
-updated: 2026-12-23 15:04
+updated: 2026-12-23 15:11
 priority: medium
 program: chaba-ci
 tags:
@@ -177,6 +177,13 @@ comms:
 - at: 2026-12-23 15:04
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 15:11
+  from: devin
+  text: 'done: added scripts/ops/check-ansible-jinja-literals.py — greps literal ${# over jinja-exposed surface
+    (ansible/**/*.{yml,yaml,j2}, scripts/**/*.j2, template:-rendered repo srcs; copy:/script: verbatim .sh exempt).
+    Wired into .husky + .githooks pre-commit (--staged) and CI ansible-lint.yml + repo-lint.yml. ALSO fixed 2 live
+    violations still in tree: repo-sync-recover.yml (${#DATA_PAT[@]} x3 -> _EXCL [*]:- tests; DATA_PAT was undefined
+    — rescue_data_paths/rescue_excluded_dirty would never have fi'
 ref: OPS-3158
 claim:
   since: 2026-12-23 15:01
