@@ -52,8 +52,9 @@ services:  # all supervised by ~/svc.sh restart-loop wrappers, launched by ~/sta
     log: ~/telemetry.jsonl
   - name: phoneapp.py
     endpoint: "http://<phone>:8000/kanban (PWA) / :8000/api/* proxy -> board-api"
-    features: [kanban columns doing/queued/backlog/review, card detail, request option buttons -> /respond, move/close/hold -> /action, comment -> /comment, focus inbox -> /inbox, attach -> /attach, voice -> /voice (qwen3-asr), vision -> /vision (gemini), newcard -> /api/newcard, viz -> /viznow /vizsend /vizplay, manifest+icons for WebAPK install]
-    note: current deployed phoneapp.py (382 lines, md5 dfa890e9a4319a6be33f808af6022741) has NO /api/services or /api/svc_restart routes — svc.sh supervision exists but in-app restart chips were never actually deployed (card comms 2026-12-19 19:09 overstated)
+    source: "canonical copy committed at scripts/host/chaba-phone/phoneapp.py (added 2026-12-23 — was on-device only); deploy = scp via idc03 jump + pkill '^python3 .*phoneapp\\.py' (svc.sh respawns; do NOT pkill -f phoneapp.py — matches the svc wrapper too)"
+    features: [kanban columns doing/queued/backlog/review, card detail, request option buttons -> /respond, move/close/hold -> /action, comment -> /comment, focus inbox -> /inbox, attach -> /attach, voice -> /voice (qwen3-asr), vision -> /vision (gemini), newcard -> /api/newcard, viz -> /viznow /vizsend /vizplay, compose -> /compose page + /api/compose_status|_list|_audio|_play endpoints (KK music gen via ACE-Step API on kk-mac:8001, card OPS-2651, app doc ssot.apps.kk-compose.yml), manifest+icons for WebAPK install]
+    note: deployed phoneapp.py is now 865 lines (compose slice added 2026-12-23, backup phoneapp.py.bak-compose-* on device) — canonical copy in repo; still NO /api/services or /api/svc_restart routes — svc.sh supervision exists but in-app restart chips were never actually deployed (card comms 2026-12-19 19:09 overstated)
   - name: dcim-sync-loop.sh
     endpoint: "rsync /sdcard/DCIM -> con01:~/immich-import/android-honor/ every 30min"
     path: "phone --ssh/rsync--> con01 ~/immich-import (rclone mount gdrive:iphone-dcim-import) --> Immich external library /import scan ~15min"

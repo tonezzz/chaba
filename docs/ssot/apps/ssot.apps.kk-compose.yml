@@ -1,0 +1,57 @@
+title: KK Composer — AI music generation for KK's video projects
+subtitle: phoneapp /compose panel -> ACE-Step 1.5 REST API on kk-mac (MLX) -> takes saved on phone with provenance; copyright-safe pipeline per card OPS-2651
+icon: "🎼"
+status: live (v1 compose slice, 2026-12-23)
+card: kk-music-composer-ai-icon-on-chaba-phone-c7588b (OPS-2651)
+
+sections:
+  - title: What it is
+    icon: "✅"
+    layout: list
+    items:
+      - label: Surface
+        text: "chaba-phone phoneapp PWA — /compose page (linked as 🎼 Compose on the /kanban button row) plus /api/compose* JSON endpoints. Source of truth now committed at scripts/host/chaba-phone/phoneapp.py (previously on-device only); deployed copy lives at ~/phoneapp.py on the phone under svc.sh supervision."
+      - label: Flow (v1)
+        text: "KK describes vibe/genre/mood (+ optional lyrics, BPM, key, duration, language) -> POST /api/compose -> phoneapp proxies POST /release_task to the ACE-Step API on kk-mac -> UI polls /api/compose_status -> on success phoneapp downloads /v1/audio into ~/compose/<task>-<i>.<ext>, appends ~/compose/provenance.jsonl (prompt, params, seed, dit/lm model, timestamp — the copyright guardrail record), streams the file back for in-browser playback, and /api/compose_play hands it to local mpv (routes to the paired BT speaker — the milestone-1 audio path)."
+      - label: Backend
+        text: "ACE-Step 1.5 (Apache-2.0 — commercial-safe; MusicGen CC-BY-NC was excluded for exactly this reason) serving its built-in FastAPI: POST /release_task, POST /query_result, GET /v1/audio, GET /health, GET /v1/models, POST /format_input, POST /create_random_sample. MLX backend on KKs-Mac-Studio M4 Max (tier=unlimited) — 30s instrumental renders in seconds once warm; first request after boot pays ~2min model load."
+      - label: Service
+        text: "ai.chaba.acestep-api LaunchAgent on kk-mac (~/Library/LaunchAgents/ai.chaba.acestep-api.plist, RunAtLoad+KeepAlive, wrapper ~/bin/acestep-api-server.sh). Wrapper sources ~/.config/secrets/acestep-api.env (ACESTEP_API_KEY — exported via set -a) and pins ACESTEP_LM_BACKEND=mlx, ACESTEP_LM_MODEL_PATH=acestep-5Hz-lm-1.7B, ACESTEP_INIT_LLM=true, ACESTEP_NO_INIT=false (preload at login), bind 0.0.0.0:8001. Canonical copies: scripts/host/kk-mac/{acestep-api-server.sh,ai.chaba.acestep-api.plist}. Route declared in ssot.routes.yml services:acestep-api."
+      - label: Auth
+        text: "ACESTEP_API_KEY required — ai_token in JSON body or Authorization: Bearer. The phone keeps it in ~/acestep.env (chmod 600, read by phoneapp.py like ~/gemini.env); the key is NOT in the committed phoneapp.py source. NEVER expose :8001 on a public edge — tailnet/LAN only."
+  - title: API surface (phoneapp)
+    icon: "🔌"
+    layout: list
+    items:
+      - label: GET /compose
+        text: "Composer page — brief form (vibe prompt, lyrics, duration 30-300s, BPM, key, language), AI-enhance (use_format+cot) and deep-mode (thinking=LM audio codes) checkboxes, live progress poll, per-take audio player + phone-speaker play, recent-takes list with provenance metadata."
+      - label: "POST /api/compose {prompt,lyrics?,duration?,bpm?,key_scale?,time_signature?,vocal_language?,use_format?,thinking?,inference_steps?,batch_size?,audio_format?}"
+        text: "Submits a generation task; returns {task_id}. Server-side maps to ACE-Step params (audio_duration, ai_token)."
+      - label: "GET /api/compose_status?task_id=<uuid>"
+        text: "Polls kk-mac /query_result; while running returns {done:false,progress,stage}; on success downloads audio to ~/compose/, writes provenance, returns {done:true,files,metas,seed,dit_model,lm_model}; status 2 -> {done:true,failed:true,error}."
+      - label: "GET /api/compose_list"
+        text: "Recent takes (filename+bytes) + last 40 provenance records for the takes list UI."
+      - label: "GET /api/compose_audio?name=<file>"
+        text: "Streams a saved take (audio/wav|mpeg, Accept-Ranges header) for <audio> tags."
+      - label: "POST /api/compose_play {name}|{stop:true}"
+        text: "mpv --no-video on a saved take (phone/BT speaker preview) or stops playback."
+  - title: Copyright guardrails (hard requirements — OPS-2651)
+    icon: "⚖️"
+    layout: list
+    items:
+      - label: Generator license
+        text: "ACE-Step 1.5 weights are Apache-2.0 — cleared for KK's commercial video background use. MusicGen (CC-BY-NC) is excluded; Lyria API terms were never cleared; Stable Audio unchecked. Do not add generators without a per-model license check."
+      - label: Inspiration rule
+        text: "YouTube/artist references inform STYLE NOTES only (tempo, instrumentation, harmonic feel) — never audio copying, never training/transcribing copyrighted tracks. The prompt field says 'inspiration only, never a copy'."
+      - label: Provenance
+        text: "Every completed take appends ~/compose/provenance.jsonl on the phone AND the ACE-Step result carries prompt/lyrics/metas/seed/dit_model/lm_model/create_time. Keep this record per project for dispute defense."
+  - title: Known limits / next phases
+    icon: "🗺️"
+    layout: list
+    items:
+      - label: v1 scope
+        text: "Compose + preview on phone only. NOT yet: publish finished take to Navidrome/gdrive (produce phase), send-to-screens via input-bridge/vcast (needs the file on a web-reachable path first), refine-loop section marks, voice brief capture (ASR exists — /api/voice — could feed the prompt later), multi-take batch UI."
+      - label: Ops notes
+        text: "kk-mac is KK's personal Mac and a bounded devnest LLM lane — the API holds ~9GB of models resident; keep an eye on memory pressure vs the lane's 60%/50% guards. Job store is in-memory: tasks die on service restart (fine for interactive use). mp3 export needs ffmpeg on kk-mac (absent) — wav is the default and works everywhere; convert later on tony-dell if needed."
+      - label: Failure modes seen
+        text: "ACESTEP_INIT_LLM=auto on tier=unlimited picks acestep-5Hz-lm-4B which is NOT downloaded — always pin ACESTEP_LM_MODEL_PATH=acestep-5Hz-lm-1.7B (local). launchctl env: plist EnvironmentVariables don't reach the wrapper's sourced file unless set -a is used — the wrapper handles it."
