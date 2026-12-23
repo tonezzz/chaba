@@ -1,7 +1,7 @@
 id: rust-adoption-evidence-review
 title: 'Rust adoption: evidence review before decision'
 column: backlog
-updated: 2026-12-23 12:00
+updated: 2026-12-23 12:12
 brief: Tony asked 'is Rust a vibe or real? how to eval/benchmark?' and wants concrete evidence across all directions
   before deciding. Session 2026-12-23 ran live experiments; results below.
 priority: low
@@ -98,3 +98,15 @@ comms:
     CPU-bound hotspots or new batch/CLI tools. Follow-ups in flight this session: (1) parity fix on report-ledger
     port, (2) pre-filter+rayon optimization, (3) second-workload benchmark, (4) cross-host numbers on non-GPU fleet.
     Artifacts: ~/rust-eval/report-ledger-rs on tony-dell.'
+- at: 2026-12-23 12:12
+  from: devin
+  text: 'EXPANSION COMPLETE — 3 real jobs ported, all byte-identical output, cross-host verified on non-GPU fleet.
+
+
+    PORTS (all in ~/rust-eval/report-ledger-rs on tony-dell; serde_yaml+regex+rayon+chrono):
+
+    1. report-ledger.py offline path — 346/346 rows identical (request_id/status/artifact_link/artifact_match);
+    initial 12-row diff root-caused to read_dir ordering (match_artifact tie-breaks on pool order) + comms[-30:]
+    scan direction — fixed, now exact.
+
+    2. board-invariants.py check_cards — verified on syn'
