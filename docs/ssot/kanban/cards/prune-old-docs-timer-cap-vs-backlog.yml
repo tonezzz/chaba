@@ -1,0 +1,70 @@
+id: prune-old-docs-timer-cap-vs-backlog
+title: prune-old-docs 3h unit cap vs backlog drain — cap ok at steady state, was strangling catch-up
+column: backlog
+updated: 2026-12-23 18:44
+priority: medium
+tags:
+- infra
+- mddb
+spec: 'ssot.jobs.yml prune-old-docs timeout: 3h renders a unit cap that kills the daily sweep mid-drain. Found 2026-12-23
+  during host-logs-inflow fix: 414,507 expired docs needed ~3.3h+ of pure delete time — the 3h cap meant the sweep
+  could NEVER catch up (daily 09:30 run + ~100k/day inflow = treadmill). Context now changed: inflow fixed ~100k->~30k/day
+  and a manual uncapped run is draining the backlog (PID on idc03, /tmp/hl_purge.log). DECISION NEEDED once drain
+  completes: (a) keep timeout: 3h if steady-state drain fits (90-100k docs @ 3d retention ≈ ~30-60min — measure
+  next clean run and close); (b) raise to 4-5h if margin is thin; (c) if another >3h backlog ever builds again,
+  the timer silently resumes mid-drain next day — document that resume-daily behavior is the intended backstop vs
+  a one-shot drain unit. Done-when: ssot.jobs.yml timeout reviewed with post-drain timing evidence + either kept
+  with a note or raised.'
+ref: SYS-3189
+comms:
+- at: 2026-12-23 18:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''host-logs-inflow-3x-estimate-100k-day-pr-845311'' (review/done
+    shares 100k, inflow, old, prune, retention)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, either)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222'' (backlog/idle
+    shares drain, expired, old, prune, retention)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares clean, pid, purge)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares complete, tmp)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, complete)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, thin)'
+- at: 2026-12-23 18:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares pure, retention)'
+awaiting_action: true
