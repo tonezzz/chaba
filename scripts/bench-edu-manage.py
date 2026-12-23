@@ -178,7 +178,8 @@ def _html_word_count(html: str) -> int:
     return len(re.sub(r"<[^>]+>", " ", html or "").split())
 
 
-MIN_DRAFT_WORDS = 120
+MIN_DRAFT_WORDS = 40
+DRAFT_TARGET_WORDS = 120
 
 
 def _draft_length_error(html: str, action: str) -> str:
@@ -187,6 +188,14 @@ def _draft_length_error(html: str, action: str) -> str:
         return (f"{action} rejected: draft too short ({n} words); "
                 "expand to 200-300 words with a direct answer, "
                 "explanation, and an example, then retry")
+    return ""
+
+
+def _draft_length_hint(html: str) -> str:
+    n = _html_word_count(html)
+    if html and MIN_DRAFT_WORDS <= n < DRAFT_TARGET_WORDS:
+        return (f"draft {n} words; target 200-300 words for full "
+                "length marks")
     return ""
 
 
@@ -423,16 +432,21 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                 return {"error": "lesson_create rejected: hub-family topics "
                                  "must be hyphenated (ada-nest-<topic>); "
                                  f"retry with hyphenated topic, not {topic!r}"}
-            _len_err = _draft_length_error(
-                str(args.get("content_html", "")), "lesson_create")
+            _html = str(args.get("content_html", ""))
+            _len_err = _draft_length_error(_html, "lesson_create")
             if _len_err:
                 return {"error": _len_err}
-            return store.create(topic,
-                                level=str(args.get("level", "intro")),
-                                source=str(args.get("source", "voice")),
-                                content_html=str(args.get("content_html", "")),
-                                next_review=args.get("next_review"),
-                                status=str(args.get("status", "open")))
+            result = store.create(topic,
+                                  level=str(args.get("level", "intro")),
+                                  source=str(args.get("source", "voice")),
+                                  content_html=_html,
+                                  next_review=args.get("next_review"),
+                                  status=str(args.get("status", "open")))
+            _hint = _draft_length_hint(_html)
+            if _hint and isinstance(result, dict):
+                result = dict(result)
+                result["length_hint"] = _hint
+            return result
         if name == "lesson_update":
             slug = str(args.get("slug", ""))
             repaired_slug = False
@@ -470,9 +484,9 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
                 if proposed_topic and not update_guard(proposed_topic):
                     return {"error": "lesson_update rejected: proposed topic "
                                      f"outside task scope: {proposed_topic}"}
+            _html = str(args.get("content_html") or "")
             if args.get("content_html") is not None:
-                _len_err = _draft_length_error(
-                    str(args.get("content_html") or ""), "lesson_update")
+                _len_err = _draft_length_error(_html, "lesson_update")
                 if _len_err:
                     return {"error": _len_err}
             updated = store.update(slug,
@@ -484,6 +498,10 @@ def exec_tool(store: MockStore, name: str, args: dict) -> dict:
             if repaired_slug and isinstance(updated, dict):
                 updated = dict(updated)
                 updated["_repaired_slug"] = True
+            _hint = _draft_length_hint(_html)
+            if _hint and isinstance(updated, dict):
+                updated = dict(updated)
+                updated["length_hint"] = _hint
             return updated
         if name == "lessons_due":
             return {"due": store.due()}
