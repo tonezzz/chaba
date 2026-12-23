@@ -1,6 +1,6 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
-column: backlog
+column: doing
 updated: 2026-12-23 21:24
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
@@ -37,18 +37,19 @@ spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e 
   sweep died SIGTERM at ~2h partly due to collection size).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798035845
   lane: codemod
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'stagnation-gate HALT (noul p=0.33105124215772214, choice=halt, streak=2): no exit record — unit not-found
     reports collected defaults (unproven, not ok) job-ru.service: Sending signal SIGTERM to process 3058243 (sleep)
     on client request. | devin-task-20261223-202213-mem-1855-follow-up-card-job-ru.ser'
   last_failure: 'stagnation-gate HALT (noul p=0.33105124215772214, choice=halt, streak=2): no exit record — unit
     not-found reports collected defaults (unproven, not ok) job-ru.service: Sending signal SIGTERM to process 3058243
     (sleep) on client request. | devin-task-20261223-202213-mem-1855-follo'
+  runner: idc02
 comms:
 - at: 2026-12-23 20:19
   from: chaba
@@ -154,6 +155,9 @@ comms:
 - at: 2026-12-23 21:24
   from: chaba
   text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-23 21:54'
+- at: 2026-12-23 21:24
+  from: idc02
+  text: claimed
 ref: OPS-3190
 claim:
-  since: 2026-12-23 20:21
+  since: 2026-12-23 21:24
