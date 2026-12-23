@@ -4,7 +4,7 @@ card: chaba-phone-adb-tcpip-persistence
 ref: OPS-2874 lineage (decision doc 2026-12-23-phone-nonforeground-keepalive-decision)
 date: 2026-12-23
 dispatch: 20261223-090832-found-2026-12-23-decision-doc-
-status: decided — candidate evaluation complete; post-unlock verification pending one physical unlock
+status: verified — reboot test passed; TLS adb self-returned after one unlock, widget thaw fired remotely
 
 question: |
   After the ~22:55 +07 reboot, adb :5555 stayed closed ~10h:
@@ -83,13 +83,24 @@ decision: |
      decision: re-toggle once per reboot (UI, ~10s) — still better
      than USB/`adb tcpip` because no host tooling is needed.
 
-pending_verification: |
-  - After next unlock: `settings get global adb_wifi_enabled` still 1?
-    TLS port re-appears without re-toggle? watchdog ep!=none?
-    widget-thaw poke verified (stamp under
-    /sdcard/Android/media/com.termux fresh)?
-  - Operator asked to unlock once (dispatch needs-input.txt
-    2026-12-23 ~09:30 +07).
+post_unlock_verification_2026-12-23: |
+  Operator unlocked the phone ~09:39 +07 (needs-input ask). Verified:
+  - Tailnet returned 09:39:48; adbd TLS listener came up on NEW
+    ephemeral port 39493 (LAN + tailnet).
+  - `adb connect 100.92.65.6:39493` from idc03 → `device`
+    (authorized — existing adbkey, NO pair code, second boot in a row).
+  - `settings get global adb_wifi_enabled` = 1 → the toggle SURVIVED
+    the reboot; no re-toggle needed.
+  - Widget thaw fired remotely over the TLS endpoint:
+    `adb shell sh /data/local/tmp/chaba-termux-widget-thaw` → rc=0,
+    stamp /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    refreshed (1797991747 → 1797993646).
+  - Watchdog self-heal confirmed: 09:48:28 +07 log line
+    `adb up via 100.92.65.6:39493 - wake sequence`, EPFILE updated —
+    ep!=none restored ~9min after unlock, zero physical access.
+  - ssh :8022/:8000 still down at doc time (Termux boot chain /
+    open-once gap — owned by card chaba-phone-hands-off-revival,
+    NOT this card); watchdog guard pokes/escalation continue.
 
 commands_used: |
   tony-omen: adb connect/mdns, /dev/tcp probes 5555/8022/8000,
