@@ -1,7 +1,7 @@
 id: gemini-api-paused-by-spend-caps-gcp-budg-a771a4
 title: Gemini API paused by spend caps + GCP budget at 90-100%
-column: doing
-updated: 2026-12-23 11:20
+column: review
+updated: 2026-12-23 11:28
 priority: high
 tags:
 - ops
@@ -91,9 +91,25 @@ comms:
     on free-tier keys (tony 21 Live sessions today, kk connected 10:47 post-stopgap, canary ok). LiteLLM @paid legs
     fail->$0 fallback by design (4153 cap errors since Dec-20, aliases still serve); raw gemini-3.1-pro/3.5-flash/flash-lite-image
     callers hard-fail -> follow-up OPS-3134 queued. g'
+- at: 2026-12-23 11:28
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261223-111025-evidence-gmail-2026-12-06-acti/transcript.json
+    | devin-task-2'
+- at: 2026-12-23 11:28
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 11:28
+  from: chaba
+  text: pushed dispatch/20261223-111025-evidence-gmail-2026-12-06-acti to origin
+- at: 2026-12-23 11:28
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-23 11:28
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797998002
   lane: devin
   lane_source: kw
@@ -101,9 +117,12 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-111025-evidence-gmail-2026-12-06-acti
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261223-111025-evidence-gmail-2026-12-06-acti/transcript.json
+    | devin-task-20261223-111025-evidence-gmail-2026-12-06-acti.service: Consumed 1min 25.657s CPU time, 273.4M
+    memory peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-23 11:09
-  session: 20261223-111025-evidence-gmail-2026-12-06-acti
 requests:
 - id: gemini-paid-project-gen-lang-client-0854-8d077c
   ask: 'Gemini paid project gen-lang-client-0854236591 is STILL spend-capped (live probe 2026-12-23: PAID+KK keys
@@ -118,3 +137,4 @@ requests:
   - raise-cap-now
   - raise-and-split-projects
   suggested: keep-paused-til-jan1
+review_kind: verify
