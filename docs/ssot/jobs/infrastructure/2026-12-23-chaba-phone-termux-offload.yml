@@ -1,0 +1,101 @@
+id: 2026-12-23-chaba-phone-termux-offload
+title: chaba-phone Termux-offload audit (OPS-3127) — board-watch retired natively; dcim->Immich + kanban-WebView carded
+card: chaba-phone-termux-offload
+ref: OPS-3127
+parent_cards: [honor-phone-native-app (OPS-0075), honor-phone-devnest-edge-eval (OPS-0061)]
+date: 2026-12-23
+dispatch: 20261223-132529-goal-reduce-reliance-on-the-te
+host: mn01 (audit + phone ops via tony-dell->honor-phone ssh); app source read on tony-omen ~/chaba-phone
+status: partial — item1 retired live, item5 already done, items 2/3/4 follow-up carded
+
+summary: |
+  Audited all five Termux services against the native Chaba App
+  (omen ~/chaba-phone main @0f55d01 + unmerged dispatch branches;
+  installed build v0.7.2-autostart vc10 per chaba-app-v0-2 soak).
+  Retired board-watch.py on-device — InboxAgent coverage was already
+  live-proven. Updated MDDB chaba-phone/device-state with the full
+  per-service verdict table (single-plane control doc).
+
+per_item: |
+  1. board-watch.py -> native: DONE. InboxAgent polls
+     GET /board/needs-you (superset of /board/attention
+     pending_requests — kind request|ask rows) every 3min, posts
+     Android notification id=43 on delta, SharedPrefs dedup, tap
+     deep-links to inbox module. Live-fire proven 2026-12-23 12:02
+     during chaba-app-v0-2 verify (notification id=43 on test
+     request). Retired on phone: svc wrapper 23859 + child 23865
+     killed, `sup board-watch` line removed from ~/start-all.sh
+     (backup ~/start-all.sh.pre-offload-20261223), no respawn after
+     8s; remaining svc wrappers = phoneapp, telemetry, dcim-sync,
+     nest-agent. board-watch.py file left in place (unmanaged).
+  2. telemetry.py -> native: PARTIAL. HeartbeatAgent POST
+     /phone-heartbeat 5min covers battery%/status/exempt, net
+     transport, ws_state, uptime; LocationTracker (3min/50m) covers
+     GPS -> /job honor-x5d pings; DeviceOps.status covers
+     batt-temp/wifi-rssi/on-demand gps. NOT ported: accel/light/
+     orientation sensors, mem_available, storage_free, tel/sim
+     operator, 60s JSONL history. Consumer audit: nothing remote
+     reads ~/telemetry.jsonl; ~/status.json is only served by
+     phoneapp /status.json whose sole automated consumer is
+     phone-watchdog phoneapp_ok — a POST-RECOVERY liveness probe
+     (writes phoneapp_post_recovery into /phone-status), not a
+     vitals consumer, and phoneapp death does not trigger adb pokes.
+     Follow-up card filed (port-consumed-fields-or-descope).
+  3. dcim-sync-loop.sh -> native: NOT DONE. Current: 30min rsync
+     /sdcard/DCIM -> con01:~/immich-import/android-honor via
+     phone->con01 ssh key (dcim-sync). Follow-up card filed:
+     MediaStore scan + direct Immich API upload (x-api-key; Immich
+     on con01 tailnet :2283 / public edge photos.surf-thailand.com
+     /api bypass) — removes rsync hop AND the con01 key from the
+     phone. Immich API key lives in con01
+     ~/.config/secrets/immich.env (IMMICH_API_KEY, same as
+     slip-watch.py).
+  4. phoneapp.py kanban UI :8000 -> native/WebView: NOT DONE.
+     phoneapp still serves /kanban PWA + /compose + /needs-you +
+     /files + /status.json + board-api proxy + whisper/vision/viz/
+     compose proxies. Native already has NeedsYou/Inbox screens
+     (BoardApi client) and voice never needed phoneapp. Follow-up
+     card filed: 'board' module = WebView -> hosted board2
+     (/apps/board2/ static on tony-dell edge, cards.json live) —
+     kanban survives Termux death without rebuilding UI natively.
+     compose/viz/files/status.json remain acceptable Termux residual.
+  5. nest-agent.py heartbeat/phone-cmd: DONE previously —
+     PhoneCmdAgent takeover-only + ControlAgent /ws-control push +
+     HeartbeatAgent; takeover E2E verified 2026-12-22.
+
+end_state_now: |
+  Termux dead today loses: sshd:8022/exec/nmap (by design),
+  phoneapp (kanban PWA, compose, viz, status.json), dcim photo
+  sync, telemetry JSONL. Keeps working: voice (VoiceSession WS),
+  needs-you/inbox + notifications (InboxAgent), phone-cmd
+  (PhoneCmdAgent takeover), heartbeat/location (HeartbeatAgent +
+  LocationTracker), persona lanes, store-forward outbox (dispatch
+  branch pending merge).
+
+coordination: |
+  Read OPS-0061/OPS-0075 context + MDDB device-state + card comms
+  before hands-on; claimed on card. chaba-app-v0-2 still `doing`
+  (soak until ~14:01 ICT, Tony answered close-with-soak=partial
+  13:17) — NO app-repo writes this session per spec sequencing;
+  persona-icon-menu dispatch branch also still unmerged on omen.
+  Phone Termux mutations limited to board-watch retirement
+  (independent of app soak; svc.sh respawn semantics respected —
+  wrapper killed before child).
+
+verified: |
+  - phone alive via tony-dell->honor-phone ssh; pgrep showed all 5
+    svc.sh wrappers pre-change, 4 post-change, zero board-watch
+    procs after 8s (backoff window passed).
+  - start-all.sh diff = exactly one line removed; backup exists.
+  - /board/attention pending_requests=0 and /board/needs-you
+    request|ask=0 at audit time — coverage mapping verified by
+    endpoint contract (needs-you is documented superset), live
+    fire already proven at 12:02.
+  - MDDB chaba-phone/device-state updated (POST /v1/add :11023 ->
+    200) with offload-status table + history line.
+
+not_verified: |
+  - InboxAgent on the INSTALLED build firing for a NEW request
+    during this session (none pending); relies on 12:02 evidence.
+  - Whether any Termux-side consumer reads board-watch-state.json
+    (self-contained file; none found).
