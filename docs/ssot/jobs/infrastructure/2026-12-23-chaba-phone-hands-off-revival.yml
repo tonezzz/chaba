@@ -1,0 +1,109 @@
+id: 2026-12-23-chaba-phone-hands-off-revival
+title: "chaba-phone — hands-off revival: native revive verb + FBE/Termux:Boot gap analysis"
+card: chaba-phone-hands-off-revival
+ref: OPS-3119
+parent_cards: chaba-phone-termux-boot-did-not-restore-9494a6 (OPS-2995, FBE gate verified), phone-watchdog-v39-* (adb poke stack), chaba-phone-v040-identity-location-ptt (native agent)
+date: 2026-12-23
+dispatch: 20261223-091517-context-2026-12-23-morning-pho
+status: implemented — build verified; on-device live verify pending (phone offline during session)
+
+incident_recap: |
+  2026-12-22 ~23:00 phone rebooted while locked; FBE withheld
+  BOOT_COMPLETED; Tony unlocked ~06:00 +07 but the Termux stack stayed
+  dead (sshd:8022 refused, phoneapp:8000 dead, svc.sh supervisors gone).
+  Native Chaba App agent v0.4.0 stayed alive and kept answering
+  phone-cmd on the OPS-0061 card — the takeover path works. idc03
+  phone-watchdog v3.11 went blind at 05:58 (ep=none: wireless
+  debugging is off after reboot; `adb tcpip 5555` does not persist).
+  Tony manually ran `bash ~/start-all.sh` at 08:56 (card comms).
+
+hard_floor: |
+  FBE means first unlock after EVERY reboot is mandatory — no remote
+  path exists (documented, not fought). Termux:Boot cannot run before
+  first unlock because BOOT_COMPLETED itself is withheld. Everything
+  after first unlock should be automatic; that is what this card adds.
+
+item1_native_revive: |
+  Implemented in github.com/tonezzz/chaba-phone @ main (local commits,
+  NOT pushed — consistent with repo convention, local main was already
+  ahead of origin):
+
+  - PhoneCmdAgent.runCmd gains verbs `revive`, `termux_up`, `termux`.
+    revive() calls DeviceOps.reviveTermux() then polls 127.0.0.1:8000
+    and :8022 every 2s for up to 55s and reports the outcome back to
+    the OPS-0061 card comms (same channel as other phone-cmd results).
+  - DeviceOps.reviveTermux() fires, in order:
+      1. pm.getLaunchIntentForPackage("com.termux") (TermuxActivity)
+      2. explicit ComponentName com.termux/.app.TermuxActivity
+      3. com.termux.widget/.TermuxLaunchShortcutActivity (exported,
+         noHistory — best-effort warm poke; real shortcut execution
+         needs the device-local token in unreadable shared_prefs)
+      4. com.termux.service.TermuxService via startService (not
+         exported on stock builds — harmless probe)
+    Each attempt is reported (`sent`/`not-found`/`denied`/`fail`).
+  - AndroidManifest: added SYSTEM_ALERT_WINDOW (BAL exemption —
+    background activity starts are otherwise silently dropped on
+    Android 10+) and <queries> for com.termux + com.termux.widget
+    (Android 11+ package visibility).
+  - AUTO-REVIVE: takeover mode only engages when BOTH :8000 and :8022
+    refuse connections — a CachedFreezer freeze still completes TCP
+    handshakes so probes keep passing and auto-revive cannot misfire on
+    a freeze. When the stack stays dead >3min, revive fires once, then
+    at most once per 30min; every attempt posts a comms line.
+
+bashrc_hook_status: |
+  UNVERIFIED on-device — phone was offline for the whole session
+  (tailnet last-seen ~09:12, watchdog tailnet_up=no). ~/.bashrc /
+  ~/.profile / termux.properties could not be read. The verified boot
+  chain is ~/.termux/boot/00-start.sh -> start-all.sh (Termux:Boot
+  path), NOT an interactive-shell rc hook. If ~/.bashrc lacks a
+  start-all.sh hook, launching TermuxActivity opens a session that
+  will NOT start services — the revive verb detects this (ports stay
+  dead after 55s) and its report says to run `bash ~/start-all.sh`
+  once. ON-DEVICE FOLLOW-UP (one command when adb/ssh is back):
+      grep -n start-all ~/.bashrc ~/.profile ~/.termux/termux.properties
+  and if absent append `~/start-all.sh &` (or a pgrep-guarded call) to
+  ~/.bashrc so every Termux session — including revive-launched ones —
+  self-heals the stack.
+
+item2_wireless_debugging_persistence: |
+  NOT TESTED — requires Tony to enable Wireless debugging once in
+  Developer options, then a reboot at a convenient time, then verify
+  the adbd TLS port returns WITHOUT re-pairing on MagicOS 9. Board
+  request raised on the card. Until proven, layer-1 (native revive) is
+  the load-bearing path; adb tcpip 5555 definitively does not persist.
+
+item3_termux_boot_gap: |
+  Two consecutive FBE-gated mornings now show the same signature:
+  reboot while locked -> dark; unlock -> BOOT_COMPLETED delivered ->
+  stack does NOT reliably come back.
+  - 2026-12-22 (OPS-2995 verified): unlock 11:54:36 -> BootReceiver
+    spawned 11:55:23 -> full stack by 11:55:15 via 4x start-all.sh.
+    Worked.
+  - 2026-12-23: unlock ~06:00 -> stack still dead at 08:56 (>2.5h)
+    until manual start-all.sh. BootReceiver logcat unavailable (no adb).
+  Interpretation: Termux:Boot's BOOT_COMPLETED path is best-effort —
+  on Android 12+/MagicOS the boot receiver's spawned process can be
+  killed or the delivery dropped after a long locked window; the
+  open-once-after-boot requirement is effectively confirmed by
+  recurrence. CONCLUSION per spec: the native revive verb IS the fix
+  for this layer — it is the Termux:Boot-independent trigger.
+
+item4_redundancy: |
+  Both paths kept: idc03 phone-watchdog adb poke-thaw (freeze case,
+  needs ep) AND native revive (dead-Termux case, no adb needed).
+  They cover disjoint failure modes; takeover-vs-freeze discrimination
+  is exact because freezes keep TCP handshakes alive.
+
+pending_tony_actions: |
+  1. Grant Chaba App "Display over other apps" once (Settings > Apps >
+     Chaba App) — required for background revive launches to land.
+  2. Wireless-debugging persistence test (item 2) at a convenient reboot.
+  3. Optional: verify/add the ~/.bashrc start-all.sh hook on-device.
+
+verification: |
+  - `./gradlew assembleDebug` in ~/chaba-phone — see outcome doc for rc.
+  - Live kill+revive test NOT run: phone offline on tailnet all session.
+    When it returns: `phone-cmd: revive` on OPS-0061 card (or force-stop
+    com.termux via adb then revive) -> expect sshd:8022 + 5 svc.sh
+    services <60s.
