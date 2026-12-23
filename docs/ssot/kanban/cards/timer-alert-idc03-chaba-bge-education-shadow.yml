@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
 column: review
-updated: 2026-12-24 06:21
+updated: 2026-12-24 06:31
 priority: high
 tags:
 - timer-alert
@@ -11,11 +11,6 @@ note: 'Last run (12-04 07:01) of `chaba-bge-education-shadow.service` on `idc03`
   journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-2786
 comms:
-- at: 2026-12-16 09:23
-  from: chaba
-  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
-    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
-    produced nothing; auto-retry queued (attempt 2/2)'
 - at: 2026-12-16 09:31
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -797,6 +792,10 @@ comms:
   text: '[still suspicious] `chaba-bge-education-shadow.timer` on `idc03` is disabled but expected active (audit
     census / critical list). Deliberate? If not: `systemctl --user enable --now chaba-bge-education-shadow.timer`.
     See CMS `timer-timeline`.'
+- at: 2026-12-24 06:31
+  from: devin
+  text: '[still suspicious] Last run (12-23 07:31) of `chaba-bge-education-shadow.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u chaba-bge-education-shadow.service` on the host. See CMS `timer-timeline-idc03`.'
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
