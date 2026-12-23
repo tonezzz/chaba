@@ -1,7 +1,7 @@
 id: chaba-phone-agent-survives-app-update
 title: 'chaba-phone: ChabaService must auto-restart after app self-update (MY_PACKAGE_REPLACED)'
-column: backlog
-updated: 2026-12-23 10:21
+column: doing
+updated: 2026-12-23 10:31
 brief: App update kills the takeover agent — add MY_PACKAGE_REPLACED receiver so ChabaService restarts itself after
   self-update.
 priority: medium
@@ -21,10 +21,13 @@ spec: 'FOUND 2026-12-23 during OPS-3121 revive verify: `adb install -r` of a new
   phone-cmd: status within ~2min without touching the phone.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797995621
   lane: devin
   lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 10:13
   from: chaba
@@ -103,4 +106,9 @@ comms:
 - at: 2026-12-23 10:21
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 10:31
+  from: mn01
+  text: claimed
 ref: OPS-3125
+claim:
+  since: 2026-12-23 10:31
