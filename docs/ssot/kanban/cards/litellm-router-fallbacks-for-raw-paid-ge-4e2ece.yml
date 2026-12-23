@@ -1,0 +1,88 @@
+id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
+title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
+column: backlog
+updated: 2026-12-23 11:19
+priority: medium
+tags:
+- ops
+- litellm
+- gemini
+- resilience
+spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a4 / OPS-2731, doc docs/ssot/jobs/infrastructure/2026-12-23-gemini-paid-cap-pause-assessment.yml):
+  while the paid Gemini project gen-lang-client-0854236591 is spend-capped, LiteLLM model groups gemini-3.1-pro
+  (~1368 fails), gemini-3.5-flash (~1368), and gemini-3.1-flash-lite-image (~1368) log "no fallback model group
+  was found" — direct callers of these raw model_names hard-fail while the job-class aliases (chat, tool-call, eval-judge,
+  image, etc.) degrade through their configured chains.
+
+
+  What: add router_settings.fallbacks entries in stacks/idc02/litellm/config.yaml for the raw paid model_names so
+  they inherit sane degraded chains instead of hard-failing: gemini-3.5-flash -> mirror the chat-class $0-first
+  ordering; gemini-3.1-pro -> or-gemini-3.1-pro-preview + free/local legs (it is pro-tier, no free gemini leg —
+  check ssot.llm-gateway.yml job_classes for the intended chain); gemini-3.1-flash-lite-image -> the image-class
+  chain. Follow the existing dict-leg disable_fallbacks:true convention so legs do not recursively expand. Redeploy
+  litellm on idc02 (config lives stacks/idc02/litellm/config.yaml — repo-managed, surgical .bak precedent exists),
+  then verify: a raw gemini-3.1-pro call through the gateway returns a fallback-served 200 (or a clean error) instead
+  of the no-fallback error, and SpendLogs shows the fallback leg served.
+
+
+  Done when: fallbacks entries committed, litellm redeployed on idc02, one live raw-name probe per added group shows
+  fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797999594
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-23 11:19
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-23 11:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 11:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-api-paused-by-spend-caps-gcp-budg-a771a4'' (doing/running
+    shares a771a4, budg, gcp, gemini, paused, spend)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares lang, pro)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, gcp, gen,
+    lang)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares etc, managed)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak, stack)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    their)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares chain,
+    etc)'
+- at: 2026-12-23 11:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares group,
+    precedent)'
+ref: OPS-3134
