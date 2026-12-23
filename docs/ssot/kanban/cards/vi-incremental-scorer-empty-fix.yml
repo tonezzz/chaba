@@ -1,0 +1,56 @@
+id: vi-incremental-scorer-empty-fix
+title: VI incremental scorer returning 0 scored names — diagnose + fix
+column: backlog
+updated: 2026-12-23 14:02
+brief: vi-score-incremental runs 2026-12-19/20 scored 0 names / 0 gated despite 80-name universe. Live pick pipeline
+  silently dead.
+priority: high
+tags:
+- vi-score,bug
+spec: 'Investigate why docs/reports/vi-score-incremental-2026-12-19.json and -2026-12-20.json have n_scored=0, n_gated=0,
+  ranked=[]. Check: cache staleness vs fetch failure (Yahoo crumb auth, quoteSummary, siamchart zip), delta_symbols
+  selection, error paths that swallow exceptions. Fix root cause, rerun incremental, verify n_scored>0. Add a guard:
+  incremental runs with n_scored==0 should fail loudly (nonzero exit / alert) instead of writing an empty report
+  that looks valid. Host: tony-dell. Scripts: scripts/vi-score-incremental-commit.sh, scripts/vi-score.py, scripts/vi-score-incremental*.py;
+  systemd user timer vi-score-incremental-weekly.timer.'
+ref: OPS-3154
+comms:
+- at: 2026-12-23 14:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares fetch, siamchart, symbol,
+    yahoo)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares symbol, yahoo)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares selection)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (review/done shares ranked)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cache)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares cache)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cms-auto-health-batch-staleness-cards-pe-ffbd50'' (backlog/idle
+    shares cause, staleness)'
+- at: 2026-12-23 14:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares bug, investigate)'
