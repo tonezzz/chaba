@@ -1,7 +1,7 @@
 id: chaba-phone-store-forward
 title: 'chaba-phone: store-and-forward queue for heartbeats + phone-cmd results'
-column: backlog
-updated: 2026-12-23 10:41
+column: doing
+updated: 2026-12-23 11:38
 brief: Native agent + Termux services lose heartbeats/results when tailnet/WiFi drops. Add a persistent on-device
   outbox (Room/DataStore) so /job heartbeats, location pings, phone-cmd replies, and board-watch events queue locally
   and flush on reconnect — ordered, idempotent.
@@ -31,10 +31,13 @@ spec: 'FEATURE: durable outbox in Chaba App (github.com/tonezzz/chaba-phone) —
   in order; kill app mid-queue -> nothing lost.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797996443
   lane: devin
   lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 10:27
   from: chaba
@@ -95,4 +98,12 @@ comms:
 - at: 2026-12-23 10:41
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 11:38
+  from: con01
+  text: claimed
+- at: 2026-12-23 11:38
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 ref: OPS-3130
+claim:
+  since: 2026-12-23 11:38
