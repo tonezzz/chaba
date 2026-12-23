@@ -1,0 +1,76 @@
+id: chaba-phone-agent-survives-app-update
+title: 'chaba-phone: ChabaService must auto-restart after app self-update (MY_PACKAGE_REPLACED)'
+column: backlog
+updated: 2026-12-23 10:13
+brief: App update kills the takeover agent — add MY_PACKAGE_REPLACED receiver so ChabaService restarts itself after
+  self-update.
+priority: medium
+tags:
+- chaba-phone
+- resilience
+- native-app
+spec: 'FOUND 2026-12-23 during OPS-3121 revive verify: `adb install -r` of a new APK kills ChabaService and it does
+  NOT come back — START_STICKY pending start sat callStart=false for >5min while the device was locked/cached (verified
+  via dumpsys activity services). The native agent exists to survive Termux death; it should also survive its own
+  app update. FIX (suggested): add a BroadcastReceiver for android.intent.action.MY_PACKAGE_REPLACED (exported=false
+  is fine — system delivery) that startForegroundService()s ChabaService, same pattern as BootReceiver.kt. Alternative/complement:
+  JobScheduler periodic keepalive or WorkManager. REPO: github.com/tonezzz/chaba-phone (dev checkout tony-omen:~/chaba-phone,
+  main@64c5b87). Remote recovery used this session if needed again: `am start -n dev.chaba.phone.debug/dev.chaba.phone.MainActivity`
+  then `run-as dev.chaba.phone.debug am startservice --user 0 -n dev.chaba.phone.debug/dev.chaba.phone.ChabaService`.
+  DONE-WHEN: install -r a new debug APK over a running service on the locked phone and confirm PhoneCmdAgent answers
+  phone-cmd: status within ~2min without touching the phone.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797995621
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 10:13
+  from: chaba
+  text: classified as devin (fallback conf 0.15)
+- at: 2026-12-23 10:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 10:13
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 5min,
+    false, user)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares device, touching,
+    user)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares periodic,
+    sat)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, native)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    termux)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares activity)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares touching)'
+- at: 2026-12-23 10:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares fine)'
+ref: OPS-3125
