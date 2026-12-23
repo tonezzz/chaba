@@ -1,0 +1,93 @@
+id: gemini-paid-cap-pause-assessment-20261223
+title: "Gemini paid project spend-cap pause — consumer map, live probe evidence, cap-vs-paused decision record"
+card: gemini-api-paused-by-spend-caps-gcp-budg-a771a4
+ref: OPS-2731
+host: con01 (dispatch worktree); probes hit idc03/idc02 over tailnet ssh
+date: 2026-12-23
+status: decision-requested
+
+context: >
+  Evidence mails (Tony's Gmail, filed Archive/Finance/Receipts-Invoices +
+  Archive/Notifications): "Action Required: Your Gemini API service paused
+  due to spend caps" (googleaistudio-noreply, 2026-12-06, earlier copy
+  2026-11-26) + GCP budget notices at 50/90/100% (cloudplatform-noreply,
+  2026-12-01). Card asks: decide raise-cap vs keep-paused, and verify which
+  fleet lanes/jobs consume the Gemini API key directly and whether they
+  have been failing since the pause. Billing account per payment mail
+  01B937-1759B2-FEE934 (console-side, not agent-checkable).
+
+live_probe_2026-12-23_~11:15_+07:
+  method: "generateContent gemini-3.5-flash-lite ping per key in idc03 ~/.config/secrets/gemini-keys.env (values never printed)"
+  GEMINI_API_KEY_PAID: "fp e36619371e tail ...B7MQ -> HTTP 429 'Your project has exceeded its monthly spending cap' — STILL CAPPED"
+  GEMINI_API_KEY_KK: "fp 1396498f14 tail ...bheg -> HTTP 429 monthly spending cap — STILL CAPPED (same project)"
+  GEMINI_API_KEY_TONY: "fp 8095ec53e4 tail ...9XlQ -> HTTP 429 but FREE-TIER quota error (generate_content_free_tier_requests 500/day/model, retry ~3.8h) — behaves as an UNBILLED/free project, NOT the capped project"
+  GEMINI_API_KEY_FREE: "fp 65bd8f2624 tail ...7CmQ -> same free-tier daily 429"
+  GEMINI_API_KEY_MICHAEL: "fp 71df611c61 tail ...VPnw -> same free-tier daily 429"
+  note: >
+    SSOT (verified 2026-11-24) placed PAID/TONY/KK in ONE GCP project
+    gen-lang-client-0854236591. Live probes now split them: PAID+KK still
+    share the capped project; TONY no longer shows the spend-cap error and
+    reports free-tier quota instead — either re-minted into a different
+    (unbilled) project since 2026-11-24 or its project's billing state
+    changed. Either way TONY is NOT a paid failover today.
+
+capped_project_consumers:
+  direct_google_key:
+    - "LiteLLM gateway on idc02 (litellm.service, moved from idc03 2026-12-06 MEM-1879): EVERY gemini/* paid deployment uses api_key=os.environ/GEMINI_API_KEY_PAID — groups gemini-2.5-flash{,-lite} (dead upstream anyway), gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.1-pro, gemini-embedding-2, image(gemini-3.1-flash-image), tool-call, eval-judge, voice-aux, chat primary"
+    - "gemini-ollama-proxy.service on idc03: paid last-resort leg via ~/.config/secrets/mddb-gemini.env GEMINI_API_KEY_PAID — dead while capped; primary legs unaffected (mddb-embed-probe 11:04 today: provider_mode=gemini-primary, circuits_open=none, embed_probe=ok)"
+    - "ada-embed-bench.service on idc03 (Sat 06:04 weekly): accepts GEMINI_API_KEY_PAID — next run 2026-12-26 will hit the capped key"
+    - "GEMINI_API_KEY_KK: no live consumers — kk-ha/backend.env was swapped to GEMINI_API_KEY_TONY 2026-12-22 ~18:55 (card comms, Tony-approved stopgap; backup backend.env.bak-20261222-gemini-borrow)"
+  indirect_via_gateway_virtual_keys:
+    - "All ada lane REST side-calls (ADA_GEMINI_REST_API_KEY per lane: tony UqEQ, ada cj6A, kk _8cg, michael 6Cpw) -> LiteLLM aliases -> @paid legs fail 429 -> router fallbacks to @free/$0/local legs (by design since 2026-10/11)"
+    - "Job classes paid-first: tool-call, eval-judge (paid-first FAIL-CLOSED to local ollama), voice-aux, chat (gemini-3.5-flash@paid primary), image (paid primary -> OR leg), gemini-embedding-2 (paid -> OR leg)"
+    - "Scheduled jobs: backlog-spec-enrich (idc03 4x/day, ENRICH_PROVIDER=litellm gemini-3.5-flash-lite default), devin-bank-distill (con01 weekly, litellm-chaba.env), devin-session-mining (weekly, summary lane $0-first), news-sentiment LLM scorer (tony-dell gold-thb-usd-lab daily, $0-first chain), micro-bench fallback (idc02 gemini-api-key.env -> LiteLLM), report-comms-narrate ('chat' alias)"
+  gemini-api-key.env_legacy_path:
+    - "con01: present, GEMINI_BASE_URL=http://100.102.134.91:4000 (LiteLLM) — verified live"
+    - "idc02: symlink -> chaba-paid.env -> LiteLLM repoint (micro-bench fallback)"
+    - "idc03/tony-omen/tony-dell: declared secrets slot, LiteLLM repoint (ADA-1644/SEC-1689, 2026-12-03)"
+    - "tony-dell legacy Google-key file retired 2026-11-26 (ha-live parked); mn01/tony-macbook: no file"
+    - "NO host still holds a live direct-Google-key gemini-api-key.env — the paid project is reached ONLY via GEMINI_API_KEY_PAID/KK slots (gemini-keys.env, mddb-gemini.env)"
+
+voice_lanes_live_state_2026-12-23:
+  verified_by: "fingerprint match of each lane backend.env GEMINI_API_KEY vs gemini-keys.env + journal session counts"
+  tony-ha: "GEMINI_API_KEY=FREE (...7CmQ) — 21 'Gemini Live session connected' today; SSOT slot attribution (gemini-tony-paid) is stale vs live file"
+  ada-ha: "GEMINI_API_KEY=FREE (...7CmQ) — same free key"
+  kk-ha: "GEMINI_API_KEY=TONY (...9XlQ, free-tier) per 2026-12-22 stopgap — Live session connected 10:47 today"
+  michael-ha: "GEMINI_API_KEY=MICHAEL (...VPnw, free-tier, distinct project gen-lang-client-0722326417)"
+  dev_lanes: "ada-dev/ada-kk-dev on idc03+tony-omen = FREE key"
+  lane_budget_latch: "idc03 ~/CascadeProjects/ada-voice/data/lane-budget.json holds ONE cap: fp 1396498f14 = GEMINI_API_KEY_KK, latched 2026-12-22T14:51+07 (pre-stopgap), period 2026-12. Latch auto-clears on key-fingerprint change — kk now presents TONY fp 8095ec53e4 so the latch does not fire; kk voice verified working"
+  canary: "ada-live-canary hourly FREE-key Live connect: ok ...7CmQ at 09:21 + 10:20 today"
+
+failure_evidence_since_pause:
+  litellm_idc02_journal: "4,153 'monthly spending cap' error lines since 2026-12-20 — every @paid leg attempt fails then falls back (adds ~0.4-3.5s per call)"
+  hard_fail_groups_no_fallback: "gemini-3.1-pro (1368 fails), gemini-3.1-pro-free (936 — free-pool daily caps, separate issue), gemini-3.5-flash raw model_name (1368), gemini-3.1-flash-lite-image (1368) — direct callers of these raw names get errors, not fallback"
+  degraded_not_dead: "chat/tool-call/eval-judge/voice-aux/image/embedding aliases all have router fallbacks -> served by gemini-*-free pool, cf-*, or-free-*, ollama legs"
+  compounding_degradation: "cf-* legs exhausted daily 10k-neuron free allocation today (429 AiError code 4006); or-free daily cap resets 00:00Z; ollama legs flaky under host load (tony-dell admission_denied load_high, tony-omen 180s timeouts); colab-gemma3 dead since ~12-08 — the $0 pool is thin TODAY independent of the Gemini cap"
+  gemini_free_pool: "10-key GEMINI_FREE_KEYS_* pool in mddb-gemini.env still serving — the reason voice/tools/embeddings work"
+
+cap_billing_model:
+  mechanism: "AI Studio per-project monthly spending cap (ai.studio/spend) — the same control Tony set '$10/mo cap each' on 2026-10-13 (card gemini-paid-spend-cap, OPS-0575). Error text: 'manage your project spend cap ... project-spend-caps'. Prior incident convention: caps roll over on the 1st Pacific ('Nov-01 rollover' comms 2026-10-17) OR clear on console action/top-up."
+  observed_cadence: "paused ~2026-12-01..06 after GCP budget hit 100% Dec-01; still paused Dec-23 -> consistent with ~$10 burned within ~5 days of the Dec-01 reset; next auto-rollover ~2027-01-01 Pacific (~8 days)"
+  while_capped_spend: "ZERO — every paid-leg call 429s before billing; the cap is doing exactly what it was set to do"
+
+decision:
+  owner: "Tony — spend/console action (ai.studio/spend or payments console); agents verify+document only (gemini-billing-dunning-procedure step 3)"
+  request: "raised on card gemini-api-paused-by-spend-caps-gcp-budg-a771a4 via board-api /request — options: keep-paused-til-jan1 (recommended) / raise-cap-now / raise-and-finish-project-split"
+  recommendation_rationale: >
+    Keep paused until the ~Jan-01 Pacific rollover: (1) the $10/mo cap
+    was Tony's own deliberate hard-stop after the 2026-10-13 prepaid
+    depletion — raising it mid-month likely just re-pauses or needs a
+    much larger cap; (2) ALL user-facing voice already rides free-tier
+    keys and is verified working today; (3) gateway chains degrade to
+    $0 legs by design — the only hard failures are raw-model callers
+    (gemini-3.1-pro, gemini-3.5-flash, image/embedding paid primaries
+    partially covered by OR legs); (4) only ~8 days to rollover; (5)
+    paid-project burn is currently $0 so nothing is lost by waiting
+    except paid-leg quality on eval-judge/paid-first classes.
+  if_raise_cap: "ai.studio/spend on project gen-lang-client-0854236591 — observed burn ~$2/day pre-pause (voice lanes have since moved off), so $15-25 covers the remaining ~8 days; re-probe keys after (this doc's probe one-liner) and watch gemini-wallet-watch hourly transitions quota->ok"
+
+caveats:
+  - "Lane backend.env stopgap edits (tony-ha/ada-ha->FREE, kk-ha->TONY, dated 2026-12-22) are live-file edits; secrets-slot-audit checks presence/mode not content — if vault still holds pre-stopgap values a secrets-converge --apply could revert kk-ha to the capped KK key. Verify vault slots before any converge apply."
+  - "ssot.secrets.yml consumer attributions are now stale vs live (gemini-tony-paid lists ada-ha-tony; gemini-ada-kk lists ada-kk — both lanes actually ride free-tier keys). Slot files still exist; live routing diverged."
+  - "GCP budget alerts (50/90/100%) are notification-only unless budget actions are configured — the enforcement is the AI Studio project spend cap, not the GCP budget."
+  - "TONY key billing tier changed vs 2026-11-24 SSOT verification — do not rely on it as paid failover; treat as free-tier until proven otherwise."
