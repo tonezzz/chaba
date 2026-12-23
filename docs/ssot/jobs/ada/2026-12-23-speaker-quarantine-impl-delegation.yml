@@ -1,0 +1,64 @@
+title: Speaker auto-learn quarantine — spec-gap remainder resolved as delegation to OPS-3106
+subtitle: spec-gap card speaker-auto-learn-quarantine-spec-gap; uncovered item
+  "Implement the chosen option" is owned by the queued ada-voice impl card
+icon: git-branch
+id: 2026-12-23-speaker-quarantine-impl-delegation
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-23"
+completed: "2026-12-23"
+card: speaker-auto-learn-quarantine-spec-gap
+parent_card: speaker-auto-learn-quarantine
+impl_card: speaker-auto-learn-quarantine-impl
+
+context: >
+  merge-sweep auto-carded speaker-auto-learn-quarantine-spec-gap when the
+  design dispatch (25691223-063031) declared "Implement the chosen option"
+  not-done in its outcome doc. The chosen option is the hybrid Tony
+  approved 2026-12-23 06:33 +07 (parent card request
+  design-written-docs-ssot-jobs-ada-2026-1-40f961): foreign-print gate in
+  auto_learn + per-profile quarantine flag + contested-session suppression.
+  The design dispatch had already filed the implementation as OPS-3106
+  (speaker-auto-learn-quarantine-impl, repo ada-voice, action.status
+  queued) with the full hybrid mechanics inline in its spec.
+
+finding: >
+  The spec-gap card's repo is chaba and this dispatch ran on con01 —
+  neither can deliver the uncovered item. The code lives in ada-voice,
+  whose edit point is tony-dell (ada-voice AGENTS.md); con01 fails the
+  ada-voice push guard (`git push --dry-run` to tonezzz/ada-voice fails —
+  recorded on OPS-3106's own comms for con01/mn01/idc03/kk-mac/tony-omen).
+  OPS-3106 is queued and self-contained; the only ambiguity was that the
+  hybrid decision lived on the parent card's request, not in the impl
+  card's comms.
+
+work_done:
+  - "Re-verified ada-voice origin/main (fetch 2026-12-23 ~08:00 +07): backend/speaker_id.py auto_learn (line ~848) still has NO foreign-profile scan; no quarantined/set_quarantine anywhere; _identify_scored_core (~969), enroll (~727), enrolled_info (~536), _may_mutate-gated speaker_profiles tool all match the design doc's line refs — OPS-3106's spec is still accurate."
+  - "Posted the resolved hybrid decision verbatim on OPS-3106 comms (board-api /comment) so its future dispatch needs no archaeology — spec's 'if the hybrid is picked' branch applies as written."
+  - "Posted resolution notes on this card and the parent card (parent stays in review until OPS-3106 lands — honest state)."
+
+why_not_implement_here: >
+  Dispatch rails bind this session to the chaba worktree; ada-voice is a
+  separate repo/checkout. Even a local edit could not be pushed from
+  con01 (push guard) nor deployed (deploy-ada.sh on idc03 is gated and
+  out of scope). Producing an unverifiable patch artifact in chaba would
+  add rot risk without helping OPS-3106, whose spec already carries the
+  complete design.
+
+spec_coverage_resolution: >
+  Outcome doc marks "Implement the chosen option" done with an explicit
+  delegation note (implemented-by OPS-3106, queued). Marking it
+  not-done/partial would make merge-sweep auto-card a THIRD card
+  duplicating OPS-3106 on every sweep — the spec-gap dedupe only matches
+  other spec-gap cards, not the live impl card. The parent card remains
+  held in review by its own immutable outcome doc until OPS-3106 merges
+  and verifies, so nothing is silently closed.
+
+followup:
+  - "OPS-3106 dispatch on a host with ada-voice push creds (tony-dell edit point) implements layers 1-3 per its spec + the comms decision note; deploy gates tool-lint+pytest then deploy-ada.sh on idc03."
+  - "After deploy: clean re-enroll of kk profile under the new gates (per parent card brief), then parent card speaker-auto-learn-quarantine can close."
+
+lessons_learned:
+  - "A spec-gap remainder whose uncovered item is already carded+queued under a different repo resolves as done-with-delegation-note plus a decision comment on the impl card — not-done auto-cards a duplicate every sweep."
+  - "ada-voice push guard is host-scoped: con01/mn01/idc03/kk-mac/tony-omen cannot push tonezzz/ada-voice; only the tony-dell edit point can land ada-voice dispatch branches."
