@@ -1,7 +1,7 @@
 id: chaba-phone-telemetry-residual-port-or-descope
 title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
-column: backlog
-updated: 2026-12-23 13:34
+column: doing
+updated: 2026-12-23 13:39
 brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
   sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
   matters, descope the rest, retire telemetry.py.'
@@ -55,10 +55,13 @@ spec: 'GOAL: close out OPS-3127 item 2 — either port the remaining telemetry.p
   real consumer needing fields, card the port separately and leave telemetry.py running until it lands.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798007594
   lane: codemod
   lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 13:33
   from: chaba
@@ -129,4 +132,9 @@ comms:
 - at: 2026-12-23 13:34
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 13:39
+  from: con01
+  text: claimed
 ref: OPS-3149
+claim:
+  since: 2026-12-23 13:39
