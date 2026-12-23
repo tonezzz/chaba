@@ -67,13 +67,16 @@ PY'''
 
 def wait_result(cmd_id, timeout):
     deadline = time.time() + timeout
-    script = f'''curl -s -m 5 {BASE}/status | python3 -c "
+    # cmd_id goes through argv, not an interpolated literal — the old
+    # `== "<id>"` form lost its quotes to bash and NameError'd every
+    # poll, so acks were never seen (2026-12-23 settrade-aihub run).
+    script = f'''curl -s -m 5 {BASE}/status | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
-for x in (d.get('recentResults') or []):
-    if x.get('id') == {json.dumps(cmd_id)}:
+for x in (d.get("recentResults") or []):
+    if x.get("id") == sys.argv[1]:
         print(json.dumps(x)); break
-"'''
+' {cmd_id}'''
     while time.time() < deadline:
         rc, out, err = ssh(script)
         out = out.strip()

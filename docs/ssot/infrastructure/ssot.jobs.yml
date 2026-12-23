@@ -9188,6 +9188,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     watermark+stats so silence is distinguishable from a dead feed.
     Off switch: ~/.config/settrade-email-sync.off. portfolio-pulse
     (07:15) prefers set_positions_live.json when fresh.'
+- id: settrade-aihub-portfolio
+  name: SETtrade WMA streaming portfolio — AI Hub extract -> live book + MDDB catalog
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/settrade_aihub_portfolio.py
+  note: 'card settrade-aihub-portfolio-catalog (MEM-3123, Tony
+    2026-12-23 "use ai hub to extract my portfolio and catalog them,
+    keep them update and integrate into mddb"). Drives the logged-in
+    SETtrade WMA tab in the AI Hub Chrome via eval_js: walks React
+    fibers (__reactFiber$* -> hook memoizedState) to the app store and
+    returns accountInfo + equityPortfolio + derivativesPortfolio with
+    {value,decimalPlaces} money unwrapped; clicks the Portfolio tab
+    once if the store is not mounted. Writes
+    ~/set-eval/set_positions_aihub.json (live-book feed preferred by
+    portfolio-pulse + set_positions_risk while <7d — the broker''s
+    actual book, corporate actions already reflected),
+    ~/set-eval/settrade-portfolio/{latest.json,
+    snapshots/<YYYY-MM-DD>.json}, and MDDB collection
+    settrade-portfolio via board-api /memory (account/<acct>,
+    equity/<SYM>, derivatives/<SYM>, snapshot/<date>, catalog/index;
+    door policy ssot.mddb-write-door.yml). SET market 10:00-16:30 ICT
+    gives live marks, off-hours last close. Requires AI Hub bridge +
+    Chrome logged into SETtrade WMA on tony-dell; dead feed shows in
+    ~/.local/state/settrade-aihub-portfolio/state.json last_ok=false.
+    Off switch: ~/.config/settrade-aihub-portfolio.off. Env
+    AIHUB_PAGE_URL, SETAHP_NO_MDDB, SETAHP_MOCK_JSON (replay).
+    Install after merge + repo-sync: render-jobs.py --host tony_dell
+    --ids settrade-aihub-portfolio --install.'
 - id: portfolio-pulse
   name: Portfolio pulse — unified positions+signals daily report
   host: tony_dell

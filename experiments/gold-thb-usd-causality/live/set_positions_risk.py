@@ -40,6 +40,13 @@ DATA = ROOT / "data"
 EXP = ROOT.parent                                   # experiments/
 POSITIONS = Path(os.environ.get(
     "POSITIONS_LIVE_JSON", Path.home() / "set-eval" / "set_positions_live.json"))
+# Broker feed preferred when fresh (settrade-aihub-portfolio job,
+# MEM-3123): the WMA streaming page is the actual book — corporate
+# actions already reflected, marks streamed live. <7d old wins.
+POSITIONS_AIHUB = Path(os.environ.get(
+    "POSITIONS_AIHUB_JSON",
+    Path.home() / "set-eval" / "set_positions_aihub.json"))
+AIHUB_MAX_AGE_D = 7
 TRAIL_STATE = Path(os.environ.get(
     "SET_TRAIL_STATE", Path.home() / "gold-eval" / "forecast"
     / "set_trail_state.json"))
@@ -60,17 +67,38 @@ EXTRA_BASKETS = {
 }
 
 
-def _positions():
+def _doc_fresh(doc: dict, max_age_d: int) -> bool:
     try:
-        doc = json.loads(POSITIONS.read_text())
-    except (OSError, ValueError):
-        return [], 0.0
-    merged = next((a for a in doc.get("accounts", [])
-                   if a.get("account") == "merged"), None)
-    if merged is None:
-        return [], 0.0
-    return merged.get("positions", []), float(merged.get("mkt_value_thb")
-                                              or 0)
+        gen = datetime.fromisoformat(str(doc.get("generated_at", ""))).date()
+        return (date.today() - gen).days <= max_age_d
+    except Exception:
+        return False
+
+
+def _positions():
+    # POSITIONS_LIVE_JSON env is an explicit override — honour it alone,
+    # no freshness gate (old behaviour). Otherwise prefer the AI Hub
+    # broker feed while <AIHUB_MAX_AGE_D old, then the email-sync feed.
+    if "POSITIONS_LIVE_JSON" in os.environ:
+        candidates = [(POSITIONS, None)]
+    else:
+        candidates = [(POSITIONS_AIHUB, AIHUB_MAX_AGE_D), (POSITIONS, None)]
+    for path, max_age in candidates:
+        try:
+            doc = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        if not (doc.get("ok") and doc.get("accounts")):
+            continue
+        if max_age is not None and not _doc_fresh(doc, max_age):
+            continue
+        merged = next((a for a in doc.get("accounts", [])
+                       if a.get("account") == "merged"), None)
+        if merged is None:
+            continue
+        return (merged.get("positions", []),
+                float(merged.get("mkt_value_thb") or 0))
+    return [], 0.0
 
 
 def _trail_stops():

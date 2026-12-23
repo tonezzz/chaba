@@ -266,10 +266,23 @@ def cash_section() -> dict:
             "generated": cs.get("generated")}
 
 
-def set_equity_section() -> dict:
-    """SET equity book — live-sync first, then e-statement, alerts last.
+def _live_doc_age_days(doc: dict):
+    try:
+        gen = datetime.fromisoformat(str(doc.get("generated_at", ""))).date()
+        return (date.today() - gen).days
+    except Exception:
+        return None
 
-    Primary: ~/set-eval/set_positions_live.json written by
+
+def set_equity_section() -> dict:
+    """SET equity book — broker feed first, then sync, statement, alerts.
+
+    Primary: ~/set-eval/set_positions_aihub.json written by
+    scripts/settrade_aihub_portfolio.py — the broker's actual book pulled
+    from the SETtrade WMA streaming page via AI Hub (corporate actions
+    already reflected, streamed marks). Preferred while <7d old.
+
+    Fallback 1: ~/set-eval/set_positions_live.json written by
     scripts/settrade_email_sync.py — tns_positions.json baseline plus
     settlement-alert fills after the statement period, marked with
     set50-screen EOD prices where covered (statement marks are months
@@ -281,7 +294,15 @@ def set_equity_section() -> dict:
     Fallback 2: trades.jsonl settlement alerts — PARTIAL (2011->2025-10
     only, pre-2011 opening lots missing -> phantom shorts).
     """
-    live = _jload(SET_EVAL / "set_positions_live.json")
+    live = _jload(SET_EVAL / "set_positions_aihub.json")
+    if live and live.get("ok") and live.get("accounts"):
+        age = _live_doc_age_days(live)
+        if age is not None and age <= 7:
+            pass  # fresh broker feed — use it
+        else:
+            live = None
+    if not live:
+        live = _jload(SET_EVAL / "set_positions_live.json")
     if live and live.get("ok") and live.get("accounts"):
         sync = live.get("sync") or {}
         accounts = []
@@ -304,14 +325,9 @@ def set_equity_section() -> dict:
                     "status": p.get("status"),
                     "px_src": p.get("px_src")}
                     for p in poss]})
-        age_d = None
-        try:
-            gen = datetime.fromisoformat(
-                str(live.get("generated_at", ""))).date()
-            age_d = (date.today() - gen).days
-        except Exception:
-            pass
-        return {"source": "tns-statement+settlement-sync",
+        age_d = _live_doc_age_days(live)
+        return {"source": live.get("source") or
+                        "tns-statement+settlement-sync",
                 "as_of_month": live.get("as_of_month"),
                 "generated_at": live.get("generated_at"),
                 "sync_age_days": age_d,

@@ -15,6 +15,18 @@ const SITES = [
   },
 ];
 
+// One-shot self-reload so a manifest host_permissions change lands without a
+// manual chrome://extensions click. Guarded by storage so it fires once.
+(async () => {
+  try {
+    const r = await chrome.storage.local.get("aiHubManifestReloadGuard");
+    if (!r.aiHubManifestReloadGuard) {
+      await chrome.storage.local.set({ aiHubManifestReloadGuard: Date.now() });
+      chrome.runtime.reload();
+    }
+  } catch (_) {}
+})();
+
 chrome.action.onClicked.addListener(() => {
   chrome.sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT });
 });
