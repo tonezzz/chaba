@@ -1,0 +1,90 @@
+id: 2026-12-23-chaba-phone-telemetry-retire
+title: chaba-phone telemetry.py retired (OPS-3149 / OPS-3127 item2) — residual fields descoped, no consumers
+card: chaba-phone-telemetry-residual-port-or-descope
+ref: OPS-3127
+parent_cards: [chaba-phone-termux-offload, honor-phone-devnest-edge-eval (OPS-0061)]
+date: 2026-12-23
+dispatch: 20261223-134034-goal-close-out-ops-3127-item-2
+host: con01 (audit) + tony-dell->honor-phone ssh (phone ops); app source read on tony-omen ~/chaba-phone
+status: done — telemetry.py unsupervised on phone, fields descoped, device-state updated
+
+summary: |
+  Closed out OPS-3127 item 2. Final consumer sweep found NO remote
+  reader of ~/telemetry.jsonl and only a liveness probe (no vitals
+  parsing) for ~/status.json, so every residual telemetry.py field was
+  explicitly descoped rather than ported. telemetry.py retired
+  on-device: svc wrapper+child killed, `sup telemetry` removed from
+  start-all.sh, nest-agent.py patched so heal() stops chasing it and
+  last_gps() gates on file freshness. Verified zero telemetry procs
+  after the heal window; remaining svc wrappers = phoneapp,
+  dcim-sync, nest-agent.
+
+consumer_sweep: |
+  - telemetry.jsonl: no remote consumer anywhere (repo, idc03, dell,
+    omen greps; only docs/job-files reference it). On-phone consumer:
+    nest-agent.py last_gps() tail-reads it for the last GPS fix ->
+    phone-cmd `status` output + garnish in the 15min /job honor-x5d
+    heartbeat note. Forensic value proven (2026-12-22 FBE boot-gap
+    diagnosis used the JSONL gap).
+  - status.json: served by phoneapp.py /status.json; sole automated
+    consumer = phone-watchdog phoneapp_ok — HTTP-200 liveness probe,
+    records phoneapp_post_recovery into /phone-status, never parses
+    vitals. HeartbeatAgent beats are the liveness channel.
+  - No grafana/prometheus on idc03; MDDB device-telemetry collection
+    (:11026) is the host-beacon fleet — phone not enrolled. ada-cms-pages
+    has no phone-vitals reports. nest Outbox `telemetry-batch` kind is
+    defined (Termux nest_outbox.py + Kotlin Outbox.kt) but nothing
+    enqueues it.
+  - native coverage verified live: HeartbeatAgent -> POST
+    /phone-heartbeat 5min (endpoint merged origin/master 14:14 via
+    dispatch/20261223-085916 — beats had been 404ing since the v0.7
+    install; deployed board-api pulled it ~14:3x, probe + /phone-status
+    app{} verified); LocationTracker GPS -> /job honor-x5d; DeviceOps
+    .status on-demand; nest-agent /job heartbeat 15min
+    (batt%,wifi ip/rssi,last gps).
+
+descoped_fields: |
+  batt_temp_c, wifi_ssid/ip/rssi detail, net_ip, data_state,
+  tel_operator, sim_operator, mem_avail_mb, storage_free, accel[3],
+  light_lux, orientation, gps-every-10-cycles — no consumer as of
+  2026-12-23. gps covered better natively (LocationTracker 3min/50m).
+  storage_free early-warning: no alerter exists to consume it; re-add
+  path is a ~3-line HeartbeatAgent.kt statfs addition if ever wanted.
+
+phone_changes: |
+  - ~/start-all.sh: `sup telemetry   python3 ~/telemetry.py` line
+    removed; backup ~/start-all.sh.pre-telemetry-retire-20261223.
+    Remaining: sshd direct + sup phoneapp/dcim-sync/nest-agent.
+  - ~/nest-agent.py patched (backup ~/nest-agent.py.pre-telemetry-
+    retire-20261223): ("telemetry.py",...) removed from heal()
+    SERVICES — otherwise it would call start-all.sh every 60s forever
+    reporting a dead service; last_gps() returns (None,None) once
+    ~/telemetry.jsonl mtime >1h so phone-cmd status/heartbeat notes
+    stop reporting a frozen fix. py_compile verified; child restarted
+    via svc.sh respawn (new pid), heartbeat -> /job 200 post-patch.
+  - Kill order per svc.sh respawn semantics: wrapper pid 23862
+    (svc.sh telemetry) killed first, then child pid 23867
+    (python3 telemetry.py). Zero telemetry procs after >75s (covers
+    30s respawn cap + 60s heal tick).
+  - ~/telemetry.py, ~/telemetry.jsonl, ~/status.json LEFT IN PLACE —
+    jsonl/status.json are frozen history (forensic value); phoneapp
+    /status.json still returns 200 with the last snapshot (watchdog
+    probe stays green).
+
+verified: |
+  - ps/pgrep on phone post-change: 3 svc wrappers (phoneapp,
+    dcim-sync, nest-agent), zero telemetry.py; nest-agent.log shows
+    heartbeat -> /job code=200 after restart.
+  - phoneapp /status.json HTTP 200 from tony-dell (frozen snapshot
+    2026-12-23T07:27:24Z).
+  - board-api POST /phone-heartbeat -> {"ok":true} (was 404 pre-merge);
+    GET /phone-status shows app{} section + watchdog app_heartbeat_age_s.
+  - MDDB chaba-phone/device-state updated (POST /v1/add :11023 -> 200):
+    supervisor service list, offload table row -> DONE/RETIRED,
+    end-state, history line.
+
+not_verified: |
+  - Phone's own next real /phone-heartbeat beat overwriting the
+    dispatch probe record (endpoint+pipeline proven; beat cadence 5min).
+  - long-term: whether anything later wants the descoped fields —
+    re-add path documented in device-state.
