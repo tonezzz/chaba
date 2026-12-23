@@ -1,7 +1,7 @@
 id: chaba-phone-store-forward
 title: 'chaba-phone: store-and-forward queue for heartbeats + phone-cmd results'
 column: doing
-updated: 2026-12-23 11:51
+updated: 2026-12-23 12:02
 brief: Native agent + Termux services lose heartbeats/results when tailnet/WiFi drops. Add a persistent on-device
   outbox (Room/DataStore) so /job heartbeats, location pings, phone-cmd replies, and board-watch events queue locally
   and flush on reconnect — ordered, idempotent.
@@ -122,6 +122,13 @@ comms:
     flush on ConnectivityManager network-up + exp backoff; battery<15% defer; queue depth in status phone-cmd. board-api
     verified: /comment dedupes via request_id, /phone-heartbeat is last-write-wins (endpoint on unmerged v0.2 branch),
     /job comms has NO dedupe — adding idem dedupe s'
+- at: 2026-12-23 12:02
+  from: devin
+  text: 'DONE (code-complete): chaba-phone branch dispatch/20261223-store-forward @732b546 pushed to tony-omen+tony-dell
+    remotes — Outbox.kt JSONL spool (append+fsync, ordered flush, net-up callback + 30s->x2->30min backoff, battery<15%
+    defer, cap-200 eviction never dropping phone-cmd-result, UUID idem/request_id) wired into HeartbeatAgent+PhoneCmdAgent+ChabaService;
+    queue depth in phone-cmd status. assembleDebug BUILD OK on tony-omen (needed JDK17 — system JDK25 crashes Gradle
+    Kotlin DSL). board-api /jo'
 ref: OPS-3130
 claim:
   since: 2026-12-23 11:38
