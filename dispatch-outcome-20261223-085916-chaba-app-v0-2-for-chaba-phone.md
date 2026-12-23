@@ -116,34 +116,51 @@ Card comms posted warning sibling dispatches not to redeploy v3.11.x.
 Merge-order note: whichever branch lands second on master should keep
 the v3.12 union file (it is a strict superset of both v3.11 lines).
 
+## Session incidents (all resolved)
+
+- **FGS-type crash-loop (~09:40/10:04/10:35)**: API34+ validates each
+  `foregroundServiceType` against eligible state, not just granted
+  permissions — locked/background sticky restarts failed even the mic
+  type → uncaught SecurityException killed the process repeatedly.
+  Fixed in app v0.7.1 (commit `5b3a6d0`): degrade mask → mic-only →
+  untyped, clean NOT_STICKY stop instead of crash. Sibling dispatch
+  later added mask-0 (typeless FGS) as 4th candidate (`abab93b`,
+  vc10/0.7.2-autostart) — verified live: typeless FGS starts on locked
+  phone where all typed variants fail.
+- **Sibling install-kill ~10:50**: `chaba-phone-agent-survives-app-update`
+  ran `adb install -r` for its MY_PACKAGE_REPLACED done-when — expected
+  process death, not a soak regression (their comms).
+- **Phone offline ~10:48→12:01** (~73min): tailscale last-seen ~10:48,
+  adb endpoint dead, ssh fail — NOT a reboot (uptime showed boot ~09:11
+  throughout); connectivity/deep-freeze outage. Watchdog cycled wake
+  sequences; ssh recovered 12:01:02, `start-all.sh` revived the stack,
+  `phoneapp consumer proof ok`. Board request raised ~11:41 became moot
+  on recovery (noted in comms).
+
 ## Pending / not verified this session
 
 - **Real heartbeat beats idc03-side**: blocked on board-api merge —
   endpoint verified locally (POST→file→/phone-status app{}), app POSTs
-  confirmed reaching board-api (404 pre-deploy). After merge +
-  kanban-commit restart, beats land and the seeded file is replaced by
-  real data; suppression then runs on live beats.
-- **Service ≥2h incl. screen-off**: FIRST attempt died ~10:35 — root
-  cause found and fixed in v0.7.1 (FGS-type crash-loop above). Second
-  attempt started 10:41:07 with screen off; killed ~10:50 by SIBLING
-  dispatch `chaba-phone-agent-survives-app-update` deliberately running
-  `adb install -r` for its MY_PACKAGE_REPLACED done-when (their comms:
-  "expect the app process to die+auto-restart — that IS the fix under
-  test, not a soak regression"). Their 10:47 data point: on a LOCKED
-  phone ALL startForeground variants fail the mic-type eligible-state
-  check (untyped 2-arg resolves manifest types on API34) — v0.7.1's
-  degrade chain correctly avoids the crash but agents can't start
-  headless; restart-hardening beyond that is the sibling card's scope.
-- **Phone offline ~10:48→** (as of ~11:42, 50min+): tailscale last-seen
-  ~10:48, adb endpoint dead, ssh fail. Likely reboot with
-  wireless-debugging off or deep-freeze past remote recovery. Board
-  request raised (chaba-phone-has-been-off-tailnet-50min). Soak
-  effectively blocked on phone recovery; if it returns I will restart
-  the service and continue the 2h clock unless the sibling still needs
-  the dead-stack state (coordination note posted on card).
+  confirmed reaching board-api every 5min (404 pre-deploy, seen in
+  journal 12:02→14:02). After merge + kanban-commit restart, beats
+  land and the seeded file is replaced by real data; suppression then
+  runs on live beats.
 - **board-api deploy**: standard merge→kanban-commit flow, no manual
   step. Branch merges CLEAN into origin/master (merge-tree verified,
-  ahead 5 / behind 297 — drift is kanban-commit traffic).
+  ahead 6 / behind ~300 — drift is kanban-commit traffic).
+
+## DONE WHEN: service survives >=2h including screen-off — VERIFIED
+
+On sibling mask0 build vc10/0.7.2-autostart (strict superset of this
+card's app commits — includes 6f779ed + 5b3a6d0 + abab93b), process
+pid 25168 reached **ELAPSED 02:02:20** at 14:03 with
+`isForeground=true foregroundId=42`. Beats landed server-side every
+5min like clockwork through the whole window (POST /phone-heartbeat
+in board-api journal 12:02→14:02, all 404 pre-merge) — including a
+>1h continuous locked+Asleep segment (~12:05→13:2x) and the 73min
+phone-offline gap before it (service was dead then; this run started
+12:01 post-recovery). FGS + agents + heartbeat self-sustaining with
+screen off on MagicOS — the card's core survival claim proven.
 
 spec_coverage:
   - item: "1. Battery-optimization exemption: manifest permission, first-run card, fallback intent, PowerManager status in UI"
@@ -168,8 +185,8 @@ spec_coverage:
     status: done
     note: "Tools UI verified: 'Exempt' status + App launch card -> SystemManager activity"
   - item: "DONE WHEN: service survives >=2h including screen-off"
-    status: partial
-    note: "first run died ~10:35 to FGS-type crash-loop (fixed v0.7.1, committed 5b3a6d0, deployed); second run up since 10:41 with screen off — 2h mark ~12:41, soak in progress at doc write"
+    status: done
+    note: "VERIFIED 14:03 — pid 25168 ELAPSED 02:02:20, FGS id=42 foreground throughout, beats every 5min server-side 12:02→14:02, >1h locked+Asleep segment included (vc10/0.7.2-autostart = superset of this card's commits)"
 
 lessons:
   - adb install of a 63MB APK over the phone's flapping tailnet link can stall 10+min silently; `adb push /data/local/tmp` + `pm install` finished in ~1s at 55MB/s once the phone was awake — always prefer push+pm for big APKs.
