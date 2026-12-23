@@ -1,7 +1,7 @@
 id: job-runs-growth-policy-retention-30d-21d-6a2e6e
 title: job-runs growth policy — retention 30d->21d + skipEmbeddings on ledger writes (mddb-cms regrowth engine)
 column: done
-updated: 2026-12-20 03:25
+updated: 2026-12-23 18:38
 priority: medium
 spec: 'Context (2026-12-18 idc03 disk-full postmortem, card idc03-disk-full-mddb-growth): mddb-cms hit 78.5G file
   / ~39% live; manual compact reclaimed to 9.6G. job-runs is the growth engine: 484k docs, ~15k docs/day inflow
@@ -454,6 +454,13 @@ comms:
   from: chaba
   text: dispatch/20261220-031634-context-2026-12-18-idc03-disk- already in origin/master (ancestor check after merge
     failure)
+- at: 2026-12-23 18:38
+  from: chaba
+  text: '2026-12-23 Devin (MEM-1855 dig): the 315k job-runs docs are ~ALL legacy residue, not sweep failure. Retention
+    IS working as designed — 21d sweep daily 09:30 on idc03 covers docs WITH meta.ts (stamped since ~Dec-13). But
+    ~328k docs predating meta.ts carry no ts: never sweep-matched, never read-filtered, PERMANENT (the KNOWN RESIDUE
+    note predicted this). Today sweep also died on SIGTERM at ~2h — the 315k-doc collection makes deleteWhere re-eval
+    too slow inside the cap; purge fixes that too. FIX = '
 action:
   type: dispatch
   status: done
