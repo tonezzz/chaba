@@ -1,7 +1,7 @@
 id: speaker-profiles-live-write-race
 title: speaker_profiles.json out-of-band edits are overwritten by live service _save_enrolled
 column: review
-updated: 2026-12-23 07:01
+updated: 2026-12-23 07:15
 brief: '2026-12-23: kk+พรศิริ profiles were deleted via a separate SpeakerIdentifier process while ada-ha-tony held
   its own in-memory copy. File stayed clean only because no auto-learn fired before a manual service restart; the
   next _save_enrolled from the live process would have resurrected kk and dropped the โทนี่->tony merge. All profile
@@ -28,6 +28,7 @@ action:
   task_id: 20261223-065102-fix-options-a-sighup-endpoint-
   sweep:
     stale_running: 2026-12-23 07:00
+    close_held: 2026-12-23 07:15
   verified: true
 comms:
 - at: 2026-12-23 06:18
@@ -165,6 +166,11 @@ comms:
   from: chaba
   text: dispatch/20261223-065102-fix-options-a-sighup-endpoint- already in origin/master (ancestor check after merge
     failure)
+- at: 2026-12-23 07:15
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261223-065102-fix-options-a-sighup-endpoint-.md
+    declares not-done/partial: "(b) _save_enrolled re-reads file and merges/mtime-checks", "(c) document ''never
+    edit file directly'' + provide admin CLI ")'
 ref: OPS-3094
 claim:
   since: 2026-12-23 06:50
