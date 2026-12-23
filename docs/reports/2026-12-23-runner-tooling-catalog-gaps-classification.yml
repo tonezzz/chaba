@@ -829,3 +829,67 @@ reaudit_delta_2026-12-23-22xx:
     Only live item is the in-flight CRD overlay: once its owning session
     commits ansible/files/crd/crd-host-overlay.py + playbook wiring it
     becomes a second deploys entry beside crd-apply-wallpaper.sh.
+
+reaudit_delta_2026-12-24-00xx:
+  context: >-
+    Card re-spawned 00:05 (fifth dispatch, mn01) — a MANUAL re-spawn from
+    the report page, not a new fingerprint wave: no catalog-gap fp=
+    comments since 22:10. The ~00:05 converge wave still ran: mn01's
+    timer fired 00:05:47 and SKIPped (no ansible, by design); tony-dell
+    local pass completed 00:09 (64 findings, fp=723d67caf6959a57
+    deduped), idc02 00:06 (35, deduped), tony-macbook 00:09 (17,
+    deduped). tony-dell fleet pass: mn01 excluded from apply (this
+    dispatch active), check OK 00:13, apply in-flight at report time.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 00:09:23, idc02 00:06:03,
+    tony-macbook 00:09:30 (local converge ticks). idc03/mn01/tony-omen
+    skip local converge by design, so the audit python block was re-run
+    verbatim with a fresh --audit-context (10 tools / 66 deploys / 5
+    external — byte-identical catalog to the 17:14 pass, manifest
+    unchanged) ~00:15; con01 via the tony-dell relay (direct keys
+    refused); chaba-phone via the dell->phone key (:8022).
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 22xx pass. +0 new names, +0 host-findings, 0 unclassified, 0
+    UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO
+    anywhere; ansible-runner-tools-drift still fp=cleared since
+    2026-12-10, runner-tool-drift-fleet re-audit clean 00:06/00:09).
+  delta:
+    - 'CRD overlay caveat RESOLVED — both files now have repo homes and
+      installed==repo bytes on all 4 CRD hosts. The 22xx note "still
+      uncommitted, no repo home" was stale: commits 520694dedd6
+      (crd-host-overlay.py) + 77c2da9220d (apply-script v2 + playbook
+      install task) landed on master 20:18-20:19 — after the 20:15
+      audit but the 22xx dispatch apparently checked before they were
+      fetchable.'
+    - 'crd-host-overlay.py: promote_then_declare -> declare_leaf.
+      Source ansible/files/crd/crd-host-overlay.py (sha256 0ce4e4220333)
+      == installed on mn01/tony-dell/tony-macbook/tony-omen (verified
+      00:1x); crd-host-wallpaper.yml gained an "Install host overlay
+      script" task (same hosts list: tony-dell:mn01:tony-omen:
+      tony-macbook). Live process still running on mn01 (pid 2999309,
+      since ~20:10). Proposed deploys entry: dest crd-host-overlay.py,
+      source ansible/files/crd/crd-host-overlay.py, hosts the 4 CRD
+      hosts, required false, deploy ansible:crd-host-wallpaper.yml,
+      class leaf, delivery [ansible]. Expect OK, not DRIFT-INFO.'
+    - 'crd-apply-wallpaper.sh: declare_leaf caveat resolved — repo file
+      is now the v2 rev (sha256 77953af3edf2, committed 77c2da9220d)
+      == installed on all 4 hosts. The earlier "expect intentional
+      DRIFT-INFO until v2 commits" no longer applies; entry verifies OK
+      on declaration.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; con01
+      findings byte-identical to the 16:08 set (fp=9f6b961eaaa2eec7 —
+      the spec''s "latest fingerprint" is this same unchanged wave).'
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a third
+    consecutive wave; apply phase (OPS-3185) now has TWO clean CRD
+    deploys entries ready (crd-apply-wallpaper.sh + crd-host-overlay.py,
+    both byte-verified).
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge.
+    Follow-up routing: OPS-3185 apply pass should add both CRD entries
+    (comms posted there); all other verdicts unchanged.
