@@ -1,0 +1,86 @@
+id: job-runs-legacy-residue-purge
+title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
+column: backlog
+updated: 2026-12-23 20:19
+priority: high
+spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
+  on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
+  (~Dec-13) carry no ts field, so the 21d prune-old-docs sweep never matches them and they are permanent unsweepable
+  residue (KNOWN RESIDUE note in ssot.mddb-retention.yml). They also can''t be excluded from reads server-side and
+  inflate metaIndexCount to 2.8M — a big share of the 9.1GB mddb.db that drives every backup tier (~10G/week growth).
+
+
+  FIX (documented in the retention policy): one-off purge script scripts/ops/mddb-jobruns-residue-purge.py
+
+  1. STREAM POST /v1/export {collection: job-runs} -> NDJSON spool on local disk (full backup before any delete
+  — reuse stream_export pattern from scripts/ops/mddb-plane-residue-cleanup.py).
+
+  2. Parse each doc: meta.ts present -> KEEP (sweep-managed); absent -> parse ts_end from contentMd JSON envelope
+  ({kind:job-run,...,ts_end}).
+
+  3. ts-less docs with ts_end older than cutoff (default 21d, --days override) -> delete candidates; collect {key,
+  lang}.
+
+  4. --dry-run default: report counts by age bucket + est. reclaim. --apply: /v1/delete-batch in chunks of 500-1000
+  with retry/backoff (pattern from scripts/ada/prune-old-docs.py sweep_bulk), resumable.
+
+  5. After deletes drain: POST /v1/compact (sqlite VACUUM-equivalent — deletes alone do NOT shrink the 9.1GB file),
+  then re-check /v1/stats documentCount + DB file size.
+
+  6. Post before/after stats as card comms; keep the export NDJSON until verified (then it can rotate out — it IS
+  the backup).
+
+
+  SAFETY: export-first mandatory (delete only after spool verified non-empty + doc count matches /v1/stats); per-batch
+  verify deleted counts; stop on error streak; never touch docs with meta.ts. Expected reclaim ~250-300k docs +
+  proportional DB shrink -> directly reduces mddb backup sizes fleet-wide. Also unblocks prune-old-docs (today''s
+  sweep died SIGTERM at ~2h partly due to collection size).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798031979
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-23 20:19
+  from: chaba
+  text: classified as codemod (kw:purge conf 1.00)
+- at: 2026-12-23 20:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 20:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (review/done shares equivalent, less,
+    shrink)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, chunk,
+    growth, mem, wide)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dec, old,
+    written)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares count, lang, meta, side)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares 500, kind, present)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares old,
+    side, touch)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, safety)'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares 21d, directly)'
+ref: OPS-3190
