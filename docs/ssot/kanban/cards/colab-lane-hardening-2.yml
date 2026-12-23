@@ -1,7 +1,7 @@
 id: colab-lane-hardening-2
 title: 'Colab lane hardening: serve heartbeat, auth-expiry detection, failure alerting'
 column: doing
-updated: 2026-12-23 17:39
+updated: 2026-12-23 17:55
 priority: medium
 tags:
 - colab
@@ -106,5 +106,15 @@ comms:
 - at: 2026-12-23 17:39
   from: devin
   text: moved backlog -> doing
+- at: 2026-12-23 17:55
+  from: devin
+  text: 'Implemented + merged (commit on master via feat/colab-lane-hardening). Deploying live on tony-macbook now.
+
+
+    LIVE VERIFICATION already paid off — running the OLD serve-connect surfaced two real bugs the review predicted:
+
+    1. Cell-2 false failure: runAllCells regexed innerText for /failed/ and matched "install.sh failed" in rendered
+    output while lastExecutionFailed stayed false — 13 wasted attempts on one kernel. ALSO innerText is CodeMirror-viewport-truncated
+    so ''while True'' keep-alive detection f'
 spec_verified: '2026-12-23'
 ansible: ansible/playbooks/deploy-playlive-browser.yml
