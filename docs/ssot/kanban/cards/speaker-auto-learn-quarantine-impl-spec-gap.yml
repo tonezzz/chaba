@@ -1,0 +1,94 @@
+id: speaker-auto-learn-quarantine-impl-spec-gap
+title: 'speaker-auto-learn-quarantine-impl: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-23 08:30
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-080532-blocked-on-design-decision-imp covered only part of
+  speaker-auto-learn-quarantine-impl''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of speaker-auto-learn-quarantine-impl — spec_coverage gap declared by dispatch 20261223-080532-blocked-on-design-decision-imp
+  (outcome doc dispatch-outcome-20261223-080532-blocked-on-design-decision-imp.md).
+
+  Parent card: docs/ssot/kanban/cards/speaker-auto-learn-quarantine-impl.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - then deploy-ada.sh on idc03
+
+
+  --- parent spec (context) ---
+
+  BLOCKED on design decision: implement the option set Tony picks on card speaker-auto-learn-quarantine (board request
+  raised 2026-12-23 ~06:45). Design doc: docs/ssot/jobs/ada/2026-12-23-speaker-auto-learn-quarantine-design.yml
+  (chaba repo). If the hybrid is picked: (1) foreign-print gate inside SpeakerIdentifier.auto_learn — max cosine
+  vs every print of every OTHER enrolled profile, refuse when best_other>=own or best_other>=ADA_SPEAKER_AUTO_LEARN_FOREIGN_MIN
+  (default 0.60); (2) per-profile meta[quarantined] flag persisted via _save/_load_enrolled, exposed in enrolled_info,
+  auto_learn early-returns when set, speaker_profiles gains quarantine/release actions behind _may_mutate, auto-set
+  after ADA_SPEAKER_QUARANTINE_REFUSALS (default 3) consecutive refusals + on_quarantine ops-event wire in pwa_server,
+  cleared by release/force-enroll; (3) SpeakerSession contested-event counter (switch-pending churn + name=None&conf>=threshold)
+  suspending auto_learn at ADA_SPEAKER_SESSION_CONTESTED (default 3). Tests in tests/test_speaker_id.py vector-stub
+  style + speaker_profiles tool tests. Deploy gates tool-lint+pytest, then deploy-ada.sh on idc03. If Tony picks
+  a different option set, follow the design doc section for that option instead.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1797989427
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 08:30
+  from: chaba
+  text: classified as devin (fallback conf 0.33)
+- at: 2026-12-23 08:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-profiles-live-write-race'' (review/done shares enrolled,
+    learn, load, profile, save, speaker)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-auto-learn-quarantine'' (review/done shares enroll, learn,
+    print, profile, quarantine, speaker)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-auto-learn-quarantine-impl'' (review/done shares design,
+    impl, implement, learn, pick, quarantine)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, meta,
+    min, switch)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares blocked, cleared,
+    load)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares churn, server)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares exposed)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares none)'
+- at: 2026-12-23 08:30
+  from: chaba
+  text: auto-carded from speaker-auto-learn-quarantine-impl's spec_coverage gap — dispatch 20261223-080532-blocked-on-design-decision-imp
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-080532-blocked-on-design-decision-imp.md)
+    carry the context
+ref: OPS-3113
