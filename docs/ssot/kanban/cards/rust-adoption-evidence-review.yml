@@ -1,0 +1,94 @@
+id: rust-adoption-evidence-review
+title: 'Rust adoption: evidence review before decision'
+column: backlog
+updated: 2026-12-23 11:32
+brief: Tony asked 'is Rust a vibe or real? how to eval/benchmark?' and wants concrete evidence across all directions
+  before deciding. Session 2026-12-23 ran live experiments; results below.
+priority: low
+tags:
+- exploration
+spec: 'EVIDENCE (all measured on tony-dell, 2026-12-23):
+
+
+  Exp A — real workload benchmark. Ported scripts/report-ledger.py offline path (parses 1154 kanban card YAMLs +
+  4988 focus-inbox YAMLs + regex heuristics + docs/reports token matching; nightly job report-ledger-nightly on
+  idc03) to Rust (serde_yaml+regex, ~/rust-eval/report-ledger-rs, 302 lines).
+
+  - Python 3.14 + PyYAML(libyaml): ~61s wall, ~40MB RSS per run.
+
+  - Rust release: ~2.5s wall, ~12.7MB RSS. => ~24x faster, ~3x less RAM.
+
+  - Row parity: 346/346 request rows identical; delivered=250 exact; produced/open split off by 12 due to port simplifications
+  in artifact-scoring edge cases (perf conclusion unaffected).
+
+  - Profile note: ~90% of Python time is PyYAML parsing (~15ms/file); serde_yaml is ~30-50x faster per file. YAML-parse-heavy
+  batch jobs are where Rust wins biggest.
+
+
+  Exp B — agent productivity. Devin wrote the Rust port first-try compile (warnings only), ~10 min wall for 302
+  lines incl. dependency setup. Borrow-checker friction was minimal for this workload (file IO + regex + YAML).
+  Evidence: agent-written Rust for well-specified batch ports is cheap.
+
+
+  Exp C — ESP32/embedded. esp32test runs ESPHome (config.yaml + one C file). Rust on ESP32 (esp-hal/embassy/esp-idf)
+  is real but abandons the ESPHome component ecosystem. Verdict: not worth it unless custom firmware need appears.
+
+
+  Exp D — ecosystem fit. MDDB (the perf-critical daemon, +89G/wk ops growth warn) is already Go — single 36MB binary,
+  BoltDB. Rust rewrite = huge effort, marginal gain. Fleet CPU is dominated by Chrome/Ollama, not our Python jobs.
+  Most chaba jobs are I/O-bound timers; the few CPU-bound batch jobs (report-ledger 60s/night, kanban-commit merges)
+  are small in absolute terms.
+
+
+  RECOMMENDATION: Rust is real, not a vibe — but selective. Worth it for: new CPU-bound batch/CLI tools (the report-ledger
+  port proves 24x), single-binary deployables on weak hosts, and anywhere PyYAML/regex bulk parsing shows up in
+  job timings. NOT worth rewriting: MDDB (already Go), ESPHome devices, I/O-bound services. Suggested policy: default
+  Python for glue; require a measured hotspot (job wall-time or CPU% in fleet vitals) before any Rust port; agent
+  ports are cheap enough to prototype on real jobs like this one.
+
+
+  DECISION NEEDED (Tony): adopt the ''hotspot-gated Rust'' policy? If yes, next step = card a pilot: replace report-ledger-nightly''s
+  Python with the Rust binary (needs output-parity pass on the 12-row artifact-scoring diff first).'
+ref: OPS-3139
+comms:
+- at: 2026-12-23 11:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares produced, prototype, require, rss, scoring)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares 60s, measured,
+    recommendation)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon, port, wall)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (backlog/queued shares dependency,
+    less)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares 15m, setup)'
+- at: 2026-12-23 11:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares exploration,
+    like, min, policy, small)'
