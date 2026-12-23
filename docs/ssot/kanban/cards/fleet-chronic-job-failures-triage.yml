@@ -1,7 +1,7 @@
 id: fleet-chronic-job-failures-triage
 title: Chronic fleet job failures triage — 7d ledgers (2026-12-20)
 column: backlog
-updated: 2026-12-23 11:36
+updated: 2026-12-23 11:46
 brief: 'Failed user units are everywhere (idc03 25, tony-dell 13, idc02 12, tony-omen 10, con01 6) and the 7-day
   job-run ledgers show most are not one-offs. 100% failing: ci-master-transition-watch (531/531), chaba-pytest-suite
   (13/13), aihub-credit-usage-sweep (28/28). High-rate: wp-cam-snapshot 69%, timer-timeline-update 68%, house-timeline
@@ -84,4 +84,11 @@ comms:
     GH_TOKEN from ~/.config/secrets/github-mcp.env, an expired 2026-11-07 token that overrode gh login. Refreshed
     on tony-omen: valid gh hosts.yml copied from idc02 + both github-mcp token files refreshed; watcher now rc=0.
     (3) chaba-pytest-suite (13/13): ModuleNotFoundError pandas under the'
+- at: 2026-12-23 11:46
+  from: chaba
+  text: 'Tier 2 pass 2026-12-23: live failed units are far below the 2026-12-20 snapshot (idc02 12->5, idc03 25->12,
+    tony-dell 13->6, tony-omen 10->5, con01 6->4) after the 6h ops experiment + cap fixes. timer-timeline-update
+    cap 5m->10m (PR #417, master c0db9c37996) - p95 278s at cap, 68% killed; verified live 10min. aihub-credit-usage-sweep
+    is NOT broken: it exits 2 by contract on warn/crit findings (expected_alert_exit; job-health-sweep watches ALERT_EXIT_MARKERS)
+    - its red state means credit usage is'
 spec_verified: '2026-12-20'
