@@ -1,0 +1,111 @@
+id: chaba-phone-telemetry-residual-port-or-descope
+title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
+column: backlog
+updated: 2026-12-23 13:33
+brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
+  sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
+  matters, descope the rest, retire telemetry.py.'
+priority: low
+tags:
+- chaba-phone
+- termux-offload
+- telemetry
+spec: 'GOAL: close out OPS-3127 item 2 — either port the remaining telemetry.py fields into the native heartbeat
+  path or explicitly descope them, then retire the Termux telemetry.py service.
+
+
+  CURRENT STATE (verified 2026-12-23): telemetry.py writes ~/telemetry.jsonl (append, 60s) + ~/status.json every
+  cycle under svc.sh. Fields: batt_pct/temp/status, wifi ssid/ip/rssi, net_type/ip, data_state, tel/sim operator,
+  mem_avail_mb, storage_free, accel[3], light_lux, orientation, gps every 10th cycle. Native coverage already live:
+  HeartbeatAgent POST /phone-heartbeat 5min {device,app,version,version_code,ws_state,battery_pct,battery_status,battery_exempt,net,persona,input_mode,uptime_s};
+  LocationTracker GPS fixes -> /job honor-x5d; DeviceOps.status on-demand {batt%,tempC,wifi dhcp/rssi,uptime,last
+  gps}.
+
+
+  KNOWN CONSUMER AUDIT (2026-10-23): nothing remote reads ~/telemetry.jsonl (local-only history). ~/status.json
+  is served by phoneapp.py /status.json; its only automated consumer is phone-watchdog phoneapp_ok — a POST-RECOVERY
+  liveness probe that records ok/fail into /phone-status, it does NOT parse vitals. HeartbeatAgent beats already
+  supersede it as the liveness channel.
+
+
+  TASK:
+
+  1. Final consumer sweep — grep chaba repo + idc03/dell/omen for telemetry.jsonl, phone status.json consumers,
+  any dashboard/grafana/alert reading phone vitals (incl. nest Outbox, ada-cms-pages reports). Record findings in
+  card comms.
+
+  2. If a consumer exists for a missing field (likely candidates: mem_avail_mb, storage_free — storage-full early
+  warning; tel operator — coverage debugging), add it to HeartbeatAgent payload (small JSONObject additions) or
+  a periodic /job note — keep payload tiny.
+
+  3. If NO consumer: descope explicitly — comms note ''fields X,Y,Z descoped: no consumer as of 2026-12-23'' and
+  proceed to retire.
+
+  4. Retire: kill telemetry svc wrapper+child on phone (wrapper FIRST — svc.sh respawns children; kill by explicit
+  pid, NOT pkill -f — see device-state known-limitations), remove `sup telemetry` from ~/start-all.sh (backup first),
+  verify no respawn, update MDDB chaba-phone/device-state offload table + history.
+
+
+  DONE WHEN: telemetry.py unsupervised on phone AND (fields ported OR descope note in comms) AND device-state updated.
+
+
+  COORDINATION: read MDDB chaba-phone/device-state + OPS-3127 comms; claim before hands-on. App changes (if any)
+  go to github.com/tonezzz/chaba-phone on omen/con01 — SEQUENCE AFTER unmerged dispatch branches land; heartbeat
+  payload change is small (HeartbeatAgent.kt only). Phone ops via tony-dell->honor-phone ssh. If step 1 finds a
+  real consumer needing fields, card the port separately and leave telemetry.py running until it lands.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798007594
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-23 13:33
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-23 13:33
+  from: devin
+  text: auto-filed from OPS-3127 offload audit (spec item 2 remainder)
+- at: 2026-12-23 13:33
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-dcim-native-immich-sync'' (backlog/queued shares 3127,
+    honor, native, offload, remove, retire)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-board-webview-module'' (backlog/queued shares 3127,
+    native, offload, phoneapp)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (doing/running shares equivalent,
+    native, offload, telemetry)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-dryrun2'' (backlog/failed shares storage,
+    supersede)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward'' (review/done shares device, heartbeat,
+    native, outbox, wifi)'
+- at: 2026-12-23 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares jsonl, leave, liveness, record)'
+ref: OPS-3149
