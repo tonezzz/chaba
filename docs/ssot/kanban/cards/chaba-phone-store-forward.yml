@@ -1,0 +1,74 @@
+id: chaba-phone-store-forward
+title: 'chaba-phone: store-and-forward queue for heartbeats + phone-cmd results'
+column: backlog
+updated: 2026-12-23 10:27
+brief: Native agent + Termux services lose heartbeats/results when tailnet/WiFi drops. Add a persistent on-device
+  outbox (Room/DataStore) so /job heartbeats, location pings, phone-cmd replies, and board-watch events queue locally
+  and flush on reconnect — ordered, idempotent.
+priority: medium
+spec: 'FEATURE: durable outbox in Chaba App (github.com/tonezzz/chaba-phone) — and mirror the pattern for nest-agent.py
+  if cheap.
+
+
+  REQUIREMENTS:
+
+  - Queue: Room or DataStore entity {kind, payload_json, created_at, attempts, last_error}. Kinds: job-heartbeat,
+  location-ping, phone-cmd-result, board-event, telemetry-batch.
+
+  - Flush: on network-up callback + periodic retry with exponential backoff; cap queue size (drop oldest telemetry,
+  never drop phone-cmd results); idempotency keys so board-api dedupes (POST /job and /comment already tolerate
+  retries — verify).
+
+  - Battery-aware: defer flush when battery <15% and not charging (ties into v0.2 battery exemption work).
+
+  - Surface queue depth in status phone-cmd output.
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive.
+
+
+  VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797996443
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 10:27
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-23 10:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares jsonl, ping)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    periodic)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares device, lose)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-score-recalibrate-phase-0-absolute-sc-e87e5a'' (backlog/idle
+    shares mid, size)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares depth)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares aware)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-live-1008-flaps-on-chaba-phone-te-53041b'' (backlog/idle
+    shares reconnect)'
+- at: 2026-12-23 10:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares github)'
+ref: OPS-3130
