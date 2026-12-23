@@ -30,12 +30,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
 ref: OPS-0061
 comms:
 - at: 2026-12-21 17:26
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo SS:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes
-    tony@100.123.163.11 ''ss -ltn 2>/dev/nul`:
-
-    SS:LISTEN 0 512 100.123.163.11:4096 0.0.0.0:* |LISTEN 0 4096 0.0.0.0:19999 0.0.0.0:*'
-- at: 2026-12-21 17:26
   from: devin
   text: 'phone-cmd: exec echo SVC:$(ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.123.163.11
     ''systemctl --user is-active opencode-serve.service 2>&1; systemctl --user is-enabled opencode-serve.service
@@ -1356,6 +1350,12 @@ comms:
     M data/etoro/catalog-summary.json| M data/etoro/instruments.csv| M experiments/gold-thb-usd-causality/data/SEAM.md|
     M experiments/gold-thb-usd-causality/data/predictions.csv| M experiments/gold-thb-usd-causality/data/scored_window.json|
     M experiments/gold-thb-usd-causality/data/set_index_reviews/rosters.jsonl| M experiments/gold-thb-usd-causality/data/'
+- at: 2026-12-23 18:03
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.68.142.13 ''cd
+    \$HOME/CascadeProjects/chaba && mkdir -p /tmp/ops3067 && rm -f /tmp/ops3067/setup.rc && (GIT_TERMINAL_PROMPT=0
+    git fetch -q origin master && git worktree add --detach /tmp/ops3067/wt origin/master; echo \$? >/tmp/ops3067/setup.rc)
+    >/tmp/ops3067/setup.log 2>&1 & echo SETUP_STARTED''" 2>&1; echo RC:$?; true'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
