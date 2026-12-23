@@ -960,3 +960,69 @@ reaudit_delta_2026-12-24-02xx:
   verdict: >-
     Classification queue remains COMPLETE — no new names to judge,
     no verdict changes. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-04xx:
+  context: >-
+    Card re-spawned 04:06 (seventh dispatch, mn01) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~04:05 converge
+    wave ran on schedule and its audit JSONs were fetched live at
+    04:17-04:19 before the next tick: tony-dell local pass 04:10:24
+    (64 findings, fp=723d67caf6959a57 deduped), idc02 04:07:52 (35),
+    tony-macbook 04:10:27 (17), con01 04:06:22 (10 — still
+    self-converging). Spec's fp=9f6b961eaaa2eec7 remains the stale
+    16:08 con01 wave — con01's 10-name set is still byte-identical.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 04:10:24, idc02 04:07:52,
+    tony-macbook 04:10:27, con01 04:06:22 (all local converge ticks,
+    fetched via ssh before overwrite). idc03/mn01/tony-omen skip local
+    converge (no ansible — by design) so the audit python block was
+    re-run verbatim ~04:18 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    74f9eb02b30). mn01 run locally; idc03/tony-omen via ssh with the
+    script+catalog staged in /tmp/rt-gaps-0417/. chaba-phone via the
+    dell->phone key (:8022): ~/.local/bin EMPTY (0 entries). CRD pair
+    sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 00xx/02xx/22xx passes (fifth consecutive stable wave). +0 new
+    names, +0 host-findings, +0 resolved, 0 unclassified, 0 UNJUDGED,
+    0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO anywhere; only
+    MISSING-INFOs are the by-design emergency-watchdog.py x7 +
+    staleness-sentinel.sh on omen).
+  delta:
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo on all 4 CRD
+      hosts (mn01/tony-dell/macbook/tony-omen) — declare_leaf verdicts
+      hold; both deploys entries will verify OK on the OPS-3185 apply
+      pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; con01
+      findings byte-identical; every other per-host set identical to
+      the classified wave — verified by name-set diff, not just
+      counts.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass FAILED AGAIN at apply
+    04:18:26 (rc=1, service exit-code) after fleet apply started
+    04:14:19 — SIXTH consecutive fleet-apply failure (job-runs:
+    18:06, 20:07, 22:05, 00:08, 02:08, 04:08 on 12-23/24). Local
+    self-pass on tony-dell still succeeds (check ~04:09, apply
+    04:10:01-12, audit 04:10:16, re-audit 04:10:21, JSON 04:10:24).
+    Fleet host list this cycle included mn01
+    (chaba-phone:con01:idc02:idc03:mn01:tony-macbook:tony-omen) — the
+    active-dispatch exclusion did not trigger. Already tracked by
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high) — 6th-failure evidence comms posted there.
+    Consequence unchanged: ansible-less hosts (idc03/mn01/tony-omen)
+    get no automated fleet audit coverage; verbatim re-runs are the
+    coverage.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a fifth
+    consecutive wave; apply phase (OPS-3185) remains unblocked with two
+    byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes. Report-only: no manifest or host mutations.
