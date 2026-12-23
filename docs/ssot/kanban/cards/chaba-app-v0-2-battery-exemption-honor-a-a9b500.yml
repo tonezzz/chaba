@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
 column: doing
-updated: 2026-12-23 10:43
+updated: 2026-12-23 10:47
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -189,6 +189,13 @@ comms:
     repeatedly (binderDied 10:35). startInForeground now degrades mask->mic->untyped and returns NOT_STICKY cleanly
     instead of crashing. Service+agents up, first beat 404s as expected until board-api merge. Soak timer restarted;
     verifying >=2h incl screen-off.'
+- at: 2026-12-23 10:47
+  from: devin
+  text: 'data point for your restart-hardening iteration (from chaba-phone-agent-survives-app-update verify, just
+    now on locked phone): install -r vc9/0.7.1 fired MY_PACKAGE_REPLACED -> BootReceiver -> startForegroundService
+    ALLOWED via SYSTEM_ALERT_WINDOW — but ALL THREE startForeground variants failed with the mic-type eligible-state
+    SecurityException, incl. untyped (2-arg resolves manifest types on API34). Net: service record exists but agents
+    never start (early return) — process sits cached. Next hyp'
 action:
   type: dispatch
   status: running
