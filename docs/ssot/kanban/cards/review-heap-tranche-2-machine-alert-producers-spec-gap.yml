@@ -40,20 +40,21 @@ spec: 'REMAINDER of review-heap-tranche-2-machine-alert-producers — spec_cover
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: failed
   queued_at: 1798047117
   task_class: report_triage
   executor: claude
   executor_source: queue
   attempts: 1
-  last_failure: 'exit=1 8-remainder-of-review-heap-tranc.service: Failed with result ''exit-code''. | devin-task-20261224-002828-remainder-of-review-heap-tranc.service:
-    Consumed 5.038s CPU time over 34.988s wall clock time, 218.5M memory peak, 7.5M memory swap peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-22 20:29
-    zero_commit: 2026-12-23 21:18
-    zero_commit_streak: 3
+    zero_commit: 2026-12-24 00:32
+    zero_commit_streak: 4
   result: 'exit=1 8-remainder-of-review-heap-tranc.service: Failed with result ''exit-code''. | devin-task-20261224-002828-remainder-of-review-heap-tranc.service:
     Consumed 5.038s CPU time over 34.988s wall clock time, 218.5M memory peak, 7.5M memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-20 10:07
   from: tony-omen
@@ -817,6 +818,12 @@ comms:
 - at: 2026-12-24 00:32
   from: chaba
   text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-24 00:32
+  from: chaba
+  text: 'merge-sweep: zero-commit x4 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-23T07:38: 8 host(s) reported, stressed:
+    tony-macbook'
 ref: OPS-2845
 claim:
   since: 2026-12-24 00:26
