@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
 column: backlog
-updated: 2026-12-23 14:31
+updated: 2026-12-23 14:40
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,9 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-20 10:32
-  from: tony-omen
-  text: claimed
 - at: 2026-12-20 10:33
   from: chaba
   text: started devin-task-20261220-103313-follow-ups-a-decide-if-sandbox on tony-omen (dispatch executor=claude)
@@ -792,6 +789,13 @@ comms:
   from: chaba
   text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 14:40
+  from: devin
+  text: 'ACP review unblocked 2026-12-23: with a scratch --config (read_config_from all false, empty MCP set) ''devin
+    --config <scratch> acp --agent-type review'' created a session and correctly reviewed a seeded diff (off-by-one
+    + empty-list ZeroDivisionError). Plugin-shipped hooks + MCP server also verified (plugins install --local).
+    Caveat: idc02 runs 3000.18.2 vs the 3000.17.20 that stalled, so a version fix cannot be ruled out. Evidence:
+    devin-feature-probe-results-2026-12-18.md section ''Probes 2026-1'
 action:
   type: dispatch
   status: queued
