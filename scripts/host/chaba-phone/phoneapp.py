@@ -2,7 +2,7 @@
 """Phone app server: static files + kanban UI + board-api proxy."""
 import json, os, base64, re, time, urllib.request, urllib.error, subprocess, shutil
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote
 
 HOME = os.path.expanduser("~")
 BASE = "https://idc03.taila0626a.ts.net:10000"
@@ -34,6 +34,8 @@ VIZ_API = "https://tony-dell.taila0626a.ts.net/api/input-bridge/viz"
 VIZ_NOW = "https://tony-dell.taila0626a.ts.net/api/input-bridge/viz-now"
 VIZ_WEB = "https://tony-dell.taila0626a.ts.net"
 VIZ_CACHE = os.path.expanduser("~/viz-cache")
+IB_BASE = "https://tony-dell.taila0626a.ts.net/api/input-bridge"
+SELF_EDGE = "https://tony-dell.taila0626a.ts.net/apps/phoneapp"
 MPV = shutil.which("mpv") or "/data/data/com.termux/files/usr/bin/mpv"
 
 # KK music composer — ACE-Step 1.5 REST API on kk-mac (tailnet).
@@ -179,6 +181,49 @@ def vizplay(body):
     subprocess.Popen([MPV, "--no-video", "--really-quiet", "--cache=yes", "--volume=100", local],
                      stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     return 200, {"ok": True, "playing": name, "src": src}
+
+def _ib(method, path, body=None, timeout=15):
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(IB_BASE + path, data=data, method=method,
+        headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, {"error": e.read()[:300].decode(errors="replace")}
+    except Exception as e:
+        return 0, {"error": f"input-bridge unreachable: {e}"}
+
+def compose_screens():
+    code, d = _ib("GET", "/displays")
+    if code != 200:
+        return code or 502, d
+    screens = []
+    for s in (d.get("screens") or []):
+        if not s.get("connected") or s.get("lifecycle") == "stale" or s.get("silent_socket"):
+            continue
+        screens.append({"screen": s.get("screen"),
+                        "label": s.get("label") or s.get("name"),
+                        "state": s.get("state"), "lifecycle": s.get("lifecycle")})
+    return 200, {"screens": screens}
+
+def compose_cast(body):
+    name = str(body.get("name") or "")
+    if not re.fullmatch(r"[0-9a-fA-F-]{8}-\d+\.(wav|mp3|bin)", name):
+        return 400, {"error": "bad name"}
+    if not os.path.exists(os.path.join(COMPOSE_DIR, name)):
+        return 404, {"error": "not found"}
+    try:
+        screen = int(body.get("screen"))
+    except (TypeError, ValueError):
+        return 400, {"error": "screen required"}
+    url = SELF_EDGE + "/api/compose_audio?name=" + quote(name)
+    code, d = _ib("POST", "/pub", {"screen": screen,
+                 "msg": {"type": "audio", "url": url}})
+    if code != 200:
+        return code or 502, d
+    return 200, {"ok": True, "screen": screen,
+                 "delivered": d.get("delivered"), "url": url}
 
 def kkapi(method, path, body=None, raw=False):
     data = json.dumps(body).encode() if body is not None else None
@@ -378,6 +423,7 @@ a.abtn{border:1px solid #2a3a63;color:#cbd5e1;border-radius:7px;padding:7px 11px
 <div id=result></div>
 </div>
 <div class=card><div class=vt>Recent takes <button onclick="loadTakes()" style="float:right;font-size:12px;padding:4px 8px">refresh</button></div>
+<div class=row style="margin-bottom:4px"><div><label class=fl>send take to vcast screen</label><select id=cscreen><option>loading…</option></select></div></div>
 <div id=takes>loading…</div></div>
 <div class=card style="font-size:12px;color:#64748b">Backend: ACE-Step 1.5 (Apache-2.0) on kk-mac · provenance logged per take in ~/compose/provenance.jsonl · generated audio stays on this phone for now — publish-to-Navidrome/screens is the next phase.</div>
 </div>
@@ -416,8 +462,9 @@ async function poll(){
    h+='<div class=take><span class=nm>'+esc(f.name)+'</span> ('+(f.bytes/1048576).toFixed(1)+' MB)'+
     '<div class=mt>'+(r.metas?('bpm '+esc(r.metas.bpm||'?')+' · key '+esc(r.metas.keyscale||r.metas.key_scale||'?')+' · dur '+esc(r.metas.duration||'?')+'s · '):'')+
     'seed '+esc(r.seed||'?')+' · '+esc(r.dit_model||'')+'</div>'+
-    '<audio class=audio controls preload=none src="/api/compose_audio?name='+encodeURIComponent(f.name)+'"></audio>'+
-    '<button class=play onclick="playTake(\\''+f.name+'\\')">▶ phone speaker</button></div>';
+    '<audio class=audio controls preload=none src="'+API+'/compose_audio?name='+encodeURIComponent(f.name)+'"></audio>'+
+    '<button class=play onclick="playTake(\\''+f.name+'\\')">▶ phone speaker</button>'+
+    '<button class=play onclick="castTake(\\''+f.name+'\\')">📺 screen</button></div>';
   }
   document.getElementById("result").innerHTML=h;
   TASK=null;loadTakes();
@@ -425,6 +472,19 @@ async function poll(){
 }
 async function playTake(n){const r=await j("/compose_play","POST",{name:n});if(r.error)alert(JSON.stringify(r).slice(0,200))}
 async function composeStop(){await j("/compose_play","POST",{stop:true})}
+async function loadScreens(){
+ const r=await j("/compose_screens","GET");
+ const sel=document.getElementById("cscreen");
+ const ss=(r&&r.screens)||[];
+ sel.innerHTML=ss.length?ss.map(s=>'<option value="'+s.screen+'">'+esc(s.label||("screen "+s.screen))+' · '+esc(s.state||s.lifecycle||"")+'</option>').join(""):'<option value="">no screens online</option>';
+}
+async function castTake(n){
+ const s=document.getElementById("cscreen");
+ if(!s||!s.value)return alert("no vcast screen online — pair one first");
+ const r=await j("/compose_cast","POST",{name:n,screen:+s.value});
+ if(r.error)alert("cast failed: "+JSON.stringify(r).slice(0,200));
+ else alert("sent to screen "+r.screen+(r.delivered?" ("+r.delivered+" delivered)":""));
+}
 async function loadTakes(){
  const r=await j("/compose_list","GET");
  const takes=(r&&r.takes)||[];const prov=(r&&r.provenance_tail)||[];
@@ -434,12 +494,13 @@ async function loadTakes(){
   const m=metaByName[t.name]||{};const mt=m.metas||{};
   h+='<div class=take><span class=nm>'+esc(t.name)+'</span>'+
    '<div class=mt>'+(mt.bpm?'bpm '+esc(mt.bpm)+' · ':'')+(mt.keyscale||mt.key_scale?'key '+esc(mt.keyscale||mt.key_scale)+' · ':'')+(mt.duration?'dur '+esc(mt.duration)+'s':'')+'<br>'+esc((m.prompt||"").slice(0,90))+'</div>'+
-   '<audio class=audio controls preload=none src="/api/compose_audio?name='+encodeURIComponent(t.name)+'"></audio>'+
-   '<button class=play onclick="playTake(\\''+t.name+'\\')">▶ phone</button></div>';
+   '<audio class=audio controls preload=none src="'+API+'/compose_audio?name='+encodeURIComponent(t.name)+'"></audio>'+
+   '<button class=play onclick="playTake(\\''+t.name+'\\')">▶ phone</button>'+
+   '<button class=play onclick="castTake(\\''+t.name+'\\')">📺 screen</button></div>';
  }
  document.getElementById("takes").innerHTML=h||'<div style="color:#64748b;font-style:italic">no takes yet</div>';
 }
-loadTakes();
+loadTakes();loadScreens();
 document.getElementById("dot").style.background="#34d399";
 </script>"""
 
@@ -797,6 +858,8 @@ class H(BaseHTTPRequestHandler):
                 code, d = compose_status((parse_qs(urlparse(self.path).query).get("task_id") or [""])[0])
             elif base == "compose_list":
                 code, d = compose_list()
+            elif base == "compose_screens":
+                code, d = compose_screens()
             elif base == "compose_audio":
                 nm = (parse_qs(urlparse(self.path).query).get("name") or [""])[0]
                 if not re.fullmatch(r"[0-9a-f]{8}-\d+\.(wav|mp3|bin)", nm):
@@ -856,6 +919,7 @@ class H(BaseHTTPRequestHandler):
             elif sub == "vizplay": code, d = vizplay(body)
             elif sub == "compose": code, d = compose_release(body)
             elif sub == "compose_play": code, d = compose_play(body)
+            elif sub == "compose_cast": code, d = compose_cast(body)
             else: code, d = 404, {"error": "unknown api " + sub}
             self._send(code or 502, json.dumps(d))
         else:
