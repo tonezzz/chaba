@@ -90,6 +90,16 @@ comms:
 - at: 2026-12-23 14:04
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.03 > 1.5)'
+- at: 2026-12-23 14:04
+  from: kk-mac
+  text: claimed
+- at: 2026-12-23 14:04
+  from: kk-mac
+  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-23 14:04
+  from: chaba
+  text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-23 14:34'
 spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host `idc02` which exited with an error
   code on 2026-12-10 at 06:54. The runner must inspect the systemd user journal on `idc02` using `journalctl --user
   -u ansible-repo-sync-tooling.service` and consult the CMS `timer-timeline-idc02` for context. The target host
@@ -99,7 +109,7 @@ spec: Investigate the failing run of `ansible-repo-sync-tooling.service` on host
 action:
   status: queued
   type: dispatch
-  queued_at: 1798009475
+  queued_at: 1798009498
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -138,4 +148,9 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  repo: chaba
+  attempts: 1
+  result: 'start failed: opencode executor: list indices must be integers or slices, not str'
+  last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
+claim:
+  since: 2026-12-23 14:04
