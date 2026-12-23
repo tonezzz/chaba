@@ -1,7 +1,7 @@
 id: rust-cards-dump-json-loader
 title: Rust cards-dump + JSON card loader for all board sweeps
 column: backlog
-updated: 2026-12-23 13:26
+updated: 2026-12-23 13:36
 brief: 'Every board sweep pays ~15s PyYAML tax parsing the same 1168 card files. Evidence (OPS-3139 expansion):
   Rust cards-dump produces a normalized JSON in 0.3s; Python json.load reads it in 0.2s vs 17.5s yaml.safe_load
   — ~50-80x per consumer, fleet-wide.'
@@ -89,4 +89,11 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-23 by devin: dump built+verified this session; fidelity and consumer-parity
     proven'
+- at: 2026-12-23 13:36
+  from: devin
+  text: 'DISTRIBUTION ANSWER (2026-12-23): use the existing runner-tooling lane, don''t invent one. scripts/devin/runner-tooling.manifest.json
+    pins tools by sha256; ansible/playbooks/deploy-runner-tools.yml converges them fleet-wide; audit-runner-tools.yml
+    + verify-runner-tools-sync.yml verify. cards-dump fits perfectly: cargo build --release --target x86_64-unknown-linux-musl
+    once on tony-dell (or per-host), pin sha256 in manifest, deploy via ansible-run.sh playbooks/deploy-runner-tools.yml
+    --limit <host'
 spec_verified: '2026-12-23'
