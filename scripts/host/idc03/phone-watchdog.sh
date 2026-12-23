@@ -111,22 +111,36 @@
 # board-api /phone-status so Chaba App can render watchdog/outage state.
 # Poke/thaw/focus policy is unchanged.
 #
-# v3.11 (2026-12-23): OPS-3032 Chaba App heartbeat consumption. The app's
-# HeartbeatAgent POSTs /phone-heartbeat every 5min; board-api lands it
-# as ~/.local/state/phone-app-heartbeat.json. While that file's mtime is
-# fresh (<APP_HB_MAX_AGE s, default 600) the app's own FGS is the
-# keepalive, so GUARD pokes (NONFOCUS/POKE/FG escalation flags) are
+# v3.11 (2026-12-23): deadlock breaker for DEAD (not frozen) Termux.
+# Post-reboot/FBE or force-stop leaves sshd absent; the FG escalation
+# foregrounds TermuxActivity but nothing runs start-all.sh inside the new
+# session, so ssh never recovers and maybe_startall can never fire.
+# typeall_inject() types 'bash ~/start-all.sh' + ENTER into the Termux
+# terminal via `adb shell input text/keyevent`, rate-limited by
+# TYPEALL_EVERY (default 600s) and gated to ssh outages older than
+# TYPEALL_AFTER (default 150s). Verified live 2026-12-23 ~09:52: manual
+# injection revived sshd + all 5 svc.sh services in <60s. Caveat: during a
+# sustained outage the text can interleave with a human typing in the
+# Termux terminal — accepted, the command is idempotent.
+#
+# v3.12 (2026-12-23): OPS-3032 Chaba App heartbeat consumption, merged
+# with the v3.11 typeall breaker above (both shipped as "v3.11" on
+# parallel dispatch branches — this is the union, now v3.12).
+# The app's HeartbeatAgent POSTs /phone-heartbeat every 5min; board-api
+# lands it as ~/.local/state/phone-app-heartbeat.json. While that file's
+# mtime is fresh (<APP_HB_MAX_AGE s, default 600) the app's own FGS is
+# the keepalive, so GUARD pokes (NONFOCUS/POKE/FG escalation flags AND
+# the typeall inject — it foregrounds TermuxActivity, i.e. a poke) are
 # suppressed — no more adb wake/thaw cycles. Safety rails:
-#   - any ssh fail->... transition stamps APP_POKE_HOLD_UNTIL (+APP_POKE_HOLD,
-#     default 1800s): a fresh heartbeat + failing ssh means the app is
-#     alive but Termux still needs pokes, so pokes resume for the hold
-#     window and can't flap the suppression on a freeze/thaw cycle.
+#   - every failed ssh probe refreshes APP_POKE_HOLD_UNTIL (+APP_POKE_HOLD,
+#     default 1800s): suppression re-engages only 30min after the LAST
+#     ssh failure, so a continuing outage can't inherit a stale hold.
 #   - maybe_outage_alert is gated on suppression: ssh failing while the
 #     app heartbeat is fresh is EXPECTED (Termux freezes on sleep once
 #     pokes stop; the app owns the node via PhoneCmdAgent takeover), so
 #     it must not post outage alerts.
 #   - immunity-test/probe machinery and --once are unchanged; with no
-#     heartbeat file (app absent/dead) behavior is identical to v3.10.
+#     heartbeat file (app absent/dead) behavior is identical to v3.11.
 #
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
@@ -185,6 +199,8 @@ TEST_EVERY=${PHONE_WATCHDOG_TEST_EVERY:-1800}
 TEST_SECS=${PHONE_WATCHDOG_TEST_SECS:-120}
 SCAN_EVERY=${PHONE_WATCHDOG_SCAN_EVERY:-600}
 FG_AFTER=${PHONE_WATCHDOG_FG_AFTER:-120}
+TYPEALL_EVERY=${PHONE_WATCHDOG_TYPEALL_EVERY:-600}
+TYPEALL_AFTER=${PHONE_WATCHDOG_TYPEALL_AFTER:-150}
 [[ "$TICK" =~ ^[0-9]+$ ]] || TICK=6
 [[ "$SSH_EVERY" =~ ^[0-9]+$ ]] || SSH_EVERY=60
 [[ "$PROBE_EVERY" =~ ^[0-9]+$ ]] || PROBE_EVERY=20
@@ -192,23 +208,25 @@ FG_AFTER=${PHONE_WATCHDOG_FG_AFTER:-120}
 [[ "$TEST_SECS" =~ ^[0-9]+$ ]] || TEST_SECS=120
 [[ "$SCAN_EVERY" =~ ^[0-9]+$ ]] || SCAN_EVERY=600
 [[ "$FG_AFTER" =~ ^[0-9]+$ ]] || FG_AFTER=120
+[[ "$TYPEALL_EVERY" =~ ^[0-9]+$ ]] || TYPEALL_EVERY=600
+[[ "$TYPEALL_AFTER" =~ ^[0-9]+$ ]] || TYPEALL_AFTER=150
 IMMUNITY_TEST=${PHONE_WATCHDOG_IMMUNITY_TEST:-off}
 [ "$IMMUNITY_TEST" = on ] || IMMUNITY_TEST=off
 OUTAGE_ALERT_AFTER=${PHONE_WATCHDOG_OUTAGE_ALERT_AFTER:-1800}
 OUTAGE_ALERT_CARD=${PHONE_WATCHDOG_OUTAGE_ALERT_CARD:-phone-node-chaba}
 TS_CHECK_EVERY=${PHONE_WATCHDOG_TS_CHECK_EVERY:-60}
 BOARD_API=${PHONE_WATCHDOG_BOARD_API:-https://idc03.taila0626a.ts.net:10000}
-# v3.11: Chaba App heartbeat ingest (board-api /phone-heartbeat -> this
+[[ "$OUTAGE_ALERT_AFTER" =~ ^[0-9]+$ ]] || OUTAGE_ALERT_AFTER=1800
+[[ "$TS_CHECK_EVERY" =~ ^[0-9]+$ ]] || TS_CHECK_EVERY=60
+# v3.12: Chaba App heartbeat ingest (board-api /phone-heartbeat -> this
 # file). Fresh mtime = app FGS alive = suppress adb GUARD pokes.
 APP_HB_FILE=$STATE/phone-app-heartbeat.json
 APP_HB_MAX_AGE=${PHONE_WATCHDOG_APP_HB_MAX_AGE:-600}
 APP_POKE_HOLD=${PHONE_WATCHDOG_APP_POKE_HOLD:-1800}
-[[ "$OUTAGE_ALERT_AFTER" =~ ^[0-9]+$ ]] || OUTAGE_ALERT_AFTER=1800
-[[ "$TS_CHECK_EVERY" =~ ^[0-9]+$ ]] || TS_CHECK_EVERY=60
 [[ "$APP_HB_MAX_AGE" =~ ^[0-9]+$ ]] || APP_HB_MAX_AGE=600
 [[ "$APP_POKE_HOLD" =~ ^[0-9]+$ ]] || APP_POKE_HOLD=1800
+APP_POKE_HOLD_UNTIL=0   # v3.12: epoch until which ssh-fail history holds pokes on
 OUTAGE_FLAG=$STATE/.phone-watchdog-outage-alerted
-APP_POKE_HOLD_UNTIL=0   # v3.11: epoch until which ssh-fail history holds pokes on
 LAST_TS_CHECK=0
 TS_UP=unknown
 OUTAGE_ALERT_LAST_TRY=0
@@ -216,6 +234,18 @@ SSHOPT="-i $KEY -p 8022 -o BatchMode=yes -o ConnectTimeout=4 -o StrictHostKeyChe
 
 log(){ echo "$(date -Is) $*" >> "$LOG"; }
 epoch(){ date +%s; }
+
+app_hb_age_s(){ # seconds since the app heartbeat file was written; -1 absent/unreadable
+  [ -s "$APP_HB_FILE" ] || { echo -1; return; }
+  local mt; mt=$(stat -c %Y "$APP_HB_FILE" 2>/dev/null) || { echo -1; return; }
+  [[ "$mt" =~ ^[0-9]+$ ]] || { echo -1; return; }
+  echo $(( $(epoch) - mt ))
+}
+
+app_hb_fresh(){ # rc 0 = app heartbeat mtime within APP_HB_MAX_AGE
+  local age; age=$(app_hb_age_s)
+  [ "$age" -ge 0 ] && [ "$age" -lt "$APP_HB_MAX_AGE" ]
+}
 
 phoneapp_ok(){ # consumer proof: phoneapp status endpoint on tailnet, then LAN
   timeout 6 curl -fsS -o /dev/null "http://$PHONE_TS:8000/status.json" 2>/dev/null && return 0
@@ -247,23 +277,10 @@ refresh_tailnet_state(){
   if tailnet_up; then TS_UP=yes; else TS_UP=no; fi
 }
 
-app_hb_age_s(){ # seconds since the app heartbeat file was written; -1 absent/unreadable
-  [ -s "$APP_HB_FILE" ] || { echo -1; return; }
-  local mt; mt=$(stat -c %Y "$APP_HB_FILE" 2>/dev/null) || { echo -1; return; }
-  [[ "$mt" =~ ^[0-9]+$ ]] || { echo -1; return; }
-  echo $(( $(epoch) - mt ))
-}
-
-app_hb_fresh(){ # rc 0 = app heartbeat mtime within APP_HB_MAX_AGE
-  local age; age=$(app_hb_age_s)
-  [ "$age" -ge 0 ] && [ "$age" -lt "$APP_HB_MAX_AGE" ]
-}
-
 write_status(){ # machine-readable status for board-api /phone-status (Chaba App)
   local now iso ep_safe fail_age outage_active alert_posted phoneapp_result phoneapp_at app_age tmp
   now=${1:-$(epoch)}
   iso=$(date -Is)
-  app_age=$(app_hb_age_s)
   ep_safe=$(printf '%s' "${EP:-}" | tr -cd 'A-Za-z0-9._:-')
   fail_age=0
   if [ "$SSH_FAIL_SINCE" != 0 ]; then fail_age=$((now - SSH_FAIL_SINCE)); fi
@@ -282,17 +299,18 @@ write_status(){ # machine-readable status for board-api /phone-status (Chaba App
     case "$phoneapp_result" in ok|fail) ;; *) phoneapp_result=unknown ;; esac
   fi
   tmp=$STATUS_FILE.tmp.$$
-  printf '%s\n' "{\"watchdog_version\":\"v3.11\",\"device\":\"chaba-phone\",\"updated_at\":$now,\"updated_at_iso\":\"$iso\",\"mode\":\"$MODE\",\"locked\":\"$LOCKED\",\"adb_endpoint\":\"$ep_safe\",\"ssh\":\"$LAST_SSH\",\"ssh_fail_since\":$SSH_FAIL_SINCE,\"ssh_fail_age_s\":$fail_age,\"tailnet_up\":\"$TS_UP\",\"outage_active\":$outage_active,\"outage_alerted\":$alert_posted,\"outage_alert_after_s\":$OUTAGE_ALERT_AFTER,\"phoneapp_post_recovery\":\"$phoneapp_result\",\"phoneapp_post_recovery_at\":$phoneapp_at,\"app_heartbeat_age_s\":$app_age}" > "$tmp" \
+  app_age=$(app_hb_age_s)
+  printf '%s\n' "{\"watchdog_version\":\"v3.12\",\"device\":\"chaba-phone\",\"updated_at\":$now,\"updated_at_iso\":\"$iso\",\"mode\":\"$MODE\",\"locked\":\"$LOCKED\",\"adb_endpoint\":\"$ep_safe\",\"ssh\":\"$LAST_SSH\",\"ssh_fail_since\":$SSH_FAIL_SINCE,\"ssh_fail_age_s\":$fail_age,\"tailnet_up\":\"$TS_UP\",\"outage_active\":$outage_active,\"outage_alerted\":$alert_posted,\"outage_alert_after_s\":$OUTAGE_ALERT_AFTER,\"phoneapp_post_recovery\":\"$phoneapp_result\",\"phoneapp_post_recovery_at\":$phoneapp_at,\"app_heartbeat_age_s\":$app_age}" > "$tmp" \
     && mv -f "$tmp" "$STATUS_FILE"
 }
 
 maybe_outage_alert(){
-  [ "$LAST_SSH" = fail ] || { rm -f "$OUTAGE_FLAG"; return 0; }
-  [ "$SSH_FAIL_SINCE" != 0 ] || return 0
-  # v3.11: while the app heartbeat suppresses pokes, ssh failing is the
+  # v3.12: while the app heartbeat suppresses pokes, ssh failing is the
   # EXPECTED steady state (Termux freezes on sleep; the app owns the
   # node via PhoneCmdAgent takeover). Not an outage — stay quiet.
   [ "${APP_SUPPRESS:-0}" = 1 ] && return 0
+  [ "$LAST_SSH" = fail ] || { rm -f "$OUTAGE_FLAG"; return 0; }
+  [ "$SSH_FAIL_SINCE" != 0 ] || return 0
   local now elapsed msg
   now=$(epoch); elapsed=$((now - SSH_FAIL_SINCE))
   [ "$elapsed" -ge "$OUTAGE_ALERT_AFTER" ] || return 0
@@ -526,6 +544,20 @@ maybe_startall(){ # force=$1 bypass cooldown
   timeout 40 ssh $SSHOPT tony@$PHONE_LAN 'bash ~/start-all.sh' >/dev/null 2>&1 || true
 }
 
+LAST_TYPEALL=0
+typeall_inject(){ # v3.11 deadlock breaker — see header notes
+  LAST_TYPEALL=$(epoch)
+  log "ssh outage - injecting 'bash ~/start-all.sh' into Termux terminal via adb"
+  # Foreground Termux, give the session time to reach a shell prompt, then
+  # type the command. start-all.sh is idempotent so repeats are harmless.
+  # Caveat: if a human is mid-keystroke in the Termux terminal the text can
+  # interleave — rate-limited by TYPEALL_EVERY and only fires during a
+  # sustained ssh outage, where a stray idempotent command is acceptable.
+  timeout 20 "$ADB" -s "$EP" shell \
+    'am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1; sleep 6; input text "bash%s~/start-all.sh"; input keyevent 66' \
+    >/dev/null 2>&1 || true
+}
+
 # ---------- manual alert-path test ----------
 if [ "${1:-}" = "--test-alert" ]; then
   TEST_MSG="chaba-phone watchdog test alert: board-api alerting path verification only; no outage is active."
@@ -621,7 +653,7 @@ rm -f "$RESFILE" "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.11 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on routine_thaw=${THAW_MODE} probe_default=off immunity_test=${IMMUNITY_TEST} outage_alert_after=${OUTAGE_ALERT_AFTER}s outage_alert_card=${OUTAGE_ALERT_CARD} app_hb_max_age=${APP_HB_MAX_AGE}s app_poke_hold=${APP_POKE_HOLD}s)"
+log "v3.12 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s typeall_after=${TYPEALL_AFTER}s typeall_every=${TYPEALL_EVERY}s inuse_gate=on routine_thaw=${THAW_MODE} probe_default=off immunity_test=${IMMUNITY_TEST} outage_alert_after=${OUTAGE_ALERT_AFTER}s outage_alert_card=${OUTAGE_ALERT_CARD} app_hb_max_age=${APP_HB_MAX_AGE}s app_poke_hold=${APP_POKE_HOLD}s)"
 refresh_tailnet_state
 write_status "$(epoch)"
 
@@ -634,7 +666,7 @@ while :; do
       LAST_DISCOVER=$NOW
       if discover; then
         log "adb up via $EP - wake sequence"
-        # v3.11: while the app heartbeat is the active keepalive, skip
+        # v3.12: while the app heartbeat is the active keepalive, skip
         # the wake/thaw poke on rediscovery (unless a poke hold is on).
         if app_hb_fresh && [ "$NOW" -ge "$APP_POKE_HOLD_UNTIL" ]; then
           log "adb up via $EP - app heartbeat fresh, wake skipped"
@@ -662,11 +694,11 @@ while :; do
   # (active use, where CachedFreezer cannot engage and the receiver poke's
   # TermuxActivity side-effect would be visible), unless SSHFAIL_FLAG is
   # set (ssh already failing -> poke regardless).
-  # v3.11: Chaba App heartbeat suppression. Fresh app heartbeat (<
+  # v3.12: Chaba App heartbeat suppression. Fresh app heartbeat (<
   # APP_HB_MAX_AGE) means the app's own FGS is the keepalive — skip all
-  # GUARD poke flags (incl. the FG escalation below). APP_POKE_HOLD_UNTIL
-  # keeps pokes on for APP_POKE_HOLD s after any ssh failure so a
-  # freeze->fail->thaw cycle cannot flap the suppression.
+  # GUARD poke flags (incl. the FG escalation and typeall inject below).
+  # APP_POKE_HOLD_UNTIL keeps pokes on for APP_POKE_HOLD s after any ssh
+  # failure so a freeze->fail->thaw cycle cannot flap the suppression.
   APP_SUPPRESS=0
   if app_hb_fresh && [ "$NOW" -ge "$APP_POKE_HOLD_UNTIL" ]; then
     APP_SUPPRESS=1
@@ -720,7 +752,7 @@ while :; do
       rm -f "$OUTAGE_FLAG"
     else
       [ "$SSH_FAIL_SINCE" = 0 ] && SSH_FAIL_SINCE=$NOW
-      # v3.11: every failed probe refreshes the poke hold — suppression
+      # v3.12: every failed probe refreshes the poke hold — suppression
       # re-engages only APP_POKE_HOLD s after the LAST ssh failure, so a
       # continuing outage can't let a stale hold expire mid-freeze.
       APP_POKE_HOLD_UNTIL=$((NOW + APP_POKE_HOLD))
@@ -789,6 +821,17 @@ while :; do
     touch "$POKE_FG_FLAG"
   else
     rm -f "$POKE_FG_FLAG"
+  fi
+
+  # v3.11: deadlock breaker. Sustained ssh failure + live adb endpoint means
+  # Termux is likely DEAD (post-reboot/FBE or force-stop), not frozen: the
+  # FG escalation foregrounds TermuxActivity but nothing runs start-all.sh
+  # inside the new session, so sshd never returns and maybe_startall can
+  # never fire — chicken-and-egg. Inject the command into the terminal
+  # directly. Verified live 2026-12-23: this exact sequence revived the
+  # full stack in <60s after a post-reboot dead window.
+  if [ "$APP_SUPPRESS" != 1 ] && [ "$MODE" = guard ] && [ -n "$EP" ] && [ "$LAST_SSH" = fail ] && [ "$SSH_FAIL_SINCE" != 0 ] && [ $((NOW - SSH_FAIL_SINCE)) -ge "$TYPEALL_AFTER" ] && [ $((NOW - LAST_TYPEALL)) -ge "$TYPEALL_EVERY" ]; then
+    typeall_inject
   fi
 
   IV=$SSH_EVERY
