@@ -1,7 +1,7 @@
 id: retrieval-bench-mddb-semantic-vs-weaviat-896911
 title: 'retrieval bench: mddb-semantic vs weaviate-hybrid recall@5 + latency'
 column: review
-updated: 2026-12-23 09:30
+updated: 2026-12-23 09:41
 brief: 'Specced in docs/kb/jev-weaviate-architecture-assessment.md (bench/report plan, item 4) but never built.
   Build a small benchmark: ~50 real queries (mixed English/Thai — household is bilingual) run against (a) mddb vector/hybrid
   search over ada-cms-pages + kb collections (gemini-embedding-2 768-dim space) and (b) Weaviate hybrid search (alpha=0.5,
@@ -468,6 +468,13 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261223-092639-retrieval-bench-mddb-semantic- on idc03 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-23 09:41
+  from: devin
+  text: 'DONE (attempt 2, idc03). Bench built+run: 62 known-item queries (50 shared repo-doc EN/TH + 12 ada-cms-pages).
+    Shared corpus n=50: weaviate hybrid a=0.5 recall@5=0.98/MRR=0.94/p50=260ms vs mddb :11027 vector-search fan-out
+    recall@5=0.46/MRR=0.39/p50=184ms (embed pool healthy; degraded state p50~2.9s — 15x swing, run1 doc also published).
+    cms subset mddb-only r@5=0.67 — weaviate has NO ada-cms-pages corpus (coverage gap). Verdict: weaviate wins
+    shared-doc recall via BM25 leg but cannot replace md'
 action:
   type: dispatch
   status: done
