@@ -1,0 +1,98 @@
+id: 2026-12-23-chaba-phone-persona-verify
+title: "chaba-phone persona icon row — on-device verification (spec-gap remainder)"
+card: chaba-phone-persona-icon-menu-spec-gap
+parent_cards: chaba-phone-persona-icon-menu (OPS-3126), honor-phone-native-app (IdentityGate v0.4.0)
+date: 2026-12-23
+dispatch: 20261223-155953-remainder-of-chaba-phone-perso
+status: verified on-device (row/lock/refusal/switch-routing/persistence); gated-claim success path is human-blocked — needs enrolled tony/kk fingerprint or voice
+
+verify_build: |
+  Worktree /home/tony/chaba-phone-verify on tony-omen, branch
+  verify/persona-on-main @ 8b17efe = origin/main (c532d69, github
+  tonezzz/chaba-phone) + dispatch/20261223-persona-icon-menu merged.
+  versionCode 17 / 0.9.1. LOCAL ONLY — dispatch-guard blocks push; the
+  persona branch itself remains unmerged on the dell remote (Tony's
+  call). NOTE: branch gained commits after the merge (07116d5 icon
+  audit, 7f65a5f persona-tap-opens-voice + ADA_DEV->:8006) — vc17
+  predates those.
+  Merge conflicts resolved: Personas.kt (kept wsUrls multipath + added
+  person/claimants/homeRow/restBase/configured/PersonaBus/GUEST/
+  ADA_LAB), ChabaHome.kt (branch side: PersonaRow + Column grid),
+  build.gradle.kts (vc17/0.9.1).
+
+on_device_evidence: |
+  Phone chaba-phone (HONOR NAA-LX2, Android 15), adb via tailnet
+  100.92.65.6 (TLS port moved 39493 -> 41165 mid-session; found by
+  parallel nc scan 32768-60999, EPFILE updated, watchdog v3.12
+  rediscovered it unaided).
+  - Install: adb install -r succeeded ~16:10 +07 (phone awake).
+  - Home screen (uiautomator): persona row Chaba/Kaewta/Guest/Triage,
+    lock badges on Kaewta + Triage ("locked — verify identity"),
+    Guest dimmed + "soon", top-bar badge "Ada Dev · Dev", gate status
+    line, "voice running". Module grid coexists.
+  - LOCK ENFORCEMENT (live, repeated): tap Kaewta -> BiometricPrompt
+    "Chaba identity gate" -> cancel -> status "can't claim Kaewta
+    (KK) — voice didn't match an allowed member; staying on Ada Dev".
+    Same refusal observed for Chaba (Tony) and Ada Dev (Dev) taps.
+    Persona + ws_state unchanged — no unauthorized lane switch.
+  - Guest tap -> "Guest lane isn't provisioned yet (no API key baked
+    in)" (ADA_API_KEY_GUEST absent from gradle.properties — correct).
+  - SWITCH -> LANE ROUTING (end-to-end): pref persisted persona=
+    kaewta (~16:14) -> ChabaService restart 16:15:13 -> VoiceSession
+    ws -> session 020b0daff5 accepted by ada-kk.service
+    (127.0.0.1:8007, pid 1265080, caller=chaba-phone, device
+    dev-e8503d5420cd). On that session: tasks tool returned google-kk
+    tasks (KK-scoped data — Kaewta cannot see Tony banks), kanban
+    refused "not available on this lane" (lane tool perms), speaker
+    identification enabled (4 enrolled profiles). Confirms endpoint+
+    key IS the routing; per-lane backend owns banks/tools.
+  - PERSISTENCE: pref=kaewta survived service restart (heartbeat
+    reported persona=kaewta at 16:15:5x); chaba.xml pref is the single
+    write path via PersonaBus.apply.
+
+claim_model_findings: |
+  IdentityGate.claimFor: service NOT running -> PersonaBus.apply
+  directly, NO gate (by design — "the pref applies at next start where
+  the auto identity gate runs anyway"). The auto gate on start only
+  sends owner_assertion (backend elevation); it does NOT re-validate
+  or re-route the persisted lane. Net: lane confinement is a client-
+  side UX gate; the baked per-lane API key is the real auth boundary.
+  Every configured persona has non-empty claimants (CHABA/KAELWTA
+  {tony,kk}, ADA_DEV/ADA_LAB {tony}; GUEST {} but unconfigured) -> no
+  configured lane is claimable without a verified tony/kk voice match
+  (10-min TTL) — a successful gated claim is impossible unattended.
+  Mid-session switchPersona() (connGen bump + ws reconnect) is
+  code-verified but was never exercised live: every live claim was
+  refused before apply.
+
+incident: |
+  ~16:19-16:39 +07 phone flapped dark: adb TLS endpoint refused,
+  ssh/tailnet dead, wifi down (~20 min). Watchdog logged dead/alive
+  cycles; restore loop on idc03 attempted svc wifi enable. Recovery at
+  16:39:43 (ssh fail->ok) — wifi verified enabled, wlan0
+  192.168.2.79 on TONY-WIFI_5G. NOTE: watchdog PHONE_LAN=192.168.2.78
+  is stale — phone's current LAN IP is .79. adb TLS port changed to
+  41165 (wireless-debugging port rotates); EPFILE + watchdog recovered.
+  During the window the app restarted and persona fell back to
+  ada_dev (pref rewrite via the service-stopped claimFor path or a
+  module-tile persona request — exact trigger not captured; mechanism
+  confirmed in code).
+
+cleanup: |
+  - /tmp/wifi-restore2.sh loop killed on idc03; /tmp/adbs.txt removed.
+  - Phone restored to pre-session state: dcim-fix2 vc16/0.7.8
+    reinstalled via `adb install -r -d` (downgrade flag, app data
+    preserved) — vc17 lacks the unmerged dcim-immich-sync branch work
+    (dispatch/20261223-dcim-immich-sync, 9 commits, not on main).
+    Verify build preserved at omen
+    ~/chaba-phone-verify/app/build/outputs/apk/debug/app-debug.apk.
+  - Watchdog healthy: ep=100.92.65.6:41165, ssh ok, heartbeats ticking.
+
+remaining_for_full_close: |
+  One ~30 s human step: on chaba-phone, with voice service running,
+  tap Kaewta (or Chaba) -> pass fingerprint -> speak so the voice clip
+  matches an enrolled member -> confirm status "verified <speaker> —
+  switched to ..." + top-bar badge changes + logcat shows ws close/
+  reconnect to the new lane (or backend journal shows session on the
+  target unit). Requires vc17+ installed (merge dispatch/
+  20261223-persona-icon-menu first, or sideload the preserved APK).
