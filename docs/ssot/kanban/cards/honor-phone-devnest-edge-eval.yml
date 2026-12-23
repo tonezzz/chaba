@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 14:34
+updated: 2026-12-23 14:38
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,10 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:13
-  from: devin
-  text: 'phone-cmd: exec pkg install -y socat >/dev/null 2>&1; echo PKGRC:$?; echo SOCAT:$(command -v socat || echo
-    no); true'
 - at: 2026-12-21 17:13
   from: devin
   text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); echo KEYCHECK:$(ssh -q -oBatchMode=yes tony@100.72.146.39
@@ -1343,6 +1339,13 @@ comms:
     in /sdcard/Music/Chaba (valid PCM16 WAV, mono 16kHz default; 8k/44.1k + stereo selectable). NOTE: install race
     observed — a parallel board-wt build (v0.7.2 +Board tile) briefly overwrote; main now has Record, board-wt tree
     does not. Dispatches should rebuild from main to converge.'
+- at: 2026-12-23 14:38
+  from: chaba
+  text: '[chaba-phone] phone-cmd `status — regression test TC-D1: Termux alive, expect [honor-x5d] reply (native
+    must stay quiet)`:
+
+    {"dev":"honor-naa-lx2","agent":"chaba-phone-native","batt_pct":100,"batt_status":"FULL","batt_temp_c":36.9,"wifi_ip":"192.168.2.79","wifi_rssi":-43,"uptime":"up
+    0 days, 5 hours, 27 minutes","last_gps":{"latitude":13.610385,"longitude":100.71772166666666,"altitude":-62.300000000000004,"accuracy":8.1,"provider":"gps","time":1798011443934}}'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
