@@ -151,22 +151,28 @@ card_schema:
            judgment call, not an automatic fail."
   ansible: "optional — ansible-first disposition (card
            ansible-gate-enforcement / OPS-3150, 2026-12-23). Required
-           when spec/brief references live infra (the same INFRA_RE
-           corpus as spec_verified: fleet hostnames, systemd units,
-           HA entity ids, tailscale names): set either a playbook
+           when spec/brief or an action script/container command
+           references live infra (infra_re(): fleet hostnames —
+           hardcoded base PLUS ansible/inventory/hosts.yml — systemd
+           units, HA entity ids, tailscale names): set either a
+           playbook
            path — the change goes through scripts/ansible-run.sh /
            ansible/playbooks/deploy-*.yml — or `na: <reason>`
            recording why Ansible does not apply (local/repo work,
-           board-api surfaces, read-only diagnosis). A bare
-           na/none/- without a reason does not count — the recorded
-           triage is the point. Writable via board-api: /card
+           board-api surfaces, read-only diagnosis). Only two shapes
+           count: a path/file-ish value (contains / or .) or an
+           exempt-prefix + reason (`na:`, `n/a:`, `none:`, `no:`,
+           `skip:`, `manual:`, `exempt:`, `waived:` followed by
+           non-empty text) — a bare word like `yes` does NOT count;
+           the recorded triage is the point. Writable via board-api: /card
            {ansible: ...} at create and /card-set {set:{ansible: ...}}
            ('na: <reason>' or a playbook path; '' clears) — also
            board-cli card-set --ansible. card_schema.card_warnings warns at
            the write door; KANBAN_ANSIBLE_GATE=strict holds the claim
            in kanban-dispatch and runner-agent (default warn during
-           burn-in); board-invariants class A1 keeps queued violations
-           visible. The ansible-first skill's triage table is the
+           burn-in); board-invariants classes A1 (queued offenders)
+           and A2 (backlog-debt count) keep violations visible. The
+           ansible-first skill's triage table is the
            authority for what counts as `na`."
   ref: "optional CAT-NNNN display handle — the card id (filename) is
         canonical; comms/reports cite refs historically so a terminal
