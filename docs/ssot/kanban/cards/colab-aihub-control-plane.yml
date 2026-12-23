@@ -1,0 +1,96 @@
+id: colab-aihub-control-plane
+title: 'Consolidate Colab control plane: AI Hub + mcp-colab + colab-mcp + playlive CDP into one lane'
+column: backlog
+updated: 2026-12-23 14:26
+brief: 'Tony ask 2026-12-23: use AI Hub to control Colab sessions together with MCP and other tools; consolidate
+  into one control plane; prove feasibility hands-off.'
+priority: medium
+tags:
+- colab
+- aihub
+- control-plane
+spec: 'Tony (2026-12-23): ''how can we use aihub to control colab session together with mcp and our other tools?
+  how to consolidate it into one control plane so we can use it efficiently? please also start it hands-off to prove
+  the feasibility''
+
+
+  Existing pieces (verified in repo):
+
+  - mcp-colab (mcp-servers/mcp-colab/server.py): Drive-based pack queue + runtime registry + tunnel/LiteLLM probe.
+  Controls managed sessions only; cannot start/stop a Colab runtime or see uninstrumented sessions.
+
+  - colab-mcp (googlecolab/colab-mcp, server key ''colab'', omen+macbook): kernel-level cell tools via open_colab_browser_connection
+  -> CDP automation Chrome.
+
+  - playlive CDP Chrome (:9228, tony-macbook + omen): playwright loop scripts/colab/colab-t4-connect.mjs + colab-t4-connect.service
+  = hands-off runtime revive (verified 2026-12-07 and 2026-12-22).
+
+  - AI Hub (aihub-cmd.py -> bridge on tony-dell :9876, extension commands navigate/eval_js/click/fill): logged-in
+  page capture + light UI automation on ANY allowlisted site incl. colab.research.google.com if host-permissioned.
+
+  - LiteLLM gateway colab-qwen3 alias + ada-nest/queue runner.py drains packs on the T4.
+
+
+  Design questions to answer:
+
+  1. Role split: who owns runtime lifecycle (start/connect/T4 select = playlive CDP loop today), kernel execution
+  (colab-mcp cells), batch work (mcp-colab pack queue), and UI-only surfaces AI Hub can uniquely reach (session
+  list, dialogs, quota pages, non-notebook Colab surfaces).
+
+  2. Should AI Hub get a colab.research.google.com host permission + allow_hosts entry so it becomes the generic
+  ''eyes/hands on the Colab web UI'' lane, complementing CDP playwright (which is notebook-specific)?
+
+  3. One control plane: likely a thin facade (extend mcp-colab or a new mcp-colab-ui toolset) that exposes a single
+  session-oriented API: ensure_runtime(boot) -> run_cell/run_pack -> status -> publish, routing each step to the
+  right backend.
+
+  4. Failure ladder: queue-request -> connect-script retry -> AI Hub/manual nudge -> card a request.
+
+
+  Done-condition: documented lane map + at least one hands-off end-to-end proof (runtime connect -> cell1 register
+  -> queue_start -> pack result), recorded on this card.'
+ref: OPS-3161
+comms:
+- at: 2026-12-23 14:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares non, permission, quota, specific)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (review/done shares ask, click,
+    drive, permission)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares fill, ladder, likely,
+    thin)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares based,
+    boot, condition, right)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    bridge, extension, hub)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab, qwen3, tunnel)'
+- at: 2026-12-23 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, design, lifecycle,
+    together)'
