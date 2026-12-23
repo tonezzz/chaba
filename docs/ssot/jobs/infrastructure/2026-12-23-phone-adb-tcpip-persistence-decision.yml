@@ -1,0 +1,99 @@
+id: 2026-12-23-phone-adb-tcpip-persistence-decision
+title: "chaba-phone — durable adb path decision: wireless-debugging TLS wins; everything is unlock-gated on MagicOS"
+card: chaba-phone-adb-tcpip-persistence
+ref: OPS-2874 lineage (decision doc 2026-12-23-phone-nonforeground-keepalive-decision)
+date: 2026-12-23
+dispatch: 20261223-090832-found-2026-12-23-decision-doc-
+status: decided — candidate evaluation complete; post-unlock verification pending one physical unlock
+
+question: |
+  After the ~22:55 +07 reboot, adb :5555 stayed closed ~10h:
+  persist.adb.tcp.port and service.adb.tcp.port are both empty on-device,
+  so `adb tcpip 5555` does not survive reboot. During that window
+  phone-watchdog ran ep=none and the v3.9/v3.10 widget thaw could not
+  fire. Find a durable remote adb path that survives reboot without USB.
+
+verified_state_2026-12-23: |
+  Pre-reboot (09:10 +07, uptime 10h15m since the 22:55 boot):
+  - ep=100.92.65.6:35179 — wireless-debugging TLS endpoint, connected
+    from idc03 `adb devices` as `device` (authorized, NOT
+    `unauthorized`). MagicOS accepts the existing adbkey — NO pairing
+    code needed (matches ssot.apps.android-node.yml note).
+  - settings get global adb_wifi_enabled = 1 (toggle ON)
+  - adb_enabled=1, ro.adb.secure=1 (production build — no `adb root`,
+    no engineering path), ro.build.type=user
+  - service.adb.tcp.port empty, persist.adb.tcp.port empty
+  - /data/local/tmp/chaba-termux-widget-thaw + chmod-600 token env
+    present (persistent across reboot), com.termux / com.termux.widget
+    / com.termux.api all running
+
+candidate_1_usb_tcpip_persist: |
+  DEAD on production MagicOS — documented, do not retry.
+  `adb tcpip 5555` only sets the transient service.adb.tcp.port property
+  for the current adbd; it dies with the process/boot. persist.* props
+  are writable only by system/root contexts via property_service —
+  adb shell (uid 2000) cannot set them, and ro.adb.secure=1 rules out
+  `adb root`. No userdebug/engineering build exists for this device.
+
+candidate_2_wireless_debugging_tls: |
+  WINNER — with one hard caveat: it is UNLOCK-GATED.
+  Reboot test 2026-12-23 ~09:11 +07 (`adb -s 100.92.65.6:35179 reboot`
+  over the TLS endpoint itself): ~15min post-boot the phone was on
+  home wifi (LAN 192.168.2.79 pingable) but COMPLETELY dark remotely —
+  no TLS adb port in 30000-50000 on either the LAN or tailnet IP, no
+  Tailscale, no ssh :8022, phoneapp :8000 down. adbd's TLS listener
+  does NOT start before first unlock on MagicOS 9 (FBE/CE gating —
+  same gate as BOOT_COMPLETED for Termux, Tailscale, and the native
+  app's FGS).
+  After first unlock the picture should self-heal: toggle state
+  persistence + port re-appearance + watchdog v3.11 rediscovery are
+  the pending post-unlock checks (see pending_verification).
+  Watchdog side is already production-ready: v3.11 does mDNS
+  _adb-tls-connect -> throttled 30000-50000 tailnet-IP scan ->
+  `adb connect` -> EPFILE cache; MagicOS needs no pairing step.
+
+candidate_3_native_app: |
+  NOT an adb path — evaluated and rejected for this goal.
+  Chaba App v0.3.0+ PhoneCmdAgent takeover (OPS-3032, watchdog v3.11
+  consumes its /phone-heartbeat) is a Termux-dead liveness/recovery
+  layer, but its FGS also needs BOOT_COMPLETED → same unlock gate.
+  App uid cannot setprop service.adb.tcp.port (system property).
+  Keep it for the freeze-vs-dead-Termux coverage it already provides.
+
+hard_floor: |
+  FBE first-unlock-after-reboot is mandatory — NO remote path exists.
+  Verified again today: pre-unlock the device exposes nothing on
+  tailnet (no adbd TLS, no Tailscale, no Termux sshd, no app FGS).
+  This is a platform floor, not a fixable gap; the card's own brief
+  (chaba-phone-hands-off-revival) already declares it.
+
+decision: |
+  1. Wireless debugging stays ON permanently (Developer options) — it
+     is the ONLY adb transport that comes back by itself after unlock.
+     `adb tcpip 5555` is RETIRED as a recovery step; do not rely on it.
+  2. phone-watchdog v3.11 endpoint discovery (mDNS + 30000-50000 scan)
+     is the durable mechanism — no script change needed.
+  3. Recovery model per reboot: ONE physical unlock → Termux boot
+     chain + Tailscale + adbd TLS all self-start → watchdog finds the
+     new ephemeral TLS port and resumes widget-thaw pokes hands-off.
+     The per-reboot manual step shrinks from "unlock AND restore adb"
+     to "unlock".
+  4. If post-unlock verification shows MagicOS resets
+     adb_wifi_enabled on reboot, the fallback is the documented
+     decision: re-toggle once per reboot (UI, ~10s) — still better
+     than USB/`adb tcpip` because no host tooling is needed.
+
+pending_verification: |
+  - After next unlock: `settings get global adb_wifi_enabled` still 1?
+    TLS port re-appears without re-toggle? watchdog ep!=none?
+    widget-thaw poke verified (stamp under
+    /sdcard/Android/media/com.termux fresh)?
+  - Operator asked to unlock once (dispatch needs-input.txt
+    2026-12-23 ~09:30 +07).
+
+commands_used: |
+  tony-omen: adb connect/mdns, /dev/tcp probes 5555/8022/8000,
+  python asyncio scan 30000-50000 on 100.92.65.6 + 192.168.2.79.
+  idc03: adb -s 100.92.65.6:35179 shell getprop/settings/dumpsys,
+  `adb reboot`, tail ~/.local/state/phone-watchdog.log,
+  systemctl --user cat phone-watchdog.service.

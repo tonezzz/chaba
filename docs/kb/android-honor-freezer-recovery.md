@@ -307,6 +307,34 @@ Termux nor Termux:Widget took focus. Earlier same-evening transport loss
 coincided with the phone being on the external `TONY-IP` network rather
 than home wifi and is not attributed to the widget thaw path.
 
+## Update 2026-12-23 — reboot survival: TLS adb is the durable endpoint
+
+Card `chaba-phone-adb-tcpip-persistence`; full decision doc
+`docs/ssot/jobs/infrastructure/2026-12-23-phone-adb-tcpip-persistence-decision.yml`.
+
+Verified on-device + via a deliberate `adb reboot` (~09:11 +07):
+
+- `adb tcpip 5555` does **not** survive reboot and cannot be made to:
+  `service.adb.tcp.port`/`persist.adb.tcp.port` are empty post-boot,
+  `ro.adb.secure=1` (no `adb root`), and adb shell cannot write
+  `persist.*` props. Retired as a recovery step.
+- **Wireless debugging (TLS) is the only adb transport that returns by
+  itself** — but it is *unlock-gated*: ~15 min post-reboot with the
+  phone on wifi, no TLS port answered in 30000-50000 on LAN or
+  tailnet, and Tailscale/sshd/:8000 were all equally dark (FBE
+  first-unlock gate). After the one mandatory unlock, adbd TLS,
+  Tailscale, Termux boot chain, and the native app all self-start.
+- MagicOS needs **no `adb pair` step**: the existing adbkey on idc03 is
+  accepted (`adb devices` shows `device`, not `unauthorized`). The TLS
+  port is ephemeral per boot (seen 35179, 35189, 38321) — discovery is
+  mDNS `_adb-tls-connect` + throttled 30000-50000 scan, already
+  automated in phone-watchdog v3.11 (`~/.local/bin/phone-watchdog.sh`,
+  EPFILE-cached).
+- Per-reboot runbook is therefore: **unlock the phone once** →
+  everything else self-heals hands-off. If a post-unlock check ever
+  shows `adb_wifi_enabled` got reset by the reboot, re-toggle
+  Developer options → Wireless debugging once (~10 s, no PC needed).
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with
