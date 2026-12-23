@@ -159,11 +159,13 @@ Endpoints (after prefix strip):
                   level, modified, next_review, status}; get{slug} ->
                   {slug, topic, content, meta} (OPS-0821).
   POST /job      {slug, title?, status?, comms?|note?, parent?, kind?,
-                  host?, pack?, runner?, result_ref?, error?} — nest_job
-                  CPT upsert by slug: queue-mgr mirrors the ada-nest Drive
-                  queue -> member surface. comms appends {at,from,text} to
-                  a JSON log in meta.comms; parent (post id or slug) links
-                  job trees.
+                  host?, pack?, runner?, result_ref?, error?, idem?} —
+                  nest_job CPT upsert by slug: queue-mgr mirrors the
+                  ada-nest Drive queue -> member surface. comms appends
+                  {at,from,text[,req]} to a JSON log in meta.comms;
+                  parent (post id or slug) links job trees. idem stamps
+                  the comms entry and dedupes outbox replays
+                  (chaba-phone-store-forward).
   POST /report   {query} | {slug, note, lang?} | {title, content_md,
                   slug?, meta?} — report-integration duty as an endpoint:
                   search ada-cms-pages for integrate candidates, append a
@@ -7309,6 +7311,24 @@ def do_job(body: dict, frm: str) -> dict:
     existing = _job_by_slug(slug)
     meta = dict(existing.get("meta") or {}) if existing else {}
 
+    # Outbox idempotency (card chaba-phone-store-forward): the phone's
+    # durable outbox stamps each queued write with `idem`; a flush replay
+    # after a lost response must not double-append the comms line. The
+    # stamp rides the log entry as `req` — same convention as /comment's
+    # request_id dedupe.
+    idem = str(body.get("idem") or "").strip()[:80]
+    if idem:
+        try:
+            prior_log = json.loads(str(meta.get("comms") or "[]"))
+        except Exception:
+            prior_log = []
+        if isinstance(prior_log, list) and any(
+                isinstance(e, dict) and e.get("req") == idem
+                for e in prior_log):
+            return {"message": f"deduped nest_job {slug}",
+                    "slug": slug, "deduped": True,
+                    "post_id": (existing or {}).get("id")}
+
     # Lifecycle contract (OPS-0923): transitions follow JOB_TRANSITIONS;
     # terminal `done` additionally requires a durable result_ref plus
     # verified artifact evidence — a bare status=done is rejected.
@@ -7341,7 +7361,10 @@ def do_job(body: dict, frm: str) -> dict:
                 log = []
         except Exception:
             log = []
-        log.append({"at": now(), "from": frm, "text": note_text[:500]})
+        entry = {"at": now(), "from": frm, "text": note_text[:500]}
+        if idem:
+            entry["req"] = idem
+        log.append(entry)
         meta["comms"] = json.dumps(log[-JOB_COMMS_CAP:], ensure_ascii=False)
     for k in JOB_META_KEYS:
         v = body.get(k)
@@ -12426,6 +12449,23 @@ def _selftest() -> None:
         do_job({"slug": "child", "parent": 7, "status": "queued"},
                "queue-mgr")
         assert wp3.posts[-1][1]["parent"] == 7
+        # idem dedupe (chaba-phone-store-forward): the comms entry carries
+        # a `req` stamp; a replayed outbox flush with the same idem is a
+        # no-op — no second comms line, no WP write
+        wp3.existing = [{"id": 7, "meta": {"comms": json.dumps(
+            [{"at": "x", "from": "chaba", "text": "beat 1",
+              "req": "abc-123"}])}}]
+        n_posts = len(wp3.posts)
+        res = do_job({"slug": "thonburian-bench", "comms": "beat 1",
+                      "idem": "abc-123"}, "chaba")
+        assert res.get("deduped") is True and res["post_id"] == 7
+        assert len(wp3.posts) == n_posts
+        # a different idem on the same slug still writes
+        res = do_job({"slug": "thonburian-bench", "comms": "beat 2",
+                      "idem": "def-456"}, "chaba")
+        assert res["action"] == "updated"
+        log = json.loads(wp3.posts[-1][1]["meta"]["comms"])
+        assert log[-1].get("req") == "def-456"
 
         # /inbox — focus-inbox file write
         idir = tmp / "focus-inbox"
