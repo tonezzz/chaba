@@ -1,0 +1,74 @@
+id: ansible-gate-enforcement
+title: Enforce ansible-first check mechanically before infra-touching jobs
+column: backlog
+updated: 2026-12-23 13:37
+brief: 'Tony asked: ''can ansible help? how can we enforce check if ansible can help before we start any job?''
+  The ansible-first skill exists but is advisory — agent-invoked, easily skipped. Evidence shows the pattern works
+  (runner-tooling.manifest + deploy-runner-tools.yml already converges pinned tools fleet-wide; jobs like mddb-ops-maintenance
+  already invoke ansible plays). Need a mechanical gate so ''did you check ansible?'' is verifiable, not remembered.'
+priority: medium
+tags:
+- process,enforcement,ansible
+spec: 'PROBLEM: ansible-first SKILL.md is triggered by agent judgment — no mechanical check that it ran. Jobs still
+  get done via ad-hoc ssh/sed when a playbook exists (skill doc itself notes ''repetitive sed on a remote host is
+  a smell'').
+
+
+  ENFORCEMENT OPTIONS (pick one or layer):
+
+  A) Card-schema field: add  to card spec contract — value = playbook path, or  for non-infra work. card_schema.py
+  card_warnings() flags infra-sounding specs (hostnames, systemctl, service names, /etc paths, ansible verbs) missing
+  the field. Backstop = new board-invariants class (e.g. A1) so violations surface on the sweep.
+
+  B) Job-declaration field: ssot.jobs.yml entries that exec remote mutation must declare  or ; jobs-render/converge
+  validates.
+
+  C) Dispatch gate: dispatch_task.py/kanban-dispatch checks card spec for infra keywords and requires the ansible
+  disposition before queueing — hard gate at the point work starts.
+
+  D) Do nothing mechanical; rely on skill — REJECTED, that''s the status quo that produced the question.
+
+
+  RECOMMENDATION: A+C layered — schema warning educates at write time, dispatch gate blocks at execution time, board-invariant
+  catches YAML-bypass writes (same pattern as R4 OPTION_ACTIONS validation which exists precisely because ''YAML-bypass
+  catch'' was needed). Keep it cheap: keyword heuristic on spec/brief, not NLP.
+
+
+  RELATED: ansible-first skill already defines the triage (local/repo -> skip; board-api surfaces -> never ansible;
+  remote host/service/fleet -> candidate; read-only -> optional). The gate should encode exactly that triage, not
+  a stricter one.'
+ref: OPS-3150
+comms:
+- at: 2026-12-23 13:37
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares flag, judgment, mechanical)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares flag, smell, validate,
+    value)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, validation,
+    yaml)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked, problem,
+    schema)'
+- at: 2026-12-23 13:37
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, layer,
+    mutation)'
