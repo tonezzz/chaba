@@ -1,0 +1,94 @@
+id: chaba-phone-termux-offload
+title: 'chaba-phone: migrate Termux services into Chaba App to shrink Termux dependency'
+column: backlog
+updated: 2026-12-23 10:20
+brief: 'Tony ask 2026-12-23: what can move from Termux into the native app so Termux is needed less. Candidates
+  ranked: board-watch notifications, telemetry, dcim photo sync, kanban UI — all feasible natively. sshd/exec/nmap
+  stay Termux (no native equivalent).'
+priority: medium
+spec: 'GOAL: reduce reliance on the Termux stack (doze/PowerGenius kills it; every revive currently needs adb or
+  the v3.11 watchdog injection). Migrate what the native app can do better into Chaba App (github.com/tonezzz/chaba-phone),
+  keeping Termux only for what genuinely needs it.
+
+
+  MIGRATION CANDIDATES (ranked by value/effort):
+
+  1. board-watch.py -> native: app already polls board-api for phone-cmd; add /board/attention polling -> Android
+  notifications. Trivial, kills a whole Termux service.
+
+  2. telemetry.py -> native: battery/wifi/sensors/GPS all available via Android APIs; app already has LocationTracker.
+  Merge into existing heartbeat.
+
+  3. dcim-sync-loop.sh -> native: MediaStore scan + direct upload to con01 immich-import (or board-api relay). Removes
+  the rsync-over-ssh dependency and the con01 key from the phone.
+
+  4. phoneapp.py kanban UI :8000 -> native screens or WebView. Medium effort.
+
+  5. nest-agent.py heartbeat/phone-cmd -> ALREADY native (PhoneCmdAgent v0.4.0). DONE.
+
+
+  STAYS IN TERMUX (no native path): sshd :8022 inbound shell, exec <cmd>, nmap scans, arbitrary scripts. Accept
+  this — Termux becomes the ''repair shell'' layer, not the primary service layer.
+
+
+  END STATE TARGET: Termux stack optional for daily operation; if it dies, only exec/nmap/sshd are lost — everything
+  user-facing keeps working via Chaba App.
+
+
+  VERIFY per item: kill the Termux service, confirm the native replacement covers the function, update MDDB chaba-phone/device-state
+  service manifest.
+
+
+  COORDINATION: read OPS-0061 comms + MDDB chaba-phone/device-state first; claim before hands-on. Sequence AFTER
+  chaba-app-v0-2 (doing) and persona-icon-menu land to avoid src collisions.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797996012
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-23 10:20
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-23 10:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares com, immich, photo)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares immich, persona,
+    photo)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, photo)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu'' (backlog/queued shares ask, icon,
+    menu, persona)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    currently, ssh, termux)'
+- at: 2026-12-23 10:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares everything, stay, whole)'
+ref: OPS-3127
