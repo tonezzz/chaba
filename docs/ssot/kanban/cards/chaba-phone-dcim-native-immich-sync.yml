@@ -1,7 +1,7 @@
 id: chaba-phone-dcim-native-immich-sync
 title: 'chaba-phone: native DCIM->Immich sync — retire dcim-sync-loop.sh rsync/ssh'
-column: backlog
-updated: 2026-12-23 14:32
+column: doing
+updated: 2026-12-23 15:02
 brief: 'OPS-3127 item 3: replace Termux dcim-sync-loop.sh (30min rsync /sdcard/DCIM -> con01:~/immich-import/android-honor
   via phone->con01 ssh key) with a native MediaStore scan + direct Immich API upload. Removes the rsync hop AND
   the con01 key from the phone.'
@@ -57,11 +57,14 @@ spec: 'GOAL: photos/videos landing in /sdcard/DCIM on chaba-phone (Honor X5d) re
   DCIM, confirm it appears in Immich library. Push dispatch/* branch only — merge to main is Tony''s call.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798007557
   target_host: con01
   lane: codemod
   lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 13:32
   from: chaba
@@ -125,4 +128,9 @@ comms:
   from: chaba
   text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-23T08:00:10Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-23 15:02
+  from: con01
+  text: claimed
 ref: OPS-3147
+claim:
+  since: 2026-12-23 15:02
