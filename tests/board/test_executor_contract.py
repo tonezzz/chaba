@@ -819,7 +819,7 @@ class StagedDispatchShellTest(unittest.TestCase):
             env = {"id": "job", "timeout_s": 60,
                    "verifier": {"ref": "v/verify.py"}}
             argv = []
-            with mock.patch.object(m.shutil, "which",
+            with mock.patch.object(m, "opencode_bin",
                                    return_value="/usr/bin/opencode"), \
                     mock.patch.object(m, "sh",
                                       return_value=_proc(0)) as sh:

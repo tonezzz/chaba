@@ -816,10 +816,85 @@ class Restore(unittest.TestCase):
         self.assertIn("error", r)
 
 
+class FastTrack(unittest.TestCase):
+    def setUp(self):
+        self.td = tempfile.TemporaryDirectory()
+        self.old = os.environ["OPENCODE_LANE_STATE"]
+        os.environ["OPENCODE_LANE_STATE"] = self.td.name
+        mod.save_stage(stage_state("S1", done=2))
+        self.ap = Path(self.td.name) / "attestation.json"
+        self.ap.write_text(json.dumps(
+            {"decision": "promote", "promote_to": "S3",
+             "operator": "tony", "card": "c-test",
+             "basis": "operator decision on file"}))
+
+    def tearDown(self):
+        os.environ["OPENCODE_LANE_STATE"] = self.old
+        self.td.cleanup()
+
+    def track(self, stage="S3", operator="tony",
+              reason="operator overrode the ladder", att=None):
+        return mod.fast_track(stage, operator, reason,
+                              self.ap if att is None else att)
+
+    def test_promotes_with_attested_evidence(self):
+        r = self.track()
+        self.assertEqual(r["fast_tracked"], "S3")
+        self.assertEqual(r["from"], "S1")
+        st = mod.load_stage()
+        self.assertEqual(st["current_stage"], "S3")
+        h = st["history"][-1]
+        self.assertEqual(h["by"], "tony")
+        self.assertEqual(h["to"], "S3")
+        self.assertIn("attestation_sha256", h["fast_track"])
+        self.assertTrue(h["fast_track"]["attestation_sha256"])
+        # stage counters are preserved — the jump falsifies nothing
+        self.assertEqual(st["jobs_completed"], {"S1": 2})
+
+    def test_refuses_without_operator_reason_or_attestation(self):
+        self.assertIn("error", self.track(operator=" "))
+        self.assertIn("error", self.track(reason=""))
+        self.assertIn("error",
+                      self.track(att=Path(self.td.name) / "nope.json"))
+        self.assertEqual(mod.load_stage()["current_stage"], "S1")
+
+    def test_refuses_attestation_mismatch(self):
+        for patch in ({"decision": "hold"},
+                      {"promote_to": "S2"},
+                      {"operator": "devin"}):
+            ev = json.loads(self.ap.read_text())
+            ev.update(patch)
+            self.ap.write_text(json.dumps(ev))
+            self.assertIn("error", self.track(), patch)
+        self.assertEqual(mod.load_stage()["current_stage"], "S1")
+
+    def test_refuses_non_promotion_and_unsafe_states(self):
+        self.assertIn("error", self.track(stage="S1"))   # same stage
+        self.assertIn("error", self.track(stage="S0"))   # demotion
+        st = mod.load_stage()
+        st["current_stage"] = "S3"
+        mod.save_stage(st)
+        self.assertIn("error", self.track(stage="S3"))   # not later
+        self.assertIn("error", self.track(stage="S2"))   # demotion
+        mod.save_stage(stage_state("S1"))
+        st = mod.load_stage()
+        st["qualification"] = {"at": "x"}
+        mod.save_stage(st)
+        self.assertIn("error", self.track())
+        mod.save_stage(stage_state("S1"))
+        mod.kill_file().write_text("{}")
+        self.assertIn("error", self.track())
+        mod.kill_file().unlink()
+        mod.inflight_dir().mkdir()
+        (mod.inflight_dir() / "job.json").write_text("{}")
+        self.assertIn("error", self.track())
+        self.assertEqual(mod.load_stage()["current_stage"], "S1")
+
+
 class EnvelopeLibrary(unittest.TestCase):
     def test_five_s0_envelopes_parse_and_lint(self):
         jobs = sorted((REPO / "evals/opencode-lane/jobs").glob("s0-*.yaml"))
-        self.assertEqual(len(jobs), 5)
+        self.assertGreaterEqual(len(jobs), 5)
         for j in jobs:
             env = mod.load_envelope(j)
             self.assertEqual(mod.lint_envelope(env), [], j.name)

@@ -9,7 +9,8 @@ current stage or denies it with explicit reasons. Nothing in this file
 executes a job itself except `s0-run`, which delegates execution to
 shadow_eval's isolated-worktree arm runner.
 
-Stages (promotion is via `promote-review`, never automatic):
+Stages (promotion is via `promote-review`, `restore`, or an
+operator-attested `fast-track` — never automatic):
 
     S0  shadow/replay on the frozen evals/shadow fixtures only —
         paired arms (l0/opencode[/devin]), isolated worktrees, nothing
@@ -66,6 +67,12 @@ Subcommands:
                             rebuild stage.json after state loss — only
                             accepts a committed review whose decision
                             promotes to <S>
+    fast-track <S>          operator-assisted promotion past the
+                            evidence ladder — requires --operator,
+                            --reason and a committed attestation JSON
+                            (decision=promote, promote_to=<S>,
+                            operator=<name>); the attestation sha256
+                            lands in stage history
     kill --reason R         engage kill switch (all admits deny)
     resume                  lift kill switch (records history)
     begin|end <job_id>      inflight markers (concurrency cap)
@@ -1190,6 +1197,65 @@ def restore_stage(stage: str, review_path: Path) -> dict:
             "history": st["history"][-1]}
 
 
+def fast_track(stage: str, operator: str, reason: str,
+               attestation: Path) -> dict:
+    """Operator-assisted promotion past the evidence ladder.
+
+    The S0->S5 ladder exists to prove a host earns each stage; an
+    operator may overrule it (con01, KNB-2780: Tony chose fast-track
+    2026-12-23 over the watched S1 canary). The override is never
+    bare — it requires a named operator, a reason, and an attestation
+    JSON recording the decision basis; the attestation's sha256 lands
+    in stage history so the jump stays auditable. Promotions only:
+    rollbacks stay on demote/requalify."""
+    st = load_stage()
+    cur = st.get("current_stage", "S0")
+    if not operator.strip() or not reason.strip():
+        return {"error": "operator and reason are required"}
+    if stage not in STAGES:
+        return {"error": f"unknown stage {stage}"}
+    if STAGE_ORDER.index(stage) <= STAGE_ORDER.index(cur):
+        return {"error": f"{stage} is not later than {cur} — "
+                         "fast-track promotes only; use demote"}
+    if killed():
+        return {"error": "kill switch engaged — resume before "
+                         "fast-tracking"}
+    if st.get("qualification"):
+        return {"error": "active requalification must complete its "
+                         "own ladder — fast-track refused"}
+    if inflight_dir().exists() and any(inflight_dir().iterdir()):
+        return {"error": "fast-track refused while inflight markers "
+                         "exist"}
+    rp = Path(attestation)
+    if not rp.is_file():
+        return {"error": f"no such attestation: {rp}"}
+    try:
+        ev = json.loads(rp.read_text())
+    except (OSError, ValueError) as exc:
+        return {"error": f"attestation unreadable: {exc}"}
+    if not isinstance(ev, dict) or ev.get("decision") != "promote" \
+            or ev.get("promote_to") != stage \
+            or ev.get("operator") != operator.strip():
+        return {"error": "attestation does not record this "
+                         "promotion",
+                "attestation": {k: ev.get(k) for k in
+                                ("decision", "promote_to", "operator")}
+                if isinstance(ev, dict) else None}
+    at = now_iso()
+    entry = {"at": at, "from": cur, "to": stage, "by": operator.strip(),
+             "reason": f"operator fast-track: {reason.strip()}",
+             "fast_track": {
+                 "operator": operator.strip(),
+                 "attestation": str(rp.resolve()),
+                 "attestation_sha256":
+                     hashlib.sha256(rp.read_bytes()).hexdigest()}}
+    st.setdefault("history", []).append(entry)
+    st["current_stage"] = stage
+    save_stage(st)
+    return {"fast_tracked": stage, "from": cur,
+            "attestation": entry["fast_track"], "history": entry}
+
+
 # ------------------------------------------------------ model route doctor
 #
 # ops-lane-model-registration-sync (OPS-1745): a litellm/* model only
@@ -1773,6 +1839,16 @@ def main():
     sp.add_argument("--from-review", required=True,
                     help="committed promotion-review JSON that proves "
                          "the stage (decision=promote, promote_to=S)")
+    sp = sub.add_parser("fast-track")
+    sp.add_argument("stage", choices=STAGE_ORDER)
+    sp.add_argument("--operator", required=True,
+                    help="name of the operator making the call")
+    sp.add_argument("--reason", required=True,
+                    help="why the ladder is being overruled")
+    sp.add_argument("--attestation", required=True,
+                    help="JSON attestation recording the operator "
+                         "decision (decision=promote, promote_to=<S>, "
+                         "operator=<name>)")
 
     sp = sub.add_parser("kill")
     sp.add_argument("--reason", default="operator kill")
@@ -1867,6 +1943,11 @@ def main():
         return 0
     if args.cmd == "restore":
         r = restore_stage(args.stage, Path(args.from_review))
+        print(json.dumps(r, indent=1))
+        return 1 if "error" in r else 0
+    if args.cmd == "fast-track":
+        r = fast_track(args.stage, args.operator, args.reason,
+                       Path(args.attestation))
         print(json.dumps(r, indent=1))
         return 1 if "error" in r else 0
     if args.cmd == "kill":

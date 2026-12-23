@@ -4315,7 +4315,11 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
 
 
 def launch_profile_dispatch(card, env, taskdir, worktree, tid):
-    oc_bin = shutil.which("opencode")
+    # resolve through opencode_bin() — the same $OPENCODE_BIN/PATH/install-
+    # location chain the claim gates use; bare shutil.which misses
+    # ~/.opencode/bin when the unit PATH doesn't carry it (con01's first
+    # staged claim died 'opencode on PATH' 2026-12-23, OPS-3061 fail 1/3)
+    oc_bin = opencode_bin()
     if not oc_bin:
         return "", "", "stage-aware profile controller requires opencode on PATH"
     timeout = env.get("timeout_s", 420)
