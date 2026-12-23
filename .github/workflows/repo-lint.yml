@@ -71,6 +71,13 @@ jobs:
             node --check "$f" || { echo "SYNTAX FAIL: $f"; FAIL=1; }
           done < <(find scripts -name "*.mjs" -not -path "*/node_modules/*")
           exit $FAIL
+      # '${#' bash array-length inside jinja-templated surfaces (ansible
+      # playbooks/templates, template:-rendered repo files, scripts/*.j2)
+      # reads as a jinja2 '{#' comment opener and kills ansible's task
+      # loader — repo-sync-recover outage 2026-12-23. Runs here too because
+      # this lane's path filter covers scripts/** + .husky/**.
+      - name: Jinja-literal gate (${# bash expansion)
+        run: python3 scripts/ops/check-ansible-jinja-literals.py
 
   # Drift guards from the 2026-11-20 Jules half-purge: a lane marked
   # retired in the SSOT must not survive in an executor allowlist, and a

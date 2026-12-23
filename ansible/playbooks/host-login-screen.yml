@@ -183,7 +183,7 @@
               d=":${s##*X}"
               case " ${displays[*]} " in *" $d "*) ;; *) displays+=("$d");; esac
           done
-          [ "${#displays[@]}" -eq 0 ] && displays=(":0" ":1" ":20")
+          [ -z "${displays[*]:-}" ] && displays=(":0" ":1" ":20")
           auths=("$HOME/.Xauthority" "$run_dir/gdm/Xauthority" "$run_dir/.Xauthority")
 
           log "screen-timeout-daemon started (timeout=${TIMEOUT_SEC}s)"
