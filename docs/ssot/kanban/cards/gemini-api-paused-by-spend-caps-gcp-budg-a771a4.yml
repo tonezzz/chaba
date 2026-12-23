@@ -1,7 +1,7 @@
 id: gemini-api-paused-by-spend-caps-gcp-budg-a771a4
 title: Gemini API paused by spend caps + GCP budget at 90-100%
 column: doing
-updated: 2026-12-23 11:18
+updated: 2026-12-23 11:19
 priority: high
 tags:
 - ops
@@ -80,6 +80,10 @@ comms:
     monthly-cap live); all 4 voice lanes already on free-tier keys and working (tony 21 Live sessions today, kk
     1 post-stopgap, canary ok hourly); LiteLLM @paid legs dead -> chains degrade to $0 legs by design, hard-fail
     only for raw gemini-3.1-pro/3.5-flash callers; writing decision record + raising cap-vs-paused request
+- at: 2026-12-23 11:19
+  from: devin
+  text: 'raised request gemini-paid-project-gen-lang-client-0854-8d077c: Gemini paid project gen-lang-client-0854236591
+    is STILL spend-capped (live probe 2026-12-23: PAID+KK keys 429 monthly-ca'
 action:
   type: dispatch
   status: running
@@ -93,3 +97,17 @@ action:
 claim:
   since: 2026-12-23 11:09
   session: 20261223-111025-evidence-gmail-2026-12-06-acti
+requests:
+- id: gemini-paid-project-gen-lang-client-0854-8d077c
+  ask: 'Gemini paid project gen-lang-client-0854236591 is STILL spend-capped (live probe 2026-12-23: PAID+KK keys
+    429 monthly-cap; it burned ~$10 in ~5 days after the Dec-01 reset). All 4 voice lanes already ride free-tier
+    keys and work today; LiteLLM @paid legs fail->fallback by design; only raw gemini-3.1-pro/3.5-flash callers
+    hard-fail. Cap rolls over ~Jan-01 Pacific. Raise the cap now or keep paused?'
+  status: open
+  at: 2026-12-23 11:19
+  from: devin
+  options:
+  - keep-paused-til-jan1
+  - raise-cap-now
+  - raise-and-split-projects
+  suggested: keep-paused-til-jan1
