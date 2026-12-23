@@ -1,7 +1,7 @@
 id: fleet-chronic-job-failures-triage
 title: Chronic fleet job failures triage — 7d ledgers (2026-12-20)
 column: backlog
-updated: 2026-12-22 16:18
+updated: 2026-12-23 11:36
 brief: 'Failed user units are everywhere (idc03 25, tony-dell 13, idc02 12, tony-omen 10, con01 6) and the 7-day
   job-run ledgers show most are not one-offs. 100% failing: ci-master-transition-watch (531/531), chaba-pytest-suite
   (13/13), aihub-credit-usage-sweep (28/28). High-rate: wp-cam-snapshot 69%, timer-timeline-update 68%, house-timeline
@@ -77,4 +77,11 @@ comms:
     measured memory ceilings on mddb services and per-job cap vs runtime numbers. Note: the timeout kills are TimeoutStartSec,
     not RuntimeMaxSec. Also mddb-ops (:11026) wedged at ~16:10 today above its MemoryHigh; guarded restart restored
     it in <60s.'
+- at: 2026-12-23 11:36
+  from: chaba
+  text: 'Tier 1 fixed 2026-12-23: (1) mddb-backup green again - 2026-12-23 run rc=0 after the disk cleanup (the
+    2026-12-22 rc=1 was low headroom 38G<56G). (2) ci-master-transition-watch (531/531 failing): the job injects
+    GH_TOKEN from ~/.config/secrets/github-mcp.env, an expired 2026-11-07 token that overrode gh login. Refreshed
+    on tony-omen: valid gh hosts.yml copied from idc02 + both github-mcp token files refreshed; watcher now rc=0.
+    (3) chaba-pytest-suite (13/13): ModuleNotFoundError pandas under the'
 spec_verified: '2026-12-20'
