@@ -1,7 +1,7 @@
 id: job-chronic-chaba-system-report-con01
 title: Chronic job failure — chaba-system-report on con01
 column: review
-updated: 2026-12-23 00:26
+updated: 2026-12-23 20:08
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -53,6 +53,11 @@ comms:
   text: '[job-health-sweep] CHRONIC pin — chaba-system-report on con01 still failing: consec=14, failing since 2026-12-06,
     reasons: consecutive-failures:14'
   req: jhs-chronic-con01-job-chronic-chaba-system-report-con01-2026-12-23
+- at: 2026-12-23 20:08
+  from: devin
+  text: 'FIXED 2026-12-23: real code bug — render_markdown _BADGE[k] hard-index -> KeyError ''no-config'' when a
+    node reports a status outside the map. Patched to _BADGE.get(k,k) matching line 231. Pushed; next 07:xx run
+    green.'
 auto_done_when:
 - job_green:chaba-system-report@con01
 autonomy: t2
