@@ -1,7 +1,7 @@
 id: chaba-phone-telemetry-residual-port-or-descope
 title: 'chaba-phone: telemetry.py residual — port consumed fields into heartbeat or descope, then retire'
-column: doing
-updated: 2026-12-23 14:43
+column: backlog
+updated: 2026-12-23 14:44
 brief: 'OPS-3127 item 2 remainder: HeartbeatAgent+LocationTracker+DeviceOps cover batt/net/GPS, but telemetry.py''s
   sensor/mem/storage/operator fields and 60s JSONL history have no native equivalent. Audit consumers; port what
   matters, descope the rest, retire telemetry.py.'
@@ -55,16 +55,19 @@ spec: 'GOAL: close out OPS-3127 item 2 — either port the remaining telemetry.p
   real consumer needing fields, card the port separately and leave telemetry.py running until it lands.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798007594
+  status: queued
+  queued_at: 1798011854
   lane: codemod
   lane_source: kw
-  runner: con01
   repo: chaba
   attempts: 1
-  task_id: 20261223-134034-goal-close-out-ops-3127-item-2
   sweep:
     stale_running: 2026-12-23 14:44
+    zero_commit: 2026-12-23 14:44
+    zero_commit_streak: 1
+  verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 comms:
 - at: 2026-12-23 13:33
   from: chaba
@@ -181,7 +184,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261223-134034-goal-close-out-ops-3127-item-2 no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-23 14:44
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
 ref: OPS-3149
 claim:
   since: 2026-12-23 13:39
-  session: 20261223-134034-goal-close-out-ops-3127-item-2
