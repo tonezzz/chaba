@@ -1,0 +1,70 @@
+id: ansible-gate-strict-flip
+title: Flip KANBAN_ANSIBLE_GATE=strict — runbook
+column: backlog
+updated: 2026-12-23 15:25
+brief: 'OPS-3150 warn-burn-in ends here: flip the ansible-first gate to strict once dispositions are backfilled.
+  Prerequisites and order matter — card_schema.py must reach runner hosts BEFORE strict or the gate fails open silently.'
+priority: medium
+tags:
+- process
+- ansible
+spec: 'CONTEXT: OPS-3150 ansible-first gate shipped warn-default (KANBAN_ANSIBLE_GATE=warn) because ~203 live cards
+  predate the ansible: field. Warn mode is live on master: write-door warnings, claim-time warn logs/notes, UNCLAIMABLE
+  visibility, board-invariants A1 (queued) + A2 (backlog-debt count).
+
+
+  FLIP RUNBOOK (order matters):
+
+  1. DEPLOY card_schema.py fleet-wide FIRST: it is now a pinned runner tool (runner-tooling.manifest.json + sync-runner-tools.sh).
+  Run ansible/playbooks/deploy-runner-tools.yml (or audit-runner-tools.yml to verify) so every runner host has ~/.local/bin/card_schema.py
+  next to dispatch_repos.py — without it dr.ansible_disposition_gap fails open and strict mode silently does nothing
+  on runner-agent claims.
+
+  2. BACKFILL dispositions: board-invariants A2 reports the live count. Options: (a) triage pass stamping real dispositions
+  via /card-set {set:{ansible:...}} or board-cli card-set --ansible; (b) accept mass `na: predates OPS-3150 gate
+  — triated on next touch` stamp (honest but lazy — prefer (a) for queued/active cards at minimum); (c) flip strict
+  and let cards stall→disposition on demand (each stall costs a defer-note cycle).
+
+  3. FLIP: add KANBAN_ANSIBLE_GATE=strict to the kanban-dispatch and runner-agent unit Environment= (ansible-managed
+  units — find them via ssot.jobs.yml / ansible roles), deploy, restart units.
+
+  4. VERIFY: stage a test card with infra spec + no ansible: → confirm kanban-dispatch defer note + runner-agent
+  hold + A1 finding; then set ansible: na: test → confirm claim proceeds. Check /queue wait-reason shows the gap.
+
+  5. ROLLBACK: KANBAN_ANSIBLE_GATE=warn (or off) + restart — no code change needed.
+
+
+  DONE WHEN: strict active fleet-wide, a violating card verifiably held with a visible reason, and A2 count trending
+  down.'
+ref: OPS-3168
+comms:
+- at: 2026-12-23 15:25
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    mode, runbook, wait)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares count, stamp, stamping)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, demand)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-tooling-catalog-v2-unify-runner-to-4bb113'' (backlog/queued
+    shares bin, tooling)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-spec-freshness-scheduled-sweep'' (review/done shares stamp,
+    warn)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares confirm, door)'
+- at: 2026-12-23 15:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares lazy)'
