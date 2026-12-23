@@ -149,6 +149,22 @@ card_schema:
            citable evidence line; a 'stale' verdict on a ref the spec
            legitimately names (e.g. a card about a retired host) is a
            judgment call, not an automatic fail."
+  ansible: "optional — ansible-first disposition (card
+           ansible-gate-enforcement / OPS-3150, 2026-12-23). Required
+           when spec/brief references live infra (the same INFRA_RE
+           corpus as spec_verified: fleet hostnames, systemd units,
+           HA entity ids, tailscale names): set either a playbook
+           path — the change goes through scripts/ansible-run.sh /
+           ansible/playbooks/deploy-*.yml — or `na: <reason>`
+           recording why Ansible does not apply (local/repo work,
+           board-api surfaces, read-only diagnosis). A bare
+           na/none/- without a reason does not count — the recorded
+           triage is the point. card_schema.card_warnings warns at
+           the write door; KANBAN_ANSIBLE_GATE=strict holds the claim
+           in kanban-dispatch and runner-agent (default warn during
+           burn-in); board-invariants class A1 keeps queued violations
+           visible. The ansible-first skill's triage table is the
+           authority for what counts as `na`."
   ref: "optional CAT-NNNN display handle — the card id (filename) is
         canonical; comms/reports cite refs historically so a terminal
         card's ref is immutable history and is NEVER renumbered. Live

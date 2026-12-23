@@ -444,6 +444,14 @@ def ratelimit_scan_task(tid: str) -> None:
 # strict only after the readiness checklist (job
 # 2026-11-08-hands-off-waiting-cards) passes.
 WAITING_GATE = os.environ.get("KANBAN_WAITING_GATE", "warn")
+# OPS-3150 ansible-first gate (card ansible-gate-enforcement): a spec
+# citing live infra must record its ansible triage in a top-level
+# `ansible:` field (playbook path or `na: <reason>`) before claim.
+# KANBAN_ANSIBLE_GATE=off disables; warn (default, burn-in — the live
+# backlog predates the field) logs the gap at claim time; strict
+# defers the claim with a per-host note until the field lands.
+# Predicate: dispatch_repos.ansible_disposition_gap -> card_schema.
+ANSIBLE_GATE = os.environ.get("KANBAN_ANSIBLE_GATE", "warn")
 # Board-api base for lifecycle Telegram summaries (/publish fan-out —
 # noise policy lives server-side). Loopback on the writer host.
 PUBLISH_API = os.environ.get(
@@ -2336,6 +2344,22 @@ def main() -> int:
                           f"{dr.canon_repo(repo)} (no push: label and "
                           "`git push --dry-run` fails)")
                     continue
+                # OPS-3150 ansible-first gate: infra-touching specs
+                # must carry an `ansible:` disposition before claim.
+                # warn logs; strict holds via defer note — reversible,
+                # the next pass claims once the field lands.
+                if ANSIBLE_GATE != "off":
+                    agap = dr.ansible_disposition_gap(card)
+                    if agap:
+                        if ANSIBLE_GATE == "strict":
+                            changed |= _defer_note(
+                                p, card,
+                                f"ansible-first gate: {agap[:300]}")
+                            print(f"{card['id']}: deferred — "
+                                  "ansible-first gate")
+                            continue
+                        print(f"{card['id']}: ansible-first warn — "
+                              f"{agap[:160]}")
                 # waiting_cards eligibility gate (KNB-0928): R3/R4
                 # declared cards are NEVER claimed unattended; other
                 # ineligible cards defer only in strict mode (warn mode

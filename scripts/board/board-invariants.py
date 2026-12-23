@@ -164,7 +164,7 @@ def _blocked_by_targets() -> set:
 def check_cards():
     now = dt.datetime.now()
     finds = {k: [] for k in ("R1", "R2", "R3", "R4", "V1", "S1", "S2",
-                             "Q1", "D1")}
+                             "Q1", "D1", "A1")}
     pending_bb = []  # (cid, blocked_by) — resolved after the card scan
     for p in sorted(CARD_DIR.glob("*.yml")):
         try:
@@ -246,6 +246,19 @@ def check_cards():
                         f"{cid}: queued {age_h/24:.1f}d but {why} "
                         "(starved)")
 
+        # A1 (OPS-3150): a QUEUED card citing live infra with no
+        # `ansible:` disposition — the ansible-first gate holds it in
+        # strict mode and warns in warn mode; this class keeps the
+        # debt visible on the board even for YAML-bypass writes that
+        # skipped the board-api door warnings. Queued-scope only:
+        # backlog cards aren't in the claim pipeline yet and the gate
+        # catches them when they queue.
+        if col in ("backlog", "doing") and \
+                str(act.get("status") or "") == "queued":
+            agap = dr.ansible_disposition_gap(c)
+            if agap:
+                finds["A1"].append(f"{cid}: queued — {agap}")
+
         # D1 collects here; resolution needs the whole-board index so
         # it runs once after the scan, and only when something carries
         # blocked_by (the archive walk is the expensive half).
@@ -301,6 +314,7 @@ def write_alerts(finds):
         "V1": "done-missing-verify-evidence",
         "S1": "stale-running-claims", "S2": "parked-doing-claims",
         "Q1": "starved-queued-cards", "D1": "dangling-blocked-by",
+        "A1": "missing-ansible-disposition",
     }
     today = dt.date.today().isoformat()
     wrote = []
