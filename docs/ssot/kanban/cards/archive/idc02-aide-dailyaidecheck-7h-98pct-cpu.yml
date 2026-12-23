@@ -1,7 +1,7 @@
 id: idc02-aide-dailyaidecheck-7h-98pct-cpu
 title: idc02 dailyaidecheck ~7h at 98% CPU daily — scope audit (402min CPU on 2026-12-13 run)
 column: done
-updated: 2026-12-23 18:11
+updated: 2026-12-23 18:33
 brief: aide --update via dailyaidecheck.service running since 02:30 on idc02, 402min CPU at 98% single-core — ~7h
   wall for a daily integrity check is scope creep, not normal. Likely scanning grown paths (containers? mddb-backups?
   worktrees?). Audit /etc/aide/aide.conf + a daily check on other hosts for the same pattern; consider excluding
@@ -103,6 +103,13 @@ comms:
     nightly. Evidence: today 02:24->14:33 (~12h wall, ~14h CPU, ExecMainStatus=0); aide.log = 254M/day of diff noise
     (aide.log.0 222M Dec-21); Dec-22 run died on signal at 09:29. Remaining scanned giants (du): CascadeProjects
     45G (only dispatch-wt-* excluded — wt-* session worktrees NOT c'
+- at: 2026-12-23 18:33
+  from: chaba
+  text: '2026-12-23 Devin: Option A deployed (master d8acb45d6ed + fix). 99_z_chaba_excludes now 25 rules: added
+    CascadeProjects (all repos+worktrees), .local/share, backups, web-srv, .cache, devjev-nest-assets, dell-moved-*,
+    wt-salvage, tony-projects, audio-cpp-eval, .hermes, micro-bench, mddb-bench, venv-embeddings, .venvs, .opencode,
+    .npm, gods-eye-view, jev-bench, jev-student. KEPT under Full: all system dirs + /home/tony dotfiles (.config/.ssh/.gnupg/.local/bin).
+    Gotcha found: aide 0.18 lexer reject'
 action:
   type: dispatch
   status: done
