@@ -14,6 +14,8 @@ Tools:
   colab_pack_result    — read a pack's out/*.json results
   colab_tunnel_check   — probe the Colab tunnel (idc03 loopback / proxy alias)
   colab_model_probe    — 1-token chat through the LiteLLM gateway
+  colab_ui             — Colab web-UI fallback lane via the AI Hub bridge
+                          (navigate/capture/click/fill; see OPS-3161)
 
 Env:
   GDRIVE_REMOTE   rclone remote+path for the nest root (default gdrive:ada-nest)
@@ -622,6 +624,44 @@ def colab_model_probe(model: str = MODEL) -> str:
         return f"{model}: HTTP {e.code} {e.read().decode()[:160]}"
     except Exception as e:
         return f"{model}: {e}"
+
+
+_AIHUB_CMD = Path(os.environ.get(
+    "AIHUB_CMD",
+    str(Path(__file__).resolve().parents[2] / "scripts" / "ops" / "aihub-cmd.py")))
+
+
+@mcp.tool()
+def colab_ui(action: str, url: str = "", selector: str = "", text: str = "",
+             value: str = "", code: str = "", slug: str = "",
+             timeout: int = 240) -> str:
+    """Drive the Colab web UI through the AI Hub bridge (tony-dell Chrome).
+
+    Fallback lane for surfaces the notebook JS API / CDP loop cannot reach:
+    session dialogs, Connect button, quota pages, non-notebook Colab UI.
+    Actions: navigate, navigate_capture, click, fill, eval_js.
+    click/fill take selector OR text; fill takes value; eval_js takes code
+    (page globals like window.colab are NOT reachable — USER_SCRIPT world
+    does not share them, MAIN world is CSP-blocked on Colab).
+    navigate_capture dumps page text+rows to ~/.local/ai-hub/page-dumps/
+    on tony-dell; read it back with `aihub-cmd.py parse`.
+    Requires the AI Hub extension polling the bridge (60s cadence).
+    """
+    import subprocess
+    if not Path(_AIHUB_CMD).exists():
+        return f"ERROR: aihub-cmd.py not found at {_AIHUB_CMD}"
+    argv = ["python3", _AIHUB_CMD, "cmd", action]
+    for flag, v in (("--url", url), ("--selector", selector), ("--text", text),
+                    ("--value", value), ("--code", code), ("--slug", slug)):
+        if v:
+            argv += [flag, v]
+    argv += ["--timeout", str(timeout)]
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout + 60)
+    except subprocess.TimeoutExpired:
+        return f"ERROR: aihub-cmd timed out after {timeout}s"
+    out = (r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")
+    return out.strip()[:8000] or f"(no output, rc={r.returncode})"
 
 
 if __name__ == "__main__":

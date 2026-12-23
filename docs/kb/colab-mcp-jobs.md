@@ -633,3 +633,19 @@ critical. This is a measured pilot, not a duration guarantee.
   Colab V2 pack be resumed for cloned narration and assembly.
 - The Colab V2 pack currently has an explicit resume prerequisite; do not
   remove that hold while Mac video work is in progress.
+
+## Control-plane lane map (OPS-3161, 2026-12-23)
+
+One door — `mcp-colab` — routes each step to the right backend:
+
+| Step | Backend | Notes |
+|---|---|---|
+| Runtime lifecycle (open notebook, T4 select, Connect, cell-1 register, auto-queue) | `colab-t4-connect.service` → playwright over CDP Chrome :9228 (tony-macbook, fleet-adoptable per `colab-t4-connect-lane.md`) | only lane that can click Connect / pick GPU; hands-off verified 2026-12-23 (boot 6dd7d62c) |
+| Kernel cells on an attached notebook | `colab-mcp` (`colab` server key, googlecolab/colab-mcp) | needs `open_colab_browser_connection`; kernel busy on serve-worker |
+| Batch packs / queue / runtime registry / results | `mcp-colab` pack tools (Drive `ada-nest`) | managed runtimes only |
+| Colab web UI fallback (dialogs, session/quota pages, Connect nudge) | `mcp-colab.colab_ui` → AI Hub bridge on tony-dell | navigate/capture/click/fill; eval_js CSP-blocked, no `window.colab` access; 60s command poll |
+| Model serving | LiteLLM `colab-qwen3` alias → Colab tunnel | `colab_tunnel_check` / `colab_model_probe` |
+
+Failure ladder: `colab_queue_start` request → `colab-t4-connect.service`
+retry loop → `colab_ui` nudge (click Connect / accept dialogs) → card a
+`requests:` entry for Tony.

@@ -65,3 +65,34 @@ scripts/ops/aihub-cmd.py eval --url https://example.com --code '(() => document.
 
 - 2026-12-20: openrouter.ai enabled (allow_hosts + manifest 0.4.6); first
   OpenRouter key inventory captured; helper `aihub-cmd.py` added.
+
+## Colab lane (added 2026-12-23, OPS-3161)
+
+`colab.research.google.com` is already allowlisted (manifest host_permissions
++ live `allow_hosts` on tony-dell) and the dell Chrome profile is signed in
+as the Colab account. Verified live: `navigate_capture` on the
+ada-nest-job-console notebook returns full UI text; `click` resolves
+shadow-pierced text matches; `eval_js` is **CSP-blocked** on Colab
+(`unsafe-eval` not allowed) and even the USER_SCRIPT world cannot see page
+globals like `window.colab` — so kernel state is NOT reachable through
+this lane.
+
+What AI Hub *can* do on Colab: navigate, capture page text (notebook pages
+yield rich text; the SPA homepage needed the 0.4.7 shadow-DOM fix in
+`extractPage`), click/fill by selector or visible text — enough for
+Connect-button nudges, dialogs, and quota/session pages the notebook JS
+API can't see.
+
+Usage through the single door — `mcp-colab.colab_ui(action, ...)` wraps
+`aihub-cmd.py cmd <action>`; raw form:
+
+```bash
+scripts/ops/aihub-cmd.py cmd navigate --url https://colab.research.google.com/...
+scripts/ops/aihub-cmd.py cmd click --url <notebook-url> --text "Connect"
+scripts/ops/aihub-cmd.py cmd navigate_capture --url <notebook-url> --slug colab-nb
+```
+
+Division of labor (see `colab-mcp-jobs.md` lane map): runtime lifecycle +
+kernel cells stay on playwright-CDP (`colab-t4-connect.service`) and
+`colab-mcp`; the pack queue stays on `mcp-colab`; AI Hub is the fallback
+"eyes and simple hands" for Colab UI surfaces.
