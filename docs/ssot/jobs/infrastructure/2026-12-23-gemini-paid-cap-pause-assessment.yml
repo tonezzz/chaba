@@ -4,7 +4,7 @@ card: gemini-api-paused-by-spend-caps-gcp-budg-a771a4
 ref: OPS-2731
 host: con01 (dispatch worktree); probes hit idc03/idc02 over tailnet ssh
 date: 2026-12-23
-status: decision-requested
+status: decision-executed-verified
 
 context: >
   Evidence mails (Tony's Gmail, filed Archive/Finance/Receipts-Invoices +
@@ -72,7 +72,17 @@ cap_billing_model:
 
 decision:
   owner: "Tony — spend/console action (ai.studio/spend or payments console); agents verify+document only (gemini-billing-dunning-procedure step 3)"
-  request: "raised on card gemini-api-paused-by-spend-caps-gcp-budg-a771a4 via board-api /request — options: keep-paused-til-jan1 (recommended) / raise-cap-now / raise-and-finish-project-split"
+  outcome: "raise-cap-now — Tony answered board request gemini-paid-project-gen-lang-client-0854-8d077c at 2026-12-23 13:17 (+07)"
+  executed: "cap lifted in console ~11:40-11:50 +07 (before the board answer — wallet-watch flipped PAID+KK quota->ok between the 10:49 and 11:50 runs; last litellm spend-cap error 11:39:34)"
+  verification_2026-12-23_~16:00_+07:
+    direct_key_probes: "generateContent gemini-3.5-flash-lite ping per key in idc03 gemini-keys.env — ALL 5 keys HTTP 200 (PAID ...B7MQ, KK ...bheg, TONY ...9XlQ, FREE ...7CmQ, MICHAEL ...VPnw); PAID+KK were 429 spend-cap at ~11:15"
+    paid_tier_model: "PAID key gemini-3.5-flash -> HTTP 200 (paid-tier model, not free-eligible)"
+    litellm_paid_groups: "via LITELLM_KEY_CHABA on idc02 gateway: chat->200, tool-call->200, gemini-3.5-flash->200 'ok', gemini-3.5-flash-lite->200 'ok', gemini-embedding-2->200 (3072 dims) — paid legs serving, no fallback needed"
+    litellm_journal: "zero 'monthly spending cap' errors since 11:39:34; residual 429s are free-pool saturation (gemini-3.5-flash-free all-in-cooldown, gemini-3.1-pro-free daily-quota limit:0, or-free/cf daily caps) — unrelated to this card"
+    wallet_watch: "gemini-wallet-watch hourly on idc03: PAID=ok KK=ok TONY=ok MICHAEL=ok since 11:50 (TONY/MICHAEL flipped ok at 15:48 as free-tier daily quota reset)"
+    dependent_jobs: "gemini-ollama-proxy paid last-resort leg (idc03, mddb-gemini.env PAID key) — same uncapped key, service active; mddb-embed-probe ok. ada-embed-bench next run 2026-12-26 will hit the working PAID key. lane-budget.json KK latch (fp 1396498f14) is stale-but-inert — kk lane presents TONY fp; key itself uncapped now anyway."
+  watch_item: "cap amount Tony set is unknown — if paid-leg spend re-pauses before the ~Jan-01 Pacific rollover, wallet-watch quota->ok transitions will show it; observed pre-pause burn was ~$10/~5d with voice on paid, now lower with voice on free keys"
+  request: "raised on card gemini-api-paused-by-spend-caps-gcp-budg-a771a4 via board-api /request — options: keep-paused-til-jan1 / raise-cap-now / raise-and-finish-project-split — ANSWERED raise-cap-now"
   recommendation_rationale: >
     Keep paused until the ~Jan-01 Pacific rollover: (1) the $10/mo cap
     was Tony's own deliberate hard-stop after the 2026-10-13 prepaid
