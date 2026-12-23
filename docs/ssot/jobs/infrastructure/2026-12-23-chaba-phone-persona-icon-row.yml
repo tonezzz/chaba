@@ -1,0 +1,89 @@
+id: 2026-12-23-chaba-phone-persona-icon-row
+title: "chaba-phone v0.8.0 — home-screen persona icon row + identity-gated lane claims"
+card: chaba-phone-persona-icon-menu
+ref: OPS-3126
+parent_cards: honor-phone-native-app (IdentityGate v0.4.0), ada-hub-persona-media-pwa (lane model), chaba-phone-persona-icon-menu backend half -> ada-guest-lane-provision-guest-chaba-bac-8ebc3d (ADA-3133)
+date: 2026-12-23
+dispatch: 20261223-103433-feature-chaba-app-github-com-t
+status: implemented + build-verified; pushed to dell remote as dispatch/20261223-persona-icon-menu; on-device install attempted but phone adb dark (doze/FBE) — live verify pending
+
+lane_model_verified: |
+  Routing IS the endpoint+key pair — there is NO persona/ha_person param
+  on the voice WS wire (checked ada-voice realtime_provider). Personas.kt:
+  CHABA -> wss://idc03.../apps/ha/ada-tony/ws, KAELWTA -> /apps/ha/ada-kk/ws
+  (enum name misspelled KAELWTA, lane is kaewta), ADA_DEV ->
+  ws://100.75.102.88:8005/ws. Per-lane keys baked via BuildConfig
+  ADA_API_KEY_CHABA/KK/DEV from omen ~/.gradle/gradle.properties; shared
+  device_id. Each backend owns its banks/CMS/tool profile — Kaewta
+  structurally cannot see Tony banks (ssot.apps.ada-persona-lanes.yml,
+  ssot.apps.ada-persons.yml). SpeakerApi.match made lane-aware: queries
+  the TARGET lane's speaker store first, falls back to tony lane.
+
+app_changes: |
+  Repo clone /home/tony/chaba-phone-persona on tony-omen, branch
+  dispatch/20261223-persona-icon-menu, commit 92a7b90 (7 files,
+  +380/-40), PUSHED to dell remote (tony-dell:CascadeProjects/chaba-phone)
+  — new ref, non-destructive; merge to main = Tony's call. Rebased onto
+  1d26552 which already carries the sibling session's persona-tiles work
+  (f794044, ChabaModule.personaId) + v0.7.1/vc9 -> this is v0.8.0/vc10.
+  - Personas.kt: Persona.GUEST (ada-guest lane, renders 'soon' until
+    ADA_API_KEY_GUEST baked), per-persona claimants + homeRow flags,
+    restBase for per-lane REST, PersonaBus.apply = single write path
+    (pref persist + live ChabaService.setPersona WS reconnect — switching
+    mid-session ends the WS session and reconnects with the new lane's
+    endpoint+key, per spec 'simplest correct v1').
+  - ChabaHome.kt: PersonaRow composable above the module grid — one tap
+    per persona, active lane highlighted + named in top bar via
+    personaBadge; lock badge on lanes the verified identity cannot claim;
+    gate/claim status line under the row.
+  - IdentityGate.kt: verifiedSpeaker state from voice match ONLY
+    (owner_asserted deliberately excluded — it elevates to the
+    key-pinned owner, not a claimable identity), 10-min freshness TTL,
+    canClaim()/claimFor(); restricted lanes trigger the biometric+voice
+    gate on demand. Claim model: tony unlocks ALL lanes; kk claims
+    member lanes (kaewta etc.); guest lane unlocked for any verified
+    speaker once provisioned.
+  - MainActivity.kt: wires persona selection into the gate flow.
+  - SpeakerApi.kt: per-lane /api/speakers/match with tony-lane fallback.
+  - build.gradle.kts: ADA_API_KEY_GUEST plumbing (absent -> guest tile
+    disabled/'soon'), versionCode 10 / 0.8.0.
+  - README.md: v0.8.0 section documenting the row, claim model, guest
+    'soon' state.
+
+verified: |
+  - ./gradlew assembleDebug BUILD SUCCESSFUL on con01 (JDK17 at
+    ~/tools/jdk-17.0.21.1+2, secrets in ~/.gradle/gradle.properties).
+  - APK staged /tmp/chaba-phone-v080.apk (~63MB), scp'd to idc03.
+  - adb install -r to phone 100.92.65.6:39493 TIMED OUT (120s) then
+    `adb shell echo OK` also timed out — phone is dozing/FBE-locked,
+    adbd accepts TCP but does not answer shell. Same failure mode as
+    prior sessions; needs physical unlock or wake. NOT verified on-device.
+
+followups: |
+  - On-device verify once phone wakes: persona row renders, tap switches
+    lane (logcat ChabaService reconnect with new ws url), lock badges for
+    non-tony identity, guest tile shows 'soon'.
+  - Merge dispatch/20261223-persona-icon-menu -> main on
+    tonezzz/chaba-phone (dell remote has the branch).
+  - ADA-3133 ada-guest-lane-provision-guest-chaba-bac-8ebc3d (queued,
+    spec_verified stamped): provision ada-guest.service per
+    docs/kb/chaba-guest-service.md, mint ADA_API_KEY_GUEST -> omen
+    gradle.properties -> rebuild flips guest tile live.
+  - Concurrent-session note: mn01 dispatch landed persona tiles +
+    MY_PACKAGE_REPLACED + v0.7.1/vc9 on dell/main mid-session; resolved
+    by rebase + vc10. Watch for further chaba-phone dispatches racing
+    build.gradle.kts version fields.
+
+spec_coverage_input: |
+  persona icon row one-tap on home: done (PersonaRow composable, persisted
+    via PersonaBus.apply -> prefs + live reconnect)
+  switch applies to WS session params + memory-bank scope + tool perms:
+    done-by-construction — routing is endpoint+key; each lane backend owns
+    its banks/tools; no persona param exists to send (verified ada-voice)
+  persist selection + show active clearly: done (pref persist, top-bar
+    badge + row highlight)
+  mid-session switch = end WS + reconnect: done (ChabaService.setPersona)
+  biometric gate constrains claimable personas: done (canClaim/claimFor,
+    10-min voice-match TTL, tony=all, kk=member lanes)
+  backend per-session persona routing: verified existing (3 lanes live);
+    guest lane carded separately (ADA-3133)
