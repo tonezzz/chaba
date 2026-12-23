@@ -1,0 +1,128 @@
+id: chaba-phone-termux-offload-spec-gap
+title: 'chaba-phone-termux-offload: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2026-12-23 13:44
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-132529-goal-reduce-reliance-on-the-te covered only part of
+  chaba-phone-termux-offload''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-termux-offload — spec_coverage gap declared by dispatch 20261223-132529-goal-reduce-reliance-on-the-te
+  (outcome doc dispatch-outcome-20261223-132529-goal-reduce-reliance-on-the-te.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-termux-offload.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=chaba-phone-termux-offload sig=476a2392459bdc67 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 2. telemetry.py -> native: battery/wifi/sensors/GPS into heartbeat
+
+  - 3. dcim-sync-loop.sh -> native: MediaStore scan + upload to con01 immich-import or board-api relay
+
+  - 4. phoneapp.py kanban UI :8000 -> native screens or WebView
+
+
+  --- parent spec (context) ---
+
+  GOAL: reduce reliance on the Termux stack (doze/PowerGenius kills it; every revive currently needs adb or the
+  v3.11 watchdog injection). Migrate what the native app can do better into Chaba App (github.com/tonezzz/chaba-phone),
+  keeping Termux only for what genuinely needs it.
+
+
+  MIGRATION CANDIDATES (ranked by value/effort):
+
+  1. board-watch.py -> native: app already polls board-api for phone-cmd; add /board/attention polling -> Android
+  notifications. Trivial, kills a whole Termux service.
+
+  2. telemetry.py -> native: battery/wifi/sensors/GPS all available via Android APIs; app already has LocationTracker.
+  Merge into existing heartbeat.
+
+  3. dcim-sync-loop.sh -> native: MediaStore scan + direct upload to con01 immich-import (or board-api relay). Removes
+  the rsync-over-ssh dependency and the con01 key from the phone.
+
+  4. phoneapp.py kanban UI :8000 -> native screens or WebView. Medium effort.
+
+  5. nest-agent.py heartbeat/phone-cmd -> ALREADY native (PhoneCmdAgent v0.4.0). DONE.
+
+
+  STAYS IN TERMUX (no native path): sshd :8022 inbound shell, exec <cmd>, nmap scans, arbitrary scripts. Accept
+  this — Termux becomes the ''repair shell'' layer, not the primary service layer.
+
+
+  END STATE TARGET: Termux stack optional for daily operation; if it dies, only exec/nmap/sshd are lost — everything
+  user-facing keeps working via Chaba App.
+
+
+  VERIFY per item: kill the Termux service, confirm the native replacement covers the function, update MDDB chaba-phone/device-state
+  service manifest.
+
+
+  COORDINATION: read OPS-0061 comms + MDDB chaba-phone/device-state first; claim before hands-on. Sequence AFTER
+  chaba-app-v0-2 (doing) and persona-icon-menu land to avoid src collisions.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798008243
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-23 13:44
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-23 13:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-dcim-native-immich-sync'' (backlog/queued shares android,
+    dcim, direct, immich, import, mediastore)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload'' (review/done shares dcim, dependency,
+    exec, migrate, native, nmap)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-telemetry-residual-port-or-descope'' (doing/running
+    shares cover, gps, heartbeat, locationtracker, native, offload)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-board-webview-module'' (backlog/queued shares 8000,
+    native, offload, phoneapp, webview)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap'' (backlog/queued shares
+    20261223, com, github, icon, menu, persona)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward'' (review/done shares cmd, device, heartbeat,
+    native, wifi)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.37 > 0.7)'
+- at: 2026-12-23 13:44
+  from: chaba
+  text: auto-carded from chaba-phone-termux-offload's spec_coverage gap — dispatch 20261223-132529-goal-reduce-reliance-on-the-te
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-132529-goal-reduce-reliance-on-the-te.md)
+    carry the context
+ref: OPS-3152
