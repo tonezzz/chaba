@@ -1,0 +1,86 @@
+id: ci-guard-reject-bash-array-length-expans-3ee253
+title: 'CI guard: reject ''${#'' bash array-length expansion in ansible playbook shell blocks'
+column: backlog
+updated: 2026-12-23 14:09
+priority: medium
+program: chaba-ci
+tags:
+- ansible
+- ci
+- recurrence-preventer
+- repo-sync-recover
+spec: 'RECURRING BUG CLASS (verified 2026-12-23): ansible/playbooks/repo-sync-recover.yml failed to parse for ~1
+  day because a merge resurrected ''${#DATA_PAT[@]}'' — bash array-length expansion. ''${#'' is a jinja2 comment
+  opener ({#...#}), so ansible''s task loader dies with ''failed at splitting arguments, either an unbalanced jinja2
+  block or quotes'' and the whole playbook (incl. the tooling_refresh self-repair lane) cannot run. The file''s
+  own comments already warn about this sequence, but nothing enforces it.
+
+
+  WORK: add a cheap static check — either (a) a pre-commit/CI grep over ansible/**/*.yml + scripts/**/*.sh deployed-via-ansible
+  for the literal ''${#'' (false-positive risk low: legitimate uses are rare and can be allowlisted), or (b) extend
+  scripts/ops/ssot-validate or the existing playbook lint lane to run `ansible-playbook --syntax-check` on changed
+  playbooks in CI. Option (a) is simpler and catches the bug at commit time before merge.
+
+
+  DONE WHEN: a commit containing ''${#'' inside a playbook shell block fails CI/pre-commit with a pointer to the
+  ''[*]:-''/''[*]+'' emptiness-test pattern; repo-sync-recover.yml and existing playbooks pass clean.
+
+
+  REF: card timer-alert-idc02-ansible-repo-sync-tooling (the incident this prevents).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798009760
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+comms:
+- at: 2026-12-23 14:09
+  from: chaba
+  text: classified as free_lane (jevos conf 0.75)
+- at: 2026-12-23 14:09
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 14:09
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 14:09
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, false, sequence)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-profiles-live-write-race'' (review/done shares because,
+    clean, resurrected)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares containing, quote)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares enforce, tooling)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''rust-cards-dump-json-loader'' (backlog/idle shares expansion, loader)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-ci-prose-smell-recurrence-14'' (backlog/idle shares recurrence,
+    validate)'
+- at: 2026-12-23 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either, validate)'
+ref: OPS-3158
