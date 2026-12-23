@@ -1,7 +1,7 @@
 id: fleet-tooling-catalog-v2-unify-runner-to-4bb113
 title: Fleet tooling catalog v2 — unify runner-tool pins + software-versions + uncataloged ~/.local/bin audit
-column: doing
-updated: 2026-12-23 14:49
+column: review
+updated: 2026-12-23 14:50
 priority: medium
 program: chaba-ci
 tags:
@@ -58,7 +58,7 @@ spec: 'CONTEXT (verified 2026-12-23 on tony-dell): the runner-tool layer already
   on the existing audit schedule; contract tests pass; one full converge+audit cycle shows drift:false.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798008054
   lane: free_lane
   lane_source: kw
@@ -67,6 +67,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-141605-context-verified-2026-12-23-on
+  result: 'exit=0 re/devin-dispatch/tasks/20261223-141605-context-verified-2026-12-23-on/transcript.json | devin-task-20261223-141605-context-verified-2026-12-23-on.service:
+    Consumed 1min 43.691s CPU time over 33min 17.487s wall clock time, 1.1G memory peak.'
+  verified: false
 comms:
 - at: 2026-12-23 13:40
   from: chaba
@@ -185,7 +188,23 @@ comms:
     66 deploys absorbed from deleted local-bin-deploys.manifest.json, 5 external pointers into ssot.software-versions.yml,
     package_managed filters. audit-runner-tools.yml audits the whole catalog + new UNCATALOGED pass (report-only,
     never deletes); runner-drift-rearm.py splits actionable vs '
+- at: 2026-12-23 14:50
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261223-141605-context-verified-2026-12-23-on/transcript.json
+    | devin-task-20261223-1416'
+- at: 2026-12-23 14:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 14:50
+  from: chaba
+  text: pushed dispatch/20261223-141605-context-verified-2026-12-23-on to origin
+- at: 2026-12-23 14:50
+  from: chaba
+  text: 'auto-merge conflicts: scripts/devin/runner-tooling.manifest.json — card stays in review for manual resolution'
+- at: 2026-12-23 14:50
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: OPS-3151
 claim:
   since: 2026-12-23 14:15
-  session: 20261223-141605-context-verified-2026-12-23-on
+review_kind: verify
