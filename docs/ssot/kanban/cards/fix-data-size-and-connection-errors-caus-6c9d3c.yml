@@ -3,14 +3,14 @@ title: Fix data size and connection errors causing tool failures
 column: backlog
 updated: 2026-12-23 08:47
 verify: Verify tool calls handle larger payloads and connection errors without persistent failures.
-note: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
-  across retries. Error trace in previous session logs.
+note: User reported multiple tool failures (Google Drive, media control) due to data size or connection
+  persistent across retries. Error trace in previous session logs.
 ref: OPS-3105
 comms:
 - at: 2026-12-23 06:31
   from: ada
-  text: User reported multiple tool failures (Google Drive, media control) due to data size or connection persistent
-    across retries. Error trace in previous session logs.
+  text: User reported multiple tool failures (Google Drive, media control) due to data size or connection
+    persistent across retries. Error trace in previous session logs.
 - at: 2026-12-23 06:31
   from: chaba
   text: 'possible duplicate/overlap: live card ''fix-system-data-size-connection-errors-i-955305'' (backlog/idle
@@ -20,25 +20,37 @@ comms:
   text: raised a decision request — spec needs owner input
 - at: 2026-12-23 08:47
   from: tony
-  text: 'answered the-user-reported-tool-failure-9e260f: ★ Fix the tool failures within the ada-voice repository
-    where tool calls and backend integrations reside.'
+  text: 'answered the-user-reported-tool-failure-9e260f: ★ Fix the tool failures within the ada-voice
+    repository where tool calls and backend integrations reside.'
 - at: 2026-12-23 08:47
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-23 13:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 requests:
 - id: the-user-reported-tool-failure-9e260f
-  ask: The user reported tool failures related to data size and persistent connection errors across Google Drive
-    and media control, but the exact repository and host where these tools are implemented cannot be definitively
-    determined from the card text or potential overlap with card 'fix-system-data-size-connection-errors-i-955305'.
-    To proceed with fixing these failures, the owner must select the correct target repository and scope for the
-    error handling improvements.
+  ask: The user reported tool failures related to data size and persistent connection errors across Google
+    Drive and media control, but the exact repository and host where these tools are implemented cannot
+    be definitively determined from the card text or potential overlap with card 'fix-system-data-size-connection-errors-i-955305'.
+    To proceed with fixing these failures, the owner must select the correct target repository and scope
+    for the error handling improvements.
   options:
-  - ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations reside.
-  - Postpone this card until the duplicate card 'fix-system-data-size-connection-errors-i-955305' is resolved and
-    merged.
-  - Split the card into separate tasks for Google Drive and media control errors across respective service boundaries.
+  - ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations
+    reside.
+  - Postpone this card until the duplicate card 'fix-system-data-size-connection-errors-i-955305' is resolved
+    and merged.
+  - Split the card into separate tasks for Google Drive and media control errors across respective service
+    boundaries.
   status: answered
   at: 2026-12-23 07:24
   from: backlog-spec-enrich
-  answer: ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations reside.
+  answer: ★ Fix the tool failures within the ada-voice repository where tool calls and backend integrations
+    reside.
 awaiting_action: true
+spec: 'Fix the tool failures within the ada-voice repository where tool calls and backend integrations
+  reside, specifically addressing data size and connection errors causing Google Drive and media control
+  tool failures. Host: tony-dell. Constraints: do not invent new paths or endpoints beyond what is established
+  in the ada-voice backend. Testable done-condition: tool calls for Google Drive and media control successfully
+  execute and pass retries without crashing due to data size or persistent connection errors in the ada-voice
+  test suite.'
