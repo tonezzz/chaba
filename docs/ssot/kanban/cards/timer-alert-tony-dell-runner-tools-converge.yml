@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-runner-tools-converge
 title: Timer runner-tools-converge on tony-dell failing
 column: backlog
-updated: 2026-12-24 02:20
+updated: 2026-12-24 04:19
 priority: high
 auto_done_when:
 - job_green:runner-tools-converge@tony_dell
@@ -31,6 +31,12 @@ comms:
     Pattern each cycle: local self-pass OK (check/apply/audit/reaudit), fleet check OK, fleet APPLY fails ~5min
     in (latest: check OK 02:13:22, apply failed 02:18:48). Fleet targets: chaba-phone:con01:idc02:idc03:mn01:tony-macbook:tony-omen.
     NOTE: apply transcript is deleted by the scrip'
+- at: 2026-12-24 04:19
+  from: devin
+  text: 'Evidence (runner-tooling-catalog-gaps dispatch 04:17, mn01): fleet-apply leg failed a 6th consecutive cycle
+    — 04:14:19 apply start, FAILED 04:18:26 rc=1 (see /tmp/runner-converge-2698930/fleet-apply.txt on tony-dell,
+    deleted by EXIT trap). Local self-pass on tony-dell still succeeds (audit JSON 04:10:24). Fleet host list this
+    cycle: chaba-phone:con01:idc02:idc03:mn01:tony-macbook:tony-omen.'
 spec: 'Goal: Investigate why the last run of `runner-tools-converge.service` on `tony-dell` failed with result=exit-code
   on 12-23 16:18, resolve the underlying issue, and ensure the service runs successfully. Host: tony-dell. Repo:
   chaba. Constraints: Inspect the journal using `journalctl --user -u runner-tools-converge.service` on tony-dell
