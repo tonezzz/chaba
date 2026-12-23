@@ -1,7 +1,7 @@
 id: chaba-phone-agent-survives-app-update
 title: 'chaba-phone: ChabaService must auto-restart after app self-update (MY_PACKAGE_REPLACED)'
 column: doing
-updated: 2026-12-23 10:31
+updated: 2026-12-23 10:32
 brief: App update kills the takeover agent — add MY_PACKAGE_REPLACED receiver so ChabaService restarts itself after
   self-update.
 priority: medium
@@ -28,6 +28,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261223-103210-found-2026-12-23-during-ops-31
 comms:
 - at: 2026-12-23 10:13
   from: chaba
@@ -109,6 +110,17 @@ comms:
 - at: 2026-12-23 10:31
   from: mn01
   text: claimed
+- at: 2026-12-23 10:32
+  from: chaba
+  text: started devin-task-20261223-103210-found-2026-12-23-during-ops-31 on mn01 (dispatch)
+- at: 2026-12-23 10:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): `adb shell am start` on chaba-phone can make subsequent adb calls in the same
+    ss; render-jobs `--install` + `condition_path` is the clean pre-merge pattern: timer; [phone-watchdog-v33-live-verify-deploy]
+    DONE — verdict NEGATIVE, v3.3 NOT deploy; "On MagicOS 9/FBE, EVERYTHING remote is unlock-gated: adbd TLS, Tailscale,
+    Termu; "adb tcpip :5555 does NOT survive reboot on chaba-phone (no persist.adb.tcp.port; Concurrent dispatches
+    can share the phone''s adb transport (to'
 ref: OPS-3125
 claim:
   since: 2026-12-23 10:31
+  session: 20261223-103210-found-2026-12-23-during-ops-31
