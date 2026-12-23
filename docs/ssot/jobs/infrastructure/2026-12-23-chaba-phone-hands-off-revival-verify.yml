@@ -1,0 +1,116 @@
+id: 2026-12-23-chaba-phone-hands-off-revival-verify
+title: "chaba-phone — hands-off revival LIVE VERIFY: native revive verb + wireless-debugging persistence"
+card: chaba-phone-hands-off-revival-spec-gap
+parent_card: chaba-phone-hands-off-revival
+parent_trail: 2026-12-23-chaba-phone-hands-off-revival.yml
+ref: OPS-3121
+date: 2026-12-23
+dispatch: 20261223-095027-remainder-of-chaba-phone-hands
+host: mn01 (dispatch), idc03 (adb/watchdog), tony-omen (chaba-phone repo)
+status: verified-live — all three remainder spec items pass
+
+incident_timeline: |
+  Phone rebooted ~09:11 +07 (uptime "up 42min" at 09:53; ssh_fail_since
+  09:11:03 in watchdog status). FBE withheld BOOT_COMPLETED until first
+  unlock; wireless-debugging TLS came up at 09:48 on NEW port 39493
+  (was 35179 pre-reboot) — pairing keys persisted, NO re-pairing.
+  Termux stack stayed dead post-unlock AGAIN (Termux:Boot best-effort
+  failure #3). v0.7.0 APK installed 09:41:53 by the OPS-3032 session —
+  but built from a PRE-MERGE tree: versionName=0.7.0 yet PhoneCmdAgent
+  allowlist lacked 'revive' (e7de017 merged into main only at 09:42,
+  merge 64c5b87). Watchdog v3.10→v3.12 (OPS-3032 heartbeat consumption)
+  recovered the stack ~09:52-09:58 via adb widget-thaw pokes each time
+  it was killed.
+
+item1_native_revive_VERIFIED: |
+  chaba-phone main@64c5b87 (e7de017 revive + 6f779ed v0.7.0) built
+  assembleDebug rc=0 on tony-omen; app-debug.apk streamed to idc03 and
+  `adb install -r` at 10:02:54 (versionCode=8 versionName=0.7.0,
+  identical to stale install — replace, not downgrade).
+
+  bashrc/start-all.sh hook VERIFIED on-device via ssh:
+      ~/.bashrc:5  ( flock -n 9 || exit 0; bash ~/start-all.sh ) 9>>~/start-all.lock >>~/start-all.log 2>&1 &
+  Every interactive Termux session self-heals the stack — the revive
+  verb's TermuxActivity launch is sufficient; no manual step needed.
+
+  LIVE KILL+REVIVE (watchdog stopped to isolate the native path —
+  v3.12 cannot suppress pokes during an outage by design, see
+  redundancy_note):
+    10:11:18  phone-cmd: revive posted on honor-phone-devnest-edge-eval
+    10:11:24  adb shell am force-stop com.termux  (sshd/svc.sh/phoneapp/
+              nest-agent all dead, verified 0 procs, :8022 refused)
+    10:11:54  logcat: TermuxActivity LAUNCHER + explicit + widget
+              shortcut STARTs from uid 10260 (dev.chaba.phone.debug),
+              launchedFromPackage=dev.chaba.phone.debug — spec-ordered
+              intent cascade; TermuxService probe "not found" (expected,
+              not exported)
+    ~10:11:53 sshd pid up; bashrc -> flock-guarded start-all.sh
+    10:11    [chaba-phone] card report: "revive: launcher=sent |
+              activity=sent | widget=sent | service=sent -> stack
+              answering (phoneapp/sshd up)"
+    10:12    ssh :8022 OK; exactly 5 svc.sh supervisors (board-watch,
+              phoneapp, telemetry, dcim-sync, nest-agent); phoneapp :8000
+              -> 200
+  Kill->sshd+5svc <60s. Board-comm trigger path verified end-to-end.
+
+item2_wireless_debugging_persistence_VERIFIED: |
+  Tony enabled Wireless debugging once (Developer options) and rebooted
+  (~09:11-09:40 window). Post-reboot adbd TLS returned on a NEW
+  ephemeral port (39493 vs pre-reboot 35179) WITHOUT re-pairing —
+  idc03's existing adb keys connected immediately (`adb connect` ->
+  "already connected", shell + install worked). Port randomizes per
+  boot; pairing persists while the toggle stays on. MagicOS 9 verdict:
+  PERSISTS. Watchdog regained its adb endpoint at 09:48:28 and self-
+  healed the stack via the poke path — layer-1 (watchdog) works again
+  for freeze cases; layer-2 (native revive) covers dead-Termux/ep=none.
+
+item3_bashrc_hook: |
+  VERIFIED-PRESENT (was the open caveat) — see item1. ~/.bashrc line 5
+  flock-guarded start-all.sh &; also ~/.termux/boot/00-start.sh exists
+  (Termux:Boot path, still best-effort post-FBE — unchanged conclusion:
+  revive IS the fix).
+
+item4_redundancy_note: |
+  Both paths verified live in the same hour: watchdog adb poke-thaw
+  recovered the stack at 09:52/09:58/10:00 whenever Termux was killed
+  while adb was up; native revive recovered it at 10:11 with the
+  watchdog stopped. IMPORTANT refinement: phone-watchdog v3.12's
+  app-heartbeat suppression (OPS-3032) defers to the Chaba App FGS —
+  BUT every failed ssh probe refreshes APP_POKE_HOLD_UNTIL=+1800s, so
+  during a REAL outage the watchdog always wins the race when adb is
+  reachable. Native revive's unique value is exactly the ep=none case
+  (wireless debugging off/dead) — which is also when adb tcpip 5555
+  doesn't exist. The two layers remain disjoint and complementary.
+
+side_effects_and_fixes: |
+  - SYSTEM_ALERT_WINDOW was default-DENIED on dev.chaba.phone.debug
+    (appops get -> default). Granted remotely:
+    `adb shell appops set dev.chaba.phone.debug SYSTEM_ALERT_WINDOW allow`
+    — equivalent to Tony's pending manual grant; reversible via
+    `appops set ... default`. WITHOUT it revive's background
+    TermuxActivity start would be silently dropped (BAL) — this grant
+    is LOAD-BEARING for the revive verb, not optional.
+  - Stale-APK hazard: the 09:41:53 v0.7.0 install predated the e7de017
+    merge — phone ran 0.7.0 WITHOUT revive for ~20min. Version strings
+    alone don't prove feature content; verify allowlist/behavior.
+  - App-update gap (NEW finding, carded): `adb install -r` kills
+    ChabaService and it does NOT auto-restart — START_STICKY pending
+    start stayed callStart=false >5min while device locked/cached.
+    Recovery needed `am start MainActivity` + `run-as dev.chaba.phone.debug
+    am startservice --user 0 ...ChabaService`. The agent that exists to
+    survive Termux death should also survive its own app update.
+  - phone-watchdog was stopped ~09:55-10:13 for test isolation and
+    restarted (v3.12 active, app-heartbeat suppression engaged:
+    "app heartbeat fresh, wake skipped").
+  - Concurrent-session note: a second dispatch was iterating watchdog
+    v3.10->v3.12 on idc03 during this test (restarts at 09:58:27,
+    10:00:20) — it recovered Termux twice mid-test before the final
+    isolated run.
+
+verification_evidence: |
+  - card comms honor-phone-devnest-edge-eval @10:11: [chaba-phone]
+    revive report (sent x4 -> stack answering)
+  - logcat uid-10260 TermuxActivity/widget STARTs @10:11:54+10:11:59
+  - ssh idc03 -> phone :8022 OK @10:12; 5 svc.sh procs; phoneapp 200
+  - watchdog status json: adb_endpoint 100.92.65.6:39493,
+    app_heartbeat_age_s fresh, ssh ok post-restart
