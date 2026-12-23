@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
 column: doing
-updated: 2026-12-23 20:58
+updated: 2026-12-23 21:04
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -127,6 +127,13 @@ comms:
     via /v1/search filter {ts:{exists:false}} (MetaFilter exists op, mddb>=2.19) — reaches EXACTLY the ts-less set
     server-side, ~36s/page, 3 workers, ~14min for 114k docs. (2) The residue is much younger than assumed: all ~112-116k
     ts-less docs have key/ts_end range 2026-12-07..1'
+- at: 2026-12-23 21:04
+  from: devin
+  text: 'dry-run done + spool verified: 103,674 unique ts-less residue docs (spool 112,196 lines / ~8.5k boundary
+    dupes deduped). Spec default --days 21 yields ZERO candidates — residue is only 10-16d old (ts_end 2026-12-07..13;
+    meta.ts stamping cut over ~Dec-13). Proceeding with --apply --days 10 per spec-sanctioned override: all residue
+    is past 10d and stays that way; docs are invisible to every meta-filtered read anyway. Full NDJSON backup on
+    disk at ~/backups/mddb-cms-jobruns-residue-20261223 (restor'
 ref: OPS-3190
 claim:
   since: 2026-12-23 20:21
