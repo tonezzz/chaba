@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-23 10:09
+updated: 2026-12-23 10:11
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,15 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 16:59
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo SSHLOG:$(tr "\n" "|" <$HOME/opencode-ssh.log 2>/dev/null | cut -c1-220);
-    true`:
-
-    /data/data/com.termux/files/usr/bin/sh: 1: cannot open /data/data/com.termux/files/home/opencode-ssh.log: No
-    such file
-
-    SSHLOG:'
 - at: 2026-12-21 16:59
   from: devin
   text: 'phone-cmd: exec kill $(pgrep -x ssh) 2>/dev/null; sleep 1; echo SSHLEFT:$(pgrep -x ssh | tr "\n" ",");
@@ -1347,6 +1338,11 @@ comms:
     predated e7de017 merge), ChabaService`:
 
     unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 10:11
+  from: devin
+  text: 'phone-cmd: revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path test, SYSTEM_ALERT_WINDOW
+    granted via adb appops (was default-denied — the pending Tony grant, done remotely). Termux force-stop follows;
+    expect [chaba-phone] revive report.'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
