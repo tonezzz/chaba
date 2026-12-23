@@ -29,6 +29,11 @@ PASS=0; FAIL=0
 ok()   { PASS=$((PASS+1)); echo "ok   $*"; }
 bad()  { FAIL=$((FAIL+1)); echo "FAIL $*"; }
 check(){ if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+# git-piped checks use `grep 'pat' >/dev/null`, never `grep -q`: under
+# pipefail, grep -q exits on first match and upstream git dies of
+# SIGPIPE (141) — a ~2/3 flake on `git log | grep -q` (card
+# vault-yml-multi-writer-conflict-secrets-c36908, 2026-12-23). grep
+# without -q drains stdin so upstream always exits 0.
 
 # --- fixture ---------------------------------------------------------------
 git init --bare --initial-branch=master "$TMP/origin.git" >/dev/null 2>&1
@@ -98,9 +103,9 @@ wait $BGPID; rc_b=$?
 check "A: kanban-commit exits 0 under parallel writer" "[ $rc_a -eq 0 ]"
 check "A: parallel session writer finished"             "[ $rc_b -eq 0 ]"
 check "A: board commit reached origin" \
-  "git -C '$TMP/origin.git' log master --format=%s | grep -q 'board: live card updates'"
+  "git -C '$TMP/origin.git' log master --format=%s | grep 'board: live card updates' >/dev/null"
 check "A: parallel commits reached origin" \
-  "git -C '$TMP/origin.git' log master --format=%s | grep -q 'other commit 3'"
+  "git -C '$TMP/origin.git' log master --format=%s | grep 'other commit 3' >/dev/null"
 check "A: served replayed onto upstream" \
   "git -C '$TMP/served' merge-base --is-ancestor origin/master HEAD"
 
@@ -164,7 +169,7 @@ out_d="$(cd "$TMP/other" && git commit -m "inbox draft outside served" 2>&1)"
 check "D: focus-inbox commit outside served warns" \
   "grep -qi 'single-writer' <<<\"$out_d\""
 check "D: warning commit still succeeds (warn-only)" \
-  "git -C '$TMP/other' log -1 --format=%s | grep -q 'inbox draft outside served'"
+  "git -C '$TMP/other' log -1 --format=%s | grep 'inbox draft outside served' >/dev/null"
 
 # served checkout stays silent for the same write
 printf 'title: served-draft\n' > "$TMP/served/docs/ssot/focus-inbox/served-draft.yml"
@@ -217,7 +222,7 @@ printf 'id: bad\ntitle: fixed\n' \
 bash "$KANBAN_COMMIT" >/dev/null 2>"$TMP/f2.err"; rc_f2=$?
 check "F: sweep recovers once YAML is fixed" "[ $rc_f2 -eq 0 ]"
 check "F: fixed card pushed to origin/master" \
-  "git -C '$TMP/origin.git' show master:docs/ssot/kanban/cards/bad-card.yml | grep -q 'fixed'"
+  "git -C '$TMP/origin.git' show master:docs/ssot/kanban/cards/bad-card.yml | grep 'fixed' >/dev/null"
 
 # --- G: board write flock (board-api-writes-eaten-by-autostash-pops) ------
 # safe-pull holds the board write flock across the pull: board-api's
@@ -281,9 +286,9 @@ wait $GPID
 check "G: pull blocked until writer committed, then exited 0" \
   "[ \$(cat '$TMP/g3.rc') -eq 0 ]"
 check "G: raced write survives the pull in HEAD" \
-  "git -C '$TMP/served' show HEAD:docs/ssot/kanban/cards/raced.yml | grep -q 'raced write'"
+  "git -C '$TMP/served' show HEAD:docs/ssot/kanban/cards/raced.yml | grep 'raced write' >/dev/null"
 check "G: no autostash retained for the raced write" \
-  "! git -C '$TMP/served' stash list | grep -qi autostash"
+  "! git -C '$TMP/served' stash list | grep -i autostash >/dev/null"
 
 # --- H: card semantic divergence -> union merge (incident 2026-10-23) --
 # A card written on both sides used to stall the rebase until the step
@@ -346,7 +351,7 @@ check "H: served card comms unioned" \
   "grep -q 'served-done' '$DIVCARD' && grep -q 'origin-doing' '$DIVCARD'"
 check "H: newer side column won (done)" "grep -q 'column: done' '$DIVCARD'"
 check "H: union reached origin" \
-  "git -C '$TMP/origin.git' show master:docs/ssot/kanban/cards/card-div.yml | grep -q 'served-done'"
+  "git -C '$TMP/origin.git' show master:docs/ssot/kanban/cards/card-div.yml | grep 'served-done' >/dev/null"
 check "H: no card .local-conflict left behind" \
   "! ls '$TMP/served/docs/ssot/kanban/cards/'*.local-conflict-* >/dev/null 2>&1"
 check "H: no rebase in progress" \
@@ -636,7 +641,7 @@ check "L2: stash side preserved as .local-conflict sidecar" \
 check "L2: sidecar holds the raced write, not HEAD" \
   "grep -q 'raced-write-on-deleted-card' '$TMP/served/docs/ssot/kanban/cards/card-pop2.yml.local-conflict-'*"
 check "L2: no autostash retained" \
-  "! git -C '$TMP/served' stash list | grep -qi autostash"
+  "! git -C '$TMP/served' stash list | grep -i autostash >/dev/null"
 
 # L3: reconcile folds a preserved sidecar back into the canonical card
 # (the EXIT-trap reconcile can't run here — the fixture checkout has
@@ -718,7 +723,7 @@ check "M: resolved file still compiles (no SyntaxError)" \
 check "M: stash side preserved as .local-conflict sidecar" \
   "ls '$TMP/served/tool.py.local-conflict-'* >/dev/null 2>&1 && grep -q 'local-dirty' '$TMP/served/tool.py.local-conflict-'*"
 check "M: autostash retained for manual recovery" \
-  "git -C '$TMP/served' stash list | grep -qi autostash"
+  "git -C '$TMP/served' stash list | grep -i autostash >/dev/null"
 check "M: HEAD contains upstream despite the failure" \
   "git -C '$TMP/served' merge-base --is-ancestor origin/master HEAD"
 check "M: no unmerged entries left behind" \
@@ -739,7 +744,7 @@ git -C "$TMP/served" add scripts/board/stale.py
 bash "$KANBAN_COMMIT" >/dev/null 2>"$TMP/n.err"; rc_n=$?
 check "N: sweep refuses a staged code file" "[ $rc_n -ne 0 ]"
 check "N: stale code not committed" \
-  "! git -C '$TMP/served' log -1 --format=%H | xargs -I{} git -C '$TMP/served' show --name-only --format= {} | grep -q 'scripts/board/stale.py'"
+  "! git -C '$TMP/served' log -1 --format=%H | xargs -I{} git -C '$TMP/served' show --name-only --format= {} | grep 'scripts/board/stale.py' >/dev/null"
 check "N: refusal explained on stderr" \
   "grep -qi 'out-of-scope staged' '$TMP/n.err'"
 # staged deletion of an out-of-scope file must be refused too
@@ -767,7 +772,7 @@ git -C "$TMP/served" add docs/ssot/kanban/ssot.kanban.yml
 bash "$KANBAN_COMMIT" >/dev/null 2>"$TMP/o.err"; rc_o=$?
 check "O: sweep refuses staged ssot.kanban.yml" "[ $rc_o -ne 0 ]"
 check "O: stale prose not committed" \
-  "! git -C '$TMP/served' log -1 --format=%H | xargs -I{} git -C '$TMP/served' show --name-only --format= {} | grep -q 'ssot.kanban.yml'"
+  "! git -C '$TMP/served' log -1 --format=%H | xargs -I{} git -C '$TMP/served' show --name-only --format= {} | grep 'ssot.kanban.yml' >/dev/null"
 check "O: refusal explained on stderr" \
   "grep -qi 'stale prose staged' '$TMP/o.err'"
 
@@ -832,7 +837,7 @@ check "P2: kanban-commit exits 0 on vault.yml pull conflict" "[ $rc_p2 -eq 0 ]"
 check "P2: upstream vault content won via kanban pull" \
   "grep -q '757073747265616d32' '$TMP/served/$VAULTP'"
 check "P2: board commit reached origin" \
-  "git -C '$TMP/origin.git' log master --format=%s | grep -q 'board: live card updates'"
+  "git -C '$TMP/origin.git' log master --format=%s | grep 'board: live card updates' >/dev/null"
 # P3: merge-fallback leg (SAFE_PULL_NO_REBASE) — mid-merge --theirs is
 # upstream, same GENERATED_RE gate
 printf '$ANSIBLE_VAULT;1.1;AES256\n6c6f63616c33\n' > "$TMP/served/$VAULTP"
