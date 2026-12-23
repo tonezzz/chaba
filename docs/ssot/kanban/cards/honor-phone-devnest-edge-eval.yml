@@ -30,12 +30,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
 ref: OPS-0061
 comms:
 - at: 2026-12-21 17:01
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec ssh -vv -f -N -oExitOnForwardFailure=yes -oBatchMode=yes -oStrictHostKeyChecking=accept-new
-    -L4096:100.123.163.11:4`:
-
-    SSHRC:0'
-- at: 2026-12-21 17:01
   from: devin
   text: 'phone-cmd: exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w H:%{http_code} --max-time
     6 http://127.0.0.1:4096/global/health 2>&1; echo R:$?; curl -sS -o /dev/null -w HH:%{http_code} --max-time 6
@@ -1348,6 +1342,13 @@ comms:
 
     {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
     "wifi_rssi": -57, "uptime": "up 1 hour, 0 minute", "last_gps": null, "last_telemetry": "2026-12-23T03:09:55.827323+00:00"}'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status — post-unlock check: is native agent (chaba-phone-native) polling board-api
+    after FBE gate lifted?`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 33.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -56, "uptime": "up 1 hour, 1 minute", "last_gps": null, "last_telemetry": "2026-12-23T03:09:55.827323+00:00"}'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
