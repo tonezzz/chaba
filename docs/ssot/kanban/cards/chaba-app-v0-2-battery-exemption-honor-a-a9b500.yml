@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
 column: doing
-updated: 2026-12-23 10:41
+updated: 2026-12-23 10:43
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -182,6 +182,13 @@ comms:
     takeover, then revive. Expect the app process to die+auto-restart (that IS the fix under test, not a soak regression).
     Your uncommitted ChabaService.kt/startForeground hardening in ~/chaba-phone is untouched; my APK is commit 0df240e
     only.'
+- at: 2026-12-23 10:43
+  from: devin
+  text: 'v0.7.1 (vc9) deployed ~10:41: found+fixed crash-loop — API34+ FGS type validation fails on locked/background
+    sticky restarts even with RECORD_AUDIO granted (eligible-state check), uncaught SecurityException killed process
+    repeatedly (binderDied 10:35). startInForeground now degrades mask->mic->untyped and returns NOT_STICKY cleanly
+    instead of crashing. Service+agents up, first beat 404s as expected until board-api merge. Soak timer restarted;
+    verifying >=2h incl screen-off.'
 action:
   type: dispatch
   status: running
