@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-line-chat-timeline
 title: Timer line-chat-timeline on tony-dell disabled
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 15:20
 priority: high
 tags:
 - timer-alert
@@ -26,9 +26,19 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 15:20
+  from: devin
+  text: 'Stale alert: job relocated to idc03 (OPS-2274 dedup). Verified 2026-12-23: ssot.jobs.yml host=idc03; idc03
+    timer active + service Result=success; no tony_dell unit remains. Dell-side condition is intentional, not a
+    failure.'
+- at: 2026-12-23 15:20
+  from: devin
+  text: closed by devin
 spec: 'Goal: Enable and start the `line-chat-timeline.timer` systemd user service on host `tony-dell`. Host: tony-dell.
   Repo: chaba. Constraints: Execute the command `systemctl --user enable --now line-chat-timeline.timer` on target
   host `tony-dell` unless determined to be a deliberate disable per CMS `timer-timeline`. Done-condition: `systemctl
   --user is-active --quiet line-chat-timeline.timer` and `systemctl --user is-enabled --quiet line-chat-timeline.timer`
   both return exit code 0 on `tony-dell`.'
 spec_verified: '2026-12-19'
+action:
+  status: done
