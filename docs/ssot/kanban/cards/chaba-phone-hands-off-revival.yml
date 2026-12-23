@@ -1,7 +1,7 @@
 id: chaba-phone-hands-off-revival
 title: 'chaba-phone: hands-off revival — native revive verb + persistent wireless debugging'
-column: doing
-updated: 2026-12-23 09:18
+column: review
+updated: 2026-12-23 09:25
 brief: 'Make chaba-phone recovery hands-off except the unavoidable FBE first-unlock-after-reboot. Three layers:
   (1) Chaba App gains phone-cmd verb ''revive'' that fires a Termux launch intent directly (no adb) -> Termux session
   -> start-all.sh; (2) wireless debugging re-enabled once by Tony so idc03 phone-watchdog regains its adb poke-thaw
@@ -47,7 +47,7 @@ spec: 'CONTEXT: 2026-12-23 morning — phone rebooted ~23:00, FBE withheld BOOT_
   first; claim before hands-on. Repo: github.com/tonezzz/chaba-phone.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797991181
   lane: free_lane
   lane_source: kw
@@ -56,6 +56,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-091517-context-2026-12-23-morning-pho
+  result: 'exit=0 hare/devin-dispatch/tasks/20261223-091517-context-2026-12-23-morning-pho/transcript.json | devin-task-20261223-091517-context-2026-12-23-morning-pho.service:
+    Consumed 1min 2.754s CPU time over 3min 43.455s wall clock time, 1.3G memory peak.'
+  verified: true
 comms:
 - at: 2026-12-23 08:59
   from: chaba
@@ -168,10 +171,36 @@ comms:
     takeover only on refused connections), manifest gains SYSTEM_ALERT_WINDOW+queries. assembleDebug rc=0. Termux:Boot
     gap diagnosed: post-FBE-unlock delivery is best-effort — revive IS the fix. Wireless-debugging test + live kill/revive
     verify blocked on phone being offline + Tony a'
+- at: 2026-12-23 09:25
+  from: tony-omen
+  text: 'finished (ok): exit=0 hare/devin-dispatch/tasks/20261223-091517-context-2026-12-23-morning-pho/transcript.json
+    | devin-task-20261223-09'
+- at: 2026-12-23 09:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-23 09:25
+  from: chaba
+  text: pushed dispatch/20261223-091517-context-2026-12-23-morning-pho to origin
+- at: 2026-12-23 09:25
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-23 09:25
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-23 09:25
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-23 09:25
+  from: chaba
+  text: auto-merged 3c2a720e (dispatch/20261223-091517-context-2026-12-23-morning-pho) → origin/master
+- at: 2026-12-23 09:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-091517-context-2026-12-23-morning-pho,
+    branch dispatch/20261223-091517-context-2026-12-23-morning-pho'
 ref: OPS-3119
 claim:
   since: 2026-12-23 09:13
-  session: 20261223-091517-context-2026-12-23-morning-pho
 requests:
 - id: wireless-debugging-persistence-test-need-4d9ac9
   ask: 'Wireless-debugging persistence test needs Tony: enable Wireless debugging once in Developer options on chaba-phone,
@@ -187,3 +216,4 @@ requests:
   - skip the adb test — rely on native revive only
   - also grant Display-over-other-apps to Chaba App now
   suggested: done — wireless debugging enabled + rebooted, verify now
+review_kind: verify
