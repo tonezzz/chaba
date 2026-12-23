@@ -5215,10 +5215,14 @@ jobs:
   - /usr/bin/rsync -a --delete -e "ssh -F /dev/null -i %h/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=10
     -o StrictHostKeyChecking=accept-new" tony@100.102.134.91:%h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/board2/
     %h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/board2/
+  - /usr/bin/rsync -a --delete -e "ssh -F /dev/null -i %h/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=10
+    -o StrictHostKeyChecking=accept-new" tony@100.102.134.91:%h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/needs-you/
+    %h/CascadeProjects/chaba-tony-dell/stacks/web/public/apps/needs-you/
   note: 'Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed
     ad-hoc fleet timer in the 2026-11-27 census; spec mirrors the live unit. Interim for OPS-0731 — rsyncs
-    rendered board statics from idc03 every 2 min (two ExecStarts: board + board2). No Persistent in hand
-    unit — kept off.'
+    rendered board statics from idc03 every 2 min (ExecStarts: board + board2 + needs-you; needs-you
+    added 2026-12-23 SYS-3116 — new static apps do NOT propagate to the tony-dell edge until listed
+    here). No Persistent in hand unit — kept off.'
 - id: kk-mac-model-status
   name: Refresh kk-mac model status annotation (OpenChamber picker)
   host: tony_dell
