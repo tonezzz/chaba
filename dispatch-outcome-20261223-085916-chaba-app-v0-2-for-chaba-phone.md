@@ -125,9 +125,22 @@ the v3.12 union file (it is a strict superset of both v3.11 lines).
   real data; suppression then runs on live beats.
 - **Service ≥2h incl. screen-off**: FIRST attempt died ~10:35 — root
   cause found and fixed in v0.7.1 (FGS-type crash-loop above). Second
-  attempt started 10:41:07 with screen off; 2h mark ~12:41. If MagicOS
-  kills it again the failure mode is now a clean stop (watchdog poke
-  fallback resumes) rather than a crash spiral.
+  attempt started 10:41:07 with screen off; killed ~10:50 by SIBLING
+  dispatch `chaba-phone-agent-survives-app-update` deliberately running
+  `adb install -r` for its MY_PACKAGE_REPLACED done-when (their comms:
+  "expect the app process to die+auto-restart — that IS the fix under
+  test, not a soak regression"). Their 10:47 data point: on a LOCKED
+  phone ALL startForeground variants fail the mic-type eligible-state
+  check (untyped 2-arg resolves manifest types on API34) — v0.7.1's
+  degrade chain correctly avoids the crash but agents can't start
+  headless; restart-hardening beyond that is the sibling card's scope.
+- **Phone offline ~10:48→** (as of ~11:42, 50min+): tailscale last-seen
+  ~10:48, adb endpoint dead, ssh fail. Likely reboot with
+  wireless-debugging off or deep-freeze past remote recovery. Board
+  request raised (chaba-phone-has-been-off-tailnet-50min). Soak
+  effectively blocked on phone recovery; if it returns I will restart
+  the service and continue the 2h clock unless the sibling still needs
+  the dead-stack state (coordination note posted on card).
 - **board-api deploy**: standard merge→kanban-commit flow, no manual
   step. Branch merges CLEAN into origin/master (merge-tree verified,
   ahead 5 / behind 297 — drift is kanban-commit traffic).
