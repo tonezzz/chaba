@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
 column: doing
-updated: 2026-12-23 10:08
+updated: 2026-12-23 10:12
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -53,12 +53,6 @@ action:
   runner: tony-dell
   task_id: 25691223-100520-remainder-of-mddb-embed-throug
 comms:
-- at: 2026-12-20 00:38
-  from: devin
-  text: 'investigating remainder: live check 00:40 ICT — mddb-cms STILL wedging (watchdog auto-restarts 00:02 +
-    00:23, 75 /v1/add write-timeouts in 13min post-restart, embed queue depth ~1). Source-reviewed deployed fork
-    branch embed-storm-resilience: no write-admission knob exists without auth (tenant limits need claims, RATE_LIMIT
-    is per-IP request-rate). Decision doc being written; verify item will stay not-done.'
 - at: 2026-12-20 00:38
   from: devin
   text: 'raised request verify-bar-p95-5s-queue-100-zero-watchdo-b616cf: Verify bar (p95<5s, queue<100, zero watchdog
@@ -855,6 +849,13 @@ comms:
     queue max=18, 0 restarts). Item (3) reconfirmed: writeAdmission{limit:16,refused:0} live on 2.19.14-vectorskip.
     Plan: replace the foregone-FAIL 13:00 remeasure timer with a fresh 24h window firing 2026-12-24 09:00 +07 (window
     09:00->09:00, fully post-drain)'
+- at: 2026-12-23 10:12
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261222-145427-remainder-of-mddb-embed-throug ended 19h ago
+    still dirty — 2 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261222-145427-remainder-of-mddb-embed-throug
+    transcript if the work matters.'
 ref: OPS-2769
 claim:
   since: 2026-12-23 10:04
