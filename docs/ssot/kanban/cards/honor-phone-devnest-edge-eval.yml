@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: backlog
-updated: 2026-12-23 08:55
+updated: 2026-12-23 08:56
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,16 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-18 13:19
-  from: devin
-  text: 'Native app specced -> new card OPS-0075 (honor-phone-native-app). Key design decisions: Kotlin single APK
-    sideloaded; FOREGROUND_SERVICE microphone|camera|location is what unlocks legal background cam/mic on Android
-    15 (the Termux blocker); voice loop reuses existing ada-voice/voice-miniapp WS protocol — no new backend; biometric
-    gate + speaker_id voice match per the identity plan; app takes over the phone-cmd channel so anti-theft control
-    survives even if Termux dies. Open question flagged on t'
-- at: 2026-12-18 13:29
-  from: devin
-  text: 'phone-cmd: exec pkill -x sshd; sleep 1; sshd -p 8022; sleep 1; pgrep -x sshd'
 - at: 2026-12-18 13:34
   from: chaba
   text: '[honor-x5d] phone-cmd `exec pkill -x sshd; sleep 1; sshd -p 8022; sleep 1; pgrep -x sshd`:
@@ -1309,15 +1299,23 @@ comms:
   from: devin
   text: 'raised request termux-stack-on-chaba-phone-is-down-post-a099da: Termux stack on chaba-phone is down post-reboot
     (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd, but ss'
+- at: 2026-12-23 08:56
+  from: tony
+  text: 'answered termux-stack-on-chaba-phone-is-down-post-a099da: done — ran start-all.sh'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
     but sshd/exec/nmap need Termux. Please open the Termux app on the Honor once, then run: bash ~/start-all.sh
     — or confirm if merely opening Termux auto-starts it (unverified).'
-  status: open
+  status: answered
   at: 2026-12-23 08:55
   from: devin
   options:
   - done — ran start-all.sh
   - done — just opened Termux
   - can't do it now
+  answer: done — ran start-all.sh
+awaiting_action: true

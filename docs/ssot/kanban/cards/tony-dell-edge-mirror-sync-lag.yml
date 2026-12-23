@@ -1,0 +1,63 @@
+id: tony-dell-edge-mirror-sync-lag
+title: tony-dell edge serves stale board2 — mirror sync lag
+column: backlog
+updated: 2026-12-23 08:56
+priority: medium
+tags:
+- infra
+- web-srv
+spec: 'tony-dell Caddy (web.service quadlet) serves ~/CascadeProjects/chaba-tony-dell/stacks/web/public directly
+  — a readonly mirror synced hourly by chaba-served-mirror-sync.timer. Board2 deploys on idc03 are NOT live on tony-dell.taila0626a.ts.net
+  until the next mirror tick; on 2026-12-23 I hand-copied the generated file to close the gap. Options: (a) add
+  a fast path-sync for stacks/web/public/apps/board2/ from idc03 (systemd path/timer or extend web-srv-sync coverage),
+  (b) accept lag and document, (c) repoint tony-dell edge to proxy idc02 web-srv like tony-ha does. Pick lowest-maintenance
+  option consistent with ssot.jobs.yml conventions.'
+ref: SYS-3116
+comms:
+- at: 2026-12-23 08:56
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares caddy,
+    cascadeproject, quadlet, serve, stack, web)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares generated, quadlet, stack)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares caddy, srv,
+    web)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, hand)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobrun-regress-web-srv-sync-idc02'' (review/idle shares srv, web)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, hand)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares convention)'
+- at: 2026-12-23 08:56
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-news-sentiment-score-with-llm-fails-3c461b'' (backlog/idle
+    shares fast)'
+- at: 2026-12-23 08:56
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-23 by tony: spec references verified live 2026-12-23: web.service quadlet
+    mounts local public/, chaba-served-mirror-sync hourly, hand-copy gap confirmed'
+spec_verified: '2026-12-23'
