@@ -1,7 +1,7 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
 column: backlog
-updated: 2026-12-23 10:00
+updated: 2026-12-23 10:01
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
 priority: high
@@ -460,6 +460,10 @@ comms:
   from: chaba
   text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
     stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-23 10:01
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
 action:
   type: dispatch
   status: queued
