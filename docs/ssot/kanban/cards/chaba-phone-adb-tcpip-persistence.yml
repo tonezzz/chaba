@@ -1,7 +1,7 @@
 id: chaba-phone-adb-tcpip-persistence
 title: 'chaba-phone: restore durable adb endpoint across reboots (ep=none blind spot after ~22:55 reboot)'
 column: doing
-updated: 2026-12-23 09:20
+updated: 2026-12-23 09:49
 priority: high
 tags:
 - phone-node
@@ -152,6 +152,13 @@ comms:
   text: 'adb reboot test in progress: phone rebooted ~09:11, ~15min post-boot still pre-unlock dark (wifi up, no
     TLS adb port on LAN or tailnet IP, no tailscale) — confirms TLS adb is ALSO unlock-gated on MagicOS. Asked operator
     to unlock once; will verify endpoint+widget thaw after unlock.'
+- at: 2026-12-23 09:49
+  from: devin
+  text: 'DONE — verified live. adb reboot test passed: TLS wireless-debugging is the durable adb path. After reboot+one
+    unlock, adbd TLS self-returned on new port 39493 (no pair needed, adb_wifi_enabled survived=1), watchdog v3.11
+    self-discovered it at 09:48:28 (ep!=none, EPFILE updated), widget-thaw helper fired remotely rc=0 + stamp refreshed.
+    adb tcpip/persist props documented DEAD (ro.adb.secure=1). Deliverables: docs/ssot/jobs/infrastructure/2026-12-23-phone-adb-tcpip-persistence-decision.yml
+    + runb'
 ref: OPS-3120
 claim:
   since: 2026-12-23 09:07
