@@ -514,6 +514,20 @@ async function maybeSetRuntimeType(page) {
 async function main() {
   writeFileSync(STATE_FILE, '');
   log('start', { cdp: CDP_URL, notebook: NOTEBOOK_URL.slice(0, 60), gpu_type: GPU_TYPE || 'default' });
+
+  // Timer-driven lane (colab-t4-connect.timer): when a fresh managed GPU
+  // runtime is already registered, skip the whole connect dance but still
+  // drop the armed auto-queue request — that is what lets packs submitted
+  // while the VM sits warm get drained on the next timer tick. The request
+  // is lease-idempotent; an empty queue just boots the runner to
+  // QUEUE-DRAINED and exits.
+  const already = freshBootId();
+  if (already) {
+    log('already-fresh', { boot_id: already.slice(0, 8) });
+    await maybeAutoQueue();
+    process.exit(0);
+  }
+
   const browser = await chromium.connectOverCDP(CDP_URL);
   const ctx = browser.contexts()[0];
   const page = await findColabPage(ctx);
