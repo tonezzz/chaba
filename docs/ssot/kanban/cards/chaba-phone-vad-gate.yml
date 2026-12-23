@@ -1,7 +1,7 @@
 id: chaba-phone-vad-gate
 title: 'chaba-phone: on-device VAD gate before voice streaming'
 column: doing
-updated: 2026-12-23 12:57
+updated: 2026-12-23 13:05
 brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
   leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
 priority: medium
@@ -121,6 +121,13 @@ comms:
     primer injected 8 lesson(s): mn01 has no GitHub ; "Only en/th supported" was never the MDDB store — verify the
     store layer first; ; Re-measuring a verify-over-24h item 20min after the previous dispatch adds no in; chaba
     merge test gate (240s smoke set) times out on loaded id'
+- at: 2026-12-23 13:05
+  from: devin
+  text: 'dispatch started (con01). Plan: webrtcvad via com.github.gkonovalov.android-vad:webrtc:2.0.10 (jitpack,
+    154KB AAR — smallest footprint vs silero 1.5MB+onnx; benchmarked ~free on P35). Base: origin/main 0f55d01 (wake-word
+    already merged). Gate applies whenever mic path is open (ptt/wake windows AND open mode — flagging: open mode
+    becomes client-VAD gated, kill-switch pref included). TTS mute = upstream silence while assistantSpeaking+playback
+    drain. Building+unit-testing state machine on omen, br'
 ref: OPS-3129
 claim:
   since: 2026-12-23 12:56
