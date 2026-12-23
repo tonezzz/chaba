@@ -1,7 +1,7 @@
 id: chaba-phone-vad-gate
 title: 'chaba-phone: on-device VAD gate before voice streaming'
-column: doing
-updated: 2026-12-23 13:17
+column: review
+updated: 2026-12-23 13:24
 brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
   leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
 priority: medium
@@ -28,7 +28,7 @@ spec: 'FEATURE: in Chaba App (github.com/tonezzz/chaba-phone) VoiceSession path,
   VERIFY: hold PTT in quiet room -> near-zero upstream bytes; speak -> full duplex audio; TTS playing -> mic gated.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797996434
   lane: devin
   lane_source: fallback
@@ -36,6 +36,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-125706-feature-in-chaba-app-github-co
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261223-125706-feature-in-chaba-app-github-co/transcript.json
+    | devin-task-20261223-125706-feature-in-chaba-app-github-co.service: Consumed 3min 7.635s CPU time, 302.9M memory
+    peak, 0B memory swap peak.'
+  merge_pending: true
 comms:
 - at: 2026-12-23 10:27
   from: chaba
@@ -146,10 +150,16 @@ comms:
 - at: 2026-12-23 13:17
   from: chaba
   text: answer delivered to running session 20261223-125706-feature-in-chaba-app-github-co on con01
+- at: 2026-12-23 13:24
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261223-125706-feature-in-chaba-app-github-co/transcript.json
+    | devin-task-'
+- at: 2026-12-23 13:24
+  from: chaba
+  text: ran under executor=devin provider=devin
 ref: OPS-3129
 claim:
   since: 2026-12-23 12:56
-  session: 20261223-125706-feature-in-chaba-app-github-co
 requests:
 - id: vad-gate-scope-i-gated-all-mic-open-mode-b27f54
   ask: 'VAD gate scope: I gated ALL mic-open modes (open/PTT/wake/clip) since silence is dead bytes everywhere.
@@ -164,3 +174,4 @@ requests:
   - Restrict VAD to PTT/wake modes only — open mode streams continuous to server VAD as before
   suggested: Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
   answer: Keep gate in all modes (recommended — silence never leaves the phone; kill-switch pref exists)
+review_kind: verify
