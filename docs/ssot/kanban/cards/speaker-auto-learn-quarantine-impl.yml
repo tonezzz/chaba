@@ -1,7 +1,7 @@
 id: speaker-auto-learn-quarantine-impl
 title: Implement speaker auto-learn quarantine (pending design pick on speaker-auto-learn-quarantine)
-column: doing
-updated: 2026-12-23 08:19
+column: review
+updated: 2026-12-23 08:24
 priority: high
 tags:
 - ada-voice
@@ -21,13 +21,17 @@ spec: 'BLOCKED on design decision: implement the option set Tony picks on card s
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1797982669
   lane: devin
   lane_source: kw
   runner: idc02
   attempts: 1
   task_id: 20261223-080532-blocked-on-design-decision-imp
+  result: 'exit=0 d: ~/.local/share/devin-dispatch/tasks/20261223-080532-blocked-on-design-decision-imp/transcript.json
+    | devin-task-20261223-080532-blocked-on-design-decision-imp.service: Consumed 4min 9.023s CPU time, 1.9G memory
+    peak, 0B memory swap peak.'
+  verified: true
 ref: OPS-3106
 comms:
 - at: 2026-12-23 06:33
@@ -160,6 +164,27 @@ comms:
     All 3 legs: (1) foreign-print gate in auto_learn (best_other>=own or >=ADA_SPEAKER_AUTO_LEARN_FOREIGN_MIN 0.60);
     (2) meta[quarantined]+learn_refusals persisted, enrolled_info-exposed, speaker_profiles quarantine/release behind
     _may_mutate, auto-set at ADA_SPEAKER_QUARANTINE_REFUSALS='
+- at: 2026-12-23 08:24
+  from: idc02
+  text: 'finished (ok): exit=0 d: ~/.local/share/devin-dispatch/tasks/20261223-080532-blocked-on-design-decision-imp/transcript.json
+    | devin-tas'
+- at: 2026-12-23 08:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-23 08:24
+  from: chaba
+  text: pushed dispatch/20261223-080532-blocked-on-design-decision-imp to origin
+- at: 2026-12-23 08:24
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 241.2s)
+- at: 2026-12-23 08:24
+  from: chaba
+  text: auto-merged 6cd77e1b (dispatch/20261223-080532-blocked-on-design-decision-imp) → origin/main
+- at: 2026-12-23 08:24
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261223-080532-blocked-on-design-decision-imp,
+    branch dispatch/20261223-080532-blocked-on-design-decision-imp'
 claim:
   since: 2026-12-23 08:04
-  session: 20261223-080532-blocked-on-design-decision-imp
+review_kind: verify
