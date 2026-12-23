@@ -1,7 +1,7 @@
 id: gemini-live-1008-flaps-on-chaba-phone-te-53041b
 title: Gemini Live 1008 flaps on chaba-phone/Termux voice client — stalls, reconnects, notify timeouts
 column: doing
-updated: 2026-12-23 11:31
+updated: 2026-12-23 11:32
 priority: high
 tags:
 - ada-voice
@@ -125,6 +125,13 @@ comms:
     only 2 genuine Gemini 1008s all day, both on session 6cd899932c. (2) the 1008 `client inactivity` is the documented
     120s no-client-message timeout — PWA audio archive proves the phone client sent only ~77s of PCM in a 12min
     session (suspended/backgrounded). (3) notify loss = _pendin'
+- at: 2026-12-23 11:32
+  from: devin
+  text: 'DONE (design/analysis dispatch — touch points all in ada-voice). Findings: (a) 1008-inactivity = Gemini
+    documented 120s no-client-messages kill; client silence is real — pcm archive shows 6cd899932c sent ~77s audio
+    across 12min (suspended PWA). Termux streams silence continuously, never hit it. (b) resumption IS used+working
+    (resumed=True x2); resumed=False dominated by intentional context-rotate closes (1000) when a turn exceeds 45k
+    input tokens — rotate clears the handle by design, 9/11 ends t'
 action:
   type: dispatch
   status: running
