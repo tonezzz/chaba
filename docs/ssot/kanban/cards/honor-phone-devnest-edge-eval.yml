@@ -29,14 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:37
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec printf %s "$(cat $HOME/.config/secrets/opencode-serve.password 2>/dev/null)"
-    | termux-clipboard-set 2>/dev/null; ec`:
-
-    CLIPRC:0
-
-    PWLEN:65'
 - at: 2026-12-21 17:38
   from: devin
   text: 'phone-cmd: exec echo SHORTCUT:$(sha256sum $HOME/.shortcuts/tasks/watchdog-thaw 2>/dev/null | cut -c1-12);
@@ -1370,6 +1362,14 @@ comms:
     R:\$(cat /tmp/ops3067/apply.rc 2>/dev/null || echo run) P:\$(grep -E \"^idc03[[:space:]]*:\" /tmp/ops3067/apply.log
     2>/dev/null | tail -1 | tr -s \" \" | cut -c1-120) E:\$(grep -i fatal /tmp/ops3067/apply.log 2>/dev/null | tail
     -1 | cut -c1-80)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-23 18:15
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.68.142.13
+    ''cd /tmp/ops3067/wt || exit 1;`:
+
+    APPLY_STARTED
+
+    RC:0'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
