@@ -1,7 +1,7 @@
 id: jobrun-regress-chaba-kanban-brief-idc03
 title: Job-run regression — chaba-kanban-brief on idc03
 column: review
-updated: 2026-12-23 15:24
+updated: 2026-12-23 15:25
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -42,3 +42,9 @@ comms:
     the fetch window the script queries, (b) raise JOBRUNS_MAX_PAGES, (c) archive/rotate old job-runs docs out of
     the live collection (384k docs is the deeper smell — every pager + MCP list pays that cost). Related: litellm
     :4000 also DOWN on idc03 (connection refused) — separate failure'
+- at: 2026-12-23 15:25
+  from: devin
+  text: 'CORRECTION on the litellm note: :4000 is UP on idc03''s tailnet IP (watchdog probes 100.102.134.91:4000
+    every 5m, latest 200 at 15:20) — it just doesn''t bind loopback, so my 127.0.0.1 curl was a bad probe. The env
+    vars are fine; the timeout is purely the jobruns-ledger fetch loop (385k docs, 8x1000-page cap). If the LLM
+    leg also proves slow it''s secondary — fix the fetch first.'
