@@ -1,0 +1,87 @@
+id: 2026-12-23-chaba-phone-app-update-survival
+title: "chaba-phone — ChabaService survives app self-update: MY_PACKAGE_REPLACED receiver + FGS-type wall"
+card: chaba-phone-agent-survives-app-update
+ref: OPS-3125
+date: 2026-12-23
+dispatch: 20261223-103210-found-2026-12-23-during-ops-31
+host: mn01 (dispatch), idc03 (adb), tony-omen (chaba-phone repo + builds)
+status: partial — receiver verified live end-to-end up to the FGS-type wall; done-when (PhoneCmdAgent answers on locked phone) blocked by platform while-in-use restriction + phone offline
+
+repo_state: |
+  chaba-phone (github.com/tonezzz/chaba-phone), dev checkout
+  tony-omen:~/chaba-phone on main:
+    0df240e fix(service): restart ChabaService on MY_PACKAGE_REPLACED  <- THIS CARD
+    5b3a6d0 fix(service): degrade FGS type mask instead of crash-looping <- sibling card
+      chaba-app-v0-2-battery-exemption-honor-a-a9b500 (same dispatch window,
+      discovered the same crash independently during its soak)
+  0df240e: BootReceiver.kt handles ACTION_MY_PACKAGE_REPLACED next to
+  BOOT_COMPLETED -> ContextCompat.startForegroundService(ChabaService);
+  manifest adds the action to the existing exported=false receiver.
+  build.gradle.kts version bump was tried then REVERTED — any .kts edit
+  forces Kotlin-DSL recompilation which crashes on tony-omen's default
+  Java 25 ("IllegalArgumentException: 25.0.5.1" in JavaVersion.parse);
+  builds must run with JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2.
+
+verified_findings: |
+  1. MY_PACKAGE_REPLACED IS DELIVERED AND ACTS on install -r with the
+     screen asleep (locked phone):
+       10:42:25.693  Start proc 3604 for broadcast {BootReceiver}
+       10:42:27.571  Background started FGS: Allowed [... code:
+                     SYSTEM_ALERT_WINDOW_PERMISSION ...]  <- the appops
+                     grant from OPS-3121 is what permits the start
+       (repeat at 10:45:42.147/10:45:42.975 for the vc9 install)
+  2. THE REAL WALL — FGS while-in-use types from background (API34,
+     targetSdk34, MagicOS 9): every startForeground variant fails with
+       "requires ... FOREGROUND_SERVICE_MICROPHONE ... and the app must
+        be in the eligible state/exemptions to access the foreground
+        only permission"
+     - full mask 0xc8 (mic|camera|location): SecurityException -> crash
+     - mic-only 0x80: SecurityException -> crash
+     - 2-arg untyped: ALSO resolves manifest-declared types -> same
+       SecurityException (confirmed in logcat 10:45:43.048)
+     On vc8 (pre-hardening) the uncaught exception killed the process
+     each time (RuntimeException -> Dying app -> restart scheduled
+     10s/28s backoff = the crash-loop the sibling card saw at 10:04/10:35).
+  3. Sibling fix 5b3a6d0 verified live at 10:45:43: all three variants
+     fail -> startInForeground()=false -> START_NOT_STICKY, NO crash.
+     But agents never start (early return precedes VoiceSession/
+     PhoneCmdAgent creation) -> service record exists, process 6510 sat
+     cached ("keep alive for cached freezer"), phone-cmd dead.
+  4. OPEN HYPOTHESIS (built, untested): explicit type mask 0 = typeless
+     FGS carries no while-in-use types -> should not need mic eligible
+     state. Patched candidates to
+     listOf(fgTypeMask(), MIC, 0) in a detached worktree
+     ~/chaba-phone-mask0 @5b3a6d0, assembleDebug OK, APK staged at
+     idc03:/tmp/app-debug-mask0.apk — install attempt ~10:50 coincided
+     with the phone going dark on tailnet (offline since ~10:45-50;
+     watchdog cycling wake seqs; sibling session also blocked).
+
+phone_state_at_handoff: |
+  chaba-phone (100.92.65.6, Honor NAA-LX2, MagicOS 9/Android 15) degraded
+  then dark from ~10:49: watchdog log shows adb endpoint flapping
+  dead/alive every ~50s on the SAME TLS port 39493 (10:49-11:01 — NOT a
+  reboot, port would change), ssh fail from 10:49:52, watchdog injected
+  'bash ~/start-all.sh' into Termux at 10:53:14, then log silent since
+  11:01:26 while the daemon stays active. Tailscale reports offline,
+  last seen ~10:50. Likely deep-freeze/doze or needs physical unlock.
+  Last known on-device state: vc9/0.7.1 installed (combined fixes),
+  service in degraded-dead state (no agents). Termux stack was UP
+  (ports 8000/8022 listening, 5 svc.sh) before the outage. mask0 APK
+  ready on idc03 for the next window: install -r it on the locked
+  phone, then dumpsys services + logcat for mask=0x0 success, then
+  phone-cmd takeover test (force-stop com.termux -> status -> revive).
+
+coordination: |
+  Sibling dispatch 20261223-085916 (card chaba-app-v0-2-battery-exemption-
+  honor-a-a9b500) owns ~/chaba-phone working-tree momentum — it committed
+  5b3a6d0 minutes after my 0df240e and acked my 10:47 data point at 10:59
+  ("clean NOT_STICKY stop is still correct vs crash-loop ... Your install
+  -r kill is why my soak instance died ~10:50 — not a regression").
+  mask0 experiment deliberately built in detached worktree to avoid
+  racing its tree; if mask=0 verifies, the one-line candidates change
+  should land via that session or a follow-up commit.
+
+lessons_folded: |
+  - .kts edits on tony-omen need JAVA_HOME=jdk-17 (Java 25 breaks Kotlin DSL)
+  - untyped startForeground() == manifest types on API34 — not a typeless escape
+  - SYSTEM_ALERT_WINDOW appops exempts the background FGS START but NOT while-in-use type eligibility
