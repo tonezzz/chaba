@@ -640,14 +640,15 @@ One door — `mcp-colab` — routes each step to the right backend:
 
 | Step | Backend | Notes |
 |---|---|---|
-| Lane arbitration (which notebook gets the single T4) | `colab-lane.service` + `.timer` → `scripts/colab/colab-lane-arbitrate.mjs` every 20min (OPS-3166) | fresh job-console runtime → batch already-fresh; pending demand (`queue/demand/<pack>.json` from `colab_pack_submit`, or un-acked `control/requests/`) → batch revive, preempting a live serve session; else → serve revive as idle-fill |
-| Runtime lifecycle — batch (open notebook, T4 select, Connect, cell-1 register, auto-queue) | `colab-t4-connect.mjs` via the arbiter (or `colab-t4-connect.service` manually) → playwright over CDP Chrome :9228 | only lane that can click Connect / pick GPU; hands-off verified 2026-12-23 (boot 6dd7d62c) |
-| Runtime lifecycle — serve (ollama qwen3:8b + colabtun → LiteLLM) | `colab-serve-connect.mjs` via the arbiter → same CDP primitives, runs all code cells, verifies `:11448/api/tags` | notebook `eval-colab-qwen3-serve-worker.ipynb` (Drive `12KkgeoTHTJMM-mU0JuUlIyQj-K6gzf-m`); demand markers expire 72h, requests 24h so gated packs can't starve serve |
+| Lane arbitration (which notebook gets the single T4) | `colab-lane.service` + `.timer` → `scripts/colab/colab-lane-arbitrate.mjs` every 20min (OPS-3166) | fresh job-console runtime → batch already-fresh; pending demand (`queue/demand/<pack>.json` from `colab_pack_submit`, un-acked `control/requests/`, or fresh undone `packs/` scan) → batch revive, preempting serve when a fresh `runtime-sessions/serve-*.json` heartbeat exists; else → serve revive as idle-fill. Auth-expired backoff: fresh `lane-health/*.json` result=auth-expired → tick exits 0 (OPS-3181) |
+| Runtime lifecycle — batch (open notebook, T4 select, Connect, cell-1 register, auto-queue) | `colab-t4-connect.mjs` via the arbiter (static `colab-t4-connect.service`, manual only) → playwright over CDP Chrome :9228 | only lane that can click Connect / pick GPU; hands-off verified 2026-12-23 (boot 6dd7d62c); writes `lane-health/batch.json` |
+| Runtime lifecycle — serve (ollama qwen3:8b + colabtun → LiteLLM) | `colab-serve-connect.mjs` via the arbiter → same CDP primitives, runs all code cells, verifies `:11448/api/tags` | notebook `eval-colab-qwen3-serve-worker.ipynb` (Drive `12KkgeoTHTJMM-mU0JuUlIyQj-K6gzf-m`); demand markers expire 72h, requests 24h so gated packs can't starve serve. Cell control via `model.type`/`textModel.getValue()`/`lastExecutionFailed` (innerText is viewport-truncated — do NOT regex it); stale connected kernel → disconnect+reprovision; on success writes `runtime-sessions/serve-<host>.json` + launches `colab-serve-heartbeat.sh` (OPS-3181) |
 | Kernel cells on an attached notebook | `colab-mcp` (`colab` server key, googlecolab/colab-mcp) | needs `open_colab_browser_connection`; kernel busy on serve-worker |
 | Batch packs / queue / runtime registry / results | `mcp-colab` pack tools (Drive `ada-nest`) | managed runtimes only |
 | Colab web UI fallback (dialogs, session/quota pages, Connect nudge) | `mcp-colab.colab_ui` → AI Hub bridge on tony-dell | navigate/capture/click/fill; eval_js CSP-blocked, no `window.colab` access; 60s command poll |
 | Model serving | LiteLLM `colab-qwen3` alias → Colab tunnel | `colab_tunnel_check` / `colab_model_probe` |
 
-Failure ladder: `colab_queue_start` request → `colab-t4-connect.service`
-retry loop → `colab_ui` nudge (click Connect / accept dialogs) → card a
-`requests:` entry for Tony.
+Failure ladder: `colab_queue_start` request → `colab-lane.timer` arbiter
+→ lane connect script retries → `colab_ui` nudge (click Connect / accept
+dialogs) → `requests:` entry for Tony. Lane health: `queue/lane-health/`
++ `colab-lane-doctor.sh` check 9.

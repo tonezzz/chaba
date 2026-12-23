@@ -113,8 +113,12 @@ async function pageState(page) {
       kernel, btn,
       dialog: dlg ? (dlg.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '',
       url: location.href.slice(0, 90),
+      // Session-expired signal: the notebook page itself redirected to
+      // Google sign-in. OAuth *popups* are separate page objects and do
+      // not trip this — only a full-page auth redirect does.
+      login: location.href.startsWith('https://accounts.google.com/'),
     };
-  }).catch(e => ({ kernel: 'eval-err', btn: '', dialog: '', url: '', err: String(e).slice(0, 80) }));
+  }).catch(e => ({ kernel: 'eval-err', btn: '', dialog: '', url: '', login: false, err: String(e).slice(0, 80) }));
 }
 
 async function findColabPage(ctx) {
@@ -234,6 +238,28 @@ function oauthEvent(detail) {
     // rcat needs stdin — execFileSync 'input' option
     execFileSync(RCLONE, ['rcat', `${NEST_REMOTE}/queue/oauth-consent/${now}.json`],
                  { input: rec, encoding: 'utf8', timeout: 60000 });
+  } catch (_) { /* observability must never break the connect loop */ }
+}
+
+// Lane-health ledger (OPS-3181): one rolling record per lane at
+// queue/lane-health/<lane>.json on Drive, so fleet/doctor can see
+// consecutive failures without SSHing to the CDP host. Read-modify-write;
+// a lost increment race is benign.
+function laneHealth(result, extra = {}) {
+  try {
+    const path = `${NEST_REMOTE}/queue/lane-health/batch.json`;
+    let prev = {};
+    try {
+      prev = JSON.parse(execFileSync(RCLONE, ['cat', path],
+        { encoding: 'utf8', timeout: 60000 }));
+    } catch (_) { /* first write */ }
+    const rec = {
+      ts: new Date().toISOString(), lane: 'batch', result,
+      consecutive_failures: result === 'ok' ? 0 : (prev.consecutive_failures || 0) + 1,
+      ...(extra.error ? { error: String(extra.error).slice(0, 160) } : {}),
+    };
+    execFileSync(RCLONE, ['rcat', path],
+      { input: JSON.stringify(rec) + '\n', encoding: 'utf8', timeout: 60000 });
   } catch (_) { /* observability must never break the connect loop */ }
 }
 
@@ -524,6 +550,7 @@ async function main() {
   const already = freshBootId();
   if (already) {
     log('already-fresh', { boot_id: already.slice(0, 8) });
+    laneHealth('ok', { reason: 'already-fresh' });
     await maybeAutoQueue();
     process.exit(0);
   }
@@ -536,6 +563,17 @@ async function main() {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let st = await pageState(page);
     log('state', { attempt, ...st });
+
+    // Auth-expired circuit breaker (OPS-3181): a full-page redirect to
+    // accounts.google.com means every click below lands on a login form —
+    // bail immediately instead of burning MAX_ATTEMPTS. The lane-health
+    // record lets the arbiter back off until a human re-signs-in.
+    if (st.login) {
+      log('auth-expired', { attempt, url: st.url });
+      laneHealth('auth-expired', { error: 'google sign-in redirect' });
+      await browser.close();
+      process.exit(4);
+    }
 
     // Blocked by a dialog? Handle it first.
     if (st.dialog) {
@@ -577,6 +615,7 @@ async function main() {
     log('cell1', { attempt, ...{ ok: r1.ok, gpu: r1.gpu, error: r1.error } });
     if (r1.ok) {
       log('SUCCESS', { attempt, tail: (r1.tail || '').slice(-200) });
+      laneHealth('ok');
       await maybeAutoQueue();
       await browser.close();
       process.exit(0);
@@ -591,8 +630,13 @@ async function main() {
     await sleep(RETRY_S * 1000);
   }
   log('GAVE-UP', { attempts: MAX_ATTEMPTS });
+  laneHealth('fail', { error: `gave up after ${MAX_ATTEMPTS} attempts` });
   await browser.close();
   process.exit(2);
 }
 
-main().catch(e => { log('FATAL', { error: String(e).slice(0, 300) }); process.exit(3); });
+main().catch(e => {
+  log('FATAL', { error: String(e).slice(0, 300) });
+  laneHealth('fail', { error: String(e).slice(0, 160) });
+  process.exit(3);
+});
