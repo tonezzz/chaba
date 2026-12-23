@@ -60,6 +60,8 @@ PLAYBOOKS=(
   memory-verify
   tool-versions-probe
   audit-aihub-bridge
+  audit-container-env
+  audit-vault-slots
 )
 
 cd "$ANSIBLE_DIR" || exit 2

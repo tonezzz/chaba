@@ -1,0 +1,117 @@
+---
+# audit-container-env.yml - READ-ONLY audit of secrets passed to containers.
+#
+# Finds env var NAMES (never values) in running/stopped podman containers and
+# in quadlet .container files, then flags credential-ish names that are not
+# declared as a `var:` in ssot.secrets.yml / ssot.secrets.catalog.yml.
+#
+# No value is read into Ansible: `podman inspect` JSON is parsed ON the host and
+# only NAME lines are returned.
+#
+# Usage (from the chaba controller root, ANSIBLE_CONFIG set or from ansible/):
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-container-env.yml
+#   ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/audit-container-env.yml -e container_audit_fail_on_drift=true
+
+- name: Container env audit (read-only, names only)
+  hosts: localhost
+  gather_facts: false
+  become: false
+
+  vars:
+    container_audit_hosts: "{{ groups['baseline'] | default(groups['all']) }}"
+    container_audit_fail_on_drift: false
+    container_cred_regex: "(KEY|TOKEN|SECRET|PASS|CRED|AUTH|DSN)"
+    secrets_manifest_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.yml"
+    secrets_catalog_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.catalog.yml"
+
+  tasks:
+    - name: Collect container env var NAMES per host (never values)
+      ansible.builtin.shell: |
+        for c in $(podman ps -a -q 2>/dev/null); do
+          podman inspect "$c" 2>/dev/null | python3 -c '
+        import json, sys
+        try:
+            d = json.load(sys.stdin)[0]
+        except Exception:
+            sys.exit()
+        n = (d.get("Name") or "?").lstrip("/")
+        for x in (d.get("Config") or {}).get("Env") or []:
+            if "=" in x:
+                print(n + "\t" + x.split("=", 1)[0])
+        '
+        done
+        for f in "$HOME"/.config/containers/systemd/*.container; do
+          [ -f "$f" ] || continue
+          b=$(basename "$f" .container)
+          grep -hE '^Environment=' "$f" 2>/dev/null | sed 's/^Environment=//' \
+            | tr ' ' '\n' | grep '=' | cut -d= -f1 | sed "s/^/$b\t/"
+        done
+      loop: "{{ container_audit_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      register: _cenv
+      no_log: true
+
+    - name: Load declared var names (manifest + generated catalog)
+      ansible.builtin.set_fact:
+        _declared_vars: "{{ _dv_doc | from_yaml }}"
+      vars:
+        _dv_doc: |
+          {% set out = [] %}
+          {% for f in [secrets_manifest_path, secrets_catalog_path] %}
+          {% set d = lookup('ansible.builtin.file', f) | from_yaml %}
+          {% for c in d.credentials | default([]) %}
+          {% for s in c.slots | default([]) %}
+          {% if s is mapping and s.var is defined %}{% set _ = out.append(s.var) %}{% endif %}
+          {% endfor %}
+          {% endfor %}
+          {% endfor %}
+          {{ (out | unique | list) | to_json }}
+      no_log: true
+
+    - name: Assemble findings (names only)
+      ansible.builtin.set_fact:
+        _cenv_findings: "{{ _findings_doc | from_yaml }}"
+      vars:
+        _findings_doc: |
+          {% for r in (_cenv.results | default([])) %}
+          {% for line in ((r.stdout | default('')).splitlines()) %}
+          {% set parts = line.split('\t') %}
+          {% if parts | length == 2 %}
+          {% set name = parts[1] | trim %}
+          {% if (name is match('^[A-Z][A-Z0-9_]*$')) and (name is search(container_cred_regex)) and (name not in _declared_vars) %}
+          - severity: warn
+            kind: undeclared-container-env
+            host: {{ r.item | to_json }}
+            container: {{ parts[0] | to_json }}
+            var: {{ name | to_json }}
+            detail: "credential-ish env var supplied to a container but not declared in the secrets manifest"
+          {% endif %}
+          {% endif %}
+          {% endfor %}
+          {% endfor %}
+      no_log: true
+
+    - name: Container env summary (names only)
+      ansible.builtin.debug:
+        msg:
+          - "hosts probed: {{ (_cenv.results | default([])) | length }}"
+          - "env names seen: {{ (_cenv.results | default([])) | map(attribute='stdout') | map('default', '') | join('\n') | regex_findall('\t[A-Za-z_][A-Za-z0-9_]*') | unique | list | length }}"
+          - "undeclared credential-ish: {{ _cenv_findings | selectattr('severity', 'equalto', 'warn') | list | length }}"
+          - "declared var names: {{ _declared_vars | length }}"
+
+    - name: Findings detail
+      ansible.builtin.debug:
+        msg: "{{ _cenv_findings | default([]) }}"
+      when: (_cenv_findings | default([])) | length > 0
+
+    - name: Fail on drift when configured
+      ansible.builtin.fail:
+        msg: "Undeclared container env secrets detected (see findings above)."
+      when:
+        - container_audit_fail_on_drift | bool
+        - (_cenv_findings | default([])) | selectattr('severity', 'equalto', 'warn') | list | length > 0
