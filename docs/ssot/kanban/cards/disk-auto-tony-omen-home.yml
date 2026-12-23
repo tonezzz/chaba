@@ -7,13 +7,13 @@ review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '95% used (23.1 GiB free) top grower 24h: /home/tony/.cache +3.6 GiB, /home/tony/.cache/pip/ +3.0 GiB, /home/tony/.cache/huggingface/
+note: '93% used (28.0 GiB free) top grower 24h: /home/tony/.cache +3.7 GiB, /home/tony/.cache/pip/ +3.0 GiB, /home/tony/.cache/huggingface/
   +1.1 GiB'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-22'
+updated: 2026-12-23 12:02
 comms:
 - at: 2026-12-06 16:38
   from: devin
@@ -57,6 +57,9 @@ comms:
   text: 'RESOLVED 2026-12-19 ~23:00 ICT by disk-alert-ownership dispatch: /home 100%/516M -> 72%/114G free via T1
     cache cleans (pip/npm/go/yt-live-media) + safe-only worktree GC (~100G of merged dispatch worktrees). uv cache
     (50G) uncleanable — lock held by openjev serve daemons; see OPS-2774 for the grower investigation + Tony request.'
+- at: 2026-12-23 12:02
+  from: chaba
+  text: 'review-sweep: still pressured — /home 94% used, 24.0GiB free. Card stays in review.'
 spec_verified: '2026-12-19'
 tags:
 - ops-disk
