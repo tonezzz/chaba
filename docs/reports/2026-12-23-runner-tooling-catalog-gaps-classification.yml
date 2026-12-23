@@ -893,3 +893,70 @@ reaudit_delta_2026-12-24-00xx:
     Classification queue remains COMPLETE — no new names to judge.
     Follow-up routing: OPS-3185 apply pass should add both CRD entries
     (comms posted there); all other verdicts unchanged.
+
+reaudit_delta_2026-12-24-02xx:
+  context: >-
+    Card re-spawned 02:06 (sixth dispatch, tony-dell) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~02:05 converge
+    wave ran on schedule: tony-dell local pass full cycle 02:08-02:09
+    (64 findings, fp=723d67caf6959a57 deduped — byte-identical to
+    22:06), idc02 02:07:06 (35), tony-macbook 02:07:48 (17), con01
+    02:07:06 (10). Spec's fp=9f6b961eaaa2eec7 remains the stale 16:08
+    con01 wave — con01's 10-name set is still byte-identical to it.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 02:09:21 (local pass), idc02
+    02:07:06, tony-macbook 02:07:48, con01 02:07:06 (all local converge
+    ticks). idc03/mn01/tony-omen skip local converge (no ansible — by
+    design) so the audit python block was re-run verbatim ~02:12 with a
+    freshly generated --audit-context (10 tools / 66 deploys / 5
+    external — manifest unchanged since 74f9eb02b30). chaba-phone via
+    the dell->phone key (:8022): ~/.local/bin EMPTY (0 entries).
+    CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts — IDENTICAL to
+    the 00xx and 22xx passes (fourth consecutive stable wave). +0 new
+    names, +0 host-findings, +0 resolved, 0 unclassified, 0 UNJUDGED,
+    0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO anywhere; only
+    MISSING-INFOs are the by-design emergency-watchdog.py x7 +
+    staleness-sentinel.sh on omen).
+  delta:
+    - 'con01 now SELF-CONVERGES: ansible-playbook present in
+      ~/.local/bin and runner-tools-converge.timer ran a full local
+      pass 02:06-02:07 (check/apply/audit/re-audit, rc=0) — first local
+      audit JSON observed. Prior passes treated con01 as ansible-less
+      (verbatim re-run / dell relay); its 10 findings match the
+      classified set exactly, so coverage actually IMPROVED this wave.'
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo on all 4 CRD
+      hosts (dell/mn01/macbook/omen) — declare_leaf verdicts hold; both
+      deploys entries will verify OK on the OPS-3185 apply pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'idc03 phone-watchdog.sh.bak-v310 strays steady at 3; chaba-phone
+      ~/.local/bin still empty; every other per-host set identical to
+      the classified wave.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass (chaba-phone:con01:idc02:
+    idc03:mn01:macbook:omen) FAILED AGAIN at apply 02:18:48 (rc=1,
+    service exit-code) after check passed 02:13:22 — this is the FIFTH
+    consecutive fleet-apply failure (job-runs.jsonl: 18:06, 20:07, 22:05,
+    00:08, 02:08 on 12-23/24 all rc=1; only the local self-pass
+    succeeds). Already tracked by card timer-alert-tony-dell-runner-
+    tools-converge (OPS-3180, backlog/high) — evidence comms posted
+    there. Consequence for THIS card: ansible-less hosts
+    (idc03/mn01/tony-omen) get no automated audit coverage on fleet
+    cycles; the verbatim re-runs above are the coverage. Apply-failure
+    root cause needs OPS-3180 — the apply transcript is deleted by the
+    script's EXIT trap, so the next investigator should re-run
+    deploy-runner-tools.yml --check fleet-wide or patch the trap to
+    preserve $WORK on failure.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. The classification queue is stable for a fourth
+    consecutive wave; apply phase (OPS-3185) remains unblocked with two
+    byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    no verdict changes. Report-only: no manifest or host mutations.
