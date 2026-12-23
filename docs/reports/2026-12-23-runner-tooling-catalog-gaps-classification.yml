@@ -770,3 +770,62 @@ reaudit_delta_2026-12-23-20xx:
     in-flight uncommitted work; the CRD session should land it in-repo,
     after which it becomes a second deploys entry (same playbook). No
     remove-candidate or schema-gap action needed for either.
+
+reaudit_delta_2026-12-23-22xx:
+  context: >-
+    Card re-spawned 22:06 (fourth dispatch) after the ~22:05 converge wave —
+    tony-dell posted fp=723d67caf6959a57 (22:06, 64 findings) and
+    tony-macbook posted fp=7e8a4d6424e44c84 (22:10, 17 findings). idc02
+    deduped (fp=7695600580746dc8, unchanged since 16:09). The CRD overlay
+    rollout kept spreading: crd-host-overlay.py reached tony-dell and
+    tony-macbook since the 20:15 pass.
+  method: >-
+    Fresh per-host audit JSONs: con01 22:09:25, idc02 22:09:50,
+    tony-macbook 22:10:25 (local converge ticks), tony-dell 22:06:31
+    (local pass). idc03/mn01/tony-omen skip local converge (no ansible —
+    by design) and tony-dell's fleet pass FAILED at apply 22:15:14 (rc=1,
+    second consecutive fleet-apply failure after 18:18), so the audit
+    python block was re-run verbatim with a fresh --audit-context
+    (10 tools / 66 deploys / 5 external, byte-identical to the 17:14
+    catalog) on each ~22:20. chaba-phone checked directly via the
+    dell->phone key (8022): ~/.local/bin EMPTY (0 entries).
+  totals: >-
+    156 unique names / 236 host-findings across 8 hosts. +2
+    host-findings vs the 20xx pass (234), +0 unique names. 0
+    unclassified, 0 UNJUDGED, 0 actionable (no DRIFT / MISSING-DEST /
+    DRIFT-INFO anywhere — drift card still fp=cleared).
+  delta:
+    - 'crd-host-overlay.py host spread COMPLETE: was [mn01, tony-omen] at
+      20:15, now all 4 CRD hosts [mn01, tony-dell, tony-macbook,
+      tony-omen]. sha256 0ce4e4220333 byte-identical on mn01+dell;
+      RUNNING live on both (mn01 pid 2999309 since ~20:10, dell pid
+      1406031). Still no repo home — promote_then_declare verdict
+      stands; the CRD session should land it under ansible/files/crd/
+      + playbook wiring.'
+    - 'crd-apply-wallpaper.sh still the uncommitted v2 rev
+      (77953af3edf2, 3036B) on all 4 CRD hosts — declare deploys-registry
+      leaf entry stands; expect DRIFT-INFO until v2 commits.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen — the
+      needs_decision verdict (check omen staleness unit, restore from
+      scripts/ops/) is unchanged; file remains absent.'
+    - 'idc02 findings byte-identical to 16:09 (fp dedupe) — 35 names,
+      all classified. con01 identical 10-name set. phone-watchdog.sh.bak-
+      v310 strays on idc03 steady at 3.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass: check OK 22:10, apply
+    FAILED 22:15:14 (rc=1, service exit-code) — no fleet audit ran this
+    cycle, so ansible-less hosts depended on verbatim re-runs. Second
+    consecutive fleet-apply failure (18:18 also failed); per-host timers
+    covered idc02/macbook/con01, but idc03/mn01/omen have no fallback —
+    worth a look if it recurs at 00:05.
+  coverage: >-
+    After the spread note above, 0 unclassified findings remain across
+    all 8 hosts — every current UNCATALOGED / MISSING-INFO /
+    DRIFT-INFO / UNJUDGED carries a verdict in this document. Unique-name
+    count unchanged at 156; the queue is stable.
+  verdict: >-
+    Classification queue remains COMPLETE for the current fingerprint
+    wave — no new names to judge, apply phase (OPS-3185) unblocked.
+    Only live item is the in-flight CRD overlay: once its owning session
+    commits ansible/files/crd/crd-host-overlay.py + playbook wiring it
+    becomes a second deploys entry beside crd-apply-wallpaper.sh.
