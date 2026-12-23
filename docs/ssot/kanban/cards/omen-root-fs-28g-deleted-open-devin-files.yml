@@ -1,7 +1,7 @@
 id: omen-root-fs-28g-deleted-open-devin-files
 title: omen / partition 72%/28G free — ~14G deleted-open held by devin-des processes + root-only /var unaccounted
 column: done
-updated: 2026-12-20 09:39
+updated: 2026-12-23 20:19
 brief: 'Podman prune 2026-12-13 freed ~21G but on /home (graphroot is ~/.local/share/containers), NOT on /. Root
   fs still 70G/98G used, 28G free. Found: ~14.4G in deleted-but-open files held by devin-des* processes (8+ PIDs
   ~0.5G each visible, likely stale Devin desktop instances — restart/reap reclaims); ~10-15G unaccounted in root-only
@@ -188,6 +188,13 @@ comms:
   from: chaba
   text: 'merge-sweep: landed stranded verified-work branch — merged 5704cffd (dispatch/20261213-102930-evidence-ssh-tony-omen-lsof-l1)
     -> origin/master on chaba; the card closed before the reconcile pass could map the ref, this completes the merge'
+- at: 2026-12-23 20:19
+  from: chaba
+  text: '2026-12-23 Devin: devin-des reap MOOT — omen rebooted ~Dec-22 09:40 killing all stale PIDs; the 14.4GiB
+    figure was itself inflated (per-fd double count; upstream probe dedup shows real pin was 0.94GiB). Current lsof
+    +L1: 250 entries ~6.4GiB but ~6GiB is x-terminal-emulator memfd ''state table'' buffers — RAM-backed, zero disk
+    impact; remainder is live Chrome/pipewire holding transient deleted files that self-heal on restart. No reap
+    needed — killing live desktop processes for phantom space would b'
 action:
   type: dispatch
   status: done
