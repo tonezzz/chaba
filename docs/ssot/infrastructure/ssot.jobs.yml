@@ -378,7 +378,9 @@ jobs:
     daily report. Second ExecStart assumes the idc02 web-srv layout.'
 - id: chaba-cached-videos
   name: yt-live media cache -> CMS cached-videos-report
-  host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
+  host: tony_dell   # 2026-12-23: the scanned cache is local to tony-dell
+  # (the OPS-0725 2026-10-17 move to idc03 left it scanning an empty dir and
+  # publishing 0 cached every run); CMS writes still go to MDDB :11027.
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* *:02/30:00'
