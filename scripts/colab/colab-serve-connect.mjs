@@ -387,6 +387,7 @@ async function main() {
     await sleep(8000);
   }
 
+  let reloaded = false;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     let st = await pageState(page);
     log('state', { attempt, ...st });
@@ -435,7 +436,16 @@ async function main() {
       continue;
     }
 
-    // connected — GPU guard then run all cells once per attempt
+    // connected — GPU guard then run all cells once per attempt.
+    // Reload once before the first cell run: the notebook lives on Drive
+    // and may have been edited since the tab loaded (e.g. the smoke-test
+    // timeout fix); the kernel survives a reload.
+    if (!reloaded) {
+      reloaded = true;
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+      await sleep(12000);
+      log('reloaded', { attempt });
+    }
     if (!(await gpuPresent(page))) {
       log('cpu-fallback', { attempt });
       await page.keyboard.press('Escape');
