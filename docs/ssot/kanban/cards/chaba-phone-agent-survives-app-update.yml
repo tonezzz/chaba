@@ -1,7 +1,7 @@
 id: chaba-phone-agent-survives-app-update
 title: 'chaba-phone: ChabaService must auto-restart after app self-update (MY_PACKAGE_REPLACED)'
 column: doing
-updated: 2026-12-23 10:47
+updated: 2026-12-23 11:14
 brief: App update kills the takeover agent — add MY_PACKAGE_REPLACED receiver so ChabaService restarts itself after
   self-update.
 priority: medium
@@ -130,6 +130,13 @@ comms:
     to BootReceiver, startForegroundService permitted via SYSTEM_ALERT_WINDOW exemption. Found follow-on wall (shared
     with chaba-app-v0-2 card): ChabaService startForeground mic-type denied from background on ALL variants (full/mic/untyped)
     — sibling commit 5b3a6d0 degrades cleanly but agents never start. Testing explicit typeless-FGS mask=0 next.'
+- at: 2026-12-23 11:14
+  from: devin
+  text: 'OUTCOME (dispatch 20261223-103210, mn01): SHIPPED chaba-phone 0df240e on omen main — BootReceiver now handles
+    MY_PACKAGE_REPLACED -> startForegroundService(ChabaService). VERIFIED live on locked phone: install -r delivered
+    the broadcast (Start proc for BootReceiver +0.7s) and the background FGS start was permitted via SYSTEM_ALERT_WINDOW.
+    NEW WALL found (shared w/ sibling card): API34 denies mic-type FGS from background on ALL startForeground variants
+    incl untyped (resolves manifest types); sibl'
 ref: OPS-3125
 claim:
   since: 2026-12-23 10:31
