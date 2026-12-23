@@ -26,10 +26,11 @@ import datetime
 import sys
 from pathlib import Path
 
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import card_io
+from lib import card_json
 
 REPO = Path(__file__).resolve().parents[2]
 CARDS = REPO / "docs" / "ssot" / "kanban" / "cards"
@@ -82,13 +83,7 @@ def main(cards=None) -> int:
             if cid:
                 c_iter.append((CARDS / f"{cid}.yml", c))
     else:
-        c_iter = []
-        for path in sorted(CARDS.glob("*.yml")):
-            try:
-                c = yaml.safe_load(path.read_text()) or {}
-                c_iter.append((path, c))
-            except Exception:
-                continue
+        c_iter = list(card_json.load_cards(CARDS))
 
     for path, card in c_iter:
         if card.get("column") != "lab":

@@ -342,6 +342,71 @@ def scan_focus(now: dt.datetime) -> tuple[list, dict]:
     return rows, stats
 
 
+def _rust_bin() -> str | None:
+    env = os.environ.get("REPORT_LEDGER_RS")
+    if env:
+        return env
+    import shutil
+    found = shutil.which("report-ledger-rs")
+    if found:
+        return found
+    target = REPO / "rust" / "board-scan" / "target"
+    for profile in ("release", "debug"):
+        for cand in sorted(target.glob(f"*/{profile}/report-ledger-rs")) + [
+                target / profile / "report-ledger-rs"]:
+            if cand.exists():
+                return str(cand)
+    return None
+
+
+def _rust_scan(include_archive: bool):
+    """Rows + stats + docs/reports artifacts from report-ledger-rs
+    (KNB-3144: Rust does the YAML-parse-heavy scan; this shim keeps the
+    MDDB/WP network tail, artifact matching on the combined pool, hub
+    suppression, finalize and YAML output). Returns
+    (rows, card_stats, focus_stats, arts) or None — caller falls back
+    to the pure-Python scans on any failure."""
+    import subprocess
+    if os.environ.get("REPORT_LEDGER_SCAN", "1").lower() in (
+            "0", "off", "false"):
+        return None
+    binary = _rust_bin()
+    if not binary:
+        return None
+    cmd = [binary, "--repo", str(REPO), "--rows-json"]
+    if include_archive:
+        cmd.append("--include-archive")
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=60)
+        if r.returncode != 0:
+            return None
+        doc = json.loads(r.stdout)
+    except Exception:
+        return None
+    rows = []
+    for r_ in doc.get("rows") or []:
+        if not isinstance(r_, dict):
+            continue
+        rows.append({
+            "request_id": r_.get("request_id"),
+            "source_sink": r_.get("source_sink"),
+            "match": r_.get("match"),
+            "ask": r_.get("ask"),
+            "requester": r_.get("requester"),
+            "requested_at": _parse_dt(r_.get("requested_at")),
+            "column": r_.get("column"),
+            "artifact_link": r_.get("artifact_link"),
+            "artifact_match": r_.get("artifact_match"),
+            "_tokens": set(r_.get("tokens") or []),
+        })
+    arts = [{"link": a.get("link"), "title": "", "date": None,
+             "tokens": set(a.get("tokens") or [])}
+            for a in doc.get("arts") or [] if isinstance(a, dict)]
+    st = doc.get("stats") or {}
+    return (rows, st.get("kanban_cards") or {},
+            st.get("focus_inbox") or {}, arts)
+
+
 def scan_reports_dir() -> list[dict]:
     arts = []
     if not REPORTS_DIR.is_dir():
@@ -476,11 +541,15 @@ def finalize(row: dict, now: dt.datetime) -> dict:
 
 def build(args) -> dict:
     now = dt.datetime.now()
-    card_rows, card_stats = scan_cards(args.include_archive, now)
-    focus_rows, focus_stats = scan_focus(now)
-    rows = card_rows + focus_rows
-
-    arts = scan_reports_dir()
+    rust = _rust_scan(args.include_archive)
+    if rust is not None:
+        rows, card_stats, focus_stats, arts = rust
+    else:
+        card_rows, card_stats = scan_cards(args.include_archive, now)
+        focus_rows, focus_stats = scan_focus(now)
+        rows = card_rows + focus_rows
+        arts = scan_reports_dir()
+    arts = list(arts)
     src_stats = {"docs_reports": {"status": "ok", "count": len(arts)}}
     if args.mddb:
         cms, st = scan_cms_pages()

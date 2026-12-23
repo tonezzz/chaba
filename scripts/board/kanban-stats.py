@@ -39,6 +39,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import card_io  # noqa: E402
+from lib import card_json  # noqa: E402
 from lib.report import append_timeline, now_iso, write_meta  # noqa: E402
 
 def _act(card: dict) -> dict:
@@ -129,13 +130,7 @@ def parse_ts(value) -> datetime.datetime | None:
 
 def load_cards(cards_dir: Path) -> list[dict]:
     cards = []
-    for p in sorted(cards_dir.glob("*.yml")):
-        try:
-            c = yaml.safe_load(p.read_text()) or {}
-        except Exception:
-            continue
-        if not isinstance(c, dict):
-            continue
+    for p, c in card_json.load_cards(cards_dir):
         c.setdefault("id", p.stem)
         cards.append(c)
     return cards

@@ -19,13 +19,14 @@ import sys
 import os
 import time
 import json
-import yaml
 import importlib.util
 import multiprocessing
 from pathlib import Path
 
 # Adjust repo path
 CHABA_REPO = Path(os.environ.get("CHABA_REPO", Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from lib import card_json  # noqa: E402
 CARD_DIR = CHABA_REPO / "docs/ssot/kanban/cards"
 STATE_DIR = Path.home() / ".local/state/chaba/board-janitor"
 
@@ -58,16 +59,11 @@ def load_module(name: str, rel_path: str):
 
 def load_all_cards() -> list[dict]:
     cards = []
-    for p in sorted(CARD_DIR.glob("*.yml")):
-        try:
-            c = yaml.safe_load(p.read_text())
-            if isinstance(c, dict):
-                # some sweeps expect 'id' injected if missing, like backlog-audit does
-                if not c.get("id"):
-                    c["id"] = p.stem
-                cards.append(c)
-        except Exception:
-            pass
+    for p, c in card_json.load_cards(CARD_DIR):
+        # some sweeps expect 'id' injected if missing, like backlog-audit does
+        if not c.get("id"):
+            c["id"] = p.stem
+        cards.append(c)
     return cards
 
 

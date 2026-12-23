@@ -31,8 +31,10 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import board_notify as bn
 import card_io
+from lib import card_json
 
 REPO = Path(os.environ.get(
     "CHABA_REPO", str(Path(__file__).resolve().parents[2])))
@@ -108,11 +110,7 @@ def main(cards=None) -> int:
             if hits:
                 candidates.append((p, cid, hits))
     else:
-        for p in sorted(CARD_DIR.glob("*.yml")):
-            try:
-                card = yaml.safe_load(p.read_text()) or {}
-            except Exception:
-                continue
+        for p, card in card_json.load_cards(CARD_DIR):
             hits = overdue_requests(card, ref)
             if hits:
                 candidates.append((p, card.get("id") or p.stem, hits))
