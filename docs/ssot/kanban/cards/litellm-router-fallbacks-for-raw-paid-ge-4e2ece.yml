@@ -1,6 +1,6 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
-column: doing
+column: backlog
 updated: 2026-12-24 17:30
 priority: medium
 tags:
@@ -29,7 +29,7 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798001850
   task_class: report_triage
   executor: claude
@@ -39,13 +39,15 @@ action:
   result: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
     clock time, 201.5M memory peak.'
-  last_failure: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
-    | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
-    clock time, 201.5M memory peak.'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: tony-omen
   task_id: 20261224-172803-evidence-2026-12-23-card-gemin
   sweep:
     stale_running: 2026-12-24 17:30
+    zero_commit: 2026-12-24 17:30
+    zero_commit_streak: 1
+  verified: false
 comms:
 - at: 2026-12-23 11:19
   from: chaba
@@ -616,9 +618,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261224-172803-evidence-2026-12-23-card-gemin no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-24 17:30
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — branch head == base tip — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when;
+    likely provider/session error, needs investigation; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook (column -> backlog)'
 ref: OPS-3134
 claim:
   since: 2026-12-24 17:25
-  session: 20261224-172803-evidence-2026-12-23-card-gemin
 spec_verified: '2026-12-24'
 ansible: ansible/playbooks/litellm-idc02-migration.yml
