@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-24 09:25
+updated: 2026-12-24 11:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,13 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 20:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: db-freshness-watchdog (DB table freshness watchdog — reader-green/writer-dead
-    guard (30min)) — consecutive-failures:3 — journal: 49 attempt(s), 45 success(es), consec-fail=3 — last error:
-    ''{"ok": true, "job": "db-freshness-watchdog", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb'''
-  req: jhs-tony_dell-db-freshness-watchdog-new-e0
 - at: 2026-12-19 20:23
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper-severe-mha — was failing (timer-no-next-elapse),
@@ -1082,5 +1075,10 @@ comms:
 
     - set50-factsheet-collect: zero-successes:2 attempt(s), 0 su'
   req: jhs-tony_dell-summary-2026-12-24
+- at: 2026-12-24 11:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: devnest-capacity-broker — was failing (consecutive-failures:199),
+    now green.'
+  req: jhs-tony_dell-devnest-capacity-broker-rec-e19
 action:
   status: done
