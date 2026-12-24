@@ -97,6 +97,17 @@ CENSUS = [
      "replay-ablation 16 variants + midcap replays 3 + us-replay + "
      "edgar pilots 2 + flags/divstudy/mom-interact/sector-decay/"
      "div-decomp/us-validation ~15 + phase0 run1/run2 scorers"),
+    ("chirp-matched-filter-suite",
+     750, 780,
+     "chirp-market-pilot (OPS-2735 program, retro-registered "
+     "OPS-2829): matched-filter scans over SET calendar/overnight/"
+     "intraday/hourly, 70 daily + 29 crypto asset scans, XAU lead-lag, "
+     "30-pair lead-lag network, US CPI/NFP event filter, periodic "
+     "folding 2-120d, PM2.5 cross-domain + environmental diurnal/"
+     "weekend/burning cells; ~750 scored cells estimated from "
+     "out/*.json stat-bearing nodes (intraday per-series tests "
+     "aggregated); all market-timing candidates dead at instrument/"
+     "cost; PM2.5 environmental validated non-tradable"),
     ("shadow-books",
      0, 12,
      "vi-paper SHADOW_VARIANTS 6 + vi-us book + set-eval oos books "
