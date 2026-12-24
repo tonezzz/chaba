@@ -5990,6 +5990,27 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/gh-runs-watch.py --git
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=10min collapses to rendered 1min.'
+- id: pr-auto-merge
+  name: Arm GitHub auto-merge (squash) on open chaba PRs
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/pr-auto-merge.py
+  note: 'added 2026-12-24 (card github-devin-loop-phase-2-review-context-0b9a67 /
+    DEV-2998). GitHub auto-merge is per-PR and Devin Autoapprover only
+    approves — without this janitor every PR still needed a manual merge
+    click. Each run lists open non-draft PRs via GraphQL and calls
+    enablePullRequestAutoMerge on any unarmed; drafts skipped until marked
+    ready. Approval + ci-gate stay the real gates — arming changes nothing
+    until they pass. gh token resolved from ~/.config/secrets/github-mcp*.env
+    like gh-runs-watch. --dry-run supported. Repo/method overridable via
+    PR_AUTO_MERGE_REPO / PR_AUTO_MERGE_METHOD. Install via render-jobs
+    --host tony_omen --ids pr-auto-merge --install after merge + repo-sync
+    on tony-omen.'
 - id: ada-memory-backup
   name: Nightly Ada memory bank MDDB backup
   host: tony_omen
