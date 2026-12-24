@@ -29,15 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-22 10:03
-  from: devin
-  text: 'CHECK 2026-12-22: phone renamed honor-x5d -> chaba-phone on tailnet; LAN IP moved .78 -> .79 (DHCP). dell
-    ~/.ssh/config ''honor-phone'' now points at tailnet IP 100.92.65.6:8022 — survives DHCP + works off-LAN.
-
-
-    STATE: Tailscale app alive (ping OK) but ALL Termux-side services dead — sshd refused, phoneapp :8000 dead,
-    nest-agent not polling. Cause: Android killed Termux (doze/battery) — Termux has no foreground service so this
-    WILL recur. Termux:Boot only fires after the app is opened once post-bo'
 - at: 2026-12-22 11:55
   from: chaba
   text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
@@ -1346,6 +1337,17 @@ comms:
     Dec 24 15:57:09 tony-omen systemd[2623]: Started devin-task-20261224-155700-follow-ups-a-decide-if-sandbox.service
     - [systemd-run] /bin/bash -c "\n      # systemd expands dollar-va|Dec 24 15:57:11 tony-omen bash[1124811]: {"type":"system","subtype":"init","cwd":"/home/tony/CascadeProjects/dispatch-wt-20261224-155700-follow-ups-a-decide-if-sandbox","ses'
   req: 8371a70462b04657b848f4727808be38
+- at: 2026-12-24 19:52
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88
+    ''echo dXB0aW1lfGN1dCAtYzEtODA7`:
+
+    19:52:42 up 2 days, 10:13, 17 users,  load average: 18.57, 14.88, 12.98
+
+    %CPU COMMAND| 340 llama-server| 200 python3| 200 ps| 116 java|88.0 python3|
+
+    RC:0'
+  req: 9c698175532c404985f46330a9f942ea
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
