@@ -1,0 +1,121 @@
+id: elapsed-timer-blind-spot-onunitactivesec-a847f9-spec-gap
+title: 'elapsed-timer-blind-spot-onunitactivesec-a847f9: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-24 23:17
+brief: 'Auto-carded by merge-sweep: dispatch 20261224-224720-verified-2026-12-24-ada-flood- covered only part of
+  elapsed-timer-blind-spot-onunitactivesec-a847f9''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of elapsed-timer-blind-spot-onunitactivesec-a847f9 — spec_coverage gap declared by dispatch 20261224-224720-verified-2026-12-24-ada-flood-
+  (outcome doc dispatch-outcome-20261224-224720-verified-2026-12-24-ada-flood-.md).
+
+  Parent card: docs/ssot/kanban/cards/elapsed-timer-blind-spot-onunitactivesec-a847f9.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=elapsed-timer-blind-spot-onunitactivesec-a847f9 sig=eff6e4f0fcf49599 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: every:-job timers survive a unit-file redeploy test on a scratch host
+
+
+  --- parent spec (context) ---
+
+  VERIFIED 2026-12-24: ada-flood-news.timer on con01 sat `active (elapsed)` / `Trigger: n/a` from 2026-12-22 09:26
+  — 2 days, zero runs — while showing enabled+active to every health check. Root cause: rendered `every:` jobs use
+  OnUnitActiveSec (monotonic); when the unit file was re-rendered/redeployed at 09:26 the monotonic elapse was dropped
+  and never re-armed (systemd does not persist monotonic timer triggers across unit reload/restart the way OnCalendar+Persistent
+  does). Re-armed via stop+daemon-reload+start; fleet-wide audit shows no other host currently has NEXT=- timers,
+  but ANY every:-job redeploy can silently kill a producer fleet-wide.
+
+
+  Two-layer fix:
+
+  1. DETECTION (cheap, do first): timer-sentinel / timer-health-converge / job-health-sweep should flag any .timer
+  that is `active (elapsed)` with Trigger=n/a, or whose LAST elapse is older than ~2x its declared interval while
+  the unit file exists. The tell is `systemctl --user list-timers` NEXT=''-'' on an enabled timer. cms-auto-health
+  caught the SYMPTOM (stale pages) 2 days late; the timer itself was invisible.
+
+  2. PREVENTION (structural): rendered every:-jobs should either (a) render OnCalendar=*:0/15:00-style expressions
+  instead of OnUnitActiveSec so Persistent=true survives redeploys, or (b) the jobs-render/install path should `systemctl
+  --user restart` affected timers after daemon-reload. Check scripts that render ssot.jobs.yml -> systemd units
+  (render-jobs.py / jobs-render) for where OnUnitActiveSec is emitted and whether a restart step exists.
+
+
+  DONE WHEN: an elapsed/n-a enabled timer produces a board alert within one sweep; and/or every:-job timers survive
+  a unit-file redeploy test on a scratch host.
+
+
+  REF: cards cms-auto-flood-report-nongdon-saraburi / cms-auto-flood-report-pattaya-rayong / cms-auto-market-report:news
+  (the three stale-page symptoms this caused).'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798129022
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-24 23:17
+  from: chaba
+  text: classified as devin (fallback conf 0.32)
+- at: 2026-12-24 23:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''elapsed-timer-blind-spot-onunitactivesec-a847f9'' (review/done
+    shares a847f9, blind, elapsed, flood, onunitactivesec, spot)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares detection, layer,
+    produce)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares scratch)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''portfolio-pulse-unified-venues-suggestions'' (backlog/idle shares
+    style)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either)'
+- at: 2026-12-24 23:17
+  from: chaba
+  text: auto-carded from elapsed-timer-blind-spot-onunitactivesec-a847f9's spec_coverage gap — dispatch 20261224-224720-verified-2026-12-24-ada-flood-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261224-224720-verified-2026-12-24-ada-flood-.md)
+    carry the context
+ref: OPS-3247
+awaiting_action: true
