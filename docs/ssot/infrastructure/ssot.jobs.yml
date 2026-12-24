@@ -5168,6 +5168,35 @@ jobs:
     ~/.local/share/chaba/recall/ (runtime state, not a canonical sink);
     the golden set is validated by the same script with --validate-golden.
     Runs weekly after ada-memory-distill (Sun 09:45).'
+- id: memory-access-probe
+  name: Memory access probe — unified daily quick-tier test over all memory planes (MEM-3229)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py'
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/memory-access-probe.py
+  note: 'card memory-access-probe (MEM-3229, Tony ask 2026-12-24):
+    unified daily memory-access test — the fast signal between the
+    weekly ablation (Sun 10:30), monthly LLM-judge, Wed scenario memory
+    suite, and daily structural memory-verify. Quick tier: structural
+    checks (context.md fresh/size vs ssot.chaba.memory.yml hard limit,
+    memory-report.json clean, render timer active) + recall-ablation
+    over a pinned 10-case golden subset (QUICK_IDS in the script —
+    stratified domains, tune+heldout, 2 unanswerable) + recall-canary
+    --top 3 (12 known-answer bank questions, real vector-search path).
+    Regression = per-case hit->miss diff or canary pass->miss vs
+    ~/.local/share/chaba/memory-access/state.json baseline. Reports to
+    ~/.local/share/chaba/memory-access/memory-access-<date>.{json,md};
+    exit 0 on completed run (measurement not gate). --full runs the
+    whole 31-case golden + canary top-5 manually. Stdlib+pyyaml; reuses
+    recall-ablation.py + recall-canary.py. TIMING 06:15 before Tony''s
+    day, after overnight render-memory cycles. Install via render-jobs
+    --host tony_dell --ids memory-access-probe --install after merge +
+    repo-sync on tony-dell.'
 - id: recall-ledger-aggregate
   name: Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics)
   host: tony_dell
