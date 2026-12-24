@@ -1,0 +1,72 @@
+id: macbook-stay-on-ssot-declaration-gap
+title: 'macbook-stay-on.yml: declare managed state in SSOT or mark playbook historical'
+column: backlog
+updated: 2026-12-24 23:53
+priority: low
+program: chaba-ci
+tags:
+- ansible
+- ssot
+- conformance
+spec: 'Conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-macbook-stay-on-yml.json (debt, conformance-sweep-20261224):
+  ansible/playbooks/macbook-stay-on.yml codifies the 2026-11-27 stay-on bundle but is an orphan — no ssot.jobs.yml
+  entry, no converge-check SAFE_CONVERGES row, no audit counterpart, not in playbook_registry. Its managed expected-state
+  (GNOME sleep-inactive-battery-type/ac-type=nothing, /etc/systemd/logind.conf.d/hibernate.conf HandleLidSwitch=suspend,
+  HA automation.mac_plug_charge_band_80_60 parked off) is not declared in live SSOT surfaces: ssot.home-assistant.automations.yml
+  does not list mac_plug_charge_band_80_60; gsettings keys appear only in job notes. Fix = pick one: (a) register
+  the playbook as a periodic converge (ssot.jobs.yml entry or converge-check row) AND declare the three managed
+  items in the appropriate SSOT files so the next audit has declared truth; or (b) mark the playbook historical/one-off
+  in its header and remove it from the conformance frontier rotation. Apply gate also lacks card_id/card_ref per
+  var_contract.gated_apply — add -e card_id assert if kept live.'
+ref: KNB-3249
+comms:
+- at: 2026-12-24 23:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'spec-refs: 1 refs — 0 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares entry,
+    orphan, remove)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares declare, parked)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-yml-register-ada-memory-digest-e5873b'' (backlog/queued
+    shares codify, register)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares inactive)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares orphan)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares periodic)'
+- at: 2026-12-24 23:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-ada-pi-alias-drift-tony-dell'' (backlog/idle
+    shares conf)'
+awaiting_action: true
