@@ -1,7 +1,7 @@
 id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
 title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
 column: doing
-updated: 2026-12-25 01:07
+updated: 2026-12-25 01:16
 brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
   open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
   UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
@@ -217,6 +217,10 @@ comms:
     + open-jev-student.service now exec .venv/bin/openjev directly (con01/idc02 pattern), restarted on tony-omen
     — .lock has zero holders and plain `uv cache prune` (no --force) works again. disk-remediate.yml T1 uv task
     switched to `uv cache prune --force` so the lane works on an'
+- at: 2026-12-25 01:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-005511-evidence-2026-12-19-23-00-ict- no longer active on con01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
@@ -228,6 +232,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261225-005511-evidence-2026-12-19-23-00-ict-
+  sweep:
+    stale_running: 2026-12-25 01:16
 claim:
   since: 2026-12-25 00:53
   session: 20261225-005511-evidence-2026-12-19-23-00-ict-
