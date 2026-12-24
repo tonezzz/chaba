@@ -1,0 +1,53 @@
+id: board2-responsiveness-finish-20261224
+title: 'board2 responsiveness finish: 4s cadence + freshness indicator + lanes per-host readiness'
+column: backlog
+updated: 2026-12-24 15:41
+ansible: 'na: board2 static-render template edit, not host config'
+tags:
+- board2
+- ux
+- responsive
+spec: 'Assessment 2026-12-24 (Tony/devin inline session, after slimpoll-delta + lanes-panel landed): the remaining
+  responsiveness gaps are small and cheap now that delta ticks cost ~100B. WORK: (1) POLL_SECONDS 10 -> 4 — idle
+  ticks are ~100B so cadence is nearly free; the board should feel near-realtime; (2) freshness indicator — the
+  delta skip path means the DOM can go minutes without a visible change when idle; make the live dot / gen line
+  carry data age (last-change Xs ago, delta-merged N cards this tick) so Tony can tell current-vs-stuck at a glance;
+  (3) lanes panel phase-2 enrichment — per-host readiness strip from GET /ready (host, verdict) and inflight lease
+  rows (host+card+unit) from /devin-lane, keeping the read-only fail-soft 30s pattern; (4) optional-if-cheap: drop
+  brief from SLIM_FIELDS delta path and lazy-load it with detail (first-load weight) — only if the tile render paths
+  that use brief degrade gracefully, otherwise skip. DONE WHEN: poll cadence visible in the live page meta, freshness
+  age readable, /ready strip renders on the lanes band, no regression in columns/needs-you/drag-drop.'
+ref: KNB-3220
+comms:
+- at: 2026-12-24 15:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (review/idle shares board2,
+    lazy, poll, slim)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-locked-window-remainder'' (backlog/idle shares
+    finish, minute)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares field, line,
+    small, stuck)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (review/idle
+    shares board2, panel, readiness)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares mean, minute)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares weight)'
+- at: 2026-12-24 15:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares optional)'
