@@ -1,7 +1,7 @@
 id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
 title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
 column: doing
-updated: 2026-12-25 00:55
+updated: 2026-12-25 00:59
 brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
   open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
   UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
@@ -204,6 +204,12 @@ comms:
     FIXED: generated-units audit fails — ; [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s):
     T; "con01 accepts direct ssh from idc02 (its own key) — the dell-relay requirement ; "merge-sweep can false-positive
     a live dispatch as inactive a'
+- at: 2026-12-25 00:59
+  from: devin
+  text: 'dispatch on con01: verified live on tony-omen — .cache/uv=50G (49G archive-v0), .lock held by uv-run openjev
+    PIDs 3460/3520 (~2d15h). KEY FINDING: uv 0.14.0 clean/prune support --force which bypasses the lock wait entirely;
+    con01+idc02 open-jev units already exec .venv/bin/openjev directly (option c is the established pattern — only
+    tony-omen stragglers use uv run). Next: test prune/clean --force reclaim, then repo fixes.'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
