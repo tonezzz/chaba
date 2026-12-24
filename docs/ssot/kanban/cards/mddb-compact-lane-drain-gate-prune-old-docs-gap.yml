@@ -1,0 +1,61 @@
+id: mddb-compact-lane-drain-gate-prune-old-docs-gap
+title: mddb compact lane drain-gate misses prune-old-docs.py host-logs drains
+column: backlog
+updated: 2026-12-24 19:13
+priority: low
+tags:
+- mddb
+- ansible
+- compact
+spec: 'Found during ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (2026-12-24). ansible/playbooks/mddb-ops-maintenance.yml
+  compact gate "host-logs-drain not running" greps only for host-logs-drain.py — a manual `prune-old-docs.py --only
+  host-logs --budget-seconds 0` drain (the current extended-drain shape) does NOT trip it, so compact can stop mddb-ops
+  mid-delete-batch. Deletes are idempotent so nothing corrupts, but the drain dies mid-flight and orphans server-side
+  committers. Fix: widen the gate regex to also match prune-old-docs.py with host-logs in args (or document in the
+  playbook header that manual drains must be stopped first — gate widening preferred). Evidence: docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-backlog-compact-drain.yml'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798114385
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-24 19:13
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-24 19:13
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-24 19:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222'' (doing/running
+    shares collapse, drain, hostlog, old, prune)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares document,
+    orphan, prune)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares maintenance)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (review/idle shares
+    header)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares orphan)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares maintenance)'
+- at: 2026-12-24 19:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-audit-hosts-yml-declare-earlyoom-se-09d0af'' (backlog/idle
+    shares arg)'
+ref: MEM-3230
