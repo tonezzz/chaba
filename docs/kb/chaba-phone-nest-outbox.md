@@ -1,9 +1,31 @@
 # nest-agent.py durable outbox (card chaba-phone-store-forward)
 
-Status: **module written + unit-verified, NOT yet applied on-device** —
-chaba-phone was tailnet-down ~2h during the 2026-12-23 dispatch
-(watchdog ssh_fail_age >4000s, no adb endpoint), so `~/nest-agent.py`
-could not be read or patched. Apply when the phone is back.
+Status: **APPLIED on-device 2026-12-24** — `~/nest_outbox.py` +
+patched `~/nest-agent.py` live on chaba-phone (backup
+`~/nest-agent.py.bak-20261224`). Verified: heartbeat + phone-cmd
+results enqueue → spool → ordered flush (spool drains to 0 lines,
+`cmd result enqueued`/`heartbeat enqueued` in nest-agent.log).
+
+## Airplane-mode verify recipe (learned 2026-12-24 — do NOT improvise)
+
+On MagicOS/Android 15, from idc03 `~/platform-tools/adb`:
+
+- `settings put global airplane_mode_on 1` sets the FLAG only —
+  radios stay up. The flag is a mirror, not the control.
+- `am broadcast -a android.intent.action.AIRPLANE_MODE` is a
+  protected broadcast — denied even for shell uid 2000.
+- **`adb shell cmd connectivity airplane-mode enable` is the working
+  toggle** (ConnectivityService path). Disable with
+  `cmd connectivity airplane-mode disable`.
+- Arm a self-restore BEFORE enabling (adb dies with the radios):
+  `adb shell 'cat > /data/local/tmp/r.sh <<EOF ... EOF; chmod 755 ...'`
+  then `adb shell 'setsid /data/local/tmp/r.sh </dev/null >/dev/null 2>&1 &'`
+  where r.sh sleeps then runs `cmd connectivity airplane-mode disable`.
+  A `settings put ... 0` restore is a NO-OP — this exact mistake left
+  the phone dark ~15min on 2026-12-24 until physical toggle.
+- Equivalent lighter cut: `svc wifi disable` + `svc data disable`
+  (restorable via `svc wifi enable`/`svc data enable`) — kills
+  tailnet+board-api but is the documented MacroDroid-equivalent path.
 
 ## What exists
 
@@ -16,7 +38,7 @@ could not be read or patched. Apply when the phone is back.
   phone-cmd-result never dropped, UUID idempotency keys
   (`request_id` on /comment, `idem` on /job — board-api dedupes both).
 
-## Apply steps (on the phone, via idc03 ssh jump)
+## Apply steps (EXECUTED 2026-12-24 — kept for reference/re-apply)
 
 1. `scp scripts/host/chaba-phone/nest_outbox.py tony@100.92.65.6:~/nest_outbox.py`
    (from idc03: `scp -i ~/.ssh/id_ed25519_phone -P 8022`).
@@ -47,10 +69,14 @@ could not be read or patched. Apply when the phone is back.
 
 ## Caveats
 
-- nest-agent.py source was not available to this dispatch — integration
-  points above are by convention (its post helper); adjust names to the
-  real file. If nest-agent has no single post helper, wrap the two or
-  three call sites directly.
+- Integration points used (live file read 2026-12-24): `from
+  nest_outbox import Outbox` + `outbox = Outbox()` after the constants,
+  `outbox.start()` in `main()` after `single_instance()`, heartbeat
+  POST → `enqueue("job-heartbeat", "/job", body, coalesce=True)`,
+  phone-cmd result POST → `enqueue("phone-cmd-result", "/comment",
+  body)`, `"outbox": outbox.stats()` added to `status_blob()` so
+  `phone-cmd: status` reports queue depth. Backup:
+  `~/nest-agent.py.bak-20261224`.
 - `/respond` and `/action` are user-initiated writes — keep them direct
   (they need the live response); only agent-initiated posts queue.
 - The app-side Outbox and this module share the spool FILENAME
