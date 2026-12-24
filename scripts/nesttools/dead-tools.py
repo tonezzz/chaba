@@ -389,8 +389,9 @@ def analyze(catalog: dict, utilization: dict, window_days: int,
 # ------------------------------------------------------------ rendering
 
 def _wt_table(headers, rows):
-    out = ["{| class=wikitable", "! " + " !! ".join(headers)]
+    out = ["{| class=wikitable", "|-", "! " + " !! ".join(headers)]
     for r in rows:
+        out.append("|-")
         out.append("| " + " || ".join(str(c) for c in r))
     out.append("|}")
     return "\n".join(out)

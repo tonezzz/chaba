@@ -749,6 +749,42 @@ class HtmlToWikitextTest(unittest.TestCase):
         self.assertIn("below", wt)
 
 
+class WikiTableLintTest(unittest.TestCase):
+    """lint_wikitext_tables — the 2026-12-23 merged-row breakage guard:
+    rows without '|-' collapse into one <tr>; lone '|' never splits
+    cells (card follow-up to the 25-page wiki table repair)."""
+
+    def test_merged_table_flagged(self):
+        wt = ("{| class=wikitable\n! a !! b\n"
+              "| 1 || 2\n| 3 || 4\n|}")
+        probs = pub.lint_wikitext_tables(wt)
+        self.assertTrue(any("|-" in p for p in probs))
+
+    def test_lone_pipe_flagged(self):
+        wt = ("{| class=wikitable\n|-\n! a !! b\n|-\n"
+              "| 1 | 2 | 3 |\n|}")
+        probs = pub.lint_wikitext_tables(wt)
+        self.assertTrue(any("lone" in p for p in probs))
+
+    def test_good_table_clean(self):
+        wt = ("{| class=wikitable\n|-\n! a !! b\n|-\n"
+              "| 1 || 2\n|-\n| 3 || 4\n|}")
+        self.assertEqual(pub.lint_wikitext_tables(wt), [])
+
+    def test_pipes_inside_links_and_templates_clean(self):
+        wt = ("{| class=wikitable\n|-\n! a !! b\n|-\n"
+              "| [[X|Y]] || {{t|p}} || [https://x|▶] || lit \\| pipe\n|}")
+        self.assertEqual(pub.lint_wikitext_tables(wt), [])
+
+    def test_single_row_table_clean(self):
+        wt = "{| class=wikitable\n| only || one || row\n|}"
+        self.assertEqual(pub.lint_wikitext_tables(wt), [])
+
+    def test_no_table_clean(self):
+        self.assertEqual(pub.lint_wikitext_tables(
+            "hello | world\n{{template|a|b}}"), [])
+
+
 class LessonWikiTitleTest(unittest.TestCase):
     def test_readable_title(self):
         self.assertEqual(pub.lesson_wiki_title("ada-nest-map"),

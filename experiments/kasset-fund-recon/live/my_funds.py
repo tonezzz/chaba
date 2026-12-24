@@ -64,6 +64,7 @@ def render(s):
     tot_val = tot_mv = 0.0
     if latest:
         p("{| class='wikitable'")
+        p("|-")
         p("! fund !! units !! NAV !! value (฿) !! cost (฿) !! unrealized (฿)")
         tot_cost = tot_unr = 0.0
         for f in sorted(latest, key=lambda x: (order.index(x)
@@ -72,9 +73,11 @@ def render(s):
             tot_val += d["value"]
             tot_cost += d["cost"]
             tot_unr += d["unrealized"]
+            p("|-")
             p(f"| {f} || {d['units']:,.0f} || {d['nav']:.4f} || "
               f"{baht(d['value'])} || {baht(d['cost'])} || "
               f"{d['unrealized']:+,.0f}")
+        p("|-")
         p(f"| '''TOTAL''' || || || '''{baht(tot_val)}''' || "
           f"'''{baht(tot_cost)}''' || '''{tot_unr:+,.0f}'''")
         p("|}")
@@ -88,6 +91,7 @@ def render(s):
         p("")
         p(f"== Daily mark ({mark_date} — latest published NAV) ==")
         p("{| class='wikitable'")
+        p("|-")
         p("! fund !! NAV !! marked value (฿) !! unrealized (฿)")
         tot_mu = 0.0
         for f in sorted(mark, key=lambda x: (order.index(x)
@@ -95,8 +99,10 @@ def render(s):
             m = mark[f]
             tot_mv += m["value"]
             tot_mu += m["unrealized"]
+            p("|-")
             p(f"| {f} || {m['nav']:.4f} || {baht(m['value'])} || "
               f"{m['unrealized']:+,.0f}")
+        p("|-")
         p(f"| '''TOTAL''' || || '''{baht(tot_mv)}''' || "
           f"'''{tot_mu:+,.0f}'''")
         p("|}")
@@ -119,6 +125,7 @@ def render(s):
                             key=lambda x: x.get("expected_settle") or "")
             shown = pend + await_[:15]
             p("{| class='wikitable'")
+            p("|-")
             p("! ordered !! type !! route !! amount (฿) !! expected !! "
               "biz days !! status")
             for r in shown:
@@ -130,6 +137,7 @@ def render(s):
                 st = {"pending": "pending",
                       "awaiting_evidence": "awaiting confirm"}.get(
                           r.get("status"), r.get("status") or "?")
+                p("|-")
                 p(f"| {r.get('order_date')} || {r.get('type')} || "
                   f"{route} || {amt} || {r.get('expected_settle')} || "
                   f"{left} || {st}")
@@ -194,9 +202,11 @@ def render(s):
     funds = ea.get("funds") or {}
     if funds:
         p("{| class='wikitable'")
+        p("|-")
         p("! fund !! realized (฿) !! end units !! auto-out (u) !! confs")
         for f in sorted(funds):
             d = funds[f]
+            p("|-")
             p(f"| {f} || {d['realized']:+,.0f} || {d['end_units']:,.0f} || "
               f"{d['auto_out_units']:,.0f} || {d['n_confs']}")
         p("|}")

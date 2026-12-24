@@ -100,10 +100,10 @@ def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call,
     cb_sec = ""
     if cb_res:
         rows = "\n".join(
-            f"| {m.upper():5} | {v['realized']:+,.0f} "
-            f"| ${v['cost']:,.0f} ({v['remaining_bg']:.0f} BG) "
-            f"| ${v['avg_cost']:,.0f} "
-            f"| {v['unrealized']:+,.0f} |"
+            f"|-\n| {m.upper():5} || {v['realized']:+,.0f} "
+            f"|| ${v['cost']:,.0f} ({v['remaining_bg']:.0f} BG) "
+            f"|| ${v['avg_cost']:,.0f} "
+            f"|| {v['unrealized']:+,.0f}"
             for m, v in cb_res.items())
         cb_sec = f"""
 == Cost basis — FIFO / LIFO / average ==
@@ -111,8 +111,8 @@ def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call,
 Ledger: trades.jsonl (YLG monthly statements) + ylg_email_events.jsonl (order confirmations, auto-synced). {len(cb_res)} methods, same fills.
 
 {{| class="wikitable"
-! Method !! Realized USD !! Remaining cost !! Avg $/BG !! Unrealized @{usd_bg:,.0f}
 |-
+! Method !! Realized USD !! Remaining cost !! Avg $/BG !! Unrealized @{usd_bg:,.0f}
 {rows}
 |}}
 """

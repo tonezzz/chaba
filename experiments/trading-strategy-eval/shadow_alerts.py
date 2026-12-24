@@ -1110,6 +1110,12 @@ def _wiki_cell(v, limit=90) -> str:
     return s if len(s) <= limit else s[: limit - 1] + "…"
 
 
+def _wt_row(cells) -> str:
+    """One wikitable row — '|-' separator is REQUIRED: without it every
+    row merges into a single <tr> (the 2026-12-23 wiki table breakage)."""
+    return "|-\n| " + " || ".join(str(c) for c in cells)
+
+
 def render_journal_page(records: list[dict], marks: dict) -> str:
     folded = _fold_journal(records)
     # kind buckets: position records drive the open/resolved tables;
@@ -1134,7 +1140,7 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
         except (TypeError, ValueError, ZeroDivisionError):
             unreal = ""
         weight = det.get("entry_weight")
-        row_open = "| " + " | ".join([
+        row_open = _wt_row([
             str(r.get("as_of") or ""),
             str(r.get("god") or sid or ""),
             str(tk or ""),
@@ -1144,8 +1150,8 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
             str(mark if mark is not None else ""),
             unreal,
             str(r.get("journal_id") or ""),
-        ]) + " |"
-        row_closed = "| " + " | ".join([
+        ])
+        row_closed = _wt_row([
             str(r.get("as_of") or ""),
             str(r.get("god") or sid or ""),
             str(tk or ""),
@@ -1154,7 +1160,7 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
             _fmt_pct(out.get("actual_net_return_pct")),
             str(out.get("exit_reason") or ""),
             str(r.get("journal_id") or ""),
-        ]) + " |"
+        ])
         (open_rows if r.get("status") == "open" else closed_rows
          ).append(row_open if r.get("status") == "open"
                   else row_closed)
@@ -1171,13 +1177,13 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
             if str(r.get("as_of")) != latest_plan_day:
                 continue
             det = r.get("detail") or {}
-            plan_rows.append("| " + " | ".join([
+            plan_rows.append(_wt_row([
                 str(r.get("god") or r.get("strategy_id") or ""),
                 _wiki_cell(det.get("what"), 110),
                 _wiki_cell(det.get("when"), 70),
                 _wiki_cell(det.get("why"), 110),
                 _wiki_cell(det.get("invalidation"), 90),
-            ]) + " |")
+            ]))
     recon = recons[-1] if recons else None
     recon_det = (recon or {}).get("detail") or {}
     scoreboard = recon_det.get("scoreboard") or {}
@@ -1188,14 +1194,14 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
                 return "—" if v is None else f"{float(v):+.{nd}f}{suf}"
             except (TypeError, ValueError):
                 return "—"
-        sb_rows.append("| " + " | ".join([
+        sb_rows.append(_wt_row([
             str(st.get("god") or sid),
             str(st.get("closed", 0)), str(st.get("open", 0)),
             _f(st.get("hit_rate_pct"), 1, "%"),
             _f(st.get("mean_net_pct"), 2, "%"),
             _f(st.get("mean_bench_net_pct"), 2, "%"),
             _f(st.get("excess_mean_pp"), 2, "pp"),
-        ]) + " |")
+        ]))
     lines = [
         "= Trading Strategy Evaluation — Opportunity Journal =", "",
         "<div style=\"border-left:4px solid #4f46e5;padding:.6rem 1rem;"
@@ -1287,14 +1293,14 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
             tpos = det.get("positions") or []
             n_fresh = sum(1 for p in tpos if p.get("fresh"))
             devs = det.get("deviations") or []
-            lines.append("| " + " | ".join([
+            lines.append(_wt_row([
                 _wiki_cell(r.get("journal_id"), 60),
                 str(det.get("slot") or ""),
                 str(r.get("as_of") or ""),
                 f"{n_fresh}/{len(tpos)}",
                 str(len(devs)),
                 "YES" if det.get("material") else "no",
-            ]) + " |")
+            ]))
         lines.append("|}")
         latest = tracks[-1]
         ldet = latest.get("detail") or {}
@@ -1346,13 +1352,13 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
                     return "—" if v is None else f"{float(v):+.2f}{suf}"
                 except (TypeError, ValueError):
                     return "—"
-            lines.append("| " + " | ".join([
+            lines.append(_wt_row([
                 f"{sid} [{var}]",
                 str(r.get("as_of") or ""),
                 str(nav if nav is not None else "—"),
                 _f2(tot, "%"), _f2(dayr, "%"),
                 _wiki_cell(det, 80),
-            ]) + " |")
+            ]))
         lines.append("|}")
         lines.append("")
     if bridge_rows:
@@ -1366,7 +1372,7 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
                         key=lambda x: str(x.get("as_of") or ""))[-40:]:
             sh = (r.get("detail") or {}).get("shadow") or {}
             out = r.get("outcome") or {}
-            lines.append("| " + " | ".join([
+            lines.append(_wt_row([
                 str(r.get("as_of") or ""),
                 str(r.get("god") or r.get("strategy_id") or ""),
                 str(r.get("ticker") or ""),
@@ -1376,7 +1382,7 @@ def render_journal_page(records: list[dict], marks: dict) -> str:
                 _fmt_pct(out.get("actual_net_return_pct")),
                 str(out.get("exit_reason") or ""),
                 str(r.get("journal_id") or ""),
-            ]) + " |")
+            ]))
         lines.append("|}")
         lines.append("")
     if not snaps and not bridge_rows:
