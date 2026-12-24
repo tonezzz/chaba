@@ -10728,6 +10728,39 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Install via render-jobs --host tony_dell --install after merge +
     repo-sync on tony-dell; runbook docs/ssot/jobs/trading/
     2026-12-18-set-anomaly-scan.yml.'
+- id: picks-tracker
+  name: Published-picks basket tracker — 10 equities + gold_THB/USDTHB vs SET/book (KNB-3201)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 21:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path:
+  - '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/picks_tracker.py'
+  - '%h/CascadeProjects/chaba/scripts/picks-tracker-commit.sh'
+  cwd: '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality'
+  exec:
+  - /usr/bin/bash -c '.venv/bin/python live/picks_tracker.py >> %h/set-eval/picks-tracker.log 2>&1'
+  - /bin/bash %h/CascadeProjects/chaba/scripts/picks-tracker-commit.sh
+  note: 'card picks-tracker-daily-report (KNB-3201, Tony ask
+    2026-12-24): recurring "did following the picks make profit?"
+    exercise. live/picks_tracker.py marks a static 10-name EW basket
+    (momentum5 SCB,TU,CBG,CHG,BDMS = the 2026-12-23 TG picks + VI5
+    PTTEP,KBANK,TISCO,BBL,ADVANC) plus synthetic gold_THB
+    (XAUUSD x USDTHB) and a USDTHB leg against SET index and the
+    23-name near52w paper book (~/set-eval/paper/
+    ledger_oos_near52w.csv). Inception 2026-11-30 (book start), one-time
+    ~0.7% RT cost hair-cut; reports gross-vs-net honestly, per-name
+    open->close (the "buy at morning open" result) and close->close,
+    data-freshness block (xau/usd_thb legs lag equities), and a
+    3-sentence plain-language read. Stdlib only — no network, reads
+    the local PIT panel refreshed by set-factor-paper 07:30.
+    Outputs docs/reports/picks-tracker-<date>.{json,md} committed via
+    ExecStart[1] picks-tracker-commit.sh (set-anomaly-scan-commit.sh
+    twin). TIMING 21:00 after set-anomaly-scan 20:30; misses self-heal
+    via persistent=true. Install via render-jobs --host tony_dell
+    --install after merge + repo-sync on tony-dell.'
 - id: vi-score-incremental-weekly
   name: VI scorecard incremental coverage — missing TH names -> dated scorecard+flags+commit
   host: tony_dell
