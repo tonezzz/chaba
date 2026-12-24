@@ -1,0 +1,48 @@
+---
+title: "mddb-ops host-logs drain — progress verify, delete path healthy post-compact (MEM-2967)"
+subtitle: >
+  2026-12-24 ~21:15-21:25 +07, card
+  ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (con01 dispatch,
+  second pass same day). Read-only verification of the drain relaunched
+  by the 18:29 dispatch — no deletes/compaction run by this session
+  (dry-run count only). Drain is healthy and on track to finish the
+  expired backlog overnight.
+icon: database-search
+date: 2026-12-24
+card: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
+status: drain-verified-progressing-eta-overnight
+owner: devin
+
+summary: |
+  The approved compact-then-drain is executing as designed. mddb-ops
+  has been up since the 18:59:46 compact restart (0 restarts, cpu ~74%,
+  mem ~117MB — far under the 2G MemoryMax that contributed to the
+  earlier wedge). The relaunched drain (prune-old-docs.py --only
+  host-logs --budget-seconds 0, PID 1785463, nohup since ~19:02 +07)
+  is alive with one ESTABLISHED conn to :11026, single-threaded,
+  sleeping between delete-batch responses — normal mid-sweep state
+  (script prints only at sweep end; /tmp/hl_purge.log empty is
+  expected, not a hang).
+
+verified_state:
+  doc_count: "host-logs documentCount 674,403 @19:12 -> 592,816 @21:16 +07 (-81,587 / ~2h03m ~= 11.0 docs/s net of ~1/s inflow); metaIndexCount 3,499,631 -> 2,989,862 also falling"
+  expired_backlog: "dry-run --only host-logs @~21:19: expired 314,353 / 593,156 total (export 21s) — down from 402,691/685,729 @15:10; gross delete ~=12 docs/s"
+  drain_eta: "~314k expired / ~11 docs/s net ~= 8h -> completes ~05:00-06:00 +07 2026-12-25, ahead of the 09:30:20 nightly prune-old-docs.timer; even if it overruns, per-chunk deletes are idempotent and the service sweep is safe to overlap"
+  db_size: "mddb.db 6,532,018,176B post-compact -> 7,240,687,616B @21:16 (+0.71GB in ~2h of drain churn ~= +0.3GB/h); at this rate drain end lands ~9-10GB — nowhere near the 28-33GB collapse zone, but delete churn + meta-index inflation means a post-drain compact is likely worthwhile"
+  host: "idc03 load ~13 on 4 cores (drain + mddb-ops cpu 74% + mddb-cms 26%), mem 8G used/7G avail, / 151G free (49%); mddb.db.precompact-1798112500 (28.6GB rollback) still retained — soak only ~2h so far, keep until drain verified complete"
+  stats_cadence: "/v1/stats recomputes every ~5m but each compute takes ~40s on this DB size — samples can be up to ~5-6min stale; two fresh samples 2h apart gave the rate above"
+
+notes:
+  - "nightly prune-old-docs.service has no flock — if the nohup drain is somehow still running at 09:30 the service's full sweep overlaps it; harmless (idempotent per-chunk deletes) but doubles export/delete load on an already-loaded host"
+  - "spec-gap remainder card ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a owns drain-completion verification; this session only verified in-flight health"
+  - "post-drain follow-ups already named on parent trail doc: metaIndexCount ~3M on ~590k docs (index-leak suspicion), compact-lane drain-gate gap (matches host-logs-drain.py only, not prune-old-docs.py --only), retention math vs ~95k/day inflow"
+
+non_goals:
+  - "no deletes, compaction, or collection drops this session (gate respected; drain already approved+running)"
+  - "did not touch the precompact rollback file — deletion is a separate soak decision"
+
+verification:
+  - "ssh idc03 'pgrep -af prune-old-docs.py' -> PID 1785463 alive 2h13m+, fd3 ESTABLISHED to 100.102.134.91:11026"
+  - "curl http://100.102.134.91:11026/v1/stats -> host-logs documentCount=592816 metaIndexCount=2989862 dbSize=7240687616 (statsComputedAt 14:15:58Z, age 21s)"
+  - "prune-old-docs.py --dry-run --only host-logs -> 'expired 314353/593156 ... export 21s' (read-only count, no deletes)"
+  - "podman inspect mddb-ops -> started 2026-12-24T18:59:46+07 restarts=0 status=running; podman logs shows 'database statistics computed took=40s nextAfter=5m0s'"
