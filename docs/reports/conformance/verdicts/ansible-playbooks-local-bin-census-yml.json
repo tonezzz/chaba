@@ -1,0 +1,34 @@
+{
+ "unit": "ansible/playbooks/local-bin-census.yml",
+ "purpose": "Weekly read-only fleet ~/.local/bin census: stages scripts/ops/local-bin-census.py per host, gathers per-host JSON to reports/local-bin/raw/, then consolidates once on the controller via local-bin-census-report.py (managed_by/referenced_by classification vs repo SSOT, digest, stats.jsonl, optional board-api /report upsert).",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Strictly read-only audit per ssot.ansible-change-procedure: gather_facts:false, become:false, remote writes limited to a tmp collector copy; --check still runs the collector and only skips controller-side consolidation (documented contract matching process-catalog/home-catalog)",
+  "Respects inventory exclusions: hosts all:!macos:!disabled mirrors ssot.host-roles macos/portable groups; unreachable hosts recorded as {unreachable:true} not failed",
+  "Board write goes through the governed door — board-api /report upsert gated by board_notify (default false); no direct card/SSOT writes",
+  "Declared and scheduled: ssot.jobs.yml job local-bin-census (idc02, Sun 06:20, emit_metrics from reports/local-bin/stats.jsonl) with install trail in the note",
+  "Controller self-detect (hostname -I/-f vs inventory ansible_host -> ansible_connection=local) handles the ssh-to-self tailnet key-path gap (OPS-0019), overridable via self_host",
+  "Single-play layout with delegate_to:localhost + run_once consolidation is deliberate and documented so --limit cannot filter out controller writes",
+  "All referenced artifacts verified present: scripts/ops/local-bin-census.py, scripts/ops/local-bin-census-report.py"
+ ],
+ "drift_or_risk": [
+  "Same census-family caveat as home-catalog: consolidation loops iterate audited_hosts (full inventory minus macos/disabled), not ansible_play_hosts — a --limit run stamps non-surveyed hosts {unreachable:true} into latest.json/raw, clobbering prior good per-host data. House convention across the catalog family, but artifact semantics ('unreachable' vs 'not surveyed') are misleading on limited runs",
+  "Not in playbook_registry of ssot.ansible-change-procedure.yml — registry is curated/non-exhaustive, informational only"
+ ],
+ "verdict": "conformant",
+ "followups": [
+  {
+   "kind": "lesson",
+   "ref": "conformance census-family --limit artifact semantics",
+   "note": "local-bin-census shares the home-catalog/process-catalog pattern: --limit runs overwrite latest.json with unreachable:true for non-limited hosts. If a guard is ever added it should land fleet-wide for the census family."
+  }
+ ],
+ "children": [],
+ "evidence": "read of playbook + all three rubric SSOTs; yaml.safe_load OK (1 play); ansible-playbook --check --syntax-check clean; verified collector/report scripts and ssot.jobs.yml local-bin-census entry exist",
+ "at": "2026-12-24T23:59:00+07:00",
+ "actor": "devin"
+}

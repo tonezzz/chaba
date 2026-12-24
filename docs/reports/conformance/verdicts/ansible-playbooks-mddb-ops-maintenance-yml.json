@@ -1,0 +1,29 @@
+{
+ "unit": "ansible/playbooks/mddb-ops-maintenance.yml",
+ "purpose": "Two lanes on idc03: (1) default converge lane — copy-only deploy of the canonical mddb-ops quadlet from stacks/idc03/mddb-ops with daemon-reload + restart-on-change + health wait; (2) manual compact lane (--tags compact, gated on mddb_ops_compact_apply) — offline bbolt compaction of the ops/leader/cms banks with pre-flight gates, size/bloat trigger gate, kill-switch, wedge-watchdog maintenance flag, doc-count/write-probe post-checks, rollback retention, and result-JSON fetch for emit_metrics.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Converge lane is registered in converge-check SAFE_CONVERGES (playbooks/mddb-ops-maintenance.yml, idc03, mddb_ops_maintenance_apply) — drift is detected by the standard check --diff loop; compact lane is correctly unreachable by converge-check (untagged runs + apply var + --tags compact triple isolation)",
+  "Compact lane is scheduled with full traceability: three ssot.jobs.yml jobs (mddb-ops-compact Sun 06:30, leader Mon, cms Wed per the cadence design) invoke via ansible-run.sh with -e mddb_ops_compact_apply=true -e card_id=mddb-ops-compaction-cadence",
+  "Gate architecture exceeds the rubric baseline: safety gates (health, conflicting units incl. the activating-state trap documented 2026-12-09, host-logs-drain ps probe, df headroom, stats baseline) AND a size/bloat trigger gate with persisted live-est baseline + operator kill-switch + force escape hatch — skips write result JSONs so emit_metrics sees skipped runs too",
+  "Post-checks are consumer-grade: health 200, doc-count no-loss assert with documented 2% tolerance for in-flight deletes, /v1/add write probe <10s on a throwaway collection (deleted after), df delta, precompact rollback keep-1 retention (2026-12-06 incident lesson baked in)",
+  "Wedge-watchdog coordination: declares a maintenance flag so cms-wedge-watchdog cannot restart mddb-cms mid-compact, and only clears a flag this run created — the always-block respects pre-existing windows (fts-reindex)",
+  "Single canonical source: quadlet deployed from stacks/idc03/mddb-ops/mddb-ops.container (OPS-2071/MEM-2207 — ansible/files mirror removed); restart only on checksum change; become:false correctly scoped for user systemd --user + rootless podman with XDG_RUNTIME_DIR exported",
+  "Header documentation is exceptional — every non-obvious decision carries its incident/card provenance"
+ ],
+ "drift_or_risk": [
+  "Converge lane restarts mddb-ops.service when the quadlet checksum changes with no approval gate — accepted under the copy-converge pattern (deploy-mcp-scripts precedent, converge-check registered) but it IS a service restart on a data service; the health-wait after restart is the only mitigation",
+  "Hardcoded tailscale IPs/ports per bank in mddb_compact_banks — consistent with house style, same rot caveat as the follower playbook",
+  "The size-gate heuristic (live_est = last compact-to size, 40%-of-file floor) is a proxy, not a freelist metric — documented honestly in the header as the best available; a pathological DB could pass the bloat check while still being mostly freelist (low risk, bounded by hard_bytes ceilings)"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "read of full 881-line playbook + rubric SSOTs; yaml.safe_load OK; ansible-playbook --check --syntax-check clean; verified stacks/idc03/mddb-ops/mddb-ops.container exists, converge-check.py SAFE_CONVERGES row at line ~240, and ssot.jobs.yml compact job exec lines pass card_id",
+ "at": "2026-12-24T23:59:00+07:00",
+ "actor": "devin"
+}

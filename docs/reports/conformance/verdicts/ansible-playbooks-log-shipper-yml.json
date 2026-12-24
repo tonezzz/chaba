@@ -1,0 +1,34 @@
+{
+ "unit": "ansible/playbooks/log-shipper.yml",
+ "purpose": "Idempotent fleet convergence of the log-shipper user units: re-renders the four shipper lanes' generated units from ssot.jobs.yml on the controller (scoped --ids), checksum-copies log-shipper.py + units to each host, and on real changes reloads systemd --user and arms the timers; opt-in shipper_run_once executes lanes once (writes to MDDB ops).",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "SSOT-driven converge: expected lanes come from ssot.jobs.yml (shipper_job_ids allowlist), units are re-rendered at run time via scripts/render-jobs.py --ids scoped to the four shipper lanes so an unrelated job's generated unit can never be rewritten — declare-verify symmetry in the right direction",
+  "Idempotent and reversible: copy is checksum-gated with backup:true, daemon-reload + enable --now fire only on real changes, and a rescue block restores newest backups of changed files then fails the host",
+  "Consumer-proof verify lane: post_tasks gate queries MDDB ops /health, reads host-logs-state heartbeats, fails on any failed>0 /add and on a truncated report/24h scan — the play fails on a blind pipeline, not just clean files",
+  "Scope discipline: hosts all:!macos:!disabled:!tony-macbook excludes the portable/unstable laptop consistent with ssot.host-roles offload notes; per-host assert fails clearly when ssot.jobs.yml declares no lane",
+  "Dangerous opt-in (shipper_run_once — writes to MDDB ops) is off by default and documented; become:false correct for user systemd --user",
+  "Counterpart audit-log-shipper.yml is the scheduled drift detector (ssot.jobs.yml ansible-log-shipper-audit); this playbook is the manual converge half — division of labour is coherent"
+ ],
+ "drift_or_risk": [
+  "Mutating converge (copy + systemctl --user enable --now) carries no *_apply/card_id gate — acceptable under the copy-converge house pattern (deploy-mcp-scripts precedent) since it is manual --limit invoked, but it is NOT in converge-check SAFE_CONVERGES, so drift detection relies entirely on the scheduled audit playbook rather than the check --diff loop other converges get",
+  "Not in playbook_registry of ssot.ansible-change-procedure.yml — curated registry, informational only",
+  "shipper_run_once bypasses the run ledger unless invoked via scripts/ansible-run.sh; usage header shows bare ansible-playbook — run-ledger mandate covers mutating/gated runs, so operators should prefer ansible-run.sh (minor docs gap)"
+ ],
+ "verdict": "conformant",
+ "followups": [
+  {
+   "kind": "lesson",
+   "ref": "log-shipper converge invocation path",
+   "note": "log-shipper.yml is the converge counterpart of scheduled audit-log-shipper.yml; mutating runs should go through scripts/ansible-run.sh so the run ledger + gated-apply board comment fire — the playbook header's usage examples show bare ansible-playbook."
+  }
+ ],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs + ssot.jobs.yml shipper lane declarations (log-shipper/-severe/-mha/-severe-mha per host); yaml.safe_load OK; ansible-playbook --check --syntax-check clean; verified scripts/ada/log-shipper.py and scripts/render-jobs.py exist",
+ "at": "2026-12-24T23:59:00+07:00",
+ "actor": "devin"
+}

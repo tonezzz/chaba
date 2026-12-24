@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/mddb-follower-compact.yml",
+ "purpose": "Weekly gated compaction of the con01 mddb-follower bbolt replica DB: pre-flight gates (health, service active, replication connected, LSN baseline, disk headroom, image resolve), offline mddbd -compact-db via podman, file swap with precompact rollback retention (keep newest 1), then replication-resume post-checks against follower and leader /v1/replication/status.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Declared and scheduled end-to-end: ssot.jobs.yml job mddb-follower-compact (tony_dell, Thu 07:00 +07, staggered after idc03 bank compactions) invokes via scripts/ansible-run.sh with -e mddb_follower_compact_apply=true -e card_id=con01-mddb-follower-compaction — full gated-apply var contract satisfied at the run level",
+  "Follower-correct verification: MDDB_MODE=ro means no write probe and no doc-count assert (countsPending never completes on a replica) — post-checks instead assert replication connected + current_lsn >= pre-LSN and leader-side confirmed_lsn catch-up, which is the right no-loss guarantee for a replica",
+  "Safety engineering is thorough: assert target is con01, health gate with retries, is-active assert, replication-connected gate before touching anything, df headroom >1.2x DB, compacted-file stat assert (exists/size>0/smaller) BEFORE the swap, podman unshare for container-uid-owned data dir",
+  "Rollback story explicit: precompact file retained with timestamped name, older rollbacks pruned keep-1 (learned from the 2026-12-06 disk incident), rollback path printed in the result",
+  "become:false is correct and documented — user systemd --user + rootless podman break under root; XDG_RUNTIME_DIR exported for non-interactive ssh",
+  "Skip-with-reason philosophy matches the idc03 lane: gates are evaluated inside the apply-gated block so an unsafe run is a clean gated skip, and the whole lane is opt-in (apply var default false) so converge-check --check --diff never touches it"
+ ],
+ "drift_or_risk": [
+  "Playbook does not itself assert card_id/card_ref — traceability depends on the ssot.jobs.yml exec line passing it; a manual run without -e card_id would bypass the ledger's gated-apply board comment (minor; ansible-run.sh still records the run)",
+  "Replication outage window (~5s reconnect retry documented) is accepted by design; the weekly timer makes this a recurring ~read-outage on the con01 replica — declared in the job note, so it is a known trade-off not drift",
+  "Hardcoded tailscale IPs in vars (100.72.146.39 follower, 100.102.134.91 leader) match house style but would silently rot if either host re-IPs — no SSOT cross-check in the playbook"
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "read of playbook + rubric SSOTs + ssot.jobs.yml mddb-follower-compact entry (exec line verified to pass card_id); yaml.safe_load OK; ansible-playbook --check --syntax-check clean; header claims cross-checked against ssot.jobs.yml cadence note and MEM-2229 card lineage",
+ "at": "2026-12-24T23:59:00+07:00",
+ "actor": "devin"
+}
