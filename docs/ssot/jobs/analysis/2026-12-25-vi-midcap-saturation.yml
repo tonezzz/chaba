@@ -1,0 +1,87 @@
+title: 'VI mid-cap score recalibration — component-saturation diagnosis; expansion stays wontfix'
+subtitle: which Phase-0 absolute-score components saturate on small asset bases + why recalibration alone cannot reopen ranks 81-150
+icon: flask
+
+card: vi-score-recalibrate-phase-0-absolute-sc-e87e5a
+date: 2026-12-25
+
+decision:
+  summary: >
+    Spec was conditional ("IF mid-cap expansion is ever revisited ...
+    otherwise close as wontfix"). Expansion is NOT being revisited —
+    the 2026-12-14 audit closed it as an honest negative, no live card
+    or job pursues a larger VI universe, and the only in-flight VI
+    work is scorer-semantics shadow variants on the SAME top-80
+    universe. Verdict: WONTFIX — keep universe ~top-80-100.
+    Step (1) of the spec was still executed because it is cheap and
+    offline: the saturation diagnosis is now done and committed, so a
+    future revisit starts at step (2) directly.
+  diagnosis: >
+    Rescored all 2548 midcap150 obs with the REAL vi-score.score()
+    v1 (via vi-paper-replay.build_m, owners={} neutral — insider
+    snapshot is host-local/gitignored; owner_alignment may differ
+    <=~4.5pts, direction unaffected). Tier split faithful to the
+    audit via its committed liq_rank map (n=2548 reproduces
+    1378/1170 exactly).
+    The mid70 score inflation (+3.5 mean) decomposes into exactly two
+    components: profitability +0.103 and balance_sheet +0.112
+    (earnings_consistency -0.011, moat +0.006, owner -0.052,
+    valuation -0.011). Saturation mechanisms:
+    (a) sat(roe,0.20)/sat(roic,0.15) — small asset bases post higher
+        ROE/ROIC; ceiling rate (frac>=0.95) roughly doubles in mid70
+        (roe_s 25% vs 12%, roic_s 19% vs 9%).
+    (b) lev_s — net_debt/EBITDA<1 -> 1.0; mid-caps are more often
+        net-cash: ceiling 41% vs 19%.
+    (c) cov_s = sat(int_coverage,5) — THE thin-denominator case:
+        interest coverage has no cap and small caps' interest expense
+        -> ~0 makes the ratio explode (mean 113x vs 32x); ceiling
+        52% vs 35%.
+    (d) capex_term saturates in BOTH tiers (~60% at ceiling) — the
+        known flat v1 moat, already the target of the v2 shadow.
+    owner_alignment partially offsets (div_s 0.74 vs 0.86 — fewer
+    consistent mid-cap payers); valuation does NOT inflate
+    (earnings_yield actually lower: 7.6% vs 11.9%).
+  why_not_recalibrate_now: >
+    Calibration is necessary but NOT sufficient. Within mid70 the
+    rank-score IC vs fwd_3 is 0.048 (vs 0.134 core80) and EVERY
+    component's mid-tier IC is <=0.13 with the saturated ones at
+    ~0 (profitability -0.02, balance_sheet +0.02). The audit's
+    negative mid70 quintile spreads (-1.9/-2.7/-4.5%) are a
+    signal-absence result, not only a threshold miscalibration —
+    tier-normalizing the absolute score would fix WHO passes the
+    gate but cannot create return dispersion that isn't there.
+    Spec step (3)'s bar (mid70 quintile spread >0 AND gate-pick
+    fwd_3 > universe mean) would very likely still fail after
+    recalibration; running steps (2)-(3) now buys nothing while no
+    expansion is planned.
+  if_revisited: >
+    Starting point is this diagnosis + scripts/vi-midcap-component-
+    saturation.py (re-run against a fresh --thai N backtest JSON).
+    Candidate fixes when the time comes: scale sat() targets by
+    size tier or replace absolute ROE/ROIC/coverage targets with
+    within-tier percentiles; cap interest_coverage (e.g. min(cov,20))
+    before sat(); treat nd_ebitda on near-zero/negative EBITDA
+    denominators explicitly. But re-run the FULL step-(3) gate —
+    including the rank-score quintile spread — before touching
+    selection.
+  files:
+    - scripts/vi-midcap-component-saturation.py  (new; reproducible diagnosis)
+    - docs/reports/vi-midcap-saturation-2026-12-25.{md,json}  (new)
+    - docs/ssot/jobs/analysis/2026-12-25-vi-midcap-saturation.yml
+  verify: >
+    python3 scripts/vi-midcap-component-saturation.py \
+      --backtest docs/reports/vi-backtest-midcap150-2026-12-14.json \
+      --audit docs/reports/vi-midcap-universe-2026-12-14.json \
+      --out-prefix /tmp/check  # n_obs must print 2548,
+    # core80 n=1378 / mid70 n=1170; score means ~51.4 / ~54.9
+    # (neutral-owner; committed replay with real insiders reads
+    # ~54.7 / ~58.5).
+  caveats:
+    - Single 2022-06..2026-09 window; regime-specific absolute levels,
+      relative tier gap is the robust part.
+    - Neutral-owner approx shifts absolute gate rates ~2pp vs the
+      committed replay; tier ORDERING and component gaps unaffected
+      (owner_alignment is the smallest-weight component).
+    - Liquidity tiers use the audit's 2026-12-14 rank map; today's
+      zip shows drift for ~12 borderline names now ranked 151-165 —
+      immaterial to component-level conclusions.
