@@ -1,0 +1,87 @@
+id: chaba-phone-merge-fix-app-update-surviva-670a00
+title: 'chaba-phone: merge fix/app-update-survival (specialUse FGS + WorkManager keepalive) into canonical main'
+column: backlog
+updated: 2026-12-24 16:50
+brief: Verified-live branch holding the OPS-3125 app-update survival fix is unmerged — the Honor phone currently
+  RUNS this build (vc70/0.9.70+77bd33f) but the next build from canonical main regresses.
+priority: medium
+tags:
+- chaba-phone
+- resilience
+- native-app
+spec: 'REPO: github.com/tonezzz/chaba-phone, dev checkout tony-omen:~/chaba-phone. Worktree ~/chaba-phone-updfix
+  holds branch fix/app-update-survival (3 commits over dispatch/20261223-persona-icon-menu-v2 tip): 7e8609d mask0
+  cherry-pick (superseded), 0aec802 WorkManager keepalive (agent/KeepAliveWorker.kt + manifest initializer), 77bd33f
+  specialUse FGS fallback (ChabaService candidates + manifest FOREGROUND_SERVICE_SPECIAL_USE + foregroundServiceType|specialUse
+  + PROPERTY_SPECIAL_USE_FGS_SUBTYPE). TASK: merge/cherry-pick 0aec802+77bd33f onto the canonical main line (decide
+  whether persona-icon-menu-v2 merges first or rebase onto main@4af65f9+), resolve any drift in ChabaService.kt/AndroidManifest.xml,
+  build with JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2 ./gradlew assembleDebug, push per repo convention. Supersedes
+  branch fix/fgs-typeless-mask0 @abab93b (mask=0 proven PROHIBITED on API34+). Context/trail: docs/ssot/jobs/infrastructure/2026-12-24-chaba-phone-app-update-survival-verify.yml;
+  parent cards chaba-phone-agent-survives-app-update + -spec-gap. DONE-WHEN: fix commits present on the canonical
+  branch + a debug APK built from it installs cleanly (adb install -r on the locked phone keeps isForeground types=0x40000000
+  after update).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798105801
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-24 16:50
+  from: chaba
+  text: classified as devin (fallback conf 0.10)
+- at: 2026-12-24 16:50
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-24 16:50
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap-spec-gap'' (doing/running
+    shares 20261223, menu, persona)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares convention, github)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares onto)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares trail)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-dryrun2'' (doing/running shares supersede)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-probe2'' (review/done shares supersede)'
+- at: 2026-12-24 16:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-locked-window-remainder'' (backlog/idle shares
+    locked)'
+ref: OPS-3227
+awaiting_action: true
