@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-25 04:23
+updated: 2026-12-25 05:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,10 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-20 05:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-cms-h3-publish-rec-e14
 - at: 2026-12-20 06:25
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: chaba-services-regen (Weekly regen of services-by-host CMS
@@ -1076,5 +1072,20 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
   req: jhs-tony_dell-cms-h3-publish-rec-e25
+- at: 2026-12-25 05:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (10 job(s)):
+
+    - ansible-runner-tool-guard: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing
+    since 2026-12-25)
+
+    - chaba-served-mirror-sync: consecutive-failures:8 (consec=8, failing since 2026-12-25)
+
+    - devin-vacuum-idle: timer-no-next-elapse (consec=0, failing since 2026-12-24)
+
+    - devnest-capacity-broker: consecutive-failures:133 (consec=133, failing since 2026-12-24)
+
+    - global-index-bars: zero-successes:1 attempt(s)'
+  req: jhs-tony_dell-summary-2026-12-25
 action:
   status: done
