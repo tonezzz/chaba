@@ -2,14 +2,15 @@ id: cms-auto-flood-report-nongdon-saraburi
 title: CMS automation `flood-report-nongdon-saraburi` stale
 brief: A scheduled report-page job ('flood-report-nongdon-saraburi') is stale. Re-run it or check the generator
   — details in the note.
-column: review
+column: done
 review_kind: triage
 generated: cms-auto-health
 priority: high
-note: 'Recovering: flood-report-nongdon-saraburi healthy for 1/2 ticks — auto-closes when the streak holds.'
+note: 'last_run 3463m overdue (interval 120m). last_run=2026-12-22T01:35:45+00:00 interval=120m status=ok. Page:
+  https://idc03.taila0626a.ts.net/cms/#/flood-report-nongdon-saraburi'
 help: 'Trigger a manual regen: cms_automation run_now for ''flood-report-nongdon-saraburi'' (or POST /api/cms/pages/flood-report-nongdon-saraburi/regenerate).
   If it repeats, check the page''s generator command in the registry doc.'
-updated: '2026-12-24'
+updated: 2026-12-24 21:14
 comms:
 - at: 2026-12-23 06:34
   from: tony
@@ -20,6 +21,16 @@ comms:
     (enabled but not waiting — systemd timer wedge). Restarted, now active — pages refresh within ~15min + catch
     up the 30h backlog naturally.'
 - at: 2026-12-24 19:19
+  from: tony
+  text: closed by tony
+- at: 2026-12-24 21:14
+  from: devin
+  text: 'ROOT CAUSE + FIXED: producer ada-flood-news.timer on con01 went active(elapsed)/Trigger=n/a at 2026-12-22
+    09:26 — OnUnitActiveSec monotonic timer failed to re-arm after unit re-render (systemd monotonic timers do not
+    survive daemon-reload/restart reliably). Timer stop+daemon-reload+start re-armed it (next fire verified); manual
+    service run refreshed flood-report + both children — registry last_run=2026-12-24T14:10Z ok/no-items. Fleet-wide
+    check: no other host has elapsed timers.'
+- at: 2026-12-24 21:14
   from: tony
   text: closed by tony
 action:
