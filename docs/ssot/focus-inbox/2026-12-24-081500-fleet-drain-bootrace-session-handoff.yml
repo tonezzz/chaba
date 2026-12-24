@@ -20,9 +20,11 @@ staged_or_live_state:
     idc03 host-logs drain RUNNING: prune-old-docs.py --only host-logs
     --budget-seconds 0, PID 841209 (relaunched post tailscale-verify),
     log /tmp/hl_purge.log (buffered — progress prints at collection end).
-    ~60k deleted of ~390-414k expired at last batch line. Idempotent —
-    kill/restart safe. When done: verify ts lt now-3d count ~0 via
-    :11026 /v1/search, then next mddb compaction reclaims freelist.
+    ~60k deleted of ~390-414k expired at last batch line. Verified healthy
+    at +2.5h: export phase is server-side CPU-bound (mddb-ops ~85% CPU,
+    rchar flat is normal — not hung). Idempotent — kill/restart safe.
+    When done: verify ts lt now-3d count ~0 via :11026 /v1/search,
+    then next mddb compaction reclaims freelist.
 open_asks_decisions:
   - item: kk-mac AE disk-cache cap (KK's call — physical AE prefs setting, else it regrows ~47G/wk)
     sink: card disk-auto-kk-mac-System-Volumes-Data (comms)
