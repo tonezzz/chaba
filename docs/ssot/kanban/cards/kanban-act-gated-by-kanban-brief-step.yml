@@ -1,7 +1,7 @@
 id: kanban-act-gated-by-kanban-brief-step
 title: kanban-act auto-close is hostage to kanban-brief.py — ExecStart chain skips it on step-1 failure
-column: review
-updated: 2026-12-24 08:44
+column: done
+updated: 2026-12-24 11:52
 brief: 'chaba-kanban-brief.service runs a 3-step ExecStart chain (kanban-brief.py -> kanban-act.py -> nest-overview.py);
   systemd skips remaining steps when one fails. kanban-brief.py writes the CMS kanban-brief page on mddb-cms :11027
   — while that bank is wedged the whole unit times out at 5m and kanban-act.py NEVER RUNS, so every autonomy:t2
@@ -27,7 +27,7 @@ spec: 'Context (verified 2026-12-20, dispatch kanban-review-heap-auto-triage-spe
   evidence of kanban-act output in the same run window).'
 action:
   type: dispatch
-  status: idle
+  status: done
   queued_at: 1797733456
   target_host: idc03
   lane: devin
@@ -133,5 +133,8 @@ comms:
   text: 'FIXED 2026-12-23 (5caf190cb55): chose option (b) — kanban-act.py now runs FIRST in the ExecStart chain.
     A brief hang/timeout can no longer hostage auto-close; the brief then ranks the post-close board (strictly better
     ordering). Reorder over split-timer for fewer moving parts.'
+- at: 2026-12-24 11:52
+  from: tony
+  text: closed by tony
 ref: KNB-2838
 review_kind: verify
