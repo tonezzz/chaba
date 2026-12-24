@@ -1358,3 +1358,106 @@ reaudit_delta_2026-12-24-12xx:
     Classification queue remains COMPLETE — no new names to judge,
     no verdict changes, zero deltas vs 10xx. Report-only: no
     manifest or host mutations.
+
+reaudit_delta_2026-12-24-14xx:
+  context: >-
+    Card re-spawned 14:07 (thirteenth dispatch, idc02) — again a
+    MANUAL re-spawn from the report page, not a new fingerprint
+    wave: no catalog-gap fp= comments introducing a new fingerprint
+    since 22:10 on 12-23. The ~14:0x converge wave ran on schedule;
+    audit JSONs fetched live 14:07-14:11 before the next tick:
+    tony-dell local pass 14:07:12 (64 findings,
+    fp=723d67caf6959a57 deduped), tony-macbook 14:09:48 (17),
+    con01 14:08:30 (10 — self-converge rc=0 14:08:43, reproduced
+    spec fp 9f6b961eaaa2eec7 exactly, comment_deduped). idc02's own
+    local pass ran clean again (rc=0 14:11:16, audit JSON
+    14:11:13, 35 findings) — second consecutive wave with local
+    coverage.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 14:07:12, tony-macbook
+    14:09:48, con01 14:08:30, idc02 14:11:13 (all local converge
+    ticks, fetched via ssh/cat before overwrite). mn01/idc03/
+    tony-omen covered by the audit python block re-run verbatim
+    ~14:11-14:12 with the NEW catalog staged at
+    /tmp/rt-gaps-1408/ on each host — FIRST catalog change since
+    74f9eb02b30: dispatch_repos pin rotated 338c529a3cc2 ->
+    56879b695e72 (source edit 152b4ea3c2a 13:25 + manifest bump
+    same-commit per the runner-tooling contract). Regenerated
+    --audit-context otherwise identical: 10 tools / 66 deploys /
+    5 external. Installed dispatch_repos.py sha256-verified
+    == new pin on ALL 7 POSIX hosts directly (repo-sync delivered
+    before the audit wave) — verbatim outputs show OK
+    pin=56879b695e72 inst=56879b695e72 on mn01/idc03/tony-omen.
+    chaba-phone via the dell->honor-phone key (:8022,
+    100.92.65.6): ~/.local/bin EMPTY (0 entries). CRD pair
+    sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts —
+    IDENTICAL to the 12xx/10xx/08xx passes (stable at the
+    post-cleanup baseline, fourth consecutive wave). +0 new
+    names, +0 host-findings, +0 resolved, 0 unclassified,
+    0 UNJUDGED, 0 actionable — token histogram across all fresh
+    audits is exactly 225 UNCATALOGED + 8 MISSING-INFO
+    (emergency-watchdog.py x7 + staleness-sentinel.sh on omen);
+    zero DRIFT / MISSING-DEST / DRIFT-INFO / UNJUDGED. Name-set
+    diffs vs the saved 12xx artifacts are EMPTY on every host —
+    verified by per-name extraction/diff, not just counts: the
+    ONLY line differing in the verbatim re-runs is the
+    dispatch_repos pin rotation itself (OK->OK); JSON hosts
+    diffed against the 12xx saved audit JSONs plus idc02's
+    fresh local JSON. Per-host sets: tony-dell 64, tony-omen 85,
+    idc02 35, tony-macbook 17, idc03 14, con01 10, mn01 8 —
+    all name-identical to 12xx. All 153 unique names
+    re-verified present verbatim in this document's verdict
+    table.
+  delta:
+    - 'dispatch_repos pin rotation absorbed cleanly: the only
+      catalog change this wave (152b4ea3c2a outcome_spec_coverage
+      fix) reached all 7 POSIX hosts via repo-sync BEFORE the
+      14xx audits — installed==pin 56879b695e72 everywhere,
+      zero DRIFT findings. Contract (edit source + bump sha256
+      same commit) held.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 on all 4
+      CRD hosts (mn01/tony-dell/macbook/tony-omen) — declare_leaf
+      verdict stands.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+    - 'chaba-phone ~/.local/bin still EMPTY (0 entries) — zero
+      findings possible, unchanged.'
+    - 'idc02 local converge ran clean again (rc=0 14:11:16) —
+      second consecutive wave with local-pass coverage.'
+  infra_note: >-
+    tony-dell runner-tools-converge 14xx fleet pass FAILED AGAIN —
+    ELEVENTH consecutive failure, exit-code mode: apply leg
+    (deploy-runner-tools.yml over all 7 remote hosts) ran
+    14:12:07->14:18:19 (~6min12s) then rc=1 at 14:18:19 —
+    matching the ~4-10min exit-code mode of failures 1-8 and 10,
+    NOT the 9th wave's 15-min TimeoutStartSec hang. fleet-apply.txt
+    under /tmp/runner-converge-138695/ was already cleaned before
+    capture, so the failing host/task is not recoverable from this
+    dispatch; journal timestamps are the only surviving evidence.
+    Local legs all clean (dell audit JSON 14:07:12,
+    fp=723d67caf6959a57 deduped). The failure is unrelated to this
+    wave's catalog change — all 7 POSIX hosts already carried
+    installed==pin 56879b695e72 via repo-sync before the apply leg
+    ran. mn01/idc03/tony-omen have no local ansible so verbatim
+    re-runs remain their only audit coverage while fleet apply
+    keeps failing before the audit leg. Evidence comms posted on
+    timer-alert-tony-dell-runner-tools-converge (OPS-3180,
+    backlog/high).
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a
+    verdict in this document. The classification queue is stable
+    at the post-cleanup baseline (153 names / 233 host-findings)
+    for a fourth consecutive wave; apply phase (OPS-3185)
+    remains unblocked.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to
+    judge, no verdict changes, zero deltas vs 12xx beyond the
+    cleanly-absorbed dispatch_repos pin rotation. Report-only:
+    no manifest or host mutations.
