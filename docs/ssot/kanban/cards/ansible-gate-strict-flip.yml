@@ -1,6 +1,6 @@
 id: ansible-gate-strict-flip
 title: Flip KANBAN_ANSIBLE_GATE=strict — runbook
-column: doing
+column: review
 updated: 2026-12-24 22:45
 brief: 'OPS-3150 warn-burn-in ends here: flip the ansible-first gate to strict once dispositions are backfilled.
   Prerequisites and order matter — card_schema.py must reach runner hosts BEFORE strict or the gate fails open silently.'
@@ -137,9 +137,13 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261224-220655-context-ops-3150-ansible-first no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-24 22:45
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261224-220655-context-ops-3150-ansible-first.service:
+    Failed to ope'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798122279
   lane: devin
   lane_source: kw
@@ -149,6 +153,10 @@ action:
   task_id: 20261224-220655-context-ops-3150-ansible-first
   sweep:
     stale_running: 2026-12-24 22:45
+  result: 'exit=0 ice: No such file or directory | devin-task-20261224-220655-context-ops-3150-ansible-first.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261224-220655-context-ops-3150-ansible-first.service:
+    No such file or directory'
+  verified: true
 claim:
   since: 2026-12-24 22:05
-  session: 20261224-220655-context-ops-3150-ansible-first
+review_kind: verify
