@@ -501,6 +501,7 @@ class ReaperTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.ms = _load("stalled_ms", "merge-sweep.py")
+        cls.api = _load("stalled_reaper_api", "board-api.py")
 
     def setUp(self):
         self._td = tempfile.TemporaryDirectory()
@@ -629,6 +630,85 @@ class ReaperTest(unittest.TestCase):
         c = self.write_card({"column": "doing", "updated": recent})
         self.assertFalse(self.reap([c]))
         self.assertEqual(self.read_card()["column"], "doing")
+
+    def test_starting_past_settle_releases_dead_claim(self):
+        c = self.write_card({
+            "column": "doing",
+            "action": {"type": "dispatch", "status": "starting",
+                       "runner": "idc03"},
+            "claim": {"since": self.OLD},
+            "updated": self.OLD})
+        with unittest.mock.patch.object(
+                self.ms, "task_id_for", return_value=""):
+            self.assertTrue(self.reap([c], live=set()))
+        c = self.read_card()
+        a = c["action"]
+        self.assertEqual(c["column"], "backlog")
+        self.assertEqual(a["status"], "failed")
+        self.assertIn("dispatch start crashed", a.get("last_failure"))
+        self.assertNotIn("runner", a)
+        self.assertNotIn("task_id", a)
+        self.assertNotIn("since", c.get("claim") or {})
+        self.assertNotIn("session", c.get("claim") or {})
+        self.assertTrue(c.get("awaiting_action"))
+        self.assertTrue((a.get("sweep") or {}).get("stalled_start_released"))
+        self.assertTrue(any("released doing/starting" in m["text"]
+                            for m in c["comms"]))
+
+    def test_starting_release_allows_lane_correction_and_retry(self):
+        # Exact OPS wound shape: the old reaper already moved the card
+        # doing -> backlog but left the starting claim frozen in place.
+        c = self.write_card({
+            "column": "backlog",
+            "action": {"type": "dispatch", "status": "starting",
+                       "runner": "idc03", "lane": "manual",
+                       "lane_source": "kw"},
+            "claim": {"since": self.OLD},
+            "updated": self.OLD})
+        with unittest.mock.patch.object(
+                self.ms, "task_id_for", return_value=""):
+            self.assertTrue(self.reap([c], live=set()))
+        c = self.read_card()
+        self.api.do_card_set(
+            c, {"set": {"lane": "free_lane", "executor": "devin"},
+                "reason": "correct stale manual classification"}, "tony")
+        self.assertEqual(c["action"]["lane"], "free_lane")
+        self.assertEqual(c["action"]["executor"], "devin")
+        msg = self.api.do_action(c, "retry", "tony")
+        self.assertEqual(msg, "re-queued")
+        self.assertEqual(c["action"]["status"], "queued")
+        self.assertEqual(c["action"].get("attempts"), 0)
+        self.assertEqual(c["column"], "backlog")
+
+    def test_starting_live_unit_is_not_reaped(self):
+        c = self.write_card({
+            "column": "doing",
+            "action": {"type": "dispatch", "status": "starting",
+                       "runner": "idc03"},
+            "claim": {"since": self.OLD},
+            "updated": self.OLD})
+        with unittest.mock.patch.object(
+                self.ms, "task_id_for", return_value="t-live"):
+            self.assertFalse(self.reap(
+                [c], active={"t-live": {"host": "idc03"}}, live=set()))
+        c = self.read_card()
+        self.assertEqual(c["column"], "doing")
+        self.assertEqual(c["action"]["status"], "starting")
+        self.assertEqual(c["action"].get("runner"), "idc03")
+
+    def test_starting_fresh_runner_report_is_not_reaped(self):
+        c = self.write_card({
+            "column": "doing",
+            "action": {"type": "dispatch", "status": "starting",
+                       "runner": "idc03"},
+            "claim": {"since": self.OLD},
+            "updated": self.OLD})
+        with unittest.mock.patch.object(
+                self.ms, "task_id_for", return_value=""):
+            self.assertFalse(self.reap([c], live={"lc-reap"}))
+        c = self.read_card()
+        self.assertEqual(c["column"], "doing")
+        self.assertEqual(c["action"]["status"], "starting")
 
     def test_terminal_and_other_columns_untouched(self):
         c = self.write_card({"column": "done",

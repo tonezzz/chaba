@@ -3805,6 +3805,45 @@ def _reap_escalate_running(cid: str, why: str, dry: bool) -> bool:
     return locked_edit(cid, apply)
 
 
+def _reap_release_starting(cid: str, why: str, dry: bool) -> bool:
+    """Release a starting claim whose phase-B launch never produced a
+    live unit. This is the reaper backstop for a dispatcher dying before
+    kanban-dispatch's own _start_crash_revert can run: unlike a running
+    claim there is no session to protect, but we still do not auto-requeue
+    here — the operator may need to correct routing before a retry."""
+    if dry:
+        print(f"  [dry] {cid}: doing/starting -> backlog/failed — "
+              f"{why[:110]}")
+        return True
+
+    def apply(c):
+        col_from = str(c.get("column") or "")
+        if terminal(c) or col_from not in ("doing", "backlog"):
+            return False
+        a = _ensure_act(c)
+        if a.get("status") != "starting":
+            return False
+        runner = str(a.get("runner") or "?")
+        a["status"] = "failed"
+        a["last_failure"] = (
+            "dispatch start crashed before a live unit was observed "
+            f"(runner={runner})")[:280]
+        a.pop("runner", None)
+        a.pop("task_id", None)
+        claim = _claim(c)
+        claim.pop("session", None)
+        claim.pop("since", None)
+        a.setdefault("sweep", {})["stalled_start_released"] = now()
+        c["column"] = "backlog"
+        c["awaiting_action"] = True
+        c.setdefault("comms", []).append(
+            {"at": now(), "from": "chaba",
+             "text": (f"stalled-claim reaper: released {col_from}/starting -> "
+                      f"backlog/failed — {why}. No auto-requeue; "
+                      "correct routing or retry manually.")[:500]})
+    return locked_edit(cid, apply)
+
+
 def _reap_flag(cid: str, text: str, dry: bool,
                live_st: bool = True) -> bool:
     """One-shot flag for a stale claim — comms +
@@ -3839,10 +3878,15 @@ def reap_stalled_claims(cards: list, active: dict, live_ids,
     reports (None = api unreachable — unit evidence only)."""
     changed = False
     for c in cards:
-        if terminal(c) or c.get("column") != "doing":
-            continue
         a = _act(c)
         st = a.get("status")
+        # A crashed phase-A start can already sit in backlog because the
+        # pre-fix reaper moved only the column. Keep that exact wound in
+        # scope so the stale claim is released instead of frozen forever.
+        in_scope = c.get("column") == "doing" or (
+            st == "starting" and c.get("column") == "backlog")
+        if terminal(c) or not in_scope:
+            continue
         cid = c.get("id") or "?"
         if st in ("running", "claimed"):
             tid = task_id_for(c, str(a.get("runner") or ""))
@@ -3892,11 +3936,22 @@ def reap_stalled_claims(cards: list, active: dict, live_ids,
                 cid,
                 "status=queued — claimable work is not in-flight", dry)
         elif st == "starting":
-            if claim_age_s(c) > STARTING_SETTLE_S:
-                changed |= _reap_move(
-                    cid,
-                    "status=starting past the settle window — a crashed "
-                    "start is not a live claim", dry)
+            age = claim_age_s(c)
+            if age <= STARTING_SETTLE_S:
+                continue
+            runner = str(a.get("runner") or _claim(c).get("host")
+                         or "?")
+            tid = task_id_for(c, runner)
+            if tid and tid in active:
+                continue  # launch succeeded but write-back lagged/died
+            if live_ids is not None and cid in live_ids:
+                continue  # fresh runner heartbeat still owns the start
+            changed |= _reap_release_starting(
+                cid,
+                "status=starting past the settle window with no live "
+                f"devin-task unit ({tid or 'no task_id'}) and no fresh "
+                f"runner report — a crashed start is not a live claim "
+                f"(runner={runner})", dry)
         else:  # idle/absent/unknown status — a manual claim or a
             # claim whose record was lost; could be real offline work
             if claim_age_s(c) <= ORPHAN_DOING_S:
