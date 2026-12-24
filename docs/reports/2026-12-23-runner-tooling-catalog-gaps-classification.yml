@@ -1597,3 +1597,89 @@ reaudit_delta_2026-12-25-02xx:
     recovered after 13 failures and resumed automated audit
     coverage for the ansible-less hosts. Report-only: no manifest
     or host mutations.
+
+reaudit_delta_2026-12-25-04xx:
+  context: >-
+    Card re-spawned 04:05 on 12-25 (fifteenth dispatch, mn01 at
+    04:18) — another MANUAL re-spawn from the report page, ~2h after
+    the 02xx pass. The ~04:0x converge wave ran on schedule. Fresh
+    audit JSONs fetched live 04:19-04:22 before the next tick:
+    tony-dell local 04:10:19 (65, single-host — written BEFORE the
+    fleet apply), then the fleet report 04:21:42 (multi-host, keys
+    con01/idc02/idc03/mn01/tony-macbook/tony-omen — SIX remote hosts
+    this wave: idc02 had no active dispatch so it rejoined the fleet
+    leg, and mn01 was still inside the reachable-hosts check window
+    before this session's claim registered), idc02 self 04:05:53
+    (35), tony-macbook self 04:05:35 (17), con01 self 04:08:48 (10).
+    Verbatim re-runs ~04:19-04:22 staged at /tmp/rt-gaps-0418/ with a
+    freshly generated --audit-context (10 tools / 66 deploys / 5
+    external — manifest unchanged since 152b4ea3c2a): mn01 local,
+    idc03 + tony-omen + tony-dell via ssh. chaba-phone still
+    unreachable (ssh :8022 timeout; absent from the fleet list since
+    18:11 on 12-24; last verified ~/.local/bin EMPTY).
+  method: >-
+    Same procedure as 02xx: per-host audit JSONs + verbatim audit-
+    block re-runs on the ansible-less/controller hosts, name-set
+    diffs (per-name extraction, not counts) vs the saved 02xx
+    artifacts (/tmp/rt-gaps-0254/ on mn01). CROSS-CHECKS this wave:
+    verbatim outputs on mn01/idc03/tony-omen are name-set IDENTICAL
+    to the same hosts' sections in tony-dell's 04:21:42 fleet JSON;
+    fleet sections on idc02/tony-macbook/con01 are identical to
+    those hosts' self-written JSONs; tony-dell's 04:10:19 local JSON
+    (65) is identical to its verbatim re-run — four independent
+    comparisons all agree.
+  totals: >-
+    155 unique names / 235 host-findings across 7 reachable hosts +
+    chaba-phone (unreachable, last-known-empty) — IDENTICAL to the
+    02xx baseline. +0 new names, +0 host-findings, +0 resolved, 0
+    unclassified-after-this-delta, 0 UNJUDGED, 0 actionable. Token
+    histogram: 227 UNCATALOGED + 8 MISSING-INFO (emergency-watchdog.py
+    x7 + staleness-sentinel.sh on omen); zero DRIFT / MISSING-DEST /
+    DRIFT-INFO anywhere. Per-host sets: tony-dell 65, tony-omen 85,
+    idc02 35, tony-macbook 17, idc03 15, con01 10, mn01 8,
+    chaba-phone 0 (unreachable).
+  delta:
+    - 'NO DELTA — name-set diffs EMPTY on every host vs 02xx.'
+    - 'Fleet-posted fingerprint this wave: 0b4dd37b8a3a99b5 at
+      04:21:33 (runner-drift-rearm gaps post, comment_deduped=false
+      -> posted). fp churn vs the spec''s 9f6b961eaaa2eec7 is the
+      known host-subset effect — the fleet fp covers whatever hosts
+      the audit leg reached (6 this wave vs 5 at 02xx, and idc02
+      swapped in for the excluded set), NOT a finding change; the
+      underlying name sets are byte-identical. con01''s self-run
+      findings are unchanged so its single-host fp still reproduces
+      9f6b961eaaa2eec7.'
+    - 'CRD pair sha UNCHANGED fleet-wide: crd-apply-wallpaper.sh
+      c855db6c736b + crd-host-overlay.py 0ce4e4220333 installed==repo
+      on all 4 CRD hosts (mn01/tony-dell/macbook/tony-omen) —
+      declare_leaf verdicts hold; deploys entries still pending the
+      OPS-3185 apply pass (manifest still at 66 deploys).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'emergency-watchdog.py MISSING-INFO present on all 7 POSIX
+      hosts — by-design digest-only absence, no_action verdict
+      holds.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass extended its clean
+    streak to FIVE consecutive rc=0 cycles (20:15, 22:12, 00:10,
+    02:18, 04:21:46 on 12-24/25) after the 13-failure run that ended
+    14:18 on 12-24. This wave's fleet leg covered SIX remote hosts —
+    the broadest coverage since the recovery (idc02 rejoined because
+    no dispatch was active there; mn01 was inside the reachable check
+    before this session claimed). tony-dell's own local pass ran
+    normally at 04:10:19 (no active-dispatch skip this wave) and its
+    fleet JSON correctly carries no tony-dell key — the local JSON is
+    single-host. chaba-phone remains absent from the fleet list and
+    unreachable on :8022 — likely offline/asleep since ~18:11 on
+    12-24; not blocking.
+  coverage: >-
+    0 unclassified findings remain across all reachable hosts —
+    every current UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED
+    carries a verdict in this document. Second consecutive stable
+    wave at the post-02xx baseline (155/235). Apply phase
+    (OPS-3185) remains unblocked with THREE byte-verified
+    declare_leaf entries ready (crd-apply-wallpaper.sh,
+    crd-host-overlay.py, ollama-l7-proxy.py).
+  verdict: >-
+    Classification queue remains COMPLETE — 0 new names this wave,
+    0 unresolved. Report-only: no manifest or host mutations.
