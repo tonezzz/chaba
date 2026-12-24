@@ -1,0 +1,43 @@
+id: 2026-12-24-board-api-stalled-start-release
+title: board stalled starting-claim release repair
+card: board-api-stale-starting-claim-reaper-gap
+ref: KNB-3223
+date: 2026-12-24
+status: implemented and locally verified; merge/deploy pending
+
+scope: |
+  Repair the merge-sweep stalled-claim reaper lifecycle for dispatch
+  action.status=starting. No dispatcher launch policy, routing freeze,
+  attempt budget, or running-claim escalation policy is changed.
+
+implementation: |
+  A starting claim older than STARTING_SETTLE_S is now probed for both a
+  live devin-task unit and a fresh runner active report before mutation.
+  When neither exists, merge-sweep uses the same locked card-write path as
+  other board mutations to atomically mark the start failed, preserve
+  evidence in action.last_failure/action.sweep/comms, clear runner,
+  task_id, claim.session, and claim.since, keep the card in backlog, and
+  mark it awaiting_action without auto-requeue. Both doing/starting and
+  the legacy backlog/starting wound shape are covered because the pre-fix
+  reaper could move only the column before freezing the claim. Live units
+  and fresh runner reports remain untouched so a slow-but-real launch is
+  not double-run.
+
+verification:
+  py_compile: python3 -m py_compile scripts/board/merge-sweep.py tests/board/test_stalled_claim_lifecycle.py -> RC0
+  stalled_claim_lifecycle: python3 -m unittest tests.board.test_stalled_claim_lifecycle -v -> 53 tests OK
+  merge_sweep_regression: python3 -m unittest tests.board.test_merge_sweep -v -> 112 tests OK
+  board_api_selftest: python3 scripts/board/board-api.py --selftest -> selftest ok, RC0
+  coverage: starting-past-settle release, exact backlog/starting lane-correction wound, retry through write door, live unit protection, fresh runner-report protection
+
+code_decision:
+  winner: dedicated-starting-release-failed
+  verdict: gates-ood-suspect
+  choice_backend: jevos
+  note: jev-student noul gates collapsed out-of-domain; jevos choice winner matched the conservative no-auto-requeue lifecycle repair and was applied.
+
+rollback: |
+  Revert the merge-sweep change. Existing released cards keep their
+  truthful failed/backlog state and can be manually retried through the
+  board-api write door; no host service or runner state is mutated by
+  this patch.
