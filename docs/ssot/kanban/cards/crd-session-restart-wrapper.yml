@@ -1,0 +1,74 @@
+id: crd-session-restart-wrapper
+title: crd-session-restart.yml — one-command governed CRD restart wrapper (actuator + verification chain)
+column: backlog
+updated: 2026-12-24 08:42
+tags:
+- infra
+- crd
+- ansible
+- restart-procedure
+spec: 'Build ansible/playbooks/crd-session-restart.yml: a thin governed wrapper that makes "restart CRD on host
+  X" a single standardized operation. Context: 2026-12-24 omen incident — raw sudo systemctl over ssh fails silently
+  (non-interactive sudo), systemctl-active != healthy (service stayed active while X session crash-looped). Wrapper
+  shape: (1) pre: probe via unit-lifecycle pattern — current state, active client connections warning; (2) restart
+  chrome-remote-desktop@tony.service through the unit-lifecycle gate (apply var + card_id + explicit limit); (3)
+  post-verify chain: Xvfb/Xorg process up, xrandr responds on :20, crd-host-overlay respawned, no repeated Waiting-before-relaunching
+  pairs in journal — fail loudly if any check fails. Reference verification details in docs/kb/crd-fleet-operations.md.
+  EFFICIENCY NOTE (Tony 2026-12-24): implement together with or right after card post-restart-verify-chain-not-deployed
+  — same family (restart verification automation), same repo area (ansible/playbooks + scripts/), overlapping verification
+  logic; check whether scripts/post-restart-verify.py is reusable as the verify backend rather than duplicating
+  checks. Collision check: both touch ansible/playbooks only — no overlap with card repo files or card chrome-remote-desktop-dell-host-exits-clean
+  (review).'
+ref: SYS-3197
+comms:
+- at: 2026-12-24 08:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    crash, limit, looped)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares actuator, lifecycle,
+    together)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (backlog/idle shares crash,
+    pair, reusable)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    sudo, var)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares overlay, thin)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-warning-storm-idc03'' (review/done shares
+    reference, warning)'
+- at: 2026-12-24 08:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, thin)'
+awaiting_action: true
