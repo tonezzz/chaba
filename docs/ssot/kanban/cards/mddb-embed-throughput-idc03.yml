@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03
 title: mddb-cms embed throughput collapse on idc03 — CPU-only ollama can't drain write queue
-column: review
-updated: 2026-12-19 21:50
+column: done
+updated: 2026-12-24 09:13
 brief: 'mddb-cms on idc03 went write-dead 2026-12-19 ~17:30-20:10 ICT. Root cause: embed queue drain rate < arrival
   rate. idc03 has no GPU; ollama nomic-embed-text (provider=ollama per /v1/vector-stats, model shows bge-m3) runs
   on CPU at ~8s/embed under load-12. Queue hit 430/4000 in-memory, /v1/add handlers blocked 39min -> write timeouts.
@@ -145,6 +145,13 @@ comms:
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-embed-throughput-idc03-spec-gap
     (2 item(s): (3) consider persisting embed queue or adding backpressure/429 instead of 39-min blocking handlers;
     Verify: sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts)'
+- at: 2026-12-24 09:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261219-212613-goal-make-mddb-cms-embed-path- — nothing to
+    verify'
+- at: 2026-12-24 09:13
+  from: tony
+  text: closed by tony
 spec_verified: '2026-12-19'
 action:
   type: dispatch
