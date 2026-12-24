@@ -279,3 +279,39 @@ average.** No registry change; the dead-cat/reversion leg remains
 REJECTED (`set-daily-gainer-ls`, OPS-2638). If R1 keeps filing COMM
 cards, the scan's recurrence rule is measuring run-to-run gainer
 overlap in a mid-pack sector, not a tradeable cluster.
+## FIN addendum — card `set-anomaly-sector-fin` (2026-12-24)
+
+The same R1 rule fired for FIN (3 mom6>0 gainers across 2 runs since
+2026-12-17 — ASP/KTC on 12-22, GBX on 12-24; FIN sec_rank 17/17 =
+weakest sector, sec_mom12 −4.4%). Per-sector cut of `cluster_days`
+(sector EW fwd21, n=240 FIN cluster-days all-time, 119 repeat):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 105 | +1.13% | +0.00% | 0.41 |
+| cluster | dn | 16 | **−6.24%** | −1.99% | 0.25 |
+| repeat | up | 114 | **+0.48%** | +0.00% | 0.41 |
+| repeat | dn | 5 | −3.94% | −7.36% | 0.20 |
+
+FIN is **below the all-sector baseline in every cell** and the worst
+of the adjudicated sectors: repeat-up +0.48% vs the +2.26%
+cross-sector repeat-up mean (BANK +5.49%, CONS +4.10%, PROP +2.93%);
+first-time cluster-up +1.13% vs +1.87%. Down-regime FIN cluster days
+are outright toxic (−6.24% mean, 25% hit rate). The anomaly's own
+sector carries no continuation drift — the R1 recurrence rule is
+measuring overlapping gainer lists in the weakest momentum sector on
+the board, not a tradeable cluster.
+
+Today's surface is also misleading: the two big FIN pops (BYDH +32%,
+FNS +30%) are `dead_cat` with mom6 < 0 — they are NOT the momfit
+cluster members, and the dead-cat reversion leg is already REJECTED
+(`set-daily-gainer-ls`, OPS-2638). GBX (+3.6%, mom6 +1.8) is the only
+today momfit FIN name and sits at the bottom of the sector ranking.
+Regime is FLAT (SET mom6 −7.6%), so every gated sim variant holds zero
+positions regardless.
+
+**Verdict: close — already adjudicated, and the weakest sector cut yet.
+** No registry change; `set-daily-gainer-ls` stays `reject`,
+`sector-mom12-ls` stays `candidate`. If R1 keeps filing FIN cards, the
+scan's recurrence rule is firing on the sector least likely to
+continue.
