@@ -1,7 +1,7 @@
 id: colab-lane-hardening-2
 title: 'Colab lane hardening: serve heartbeat, auth-expiry detection, failure alerting'
 column: review
-updated: 2026-12-23 18:39
+updated: 2026-12-24 16:45
 priority: medium
 tags:
 - colab
@@ -131,6 +131,13 @@ comms:
 - at: 2026-12-23 18:39
   from: devin
   text: moved doing -> review
+- at: 2026-12-24 16:45
+  from: devin
+  text: 'Live-verified 2026-12-24 + one bug found+fixed in-flight: the full chain now works end-to-end — arbiter
+    saw demand:thb-news-sentiment-llm, preempted serve, batch connect cell1 ok, autoqueue fired (OPS-3181 auto-queue
+    arm WORKS). BUG: findColabPage() in BOTH colab-t4-connect.mjs and colab-serve-connect.mjs reused ANY colab.research.google.com
+    tab — with the serve notebook open, batch drove the WRONG notebook and cell1 timed out forever (2 attempts burned).
+    Fixed locally on tony-macbook checkout ('
 spec_verified: '2026-12-23'
 ansible: ansible/playbooks/deploy-playlive-browser.yml
 review_kind: verify
