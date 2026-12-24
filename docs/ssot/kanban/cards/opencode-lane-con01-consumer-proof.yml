@@ -1,7 +1,7 @@
 id: opencode-lane-con01-consumer-proof
 title: con01 free_lane consumer proof — read-only host health report
-column: doing
-updated: 2026-12-24 16:21
+column: review
+updated: 2026-12-24 16:22
 brief: 'Queued free_lane card pinned to con01: once the con01 opencode lane reaches S3 this claims through the normal
   runner path and lands a verified ops-readonly artifact — the consumer proof and second serving host for opencode-lane-enable-opencode-lanes-1-on-16be2f.'
 priority: low
@@ -22,7 +22,7 @@ action:
   target_host: con01
   lane: free_lane
   llm_key_alias: chaba
-  status: running
+  status: done
   queued_at: 1798100581
   executor: opencode
   task_class: report
@@ -65,8 +65,8 @@ action:
     at: 1798102431
   attempts: 2
   last_failure: 'start failed: stage-aware profile controller requires opencode on PATH'
-  result: 'exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1797984846.service - runner opencode-lane-con01-consumer-proof
-    staged read-only profile. | devin-task-opencode-lane-con01-consumer-proof-1797984846.service: Consumed 28.757s
+  result: 'exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1798104070.service - runner opencode-lane-con01-consumer-proof
+    staged read-only profile. | devin-task-opencode-lane-con01-consumer-proof-1798104070.service: Consumed 23.618s
     CPU time.'
   sweep:
     fetch_failed: 2026-12-23 07:29
@@ -74,6 +74,7 @@ action:
     conflict_sig: 99d471ad1da2|docs/ssot/jobs/infrastructure/2026-12-22-log-shipper-lifecycle-selfmatch.yml, scripts/ada/log-shipper.py
   runner: con01
   task_id: opencode-lane-con01-consumer-proof-1798104070
+  verified: false
 comms:
 - at: 2026-12-22 19:47
   from: chaba
@@ -272,10 +273,16 @@ comms:
   from: chaba
   text: started devin-task-opencode-lane-con01-consumer-proof-1798104070 on con01 (dispatch executor=opencode profile=ops-readonly
     model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-24 16:22
+  from: con01
+  text: 'finished (ok): exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1798104070.service - runner
+    opencode-lane-con01-consumer-pr'
+- at: 2026-12-24 16:22
+  from: chaba
+  text: 'staged profile closeout held: metric differs from the frozen executor identity'
 ref: OPS-3061
 claim:
   since: 2026-12-24 16:21
-  session: opencode-lane-con01-consumer-proof-1798104070
 review_kind: verify
 requests:
 - id: merge-conflict
