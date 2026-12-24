@@ -1,0 +1,73 @@
+id: test-ansible-gate-strict-verify
+title: TEST ansible-gate strict verify (OPS-3150) — not real work
+column: backlog
+updated: 2026-12-24 22:27
+brief: 'Verification card for the KANBAN_ANSIBLE_GATE=strict flip (card ansible-gate-strict-flip). Spec deliberately
+  cites live infra with no ansible: field to prove the gate holds the claim; will be stamped na: and archived after
+  verification.'
+priority: low
+tags:
+- test
+- ops-3150
+spec: 'TEST-ONLY card — do not execute any work. This spec cites live infra on purpose: chaba-repo-sync.service
+  on mn01 and the runner-agent.service user unit must trip infra_re so ansible_disposition_gap fires while the ansible:
+  field is absent. Expected under strict: kanban-dispatch defer note + runner-agent ansible-gate hold + /queue wait-reason.
+  After verification the card is stamped ansible: na: test and archived.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798126030
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-24 22:27
+  from: chaba
+  text: classified as devin (fallback conf 0.16)
+- at: 2026-12-24 22:27
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-strict-flip'' (doing/running shares 3150, disposition,
+    flip, strict)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares wait)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares stamped)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares prove)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-dryrun2'' (backlog/failed shares archived)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares expected, user)'
+- at: 2026-12-24 22:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares flip, user)'
+ref: OPS-3245
+awaiting_action: true
