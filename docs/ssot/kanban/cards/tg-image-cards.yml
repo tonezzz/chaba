@@ -1,0 +1,76 @@
+id: tg-image-cards
+title: 'TG image cards: HTML->PNG renderer + sendPhoto path (trendline card first)'
+column: backlog
+updated: 2026-12-24 15:49
+brief: 'Tony wants real image cards for phone screen (ver/hor). Catalog: docs/kb/tg-card-catalog.md (T1b trendline
+  status card designed). Pipeline: card spec -> HTML/CSS template -> google-chrome headless screenshot -> PNG ->
+  TG sendPhoto. tony-dell already has chrome + playwright chromium + matplotlib/PIL.'
+priority: high
+program: trading-lifecycle
+tags:
+- telegram,cards,infographic
+spec: 'Deliverables: (1) scripts/ops/tg-card-render.py — renders an HTML template to PNG via google-chrome --headless=new
+  --screenshot --window-size, device-scale-factor=2 for retina; templates under scripts/ops/tg-cards/*.html with
+  {{placeholder}} substitution; default portrait 1080x1350, landscape 1200x630 variants via --format flag. (2) devnest-tg-relay.py
+  — add sendPhoto support (Bot API sendPhoto, photo=PNG bytes, caption<=1024 chars) alongside existing sendMessage;
+  keep sendMessage default. (3) scripts/board/publication.py telegram sink — accept optional media/photo field on
+  the event, route to sendPhoto when present, text fallback on render failure (never break text delivery). (4) First
+  consumer: experiments/trading-strategy-eval/daily_loop.py — T1b trendline status card per docs/kb/tg-card-catalog.md:
+  sparkline of ~30 closes per index, entry/exit channel lines, distances, state; emitted as photo with short caption;
+  text card stays as fallback/journal. (5) Catalog update: mark T1b implemented + document render: html->png convention.
+  Constraints: no new pip deps (chrome binary + stdlib only); PNG <1MB; verify by rendering the real Donchian card
+  for 2026-12-22 data and sending ONE labeled test to TG; relay runs on idc03 (board_notify loopback) — restart
+  only that unit after merge+repo-sync, verify sendMessage still works. Done-when: test image card lands in TG portrait
+  AND the brief''s trendline card renders from live data without breaking the text path.'
+ref: KNB-3221
+comms:
+- at: 2026-12-24 15:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares bot, devnest,
+    image, notify, relay, telegram)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares convention, devnest)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''repurpose-sda-wd-750g-usb-as-storage-red-a046e7'' (doing/idle shares
+    convention, media)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''asset-allocation-report-card-tg-38eeb3'' (backlog/idle shares format)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bonus-dividend-season-deep-dive-full-div-ff131c'' (review/idle
+    shares scale)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-fleet-converge-broken'' (backlog/idle shares template)'
+- at: 2026-12-24 15:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares break)'
+awaiting_action: true
