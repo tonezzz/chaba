@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
 column: done
-updated: 2026-12-20 09:40
+updated: 2026-12-24 11:56
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -322,6 +322,13 @@ comms:
   from: chaba
   text: 'merge-sweep: landed stranded verified-work branch — merged dae3c63c (dispatch/20261213-141912-decide-apply-aide-rescope-on-i)
     -> origin/master on chaba; the card closed before the reconcile pass could map the ref, this completes the merge'
+- at: 2026-12-24 11:56
+  from: devin
+  text: '2026-12-24 Option-A deployed (master d8acb45d6ed): 25 excludes in /etc/aide/aide.conf.d on idc02 — all
+    volatile/data trees out (CascadeProjects, .local/share/containers, backups, web-srv, devjev-nest-assets, .cache,
+    wt-salvage, node_modules, .git/objects patterns); ~/.ssh ~/.config ~/.gnupg + system dirs stay under Full. aide-0.18
+    lexer gotcha fixed (! patterns need leading /). aideinit -y rc=0 in 45m2s; new aide.db=125M vs old 706M (-82%),
+    rollback kept as aide.db.pre-20261223-excludes. PENDING'
 action:
   type: dispatch
   status: done
