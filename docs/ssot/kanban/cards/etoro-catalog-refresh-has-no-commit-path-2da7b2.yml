@@ -1,0 +1,79 @@
+id: etoro-catalog-refresh-has-no-commit-path-2da7b2
+title: etoro catalog refresh has no commit path — data/etoro tracked files go stale on tony-dell exec checkout (OPS-2707
+  twin)
+column: backlog
+updated: 2026-12-24 21:46
+tags:
+- ops
+- data-freshness
+- exec-checkout
+spec: 'data/etoro/{instruments.csv,catalog-summary.json} are git-tracked and refreshed weekly (Mon 07:05) by the
+  etoro-bars-refresh job on tony-dell exec checkout ~/CascadeProjects/chaba — scripts/etoro-catalog.py has no commit
+  logic, so refreshed catalog sits uncommitted exactly like the gold-lab data/ files did before OPS-2707. Verified
+  2026-12-24: the stale-checkout sweep stash@{0} on tony-dell captured data/etoro changes alongside the gold data.
+  Options: (a) extend scripts/gold-thb-usd-data-commit.sh into a generalized lab-data-commit covering a declared
+  spec list (gold data/ + data/etoro/), or (b) add a second ExecStart commit script scoped to data/etoro on the
+  etoro-bars-refresh job. Also audit other exec-checkout jobs that write git-tracked files (e.g. stacks/web/public/apps/focus/data,
+  ncm-code-blocks data) for the same exposure. Found during dispatch 20261224-212948-experiments-gold-thb-usd-causa
+  (card gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27); runbook docs/ssot/jobs/lab/2026-12-24-gold-lab-data-commit.yml.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798123617
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-24 21:46
+  from: chaba
+  text: classified as devin (kw:experiment* conf 1.00)
+- at: 2026-12-24 21:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27'' (doing/running
+    shares csv, f89b27, fresh, uncommitted)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git, stack, web)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares block, like,
+    ncm)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/queued shares block, ncm)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares exec,
+    uncommitted)'
+- at: 2026-12-24 21:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares git,
+    runbook)'
+ref: OPS-3242
+awaiting_action: true
