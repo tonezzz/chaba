@@ -1,7 +1,7 @@
 id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
 title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
 column: backlog
-updated: 2026-12-24 22:13
+updated: 2026-12-24 22:14
 brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
   open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
   UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
@@ -177,6 +177,10 @@ comms:
   from: chaba
   text: 'mn01 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a valid
     disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 22:14
+  from: devin
+  text: 'card stamped: ansible=na: repo/unit-render fix; service restarts ride converge or unit-lifecycle.yml by
+    devin: OPS-3150 ansible-first triage (strict-flip backfill)'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
@@ -185,3 +189,4 @@ action:
   lane: devin
   lane_source: fallback
 claim: {}
+ansible: 'na: repo/unit-render fix; service restarts ride converge or unit-lifecycle.yml'
