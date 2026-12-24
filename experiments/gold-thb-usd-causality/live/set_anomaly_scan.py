@@ -22,7 +22,9 @@ Each run:
 
 ANOMALY RULES (the spam guard):
   R1 sector-momfit-cluster : same sector produces >=3 momentum-fit
-     gainers (stock mom6 > 0) within a trailing 7-day window
+     gainer-entries (stock mom6 > 0) across >=2 distinct symbols
+     within a trailing 7-day window — a single runner re-qualifying
+     daily is not a sector cluster
      -> card set-anomaly-sector-<sector>
   R2 deadcat-dominance     : dead-cat share >=60% of classifiable
      top-25 gainers for 2+ consecutive runs
@@ -85,7 +87,9 @@ DUAL_MOM_N = 126       # ~6m — same as live/set_paper_trade.py MOM_N
 TOP_N = 25
 
 # anomaly thresholds
-CLUSTER_MIN_GAINERS = 3        # R1: momentum-fit gainers per sector
+CLUSTER_MIN_GAINERS = 3        # R1: momentum-fit gainer-entries per sector
+CLUSTER_MIN_NAMES = 2          # R1: distinct symbols required — one runner
+                               # re-qualifying daily is not a cluster
 CLUSTER_WINDOW_DAYS = 7        # R1: trailing calendar window
 DOMINANCE_SHARE = 0.60         # R2/R3: phenotype share of gainers
 DOMINANCE_RUNS = 2             # R2/R3: consecutive runs required
@@ -264,10 +268,13 @@ def eval_anomalies(run, state, asof):
     trig = []
     # --- R1: sector momentum-fit cluster over trailing 7d ---
     # Must span >=2 distinct run dates — a single-day sector burst is
-    # noise, the rule fires on repetition across sessions.
+    # noise, the rule fires on repetition across sessions. And >=2
+    # distinct symbols — one runner re-qualifying daily (SOLAR/CONS
+    # 2026-12-22..24) is a single-stock story, not a sector cluster.
     cutoff = (pd.Timestamp(asof) - pd.Timedelta(days=CLUSTER_WINDOW_DAYS)) \
         .date().isoformat()
     sec_counts = {}
+    sec_syms = {}
     sec_dates = {}
     for r in state.get("runs", []) + [run]:
         rd = str(r.get("date", ""))
@@ -278,17 +285,22 @@ def eval_anomalies(run, state, asof):
             if m6 is not None and np.isfinite(m6) and m6 > 0:
                 s = g.get("sector") or "UNKNOWN"
                 sec_counts[s] = sec_counts.get(s, 0) + 1
+                sym = g.get("symbol")
+                if sym:
+                    sec_syms.setdefault(s, set()).add(sym)
                 sec_dates.setdefault(s, set()).add(rd)
     for s, n in sorted(sec_counts.items(), key=lambda kv: -kv[1]):
         if s == "UNKNOWN" or n < CLUSTER_MIN_GAINERS \
-                or len(sec_dates.get(s, ())) < 2:
+                or len(sec_dates.get(s, ())) < 2 \
+                or len(sec_syms.get(s, ())) < CLUSTER_MIN_NAMES:
             continue
         trig.append({
             "slug": f"sector-{s.lower()}",
             "kind": "sector-momfit-cluster",
-            "evidence": (f"{n} momentum-fit (mom6>0) gainers in sector "
-                         f"{s} across {len(sec_dates[s])} runs since "
-                         f"{cutoff}"),
+            "evidence": (f"{n} momentum-fit (mom6>0) gainer-entries "
+                         f"({len(sec_syms[s])} distinct symbols) in "
+                         f"sector {s} across {len(sec_dates[s])} runs "
+                         f"since {cutoff}"),
         })
     # --- R2/R3: phenotype dominance over consecutive runs ---
     runs = [r for r in (state.get("runs", []) + [run])
@@ -731,7 +743,8 @@ def main():
         "anomalies": {
             "rules": {
                 "R1_sector_momfit_cluster":
-                    f">={CLUSTER_MIN_GAINERS} momentum-fit gainers in "
+                    f">={CLUSTER_MIN_GAINERS} momentum-fit gainer-entries "
+                    f"across >={CLUSTER_MIN_NAMES} distinct symbols in "
                     f"one sector within {CLUSTER_WINDOW_DAYS}d",
                 "R2_deadcat_dominance":
                     f"dead_cat >= {DOMINANCE_SHARE:.0%} of gainers for "
