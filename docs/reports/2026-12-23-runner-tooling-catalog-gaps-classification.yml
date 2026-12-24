@@ -1102,3 +1102,78 @@ reaudit_delta_2026-12-24-06xx:
   verdict: >-
     Classification queue remains COMPLETE — no new names to judge,
     no verdict changes. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-24-08xx:
+  context: >-
+    Card re-spawned 08:06 (ninth dispatch, mn01) — again a MANUAL
+    re-spawn from the report page, not a new fingerprint wave: no
+    catalog-gap fp= comments since 22:10 on 12-23. The ~08:05 converge
+    wave ran on schedule; audit JSONs fetched live 08:17-08:19 before
+    the next tick: tony-dell local pass 08:09:58 (64 findings,
+    fp=723d67caf6959a57 deduped), idc02 08:06:42 (35), tony-macbook
+    08:10:02 (17), con01 08:08:46 (10 — still self-converging). Spec's
+    fp=9f6b961eaaa2eec7 remains the stale 16:08 con01 wave — con01's
+    10-name set is still byte-identical to it.
+  method: >-
+    Fresh per-host audit JSONs: tony-dell 08:09:58, idc02 08:06:42,
+    tony-macbook 08:10:02, con01 08:08:46 (all local converge ticks,
+    fetched via ssh before overwrite; con01 via the tony-dell relay).
+    idc03/mn01/tony-omen skip local converge (no ansible — by design;
+    mn01's 08:07:47 timer run SKIPped rc=0) so the audit python block
+    was re-run verbatim ~08:18 with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    74f9eb02b30). mn01 run locally; idc03/tony-omen via ssh with the
+    script+catalog staged in /tmp/rt-gaps-0817/. chaba-phone via the
+    dell->honor-phone key (:8022): ~/.local/bin EMPTY (0 entries).
+    CRD pair sha256 re-verified on all 4 CRD hosts.
+  totals: >-
+    153 unique names / 233 host-findings across 8 hosts — -3 vs the
+    00xx-06xx passes (156/236). +0 new names, -3 host-findings, all
+    resolutions: the three phone-watchdog.sh.bak-v310-* strays on
+    idc03 (085912/095332/095827, classified remove_candidates at first
+    pass) are GONE — someone completed the cleanup that was partial
+    at the 20xx pass (6->3 then, 3->0 now). 0 unclassified, 0 UNJUDGED,
+    0 actionable (no DRIFT / MISSING-DEST / DRIFT-INFO anywhere; only
+    MISSING-INFOs are the by-design emergency-watchdog.py x7 +
+    staleness-sentinel.sh on omen).
+  delta:
+    - 'phone-watchdog.sh.bak-v310 strays on idc03: 3 -> 0 — RESOLVED.
+      The remove_candidates verdict executed; the idc03 set is now
+      14 findings (was 17 at 04xx).'
+    - 'CRD pair re-verified: crd-apply-wallpaper.sh 77953af3edf2 +
+      crd-host-overlay.py 0ce4e4220333 installed==repo on all 4 CRD
+      hosts (mn01/tony-dell/macbook/tony-omen) — declare_leaf verdicts
+      hold; both deploys entries remain ready for the OPS-3185 apply
+      pass.'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).'
+    - 'Every other per-host set name-identical to the classified wave —
+      verified by name-set extraction/diff, not just counts: the four
+      JSON hosts match the 04xx wave exactly; tony-omen matches 06xx;
+      mn01 matches 04xx.'
+  infra_note: >-
+    tony-dell runner-tools-converge fleet pass FAILED AGAIN — 8th
+    consecutive rc=1 (job-runs: 16:09, 18:06, 20:07, 22:05, 00:08,
+    02:08, 04:09, 06:08, 08:09 on 12-23/24; last rc=0 was 14:05 on
+    12-23) — but with a NEW failure mode: fleet check mode started
+    08:10:21 and the --check itself FAILED 08:13:22 (rc=1); the
+    previous seven cycles passed check and failed at apply. The
+    fleet-check.txt transcript was again deleted by the script's EXIT
+    trap so the failing host/task is unknown; all 8 hosts ansible-ping
+    SUCCESS at ~08:2x, so it was transient or task-level, not
+    reachability. Local self-pass on tony-dell still succeeds (audit
+    JSON 08:09:58, fp deduped). mn01/idc03/tony-omen have no local
+    ansible so verbatim re-runs remain their only audit coverage.
+    Already tracked by timer-alert-tony-dell-runner-tools-converge
+    (OPS-3180, backlog) — 8th-failure evidence comms posted there.
+  coverage: >-
+    0 unclassified findings across all 8 hosts — every current
+    UNCATALOGED / MISSING-INFO / DRIFT-INFO / UNJUDGED carries a verdict
+    in this document. First non-stable wave since 20xx: the only delta
+    is cleanup of already-classified remove_candidates, so the
+    classification queue remains COMPLETE — apply phase (OPS-3185)
+    unblocked with two byte-verified CRD deploys entries ready.
+  verdict: >-
+    Classification queue remains COMPLETE — no new names to judge,
+    one resolved cluster (-3 idc03 .bak strays). Report-only: no
+    manifest or host mutations.
