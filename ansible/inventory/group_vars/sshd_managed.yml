@@ -18,6 +18,12 @@ sshd_x11_forwarding: "no"
 sshd_allow_tcp_forwarding: "no"
 sshd_allow_agent_forwarding: "no"
 
+# Per-user forwarding exceptions rendered as `Match User` blocks at the end
+# of the drop-in (global AllowTcpForwarding stays "no"). Each entry:
+#   { user: <name>, mode: yes|no|local|remote|all, reason: "<why>" }
+# Declared canonically in docs/ssot/infrastructure/ssot.sshd-hardening.yml.
+sshd_forwarding_exceptions: []
+
 # Expected `sshd -T` lines, asserted by the play's verify task.
 sshd_expected_effective:
   pubkeyauthentication: "{{ sshd_pubkey_auth }}"

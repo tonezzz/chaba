@@ -20,3 +20,13 @@ LoginGraceTime {{ sshd_login_grace_time }}
 X11Forwarding {{ sshd_x11_forwarding }}
 AllowTcpForwarding {{ sshd_allow_tcp_forwarding }}
 AllowAgentForwarding {{ sshd_allow_agent_forwarding }}
+{% for fw in sshd_forwarding_exceptions | default([]) %}
+# Declared forwarding exception — {{ fw.user }}: {{ fw.reason | default('see ssot.sshd-hardening.yml') }}
+Match User {{ fw.user }}
+    AllowTcpForwarding {{ fw.mode }}
+{% endfor %}
+{% if sshd_forwarding_exceptions | default([]) %}
+# Reset match context — this file is Included at BOF, so without Match all
+# the rest of sshd_config would be parsed as conditional on the user above.
+Match all
+{% endif %}
