@@ -26,7 +26,8 @@
 # INCIDENT NOTE (2026-12-02): tony@idc03 was provisioned key-only with a
 # LOCKED password (`passwd -S` = L) — NOPASSWD:ALL was the only privilege
 # path. First apply flipped sudoers before discovering this; recovery via
-# Siamdata panel root -> `echo 'tony:Lovewill' | chpasswd`. Password is
+# Siamdata panel root -> `echo 'tony:<pw>' | chpasswd` (literal elided
+# SEC-2776 — fleet vault holds it). Password is
 # now set (P status) matching the fleet vault. sshd stays key-only
 # (PasswordAuthentication no) so the new password only gates sudo/su.
 # LESSON: check `passwd -S` BEFORE vault-sudo hardening on any host —
