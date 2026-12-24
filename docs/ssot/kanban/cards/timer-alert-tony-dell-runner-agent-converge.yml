@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-18 03:32) of `runner-agent-converge.service` on `tony-dell` result=exit-code — investigate journal:
-  `journalctl --user -u runner-agent-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-18 03:32) of `runner-agent-converge.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u runner-agent-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-0006
 comms:
 - at: 2026-12-18 08:40
@@ -27,5 +27,14 @@ comms:
 - at: 2026-12-24 03:51
   from: tony
   text: moved done -> backlog
+- at: 2026-12-24 07:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: Investigate the failure of `runner-agent-converge.service` on `tony-dell` which resulted in an exit-code
+  on 12-18 at 03:32, referencing CMS `timer-timeline-tony-dell`. The target host is `tony-dell` and the
+  matching repo is `chaba`. Constraints include examining the systemd user journal using `journalctl --user
+  -u runner-agent-converge.service` on the host to diagnose the root cause. The verifiable done-condition
+  is a documented diagnosis of the exit-code failure or a successful subsequent run of the service recorded
+  in the host journal.
