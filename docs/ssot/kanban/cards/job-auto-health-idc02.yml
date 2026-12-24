@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
-column: done
-updated: 2026-12-24 09:03
+column: review
+updated: 2026-12-24 09:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,32 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-18 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-tooling (Daily sync-tooling refresh (patch git-safe-pull
-    et al from origin/master)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s),
-    0 success(es), consec-fail=2 — last error: ''{"ok": true, "job": "ansible-repo-sync-tooling", "service_result":
-    "exit-code", "rc": 4, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "'''
-  req: jhs-idc02-ansible-repo-sync-tooling-new-e2
-- at: 2026-12-18 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: free-models-feed (Free-models feed - daily ClawLabsAI models.json
-    diff vs LiteLLM routes) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s),
-    0 success(es), consec-fail=2 — last error: ''{"ok": true, "job": "free-models-feed", "service_result": "exit-code",
-    "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_erro'''
-  req: jhs-idc02-free-models-feed-new-e0
-- at: 2026-12-18 21:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: opencode-models-sync (OpenCode models sync — provider map + profile
-    allowlist drift check) — consecutive-failures:3 — journal: 39 attempt(s), 36 success(es), consec-fail=3 — last
-    error: ''  "profile_route_missing: ssot-research allows litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free
-    \u2014 no such route"'''
-  req: jhs-idc02-opencode-models-sync-new-e2
-- at: 2026-12-18 21:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
-    timer-no-next-elapse — journal: 2337 attempt(s), 2337 success(es), consec-fail=0'
-  req: jhs-idc02-takeout-nest-pack-worker-new-e41
 - at: 2026-12-18 23:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
@@ -996,5 +970,20 @@ comms:
 - at: 2026-12-24 09:03
   from: tony
   text: closed by tony
+- at: 2026-12-24 09:25
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-24 09:25
+  from: chaba
+  text: '[job-health-sweep] 5 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-24 09:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 956 attempt(s), 956 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e51
+- at: 2026-12-24 09:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e40
 action:
   status: done
