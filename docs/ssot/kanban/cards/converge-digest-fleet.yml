@@ -1,7 +1,7 @@
 id: converge-digest-fleet
 title: Ansible converge digest — fleet drift (--check --diff)
 column: review
-updated: 2026-12-23 07:42
+updated: 2026-12-24 07:52
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675) ran the safe converge playbooks with --check
   --diff across the fleet and found pending changes. ONE card batches every host (was per-host cards — card kanban-review-heap-auto-triage);
   each comment is prefixed by host and lists the playbook, the would-change tasks, diff excerpts and the exact apply
@@ -189,3 +189,120 @@ comms:
     --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
     [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
     [auto-apply skipped: verdict-o"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on con01:
+
+    - auto-applied jobs-units-converge.yml@con01 — verified clean (copy)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] con01 — 3 playbook(s) would change:\n- systemd-governance.yml: error
+    — /home/tony/.local/bin/ansible-playbook timed out (>420s)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/systemd-governance.yml --limit con01 -e systemd_governance_apply=true\n- emergency-watchdog.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: digest-only playbook — apply path has side "
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on idc02:
+
+    - auto-applied jobs-units-converge.yml@idc02 — verified clean (copy)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] idc02 — 4 playbook(s) would change:\n- systemd-governance.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/open-jev.s"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@idc03 — verified clean (copy, file)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] idc03 — 5 playbook(s) would change:\n- deploy-nesttools-surfaces.yml:
+    drift — surface=ada-voice-tools-d-manifest drift=yes detail=1 file(s): backend/tools.d/manifest.yml:no-generated-output
+    [auto-apply skipped: digest-only playbook — apply path has side effects outside the module whitelist]\n    fix:
+    cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/deploy-nesttools-surfaces.yml --limit idc03 -e
+    nesttools_apply=true\n- systemd-governance.yml: error — /"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on mn01:
+
+    - auto-applied mn01-base.yml@mn01 — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@mn01 — verified clean (copy)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] consultant verdicts on mn01 (advisory — deterministic policy unchanged;
+    totals 121 calls / 8 agree / 9 disagree / 104 errors):\n  - container-quadlet-converge.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — . The drift involves routine deployment of canonical quadlet files for which the playbook
+    is the declared source of truth."
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] mn01 — 3 playbook(s) would change:\n- systemd-governance.yml: drift —
+    in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/ada-nest-he"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on tony-dell:
+
+    - auto-applied tony-dell-base.yml@tony-dell — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@tony-dell — verified clean (systemd)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] consultant verdicts on tony-dell (advisory — deterministic policy unchanged;
+    totals 125 calls / 12 agree / 9 disagree / 104 errors):\n  - deploy-devin-mcp-config.yml: consult=escalate (consult-flash,
+    agrees w/ policy) — MCP configurations typically contain sensitive API keys or credentials which must be manually
+    reviewed.\n  - backup-heartbeat-converge.yml: consult=escalate (consult-pro, agrees w/ policy) — Systemd drop-in
+    directories may contain uncodified manual"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] tony-dell — 5 playbook(s) would change:\n- deploy-devin-mcp-config.yml:
+    drift — {} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY [auto-apply skipped: verdict-only
+    drift, no parsed changes]\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/deploy-devin-mcp-config.yml
+    --limit tony-dell -e mcp_config_apply=true\n- systemd-governance.yml: error — /home/tony/.local/bin/ansible-playbook
+    timed out (>420s)\n    fix: cd ~/Casca"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on tony-macbook:
+
+    - auto-applied jobs-units-converge.yml@tony-macbook — verified clean (copy)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] consultant verdicts on tony-macbook (advisory — deterministic policy
+    unchanged; totals 127 calls / 14 agree / 9 disagree / 104 errors):\n  - systemd-governance.yml: consult=escalate
+    (consult-pro, agrees w/ policy) — Potential uncodified manual overrides in the systemd drop-in directories require
+    human review to determine if they should be codified or saf\n  - emergency-watchdog.yml: consult=escalate (consult-flash,
+    agrees w/ policy) — emergency watchdog and brake "
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] tony-macbook — 2 playbook(s) would change:\n- systemd-governance.yml:
+    drift — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/ada"
+- at: 2026-12-24 07:52
+  from: chaba
+  text: '[converge-check 2026-12-24 07:21] auto-apply results on tony-omen:
+
+    - auto-applied tony-omen-base.yml@tony-omen — verified clean (file)
+
+    - auto-applied jobs-units-converge.yml@tony-omen — verified clean (copy)'
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] consultant verdicts on tony-omen (advisory — deterministic policy unchanged;
+    totals 128 calls / 15 agree / 9 disagree / 104 errors):\n  - deploy-devin-mcp-config.yml: consult=escalate (consult-flash,
+    agrees w/ policy) — MCP configurations often contain sensitive API credentials or keys which require human review."
+- at: 2026-12-24 07:52
+  from: chaba
+  text: "[converge-check 2026-12-24 07:21] tony-omen — 7 playbook(s) would change:\n- tony-omen-user-services.yml:
+    error — playbook rc=2 (see journal)\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
+    [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
+    [auto-apply skipped: verdict-on"
