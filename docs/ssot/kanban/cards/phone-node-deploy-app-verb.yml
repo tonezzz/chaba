@@ -1,0 +1,60 @@
+id: phone-node-deploy-app-verb
+title: 'phone-node.yml: add deploy-app verb for governed phoneapp.py deploys'
+column: backlog
+updated: 2026-12-24 15:06
+brief: Canonical phoneapp.py lives at scripts/host/chaba-phone/phoneapp.py but deploying it is still manual scp
+  via idc03 + pkill. Add a gated deploy-app verb to phone-node.yml.
+priority: medium
+ansible: playbooks/phone-node.yml
+tags:
+- phone
+- ansible
+- chaba-phone
+spec: 'Extend ansible/playbooks/phone-node.yml (OPS-3171) with phone_action=deploy-app: on idc03, copy the canonical
+  scripts/host/chaba-phone/phoneapp.py from the local chaba exec checkout (~/CascadeProjects/chaba, synced by chaba-repo-sync.timer
+  — verify freshness or use the served checkout ~/CascadeProjects/chaba-tony-dell) to tony@100.92.65.6:~/phoneapp.py
+  via the id_ed25519_phone key, keep a timestamped .bak on-device, then run the existing app-restart sequence (pkill
+  ''python3 .*phoneapp.py'' — svc.sh respawns) and poll :8000/status.json. Gate behind phone_apply+card_id+--limit
+  like other mutating verbs. Also: thaw currently shows empty stdout (watchdog logs to file) — tail ~/.local/state/phone-watchdog.log
+  after --once for visible result. Verify: --check run + one gated deploy-app against the live phone (it''s healthy
+  now: ssh=ok per 2026-12-24 status run).'
+ref: OPS-3214
+comms:
+- at: 2026-12-24 15:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-board-webview-module'' (review/done shares 8000, phoneapp)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/idle shares 8000, phoneapp)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    currently)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak, canonical)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, sequence)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares bak,
+    copy)'
+- at: 2026-12-24 15:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares poll)'
