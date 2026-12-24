@@ -1,7 +1,7 @@
 id: ansible-gate-strict-flip
 title: Flip KANBAN_ANSIBLE_GATE=strict — runbook
 column: backlog
-updated: 2026-12-24 21:32
+updated: 2026-12-24 22:01
 brief: 'OPS-3150 warn-burn-in ends here: flip the ansible-first gate to strict once dispositions are backfilled.
   Prerequisites and order matter — card_schema.py must reach runner hosts BEFORE strict or the gate fails open silently.'
 priority: medium
@@ -105,6 +105,9 @@ comms:
   from: chaba
   text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 22:01
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 action:
   type: dispatch
   status: queued
