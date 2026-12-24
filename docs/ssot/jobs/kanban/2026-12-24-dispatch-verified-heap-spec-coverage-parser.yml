@@ -1,0 +1,94 @@
+title: Dispatch verified-heap root cause — spec_coverage parser missed '## spec_coverage' heading docs
+subtitle: >
+  2026-12-24 dispatch 20261224-130926-found-2026-12-24-inline-sweep
+  (card dispatch-completion-should-stamp-auto-done). The 55→6-card
+  review heap was NOT missing autonomy/auto_done_when — every verified
+  dispatch card is closed by merge-sweep's drain_verified, which needs
+  no autonomy contract. The real blocker was spec_coverage_hold_reason:
+  ~90 outcome docs on master declare coverage as a '## spec_coverage'
+  markdown section, but outcome_spec_coverage() only parsed the bare
+  'spec_coverage:' YAML key, so coverage read as undeclared and both
+  close paths (merge-sweep drain + kanban-act gate_hold_reason) held
+  the cards forever.
+icon: wrench
+card: dispatch-completion-should-stamp-auto-done
+date: 2026-12-24
+dispatch: 20261224-130926-found-2026-12-24-inline-sweep
+status: done
+owner: devin
+
+summary: |
+  Write paths for action.verified (all stamp the same flag; the close
+  decision is separate):
+
+  - kanban-dispatch.py apply() (~line 1774) — the in-session close-out:
+    merged + unit exit 0 -> action.verified=True, status=done.
+  - runner-agent.py finish -> close_out_merge -> POST /action
+    {verified} -> board-api.py do_action (~line 3022).
+  - card-run.py _finish -> POST /action {verified} (same door).
+  - merge-sweep.py stamp_gate_result (~line 3124) — the verified GATE:
+    exit + produced_work + auto_done_when all pass -> verified=True;
+    then close_hold_reason decides done-vs-review.
+  - merge-sweep.py fail_attempt (~line 1420) + kanban-dispatch (~1793)
+    stamp verified=False on provable failure.
+
+  Why stamping autonomy:t2 / auto_done_when would NOT have fixed the
+  heap (the card's proposed mechanism): kanban-act only drains
+  column:review cards that carry autonomy:t2 AND auto_done_when, but
+  its gate_hold_reason applies the SAME holds as merge-sweep's
+  close_hold_reason — review_kind!=verify, open requests, pending
+  apply answer, structured verify: contract, AND
+  spec_coverage_hold_reason. merge-sweep's drain_verified closes
+  verified cards with no autonomy contract at all. So the fields were
+  never the blocker; the spec-coverage verdict was.
+
+  Root cause: dispatch-outcome docs written 2026-12-20..23 declare
+  coverage under a '## spec_coverage' markdown heading (92 docs on
+  origin/master) instead of the contract's bare 'spec_coverage:' YAML
+  key (255 docs). outcome_spec_coverage() regex required the key form,
+  returned None, and _spec_coverage_gap_uncached reported kind
+  'undeclared' — "multi-item spec but <doc> has no spec_coverage
+  declaration — coverage unverified". Every one of the 6 remaining
+  heap cards carried exactly that hold in comms.
+
+changes:
+  - "scripts/board/dispatch_repos.py outcome_spec_coverage() — two-pass
+    start-line scan: pass 1 keeps the contract 'spec_coverage:' key
+    (wins over narrative '## Spec coverage' sections); pass 2 accepts
+    '## spec_coverage' heading form (heading line is a YAML comment,
+    following '- ' items load as the same list). Heading-started blocks
+    end at the next heading of same-or-higher level; bare-key blocks
+    still end at any heading. Malformed/prose sections still return
+    None — fail-closed, never a partial verdict."
+  - "tests/board/test_outcome_spec_coverage.py — 7 cases: key form,
+    heading form, narrative-heading+key precedence, same-level heading
+    termination, deeper-heading fail-closed, prose-section fail-closed,
+    no-declaration None."
+
+backfill_result: |
+  Corpus check vs origin/master (1,892 dispatch-outcome docs): 0
+  regressions (every doc the old parser read still reads identically),
+  35 docs gained — all six heap outcome docs among them. Parsed
+  coverage: chaba-phone-dcim-native-immich-sync, lesson-polish-run,
+  set-anomaly-sector-bank/food/trans = all items done -> drain_verified
+  auto-closes them on the first merge-sweep pass after this lands.
+  chaba-phone-board-webview-module = 1 uncovered item ("Push
+  dispatch/* branch only" — the chaba-phone branch is still a LOCAL
+  ref on tony-dell, push guard-blocked) -> stays held in review and
+  _maybe_card_spec_gap cards the remainder automatically. Honest hold,
+  not a bug.
+
+verification:
+  - "python3 -m pytest tests/board/test_outcome_spec_coverage.py — 7 passed"
+  - "python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py — 180 passed"
+  - "corpus diff old-vs-new parser over all origin/master dispatch-outcome-*.md: 0 losses, 35 gains, 0 uncovered-set changes"
+
+followups: |
+  - ~57 of the 92 '## spec_coverage' docs still don't parse (prose or
+    non-list sections) — fail-closed by design; any verified card they
+    belong to stays in review for a human, which is correct.
+  - Review column still holds ~20 dispatch cards with action.status=done
+    but verified absent/False (never assessed or checked-and-failed) —
+    a different heap merge-sweep still owns; not covered by this card.
+  - New dispatches are unaffected going forward: the primer mandates
+    spec_coverage and both spellings now parse.

@@ -3991,22 +3991,49 @@ def outcome_spec_coverage(text: str) -> dict | None:
             status: done|partial|not-done
             note: "<evidence / why not>"
 
-    before the trailing `lessons:` list. Returns
-    {"items": [{item,status,note}], "uncovered": [item,...]} or None
-    when the doc declares no coverage (missing/empty/malformed block —
-    callers decide whether an undeclared spec needs coverage). String
-    list items get a last-':' status split so `- "equity funnel:
+    before the trailing `lessons:` list. The markdown-heading variant
+
+        ## spec_coverage
+
+        - item: "<spec requirement>"
+          status: done|partial|not-done
+
+    is accepted too — ~90 outcome docs on master use it (the heading
+    line itself parses as a YAML comment, so the following '- ' items
+    load as the same list). For a heading-started block the section
+    ends at the next heading of the SAME OR HIGHER level (## spec_coverage
+    is not ended by a ### subsection — those lines are YAML comments);
+    for the bare-key form any markdown heading still ends the block.
+    Returns {"items": [{item,status,note}], "uncovered": [item,...]}
+    or None when the doc declares no coverage (missing/empty/malformed
+    block — callers decide whether an undeclared spec needs coverage).
+    String list items get a last-':' status split so `- "equity funnel:
     not-done"` degrades gracefully; items with no recognizable status
     count as not-done."""
     if not text:
         return None
     lines = text.splitlines()
     start = -1
+    cov_level = 6  # bare-key form: any markdown heading ends the block
+    # Pass 1 — the contract form `spec_coverage:` (a doc may also carry a
+    # narrative '## Spec coverage' section; the key block wins).
     for i, ln in enumerate(lines):
         if re.match(r"^\s*spec[_ -]?coverage\s*:\s*(?:#.*)?$",
                     ln, re.I):
             start = i
             break
+    # Pass 2 — the markdown-heading variant '## spec_coverage' (~90 docs
+    # on master): the heading line parses as a YAML comment, so the '- '
+    # items below it load as the same list.
+    if start < 0:
+        for i, ln in enumerate(lines):
+            m = re.match(
+                r"^\s*(#{1,6})\s*spec[_ -]?coverage\s*:?\s*(?:#.*)?$",
+                ln, re.I)
+            if m:
+                start = i
+                cov_level = len(m.group(1))
+                break
     if start < 0:
         return None
     block = []
@@ -4017,7 +4044,8 @@ def outcome_spec_coverage(text: str) -> dict | None:
         # block; '- ' items and indented lines continue it
         if block and re.match(r"^[A-Za-z_][\w.-]*\s*:", ln):
             break
-        if block and re.match(r"^#{1,6}\s", ln):
+        hm = re.match(r"^(#{1,6})\s", ln)
+        if block and hm and len(hm.group(1)) <= cov_level:
             break
         block.append(ln)
     try:
