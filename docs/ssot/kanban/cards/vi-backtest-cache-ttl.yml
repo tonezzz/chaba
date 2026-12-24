@@ -1,7 +1,7 @@
 id: vi-backtest-cache-ttl
 title: vi-backtest.py caches never expire — add fetched_at + max-age (audit F1)
-column: backlog
-updated: 2026-12-24 11:56
+column: review
+updated: 2026-12-24 11:57
 brief: 'OPS-3202 audit finding: vi-backtest.py fetch_timeseries + fetch_bars return any existing cache regardless
   of age and store no fetched_at. Same silent-staleness class as OPS-3154 one level down — ''current'' analyses
   on data/vi-backtest/ can silently use year-old bars. Shared infra for vi-flags-backtest, vi-mom-interact, vi-div-decomp,
@@ -50,3 +50,14 @@ comms:
 - at: 2026-12-24 11:56
   from: chaba
   text: 'possible duplicate/overlap: live card ''vi-rank-mode-shadow-variant'' (review/idle shares opt, semantic)'
+- at: 2026-12-24 11:57
+  from: devin
+  text: 'DONE in-session (2026-12-23). Implemented audit F1+F3 together: vi-backtest.py fetch_timeseries+fetch_bars
+    now take max_age_days (default CACHE_MAX_AGE_DAYS=400, mtime-based — zero schema change, backward compatible
+    for all positional callers); stale hits print ''cache stale: SYM kind age=Nd'' to stderr and refetch; max_age_days=None
+    = legacy forever-cache for any PIT-sensitive caller that needs it. vi-cohort-decay fetch_us10y got a 30d TTL
+    on its stored fetched_at (was write-only). Verified: fres'
+- at: 2026-12-24 11:57
+  from: devin
+  text: moved backlog -> review
+review_kind: verify
