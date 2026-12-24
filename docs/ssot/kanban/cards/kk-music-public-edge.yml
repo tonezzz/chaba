@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
 column: backlog
-updated: 2026-12-22 19:59
+updated: 2026-12-24 22:16
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -175,6 +175,14 @@ comms:
     Photos buttons -> musics.*/viz/ + photos.*/ (phoneapp.py redeployed under svc.sh, verified serving). (2) ssot.routes.yml
     + data-catalog register both edges (master 793e132). KK-side remaining: add https://musics.surf-thailand.com
     as Navidrome server in Tempo/Subsonic app (uses /rest bypass + navidrome creds), or just use the viz link."
+- at: 2026-12-24 22:16
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-24 22:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
@@ -191,3 +199,4 @@ requests:
   suggested: I will create the OAuth client and drop creds on idc02
   answer: I will create the OAuth client and drop creds on idc02
 awaiting_action: true
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
