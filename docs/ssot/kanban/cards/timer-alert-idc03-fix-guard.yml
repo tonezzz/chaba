@@ -1,0 +1,20 @@
+id: timer-alert-idc03-fix-guard
+title: Timer fix-guard on idc03 unarmed — no next elapse
+column: backlog
+updated: 2026-12-25 04:23
+priority: high
+auto_done_when:
+- job_green:fix-guard@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`fix-guard.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed / Trigger:n/a)
+  — last trigger 12-25 04:12. Fix: `systemctl --user restart fix-guard.timer` on the host (jobs-units-converge re-arms
+  these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3280
+comms:
+- at: 2026-12-25 04:23
+  from: devin
+  text: card captured via board-api
