@@ -1,7 +1,7 @@
 id: ada-voice-notify-durability-across-gemin-c9a48b
 title: 'ada-voice: notify durability across Gemini Live provider swaps + reconnect observability'
-column: doing
-updated: 2026-12-24 16:02
+column: review
+updated: 2026-12-24 16:07
 priority: high
 tags:
 - ada-voice
@@ -45,14 +45,15 @@ spec: 'Four items, all in ada-voice pwa_server.py + backend/realtime_provider.py
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1798015419
   lane: devin
   lane_source: fallback
   attempts: 2
-  result: 'exit=0 s.image.version=1.11.0, org.opencontainers.image.licenses=MIT) | devin-task-25691223-115904-four-items-all-in-ada-voice-pw.service:
-    Consumed 5min 47.265s CPU time over 16min 6.138s wall clock time, 1.9G memory peak, 913.1M memory swap peak.'
-  verified: false
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261224-155353-four-items-all-in-ada-voice-pw/transcript.json
+    | devin-task-20261224-155353-four-items-all-in-ada-voice-pw.service: Consumed 2min 32.060s CPU time, 1.2G memory
+    peak, 0B memory swap peak.'
+  verified: true
   sweep:
     merge_err: 2026-12-23 12:32
     zero_commit: 2026-12-23 15:43
@@ -634,11 +635,31 @@ comms:
     name: LiveServerSessionResumptionUpdate). Gates green: tool-lint clean, pytest 2239 passed/8 skipped. Outcome
     doc committed (a1c95a7). Prod rollout still blocked in-session — the prod script ff-merges origin/main and this
     branch cannot be pushed; spec_coverage marks that item not-do'
+- at: 2026-12-24 16:07
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261224-155353-four-items-all-in-ada-voice-pw/transcript.json
+    | devin-task'
+- at: 2026-12-24 16:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-24 16:07
+  from: chaba
+  text: pushed dispatch/20261224-155353-four-items-all-in-ada-voice-pw to origin
+- at: 2026-12-24 16:07
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 233.9s)
+- at: 2026-12-24 16:07
+  from: chaba
+  text: auto-merged 54555f90 (dispatch/20261224-155353-four-items-all-in-ada-voice-pw) → origin/main
+- at: 2026-12-24 16:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261224-155353-four-items-all-in-ada-voice-pw,
+    branch dispatch/20261224-155353-four-items-all-in-ada-voice-pw'
 note: 'Server-side half of gemini-live-1008-flaps-on-chaba-phone-te-53041b (ADA-3057). Design/analysis: chaba docs/ssot/jobs/ada/2026-12-23-gemini-live-1008-flaps-design.yml
   — journal-verified on idc03 2026-12-22.'
 ref: ADA-3138
 claim:
   since: 2026-12-24 15:53
-  session: 20261224-155353-four-items-all-in-ada-voice-pw
 review_kind: verify
 ansible: 'na: ada-voice code repair; no repeatable host configuration'
