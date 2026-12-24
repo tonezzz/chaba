@@ -1,0 +1,73 @@
+id: shadow-eval-prune-stale-worktrees
+title: shadow_eval prune_runs leaves stale git worktree registrations
+column: backlog
+updated: 2026-12-24 11:00
+brief: 'scripts/devnest/shadow_eval.py prune_runs() deletes run dirs with shutil.rmtree but never ''git worktree
+  remove'' — each run holds 2 registered worktrees (l0+opencode arms) + shadow/* branches, so pruning orphans ~2
+  worktree entries + 2 branches per run in the host repo. cmd_clean is the correct per-run path (worktree remove
+  --force + branch -D + artifact preservation). Found during idc02 reclaim 2026-12-24: 15 runs x 2 arms = 30 stale
+  registrations until manual ''git worktree prune''. Fix: make prune_runs call the same worktree/branch teardown
+  as cmd_clean before rmtree, or document/enforce clean'
+priority: low
+tags:
+- ops
+- devnest
+- disk
+spec: 'In scripts/devnest/shadow_eval.py: prune_runs(keep) at ~line 473 rmtrees RUNS/<id> dirs directly. For each
+  dir about to be removed, first iterate arm subdirs, run _git(REPO,''worktree'',''remove'',''--force'',wt) and
+  _git(REPO,''branch'',''-D'',f''shadow/{run_id}-{arm}'') — same as cmd_clean (~line 1313) — then rmtree. Add a
+  test in tests/devnest/test_shadow_eval.py asserting prune_runs leaves ''git worktree list'' clean. Alternatively
+  add a ''prune'' subcommand wrapping clean+delete for ops use.'
+ref: OPS-3200
+comms:
+- at: 2026-12-24 11:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares dir, orphan)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares dir,
+    document)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares enforce)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares registration)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares arm, line)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    git, line)'
+- at: 2026-12-24 11:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    worktree)'
+awaiting_action: true
