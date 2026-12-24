@@ -20,7 +20,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "name", "wave", "horizon", "status", "definition_hash", "evidence", "verdict", "verification"],
+        "required": ["id", "name", "wave", "horizon", "status", "definition_hash", "evidence", "verdict", "verification", "stress_episodes"],
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string"},
@@ -65,6 +65,22 @@
             "properties": {
               "state": {"enum": ["verified", "insample-only"], "description": "'verified' only if the evaluation window ends before the strategy's registry registration date OR a declared frozen holdout window exists; otherwise 'insample-only'."},
               "reasons": {"type": "array", "items": {"type": "string"}}
+            }
+          },
+          "stress_episodes": {
+            "type": "object",
+            "description": "REQUIRED for variants registered after the stress-episode catalog freeze (2026-12-24, card trading-stress-puzzle-replay-suite): replay of the candidate's position tape through the frozen crisis catalog (experiments/trading-strategy-eval/stress-episodes.json) via stress_replay.py. New variants must carry real per-episode metrics (net_ret_pct, maxdd_pct, turnover, regime_flips whipsaw count, bench_corr) before verdict; {\"status\":\"no-tape\"|\"not-run\"} is tolerated only when no tape exists yet.",
+            "required": ["catalog", "episodes"],
+            "properties": {
+              "catalog": {"type": "string", "description": "e.g. 'stress-episode-catalog/v1 (stress-episodes)'"},
+              "catalog_frozen_at": {"type": ["string", "null"]},
+              "tape": {"type": ["string", "null"], "description": "path of the position tape replayed"},
+              "generated_at": {"type": "string"},
+              "status": {"type": "string", "description": "ok | no-tape | not-run | catalog-missing"},
+              "episodes": {
+                "type": "object",
+                "description": "keyed by catalog episode id; each value carries status, effective_window, n_obs, net_ret_pct, maxdd_pct, turnover_pct, regime_flips, exposure_flips, bench_corr{benchmark,pearson,n}, benchmark{ret_pct,maxdd_pct} — see stress_replay.py episode_metrics"
+              }
             }
           }
         }

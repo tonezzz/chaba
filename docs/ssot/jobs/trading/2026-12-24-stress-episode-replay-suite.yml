@@ -1,0 +1,61 @@
+title: Stress-episode replay suite — frozen crisis catalog + position-tape harness + required scorecard section
+subtitle: Card trading-stress-puzzle-replay-suite (OPS-2715) — god-survivor-stress-2026-12-18 promoted to a reusable regression suite
+icon: flask
+
+card: trading-stress-puzzle-replay-suite
+date: 2026-12-24
+report:
+  status: completed
+  completed_at: "2026-12-24"
+  card: trading-stress-puzzle-replay-suite
+  summary: |
+    Built the reusable stress-puzzle suite the card asked for:
+
+    1. FROZEN CATALOG — experiments/trading-strategy-eval/
+       stress-episodes.json (stress-episode-catalog/v1): six episodes
+       with window bounds, expected regime labels (OPS-2712 phase-1
+       vocabulary), and benchmark stats computed once from the lab
+       panels. Global: covid-2020-crash (2020-02-03..04-30, SPX bench),
+       bear-2022 (2022, SPX), china-deval-2015 (2015-08..2016-02, SPX
+       + SSE). SET-specific windows extracted/validated against
+       set_pit_stocks (295-name PIT panel, stats = EW index return/
+       maxDD, median name return, breadth-%-underwater at window end
+       and at the EW maxDD trough): set-2014-coup
+       (2013-11..2014-07 — drawdown concentrated PRE-coup, trough
+       2014-01-03), set-2020-covid (2020-02-24..06-30),
+       set-2024-25-political (2024-08..2025-09).
+
+    2. HARNESS — stress_replay.py: replays any position tape (liberal
+       CSV: date + eq/nav/ret column; optional turnover_bps/turnover/
+       to_long+to_short, invested/pos/n_hold exposure, regime/regime_up
+       label columns) through every episode and reports net_ret_pct,
+       maxdd_pct, turnover_pct, regime_flips (whipsaw; exposure_flips
+       fallback), bench_corr vs the episode primary benchmark.
+       Window convention: last mark before window.start is the opening
+       base; path ends at last mark <= window.end.
+
+    3. SCORECARD WIRING — scorecard-schema.json now REQUIRES
+       stress_episodes per strategy; score_wave1.py emits it on every
+       run (tape resolution: --stress-tape-map > registry stress_tape
+       > ledger written to --out, primary universe preferred;
+       no-tape strategies get an explicit stub). sector-mom12 gained a
+       stress_tape pointer to its committed daily ledger. Verified
+       end-to-end: full score_wave1 run emits real per-episode blocks
+       for mai-dual-momentum + sector-mom12.
+
+    4. META-POLICY CONTRACT — catalog carries meta_policy_contract:
+       OPS-2712 phase-3 oracle bound MUST include the per-episode
+       breakdown (replay the combined sleeve NAV tape WITH its
+       regime-label column; regime_flips is the classifier whipsaw
+       count). Phase 3 is unimplemented (card backlog) — the contract
+       + harness support are the deliverable; noted on the card.
+
+    Baseline evidence: docs/reports/trading-strategy-eval/
+    stress-replay-2026-12-24.{json,md} — all 86 committed candidate
+    tapes replayed. Headline: gated books flat through both COVID
+    windows (gate worked as designed); always-long baskets show the
+    predicted failure mode (liquidity-gated-momentum bench_corr
+    0.89-0.92 to SET inside set-2020-covid; neglect-liquidity maxDD
+    -33.7%); MAI sat out covid entirely.
+
+    Runbook: docs/kb/stress-episode-replay.md.

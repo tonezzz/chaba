@@ -22,7 +22,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import stress_replay  # frozen episode catalog + replay harness (same dir)
+
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parent.parent
 REGISTRY = ROOT / "strategy-registry.json"
 IDX = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 COST_BASKET = 0.0015
@@ -909,7 +912,8 @@ def validate_scorecard(scorecard):
     vstates = {"verified", "insample-only"}
     for st in scorecard["strategies"]:
         for key in ("id", "name", "wave", "horizon", "status",
-                    "definition_hash", "evidence", "verdict", "verification"):
+                    "definition_hash", "evidence", "verdict", "verification",
+                    "stress_episodes"):
             if key not in st:
                 raise ValueError(f"{st.get('id', '?')} missing {key}")
         if st["verification"].get("state") not in vstates:
@@ -985,6 +989,17 @@ def main():
     ap.add_argument("--impact-cap", type=float, default=IMPACT_CAP,
                     help="per-name per-side cost cap fraction "
                          "(default %(default)s)")
+    ap.add_argument("--stress-catalog",
+                    default=str(ROOT / "stress-episodes.json"),
+                    help="frozen stress-episode catalog JSON (card "
+                         "trading-stress-puzzle-replay-suite); the "
+                         "required scorecard stress_episodes section "
+                         "is built from it")
+    ap.add_argument("--stress-tape-map", default=None,
+                    help="optional JSON {strategy_id: position-tape CSV} "
+                         "overriding tape resolution; otherwise the "
+                         "registry's stress_tape field or the ledger "
+                         "written to --out this run is used")
     a = ap.parse_args()
     outdir = Path(a.out)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -1104,6 +1119,40 @@ def main():
                     "membership returns -22.9% (SET100 PIT) / -1.2% "
                     "(SET50 PIT) vs +586.9%/+267.3% on current "
                     "constituents — treat pre-PIT numbers as void")
+
+    # Stress-episode replay section (card trading-stress-puzzle-replay-suite):
+    # every strategy carries the required stress_episodes block. Tape
+    # resolution order: --stress-tape-map > registry `stress_tape` field >
+    # the ledger this run wrote to --out (baskets: ledger_<sid>_<univ>.csv,
+    # preferring the primary universe; mai: ledger_<sid>.csv).
+    tape_map_cfg = {}
+    if a.stress_tape_map:
+        tape_map_cfg = json.loads(Path(a.stress_tape_map).read_text())
+    stress_tapes = {}
+    for st in strategies:
+        sid = st["id"]
+        tp = tape_map_cfg.get(sid)
+        defn_st = strategy_def(registry, sid)
+        if tp is None and defn_st.get("stress_tape"):
+            tp = defn_st["stress_tape"]
+            if not Path(str(tp)).is_absolute():
+                tp = str(REPO / tp)
+        if tp is None:
+            univ = (defn_st.get("universe") or {}).get("primary")
+            cands = sorted(outdir.glob(f"ledger_{sid}_*.csv"))
+            exact = outdir / f"ledger_{sid}.csv"
+            if exact.exists():
+                cands = [exact] + cands
+            if cands:
+                tp = str(next((c for c in cands
+                               if univ and univ in c.name), cands[0]))
+        stress_tapes[sid] = tp
+    stress_blocks = stress_replay.stress_sections(
+        stress_tapes, catalog_path=a.stress_catalog, data_dir=a.data)
+    for st in strategies:
+        st["stress_episodes"] = stress_blocks.get(st["id"], {
+            "catalog": "stress-episode-catalog/v1",
+            "status": "not-run", "episodes": {}})
 
     data_end = max(s["evidence"]["window"][1] for s in strategies)
     scorecard = {
