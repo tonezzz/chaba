@@ -143,6 +143,18 @@ persons:
         - yt
         - ada_look
         - ada_track_device
+        # voice-status reads (2026-12-24, Tony ask — "ask for an update
+        # with voice"): all policy:read, all designed for exactly this.
+        # ada_fleet_jobs = the fleet-jobs-report verb (docs/kb/
+        # ada-report-verb-contract.md — one fast MDDB read of the page
+        # fleet-jobs-report.timer renders every 4h on idc03; stale/missing
+        # -> she says the timestamp, never recomputes on a voice turn).
+        # nest_status = DevNest/KK-Mac queue snapshot (the Live-status
+        # instruction already names it — the lane simply lacked the tool).
+        # host_status = live-first "what is <host> doing" via board-api.
+        - ada_fleet_jobs
+        - nest_status
+        - host_status
       exclude:
         # Deliberate drops (declared-surface complement). Both have live
         # fallbacks on this lane: get_home_state answers entity/domain
