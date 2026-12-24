@@ -1,6 +1,6 @@
 id: phone-node-deploy-app-verb
 title: 'phone-node.yml: add deploy-app verb for governed phoneapp.py deploys'
-column: backlog
+column: done
 updated: 2026-12-24 15:11
 brief: Canonical phoneapp.py lives at scripts/host/chaba-phone/phoneapp.py but deploying it is still manual scp
   via idc03 + pkill. Add a gated deploy-app verb to phone-node.yml.
@@ -66,3 +66,15 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/phone-node.yml limit=idc03 apply=True check=False rc=0 dur=21s git=0378c8131b3
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-24 15:11
+  from: devin
+  text: 'DONE 2026-12-24 (merged master 03e7933 + fix 0378c81). deploy-app verb live: resolves canonical phoneapp.py
+    from idc03 served checkout -> timestamped on-device .bak -> scp -> sha256 verify -> anchored pkill -> svc.sh
+    respawn -> :8000 poll. Verified end-to-end gated run: ok=13 changed=2 failed=0, phoneapp_http=200, svc.sh supervisor
+    survived. INCIDENT during verification: first run used unanchored ''pkill -f python3 .*phoneapp.py'' which matched
+    the svc.sh wrapper AND self-matched the remote bash -'
+- at: 2026-12-24 15:11
+  from: devin
+  text: closed by devin
+action:
+  status: done
