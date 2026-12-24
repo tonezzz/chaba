@@ -1,0 +1,104 @@
+title: 'Lab: gold-thb-usd data/ commit pipeline — install-path verification (spec-gap remainder pass)'
+subtitle: Card gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27-spec-gap — verifies the option (a) live-install path end to end
+icon: database
+
+card: gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27-spec-gap
+parent_card: gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27
+refs: OPS-2707 / OPS-3243
+date: 2026-12-25
+dispatch: 20261225-003424-remainder-of-gold-thb-usd-lab-
+prior_dispatch: 20261224-212948-experiments-gold-thb-usd-causa (idc02, merged 9ddc933f)
+
+scope: >
+  Spec-gap remainder for parent card
+  gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27. The prior dispatch
+  shipped the repo side (scripts/gold-thb-usd-data-commit.sh +
+  ExecStart[1] wiring in ssot.jobs.yml + rendered units + docs) and
+  declared spec items (a) partial / (b) not-done. This pass verifies
+  what remains: whether the cadence actually reaches the live unit on
+  tony-dell, and records the disposition of rejected option (b).
+
+verified_2026-12-25 ~00:40 +07 (ssh tony-dell-m2m, read-only probes):
+
+  repo_side: >
+    Commit 9c767863463 (+ merge 9ddc933f) is on origin/master; this
+    worktree carries scripts/gold-thb-usd-data-commit.sh,
+    systemd/generated/tony_dell/{gold-thb-usd-lab,global-index-bars}
+    .service with the new steps, and the ssot.jobs.yml note naming
+    tony-dell exec ~/CascadeProjects/chaba canonical-freshest.
+
+  tony_dell_exec_checkout: >
+    ~/CascadeProjects/chaba on master has the commit script
+    (landed via chaba-repo-sync 2026-12-24 ~22:03), git-safe-push.sh
+    present, origin = git@github.com:tonezzz/chaba.git, 14 git-tracked
+    files under experiments/gold-thb-usd-causality/data/. `git status`
+    on data/ is CLEAN (the 2026-12-24 07:54 stale-checkout sweep stash
+    reverted the week's refresh; collectors rebuild rows each run —
+    yesterday's 06:30 run finished rc=0 at 06:40). chaba-repo-sync.timer
+    fires every 15min, last rc=0 00:28; checkout was transiently 55
+    behind during a merge-sweep burst (all commits 00:22-00:37) —
+    self-corrects next sync; git-safe-push re-pulls before push anyway.
+
+  installed_unit_drift: >
+    ~/.config/systemd/user/gold-thb-usd-lab.service on tony-dell is
+    still the PRE-change unit (single ExecStart). Manifest-vs-installed
+    sweep of all 352 tony_dell units: exactly 2 content diffs —
+    gold-thb-usd-lab.service (missing ExecStart=/bin/bash .../
+    gold-thb-usd-data-commit.sh) and global-index-bars.service (missing
+    the wave2 --only bovespa,msci_em,ftse tail) — both from the same
+    merged commit — plus 2 missing unrelated units
+    (memory-access-probe.{service,timer}). No other drift.
+
+  converge_path: >
+    Install is owned by ansible-converge-check (ssot.jobs.yml,
+    on_calendar 07:17 +07 on tony_dell): SAFE_CONVERGE includes
+    playbooks/jobs-units-converge.yml x tony-dell; the playbook's COPY
+    contract is ungated and ACTIVATE runs with jobs_units_apply=true;
+    changed modules (copy/file/systemd) are whitelist-safe, ~4-6 changed
+    tasks << 25 cap, no MANUAL_PATTERNS paths. Auto-apply expected at
+    today's 07:17 run — BEFORE the next-next lab fire. Dispatch does
+    not deploy (dispatch-guard blocks ansible apply; card's declared
+    ansible disposition is 'install rides existing converge jobs').
+
+  first_commit_expected: >
+    gold-thb-usd-lab.timer next elapse Fri 2026-12-25 06:31 +07 uses
+    the still-old unit (converge lands ~07:17+), so today's collect
+    will NOT commit. After converge applies, the 2026-12-26 06:31 run
+    executes ExecStart[1] ~06:40-06:45: expect commit
+    'lab data: gold-thb-usd-causality refresh 2026-12-26' on
+    origin/master via git-safe-push, then kanban-commit convergence to
+    every other checkout. Failure mode is loud: ExecStart[1] rc!=0 is
+    recorded by emit_run/job-emit.py, not silent.
+
+  push_path: >
+    Exec checkout pushes to origin (deploy key per host) through
+    scripts/git-safe-push.sh (safe-pull rebase + push, retry x4) —
+    same path dispatch branches already use from exec checkouts.
+
+option_b_disposition: >
+  "(b) move lab data to a shared store (MDDB/SSOT-adjacent or a data
+  branch)" was evaluated and REJECTED — Tony's 2026-12-23 decision
+  (parent card comms) approved option (a) instead: simplest, rides the
+  existing single-writer/kanban-commit convergence, no new infra. The
+  stored comms text truncates at '(b) shared store stays' but the
+  approved-vs-rejected reading is unambiguous and the prior dispatch
+  outcome doc records the same interpretation; no shared-store work is
+  required or wanted. Recorded here so the spec-gap enumerator does
+  not re-card a decided option.
+
+watch_items:
+  - 'First-run evidence: `git log origin/master --grep="lab data:"` on
+    2026-12-26 ~07:00 +07 should show the refresh commit; `git status`
+    on tony-dell data/ clean afterwards. If absent, check
+    `journalctl --user -u gold-thb-usd-lab.service` for the
+    gold-thb-usd-data-commit.sh ExecStart rc and job-runs.jsonl.'
+  - 'tony-dell exec checkout showed ` M
+    stacks/web/public/apps/ha/ssot.ui.ha.yml` (unrelated local mod) —
+    incoming origin/master does not touch that path, so safe-pull
+    fast-forwards cleanly; left for the owner.'
+  - 'Retained stash entries on tony-dell (stash@{0} 12-24 sweep,
+    stash@{1} autostash 12-19, .local-conflict-* sidecars) still hold
+    older refreshes — do NOT pop onto the clean tree; drop only after
+    the commit pipeline proves out (per 2026-12-24 trail doc).'
+  - 'memory-access-probe.{service,timer} missing on tony-dell —
+    unrelated new job (MEM-3229), same converge run installs it.'
