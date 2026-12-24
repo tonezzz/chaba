@@ -1,0 +1,108 @@
+id: google-sso-edge-apps
+title: Google SSO edge apps — kanban + map3d + all gated CF apps
+column: backlog
+updated: 2026-12-24 19:31
+brief: 'Tony 2026-12-24 selected: add Google sign-in alongside existing CF Access OTP for all gated apps; create
+  dedicated public app surfaces kanban.surf-thailand.com first and map3d.surf-thailand.com second.'
+priority: high
+program: chaba-ci
+tags:
+- auth
+- edge
+- google-sso
+- webui
+spec: 'Source: Tony chat 2026-12-24 — ''let''s do google sign in, can we add it to our existing sign in? assess
+  and suggest more domains for apps in our project for me to select for google sign in and its dedicated domain
+  name''. Selections recorded in-session: first wave=Kanban only; second wave=3D map; existing CF Access apps=All
+  gated apps.
+
+
+  ASSESSMENT FACTS (verified 2026-12-24): current CF Access login pages for tony-ha/ada-ha/cms/monitor/wiki-internal/netdata
+  show email OTP ''Send login code'', no Google button. musics.surf-thailand.com and photos.surf-thailand.com already
+  redirect directly to Google through oauth2-proxy using chaba-edge-oauth. wiki-internal has separate MediaWiki
+  OIDC/Google integration but end-to-end wiki login still requires human verification. CF_ACCESS_API_TOKEN on idc02
+  returned HTTP 401 in a read-only probe; automation for Access apps/policies is blocked until that token is repaired/rotated
+  or the dashboard is driven manually/browser-assisted.
+
+
+  TARGET ARCHITECTURE: add Google as an additional Cloudflare Access identity provider once at chaba-team.cloudflareaccess.com,
+  keep One-time PIN as fallback, then enable Google on every existing gated CF Access app. Use CF Access+Google
+  as the standard for human-facing internal apps. Keep oauth2-proxy only where API/native-client bypasses are needed
+  (musics/photos). Do not replace Home Assistant''s own auth in this card; CF Access is pre-auth only.
+
+
+  DOMAINS TO BUILD:
+
+  1. kanban.surf-thailand.com — first-class Board2 surface. Root should serve Board2 (or redirect to it) and preserve
+  protected /apps/board-api write behavior with CF edge identity. Existing tony-ha /apps/board* paths remain as
+  compatibility redirects initially.
+
+  2. map3d.surf-thailand.com — GEV/3D map surface. Must handle /apps/gev static plus /apps/gev/api, /apps/gev-cmd,
+  /apps/gev-live websocket, /apps/gev/token deliberately; do not expose token/API paths without CF Access.
+
+
+  IMPLEMENTATION SHAPE: follow docs/kb/edge-add-public-host.md + ansible-first. Repair CF Access API automation
+  or use explicitly approved dashboard/browser path for the Google IdP. Add DNS desired-state records, CF Access
+  apps/policies (or verify wildcard coverage), idc02 caddy-edge vhosts, ssot.routes.yml declarations, health checks,
+  and evidence. Verify anonymous 302 to CF Access, Google button present, OTP fallback still present, authorized
+  read, write identity for kanban, and no unauthenticated direct origin. Rollback: remove new vhost/DNS/Access app
+  or disable Google login method; OTP remains.
+
+
+  HUMAN/CLOUD GATES: GCP OAuth client for Cloudflare Access needs redirect https://chaba-team.cloudflareaccess.com/cdn-cgi/access/callback.
+  Existing chaba-edge-oauth is for oauth2-proxy host callbacks and cannot be assumed to include the CF callback.
+  GCP console is treated as human-only unless an approved browser-automation path is available. Cloudflare Access
+  token CF_ACCESS_API_TOKEN is currently dead (401).'
+ref: SEC-3233
+comms:
+- at: 2026-12-24 19:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, com, email, expose,
+    google, http)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, com, expose,
+    http, music, oauth2)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares assistant, cloud,
+    currently)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares assess, direct,
+    our)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares domain, method)'
+- at: 2026-12-24 19:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, gev)'
+awaiting_action: true
