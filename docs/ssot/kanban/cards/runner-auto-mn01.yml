@@ -2,22 +2,18 @@ id: runner-auto-mn01
 title: Runner host `mn01` fails 1 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on mn01 that will strand dispatch cards. Read the note, fix
   on the host, close the card.
-column: done
+column: review
 review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
-priority: medium
-note: 'Auto-recovered 2026-12-23: all bootstrap checks pass.'
+priority: high
+note: 'Failing: probe failed: ssh: connect to host 100.106.196.22 port 22: Connection timed out.'
 help: 'Per-check fixes:
 
-  - local-bin: A ~/.local/bin script declared in the deploys section of scripts/devin/runner-tooling.manifest.json
-  (catalog v2, OPS-3151; formerly local-bin-deploys.manifest.json) differs from its repo source at origin/master
-  (or a required deploy is missing). Converge via the entry''s deploy path — the ansible playbook for ansible-managed
-  entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
-  port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
-  regression).'
-updated: '2026-12-23'
+  - unreachable: ssh <host> fails — the runner can''t be probed, claimed, or salvaged. Check tailscale + sshd +
+  the key on the host.'
+updated: '2026-12-24'
 comms:
 - at: 2026-11-26 20:59
   from: chaba
