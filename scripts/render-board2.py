@@ -234,6 +234,7 @@ PAGE = r"""<!doctype html>
     <div id="rail-backdrop"></div>
     <div id="rail">
       <div class="dock" id="needs-you"></div>
+      <div class="dock" id="lanes-panel"></div>
     </div>
   </div>
 
@@ -301,11 +302,11 @@ let density = localStorage.getItem('b2-density') || 'normal';
 // dock-panel collapse state, persisted per panel (b2-panel-collapsed).
 // Defaults: needs-you open (ambient decisions signal) — it is the
 // rail's only dock and fills the height until collapsed.
-const panelCollapsed = {ny: false};
+const panelCollapsed = {ny: false, lanes: false};
 try {
   const pc = JSON.parse(localStorage.getItem('b2-panel-collapsed') || 'null');
   if (pc && typeof pc === 'object') {
-    for (const k of ['ny'])
+    for (const k of ['ny', 'lanes'])
       if (typeof pc[k] === 'boolean') panelCollapsed[k] = pc[k];
   } else if (localStorage.getItem('b2-ny-collapsed') === '1') {
     panelCollapsed.ny = true;   // legacy b2-ny-collapsed migration
@@ -567,7 +568,9 @@ function dockHeadHtml(title, count, collapsed, tip, extra) {
     `<span class="col-tog">${collapsed ? '▸' : '▾'}</span></div>`;
 }
 function dockKey(dock) {
-  return dock.id === 'needs-you' ? 'ny' : 'detail';
+  if (dock.id === 'needs-you') return 'ny';
+  if (dock.id === 'lanes-panel') return 'lanes';
+  return 'detail';
 }
 function toggleDock(dock) {
   const key = dockKey(dock);
@@ -955,6 +958,86 @@ function nyItemHtml(it) {
     `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}` +
     (btns ? `<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">${btns}</div>` : '') +
     `</div>`;
+}
+
+// lanes panel (board2-lanes-panel-single-pane-for-queue-aa9eed) —
+// read-only one-glance lane state: per-lane queue depth, inflight,
+// brake countdown, devin-lane caps, free_lane->devin leak count.
+// Data: GET /queue + /devin-lane + /brake, all fail-soft, 30s cadence.
+let lanesData = {q: null, dl: null, br: null, err: 0};
+async function pollLanes() {
+  try {
+    const [q, dl, br] = await Promise.all([
+      getApi('/queue'), getApi('/devin-lane'), getApi('/brake')]);
+    lanesData = {q, dl, br, err: 0};
+  } catch (e) { lanesData.err++; }
+  renderLanes();
+}
+function laneOf(c) {
+  const a = c.action || {};
+  return a.lane || (a.executor ? 'free_lane' : 'unassigned');
+}
+function renderLanes() {
+  const el = document.getElementById('lanes-panel');
+  if (!el) return;
+  const collapsed = panelCollapsed.lanes;
+  const cls = 'dock' + (collapsed ? ' collapsed' : '');
+  if (el.className !== cls) el.className = cls;
+  const {q, dl, br} = lanesData;
+  const queued = (q && Array.isArray(q.queued)) ? q.queued : [];
+  // per-lane rows
+  const lanes = {};
+  let leaks = 0;
+  for (const c of queued) {
+    const ln = laneOf(c);
+    lanes[ln] = (lanes[ln] || 0) + 1;
+    const a = c.action || {};
+    if ((a.lane || 'free_lane') === 'free_lane' && a.executor === 'devin') leaks++;
+  }
+  const nowS = Date.now() / 1000;
+  let html = '';
+  // brake banner first — the thing most often missed
+  const brakes = [];
+  if (dl && dl.brake && dl.brake.until && dl.brake.until > nowS)
+    brakes.push({fam: 'devin', until: dl.brake.until, sig: dl.brake.sig || '', by: dl.brake.by || ''});
+  if (br && br.families) for (const [fam, b] of Object.entries(br.families)) {
+    if (b && b.until && b.until > nowS && fam !== 'devin')
+      brakes.push({fam, until: b.until, sig: b.sig || '', by: b.by || ''});
+  }
+  for (const b of brakes) {
+    const mins = Math.max(0, Math.round((b.until - nowS) / 60));
+    html += `<div class="border border-red-700/50 rounded p-2 mb-1.5 bg-red-950/30 text-xs text-red-200">` +
+      `⛔ <b>${esc(b.fam)}</b> brake ${esc(b.sig)} — ${mins}m left${b.by ? ' · by ' + esc(b.by) : ''}</div>`;
+  }
+  // devin lane caps
+  if (dl && dl.ok !== false) {
+    const inflight = dl.inflight || 0;
+    const stats = (dl.stats && dl.stats.today) ? dl.stats.today : null;
+    html += `<div class="text-xs text-slate-300 mb-1">devin lane: cap <b>${dl.cap}</b>` +
+      (dl.effective_cap !== dl.cap ? ` → effective <b class="text-amber-300">${dl.effective_cap}</b>` : '') +
+      ` · inflight <b>${inflight}</b>` +
+      (stats && typeof stats === 'object' && stats.rate_limits ? ` · <span class="text-amber-300">${stats.rate_limits} rate-limits today</span>` : '') +
+      `</div>`;
+  }
+  // per-lane depth rows
+  const names = Object.keys(lanes).sort();
+  if (names.length) {
+    html += '<div class="text-xs text-slate-400">' + names.map(ln =>
+      `${esc(ln)} <b class="text-slate-200">${lanes[ln]}</b>`).join(' · ') + '</div>';
+  } else {
+    html += '<div class="text-[11px] text-slate-600 italic">queue empty</div>';
+  }
+  if (leaks) html += `<div class="text-xs text-amber-300 mt-1">⚠ ${leaks} free_lane card${leaks > 1 ? 's' : ''} pinned executor=devin (KNB-2301 leak)</div>`;
+  const hw = q && Array.isArray(q.human_waiting) ? q.human_waiting.length : 0;
+  if (hw) html += `<div class="text-[11px] text-slate-500 mt-1">${hw} human-waiting (see Needs Tony)</div>`;
+  if (lanesData.err) html += `<div class="text-[10px] text-slate-600 mt-1">lane read failing — showing last good</div>`;
+  const total = queued.length + brakes.length;
+  const full = dockHeadHtml('Lanes', total, collapsed,
+    'lane/dispatch state at one glance — queued depth, brakes, caps (read-only, 30s refresh)') +
+    `<div class="dock-body">${html}</div>`;
+  if (el.dataset.lanesig === full) return;
+  el.dataset.lanesig = full;
+  el.innerHTML = full;
 }
 
 function renderNeedsYou() {
@@ -1650,6 +1733,7 @@ applyDensity();
 applyRailW();
 applyTicker();
 load(); setInterval(load, POLL);
+pollLanes(); setInterval(pollLanes, 30000);
 // background tabs throttle setInterval hard (up to ~1/hr) — re-check
 // the build version on focus so a stale page self-heals instead of
 // needing a manual refresh
