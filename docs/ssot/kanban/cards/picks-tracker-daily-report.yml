@@ -1,0 +1,73 @@
+id: picks-tracker-daily-report
+title: Daily picks-tracker report — 10 equities + gold/USD sleeves vs SET
+column: backlog
+updated: 2026-12-24 11:55
+priority: medium
+program: trading-strategy-evaluation-program
+tags:
+- report-request
+- trading
+- tony-ask-2026-12-24
+spec: 'Tony 2026-12-24: recurring exercise — track a published-pick basket daily and report whether following it
+  makes profit, with a short plain-language explanation. Basket (default, adjustable): 10 equities EW = 5 near52w
+  momentum picks (SCB,TU,CBG,CHG,BDMS — the TG/ChabaGold 2026-12-23 picks) + 5 VI consensus picks (PTTEP,KBANK,TISCO,BBL,ADVANC
+  from vi-rank-pilot 2026-09-30 selection). Plus gold_THB synthetic sleeve (XAUUSD x USDTHB — the tested expression
+  from set-gold-sleeve-feasibility) and USD leg (USDTHB hold). Data: experiments/gold-thb-usd-causality/data/set_pit_stocks/*.csv
+  (PIT TR panel, OHLC through 12-23), set.csv index, xau_usd.csv, usd_thb.csv on tony-dell. Output: docs/reports/picks-tracker-<date>.{md,json}
+  committed daily (same pattern as set-anomaly-scan), containing basket NAV vs SET index vs 23-name near52w book,
+  per-name day P&L, since-inception table, day-1-open->close result, cost note (~0.7% RT/name), and 2-3 sentence
+  honest explanation (win/loss day, vs bench, concentration caveat). Job: new ssot.jobs.yml entry on tony_dell after
+  EOD data refresh (evening, same window as set-anomaly-scan ~20:30). First run should backfill from 2026-11-30
+  book start so the tracker has history immediately.'
+ref: KNB-3201
+comms:
+- at: 2026-12-24 11:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''asset-allocation-report-card-tg-38eeb3'' (backlog/idle shares chabagold,
+    near52w, pick, request)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares equity,
+    profit, sleeve)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares equity,
+    feasibility, profit, short)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-pilot-candidates-strategy-registry-dsr-7c05e3'' (backlog/idle
+    shares date, honest, tested)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-rank-mode-shadow-variant'' (review/idle shares pick, rank, selection)'
+- at: 2026-12-24 11:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed)'
+awaiting_action: true
