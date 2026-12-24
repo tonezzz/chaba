@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-24 15:56
+updated: 2026-12-24 15:58
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,12 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 18:04
-  from: devin
-  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
-    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
-    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
-    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
 - at: 2026-12-21 18:05
   from: chaba
   text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
@@ -1361,6 +1355,10 @@ comms:
     %CPU COMMAND| 111 chrome|62.4 llama-server|32.9 chrome|31.4 chrome|
 
     RC:0'
+- at: 2026-12-24 15:58
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.68.142.13
+    'echo YWRiIGRldmljZXN8Z3JlcCAx`:\n100.92.65.6:41165\tdevice\n30060\nP:0\nRC:0"
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
