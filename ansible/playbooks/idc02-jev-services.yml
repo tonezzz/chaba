@@ -41,8 +41,10 @@
     # — serving moved to con01:8777. Unit file stays converged above so
     # the on-host rollback copy remains canonical; re-add to the enable
     # list only if rolling back.
+    # jevos.service likewise NOT enabled (OPS-1711, 2026-12-23): verified
+    # disabled+inactive on idc02 — retired warm standby; converge was
+    # re-enabling it. Same rollback-copy rationale as open-jev.
     jev_unit_enable:
-      - jevos.service
       - jev-retrain.timer
 
   tasks:
