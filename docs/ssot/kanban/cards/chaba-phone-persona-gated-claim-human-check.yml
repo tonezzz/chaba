@@ -1,0 +1,84 @@
+id: chaba-phone-persona-gated-claim-human-check
+title: chaba-phone persona gated claim — ~90s human verification (fingerprint + voice)
+column: backlog
+updated: 2026-12-24 23:36
+brief: 'Manual-only residual of chaba-phone-persona-icon-menu: a SUCCESSFUL IdentityGate claim (enrolled fingerprint
+  + enrolled tony/kk voice) leading to mid-session switchPersona WS reconnect. No agent can perform it — biometric
+  + enrolled voice required. Row/lock-refusal/switch-routing already verified on-device 2026-12-23 (vc17) — see
+  trail docs.'
+priority: low
+tags:
+- chaba-phone
+- manual
+- verification
+- follow-up
+spec: 'MANUAL STEP (Tony, ~90s, phone in hand). Prereq: chaba-phone reachable + unlocked; any build with the persona
+  row (vc17+; shipping vc70/0.9.70 has it). Runbook (also in docs/ssot/jobs/infrastructure/2026-12-24-chaba-phone-persona-verify-r3.yml):
+
+  1. Unlock chaba-phone, open Chaba App.
+
+  2. Tap a persona icon (e.g. Chaba) -> chat screen -> tap big mic -> wait for link:live (~10s).
+
+  3. Back to home, tap Kaewta -> BiometricPrompt -> fingerprint -> SPEAK NOW 3s -> say a sentence.
+
+  4. Expect status verified <speaker> — switched to Kaewta; top-bar badge Kaewta · KK; journalctl --user -u ada-kk
+  on idc03 shows a new session caller=chaba-phone.
+
+  5. End call; persona pref persists.
+
+  PASS = steps 3-4 succeed. Documented failure modes (all correct behavior): biometric cancel -> claim refused;
+  voice no-match -> stays on prior lane; cold /api/speakers/match on ada-tony may exceed the app 20s timeout on
+  first hit.
+
+  Report result as a comment on this card; if it passes, the persona feature chain is fully verified end-to-end.'
+ref: OPS-3182
+comms:
+- at: 2026-12-24 23:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    runbook, wait)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares cold,
+    say)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares 10s, 90s)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap-spec-gap'' (doing/running
+    shares menu, persona)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-icon-menu-spec-gap-spec-gap-spec-gap'' (backlog/queued
+    shares menu, persona)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares device, mic)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, user)'
+- at: 2026-12-24 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares expect, routing)'
+awaiting_action: true
