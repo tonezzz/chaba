@@ -1,7 +1,7 @@
 id: ansible-stale-checkouts
 title: 'Ansible audit: stale chaba exec checkouts detected'
 column: done
-updated: 2026-12-24 07:35
+updated: 2026-12-24 07:50
 spec: 'Read-only audit detected stale/dirty/diverged chaba exec checkouts. Hosts: idc02. Report dir: reports/ansible-benchmark/stale-checkouts/.
   No remediation performed; decide stash-u-ff / commit-wip / leave / abandon per host.'
 action:
@@ -9,10 +9,6 @@ action:
   status: done
 ref: OPS-1397
 comms:
-- at: 2026-12-01 09:46
-  from: tony
-  text: 'answered mn01-chaba-exec-checkout-is-stale-dirty-1b52b7: stash-u-ff — git stash -u (tracked+untracked)
-    then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
 - at: 2026-12-01 09:46
   from: tony
   text: 'answered tony-dell-chaba-exec-checkout-is-stale-d-f6b7da: stash-u-ff — git stash -u (tracked+untracked)
@@ -811,6 +807,10 @@ comms:
   from: tony
   text: 'answered mn01-chaba-exec-checkout-is-stale-dirty-782dc1: abandon — discard dirty work and hard-reset to
     origin/master (destructive, explicit approval required)'
+- at: 2026-12-24 07:50
+  from: tony
+  text: 're-answered mn01-chaba-exec-checkout-is-stale-dirty-782dc1: stash-u-ff — git stash -u (tracked+untracked)
+    then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -2857,7 +2857,8 @@ requests:
   - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
-  answer: abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
 - id: tony-dell-chaba-exec-checkout-is-stale-d-e30c43
   ask: tony-dell chaba exec checkout is stale/dirty (dirty; behind=35, ahead=0, dirty=27). How should it be brought
     current? No work will be destroyed.
