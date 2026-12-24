@@ -1,7 +1,7 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
 column: backlog
-updated: 2026-12-24 14:10
+updated: 2026-12-24 14:11
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
 priority: high
@@ -38,10 +38,6 @@ spec: 'Goal: stop the devin-lane burn by default. Evidence: runner-agent logs on
   lanes keep flowing; the brake lifts automatically when the limit clears.'
 ref: KNB-2301
 comms:
-- at: 2026-12-13 13:49
-  from: chaba
-  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
-    — claims held ~19m'
 - at: 2026-12-13 13:49
   from: chaba
   text: 'idc03 defers: provider rate-limited (rate limit on devin-task-20261213-133423-cash-summary-json-gaps-on-tony)
@@ -844,6 +840,10 @@ comms:
 - at: 2026-12-24 14:10
   from: chaba
   text: 'idc02 defers: executor=claude declared but this runner can''t serve it (CLAUDE_LANES=0) — the card stays
+    queued for a Claude-capable runner; it will never silently fall back to devin'
+- at: 2026-12-24 14:11
+  from: chaba
+  text: 'mn01 defers: executor=claude declared but this runner can''t serve it (CLAUDE_LANES=0) — the card stays
     queued for a Claude-capable runner; it will never silently fall back to devin'
 action:
   type: dispatch
