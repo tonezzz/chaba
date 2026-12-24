@@ -1,0 +1,50 @@
+id: ada-voice-chaba-mode-session-summary-wri-1c17d7
+title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
+column: backlog
+updated: 2026-12-24 21:02
+spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
+  (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
+  KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
+  log-spams the guest lane journal. Fix: in CHABA_MODE skip _update_summary bank writes entirely. Repo: ada-voice
+  (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
+ref: ADA-3238
+comms:
+- at: 2026-12-24 21:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-provision-guest-chaba-bac-8ebc3d'' (doing/running
+    shares backend, guest)'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares raise)'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    mode, push)'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, line)'
+- at: 2026-12-24 21:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares mode, non)'
+awaiting_action: true
