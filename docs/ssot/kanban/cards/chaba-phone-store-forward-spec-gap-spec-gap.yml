@@ -1,0 +1,136 @@
+id: chaba-phone-store-forward-spec-gap-spec-gap
+title: 'chaba-phone-store-forward-spec-gap: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-25 02:18
+brief: 'Auto-carded by merge-sweep: dispatch 25691225-020523-remainder-of-chaba-phone-store covered only part of
+  chaba-phone-store-forward-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-store-forward-spec-gap — spec_coverage gap declared by dispatch 25691225-020523-remainder-of-chaba-phone-store
+  (outcome doc dispatch-outcome-25691225-020523-remainder-of-chaba-phone-store.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-store-forward-spec-gap.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=2 root=chaba-phone-store-forward sig=e4a78eba1e97f95f run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of chaba-phone-store-forward — spec_coverage gap declared by dispatch 20261223-113948-feature-durable-outbox-in-chab
+  (outcome doc dispatch-outcome-20261223-113948-feature-durable-outbox-in-chab.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-store-forward.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive
+
+  - VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost
+
+
+  --- parent spec (context) ---
+
+  FEATURE: durable outbox in Chaba App (github.com/tonezzz/chaba-phone) — and mirror the pattern for nest-agent.py
+  if cheap.
+
+
+  REQUIREMENTS:
+
+  - Queue: Room or DataStore entity {kind, payload_json, created_at, attempts, last_error}. Kinds: job-heartbeat,
+  location-ping, phone-cmd-result, board-event, telemetry-batch.
+
+  - Flush: on network-up callback + periodic retry with exponential backoff; cap queue size (drop oldest telemetry,
+  never drop phone-cmd results); idempotency keys so board-api dedupes (POST /job and /comment already tolerate
+  retries — verify).
+
+  - Battery-aware: defer flush when battery <15% and not charging (ties into v0.2 battery exemption work).
+
+  - Surface queue depth in status phone-cmd output.
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive.
+
+
+  VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798139891
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-25 02:18
+  from: chaba
+  text: classified as devin (fallback conf 0.09)
+- at: 2026-12-25 02:18
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-store-forward-spec-gap'' (review/done shares 113948,
+    20261223, chab, durable, feature, outbox)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-merge-fix-app-update-surviva-670a00-spec-gap'' (backlog/queued
+    shares com, github, tonezzz)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    periodic)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-score-recalibrate-phase-0-absolute-sc-e87e5a'' (backlog/queued
+    shares mid, size)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    mid)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares cmd)'
+- at: 2026-12-25 02:18
+  from: chaba
+  text: auto-carded from chaba-phone-store-forward-spec-gap's spec_coverage gap — dispatch 25691225-020523-remainder-of-chaba-phone-store
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691225-020523-remainder-of-chaba-phone-store.md)
+    carry the context
+ref: OPS-3264
+awaiting_action: true
