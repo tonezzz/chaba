@@ -1,7 +1,7 @@
 id: board-api-stale-starting-claim-reaper-gap
 title: 'board-api: stalled-claim reaper leaves frozen action.status=starting'
-column: backlog
-updated: 2026-12-24 20:34
+column: done
+updated: 2026-12-24 21:37
 brief: 'Hygiene sweep 2026-12-24 found a live board invariant: reaper says a crashed start is not live, but the
   card stays action.status=starting and routing fields remain frozen.'
 priority: medium
@@ -23,6 +23,7 @@ spec: 'Repair the stalled-claim lifecycle gap proven by tony-omen-home-hit-100-w
 action:
   type: dispatch
   repo: chaba
+  status: done
 ref: KNB-3223
 comms:
 - at: 2026-12-24 15:55
@@ -92,5 +93,15 @@ comms:
   from: devin
   text: 'implementation PR opened: https://github.com/tonezzz/chaba/pull/437 — local lifecycle/merge-sweep/selftest/SSOT
     validation pass; post-merge live verification pending on tony-omen-home-hit-100-was-516m-free-cac-298323.'
+- at: 2026-12-24 21:37
+  from: devin
+  text: '[verify] KNB-3223 live post-merge proof 2026-12-24 21:27-21:31: PR #437 merged; idc03 served checkout has
+    the fix. merge-sweep released tony-omen-home-hit-100-was-516m-free-cac-298323 backlog/starting -> backlog/failed,
+    cleared runner/claim, preserved crash evidence. Write door then set lane=free_lane executor=devin ansible=disk-remediate
+    and queued it pinned host=tony-omen. /queue shows it queued, not claimed; action.status is queued, so stale-running-claims
+    cannot cite this starting-claim clas'
+- at: 2026-12-24 21:37
+  from: devin
+  text: closed by devin
 ansible: 'na: board-api/repo lifecycle repair; no repeatable host configuration'
 spec_verified: '2026-12-24'
