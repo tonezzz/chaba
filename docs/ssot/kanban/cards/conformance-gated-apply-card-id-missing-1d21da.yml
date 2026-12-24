@@ -1,7 +1,7 @@
 id: conformance-gated-apply-card-id-missing-1d21da
 title: 'conformance: gated-apply/card_id missing on crd-host-wallpaper + litellm-idc02-migration playbooks'
-column: doing
-updated: 2026-12-25 01:01
+column: backlog
+updated: 2026-12-25 01:02
 tags:
 - conformance
 - ansible
@@ -29,7 +29,7 @@ spec: 'Conformance sweep 2026-12-24 (card conformance-sweep-20261223) found two 
   clean; registry entries added.'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798133437
   task_class: report_triage
   executor: claude
@@ -38,12 +38,12 @@ action:
   attempts: 2
   sweep:
     stale_running: 2026-12-25 00:30
-    zero_commit: 2026-12-25 00:30
-    zero_commit_streak: 1
+    zero_commit: 2026-12-25 01:02
+    zero_commit_streak: 2
   result: 'exit=1 evin-task-20261225-002933-conformance-sweep-2026-12-24-c.service: Failed with result ''exit-code''.
     | devin-task-20261225-002933-conformance-sweep-2026-12-24-c.service: Consumed 4.153s CPU time over 6.077s wall
     clock time, 276.1M memory peak.'
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   verified: false
   runner: tony-omen
@@ -185,6 +185,12 @@ comms:
 - at: 2026-12-25 01:01
   from: tony-omen
   text: claimed
+- at: 2026-12-25 01:02
+  from: chaba
+  text: 'merge-sweep: zero-commit x2 consecutive — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
+    error, needs investigation — auto-retry stopped; fleet vitals @2026-12-24T07:35: 8 host(s) reported, stressed:
+    tony-macbook (column -> backlog)'
 note: Filed from conformance-frontier verdicts ansible-playbooks-crd-host-wallpaper-yml.json + ansible-playbooks-litellm-idc02-migration-yml.json
   (verdict=drift).
 ref: KNB-3231
