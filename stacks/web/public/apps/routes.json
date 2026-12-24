@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23 13:17 +07",
+  "generated": "2026-12-24 20:42 +07",
   "schema": 1,
   "edges": {
     "tony-dell-web": {
@@ -67,6 +67,7 @@
         "/apps/ha/ada-michael": "http://127.0.0.1:8003",
         "/apps/ha/ada-ha": "http://127.0.0.1:8006",
         "/apps/ha/ada-kk": "http://127.0.0.1:8007",
+        "/apps/ha/ada-guest": "http://127.0.0.1:8011",
         "/apps/roster-shim": "http://127.0.0.1:8796"
       }
     }
@@ -92,6 +93,12 @@
       "host": "idc03",
       "listen": "127.0.0.1:8007",
       "tailnet": "https://idc03.taila0626a.ts.net/apps/ha/ada-kk"
+    },
+    "ada-guest": {
+      "host": "idc03",
+      "listen": "127.0.0.1:8011",
+      "tailnet": "https://idc03.taila0626a.ts.net/apps/ha/ada-guest",
+      "note": "Chaba guest lane CHABA_MEMORY=1 — OPS-3126, 2026-12-24"
     },
     "ada-ha-ada": {
       "host": "idc03",
@@ -405,6 +412,13 @@
       "http": "https://idc03.taila0626a.ts.net/apps/ha/ada-kk",
       "ws": "wss://idc03.taila0626a.ts.net/apps/ha/ada-kk/ws"
     },
+    "ada-guest": {
+      "kind": "proxy",
+      "path": "/apps/ha/ada-guest",
+      "owner": "ada-voice",
+      "http": "https://idc03.taila0626a.ts.net/apps/ha/ada-guest",
+      "ws": "wss://idc03.taila0626a.ts.net/apps/ha/ada-guest/ws"
+    },
     "ada-ha-tony-legacy": {
       "kind": "alias",
       "path": "/apps/ada_ha_tony",
@@ -494,6 +508,11 @@
     "ada-hub": {
       "kind": "static",
       "path": "/apps/ada",
+      "owner": "chaba"
+    },
+    "music": {
+      "kind": "static",
+      "path": "/apps/music",
       "owner": "chaba"
     },
     "phoneapp": {

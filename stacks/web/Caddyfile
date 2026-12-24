@@ -224,6 +224,17 @@ http://127.0.0.1:8080 {
 		}
 	}
 
+	# Chaba guest lane (ada-guest :8011, CHABA_MEMORY=1) — same-origin for
+	# chaba-phone Guest persona; added 2026-12-24 (OPS-3126 backend half).
+	handle /apps/ha/ada-guest {
+		redir * /apps/ha/ada-guest/ 308
+	}
+	handle /apps/ha/ada-guest/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
 	handle /apps/ada_ha_tony {
 		redir * /apps/ha/ada-tony 308
 	}
