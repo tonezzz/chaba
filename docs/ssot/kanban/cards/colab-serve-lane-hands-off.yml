@@ -1,7 +1,7 @@
 id: colab-serve-lane-hands-off
 title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
 column: review
-updated: 2026-12-24 08:39
+updated: 2026-12-24 08:43
 brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
   colab-t4-connect.mjs or fold into the same timer.
 priority: medium
@@ -114,6 +114,13 @@ comms:
 - at: 2026-12-24 08:39
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-24 08:43
+  from: devin
+  text: 'ROOT CAUSE FOUND 2026-12-24: COLAB_TUN_KEY secret was never created, so every ephemeral Colab runtime generated
+    a fresh keypair; authorized_keys could never stay valid. Verified: yesterday key SHA256:3WMk/... accepted, today
+    runtime offers SHA256:Emjmf... rejected. Stopped colab-lane.timer+service to halt retry churn. Stable keypair
+    generated on tony-macbook at ~/.local/state/colab-tun-key{,.pub}. Tony-only one-time steps: (1) Colab UI secret
+    COLAB_TUN_KEY = private key file contents, notebook a'
 spec_verified: '2026-12-23'
 review_kind: verify
 requests:
