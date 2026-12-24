@@ -1,0 +1,60 @@
+title: Runner tooling catalog v2 — DONE-WHEN live verification
+subtitle: spec-gap remainder — confirm manifest v2 is the single catalog, uncataloged audit is scheduled, contract tests pass, converge+audit cycles drift:false
+icon: clipboard-check
+version: 1
+
+card: fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap
+parent_card: fleet-tooling-catalog-v2-unify-runner-to-4bb113
+date: 2026-12-25
+dispatch: 20261225-000334-remainder-of-fleet-tooling-cat
+
+summary: |
+  Verified the parent card's DONE-WHEN clause end-to-end. The v2 catalog
+  (f40a459e05c + merge 550d9520, landed 2026-12-23 ~15:44) is live and the
+  scheduled converge+audit loop has run drift:false on every 2h tick since.
+  One real defect found and fixed: tests/devin/test_tooling_catalog.py
+  still pinned the pre-rust-boardscan tool count (8); cards_dump and
+  report_ledger_rs were legitimately added by 74f9eb02b30 (KNB-3146/3144)
+  so the contract test failed on master — bumped to 10.
+
+done_when_verification:
+  manifest_v2_single_catalog:
+    status: done
+    evidence: >-
+      scripts/devin/runner-tooling.manifest.json schemaVersion 2 with
+      tools(10 pins)/deploys(~70 repo->bin)/external(5 pointers into
+      ssot.software-versions.yml)/package_managed; retired
+      local-bin-deploys.manifest.json is gone from the tree; shared
+      reader scripts/devin/tooling_catalog.py normalizes v1+v2.
+  uncataloged_audit_on_schedule:
+    status: done
+    evidence: >-
+      ansible/playbooks/audit-runner-tools.yml emits UNCATALOGED lines for
+      ~/.local/bin names the catalog doesn't account for (package-managed
+      filtered); runner-tools-converge.timer (2h, every managed host)
+      runs audit->runner-drift-rearm.py which writes
+      ~/.local/state/chaba/runner-tooling-audit.json and posts fp-deduped
+      findings to card runner-tooling-catalog-gaps — live proof:
+      fp=1bab91edd4a50ab7 (idc03) 2026-12-24 20:15 and
+      fp=090de086405e92ff (tony-macbook) 22:12. Report-only, never
+      auto-deletes.
+  contract_tests_pass:
+    status: done
+    evidence: >-
+      tests/devin/test_tooling_catalog.py + tests/board/
+      test_runner_tooling_contract.py — 34 passed, 81 subtests after the
+      count fix (was 1 failed on master).
+  converge_audit_cycle_drift_false:
+    status: done
+    evidence: >-
+      card runner-tool-drift-fleet comms: "re-audit clean: no DRIFT /
+      MISSING-DEST" every ~2h continuously through 2026-12-24 22:12
+      (local-after.txt per-host scope + fleet-after.txt tony-dell fleet
+      pass), card auto-closes each clean verify — dozens of post-v2
+      cycles, zero actionable findings.
+
+fix_landed:
+  - "tests/devin/test_tooling_catalog.py: iter_tools/audit_context count 8 -> 10 (cards_dump, report_ledger_rs pins from 74f9eb02b30)"
+
+followups:
+  - "runner-tooling-catalog-gaps card holds the live UNCATALOGED classification queue (pin / declare leaf / remove) — human triage, by design report-only"
