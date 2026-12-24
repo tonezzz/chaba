@@ -1,7 +1,7 @@
 id: idc02-reclaim-plan-86-248g-290g-42g-free-14bd39
 title: idc02 / reclaim plan — 86% (248G/290G, 42G free), ~6d to full at 6.9G/day
 column: backlog
-updated: 2026-12-24 09:04
+updated: 2026-12-24 09:27
 brief: 'disk-auto-idc02-root sits in review unowned: / is 86% used growing ~6.9 GiB/day -> full in ~6.1d. 42G free
   is a buffer, not a plan. This card carries the measured top-consumer breakdown + ordered reclaim options so an
   owner can execute without re-discovering the whales.'
@@ -443,6 +443,13 @@ comms:
 - at: 2026-12-24 09:04
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-24 09:27
+  from: devin
+  text: 'EXECUTED inline 2026-12-23 ~22:30 ICT (tony-macbook session, card was queued-but-undeployable): item 2
+    DONE — ran shadow_eval.py clean --run-id on all 15 s0-20261219 runs on idc02. Removed 30 registered worktrees
+    + shadow/* branches via the designed path (artifacts preserved — runs/ now 1.7M total). / went 79%/62G -> 71%/85G
+    free (~23G reclaimed). git worktree list 38 -> 8. NOTE: prune_runs() rmtrees without ''git worktree remove''
+    — latent stale-registration bug if it''s ever the path used; cmd_cl'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
