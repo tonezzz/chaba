@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: doing
-updated: 2026-12-24 18:39
+updated: 2026-12-24 19:01
 priority: high
 tags:
 - mddb
@@ -433,6 +433,10 @@ comms:
     ~20GB >> 4GiB/30%, df avail 159G). A host-logs drain IS running (prune-old-docs.py --only host-logs --budget-seconds
     0, PID 841209, since 13:14, orphaned nohup) but delete path still collapsed on the bloated DB — compact-then-drain
     ordering is inverted; drain churn grows the bloat. mddb-'
+- at: 2026-12-24 19:01
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1333s
+    git=211d0bd9a6d host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
