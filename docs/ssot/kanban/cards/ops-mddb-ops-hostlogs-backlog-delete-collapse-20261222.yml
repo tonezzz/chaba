@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: backlog
-updated: 2026-12-22 20:43
+updated: 2026-12-24 09:20
 priority: high
 tags:
 - mddb
@@ -124,6 +124,27 @@ comms:
     ansible compact lane (mddb-ops-maintenance.yml --tags compact, card_id=this card) — all gates passed in post-restart
     healthy window; mddbd -compact-db offline + bbolt integrity check. RESULT: mddb-ops DB 39.78GB -> 8.58GB (reclaim
     ~31.2GB), docs 971,873 post vs baseline, write probe <1'
+- at: 2026-12-24 09:20
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-24 09:20
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-24 09:20
+  from: tony
+  text: queued for processing
+- at: 2026-12-24 09:20
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 09:20
+  from: chaba
+  text: 'idc02 notes: ansible-first warn: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 09:20
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
@@ -147,4 +168,12 @@ requests:
   answer: ★ Compact ops bank off-cycle, then extended drain — free ~65G by removing the soaked cms precompact rollback
     (verified ~30h), run mddb-ops-compact lane, then one long manual prune-old-docs run; restores delete speed AND
     drains backlog
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798078821
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
 awaiting_action: true
