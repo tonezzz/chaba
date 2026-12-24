@@ -1,0 +1,76 @@
+id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
+  tracked file
+column: backlog
+updated: 2026-12-25 01:26
+tags:
+- ops
+- data-freshness
+- exec-checkout
+- ha
+spec: 'Found during etoro-catalog-refresh-has-no-commit-path-2da7b2 audit (runbook docs/ssot/jobs/lab/2026-12-25-etoro-catalog-data-commit.yml).
+  stacks/web/public/apps/ha/ssot.ui.ha.yml is git-tracked and rewritten every 15m by network-scan-tony (network-scan.py
+  --push -> build-ha-devices-ui.py) on the tony-dell exec checkout ~/CascadeProjects/chaba. The file diffs EVERY
+  run (per-device last_seen = scan discovered_at timestamp), so it is perpetually dirty; confirmed as ''unrelated
+  local mod'' in the 2026-12-25 gold-lab install-verify doc. It has had no commit path since the manual rescue commit
+  26b8848fb29 — origin/master copy is stale, and every git-mediated consumer (tony-dell readonly mirror, idc03 served
+  checkout, dispatch worktrees) sees the last committed snapshot. repo-sync-recover preserve_paths keeps the live
+  diff alive across recover pulls, which masks the staleness. DECISION NEEDED (not mechanical): (a) commit it on
+  a cadence via a *-commit.sh ExecStart twin — but that is ~96 tiny timestamp-churn commits/day unless the generator
+  stops writing last_seen into the UI file; (b) untrack it (generated UI snapshot — but it was deliberately committed,
+  check consumers first: ha-common.js fetches /apps/ha/ssot.ui.ha.yml from whatever checkout Caddy serves); (c)
+  strip volatile fields (last_seen/discovered_at) from the committed artifact so it only diffs on real topology
+  changes, then commit-cadence it; (d) accept staleness and document it. Verify-by-surface first: open the live
+  /apps/ha/ page and compare a device last_seen/IP against the exec checkout file — if the served copy is hours/days
+  stale the exposure is real, not theoretical.'
+ref: OPS-3253
+comms:
+- at: 2026-12-25 01:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''etoro-catalog-refresh-has-no-commit-path-2da7b2'' (doing/running
+    shares 2da7b2, etoro, exec, refresh, tracked, twin)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    exec, master, mod, origin, worktree)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares 15m, hour)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares caddy,
+    cascadeproject, git, pull, serve, stack)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares git,
+    pull, push, runbook)'
+- at: 2026-12-25 01:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares master, unrelated)'
+awaiting_action: true
