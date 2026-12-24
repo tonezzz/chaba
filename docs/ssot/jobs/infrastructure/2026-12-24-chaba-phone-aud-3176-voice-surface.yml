@@ -1,0 +1,51 @@
+id: 2026-12-24-chaba-phone-aud-3176-voice-surface
+title: "chaba-phone AUD-3176 follow-up — single persona selector + voice controls"
+card: chaba-app-ux-ui-icon-audit-persona-glyph-a02da5
+ref: AUD-3176
+date: 2026-12-24
+repo: tonezzz/chaba-phone
+source_branch: dispatch/20261223-persona-icon-menu
+source_tip: 7f65a5f
+patch: docs/ssot/jobs/infrastructure/2026-12-24-chaba-phone-aud-3176-voice-surface.patch
+status: patch-ready; not pushed or merged
+
+findings_verified: |
+  The target branch already contained commit 07116d5 "feat(ui): AUD-3176
+  icon audit" covering the original audit items: persona module tiles were
+  removed, PersonaRow uses colored monogram avatars, Modules.live/upcoming
+  collapse placeholders into a Coming soon footer, and NeedsYouScreen uses
+  Material icons instead of emoji/dingbats.
+
+  This dispatch found two remaining gaps and patched them:
+  - VoiceScreen still rendered persona FilterChips, leaving a second lane
+    selector beside PersonaRow.
+  - VoiceScreen controls were text-only and had no link-status indicator.
+
+changes: |
+  Local chaba-phone commit c06a904 on audit-20261224 (based on
+  origin/dispatch/20261223-persona-icon-menu @7f65a5f):
+  - VoiceScreen: removed onPersona + Assistant FilterChip selector; active
+    lane is now read-only status text.
+  - VoiceScreen: start/stop button uses PlayArrow/Stop Material icons.
+  - VoiceScreen: PTT surface is now a circular mic FAB.
+  - VoiceScreen: link status has a colored dot (green live, amber
+    connecting/reconnecting, neutral offline).
+  - ChabaHome: drops the VoiceScreen onPersona callback.
+  - Personas.kt: comment updated to state PersonaRow is the single selector.
+
+verified: |
+  - git diff --check clean; format-patch reverse-applies cleanly against
+    local commit c06a904.
+  - grep audit: no voice-* persona module tiles, no personaId wiring, no
+    NeedsYou emoji/dingbat glyphs, no VoiceScreen persona selector remains.
+  - ./gradlew --version could not run on idc03: JAVA_HOME unset and no java
+    binary in PATH. Build verification must run on omen/con01 or another
+    Android-capable host before merge.
+
+followups: |
+  - Apply docs/ssot/jobs/infrastructure/2026-12-24-chaba-phone-aud-3176-voice-surface.patch
+    to tonezzz/chaba-phone dispatch/20261223-persona-icon-menu (or cherry-pick
+    c06a904 if the local clone is still available), build on an Android host,
+    then merge per chaba-phone release flow.
+  - Launcher icon remains the generic adaptive icon; low-priority finding not
+    addressed here.
