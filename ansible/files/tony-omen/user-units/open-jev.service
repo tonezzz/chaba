@@ -5,7 +5,11 @@ Wants=network-online.target
 
 [Service]
 WorkingDirectory=/home/tony/CascadeProjects/open-jev
-ExecStart=/home/tony/.local/bin/uv run openjev serve --backend torch --device cpu --host 100.75.102.88 --port 8777 --model models/gemma-3-4b-it
+# Exec the materialized .venv directly — `uv run` holds ~/.cache/uv/.lock
+# for the process lifetime, leaving the cache un-cleanable (OPS-2775,
+# card uv-cache-un-collectable-on-tony-omen). Refresh deps via
+# `uv sync` in ~/CascadeProjects/open-jev. Same pattern as con01/idc02.
+ExecStart=/home/tony/CascadeProjects/open-jev/.venv/bin/openjev serve --backend torch --device cpu --host 100.75.102.88 --port 8777 --model models/gemma-3-4b-it
 Restart=always
 RestartSec=10
 # Model load ~80s on CPU; kill_grace for clean shutdown

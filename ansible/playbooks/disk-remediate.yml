@@ -464,8 +464,19 @@
       when:
         - not ansible_check_mode
 
-    - name: Purge uv cache (T1, pressure-based)
-      ansible.builtin.shell: "UV_LOCK_TIMEOUT=5 {{ disk_uv_bin }} cache clean"
+    # `uv cache prune --force` (2026-12-25, card
+    # uv-cache-un-collectable-on-tony-omen): long-lived `uv run` daemons
+    # (open-jev on tony-omen) hold ~/.cache/uv/.lock for their whole
+    # lifetime, so plain `cache clean`/`prune` block until
+    # UV_LOCK_TIMEOUT and this task silently no-opped forever
+    # (failed_when:false). --force skips the lock wait; prune removes
+    # only dangling/unreferenced entries — the bulk that grows
+    # unboundedly — while keeping the referenced working set (a full
+    # `uv cache clean --force` remains the manual deep-reset). Verified
+    # on tony-omen: 27 GiB reclaimed with the lock still held, services
+    # unaffected.
+    - name: Prune uv cache (T1, pressure-based)
+      ansible.builtin.shell: "{{ disk_uv_bin }} cache prune --force"
       args:
         executable: /bin/bash
       register: disk_uv_clean

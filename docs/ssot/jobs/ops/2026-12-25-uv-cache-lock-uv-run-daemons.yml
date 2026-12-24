@@ -1,0 +1,87 @@
+id: 2026-12-25-uv-cache-lock-uv-run-daemons
+title: uv cache un-collectable under `uv run` daemons — prune --force + venv-direct units
+card: uv-cache-un-collectable-on-tony-omen-uv-969d4b
+ref: OPS-2775 (related OPS-2774 omen disk card, disk-remediate T1 lane)
+date: 2026-12-25
+status: implemented and verified live on tony-omen; repo changes on dispatch branch pending merge
+
+problem: |
+  Long-lived `uv run <service>` parents hold ~/.cache/uv/.lock for their
+  entire lifetime (verified: fuser showed the two open-jev `uv run`
+  wrappers, up ~2d15h, as the only lock holders). Plain `uv cache clean`
+  AND `uv cache prune` block on the lock until UV_LOCK_TIMEOUT, so
+  disk-remediate.yml's T1 uv purge (UV_LOCK_TIMEOUT=5 + failed_when:false)
+  silently no-opped forever on any host running uv-run daemons. On
+  tony-omen ~/.cache/uv reached ~50G and grew ~7.6G/day of mostly
+  dangling entries, contributing to /home hitting 100% on 2026-12-19.
+
+findings: |
+  - uv 0.14.0 `cache clean`/`cache prune` both accept `--force`
+    ("proceed without waiting for the cache lock") — the lock wait is
+    opt-out, not mandatory. Without --force both commands time out
+    identically (verified: UV_LOCK_TIMEOUT=5 prune -> lock timeout).
+  - `uv cache prune --force` on tony-omen removed 1,056,131 files /
+    27.0 GiB in 46s with the lock still held and both services
+    unaffected — the dangling bulk is the unbounded-growth component;
+    the remaining ~7.6G is the referenced working set.
+  - con01 and idc02 open-jev units ALREADY exec the materialized
+    `.venv/bin/openjev` directly — option (c) was the established
+    fleet pattern; only tony-omen's open-jev.service +
+    open-jev-student.service still used `uv run`. jev-student.service
+    on tony-omen also already execs `.venv/bin/python -m uvicorn`.
+  - The running servers execute from
+    ~/CascadeProjects/open-jev/.venv (independent copies, nlink=1 —
+    not hardlinks into archive-v0), so cache deletion cannot break a
+    live service; only a restart mid-clean could force a re-resolve,
+    which re-downloads on demand.
+
+implementation: |
+  1. ansible/files/tony-omen/user-units/open-jev.service and
+     open-jev-student.service: ExecStart changed from
+     `uv run openjev serve ...` to
+     `<open-jev>/.venv/bin/openjev serve ...` (same flags), with a
+     comment warning against reintroducing `uv run` (deps refresh via
+     `uv sync` in the project). systemd/open-jev{,-student}.service
+     reference copies updated identically.
+  2. ansible/playbooks/disk-remediate.yml T1 uv task: `UV_LOCK_TIMEOUT=5
+     uv cache clean` -> `uv cache prune --force` (task renamed "Prune
+     uv cache"). prune --force reclaims the dangling growth while
+     preserving the referenced working set; `uv cache clean --force`
+     remains the manual deep-reset. failed_when:false retained.
+  3. Live activation on tony-omen: unit files copied to
+     ~/.config/systemd/user/, daemon-reload, open-jev-student then
+     open-jev restarted (~40-95s model reload each; both /health 200
+     after, /metrics consumers hitting normally).
+
+verification: |
+  - Before: ~/.cache/uv = 51,377,564,834 B (~48 GiB), /home 83%
+    (69G avail); .lock held by uv PIDs 3460/3520.
+  - `uv cache prune` (no --force, UV_LOCK_TIMEOUT=5) -> lock timeout
+    (confirms block is not prune-specific).
+  - `uv cache prune --force` -> "Removed 1056131 files (27.0GiB)",
+    46s; cache 7.6G; /home 76% (97G avail); both units active,
+    /health 200 on :8777/:8778 throughout.
+  - After unit swap + restart: `fuser ~/.cache/uv/.lock` -> no holders;
+    `ps` -> no `uv run openjev`; plain `UV_LOCK_TIMEOUT=10 uv cache
+    prune` (NO --force) acquired the lock instantly ("No unused
+    entries found") — normal cache ops work again.
+  - journalctl: both units show `openjev[...]` direct exec, "Application
+    startup complete", serving /health + /metrics 200s.
+
+notes: |
+  - The 7.6G remaining cache is the referenced working set and will
+    regrow only by actual use; dangling accumulation is what prune
+    reaps, so the disk-remediate T1 lane now keeps it bounded.
+  - tony-omen was the only host with `uv run` daemons (grep over
+    ansible/files, ansible/playbooks, systemd/, ssot.jobs.yml) — the
+    disk-remediate --force fix is generic cover for any future ones.
+  - Dep updates for open-jev now require a manual `uv sync` in
+    ~/CascadeProjects/open-jev before restart (previously `uv run`
+    auto-synced). pyproject/uv.lock unchanged since 2026-09-27.
+
+rollback: |
+  Revert the two ansible/files unit ExecStart lines to `uv run ...`
+  (and systemd/ copies), copy to ~/.config/systemd/user/, daemon-reload,
+  restart both units. disk-remediate reverts to the old clean command
+  independently. Cache state needs no rollback — pruned entries are
+  rebuildable.
