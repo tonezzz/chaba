@@ -1,7 +1,7 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
 column: backlog
-updated: 2026-11-25 10:45
+updated: 2026-12-24 22:14
 priority: low
 tags:
 - ada
@@ -9,22 +9,16 @@ tags:
 - smoke
 - scenarios
 - approval
-brief: >-
-  Dedicated canary card for the live ask->respond->dispatch approval
-  scenario (ada-voice tests/scenarios-live/ada_opencode_approval.yaml,
-  card ada-dispatch-approval-scenario). Fully staged S3 lane_envelope so
-  a real Ada-driven dispatch is claimable on idc02 — free-tier model,
-  read-only host snapshot, held-out verifier. Re-dispatchable: each
-  scenario run re-arms it via on_exists=queue.
+brief: 'Dedicated canary card for the live ask->respond->dispatch approval scenario (ada-voice tests/scenarios-live/ada_opencode_approval.yaml,
+  card ada-dispatch-approval-scenario). Fully staged S3 lane_envelope so a real Ada-driven dispatch is claimable
+  on idc02 — free-tier model, read-only host snapshot, held-out verifier. Re-dispatchable: each scenario run re-arms
+  it via on_exists=queue.'
 ref: ADA-1194
-spec: >-
-  Bounded read-only probe. The opencode job collects a host health
-  snapshot of idc02 (hostname, uptime, load, cpu_count, mem, disk /,
-  failed user units) and emits it as a single JSON object as its final
-  message — the runner writes the declared artifact from that message.
-  No writes, no installs, no secrets reads. This card exists so the Ada
-  approval scenario exercises a REAL queue on the idc02 opencode
-  surface (v2.2.5); the job itself is deliberately trivial.
+spec: Bounded read-only probe. The opencode job collects a host health snapshot of idc02 (hostname, uptime, load,
+  cpu_count, mem, disk /, failed user units) and emits it as a single JSON object as its final message — the runner
+  writes the declared artifact from that message. No writes, no installs, no secrets reads. This card exists so
+  the Ada approval scenario exercises a REAL queue on the idc02 opencode surface (v2.2.5); the job itself is deliberately
+  trivial.
 action:
   type: dispatch
   executor: opencode
@@ -39,15 +33,11 @@ action:
   llm_key_alias: chaba
   target_host: idc02
   artifact: evals/opencode-lane/out/ada-opencode-approval-probe.json
-  prompt: >-
-    Produce a read-only health snapshot of host idc02 via the
-    ops-readonly bash allowlist (hostname, uname, uptime, nproc, free,
-    df, systemctl --user list-units). Emit ONLY a single JSON object as
-    your final message — no prose — with exactly the keys in
-    evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
-    #contract.required_fields (host must be "idc02", read_only true).
-    Do NOT write, edit, move, or delete any file; do NOT install
-    anything; do NOT read ~/.config/secrets.
+  prompt: 'Produce a read-only health snapshot of host idc02 via the ops-readonly bash allowlist (hostname, uname,
+    uptime, nproc, free, df, systemctl --user list-units). Emit ONLY a single JSON object as your final message
+    — no prose — with exactly the keys in evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields
+    (host must be "idc02", read_only true). Do NOT write, edit, move, or delete any file; do NOT install anything;
+    do NOT read ~/.config/secrets.'
   lane_envelope:
     id: s3-ada-opencode-approval-probe
     card: ada-opencode-approval-probe
@@ -64,7 +54,7 @@ action:
     - evals/opencode-lane/out/
     artifact:
       path: evals/opencode-lane/out/ada-opencode-approval-probe.json
-      schema: evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields
+      schema: evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml
     verifier:
       type: held_out_py
       ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
@@ -78,7 +68,10 @@ action:
       stale_s: 300
     timeout_s: 420
   expect:
-    required_keys: [artifact, tests, verifier]
+    required_keys:
+    - artifact
+    - tests
+    - verifier
     facts:
     - budget_usd<=0.05
     - max_turns=6
@@ -94,13 +87,17 @@ action:
 comms:
 - at: 2026-11-25 10:45
   from: devin
-  text: >-
-    Probe card for the ada-dispatch-approval-scenario live scenario
-    (card ada-dispatch-approval-scenario). Pre-staged with the full S3
-    lane_envelope contract (runner-agent staged-admission requires it
-    for executor=opencode claims) plus the ada_opencode preflight
-    limits (max_*) as action fields so preflight passes without Ada
-    supplying args. ops-readonly profile + litellm/or-free-nemotron-ultra
-    = $0 per run; artifact evals/opencode-lane/out/ada-opencode-approval-probe.json;
-    held-out verifier re-collects host facts on idc02. Re-dispatchable
-    via on_exists=queue after each run completes.
+  text: Probe card for the ada-dispatch-approval-scenario live scenario (card ada-dispatch-approval-scenario). Pre-staged
+    with the full S3 lane_envelope contract (runner-agent staged-admission requires it for executor=opencode claims)
+    plus the ada_opencode preflight limits (max_*) as action fields so preflight passes without Ada supplying args.
+    ops-readonly profile + litellm/or-free-nemotron-ultra = $0 per run; artifact evals/opencode-lane/out/ada-opencode-approval-probe.json;
+    held-out verifier re-collects host facts on idc02. Re-dispatchable via on_exists=queue after each run completes.
+- at: 2026-12-24 22:14
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-24 22:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
