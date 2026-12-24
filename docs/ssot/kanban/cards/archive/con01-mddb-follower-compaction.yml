@@ -1,7 +1,7 @@
 id: con01-mddb-follower-compaction
 title: con01 mddb-follower compaction — 25.5G replica DB has no compact lane
 column: done
-updated: 2026-12-21 04:21
+updated: 2026-12-24 07:25
 brief: 'idc03''s 3 mddb banks just got compacted (ops 36G->5.6G, cms 11G->6.6G, leader ~49G->8.1G) via the generalized
   mddb-ops-maintenance.yml compact lane (-e mddb_compact_target). con01''s mddb-follower replica was NOT covered:
   DB is 25.5G and grows forever via replication (bbolt never shrinks on delete — same high-water wall that hit idc03).
@@ -57,5 +57,9 @@ comms:
 - at: 2026-12-21 04:21
   from: tony
   text: archived (7d in done, board over card cap)
+- at: 2026-12-24 07:25
+  from: chaba
+  text: ansible-run playbook playbooks/mddb-follower-compact.yml limit=con01 apply=True check=False rc=0 dur=1530s
+    git=fe7665dac20 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   status: done
