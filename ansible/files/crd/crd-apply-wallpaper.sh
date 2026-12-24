@@ -14,6 +14,7 @@
 # session start, and once via --once from the playbook for the
 # already-running session.
 set -u
+USER="${USER:-$(id -un)}"  # ansible/non-login shells have no USER; set -u would abort
 
 WALLPAPER="$HOME/.local/share/crd-wallpaper.png"
 export DISPLAY="${DISPLAY:-:20}"
