@@ -1,0 +1,62 @@
+title: 'Lab: usdthb_deep.py landed — USD/THB driver decomposition + intraday timing'
+subtitle: >-
+  Scratch port to research/ (card lab-land-usdthb-deep-py, OPS-2722);
+  adds BOT policy-gap + hourly lead-lag blocks reproducing report
+  §5b/§5c; deep-legs report recovered under -analysis name (collision)
+icon: flask
+
+decision:
+  summary: >
+    Ported .dispatch-scratch/usdthb_deep.py (tony-macbook exec
+    checkout, 2026-12-19 session — the card said tony-dell but the
+    scratch family lives on tony-macbook; tony-dell only held the
+    data) to experiments/gold-thb-usd-causality/research/
+    usdthb_deep.py. Scratch blocks kept verbatim: rolling 120d OLS
+    beta of daily THB returns on DXY/XAU, 2% zigzag legs x full
+    driver deltas (DXY/XAU/EUR/US10y/US2y/MSCI-EM, FTSE coverage-only),
+    intraday hour-of-day clustering of big moves from thb_x_1h/
+    thb_x_15m. Two port additions per spec: (1) BOT policy-rate gap
+    block — bot_policy_rate.csv (OPS-2684, landed c6e1716) vs FRED
+    EFFR (fallback fedfunds.csv), reproducing report §5b; (2)
+    hourly THB~DXY same-bar/lead-lag corr (thb_x_1h + dxy_1h),
+    reproducing §5c. Paths parameterized via --data (default
+    experiment data/); missing optional inputs skip cleanly so the
+    script also runs on a fresh worktree's committed-only data dir.
+  verification: >
+    Ran on tony-dell lab venv (pandas 3.1.2) against the live data
+    dir: every headline number reproduces the 2026-12-19 report —
+    beta thb~dxy 0.77/0.78/latest 0.34, thb~xau -0.26/-0.18/-0.08,
+    hourly same-bar corr 0.479 (pre-2026-08-21 0.478 / post 0.498,
+    cross-lags ~0), hour-of-day clusters 0-3 + 12-15 UTC (= 07-10 +
+    19-22 BKK), top prints 2026-03-23 -1.56%/-1.24% and 2025-08-01
+    -0.94% all match. Sparse-dir run (only committed csvs) degrades
+    cleanly: missing drivers/blocks skip with stderr notes, leg
+    table drops absent columns. New-data diffs vs the report are
+    expected: thb_x now runs to 2026-12-23 (big=2033 vs report's
+    2031) and the current leg extends with collect.py appends.
+  first_run_verdict: >
+    Confirms the report: daily-beta decay 0.78->0.34 is
+    idiosyncratic-variance growth, not decoupling (hourly same-bar
+    corr stable ~0.48 across the 2026-08-21 regime break). Policy
+    gap latest=3.14pp but corr stats stay ~0 — negative result
+    stands. One refinement vs §5b: with the REAL bot_policy_rate.csv
+    + EFFR the sample max gap is 3.33pp @ 2023-03-23 (SVB-week EFFR
+    spike), so 'widest in sample at Dec-18' was an artifact of the
+    hand-reconstructed BOT series; Dec-18's 3.14pp is widest of the
+    current episode, not the full sample. Level corr sign also flips
+    (+0.165 vs reported -0.11) — nonstationary levels, both ~0;
+    the daily/60d change corrs (+0.038/+0.003 vs -0.04/-0.02) keep
+    the same verdict.
+
+followups:
+  - "Report filename collision: master docs/reports/
+    usd-thb-deep-legs-2026-12-19.md holds the OPS-2684 jump-hazard
+    report; the actual deep-legs analysis now lives at
+    usd-thb-deep-legs-analysis-2026-12-19.md (recovered verbatim from
+    tony-macbook's .local file). Worth a one-line cross-ref in the
+    OPS-2684 report so future readers find both."
+  - "§5b 'widest in sample' caveat: bot_policy_rate.csv + EFFR puts
+    the true sample max at 3.33pp (2023-03-23 SVB week) — if the
+    rate-gap feature (jump_hazard --thai-macro us_th_diff) is ever
+    promoted, normalize against full-sample history, not the
+    2026 episode."
