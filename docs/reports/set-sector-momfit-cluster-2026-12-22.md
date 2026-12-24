@@ -215,3 +215,34 @@ variant holds zero positions regardless.
 The parent eval's "no new tradeable edge" verdict applies; INSUR adds
 no independent signal and has effectively no eval-level history to
 support one (n=9, n_repeat=0, median fwd21 = 0). No registry change.
+
+## PROP addendum — card `set-anomaly-sector-prop` (2026-12-23)
+
+The same R1 rule fired for PROP (3 mom6>0 gainers across 2 runs since
+2026-12-16; sibling of the BANK/TRANS/FOOD triggers). Per-sector cut of
+`cluster_days` (sector EW fwd21, n=606 PROP cluster-days all-time,
+419 repeat — one of the largest sector samples):
+
+| event | regime | n | sec fwd21 mean | hit>0 |
+|---|---|---|---|---|
+| cluster | up | 558 | **+2.53%** | 0.57 |
+| cluster | dn | 46 | +1.22% | 0.52 |
+| repeat | up | 403 | **+2.93%** | 0.58 |
+| repeat | dn | 16 | +3.50% | 0.69 |
+| non-repeat | up | 155 | +1.51% | 0.55 |
+| non-repeat | dn | 30 | +0.00% | 0.43 |
+
+PROP is **above the all-sector mean but not an outlier**: repeat-up
++2.93% sits between the all-sector repeat-up mean (+2.26%) and the
+standouts (BANK +5.49%, CONMAT +5.20%, CONS +4.10%). First-time PROP
+clusters carry only +1.51% in up regimes — below the all-sector cluster
+mean (+1.87%) — so the recurrence conditioning is doing the work, same
+as every other sector. Today's member (MJD +26.9%, mom6 +6.5) is
+`sector_laggard` phenotype with PROP sec_rank 12/17 — mid-pack, and the
+regime is FLAT (SET mom6 −8.4%), so every gated variant holds zero
+positions regardless.
+
+**Verdict: close — already adjudicated.** The parent eval's "no new
+tradeable edge" verdict applies; PROP adds no independent signal. The
+repeat-cluster strength is real but regime-gated and in-sample — same
+caveats as BANK/TRANS. No registry change.
