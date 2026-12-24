@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-runner-tools-converge
 title: Timer runner-tools-converge on tony-dell failing
 column: done
-updated: 2026-12-24 20:32
+updated: 2026-12-25 03:05
 priority: high
 auto_done_when:
 - job_green:runner-tools-converge@tony_dell
@@ -86,6 +86,13 @@ comms:
 - at: 2026-12-24 20:32
   from: tony
   text: closed by tony
+- at: 2026-12-25 03:05
+  from: devin
+  text: 'RECOVERED (evidence from runner-tooling-catalog-gaps 02xx dispatch): the 13-consecutive rc=1 streak ended
+    at the 20:07 wave on 12-24 — apply+audit+re-audit completed rc=0 (20:15:33), and four consecutive clean cycles
+    since (20:15, 22:12, 00:10, 02:18 journalctl-verified). Root cause of the earlier failures still unknown (fleet-apply.txt
+    was trap-cleaned every cycle), but whatever it was stopped triggering ~19:4x-20:0x. Consequence already visible:
+    fleet audit JSONs on tony-dell are multi-host re'
 spec: 'Goal: Investigate why the last run of `runner-tools-converge.service` on `tony-dell` failed with result=exit-code
   on 12-23 16:18, resolve the underlying issue, and ensure the service runs successfully. Host: tony-dell. Repo:
   chaba. Constraints: Inspect the journal using `journalctl --user -u runner-tools-converge.service` on tony-dell
