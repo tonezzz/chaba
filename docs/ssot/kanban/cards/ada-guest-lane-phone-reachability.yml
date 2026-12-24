@@ -1,7 +1,7 @@
 id: ada-guest-lane-phone-reachability
 title: ada-guest lane unreachable from chaba-phone — path mount never applied + no fallback URL
 column: backlog
-updated: 2026-12-24 23:35
+updated: 2026-12-24 23:37
 brief: 'Found during chaba-phone-persona verify-r3 (2026-12-24): ada-guest backend live on idc03:8011 but the /apps/ha/ada-guest
   tailnet path mount is missing (404) and Personas.kt GUEST wsUrls is tailnet-only — Guest persona cannot connect
   even with ADA_API_KEY_GUEST baked.'
@@ -92,4 +92,11 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, http, public,
     surf)'
+- at: 2026-12-24 23:37
+  from: devin
+  text: 'UPDATE (verify-r3, 2026-12-24 ~23:45): guest lane has THREE phone-blocking gaps, not two. Verified live
+    on idc03: WS ws://127.0.0.1:8011/ws returns ready session=023038a902 for the guest-phone key BUT ONLY with device_id=smoke-guest-1
+    (the key is device-bound). The phone real device_id dev-e8503d5420cd AND label chaba-phone both get HTTP 403.
+    So in addition to the missing tailnet mount + unbaked key, a NEW guest key must be minted bound to the phone
+    device_id (or key/device binding relaxed) befo'
 awaiting_action: true
