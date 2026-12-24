@@ -1,0 +1,101 @@
+title: 'Lab: gold-thb-usd data/ freshness — daily commit pipeline + wave-2 predictor daily fetch'
+subtitle: Card gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27 (OPS-2707) — option (a) approved 2026-12-23
+icon: database
+
+card: gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27
+ref: OPS-2707
+date: 2026-12-24
+dispatch: 20261224-212948-experiments-gold-thb-usd-causa
+
+decision:
+  summary: >
+    experiments/gold-thb-usd-causality/data/*.csv are git-tracked and
+    refreshed every morning by the lab job on tony-dell's exec checkout,
+    but the refreshed rows stayed uncommitted — every other checkout saw
+    data frozen at the last manual commit (observed 2026-12-19: local
+    usd_thb.csv ended 12-14 while tony-dell had 12-18; caused false
+    staleness card OPS-2671 and forced manual scp in analysis sessions).
+    Tony approved option (a) 2026-12-23: the lab job commits data/ on a
+    cadence from the exec checkout via CHABA_ROLE_COMMIT_OK=1 scoped to
+    data/ paths only.
+  root_cause_deeper_than_exec_role: >
+    Investigation on tony-dell (2026-12-24) showed the uncommitted-WIP
+    window was also a LOSS surface, not just a staleness one. Two
+    mechanisms were eating the daily refresh:
+    (1) git-safe-pull autostash-pop conflicts resolve every contested
+        path to HEAD and preserve the stash side as
+        <path>.local-conflict-<ts> — five such sidecars found inside
+        data/ (scored_window.json, predictions.csv, xau_usd.csv;
+        2026-12-10, 12-14, 12-19) plus a retained `autostash` entry
+        (stash@{1}, 12-19 19:21) still holding a full data refresh.
+    (2) The 2026-12-24 stale-checkout sweep (card ansible-stale-checkouts,
+        Tony-approved stash-u-ff on all 6 exec checkouts ~07:54) ran
+        `git stash push -u` on tony-dell — stash@{0}
+        "stale-checkout sweep 2026-12-24" captured usd_thb/xau_usd/
+        usd_eur/predictions/scored_window/rosters + etoro + ha regen.
+        Data is preserved in the stash (collectors are append-only
+        refetchers, so tomorrow's run rebuilds the rows anyway) but the
+        worktree reverted to HEAD.
+    Committing minutes after collection shrinks the dirty window from
+    ~days to ~minutes — sweeps and pop conflicts then almost never see
+    data/ dirty.
+  msci_em_ftse_gap: >
+    msci_em.csv / ftse.csv / bovespa.csv are GITIGNORED wave-2 predictor
+    panels (fetch_global_indexes_wave2.py, OPS-2427) — they never enter
+    git at all; freshness reaches analysts via the chaba-data-sync tier
+    mirror. They were refreshed only monthly inside
+    set-timing-overlay-paper (OnCalendar *-*-02) — the last fetch was a
+    manual run 2026-12-14 ~20:38 during the overlay card work, next
+    scheduled 2027-01-02. That is why they ended 12-11/12-14 even on
+    tony-dell. Fix: global-index-bars (daily 06:40) now also runs
+    fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse — exactly
+    the DEFAULT_SERIES set_timing_overlay_paper consumes. merge_yahoo is
+    append-only dedupe (~1 recent-window Yahoo call per series). The
+    rest of the wave-2 panel (csi300/hsi/nikkei/topix/…) stays frozen at
+    the 2026-12-14 ingest — study artifact, no live consumer.
+  changes: >
+    scripts/gold-thb-usd-data-commit.sh (new) — pathspec-scoped
+    commit+push of experiments/gold-thb-usd-causality/data/ tracked
+    changes: `git add -u -- <dir>` (NOT `git add <dir>` — the root
+    .gitignore `data/` rule makes plain add fail rc=1 on the ~390MB of
+    ignored panels cohabiting the dir; verified live), `git diff
+    --cached --quiet` no-op exit, CHABA_ROLE_COMMIT_OK=1 commit as
+    lab-data@chaba.local, push via scripts/git-safe-push.sh. Modelled
+    on set-anomaly-scan-commit.sh / trl-sweep-commit.sh.
+    docs/ssot/infrastructure/ssot.jobs.yml — gold-thb-usd-lab exec
+      string -> list: [existing mega-command, commit script] so
+      ExecStart[1] runs only when the collect/analyze chain exits 0
+      (it ends `|| true`, so ~always); note documents the commit step
+      + canonical-freshness host. global-index-bars exec gains the
+      wave2 --only tail step; note updated.
+    systemd/generated/tony_dell/{gold-thb-usd-lab,global-index-bars}
+      .service re-rendered via scripts/render-jobs.py --host tony_dell.
+  freshness_contract_after: >
+    Three tiers, documented in the gold-thb-usd-lab note +
+    docs/kb/shared-data-tier.md: (1) git-tracked data/ files — fresh
+    everywhere <=24h via the daily commit -> git-safe-push -> origin ->
+    kanban-commit convergence; (2) gitignored panels — fresh <=24h via
+    chaba-data-sync tier mirror ($DATA_DIR), never via git; (3) the
+    tony-dell exec checkout itself remains canonical-freshest — analysts
+    needing <24h precision pull live or read $DATA_DIR.
+  install: >
+    NOT installed by this dispatch (no deploy). Post-merge flow per
+    precedent: chaba-repo-sync lands the script+manifest on tony-dell,
+    then `render-jobs.py --host tony_dell --install` (or the
+    jobs-units-converge ansible playbook) installs the two updated
+    units. First evidence run: next gold-thb-usd-lab fire ~06:30 +07 —
+    expect a `lab data: gold-thb-usd-causality refresh <date>` commit on
+    origin/master and `git status` clean on data/ afterwards.
+
+followups:
+  - 'data/etoro/{instruments.csv,catalog-summary.json} is git-tracked,
+    refreshed weekly (Mon 07:05) by etoro-bars-refresh on the same exec
+    checkout with NO commit path — identical exposure (today''s sweep
+    stashed its changes too). Candidate for the same treatment or a
+    generalized lab-data-commit spec list.'
+  - 'Retained stash entries on tony-dell hold older data refreshes
+    (stash@{1} autostash 12-19, .local-conflict-* sidecars 12-10/12-14/
+    12-19, stash@{0} sweep 12-24). Collectors refetch so rows rebuild;
+    owner may drop them once the commit pipeline proves out — do NOT
+    pop them onto a clean tree (would re-dirty data/ for the next
+    sweep).'
