@@ -1,7 +1,7 @@
 id: phone-node-deploy-app-verb
 title: 'phone-node.yml: add deploy-app verb for governed phoneapp.py deploys'
 column: backlog
-updated: 2026-12-24 15:06
+updated: 2026-12-24 15:09
 brief: Canonical phoneapp.py lives at scripts/host/chaba-phone/phoneapp.py but deploying it is still manual scp
   via idc03 + pkill. Add a gated deploy-app verb to phone-node.yml.
 priority: medium
@@ -58,3 +58,7 @@ comms:
 - at: 2026-12-24 15:06
   from: chaba
   text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares poll)'
+- at: 2026-12-24 15:09
+  from: chaba
+  text: ansible-run playbook playbooks/phone-node.yml limit=idc03 apply=True check=False rc=2 dur=12s git=03e79337f0d
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
