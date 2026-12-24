@@ -1,7 +1,7 @@
 id: ansible-gate-strict-flip
 title: Flip KANBAN_ANSIBLE_GATE=strict — runbook
 column: doing
-updated: 2026-12-24 22:07
+updated: 2026-12-24 22:12
 brief: 'OPS-3150 warn-burn-in ends here: flip the ansible-first gate to strict once dispositions are backfilled.
   Prerequisites and order matter — card_schema.py must reach runner hosts BEFORE strict or the gate fails open silently.'
 priority: medium
@@ -121,6 +121,11 @@ comms:
     but with `uv` (mn01) held every merge on the fail-cl; The merge test gate is a FIXED subset (dispatch_repos.py
     REPO_TESTS[''chaba'']) — ; job timeout bumps in ssot.jobs.yml only take effect on the live host after jobs-;
     [executor-contract-tests-lane-gate-isolation] primer injected'
+- at: 2026-12-24 22:12
+  from: devin
+  text: 'dispatch started on con01: live scan shows 136 offenders (7 queued=A1, ~129 backlog/review=A2 debt). Plan:
+    deploy card_schema.py via deploy-runner-tools, triage the 7 queued for real ansible: dispositions + mass na-stamp
+    the backlog debt, flip env via ssot.jobs.yml+runner-lane dropins, verify with test card.'
 action:
   type: dispatch
   status: running
