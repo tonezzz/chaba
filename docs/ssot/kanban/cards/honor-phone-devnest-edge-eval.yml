@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: done
-updated: 2026-12-24 16:27
+updated: 2026-12-24 16:28
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -29,26 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 21:40
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
-    ''cat /tmp/v39-locked-sampler.`:
-
-    #!/usr/bin/env bash
-
-    # v3.9 locked-window verifier — samples phone state every ~15s for $DUR secs.
-
-    # Run on idc03. Output CSV: ts,wake,lock,focus,stamp_age_s,ssh,phoneapp,freeze_uid,frozen_pids,total_pids
-
-    set -u
-
-    EPFILE=$HOME/.local/state/phone-watchdog.adb-endpoint
-
-    ADB=$HOME/platform-tools/adb
-
-    KEY=$HOME/.ssh/id_ed25519_phone
-
-    OUT=${1:-/tmp/v39-locked-ver'
 - at: 2026-12-21 21:40
   from: devin
   text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''cp
@@ -1342,6 +1322,16 @@ comms:
   text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88 ''echo
     dXB0aW1lfGN1dCAtYzEtODA7cHMgLWVvIHBjcHUsY29tbSAtLXNvcnQ9LXBjcHV8aGVhZCAtNnx0ciAnXG4nICd8JztlY2hv|base64 -d|bash''"
     2>&1; echo RC:$?; true'
+- at: 2026-12-24 16:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.75.102.88
+    ''echo dXB0aW1lfGN1dCAtYzEtODA7`:
+
+    16:28:26 up 2 days,  6:49, 17 users,  load average: 21.18, 21.40, 17.33
+
+    %CPU COMMAND| 127 ffmpeg| 109 llama-server|98.7 java|32.2 python3|28.2 devin-desktop|
+
+    RC:0'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
