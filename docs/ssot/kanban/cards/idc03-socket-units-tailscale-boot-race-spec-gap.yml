@@ -1,7 +1,7 @@
 id: idc03-socket-units-tailscale-boot-race-spec-gap
 title: 'idc03-socket-units-tailscale-boot-race: spec-gap remainder (2 item(s))'
 column: done
-updated: 2026-12-24 08:51
+updated: 2026-12-24 13:15
 brief: 'Auto-carded by merge-sweep: dispatch 20261222-095207-fix-the-boot-order-race-for-id covered only part of
   idc03-socket-units-tailscale-boot-race''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -169,6 +169,12 @@ comms:
     item is literally ''reboot idc03 in a maintenance window'' — needs Tony''s window, not agent work. Recommend:
     next natural idc03 reboot → run docs/ssot/jobs/infrastructure/2026-12-22-freebind-bootrace-verify.sh equivalents
     + close.'
+- at: 2026-12-24 13:15
+  from: devin
+  text: 'VERIFIED DONE 2026-12-24 (real tailnet cycle, sanctioned ''restart tailscaled'' path): tailscale down --accept-risk
+    90s window -> all 5 sockets stayed active + bound via FreeBind (4000/8912/11446/11447/11448), zero unit failures
+    in the window, tailscale up -> litellm :4000 liveliness 200 end-to-end, all fwd services active. Boot-race dead
+    — sockets survive IP-absent boot window. Close-eligible.'
 ref: OPS-2987
 claim:
   since: 2026-12-22 10:12
