@@ -1,0 +1,11 @@
+[Unit]
+Description=ollama L7 proxy 127.0.0.1:11449 -> 127.0.0.1:11434 (Host rewrite; OPS-3166)
+After=default.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/ollama-l7-proxy.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

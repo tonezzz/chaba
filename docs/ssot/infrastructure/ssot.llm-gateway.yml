@@ -346,12 +346,15 @@ providers:
     num_retries:1 + queue time can still produce >120s rows.
   colab: >-
     ollama_chat/gemma3:12b @ http://100.102.134.91:11448 reached from
-    idc02 — upstream-fwd-11448 proxyd on idc03 -> idc03 loopback :11434,
-    where the ephemeral Colab T4 worker is reverse-SSH'd by
-    scripts/colab/colab-serve-worker.ipynb (keypair on colabtun@idc03:
-    nologin + permitopen :11434 only). Model colab-gemma3, chain entry
-    just before ollama-llama3.2 — dead session falls through, zero
-    regression. First verified end-to-end 2026-10-12.
+    idc02 — upstream-fwd-11448 proxyd on idc03 -> ollama-l7-proxy
+    127.0.0.1:11449 (Host-header rewrite; ollama 403s non-localhost Host)
+    -> idc03 loopback :11434, where the ephemeral Colab T4 worker is
+    reverse-SSH'd by eval-colab-qwen3-serve-worker.ipynb (stable key
+    embedded in cell 3; idc03 authorized_keys permitlisten :11434 +
+    sshd Match User colabtun AllowTcpForwarding remote — OPS-3166).
+    Model colab-gemma3, chain entry just before ollama-llama3.2 — dead
+    session falls through, zero regression. First verified end-to-end
+    2026-10-12; tunnel+proxy path re-verified live 2026-12-24.
 
 free_key_pool:
   # GEMINI_FREE_KEYS_* slots in ~/.config/secrets/mddb-gemini.env on
