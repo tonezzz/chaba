@@ -1,7 +1,7 @@
 id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
 title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
 column: backlog
-updated: 2026-12-24 21:25
+updated: 2026-12-24 21:26
 brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
   open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
   UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
@@ -105,6 +105,9 @@ comms:
 - at: 2026-12-24 21:25
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-24 21:26
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
