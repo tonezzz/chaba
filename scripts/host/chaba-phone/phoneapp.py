@@ -427,6 +427,9 @@ a.abtn{border:1px solid #2a3a63;color:#cbd5e1;border-radius:7px;padding:7px 11px
 <div id=takes>loading…</div></div>
 <div class=card style="font-size:12px;color:#64748b">Backend: ACE-Step 1.5 (Apache-2.0) on kk-mac · provenance logged per take in ~/compose/provenance.jsonl · generated audio stays on this phone for now — publish-to-Navidrome/screens is the next phase.</div>
 </div>
+<div id=mp class=vizp style="display:none">
+<iframe id=mpf title="music" style="width:100%;height:72vh;border:0;border-radius:8px;background:#1a1a2e"></iframe>
+</div>
 <script>
 const API=(location.pathname.indexOf("/apps/phoneapp")===0)?"/apps/phoneapp/api":"/api";
 let TASK=null,POLL=null;
@@ -695,7 +698,7 @@ input,textarea{width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0
 <div id=topbar><span class=dot></span><span class=brand>Chaba PWA</span><span class=dim>kanban</span><span class=ts id=ts></span></div>
 <div class=cols id=board>loading…</div>
 <div id=detail></div>
-<div style="margin:8px"><button onclick="quickcap()">＋ Capture</button> <button id=vbtn onclick="voice()">🎤 Voice</button> <button onclick="document.getElementById('vfile').click()">👁 Vision</button> <button onclick="newscard()">📰 News</button> <button onclick="vizpanel()">📺 Viz</button> <a class=abtn href="/needs-you">🗳 Needs You</a> <a class=abtn href="https://idc03.taila0626a.ts.net/apps/ha/ada-tony/" target="_blank" rel="noopener">🗣 Ada</a> <a class=abtn href="https://tony-dell.taila0626a.ts.net/apps/ada/" target="_blank" rel="noopener">🧭 Hub</a> <a class=abtn href="https://musics.surf-thailand.com/viz/" target="_blank" rel="noopener">🎵 KK Music</a> <a class=abtn href="/compose">🎼 Compose</a> <a class=abtn href="https://photos.surf-thailand.com/" target="_blank" rel="noopener">📷 Photos</a> <input type=file id=vfile accept="image/*" capture="environment" style="display:none"> <b>Quick comment</b><input id=cid placeholder="card id e.g. OPS-1234"><textarea id=ctext rows=2 placeholder="comment text"></textarea><button onclick="comment()">Post comment</button><button onclick="inbox()">→ Focus inbox</button></div>
+<div style="margin:8px"><button onclick="quickcap()">＋ Capture</button> <button id=vbtn onclick="voice()">🎤 Voice</button> <button onclick="document.getElementById('vfile').click()">👁 Vision</button> <button onclick="newscard()">📰 News</button> <button onclick="vizpanel()">📺 Viz</button> <button onclick="musicpanel()">🎵 Music</button> <a class=abtn href="/needs-you">🗳 Needs You</a> <a class=abtn href="https://idc03.taila0626a.ts.net/apps/ha/ada-tony/" target="_blank" rel="noopener">🗣 Ada</a> <a class=abtn href="https://tony-dell.taila0626a.ts.net/apps/ada/" target="_blank" rel="noopener">🧭 Hub</a> <a class=abtn href="https://musics.surf-thailand.com/viz/" target="_blank" rel="noopener">🎵 KK Music</a> <a class=abtn href="/compose">🎼 Compose</a> <a class=abtn href="https://photos.surf-thailand.com/" target="_blank" rel="noopener">📷 Photos</a> <input type=file id=vfile accept="image/*" capture="environment" style="display:none"> <b>Quick comment</b><input id=cid placeholder="card id e.g. OPS-1234"><textarea id=ctext rows=2 placeholder="comment text"></textarea><button onclick="comment()">Post comment</button><button onclick="inbox()">→ Focus inbox</button></div>
 <div id=vizp class=vizp style="display:none">
 <div class=vt>Send to screens <span id=viznow class=tag></span></div>
 <input id=vsrc list=vl placeholder="/apps/viz/samples/kk-underworld.mp3 or /apps/yt-cache/viz/x.mp4">
@@ -819,6 +822,7 @@ document.getElementById("vfile").addEventListener("change",async e=>{
  };rd.readAsDataURL(f);
 });
 function vizpanel(){const p=document.getElementById("vizp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block")viznowfetch()}
+function musicpanel(){const p=document.getElementById("mp");p.style.display=p.style.display==="none"?"block":"none";if(p.style.display==="block"&&!p.dataset.ld){document.getElementById("mpf").src="https://tony-dell.taila0626a.ts.net/apps/music/";p.dataset.ld="1"}}
 async function viznowfetch(){const r=await j("/viznow","GET");const n=document.getElementById("viznow");const v=r&&r.viz;n.textContent=v?("now: "+String(v.src||"").split("/").pop()+(v.theme?" · "+v.theme:"")):"idle"}
 async function vizsend(){const src=document.getElementById("vsrc").value.trim();if(!src)return alert("need src");const b={src,viz:document.getElementById("voviz").checked};const t=document.getElementById("vtheme").value;if(t)b.theme=t;const r=await j("/vizsend","POST",b);alert(JSON.stringify(r).slice(0,300));viznowfetch()}
 async function vizphone(){const src=document.getElementById("vsrc").value.trim();const r=await j("/vizplay","POST",{src:src||null});alert(JSON.stringify(r).slice(0,300))}
