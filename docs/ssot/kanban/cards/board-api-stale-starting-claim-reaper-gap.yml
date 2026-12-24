@@ -1,0 +1,79 @@
+id: board-api-stale-starting-claim-reaper-gap
+title: 'board-api: stalled-claim reaper leaves frozen action.status=starting'
+column: backlog
+updated: 2026-12-24 15:55
+brief: 'Hygiene sweep 2026-12-24 found a live board invariant: reaper says a crashed start is not live, but the
+  card stays action.status=starting and routing fields remain frozen.'
+priority: medium
+tags:
+- kanban
+- board-api
+- lifecycle
+- hygiene
+spec: 'Repair the stalled-claim lifecycle gap proven by tony-omen-home-hit-100-was-516m-free-cac-298323. On 2026-12-22
+  the stalled-claim reaper moved that card doing -> backlog and explicitly said the start was crashed/not live,
+  but action.status remains starting, runner=idc03, claim.since remains set. Consequences verified 2026-12-24: /card-set
+  lane correction is refused with "card is starting ... routing fields are frozen", /action hold refuses starting
+  as a live claim, and the operator cannot requeue Tony-approved agent cleanup even though no unit exists. Work:
+  inspect board-api/reaper claim lifecycle; when the reaper declares a crashed start, atomically clear/release the
+  claim and transition action.status to a truthful retryable state (idle/failed/backlog contract), preserving evidence.
+  Add selftests covering starting-past-settle, no unit, lane correction afterward, and no duplicate reaping of a
+  genuinely live start. Do not edit card YAML outside board-api. Done when the example card can be routing-corrected/requeued
+  through the write door and invariant stale-running-claims no longer cites this class.'
+action:
+  type: dispatch
+  repo: chaba
+ref: KNB-3223
+comms:
+- at: 2026-12-24 15:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares 298323, 516m, cac, cleanup)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect, moved)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares approved, consequence,
+    door, edit, field, yaml)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    edit, transition, yaml)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares even, outside, stay)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-retired-coldcopy-delete'' (backlog/idle shares cleanup,
+    say)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares cleanup,
+    longer)'
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-bin-remove-candidates'' (backlog/idle shares cleanup,
+    operator)'
+awaiting_action: true
