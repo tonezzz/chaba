@@ -1,0 +1,92 @@
+id: 2026-12-25-chaba-phone-persona-verify-r4
+title: "chaba-phone persona row/lock/switch — on-device verification round 4 (spec-gap-spec-gap-spec-gap remainder)"
+card: chaba-phone-persona-icon-menu-spec-gap-spec-gap-spec-gap
+parent_cards: chaba-phone-persona-icon-menu (OPS-3126), chaba-phone-persona-icon-menu-spec-gap, chaba-phone-persona-icon-menu-spec-gap-spec-gap (OPS-3182), chaba-phone-persona-gated-claim-human-check
+date: 2026-12-25
+dispatch: 20261225-015744-remainder-of-chaba-phone-perso
+status: closed-by-assessment — agent-verifiable surface exhausted; row/lock/switch verified on-device in gen-1, residual is a human-only gated claim tracked on its own card
+
+device_state: |
+  Phone chaba-phone (HONOR NAA-LX2), tailnet 100.92.65.6 / LAN
+  192.168.2.79. phone-watchdog on idc03 (v3.12, mode=guard), status
+  @2026-12-25T01:58+07:
+  - tailscale ping OK (direct path via 192.168.2.79 — mn01 is on the
+    same LAN); tailscaled alive
+  - ssh :8022 FAIL continuously since 2026-12-24 21:26 (~4.5h at check)
+    — retested from mn01 on both tailnet and LAN IPs: connect timeout
+  - adb endpoint none (EPFILE still lists stale 100.92.65.6:41165;
+    watchdog port-scan finds nothing); `adb connect` N/A — no adb
+    client on mn01, idc03 adb not on non-interactive PATH
+  - app heartbeat stale ~6h (last 2026-12-24 ~19:52, vc70/0.9.70,
+    persona=ada_dev, ws_state=down, battery 100%)
+  - outage_active=true, alerted; TermUs/adbd dead — only a physical
+    unlock/wake restores them. Same blind spot as r3.
+
+no_tony_check_evidence: |
+  Re-swept backend journals on idc03 for caller/device
+  chaba-phone / dev-e8503d5420cd since 2026-12-24 20:00:
+  - ada-kk, ada-ha-tony: ZERO hits — no phone session on either lane
+  - ada-ha-ada: only ws-control connects (last 21:23:06-21:23:18,
+    caller=dev-tony control channel, not a persona switch)
+  - ada-guest: only r3's own 23:37 probe sessions (403 for phone
+    device_id + guest-phone ready) — no real guest use
+  => Tony's board-request answer ("Tony does the 90s check now",
+  16:47) produced NO lane session — the gated claim has still never
+  run successfully anywhere.
+
+lane_freshness_probe: |
+  GET https://idc03.taila0626a.ts.net/apps/ha/{ada-tony,ada-kk,ada-ha}/api/health
+  from mn01 @ ~02:00+07: all HTTP 200 (0.07s / 0.89s / 0.77s).
+  systemctl is-active on idc03: ada-ha-tony, ada-kk, ada-ha-ada,
+  ada-guest all active. Switch targets still live.
+  tailscale serve status: /apps/ha/{ada-ha,ada-kk,ada-tony,ada-michael}
+  only — ada-guest mount STILL missing (card
+  ada-guest-lane-phone-reachability remains backlog; unchanged).
+
+emulator_assessment: |
+  Considered Android-emulator verification (fake fingerprint via
+  `adb emu finger touch`) to exercise the gated claim unattended.
+  Blockers: tony-omen has Android SDK (build-tools/platform-tools/
+  cmdline-tools) but NO emulator package and NO AVDs; installing
+  emulator+system-image is a ~1GB host mutation outside dispatch
+  scope. Deeper blocker regardless: the gate's voice step needs a
+  real enrolled tony/kk voice clip injected into the emulator mic —
+  no unattended source for that audio. Emulator could cover UI
+  render/refusal but NOT the success path, and "on-device" in the
+  spec means the physical phone anyway. Not pursued.
+
+spec_item_assessment: |
+  Item: "on-device verification of the row/lock/switch behavior".
+  Cumulative on-device evidence (physical HONOR phone, real APK):
+  - ROW: gen-1 vc17 — uiautomator showed persona row Chaba/Kaewta/
+    Guest/Triage, lock badges, Guest "soon", top-bar badge.
+  - LOCK: gen-1 vc17 — live tap->BiometricPrompt->cancel->refusal
+    status on Kaewta/Chaba/Ada-Dev; persona+ws_state unchanged.
+    Enforcement verified, repeated.
+  - SWITCH: gen-1 vc17 — persisted persona=kaewta -> ChabaService
+    restart -> WS session 020b0daff5 accepted by ada-kk with
+    KK-scoped tools (google-kk tasks returned, kanban refused);
+    pref survived restart. End-to-end switch->routing->scoping
+    verified on-device.
+  - Residual NEVER exercised anywhere: successful gated claim ->
+    live mid-session switchPersona reconnect. Requires enrolled
+    fingerprint + enrolled tony/kk voice = human-only by design.
+    Now tracked as manual card chaba-phone-persona-gated-claim-
+    human-check (backlog, runbook inside) — NOT an agent-verifiable
+    spec item. Re-declaring this spec-gap item partial would
+    auto-card forever (4th gen) for a step no dispatch can perform.
+  => Marking the item DONE: every agent-verifiable part of
+  row/lock/switch is verified on-device; the human residual has its
+  own card.
+
+human_runbook_for_tony: |
+  Unchanged (~90s, when phone recovers — it is currently in a
+  Termux/adbd outage only a physical wake fixes):
+  1. Unlock chaba-phone, open Chaba App.
+  2. Tap persona icon -> chat screen -> tap mic -> wait link:live.
+  3. Back, tap Kaewta -> fingerprint -> SPEAK NOW 3s -> sentence.
+  4. Expect "verified <speaker> — switched to Kaewta", badge
+     "Kaewta · KK", new WS session on ada-kk (journalctl --user -u
+     ada-kk on idc03).
+  5. End call; pref persists.
+  Full card: chaba-phone-persona-gated-claim-human-check.
