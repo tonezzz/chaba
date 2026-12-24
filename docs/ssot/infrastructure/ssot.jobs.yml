@@ -10434,7 +10434,9 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 1h
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/etoro-catalog.py --refresh >> %h/gold-eval/etoro-catalog.log 2>&1; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_crypto_bars.py --years 5 >> %h/gold-eval/crypto-fetch.log 2>&1 || true"
+  exec:
+  - /usr/bin/bash -c "cd %h/CascadeProjects/chaba && python3 scripts/etoro-catalog.py --refresh >> %h/gold-eval/etoro-catalog.log 2>&1; cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_crypto_bars.py --years 5 >> %h/gold-eval/crypto-fetch.log 2>&1 || true"
+  - /bin/bash %h/CascadeProjects/chaba/scripts/etoro-data-commit.sh
   note: 'card etoro-universe-instrument-catalog-evalua-7b8e56 (Tony
     directive 2026-12-14). Refreshes the eToro instrument catalog from
     the public en-markets sitemap (15.3k slugs -> data/etoro/
@@ -10442,7 +10444,24 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ~100 crypto bases into the lab data dir (data/*_usdt.csv,
     gitignored). Advisory only — no trading integration. Runs on
     tony_dell exec checkout where the lab data dir lives; the scan
-    report job runs separately on idc03 served.'
+    report job runs separately on idc03 served.
+    ExecStart[1] etoro-data-commit.sh (card
+    etoro-catalog-refresh-has-no-commit-path-2da7b2 / OPS-3242):
+    pathspec-scoped commit+push of the git-tracked data/etoro catalog
+    pair (instruments.csv + catalog-summary.json; the sitemap cache
+    stays gitignored) via scripts/lab-data-commit.sh — the
+    gold-thb-usd-data-commit.sh generalized twin (OPS-2707 option (a)
+    pattern). Before this the weekly refresh sat uncommitted on the
+    exec checkout and the 2026-12-24 sweep stash captured it; the
+    commit runs minutes after refresh so the dirty window is ~zero.
+    ExecStart[0] ends `|| true` so the commit step runs even on a
+    partial catalog failure — it is a no-op when nothing tracked
+    changed. Install rides the usual post-merge flow: repo-sync lands
+    the script+manifest on tony-dell, then render-jobs --host
+    tony_dell --ids etoro-bars-refresh --install (or
+    jobs-units-converge). First evidence run: next Mon 07:05 +07 —
+    expect a `lab data: etoro-catalog refresh <date>` commit on
+    origin/master.'
 - id: etoro-universe-scan
   name: eToro universe scan -> docs/reports/etoro-scan (advisory)
   host: idc03

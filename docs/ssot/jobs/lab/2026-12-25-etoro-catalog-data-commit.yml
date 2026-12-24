@@ -1,0 +1,154 @@
+title: 'Lab: eToro catalog data/ commit path + exec-checkout tracked-output audit'
+subtitle: Card etoro-catalog-refresh-has-no-commit-path-2da7b2 (OPS-3242) — OPS-2707 twin for data/etoro + fleet audit
+icon: database
+
+card: etoro-catalog-refresh-has-no-commit-path-2da7b2
+ref: OPS-3242
+parent_runbook: docs/ssot/jobs/lab/2026-12-24-gold-lab-data-commit.yml
+date: 2026-12-25
+dispatch: 20261225-011859-data-etoro-instruments-csv-cat
+
+decision:
+  summary: >
+    data/etoro/{instruments.csv,catalog-summary.json} are git-tracked
+    (.gitignore lines 4-7 carve exactly those two files out of the
+    `data/` rule) and refreshed weekly Mon 07:05 by etoro-bars-refresh
+    on the tony-dell exec checkout — but scripts/etoro-catalog.py has
+    no commit logic, so each refresh sat as uncommitted WIP until a
+    manual commit or a sweep stash ate it (verified 2026-12-24: the
+    stale-checkout sweep stash@{0} captured the etoro diff alongside
+    the gold data). Same exposure class as OPS-2707.
+  options_weighed: >
+    (a) generalize gold-thb-usd-data-commit.sh into a spec-list
+    lab-data-commit — adopted as the MECHANISM, but wired per-job
+    rather than only into gold-thb-usd-lab: a gold-job-only wiring
+    would leave the Monday 07:05 refresh dirty ~23h until the next
+    06:30 lab run, inside the sweep/autostash window once a week.
+    (b) second ExecStart commit script scoped to data/etoro on
+    etoro-bars-refresh — adopted as the WIRING: commit runs minutes
+    after refresh, the OPS-2707-proven pattern. Net: hybrid —
+    scripts/lab-data-commit.sh is the generalized core (label +
+    pathspec args), per-job wrappers pin scope, each producing job
+    carries its own ExecStart commit step.
+  changes: >
+    scripts/lab-data-commit.sh (new) — generalized commit+push:
+    `lab-data-commit.sh <label> <pathspec>...`, `git add -u --` tracked
+    modifications only (ignore-safe under the root `data/` rule),
+    `git diff --cached --quiet` no-op exit 0, CHABA_ROLE_COMMIT_OK=1
+    commit as lab-data@chaba.local (`lab data: <label> refresh <date>`),
+    push via scripts/git-safe-push.sh.
+    scripts/gold-thb-usd-data-commit.sh — rewritten as a thin wrapper
+    pinning label gold-thb-usd-causality + pathspec
+    experiments/gold-thb-usd-causality/data; identical commit message
+    and behavior, so the already-rendered gold-thb-usd-lab ExecStart
+    keeps working with no reinstall.
+    scripts/etoro-data-commit.sh (new) — wrapper pinning label
+    etoro-catalog + pathspec data/etoro.
+    docs/ssot/infrastructure/ssot.jobs.yml — etoro-bars-refresh exec
+    string -> list: [existing refresh chain, etoro-data-commit.sh] so
+    ExecStart[1] runs only when the refresh exits 0 (the chain ends
+    `|| true`, so ~always); note documents the commit step + install
+    path. systemd/generated/tony_dell/etoro-bars-refresh.service
+    re-rendered via render-jobs.py --host tony_dell --ids
+    etoro-bars-refresh; jobs-render-drift --repo-only clean.
+  verification: >
+    Scratch-repo test (local bare origin): no-op run exits 0 with
+    'no data changes'; dirty run commits ONLY the tracked file under
+    an ignored data/ dir (ignored sibling untouched), pushes via
+    git-safe-push, message 'lab data: etoro-catalog refresh <date>'.
+    bash -n clean on all three scripts; ssot.jobs.yml yaml.safe_load
+    clean; rendered unit shows two ExecStart lines.
+  install: >
+    NOT installed by this dispatch (no deploy — dispatch guard).
+    Same path as the gold pipeline (verified live 2026-12-25 in
+    2026-12-25-gold-lab-data-commit-install-verify.yml): chaba-repo-sync
+    lands script+manifest on tony-dell exec ~/CascadeProjects/chaba,
+    then ansible-converge-check -> jobs-units-converge.yml installs
+    the updated etoro-bars-refresh.service. First evidence run: next
+    Mon 2026-12-29 07:05 +07 — expect 'lab data: etoro-catalog refresh
+    2026-12-29' on origin/master and clean `git status` on data/etoro
+    afterwards. Failure mode is loud: ExecStart[1] rc!=0 is recorded
+    by emit_run/job-emit.py.
+
+tracked_output_audit:
+  method: >
+    Cross-referenced repo_sync_preserve_paths (ansible/playbooks/
+    repo-sync-recover.yml — the curated list of tracked files scheduled
+    jobs mutate in place), `git ls-files` under every data/-like tree,
+    and every *-commit.sh ExecStart in ssot.jobs.yml.
+  covered_ok:
+    - 'experiments/gold-thb-usd-causality/data/ — gold-thb-usd-data-
+      commit.sh ExecStart[1] on gold-thb-usd-lab (OPS-2707, install
+      verified in flight 2026-12-25).'
+    - 'experiments/*/data/** (preserve glob) — only gold-thb-usd-
+      causality has tracked files there (14 files, verified
+      `git ls-files experiments/*/data/*`); pm25-lab/kasset/etc write
+      only gitignored data/.'
+    - 'docs/reports/* producers — all have pathspec commit twins:
+      set-anomaly-scan, picks-tracker, portfolio-pulse (+equity),
+      vi-paper/verdict/eval/us-paper/scoreboard/score-incremental,
+      contract-intel (x2 jobs), trl-sweep, signal-screen.'
+    - 'stacks/web/public/apps/system-report/data/ — gitignored
+      (root `data/` rule); chaba-system-report delivers via scp
+      fanout, never via git. No exposure.'
+    - 'ncm-code-blocks/ncm-trained/data*/ — tracked .pt/.pickle
+      training artifacts but NO scheduled writer (no ssot.jobs.yml
+      entry, no systemd unit references the dir); produced by manual/
+      dispatch training runs that commit their own outputs. No
+      exposure today — re-check if a training job is ever scheduled.'
+    - 'docs/ssot/generated/data-assets{,-db}.yml — generated by
+      scripts/data-asset-catalog{,-db}.py on demand/dispatch only;
+      lab-data-assets-db-ops card already tracks wiring a weekly regen
+      — WHEN that lands it needs a commit path or served-checkout
+      placement (flagged there, not duplicated here).'
+  exposed_no_commit_path:
+    - path: stacks/web/public/apps/ha/ssot.ui.ha.yml
+      writer: 'network-scan-tony every 15m on tony-dell exec checkout
+        (network-scan.py --push -> build-ha-devices-ui.py)'
+      cadence: '15m — and the file diffs EVERY run (per-device
+        last_seen = scan discovered_at timestamp)'
+      status: >
+        PERPETUALLY dirty on the exec checkout (confirmed as "unrelated
+        local mod" in the 2026-12-25 install-verify doc). Never
+        committed since the manual 26b8848fb29 rescue — origin/master
+        copy is stale; consumers reading via git (mirror/served
+        checkouts, dispatch worktrees) see the last committed snapshot.
+        repo-sync-recover preserve_paths keeps the live diff alive
+        across recover pulls, which is why nobody noticed. FOLLOW-UP
+        CARD FILED — fix is a decision (commit-every-15m noise vs
+        untrack the snapshot vs accept staleness), not a mechanical
+        twin of this change.
+    - path: stacks/web/public/apps/tony-live/ssot.ui.tony-{live,family}.yml
+      writer: 'none found — no script/job writes them (only the app JS
+        consumers reference the path); preserve-paths entries look
+        defensive/legacy'
+      status: 'manual-maintained; no scheduled exposure. Preserve
+        entries can stay (harmless) or be pruned in a hygiene pass.'
+    - path: stacks/web/public/apps/focus/data/decision-tree.json
+      writer: 'scripts/generate-focus-tree.mjs — MANUAL only, not in
+        ssot.jobs.yml; hardcodes PROJECT_ROOT=chaba-tony-dell so on
+        idc03 it writes the served checkout (kanban-commit persists),
+        on tony-dell it would dirty the readonly mirror'
+      status: 'low exposure (manual regen committed by the runner);
+        noted because the card named it — the .gitignore exception
+        (!stacks/web/public/apps/focus/data/) is what makes it
+        committable at all.'
+  durable_rule: >
+    Any NEW scheduled job that writes a git-tracked file on an exec
+    checkout needs one of: (1) a *-commit.sh ExecStart twin
+    (lab-data-commit.sh wrapper now covers the data/ family), (2) a
+    pathspec in repo_sync_preserve_paths at minimum, or (3) keep the
+    output gitignored + ship via the chaba-data-sync tier. The
+    preserve-paths followup in 2026-12-15-repo-sync-recover-preserve-
+    job-outputs.yml already states this; this audit is the current
+    census.
+
+followups:
+  - 'Filed: ha-device-ui-snapshot-commit-gap — decide commit cadence
+    vs untrack for stacks/web/public/apps/ha/ssot.ui.ha.yml (15m regen,
+    last_seen churn diffs every run).'
+  - 'When lab-data-assets-db-ops wires the weekly data-assets-db.yml
+    regen, give it a commit path (or run it on the served checkout).'
+  - 'Retained stash entries on tony-dell (per 2026-12-24 trail doc)
+    still hold older refreshes incl. the 12-24 etoro diff — do NOT
+    pop onto the clean tree; drop only after this pipeline proves out.'
