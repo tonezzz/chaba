@@ -1,6 +1,6 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
-column: backlog
+column: doing
 updated: 2026-12-24 15:53
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
@@ -38,10 +38,6 @@ spec: 'Goal: stop the devin-lane burn by default. Evidence: runner-agent logs on
   lanes keep flowing; the brake lifts automatically when the limit clears.'
 ref: KNB-2301
 comms:
-- at: 2026-12-13 13:58
-  from: chaba
-  text: 'tony-macbook defers: provider rate-limited (rate limit on devin-task-20261213-133548-found-during-ops-2256-kasset-k)
-    — claims held ~11m'
 - at: 2026-12-13 14:01
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -844,15 +840,21 @@ comms:
   from: devin
   text: 'card stamped: ansible=na: chaba runner/dispatch code change; no repeatable host configuration by devin:
     2026-12-24 hygiene sweep: ansible-first disposition triage'
+- at: 2026-12-24 15:53
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: jevos
   executor: claude
   queued_at: 1797865080
-  attempts: 0
-claim: {}
+  attempts: 1
+  runner: tony-omen
+  repo: chaba
+claim:
+  since: 2026-12-24 15:53
 review_kind: verify
 spec_verified: '2026-12-19'
 ansible: 'na: chaba runner/dispatch code change; no repeatable host configuration'
