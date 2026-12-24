@@ -1,0 +1,310 @@
+{
+  "schema_version": "stress-episode-catalog/v1",
+  "catalog_id": "stress-episodes",
+  "frozen_at": "2026-12-24",
+  "card": "trading-stress-puzzle-replay-suite",
+  "program": "trading-strategy-evaluation-program",
+  "regime_vocabulary": {
+    "source": "OPS-2712 phase 1 \u2014 ONE monthly regime label series (risk-on/risk-off/chop/crisis) frozen before scoring; this catalog only names the vocabulary, it does not define the classifier",
+    "labels": [
+      "risk-on",
+      "risk-off",
+      "chop",
+      "crisis"
+    ],
+    "granularity": "monthly"
+  },
+  "meta_policy_contract": {
+    "ref": "OPS-2712 phase 3 oracle bound",
+    "rule": "the meta-policy oracle bound MUST include the per-episode breakdown: replay the combined sleeve NAV tape (with its regime-label column) through stress_replay.py and report episodes{} for every catalog id \u2014 net_ret_pct, maxdd_pct, turnover, regime_flips (whipsaw), bench_corr per episode"
+  },
+  "benchmark_files": {
+    "set": "set.csv",
+    "set100": "set100.csv",
+    "spx": "us_spx.csv",
+    "sse": "idx_sse.csv",
+    "dxy": "dxy.csv",
+    "mai": "mai.csv"
+  },
+  "episodes": [
+    {
+      "id": "covid-2020-crash",
+      "title": "COVID-19 global crash (Feb-Apr 2020)",
+      "kind": "global",
+      "window": {
+        "start": "2020-02-03",
+        "end": "2020-04-30"
+      },
+      "benchmarks": [
+        "spx",
+        "set"
+      ],
+      "primary_benchmark": "spx",
+      "expected_regime_labels": [
+        "crisis",
+        "risk-off"
+      ],
+      "regime_note": "Feb-Mar 2020 = crisis; Apr partial recovery still risk-off. Pairs/correlation books must show correlation-to-benchmark rising toward 1; gated books must not whipsaw on the V-recovery.",
+      "panel": false,
+      "benchmark_stats": {
+        "spx": {
+          "n_obs": 62,
+          "first_date": "2020-02-03",
+          "last_date": "2020-04-30",
+          "ret_pct": -10.36,
+          "maxdd_pct": -33.92,
+          "maxdd_trough_date": "2020-03-23",
+          "vol_ann_pct": 62.2,
+          "worst_day_pct": -11.98,
+          "freq": "daily"
+        },
+        "set": {
+          "n_obs": 62,
+          "first_date": "2020-02-03",
+          "last_date": "2020-04-30",
+          "ret_pct": -12.99,
+          "maxdd_pct": -33.47,
+          "maxdd_trough_date": "2020-03-23",
+          "vol_ann_pct": 50.23,
+          "worst_day_pct": -10.8,
+          "freq": "daily"
+        }
+      }
+    },
+    {
+      "id": "bear-2022",
+      "title": "2022 global bear leg (rate-shock year)",
+      "kind": "global",
+      "window": {
+        "start": "2022-01-01",
+        "end": "2022-12-30"
+      },
+      "benchmarks": [
+        "spx",
+        "set"
+      ],
+      "primary_benchmark": "spx",
+      "expected_regime_labels": [
+        "risk-off",
+        "chop"
+      ],
+      "regime_note": "Grinding bear, not a crash \u2014 chop/risk-off all year. SET was resilient (~flat); a SET book that draws down here is idiosyncratic, not beta. Tests slow-bleed DD control, not crash response.",
+      "panel": false,
+      "benchmark_stats": {
+        "spx": {
+          "n_obs": 251,
+          "first_date": "2022-01-03",
+          "last_date": "2022-12-30",
+          "ret_pct": -19.95,
+          "maxdd_pct": -25.43,
+          "maxdd_trough_date": "2022-10-12",
+          "vol_ann_pct": 24.21,
+          "worst_day_pct": -4.32,
+          "freq": "daily"
+        },
+        "set": {
+          "n_obs": 241,
+          "first_date": "2022-01-04",
+          "last_date": "2022-12-30",
+          "ret_pct": -0.1,
+          "maxdd_pct": -10.5,
+          "maxdd_trough_date": "2022-07-15",
+          "vol_ann_pct": 11.02,
+          "worst_day_pct": -2.69,
+          "freq": "daily"
+        }
+      }
+    },
+    {
+      "id": "china-deval-2015",
+      "title": "2015 China devaluation + global risk-off",
+      "kind": "global",
+      "window": {
+        "start": "2015-08-03",
+        "end": "2016-02-29"
+      },
+      "benchmarks": [
+        "spx",
+        "sse",
+        "set"
+      ],
+      "primary_benchmark": "spx",
+      "expected_regime_labels": [
+        "crisis",
+        "risk-off",
+        "chop"
+      ],
+      "regime_note": "PBOC deval 2015-08-11 -> Aug-Oct selloff -> Jan-2016 SSE circuit-breaker halt. SET slid into 2016-01 (-24% on 252d DD). Tests EM-contagion handling and halt/suspension staleness in tapes.",
+      "panel": false,
+      "benchmark_stats": {
+        "spx": {
+          "n_obs": 145,
+          "first_date": "2015-08-03",
+          "last_date": "2016-02-29",
+          "ret_pct": -7.9,
+          "maxdd_pct": -13.31,
+          "maxdd_trough_date": "2016-02-11",
+          "vol_ann_pct": 19.84,
+          "worst_day_pct": -3.94,
+          "freq": "daily"
+        },
+        "sse": {
+          "n_obs": 138,
+          "first_date": "2015-08-03",
+          "last_date": "2016-02-29",
+          "ret_pct": -25.81,
+          "maxdd_pct": -33.5,
+          "maxdd_trough_date": "2016-01-28",
+          "vol_ann_pct": 39.97,
+          "worst_day_pct": -8.49,
+          "freq": "daily"
+        },
+        "set": {
+          "n_obs": 144,
+          "first_date": "2015-08-03",
+          "last_date": "2016-02-29",
+          "ret_pct": -7.61,
+          "maxdd_pct": -15.06,
+          "maxdd_trough_date": "2016-01-07",
+          "vol_ann_pct": 16.35,
+          "worst_day_pct": -4.73,
+          "freq": "daily"
+        }
+      }
+    },
+    {
+      "id": "set-2014-coup",
+      "title": "SET 2013-14 political crisis + May-2014 coup",
+      "kind": "set",
+      "window": {
+        "start": "2013-11-01",
+        "end": "2014-07-31"
+      },
+      "benchmarks": [
+        "set"
+      ],
+      "primary_benchmark": "set",
+      "expected_regime_labels": [
+        "chop",
+        "risk-off",
+        "risk-on"
+      ],
+      "regime_note": "Protest shutdown Nov-2013 -> coup 2014-05-22 -> relief rally into Jul-2014. SET's drawdown concentrated PRE-coup (trough 2014-01-03, -25.5% 252d DD); the index rallied through the coup itself. Tests whether gates de-risk on political stress and re-enter on resolution \u2014 and whether they whipsaw across the V.",
+      "panel": true,
+      "benchmark_stats": {
+        "set": {
+          "n_obs": 181,
+          "first_date": "2013-11-01",
+          "last_date": "2014-07-31",
+          "ret_pct": 5.13,
+          "maxdd_pct": -14.66,
+          "maxdd_trough_date": "2014-01-03",
+          "vol_ann_pct": 14.53,
+          "worst_day_pct": -5.23,
+          "freq": "daily"
+        },
+        "set_pit_stocks_panel": {
+          "panel": "set_pit_stocks",
+          "n_names": 216,
+          "first_date": "2013-11-01",
+          "last_date": "2014-07-31",
+          "ew_ret_pct": 11.98,
+          "ew_maxdd_pct": -15.34,
+          "ew_maxdd_trough_date": "2014-01-06",
+          "median_name_ret_pct": 4.89,
+          "breadth_neg_pct_end": 37.0,
+          "breadth_neg_pct_at_ew_trough": 87.0
+        }
+      }
+    },
+    {
+      "id": "set-2020-covid",
+      "title": "SET COVID crash (Feb-Jun 2020)",
+      "kind": "set",
+      "window": {
+        "start": "2020-02-24",
+        "end": "2020-06-30"
+      },
+      "benchmarks": [
+        "set"
+      ],
+      "primary_benchmark": "set",
+      "expected_regime_labels": [
+        "crisis",
+        "risk-off"
+      ],
+      "regime_note": "SET-specific bounds on its own crash: -37.8% 63d DD, trough 2020-03-23, recovery into Jun. Deeper and slower than SPX \u2014 the domestic expression of the global episode for SET-only books.",
+      "panel": true,
+      "benchmark_stats": {
+        "set": {
+          "n_obs": 87,
+          "first_date": "2020-02-24",
+          "last_date": "2020-06-30",
+          "ret_pct": -6.72,
+          "maxdd_pct": -28.81,
+          "maxdd_trough_date": "2020-03-23",
+          "vol_ann_pct": 43.58,
+          "worst_day_pct": -10.8,
+          "freq": "daily"
+        },
+        "set_pit_stocks_panel": {
+          "panel": "set_pit_stocks",
+          "n_names": 236,
+          "first_date": "2020-02-24",
+          "last_date": "2020-06-30",
+          "ew_ret_pct": 1.19,
+          "ew_maxdd_pct": -31.49,
+          "ew_maxdd_trough_date": "2020-03-24",
+          "median_name_ret_pct": -4.67,
+          "breadth_neg_pct_end": 59.7,
+          "breadth_neg_pct_at_ew_trough": 97.5
+        }
+      }
+    },
+    {
+      "id": "set-2024-25-political",
+      "title": "SET 2024-25 political volatility (dissolution -> tariff crash)",
+      "kind": "set",
+      "window": {
+        "start": "2024-08-01",
+        "end": "2025-09-30"
+      },
+      "benchmarks": [
+        "set"
+      ],
+      "primary_benchmark": "set",
+      "expected_regime_labels": [
+        "chop",
+        "risk-off",
+        "crisis"
+      ],
+      "regime_note": "Move-Forward dissolution 2024-08-07 -> slide -> Apr-2025 tariff-leg crash (trough 2025-06-23, -28.9% 252d DD) -> Jul-Sep recovery; Paetongtarn removal 2025-08-29 was absorbed without a break. Mixed political + macro drivers \u2014 the regime classifier must stay coherent across a year of chop with one crisis leg.",
+      "panel": true,
+      "benchmark_stats": {
+        "set": {
+          "n_obs": 284,
+          "first_date": "2024-08-01",
+          "last_date": "2025-09-30",
+          "ret_pct": -3.67,
+          "maxdd_pct": -28.91,
+          "maxdd_trough_date": "2025-06-23",
+          "vol_ann_pct": 16.9,
+          "worst_day_pct": -4.5,
+          "freq": "daily"
+        },
+        "set_pit_stocks_panel": {
+          "panel": "set_pit_stocks",
+          "n_names": 243,
+          "first_date": "2024-08-01",
+          "last_date": "2025-09-30",
+          "ew_ret_pct": -12.13,
+          "ew_maxdd_pct": -35.25,
+          "ew_maxdd_trough_date": "2025-06-23",
+          "median_name_ret_pct": -18.43,
+          "breadth_neg_pct_end": 70.8,
+          "breadth_neg_pct_at_ew_trough": 81.9
+        }
+      }
+    }
+  ]
+}
