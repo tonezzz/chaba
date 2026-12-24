@@ -1,0 +1,96 @@
+id: ssot.learning.fleet-drain-and-bootrace-2026-12-24
+title: Lessons — mddb drain mechanics, tailnet-IP socket FreeBind, filter semantics
+at: "2026-12-24"
+source: devin session (tony-dell exec checkout) — review-column sweep + drains
+lessons:
+  - id: freebind-tailnet-socket-bootrace
+    lesson: >-
+      Any user .socket unit that ListenStream= on a tailnet IP will lose the
+      boot race against tailscaled unless it sets FreeBind=yes. Pattern proven
+      on idc03 (5 fwd units — fixed upstream Dec-22, verified via real
+      tailscale down/up 2026-12-24) AND tony-dell (ollama-tailnet-fwd.socket
+      failed again at the 2026-12-24 reboot; fixed via
+      ~/.config/systemd/user/<unit>.d/99-freebind.conf drop-in). Sweep rule:
+      grep ssot.jobs.yml + ~/.config/systemd/user/*.socket for ListenStream=
+      on 100.x addresses — every hit needs FreeBind or it is a latent
+      boot-failure.
+  - id: deletewhere-vs-bulk-drain
+    lesson: >-
+      deleteWhere is the WRONG tool for large-collection backlog drains —
+      it re-walks the meta index per call (~110s fixed on host-logs ≈
+      55 docs/min = ~120h for a 400k backlog). prune-old-docs.py's
+      sweep_bulk path (one streaming /v1/export + exact-key
+      /v1/delete-batch chunks) drains in 1-3h and is the declared
+      path for host-logs (BULK set in scripts/ada/prune-old-docs.py).
+      deleteWhere IS correct for smaller/shape-filtered sets — the
+      job-runs residue purge (330k, {exists:false} predicate) finished
+      fine on it.
+  - id: mddb-filter-semantics-differ
+    lesson: >-
+      /v1/search `filter` is a MetaFilter over meta fields only;
+      deleteWhere `where` matched the doc-shaped predicate
+      ({jsonl:{exists:false}}). Same-looking predicate counted
+      DIFFERENT sets on each endpoint — "438k residue" was a miscount:
+      jsonl lives at doc level not meta, so search matched ~everything.
+      Verify purges with the predicate that defines the residue class
+      (job-runs residue = missing meta.ts -> ts:{exists:false}=0
+      confirmed done), not the deletion filter re-read through search.
+  - id: documentcount-stale-after-purge
+    lesson: >-
+      /v1/stats documentCount lags after mass deletes (countsPending,
+      freelist until compaction). Post-purge truth = search X-Total-Count
+      on the live set, not documentCount.
+  - id: server-side-orphan-finish
+    lesson: >-
+      Timed-out deleteWhere calls keep deleting server-side (~70min
+      observed, OPS-1502). The job-runs purge's client aborted on
+      consecutive timeouts but the orphaned calls finished the residue
+      anyway — restart confirmed matched=0. Check for DONE via the
+      residue predicate before restarting a "failed" drain.
+  - id: nopasswd-reboot-paths
+    lesson: >-
+      Fleet reboot bits are per-host: tony-dell has NOPASSWD
+      /usr/sbin/shutdown (+ sync-and-shutdown.sh); idc03 has NONE —
+      the sanctioned idc03 verify is `tailscale down
+      --accept-risk=lose-ssh` + `tailscale up` (user-runnable, same
+      IP-absent window a boot produces) or NOPASSWD
+      `systemctl restart tailscaled`. tailscale down over an SSH-on-
+      tailnet session kills your own session — run detached + poll.
+      Newer tailscale requires --accept-risk=lose-ssh (the Dec-22
+      verify script needs that flag added).
+  - id: exec-checkout-renderers
+    lesson: >-
+      Two renderers exist: scripts/render-jobs-catalog.py writes
+      docs/ssot/generated/jobs.<host>.yml only; scripts/render-jobs.py
+      --host <h> writes the systemd/generated units. The pre-commit
+      drift gate wants BOTH — catalog-render alone leaves unit drift
+      (kanban-act reorder commit bounced once on this).
+  - id: silent-redirect-kill
+    lesson: >-
+      `>> ~/dir/log` in a systemd ExecStart fails the whole step
+      silently when the dir is missing — contract-intel-collect died
+      rc=1 in <2s with zero log output for weeks because
+      ~/contract-intel/ didn't exist. Jobs that log to $HOME paths
+      need the dir guaranteed (ExecStartPre mkdir -p or declared
+      data-tier).
+  - id: groupvars-file-vs-dir
+    lesson: >-
+      (repeat of 12-13 session, now also learned by parity-gate) an
+      ansible inventory can't have both group_vars/all.yml and
+      group_vars/all/ — the file silently loses. Keep the dir form
+      (all/main.yml + vault files).
+cards_closed_or_advanced:
+  - idc03-socket-units-tailscale-boot-race-spec-gap (verified done)
+  - tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g (verified done)
+  - prune-old-docs-timer-cap-vs-backlog (SYS-3189, decided keep-3h)
+  - kanban-act-gated-by-kanban-brief-step (fixed, reorder)
+  - job-chronic-* x6, cms-auto-flood-report x2, cms-auto-market-report-news
+  - host-logs-inflow-3x-estimate + 4 child spam cards (verified upstream fixes)
+  - board-api-outbox-sweep-json-error-spam, timer-sentinel/log-shipper spam cards
+commits:
+  - f55eb76 (lesson-qc + corpus artifacts)
+  - 046cfa24 (SSOT YAML CI fix)
+  - 97e09fb (jobruns server-side filter — kanban-brief timeout streak killed)
+  - 32cc497014b (report-system _BADGE.get + bge-education-shadow retire)
+  - 7ece065eb0f (vector-reindex dict-join fix)
+  - 5caf190cb55 (kanban-act runs first)
