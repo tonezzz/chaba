@@ -27,29 +27,11 @@
 # deliberately stay out: they reach other hosts via the nightly
 # chaba-data-sync tier mirror (docs/kb/shared-data-tier.md).
 #
-# CHABA_ROLE_COMMIT_OK=1 is the documented exec-role escape; push goes
-# through git-safe-push.sh (safe-pull rebase + push, retry x4) per the
-# non-served-checkout rule. kanban-commit on idc03 then converges the
-# commit to every other checkout.
-#
-# Exit 0 when there is nothing to commit (holiday/no-new-bar day or a
-# previous run already committed). Commit/push failure exits non-zero
-# so emit_run records rc!=0 instead of silently drifting stale again.
+# Thin wrapper over scripts/lab-data-commit.sh (generalized
+# 2026-12-25, card etoro-catalog-refresh-has-no-commit-path-2da7b2) —
+# same commit/push mechanics, label + pathspec pinned here so the
+# already-rendered ExecStart keeps working unchanged.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
-cd "$REPO"
-
-SPEC='experiments/gold-thb-usd-causality/data'
-
-git add -u -- "$SPEC"
-if git diff --cached --quiet -- "$SPEC"; then
-    echo "gold-thb-usd-data-commit: no data changes"
-    exit 0
-fi
-
-CHABA_ROLE_COMMIT_OK=1 git \
-    -c user.name="lab-data" -c user.email="lab-data@chaba.local" \
-    commit -qm "lab data: gold-thb-usd-causality refresh $(date '+%F')" -- "$SPEC"
-
-exec bash scripts/git-safe-push.sh "$REPO"
+exec bash "$(dirname "$0")/lab-data-commit.sh" \
+    gold-thb-usd-causality experiments/gold-thb-usd-causality/data
