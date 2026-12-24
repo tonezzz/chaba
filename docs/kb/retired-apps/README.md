@@ -18,6 +18,6 @@ runtime before restoring anything.
 
 | Retired item | Date | Record |
 | --- | --- | --- |
-| Computer-vision YOLO | 2026-12-02 | [computer-vision-yolo.md](computer-vision-yolo.md) |
+| Computer-vision YOLO | 2026-12-02 (verified 2026-12-04) | [computer-vision-yolo.md](computer-vision-yolo.md) |
 | VNC websockify bridges | 2026-11-23 | [vnc-bridges.md](vnc-bridges.md) |
 | Helm app | See record | [helm.md](helm.md) |
