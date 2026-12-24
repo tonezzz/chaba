@@ -1,0 +1,103 @@
+id: 2026-12-25-chaba-phone-updfix-merge-main
+title: "chaba-phone — fix/app-update-survival cherry-picked onto canonical main (OPS-3125)"
+card: chaba-phone-merge-fix-app-update-surviva-670a00
+parent_card: chaba-phone-agent-survives-app-update-spec-gap
+parent_trail: 2026-12-24-chaba-phone-app-update-survival-verify.yml
+ref: OPS-3125
+date: 2026-12-25
+dispatch: 20261225-002827-repo-github-com-tonezzz-chaba-
+host: idc02 (dispatch), tony-dell (canonical repo + merge), tony-omen (build), idc03 (adb)
+status: merged-to-branch + built; push to origin blocked by dispatch-guard (operator landing); device verify pending phone reachability
+
+repo_state: |
+  Canonical: github.com/tonezzz/chaba-phone, origin/main @ 9c5f7c6
+  (tony-dell ~/CascadeProjects/chaba-phone is the push-capable clone).
+  Delivery branch: fix/app-update-survival-main @ e64f163, worktree
+  tony-dell:~/CascadeProjects/chaba-phone-updfix-main — 5 commits over
+  origin/main:
+    9281628 feat(service): WorkManager keepalive resurrects ChabaService ~15min
+            (cherry-pick of 0aec802, adapted: +work-runtime-ktx dep,
+             KeepAlive-only InitializationProvider, WM default init kept)
+    9dc184c fix(service): specialUse FGS type as locked-restart fallback
+            (cherry-pick of 77bd33f; mask-0 intermediate 7e8609d NOT carried)
+    1ddea7a chore(build): versionCode 18 -> 71 (phone runs vc70 from the
+            pimv2 line; main's hardcoded vc18 would VERSION_DOWNGRADE)
+    fea10a2 docs(agent): drop stale pimv2 references from KeepAliveWorker KDoc
+    e64f163 fix(agent): order KeepAliveInitializer after WorkManagerInitializer
+  Source branch fix/app-update-survival @ 77bd33f remains on
+  tony-omen:~/chaba-phone-updfix (unpushed there too); superseded mask0
+  branch fix/fgs-typeless-mask0 @ abab93b untouched.
+  Build worktree: tony-omen:~/chaba-phone-mainfix (branch
+  fix/app-update-survival-main-build tracking dell/fix/app-update-survival-main).
+  APK: tony-omen:~/chaba-phone-mainfix/app/build/outputs/apk/debug/app-debug.apk
+  (dev.chaba.phone.debug vc71/0.9.71, targetSdk 34) — assembleDebug
+  SUCCESS with JAVA_HOME=/home/tony/tools/jdk-17.0.21.1+2.
+
+merge_decision: |
+  CHOSE cherry-pick onto origin/main over merging
+  dispatch/20261223-persona-icon-menu-v2 first. `git merge-tree
+  --write-tree origin/main origin/dispatch/20261223-persona-icon-menu-v2`
+  shows 6 real content conflicts (build.gradle.kts, ChabaService.kt,
+  IdentityGate.kt, MainActivity.kt, Personas.kt, ui/ChabaHome.kt) — the
+  two lines carry PARALLEL persona-icon-row implementations (main's
+  92a7b90/8b17efe v0.8.0 line vs pimv2's 82e7b38 v17 port) plus divergent
+  voice/update stacks. Reconciling that is a separate merge project, not
+  this card's scope; the persona chain's open spec-gap card
+  (chaba-phone-persona-icon-menu-spec-gap-spec-gap-spec-gap, backlog)
+  still owes on-device verification. Cherry-pick satisfies DONE-WHEN
+  without regressing main. CONSEQUENCE: main-line builds still lack
+  pimv2 features (self-update, persona menu v2, dcim sync, git-derived
+  versioning) — the pimv2->main merge remains required work; flag for a
+  dedicated card.
+
+drift_resolved: |
+  1. AndroidManifest.xml: 0aec802's hunk expected pimv2's InitializationProvider
+     block (DcimSyncInitializer etc.) — main has none. Resolved with a
+     KeepAlive-only provider (tools:node=merge); WorkManagerInitializer
+     NOT removed (no Configuration.Provider on main; verified
+     work-runtime-2.10.1.aar still ships the androidx.startup initializer,
+     so default init is the correct path). Added xmlns:tools to manifest.
+  2. build.gradle.kts: added androidx.work:work-runtime-ktx:2.10.1 (pimv2
+     had it via dcim commits; main did not).
+  3. ChabaService.kt: 77bd33f context expected mask-0 tail from superseded
+     7e8609d — resolved to final state: candidates =
+     fgTypeMask(), MICROPHONE, SPECIAL_USE (verified identical to
+     fix/app-update-survival's effective change).
+  4. KeepAliveWorker.kt ordering bug found+fixed: with no
+     Configuration.Provider, KeepAliveInitializer could run before
+     WorkManagerInitializer and getInstance() would throw at app start.
+     dependencies() now returns WorkManagerInitializer::class.java
+     (e64f163). Merged manifest confirms both meta-data entries present.
+  5. versionCode bump 18->71 so install -r over phone's vc70 is not a
+     downgrade (DONE-WHEN literal).
+
+verified: |
+  - assembleDebug BUILD SUCCESSFUL x2 on tony-omen (final @ e64f163).
+  - Merged manifest (build/intermediates/merged_manifests/debug):
+    FOREGROUND_SERVICE_SPECIAL_USE permission, ChabaService
+    foregroundServiceType="microphone|camera|location|specialUse" +
+    PROPERTY_SPECIAL_USE_FGS_SUBTYPE="chaba_device_agent",
+    InitializationProvider carries KeepAliveInitializer AND
+    WorkManagerInitializer meta-data.
+  - APK badging: dev.chaba.phone.debug versionCode=71 versionName=0.9.71.
+
+blocked: |
+  - git push: dispatch-guard-hook blocks ALL `git push` from dispatch
+    sessions (no usable escape: needs DISPATCH_GUARD_ALLOW=1 in the
+    session env, which the agent cannot set). Branch is ready on
+    tony-dell; landing needs operator/merge-sweep:
+      ssh tony-dell 'cd ~/CascadeProjects/chaba-phone-updfix-main &&
+        git push origin fix/app-update-survival-main &&
+        git push origin fix/app-update-survival-main:main'
+    (fast-forward onto origin/main — no merge commit needed).
+  - adb install -r device verify: phone unreachable all night —
+    adb connect 100.92.65.6:{5555,41165} and 192.168.2.78:{5555,41165}
+    all refused from idc03/tony-omen/tony-dell; ssh tony@100.92.65.6:8022
+    times out. phone-watchdog.service active on idc03 and will revive
+    the endpoint when the phone returns. DONE-WHEN device half pending.
+
+restore_plan: |
+  Before install -r, pull the running vc70 APK
+  (adb shell pm path dev.chaba.phone.debug -> adb pull) so the phone can
+  be restored to the pimv2-line build afterwards — the main-line build
+  lacks self-update/persona-v2/dcim until the pimv2->main merge lands.
