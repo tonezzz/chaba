@@ -8,9 +8,10 @@ verdict files the image into gdrive:Gold Trading Slips/{Buy,Sell} Slips/
 with the date_side_status_weight_price convention, dropping a per-asset
 JSON row under gdrive:takeout-nest/classified/iphone-slips/.
 
-Each filed slip is also added to an Immich album — buy/sell gold slips
-to "Gold Slips", other financial docs to "Other Docs" (created on first
-use; ids cached in state). Album-add failures queue in state
+Each filed slip is also added to an Immich album chosen by slip kind —
+"Gold Buy Slips"/"Gold Sell Slips"/"Gold Slips", "Bank Slips",
+"Payment Receipts", or "Other Docs" (created on first use; ids cached
+in state). Album-add failures queue in state
 (album_pending) and retry next run — the Drive filing is never blocked
 by album trouble.
 
@@ -43,7 +44,9 @@ if not os.path.exists(RCLONE):
 
 RECENT_DAYS = 14          # only classify assets taken recently
 MAX_PER_RUN = 100         # VLM-call cap per pass
-ALBUMS = {'gold': 'Gold Slips', 'docs': 'Other Docs'}
+ALBUMS = {'gold_buy': 'Gold Buy Slips', 'gold_sell': 'Gold Sell Slips',
+         'gold': 'Gold Slips', 'bank': 'Bank Slips',
+         'receipts': 'Payment Receipts', 'docs': 'Other Docs'}
 RETRY_MAX = 50            # transient-error attempts before permanent skip
                           # (high on purpose: a 429/quota outage must not
                           # drop a slip forever)
@@ -213,9 +216,23 @@ def _num(v):
         return None
 
 
-def album_key(fields):
+def album_key(verdict, fields):
+    """Album bucket per slip kind: gold trades split by side, bank
+    transfers and payment receipts get their own albums, everything else
+    lands in Other Docs."""
+    kind = ((verdict or {}).get('kind') or '').lower()
     side = ((fields or {}).get('side') or '').lower()
-    return 'gold' if side in ('buy', 'sell') else 'docs'
+    if kind == 'gold_shop' or side in ('buy', 'sell'):
+        if side == 'buy':
+            return 'gold_buy'
+        if side == 'sell':
+            return 'gold_sell'
+        return 'gold'
+    if kind == 'bank_transfer':
+        return 'bank'
+    if kind == 'payment_receipt':
+        return 'receipts'
+    return 'docs'
 
 
 def ensure_albums(env, st):
@@ -344,6 +361,8 @@ def main():
     say(f'poll createdAfter={created_after} candidates={len(candidates)}')
 
     hashes = known_hashes() if candidates else set()
+    run_hashes = set()  # same-run sha1 dedupe — `hashes` is a snapshot
+    filed = st.setdefault('filed_hashes', {})  # sha1 -> asset_id, persisted
     processed = 0
     for a in candidates:
         if processed >= MAX_PER_RUN:
@@ -400,10 +419,12 @@ def main():
             fields, ferr = vlm_fb(tmp, EXTRACT_PROMPT, env, model, model_fb)
             if ferr:
                 fields = {}
-            if sha1 in hashes:
+            if sha1 in hashes or sha1 in run_hashes or sha1 in filed:
                 dest, folder = '(already in takeout-nest)', 'dup'
             else:
                 dest, folder = file_slip(tmp, orig, fields)
+                run_hashes.add(sha1)
+                filed[sha1] = aid
             row = {
                 'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
                 'asset_id': aid, 'file': orig, 'sha1': sha1,
@@ -411,10 +432,11 @@ def main():
                 'verdict': verdict, 'fields': fields,
                 'taken': (a.get('exifInfo') or {}).get('dateTimeOriginal'),
             }
-            rclone(['rcat', f'{REGISTER_DIR}/{aid}.json'],
-                   inp=json.dumps(row, ensure_ascii=False) + '\n',
-                   timeout=120)
-            album_add(env, st, aid, album_key(fields))
+            if folder != 'dup':
+                rclone(['rcat', f'{REGISTER_DIR}/{aid}.json'],
+                       inp=json.dumps(row, ensure_ascii=False) + '\n',
+                       timeout=120)
+                album_add(env, st, aid, album_key(verdict, fields))
             say(f'  SLIP {orig} -> {dest}')
             seen[aid] = {'slip': True, 'dest': dest}
         finally:
