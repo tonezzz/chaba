@@ -1683,3 +1683,46 @@ reaudit_delta_2026-12-25-04xx:
   verdict: >-
     Classification queue remains COMPLETE — 0 new names this wave,
     0 unresolved. Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-25-0433-verify:
+  context: >-
+    Sixteenth dispatch on the card — claimed by con01 at 04:29,
+    started 04:32, ~13min after the fifteenth dispatch (mn01) fully
+    reported and merged the ~04:0x wave (f4f03f9e). The card
+    auto-closed via merge-sweep verified at 04:31 while this
+    session's claim was already in flight, so this run is a
+    SAME-WAVE re-verification, not a new converge wave (next wave
+    ~06:2x on the 2h cadence). Spec fingerprint fp=9f6b961eaaa2eec7.
+  method: >-
+    Re-fetched live state instead of re-running audits: tony-dell
+    fleet audit JSON still the 04:21:42 multi-host report (no newer
+    wave written); self JSONs idc02 04:05:53 / tony-macbook
+    04:05:35 / con01 04:08:48 all unchanged; idc03/mn01/tony-omen
+    carry no self JSONs (ansible-less — their findings live inside
+    the fleet report). Both fingerprints recomputed independently
+    using the runner-drift-rearm.py _fingerprint algorithm
+    (sha256[:16] over sorted "host:token name" lines).
+  findings: >-
+    ZERO DELTA vs reaudit_delta_2026-12-25-04xx. con01 self-run
+    recomputes to EXACTLY fp=9f6b961eaaa2eec7 — the spec fingerprint
+    is literally current (10 findings: 9 UNCATALOGED + 1
+    MISSING-INFO emergency-watchdog.py, all verdicted). Fleet fp
+    recomputes to 0b4dd37b8a3a99b5 over 6 hosts (con01 10, idc02 35,
+    idc03 15, mn01 8, tony-macbook 17, tony-omen 85) = 170
+    host-findings; plus tony-dell's local 65 = 235 total,
+    identical to the 04xx baseline. Fleet token histogram: 163
+    UNCATALOGED + 7 MISSING-INFO; zero DRIFT / MISSING-DEST /
+    DRIFT-INFO / UNJUDGED anywhere. chaba-phone still unreachable
+    (ssh :22 refused, :8022 timeout — offline since ~18:11 on
+    12-24; last-verified ~/.local/bin EMPTY stands as coverage).
+  manifest: >-
+    scripts/devin/runner-tooling.manifest.json unchanged since
+    152b4ea3c2a — still 66 deploys entries; the three byte-verified
+    declare_leaf candidates (crd-apply-wallpaper.sh,
+    crd-host-overlay.py, ollama-l7-proxy.py) remain absent pending
+    the OPS-3185 apply pass.
+  verdict: >-
+    No new findings, no unjudged entries, no deploy-registry drift.
+    Classification queue remains COMPLETE — every current
+    UNCATALOGED / MISSING-INFO carries a verdict in this document.
+    Report-only: no manifest or host mutations.
