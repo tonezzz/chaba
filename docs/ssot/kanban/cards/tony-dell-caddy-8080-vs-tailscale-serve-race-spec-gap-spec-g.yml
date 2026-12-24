@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g
 title: 'tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap: spec-gap remainder (1 item(s))'
 column: done
-updated: 2026-12-24 08:51
+updated: 2026-12-24 13:15
 brief: 'Auto-carded by merge-sweep: dispatch 25691222-104546-remainder-of-tony-dell-caddy-8 covered only part of
   tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap''s spec — these items were declared not-done/partial in
   its outcome doc.'
@@ -361,6 +361,11 @@ comms:
     After=tailscaled.service ordering present. Remaining item is literally post-reboot EADDRINUSE check — needs
     Tony''s reboot window on dell. Recommend pairing with any natural dell reboot (e.g. next OS update), check journalctl
     for EADDRINUSE crash-loop, then close.'
+- at: 2026-12-24 13:15
+  from: devin
+  text: 'VERIFIED DONE 2026-12-24 — real reboot executed (sudo /usr/sbin/shutdown -r, ~2min down): post-boot journal
+    has ZERO caddy/serve EADDRINUSE (one benign gdm-x-session duplicate-seat collision, unrelated). :8080 coexisting
+    cleanly: 127.0.0.1 + tailscale0 v4/v6 all listening. No crash-loop. Close-eligible.'
 ref: OPS-2993
 claim:
   since: 2026-12-22 11:13
