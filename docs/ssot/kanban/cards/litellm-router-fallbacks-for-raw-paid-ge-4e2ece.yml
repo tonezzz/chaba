@@ -1,7 +1,7 @@
 id: litellm-router-fallbacks-for-raw-paid-ge-4e2ece
 title: 'litellm: router fallbacks for raw paid gemini model_names (gemini-3.5-flash, gemini-3.1-pro, gemini-3.1-flash-lite-image)'
 column: backlog
-updated: 2026-12-24 17:33
+updated: 2026-12-24 20:34
 priority: medium
 tags:
 - ops
@@ -29,25 +29,20 @@ spec: 'Evidence (2026-12-23, card gemini-api-paused-by-spend-caps-gcp-budg-a771a
   fallback behavior, and ssot.llm-gateway.yml fallback section updated to match.'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798001850
+  status: queued
+  queued_at: 1798119253
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
+  attempts: 0
+  last_failure: 'exit=1 evin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Failed with result ''exit-code''.
     | devin-task-20261223-115710-evidence-2026-12-23-card-gemin.service: Consumed 4.113s CPU time over 4.041s wall
     clock time, 201.5M memory peak.'
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  runner: tony-omen
-  task_id: 20261224-172803-evidence-2026-12-23-card-gemin
   sweep:
     stale_running: 2026-12-24 17:30
     zero_commit: 2026-12-24 17:30
     zero_commit_streak: 2
-  verified: false
 comms:
 - at: 2026-12-23 11:19
   from: chaba
@@ -633,6 +628,13 @@ comms:
 - at: 2026-12-24 17:33
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-24 18:33'
+- at: 2026-12-24 20:34
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-24 20:34
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.03 > 1.5)'
 ref: OPS-3134
 claim:
   since: 2026-12-24 17:25
