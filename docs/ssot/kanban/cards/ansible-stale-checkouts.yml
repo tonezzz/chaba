@@ -1,7 +1,7 @@
 id: ansible-stale-checkouts
 title: 'Ansible audit: stale chaba exec checkouts detected'
 column: done
-updated: 2026-12-24 07:54
+updated: 2026-12-24 07:55
 spec: 'Read-only audit detected stale/dirty/diverged chaba exec checkouts. Hosts: idc02. Report dir: reports/ansible-benchmark/stale-checkouts/.
   No remediation performed; decide stash-u-ff / commit-wip / leave / abandon per host.'
 action:
@@ -9,10 +9,6 @@ action:
   status: done
 ref: OPS-1397
 comms:
-- at: 2026-12-02 06:31
-  from: devin
-  text: 'raised request con01-chaba-exec-checkout-is-stale-dirty-a8cc7f: con01 chaba exec checkout is stale/dirty
-    (dirty; behind=11, ahead=0, dirty=9). How should it be brought current? No work'
 - at: 2026-12-02 06:31
   from: devin
   text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-b24852: idc02 chaba exec checkout is stale/dirty
@@ -811,6 +807,13 @@ comms:
   from: tony
   text: 'answered tony-omen-chaba-exec-checkout-is-stale-d-95e2a0: stash-u-ff — git stash -u (tracked+untracked)
     then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
+- at: 2026-12-24 07:55
+  from: devin
+  text: 'EXECUTED stash-u-ff on all 6 hosts (2026-12-24 ~08:00 +07): tony-dell, con01, idc02, mn01, tony-omen, tony-macbook.
+    Each: git stash push -u -m stale-checkout-sweep-2026-12-24 (dirty work preserved in stash for owner) + pull
+    --rebase origin master. All now at ca63ada7c79, git status clean (0 dirty). mn01 request was re-answered abandon->stash-u-ff
+    via reopen before execution (wrong click corrected, nothing was destroyed). Remaining stash entries on each
+    host: git stash list -> stash@{0}.'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
