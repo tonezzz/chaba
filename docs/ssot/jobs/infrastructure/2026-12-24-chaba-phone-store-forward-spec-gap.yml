@@ -1,0 +1,54 @@
+id: 2026-12-24-chaba-phone-store-forward-spec-gap
+title: "chaba-phone — spec-gap remainder: nest_outbox applied live + airplane-mode verify"
+card: chaba-phone-store-forward-spec-gap
+parent_card: chaba-phone-store-forward
+parent_trail: 2026-12-23-chaba-phone-store-forward.yml
+ref: OPS-3130
+date: 2026-12-24
+dispatch: 20261224-193248-remainder-of-chaba-phone-store (attempt 2; attempt 1 idc02 exit=1)
+host: mn01 (dispatch), idc03 (board-api/adb jump), tony-omen (chaba-phone build), chaba-phone (device)
+status: in-progress — Termux port applied+verified; airplane verify interrupted by device airplane-mode lockout
+
+uncovered_items: |
+  1. "ALSO evaluate porting to nest-agent.py (Termux side)" — DONE:
+     nest_outbox.py deployed to ~/nest_outbox.py, ~/nest-agent.py
+     patched (backup ~/nest-agent.py.bak-20261224), svc.sh respawn,
+     live enqueue+flush observed (heartbeat + phone-cmd results,
+     `req` idempotency stamps on card comms). Canonical copy committed
+     at scripts/host/chaba-phone/nest-agent.py.
+  2. "VERIFY: airplane mode ... kill app mid-queue" — PARTIAL:
+     real airplane mode engaged via `adb shell cmd connectivity
+     airplane-mode enable`; restore arm used a no-op path
+     (settings-put flag + protected broadcast — both denied/no-op on
+     MagicOS 9) so the phone stayed dark until physical toggle.
+     A heartbeat was queued in ~/outbox.jsonl during the outage —
+     flush-on-reconnect evidence pending phone return.
+     App-side verify build (fix/app-update-survival + cherry-picked
+     732b546, commit d75d9a9) compiled on tony-omen, not yet installed.
+
+airplane_mode_recipe: |
+  MagicOS 9 / Android 15 truth (verified live 2026-12-24):
+  - `settings put global airplane_mode_on 1` = flag mirror only,
+    radios stay up.
+  - `am broadcast -a android.intent.action.AIRPLANE_MODE` =
+    protected broadcast, denied even to shell uid 2000.
+  - `adb shell cmd connectivity airplane-mode enable|disable` = the
+    working toggle (ConnectivityService path).
+  - Self-restore must be armed BEFORE enabling (adb dies with
+    radios): write /data/local/tmp/r.sh sleeping then
+    `cmd connectivity airplane-mode disable`, launch via
+    `setsid ... </dev/null >/dev/null 2>&1 &`.
+  - Lighter cut: `svc wifi disable` + `svc data disable`
+    (restorable with svc ... enable) — documented MacroDroid-equivalent.
+
+merge_notes: |
+  chaba-phone verify worktree ~/chaba-phone-verify-wt on branch
+  verify/20261224-store-forward-on-appupdate: cherry-pick of 732b546
+  onto fix/app-update-survival tip 77bd33f (full-branch merge conflicts
+  in Personas.kt — the sibling WS commit d73c91a diverges structurally;
+  cherry-pick avoids it). Resolved HeartbeatAgent.kt: WS-first
+  controlAgent.sendBeat kept, HTTP fallback now routes through
+  Outbox.enqueue instead of removed BoardApi.heartbeat. Fixed
+  auto-merge leftover `post()` call in the pushed-cmd path ->
+  Outbox.enqueue(KIND_PHONE_CMD_RESULT). assembleDebug OK ->
+  app-debug.apk 12MB.
