@@ -315,3 +315,44 @@ positions regardless.
 `sector-mom12-ls` stays `candidate`. If R1 keeps filing FIN cards, the
 scan's recurrence rule is firing on the sector least likely to
 continue.
+## CONS addendum — card `set-anomaly-sector-cons` (2026-12-24)
+
+The same R1 rule fired for CONS (3 mom6>0 gainers across 3 runs since
+2026-12-17). Per-sector cut of `cluster_days` (sector EW fwd21, n=300
+CONS cluster-days all-time, 181 repeat):
+
+| event | regime | n | sec fwd21 mean | median | hit>0 |
+|---|---|---|---|---|---|
+| cluster | up | 104 | +1.43% | +0.26% | 0.51 |
+| cluster | dn | 15 | −0.37% | +0.00% | 0.47 |
+| repeat | up | 179 | **+4.10%** | +3.70% | 0.62 |
+| repeat | dn | 2 | +4.79% | +4.79% | 1.00 |
+
+CONS is the **best-conditioned sector cut yet**: repeat-up +4.10% vs
+the +2.26% cross-sector repeat-up mean — second only to BANK (+5.49%)
+among adjudicated sectors, and the only one with n=179 repeat-up days
+and a 62% hit rate. First-time cluster-up (+1.43%) is still below the
++1.87% all-sector cluster-up mean, so the edge is concentrated in the
+*recurrence* cell — exactly what R1 measures. Down-regime CONS cluster
+days are flat (−0.37%), not toxic.
+
+But the trigger itself is degenerate: the "3 momentum-fit gainers"
+are the **same stock three days running** — SOLAR +3.1% (12-22),
++9.4% (12-23), +11.4% (12-24) with mom6 climbing 37.5 → 45.8 → 69.6.
+One momentum runner re-qualifying daily is not a sector cluster; the
+scanner counts gainer-*entries*, not distinct names. And even taking
+the sector-level +4.10% at face value, it is sector momentum — the
+book `sector-mom12-ls` already carries as `candidate`, gated FLAT
+(SET mom6 −7.6%) so every sim variant holds zero positions today.
+The other CONS names on the 12-24 board (TRC +8.7%, ITD +3.5%) are
+`dead_cat` with mom6 < 0 — not cluster members; dead-cat reversion
+stays REJECTED (`set-daily-gainer-ls`, OPS-2638).
+
+**Verdict: close — already adjudicated.** The per-sector history is
+the strongest of any R1 card (repeat-up +4.10%, n=179), which argues
+FOR keeping `sector-mom12-ls` as the vehicle rather than filing
+anomaly cards — R1 recurrence adds no instrument beyond it. If the
+scan keeps emitting single-name "clusters", the dedup fix (count
+distinct symbols per sector-window, or require ≥2 names) belongs on
+the scanner card, not here. No registry change; `set-daily-gainer-ls`
+stays `reject`, `sector-mom12-ls` stays `candidate`.
