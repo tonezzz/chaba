@@ -16,7 +16,9 @@
   },
   "meta_policy_contract": {
     "ref": "OPS-2712 phase 3 oracle bound",
-    "rule": "the meta-policy oracle bound MUST include the per-episode breakdown: replay the combined sleeve NAV tape (with its regime-label column) through stress_replay.py and report episodes{} for every catalog id \u2014 net_ret_pct, maxdd_pct, turnover, regime_flips (whipsaw), bench_corr per episode"
+    "rule": "the meta-policy oracle bound MUST include the per-episode breakdown: replay the combined sleeve NAV tape (with its regime-label column) through stress_replay.py and report episodes{} for every catalog id \u2014 net_ret_pct, maxdd_pct, turnover, regime_flips (whipsaw), bench_corr per episode",
+    "artifact": "meta-policy-oracle-stress/v1 \u2014 emit with `stress_replay.py oracle-bound --tape <policy>=<nav.csv>`; the breakdown lives at policies.<name>.episodes{<catalog-id>: metrics}",
+    "enforcement": "`stress_replay.py check-oracle-bound --artifact <path>` verifies every catalog id is present and that ok episodes carry non-null regime_flips \u2014 the meta-policy tape MUST have a regime-label column"
   },
   "benchmark_files": {
     "set": "set.csv",

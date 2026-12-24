@@ -11,7 +11,7 @@ candidate's position tape can be pushed through.
 | file | role |
 |---|---|
 | `experiments/trading-strategy-eval/stress-episodes.json` | frozen catalog (`stress-episode-catalog/v1`): 6 episodes, window bounds, expected regime labels, benchmark stats, `set_pit_stocks` panel stats for SET episodes |
-| `experiments/trading-strategy-eval/stress_replay.py` | harness: `build-catalog` + `replay` subcommands; importable (`stress_sections()`) |
+| `experiments/trading-strategy-eval/stress_replay.py` | harness: `build-catalog` + `replay` + `oracle-bound`/`check-oracle-bound` subcommands; importable (`stress_sections()`) |
 | `experiments/trading-strategy-eval/scorecard-schema.json` | `stress_episodes` is now a REQUIRED strategy field |
 | `experiments/trading-strategy-eval/score_wave1.py` | emits `stress_episodes` per strategy on every run (`--stress-catalog`, `--stress-tape-map`) |
 | `experiments/trading-strategy-eval/strategy-registry.json` | optional `stress_tape` field per strategy declares its tape path |
@@ -96,6 +96,32 @@ the combined sleeve NAV tape **with its regime-label column** through
 (net return, maxDD, turnover, `regime_flips` = classifier whipsaw,
 `bench_corr`). The regime column is what makes whipsaw countable — a
 meta-policy tape without one only gets `exposure_flips`.
+
+The contract is executable, not just prose:
+
+```bash
+# emit the canonical artifact (meta-policy-oracle-stress/v1) —
+# self-checks and exits 1 on contract violations
+python3 experiments/trading-strategy-eval/stress_replay.py oracle-bound \
+  --data <lab-data> --catalog experiments/trading-strategy-eval/stress-episodes.json \
+  --tape oracle-bound=<path-to-combined-nav.csv> \
+  --out docs/reports/trading-strategy-eval/meta-policy-oracle-stress-<date>.json --md
+
+# validate ANY artifact's breakdown (foreign shapes accepted — the
+# checker finds episode-id-keyed maps recursively)
+python3 experiments/trading-strategy-eval/stress_replay.py check-oracle-bound \
+  --artifact <oracle-bound-or-scorecard-or-report>.json
+```
+
+`check-oracle-bound` fails (exit 1) when: a catalog episode id is
+missing from a breakdown; an `ok` episode lacks numeric
+`net_ret_pct`/`maxdd_pct`; `regime_flips` is null on an `ok` episode
+(tape has no regime-label column → whipsaw uncountable — the meta-policy
+tape MUST carry one); or no breakdown is found at all. `no-coverage`/
+`partial` episodes and honest nulls (turnover, bench_corr pearson on a
+flat book) are warnings, not failures. Verified 2026-12-25: sector-mom12
+ledger (has `regime_up`) passes all 6 episodes; the MAI ledger (no
+regime column) fails with per-episode `regime_flips` violations.
 
 ## Baseline findings (2026-12-24 replay, 86 tapes)
 
