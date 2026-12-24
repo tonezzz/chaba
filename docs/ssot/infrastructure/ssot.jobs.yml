@@ -414,12 +414,14 @@ jobs:
     KANBAN_BRIEF_LLM_URL: http://100.102.134.91:4000/v1
     KANBAN_BRIEF_LLM_MODEL: chat-local
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-brief.py
   - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-act.py
+  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-brief.py
   - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/nest-overview.py
   note: 'three-step ExecStart chain (exec: list renders one ExecStart per line, in order — a failed step skips the
     rest). kanban-brief.py ranks open cards do-first/delegate/schedule/park by deterministic rules -> managed block
-    on CMS kanban-brief (en+th), 30m registry gate. Then kanban-act.py auto-closes column:review cards carrying
+    on CMS kanban-brief (en+th), 30m registry gate. kanban-act.py runs FIRST (2026-12-23, card
+    kanban-act-gated-by-kanban-brief-step — a brief hang/timeout used to kill the unit before auto-close
+    ever evaluated; act-first also means the brief ranks the post-close board) — auto-closes column:review cards carrying
     autonomy:t2 whose auto_done_when checks all pass (card_done/page_exists/ file_exists/service_active/git_merged/verified_true/job_green
     — bounded vocabulary, no shell; job_green:<job>@<host>[:N] reads the MDDB job-runs plane, added 2026-12-19 card kanban-review-heap-auto-triage); rk=decide and open-request cards are held; every close emits a kanban_act ops
     event. Then nest-overview.py. Deployed 2026-10-06; exec/env/cwd captured into this manifest 2026-10-08 (kanban-act-loop)
