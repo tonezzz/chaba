@@ -1726,3 +1726,71 @@ reaudit_delta_2026-12-25-0433-verify:
     Classification queue remains COMPLETE — every current
     UNCATALOGED / MISSING-INFO carries a verdict in this document.
     Report-only: no manifest or host mutations.
+
+reaudit_delta_2026-12-25-06xx:
+  context: >-
+    Seventeenth dispatch on the card — claimed by idc02 at 06:06,
+    started 06:07, squarely inside the ~06:0x converge wave
+    (per-host timers fired 06:06-06:09). Spec fingerprint
+    fp=9f6b961eaaa2eec7.
+  method: >-
+    Fresh self-written audit JSONs: idc02 06:06:08 (35),
+    tony-macbook 06:06:36 (17), con01 06:10:14 (10), tony-dell
+    local-pass 06:09:48 (65 — captured in the window before the
+    fleet audit leg overwrites the same path ~06:20). Verbatim
+    audit-block re-runs with a freshly generated --audit-context
+    (10 tools / 66 deploys / 5 external — manifest unchanged since
+    152b4ea3c2a) on the ansible-less hosts ~06:1x: mn01 (8),
+    idc03 (15), tony-omen (85), plus a tony-dell cross-check
+    identical to its self JSON. chaba-phone still unreachable
+    (:22 refused, :8022 timeout via dell — offline since ~18:11 on
+    12-24; last-verified ~/.local/bin EMPTY stands as coverage).
+  totals: >-
+    155 unique names / 235 host-findings across 7 reachable hosts
+    + chaba-phone — IDENTICAL to the 04xx baseline. +0 new names,
+    +0 host-findings, +0 resolved, 0 unclassified, 0 UNJUDGED, 0
+    actionable. Token histogram: 227 UNCATALOGED + 8 MISSING-INFO
+    (emergency-watchdog.py x7 + staleness-sentinel.sh on omen);
+    zero DRIFT / MISSING-DEST / DRIFT-INFO anywhere. Per-host:
+    tony-dell 65, tony-omen 85, idc02 35, tony-macbook 17, idc03
+    15, con01 10, mn01 8, chaba-phone 0 (unreachable).
+  delta:
+    - 'NO DELTA — per-name diffs EMPTY on every host vs 04xx.'
+    - 'con01 self-run reproduces spec fp=9f6b961eaaa2eec7 EXACTLY
+      again — the spec fingerprint remains literally current.
+      tony-dell local fp cfa780f67c1fed92 unchanged (deduped
+      06:09:51); idc02 fp 7695600580746dc8 stable since 12-24 12xx.'
+    - 'Fleet pass this wave EXCLUDED idc02 — runner-tools-converge
+      detected this session''s active dispatch and dropped it from
+      the check/apply/audit limit (...:!idc02). Fleet JSON covers
+      5 remote hosts (135 host-findings) and posted fp
+      17dcfc20ae3fa145 — recomputed independently from the saved
+      JSON, matches; comment_deduped=true means an earlier wave
+      with the same 5-host subset+findings already posted it.
+      Host-subset effect, not a finding change; idc02''s own self
+      JSON covers it.'
+    - 'Fleet pass completed rc=0 at 06:20:29 — sixth consecutive
+      clean cycle (check 06:10-06:14, apply 06:14-06:19, audit
+      06:19-06:20, re-audit 06:20).'
+    - 'All 10 pinned tools OK on every audited host;
+      dispatch_repos.py still at rotated pin 56879b695e72.
+      CRD pair sha unchanged (no DRIFT-INFO on any host).'
+    - 'staleness-sentinel.sh still MISSING-INFO on tony-omen —
+      needs_decision verdict unchanged (file still absent).
+      emergency-watchdog.py MISSING-INFO on all 7 POSIX hosts —
+      by-design digest-only absence, no_action verdict holds.'
+  cross_checks: >-
+    Fleet JSON sections vs independent sources — ALL IDENTICAL:
+    con01 fleet==con01 self 06:10:14; tony-macbook fleet==self
+    06:06:36; idc03/mn01/tony-omen fleet==verbatim re-runs;
+    tony-dell verbatim==self 06:09:48. Five independent comparisons
+    agree; zero discrepancies.
+  coverage: >-
+    All 155 unique finding names re-verified present in this
+    document's verdict tables — 0 unclassified. Apply phase
+    (OPS-3185 / runner-tooling-catalog-apply-declare-leaf) still
+    backlog; manifest unchanged at 66 deploys entries.
+  verdict: >-
+    Classification queue remains COMPLETE — third consecutive
+    stable wave at the 155/235 baseline (02xx -> 04xx -> 06xx).
+    Report-only: no manifest or host mutations.
