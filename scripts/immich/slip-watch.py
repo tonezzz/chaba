@@ -361,6 +361,8 @@ def main():
     say(f'poll createdAfter={created_after} candidates={len(candidates)}')
 
     hashes = known_hashes() if candidates else set()
+    run_hashes = set()  # same-run sha1 dedupe — `hashes` is a snapshot
+    filed = st.setdefault('filed_hashes', {})  # sha1 -> asset_id, persisted
     processed = 0
     for a in candidates:
         if processed >= MAX_PER_RUN:
@@ -417,10 +419,12 @@ def main():
             fields, ferr = vlm_fb(tmp, EXTRACT_PROMPT, env, model, model_fb)
             if ferr:
                 fields = {}
-            if sha1 in hashes:
+            if sha1 in hashes or sha1 in run_hashes or sha1 in filed:
                 dest, folder = '(already in takeout-nest)', 'dup'
             else:
                 dest, folder = file_slip(tmp, orig, fields)
+                run_hashes.add(sha1)
+                filed[sha1] = aid
             row = {
                 'at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
                 'asset_id': aid, 'file': orig, 'sha1': sha1,
@@ -428,10 +432,11 @@ def main():
                 'verdict': verdict, 'fields': fields,
                 'taken': (a.get('exifInfo') or {}).get('dateTimeOriginal'),
             }
-            rclone(['rcat', f'{REGISTER_DIR}/{aid}.json'],
-                   inp=json.dumps(row, ensure_ascii=False) + '\n',
-                   timeout=120)
-            album_add(env, st, aid, album_key(verdict, fields))
+            if folder != 'dup':
+                rclone(['rcat', f'{REGISTER_DIR}/{aid}.json'],
+                       inp=json.dumps(row, ensure_ascii=False) + '\n',
+                       timeout=120)
+                album_add(env, st, aid, album_key(verdict, fields))
             say(f'  SLIP {orig} -> {dest}')
             seen[aid] = {'slip': True, 'dest': dest}
         finally:
