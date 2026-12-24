@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-24 07:23
+updated: 2026-12-24 08:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,20 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-18 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ansible-disk-remediate (Daily ansible disk remediate T1 (pressure-gated
-    apply, infra Linux)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
-    0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "ansible-disk-remediate", "service_result":
-    "exit-code", "rc": 4, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mdd'''
-  req: jhs-idc02-ansible-disk-remediate-new-e0
-- at: 2026-12-18 18:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
-    recovery) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es),
-    consec-fail=2 — last error: ''{"ok": true, "job": "ansible-repo-sync-recover-ff", "service_result": "exit-code",
-    "rc": 4, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null'''
-  req: jhs-idc02-ansible-repo-sync-recover-ff-new-e2
 - at: 2026-12-18 18:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-report (Daily chaba exec-checkout drift report
@@ -1004,5 +990,15 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
     maps, auto-toggle dead models) — timer-no-next-elapse — journal: 45 attempt(s), 45 success(es), consec-fail=0'
   req: jhs-idc02-opencode-models-verify-new-e49
+- at: 2026-12-24 08:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 47 attempt(s), 41 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e39
+- at: 2026-12-24 08:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e50
 action:
   status: done
