@@ -1,0 +1,130 @@
+id: ada-voice-notify-durability-across-gemin-c9a48b-spec-gap
+title: 'ada-voice-notify-durability-across-gemin-c9a48b: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-24 16:15
+brief: 'Auto-carded by merge-sweep: dispatch 20261224-155353-four-items-all-in-ada-voice-pw covered only part of
+  ada-voice-notify-durability-across-gemin-c9a48b''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-notify-durability-across-gemin-c9a48b — spec_coverage gap declared by dispatch 20261224-155353-four-items-all-in-ada-voice-pw
+  (outcome doc dispatch-outcome-20261224-155353-four-items-all-in-ada-voice-pw.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-notify-durability-across-gemin-c9a48b.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=ada-voice-notify-durability-across-gemin-c9a48b sig=7a4ba52589a17471 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Deploy per repo AGENTS.md: tool-lint + pytest green, then deploy-ada.sh on idc03
+
+
+  --- parent spec (context) ---
+
+  Four items, all in ada-voice pwa_server.py + backend/realtime_provider.py.
+
+
+  L1 — notify carry-over at provider swap: in provider_to_browser''s reconnect block (pwa_server.py ~line 2043,
+  alongside provider_ref[0]=new_provider), move the OLD provider''s _pending_notifications into new_provider._pending_notifications
+  preserving order, and reschedule _flush_soon when non-empty. Today notes queued on a dying provider are popped-and-lost
+  — 63 ''deferred notify send failed'' warnings on 2026-12-22 and chat_send completion notes during session 2284d9bf35''s
+  rotate storm never reached Ada (phantom-sent duplicates).
+
+
+  L2 — corpse-flush suppression: make _flush_soon/_drain_notifications early-return when self._closed (or cancel
+  the flush task inside RealtimeProvider.close(), backend/realtime_provider.py ~6828). Stops dead-provider drain
+  attempts against a closed _session and the warning spam.
+
+
+  L3 — session-level notify parking: in api_notify (pwa_server.py ~3199-3211), when the 15x retry loop exhausts
+  on ''not connected'' (urgent path raises from send_text_turn) or notify_or_defer raises, append {text, urgent,
+  ts} to sess[''notify_parked''] (bounded ~20, drop-oldest). provider_to_browser drains parked entries through notify_or_defer
+  after each successful provider (re)connect — urgent first. Covers urgent notifies that cannot queue on a dead
+  provider and the entire reconnect gap.
+
+
+  L4 — observability only, no behavior change: (i) INFO log on session_resumption_update receipt in realtime_provider
+  events() (~line 5639) — log on handle change / first-per-session only, e.g. ''session=%s resumption handle updated
+  resumable=%s''; (ii) INFO log inside _context_rotate_when_idle (~line 4390) when the rotate actually closes the
+  provider (''session=%s context rotate — closing provider'') so journal audits stop misreading intentional rotates
+  as Gemini flaps; (iii) INFO log in pwa_server browser_to_provider when client PCM has been silent >120s (track
+  last binary-frame monotonic; ''session=%s client audio silent %.0fs — Gemini 1008 inactivity expected''). DO NOT
+  inject silence audio — it bills realtime minutes for an absent user and resume already covers the gap.
+
+
+  Tests (tests/, provider-events mock style): pending-notify carry-over across provider swap; corpse flush suppressed
+  after close(); parked-notify drain on reconnect incl. urgent-first ordering; new log lines via caplog. Deploy
+  per repo AGENTS.md: tool-lint + pytest green, then deploy-ada.sh on idc03.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1798103716
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-24 16:15
+  from: chaba
+  text: classified as devin (fallback conf 0.14)
+- at: 2026-12-24 16:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-notify-durability-across-gemin-c9a48b'' (review/done
+    shares c9a48b, durability, gemin, notify, observability, provider)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares attempt,
+    handle, reached)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-live-1008-flaps-on-chaba-phone-te-53041b-spec-gap'' (backlog/queued
+    shares 1008, flap)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares frame,
+    raise)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares inside, lost,
+    merged, reached)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent, storm, warning)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares attempt, deferred, merged)'
+- at: 2026-12-24 16:15
+  from: chaba
+  text: auto-carded from ada-voice-notify-durability-across-gemin-c9a48b's spec_coverage gap — dispatch 20261224-155353-four-items-all-in-ada-voice-pw
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261224-155353-four-items-all-in-ada-voice-pw.md)
+    carry the context
+ref: OPS-3226
+awaiting_action: true
