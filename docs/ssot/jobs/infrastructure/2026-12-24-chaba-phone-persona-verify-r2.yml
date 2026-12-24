@@ -1,0 +1,75 @@
+id: 2026-12-24-chaba-phone-persona-verify-r2
+title: "chaba-phone persona row — on-device verification round 2 (spec-gap gen=2)"
+card: chaba-phone-persona-icon-menu-spec-gap-spec-gap
+parent_cards: chaba-phone-persona-icon-menu (OPS-3126), chaba-phone-persona-icon-menu-spec-gap (OPS-3136, closed by Tony 2026-12-24 09:13)
+date: 2026-12-24
+dispatch: 20261224-161444-remainder-of-chaba-phone-perso
+status: blocked — phone locked (face+PIN, Smart Lock UNTRUSTED); remote/code/backend verification done, UI pass pending unlock
+
+shipping_build: |
+  Phone chaba-phone (HONOR NAA-LX2) runs dev.chaba.phone.debug
+  versionName 0.9.65+0b3f671 versionCode 65, installed 2026-12-24
+  15:02 +07 — built from dispatch/20261223-persona-icon-menu-v2 @
+  0b3f671 (omen ~/chaba-phone-persona). This is NOT the vc17 verify
+  build from the 2026-12-23 pass — the v2 line added persona chat
+  screen, ADA_LAB lane, self-update, BT music. dell/main is a
+  different line (e8f6eb3); 0b3f671 is not an ancestor of dell/main.
+
+remote_state: |
+  adb 192.168.2.79:41165 reachable; ChabaService FGS running
+  (foregroundId=42). shared_prefs/chaba.xml: persona=ada_dev,
+  voice_wanted=false, ptt_mode=false — voice session NOT live, agents
+  only. DEVICE_ID on the WS wire = dev-e8503d5420cd (BuildConfig
+  DEVICE_ID=chaba-phone is the speaker-match x-device-id, different
+  field). ADA_API_KEY_GUEST absent from omen ~/.gradle/gradle.properties
+  -> Guest lane still unconfigured ("soon"); ada-guest.service does not
+  exist on idc03 (card ada-guest-lane-provision-... still backlog).
+
+backend_forensics: |
+  idc03 journals today: chaba-phone touched ONLY ada-ha-ada (:8006 —
+  the ada_dev/ada_lab lane). Voice /ws session c83fe1a0c0 16:08:20->
+  16:08:35 +07 (15s, caller=dev-tony); ws-control connects 16:24-16:27
+  +07. Zero sessions on ada-kk (:8007) or ada-ha-tony (:8002) today —
+  consistent with pref=ada_dev and no persona switch exercised.
+
+code_verified_on_shipping_build: |
+  At 0b3f671 (what the phone runs):
+  - Personas.kt: 5 homeRow lanes ADA_DEV/CHABA/KAELWTA/GUEST/ADA_LAB;
+    claimants tony-unlock-all, chaba+kaewta {tony,kk}, dev+lab {tony},
+    guest empty(open). wsUrls[0]=LAN relay ws://192.168.2.67 then
+    tailnet then public edge. No persona param on the wire —
+    endpoint+key IS routing (unchanged).
+  - IdentityGate.claimFor: same-persona/unconfigured -> status only;
+    service down OR voiceSession null OR !isConnected ->
+    PersonaBus.apply UNGATED (pref + setPersona; live switch only if a
+    session object exists); else canClaim -> apply, or run() gate
+    (BiometricPrompt BIOMETRIC_STRONG then 3s clip ->
+    SpeakerApi.match target-lane-first then chaba fallback) -> re-check
+    -> apply or refuse "can't claim X — voice didn't match an allowed
+    member; staying on <current>".
+  - ChabaHome PersonaRow onSelect = onPersonaRequest(p) +
+    chatPersona=p (opens PersonaChatScreen unconditionally — verified
+    it is only a call-style view of the voice session, no separate
+    lane connection, so no gate bypass) + startVoiceService only when
+    the FGS itself is stopped.
+  - ChabaService.setPersona -> voiceSession.switchPersona -> ws close
+    + reconnect on persona.wsUrls/apiKey (the mid-session path).
+
+blocker: |
+  deviceLocked=1, trustState=UNTRUSTED (GoogleTrustAgent; last grant
+  09:20 +07, revoke 10:53 +07 — none since). Keyguard demands face or
+  PIN; 3 fingerprints enrolled (dumpsys fingerprint prints[0] count=3).
+  No adb path: cmd fingerprint has only help+sync; locksettings needs
+  --old credential; wm dismiss-keyguard refused (secure lock);
+  BiometricPrompt cannot be injected. run-as works (CE storage stays
+  unlocked) but input taps land on the keyguard. NEVER retry the
+  svc-wifi-disable class of probe (2026-12-23 ~20min dark incident).
+
+remaining_human_step: |
+  On the phone: unlock -> open Chaba App -> tap Kaewta -> pass
+  fingerprint -> speak ~3s -> expect "verified <speaker> — switched to
+  Kaewta", top-bar badge change, and a /ws session on ada-kk :8007 in
+  `journalctl --user -u ada-kk` (idc03). ~30s. This is the ONLY
+  unexercised sub-path; it is also the identity gate's own positive
+  verification (honor-phone-native-app M3 lineage), physically
+  impossible unattended by design.
