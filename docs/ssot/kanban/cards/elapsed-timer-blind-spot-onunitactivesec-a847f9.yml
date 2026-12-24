@@ -1,0 +1,107 @@
+id: elapsed-timer-blind-spot-onunitactivesec-a847f9
+title: 'Elapsed-timer blind spot: OnUnitActiveSec timers can lose trigger silently (ada-flood-news@con01 dead 2
+  days)'
+column: backlog
+updated: 2026-12-24 21:15
+priority: high
+program: chaba-ci
+tags:
+- systemd
+- timers
+- recurrence-preventer
+- cms-auto
+spec: 'VERIFIED 2026-12-24: ada-flood-news.timer on con01 sat `active (elapsed)` / `Trigger: n/a` from 2026-12-22
+  09:26 — 2 days, zero runs — while showing enabled+active to every health check. Root cause: rendered `every:`
+  jobs use OnUnitActiveSec (monotonic); when the unit file was re-rendered/redeployed at 09:26 the monotonic elapse
+  was dropped and never re-armed (systemd does not persist monotonic timer triggers across unit reload/restart the
+  way OnCalendar+Persistent does). Re-armed via stop+daemon-reload+start; fleet-wide audit shows no other host currently
+  has NEXT=- timers, but ANY every:-job redeploy can silently kill a producer fleet-wide.
+
+
+  Two-layer fix:
+
+  1. DETECTION (cheap, do first): timer-sentinel / timer-health-converge / job-health-sweep should flag any .timer
+  that is `active (elapsed)` with Trigger=n/a, or whose LAST elapse is older than ~2x its declared interval while
+  the unit file exists. The tell is `systemctl --user list-timers` NEXT=''-'' on an enabled timer. cms-auto-health
+  caught the SYMPTOM (stale pages) 2 days late; the timer itself was invisible.
+
+  2. PREVENTION (structural): rendered every:-jobs should either (a) render OnCalendar=*:0/15:00-style expressions
+  instead of OnUnitActiveSec so Persistent=true survives redeploys, or (b) the jobs-render/install path should `systemctl
+  --user restart` affected timers after daemon-reload. Check scripts that render ssot.jobs.yml -> systemd units
+  (render-jobs.py / jobs-render) for where OnUnitActiveSec is emitted and whether a restart step exists.
+
+
+  DONE WHEN: an elapsed/n-a enabled timer produces a board alert within one sweep; and/or every:-job timers survive
+  a unit-file redeploy test on a scratch host.
+
+
+  REF: cards cms-auto-flood-report-nongdon-saraburi / cms-auto-flood-report-pattaya-rayong / cms-auto-market-report:news
+  (the three stale-page symptoms this caused).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798121711
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-24 21:15
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-24 21:15
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-24 21:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-24 21:15
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares detection, layer,
+    produce)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares currently, lose)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-dev-service-retire-or-start'' (backlog/idle shares scratch)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''portfolio-pulse-unified-venues-suggestions'' (backlog/idle shares
+    style)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares either)'
+- at: 2026-12-24 21:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon)'
+ref: OPS-3239
+awaiting_action: true
