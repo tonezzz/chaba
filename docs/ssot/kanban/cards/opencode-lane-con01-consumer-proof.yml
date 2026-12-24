@@ -1,7 +1,7 @@
 id: opencode-lane-con01-consumer-proof
 title: con01 free_lane consumer proof — read-only host health report
-column: review
-updated: 2026-12-24 15:22
+column: backlog
+updated: 2026-12-24 15:23
 brief: 'Queued free_lane card pinned to con01: once the con01 opencode lane reaches S3 this claims through the normal
   runner path and lands a verified ops-readonly artifact — the consumer proof and second serving host for opencode-lane-enable-opencode-lanes-1-on-16be2f.'
 priority: low
@@ -22,8 +22,8 @@ action:
   target_host: con01
   lane: free_lane
   llm_key_alias: chaba
-  status: done
-  queued_at: 1797984587
+  status: queued
+  queued_at: 1798100581
   executor: opencode
   task_class: report
   artifact: evals/opencode-lane/out/opencode-lane-con01-consumer-proof.json
@@ -65,12 +65,9 @@ action:
     at: 1797945445
   attempts: 1
   last_failure: 'start failed: stage-aware profile controller requires opencode on PATH'
-  runner: con01
-  task_id: opencode-lane-con01-consumer-proof-1797984846
   result: 'exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1797984846.service - runner opencode-lane-con01-consumer-proof
     staged read-only profile. | devin-task-opencode-lane-con01-consumer-proof-1797984846.service: Consumed 28.757s
     CPU time.'
-  verified: false
   sweep:
     fetch_failed: 2026-12-23 07:29
     verify_hold: 2026-12-23 07:30
@@ -210,6 +207,14 @@ comms:
 - at: 2026-12-24 15:22
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-24 15:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-24 15:23
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
 ref: OPS-3061
 claim:
   since: 2026-12-23 07:14
