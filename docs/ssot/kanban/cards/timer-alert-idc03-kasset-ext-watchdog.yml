@@ -1,0 +1,27 @@
+id: timer-alert-idc03-kasset-ext-watchdog
+title: Timer kasset-ext-watchdog on idc03 unarmed — no next elapse
+column: backlog
+updated: 2026-12-25 04:23
+priority: high
+auto_done_when:
+- job_green:kasset-ext-watchdog@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`kasset-ext-watchdog.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 12-25 04:12. Fix: `systemctl --user restart kasset-ext-watchdog.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3282
+comms:
+- at: 2026-12-25 04:23
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 04:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''repurpose-sda-wd-750g-usb-as-storage-red-a046e7'' (doing/idle shares
+    ext)'
+- at: 2026-12-25 04:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-gold-ext-watchdog'' (backlog/done shares ext)'
