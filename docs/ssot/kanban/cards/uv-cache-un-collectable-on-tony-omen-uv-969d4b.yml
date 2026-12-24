@@ -1,7 +1,7 @@
 id: uv-cache-un-collectable-on-tony-omen-uv-969d4b
 title: uv cache un-collectable on tony-omen — `uv run` daemons hold .lock forever (50G and growing ~7.6G/day)
 column: backlog
-updated: 2026-12-19 22:35
+updated: 2026-12-24 21:24
 brief: 'Found during OPS-2762 disk-alert dispatch: `uv cache clean` on tony-omen fails — .cache/uv/.lock is held
   open by long-lived `uv run openjev serve` processes (PID 3330/3384, ports 8777/8778, up since Dec-6). disk-remediate.yml''s
   UV_LOCK_TIMEOUT=5 purge hits the same wall, so the ~50G uv cache can never be reclaimed while those services live,
@@ -59,4 +59,23 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-19 by devin: evidence gathered live on tony-omen 2026-12-19: fuser/ps/df/uv-cache-clean
     output; disk-remediate.yml L463-476 verified in repo'
+- at: 2026-12-24 21:24
+  from: chaba
+  text: classified as devin (fallback conf 0.27)
+- at: 2026-12-24 21:24
+  from: tony
+  text: queued for processing
+- at: 2026-12-24 21:24
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
 spec_verified: '2026-12-19'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798122267
+  lane: devin
+  lane_source: fallback
+claim: {}
+awaiting_action: true
