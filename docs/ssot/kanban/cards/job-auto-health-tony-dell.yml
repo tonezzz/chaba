@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-24 22:23
+updated: 2026-12-25 00:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,29 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-20 01:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: flood-alert (Flood situation alert push (severity watchdog
-    -> HA/ntfy)) — consecutive-failures:5 — journal: 362 attempt(s), 134 success(es), consec-fail=5 — last error:
-    ''{"ok": true, "job": "flood-alert", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_error": "'''
-  req: jhs-tony_dell-flood-alert-new-e15
-- at: 2026-12-20 02:25
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on tony_dell (9 job(s)):
-
-    - contract-intel-collect: consecutive-failures:3 (consec=3, failing since 2026-12-16)
-
-    - contract-intel-setnews: consecutive-failures:4 (consec=4, failing since 2026-12-16)
-
-    - db-freshness-watchdog: consecutive-failures:15 (consec=15, failing since 2026-12-19)
-
-    - devnest-capacity-broker: consecutive-failures:24 (consec=24, failing since 2026-12-20)
-
-    - flood-alert: consecutive-failures:3 (consec=3, failing since 2026-12-20)
-
-    - portfolio'
-  req: jhs-tony_dell-summary-2026-12-20
 - at: 2026-12-20 02:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
@@ -1085,5 +1062,16 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e50
+- at: 2026-12-25 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: chaba-served-mirror-sync (Hourly frozen served-checkout mirror
+    sync) — consecutive-failures:3 — journal: 48 attempt(s), 45 success(es), consec-fail=3 — last error: ''sync-runner-tools:
+    WARN: rust/board-scan/dist/report-ledger-rs fails syntax check — skipped'''
+  req: jhs-tony_dell-chaba-served-mirror-sync-new-e1
+- at: 2026-12-25 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
+    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 46 attempt(s), 46 success(es), consec-fail=0'
+  req: jhs-tony_dell-opencode-models-verify-new-e50
 action:
   status: done
