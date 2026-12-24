@@ -1,6 +1,6 @@
 id: runner-tooling-catalog-gaps
 title: Runner tooling catalog gaps — uncataloged/drift-info findings for human classification
-column: backlog
+column: doing
 updated: 2026-12-25 04:17
 brief: Runner tooling catalog gaps — uncataloged/drift-info findings for human classification
 priority: low
@@ -16,9 +16,6 @@ spec: 'Report-only findings from audit-runner-tools.yml (catalog v2, OPS-3151): 
   queue. Latest fingerprint fp=9f6b961eaaa2eec7.'
 ref: OPS-3174
 comms:
-- at: 2026-12-24 04:19
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-24 04:19
   from: devin
   text: '04:17 re-dispatch (7th, mn01): manual re-spawn 04:06, no new fp= wave since 22:10. Fresh 04xx audit JSONs
@@ -768,20 +765,24 @@ comms:
 - at: 2026-12-25 04:17
   from: chaba
   text: 'idc02 defers: staggered release window (~160s left)'
+- at: 2026-12-25 04:17
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798146332
   lane: codemod
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   result: 'exit=0 /devin-dispatch/tasks/20261225-025449-report-only-findings-from-audi/transcript.json | devin-task-20261225-025449-report-only-findings-from-audi.service:
     Consumed 2min 34.988s CPU time over 10min 23.358s wall clock time, 866.1M memory peak.'
   sweep:
     stale_running: 2026-12-23 18:32
+  runner: mn01
 claim:
-  since: 2026-12-25 02:51
+  since: 2026-12-25 04:17
 review_kind: verify
 auto_close:
   by: merge-sweep
