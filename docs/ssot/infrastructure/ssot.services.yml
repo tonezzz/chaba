@@ -1080,6 +1080,21 @@ mn01:
     edge: "kk-ha.surf-thailand.com public edge via idc02 (/chatui* prefix-stripped, /cms* + /api/cms*); tailnet /apps/ha/ada-kk mount"
     upstream_ha: "http://127.0.0.1:8126/ (kk-ha podman, same host)"
     note: "Backend is /home/tony/CascadeProjects/ada-voice/pwa_server.py, ADA_INSTANCE_ID=kk. FIRST per-instance lane: own admin key + own issued-keys file (ada-ha-kk-keys.json) — the model ssot.home-assistant.instances.yml secrets: blocks now generalize to all lanes; store dir convention idc03:~/.config/secrets/kk-ha/. Gemini: own paid key kaewta-paid.env (gemini-ada-kk) under `gemini-tier paid`; REST side-calls via LITELLM_KEY_KK virtual key."
+  ada-guest:
+    service: ada-guest.service
+    host: idc03
+    port: 8011
+    host_port: 127.0.0.1:8011
+    purpose: Chaba guest lane — CHABA_MEMORY=1 file-backed public memory, visitor-facing lane for chaba-phone Guest persona (docs/kb/chaba-guest-service.md)
+    status: active (created 2026-12-24, card ada-guest-lane-provision-guest-chaba-bac-8ebc3d / OPS-3126 backend half)
+    tailnet_url: "https://idc03.taila0626a.ts.net/apps/ha/ada-guest/"
+    env_file: "~/.config/secrets/ada-guest.env"
+    keys_file: "~/.config/secrets/ada-ha-guest-keys.json"
+    edge: "tailscale serve path mount /apps/ha/ada-guest -> 127.0.0.1:8011 on idc03; tony-dell web caddy proxies the same path for the LAN route"
+    upstream_ha: "none — zero HA token v1 (checklist open decision default); home tools answer unavailable until svc-chaba-guest creds are provisioned"
+    gemini: "shared FREE pool key (gemini-keys.env GEMINI_API_KEY_FREE) — guests never burn paid quota"
+    cgroup_caps: "MemoryMax=512M CPUQuota=50% drop-in (tightest lane — least trusted)"
+    note: "ADA_INSTANCE_ID=guest; CHABA_MEMORY=1 -> file-backed store ~/.local/share/chaba/, no MDDB banks/CMS envs by design. Dedicated admin key + issued-keys file (device pairing for chaba-phone Guest tile, ADA_API_KEY_GUEST in omen ~/.gradle/gradle.properties). No LINE_NAME_BACKENDS persona — guests reach Chaba on the guest device only. In deploy-ada.sh SERVICES since 2026-12-24."
   ada-dev:
     service: ada-dev.service
     host: tony-omen

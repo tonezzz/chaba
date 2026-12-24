@@ -61,7 +61,11 @@ host_config() {
     # (:8008, pwa_server, house/ops-brain LINE persona, same ada-voice
     # checkout) were enabled+active but unmapped — added. Verified read-only
     # on idc03 (systemctl cat/is-enabled/show + ss -ltnp).
-    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-tg-relay-mn.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-chaba.service,ada-ha-tony.service,ada-relay-fwd.service,ada-scenario-full.service,ada-scenario-smoke.service,ada-stt.service|,,,,8007,8003,8006,8008,8002,,,," ;;
+    # 2026-12-24 (card ada-guest-lane-provision): ada-guest.service (:8011,
+    # pwa_server CHABA_MEMORY=1 guest lane for chaba-phone Guest persona,
+    # docs/kb/chaba-guest-service.md) — same fresh-code rationale; sits
+    # before the owner lanes in restart order.
+    idc03)     echo "ada-line-relay.service,ada-tg-relay.service,ada-tg-relay-kk.service,ada-tg-relay-mn.service,ada-kk.service,ada-ai-kraut.service,ada-ha-ada.service,ada-chaba.service,ada-guest.service,ada-ha-tony.service,ada-relay-fwd.service,ada-scenario-full.service,ada-scenario-smoke.service,ada-stt.service|,,,,8007,8003,8006,8008,8011,8002,,,," ;;
   esac
 }
 

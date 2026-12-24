@@ -32,8 +32,9 @@ lanes:
     ha_home: tony-ha           # real production HA — owner-token lane
     owner_person: tony
   guest:
-    prod: ada-guest            # PLANNED — CHABA_MEMORY=1 lane, see
-                               # docs/kb/chaba-guest-service.md checklist
+    prod: ada-guest            # CHABA_MEMORY=1 lane, see
+                               # docs/kb/chaba-guest-service.md checklist;
+                               # provisioned 2026-12-24 (OPS-3126 backend)
     persona: none              # guests reach Chaba on a guest device,
                                # never a LINE persona (guest-is-chaba
                                # decision 2026-10-12)
@@ -48,6 +49,23 @@ lanes:
     owner_person: michael
 
 instances:
+  ada-guest:
+    host: idc03
+    port: 8011
+    env_file: ada-guest.env           # ~/.config/secrets/ada-guest.env
+    keys_file: ada-ha-guest-keys.json # ~/.config/secrets/ada-ha-guest-keys.json
+    ha_upstream: none                 # zero HA token v1 — svc-chaba-guest
+                                      # allowlisted creds are the follow-up
+    chaba_memory: true                # CHABA_MEMORY=1 — file-backed public
+                                      # guest memory, NO MDDB banks/CMS
+    gemini: free-pool                 # GEMINI_API_KEY_FREE only — never paid
+    pwa_name: "Chaba — guests"        # ADA_PWA_NAME
+    line_persona: none                # never in LINE_NAME_BACKENDS
+    cgroup: "MemoryMax=512M CPUQuota=50%"
+    status: active                    # provisioned 2026-12-24 (OPS-3126)
+    note: guest lane for chaba-phone Guest persona tile; device key
+      ADA_API_KEY_GUEST baked into the APK via omen ~/.gradle/gradle.properties.
+
   ada-ha-tony:
     host: idc03
     port: 8002
