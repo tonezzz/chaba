@@ -1,7 +1,7 @@
 id: opencode-lane-con01-consumer-proof
 title: con01 free_lane consumer proof — read-only host health report
 column: backlog
-updated: 2026-12-24 15:31
+updated: 2026-12-24 15:53
 brief: 'Queued free_lane card pinned to con01: once the con01 opencode lane reaches S3 this claims through the normal
   runner path and lands a verified ops-readonly artifact — the consumer proof and second serving host for opencode-lane-enable-opencode-lanes-1-on-16be2f.'
 priority: low
@@ -60,9 +60,9 @@ action:
       stale_s: 300
     timeout_s: 420
   lane_stall:
-    qts: 1797943645
+    qts: 1798100581
     parked: true
-    at: 1797945445
+    at: 1798102431
   attempts: 1
   last_failure: 'start failed: stage-aware profile controller requires opencode on PATH'
   result: 'exit=0 Started devin-task-opencode-lane-con01-consumer-proof-1797984846.service - runner opencode-lane-con01-consumer-proof
@@ -249,6 +249,13 @@ comms:
   text: 'idc02 notes: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
     valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
     ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'lane stall: envelope opencode-lane-con01-consumer-proof unserved — queued >30m targeting con01 executor=opencode'
+- at: 2026-12-24 15:53
+  from: chaba
+  text: 'lane stall: model=litellm/gemini-3.5-flash-lite is opencode-namespace evidence — parked for triage (/action
+    do=retry re-arms; /card-set re-routes)'
 ref: OPS-3061
 claim:
   since: 2026-12-23 07:14
@@ -275,3 +282,4 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-24 queue (already queued)
+awaiting_action: true
