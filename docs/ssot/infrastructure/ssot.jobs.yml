@@ -6733,7 +6733,9 @@ jobs:
   env:
     NEWS_SENTIMENT_SCORER: llm
     NEWS_SENTIMENT_LLM_MODEL: gemini-2.5-flash-lite
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label up >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label dn >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label abs2 >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
+  exec:
+  - /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label up >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label dn >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label abs2 >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
+  - /bin/bash %h/CascadeProjects/chaba/scripts/gold-thb-usd-data-commit.sh
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
     stdlib-only, append-only dedupe), then analyze.py (returns.csv,
@@ -6788,7 +6790,23 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     thb_-namespaced outputs into data/jump_hazard_thb_*.csv, log
     ~/gold-eval/jump-hazard-thb.log; needs data/xau_usd_spliced.csv +
     data/usd_thb_x_full.csv (gitignored). Same observational tier.
-    NOT a trading signal — no score_window/paper_trade/alert changes.'
+    NOT a trading signal — no score_window/paper_trade/alert changes.
+    ExecStart[1] gold-thb-usd-data-commit.sh (card
+    gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27 / OPS-2707, option
+    (a) approved 2026-12-23): pathspec-scoped commit+push of the
+    git-tracked data/ refreshes (git add -u — the dir is covered by the
+    root .gitignore `data/` rule so plain `git add` fails rc=1 on the
+    ~390MB ignored panels; CHABA_ROLE_COMMIT_OK exec escape +
+    git-safe-push.sh, set-anomaly-scan-commit.sh twin). Runs minutes
+    after collection so the dirty window that let autostash-pop
+    conflicts and the 2026-12-24 stale-checkout sweep stash eat the
+    refresh shrinks to ~zero. CANONICAL-FRESHNESS: this checkout
+    (tony-dell exec ~/CascadeProjects/chaba) is the freshest copy of
+    data/ — analysts on other checkouts should read $DATA_DIR/
+    gold-thb-usd-causality/data (nightly tier mirror) or wait for the
+    daily commit to propagate via kanban-commit, not trust a stale
+    git checkout. Gitignored panels never enter git — the tier mirror
+    is their only freshness path.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell
@@ -10351,7 +10369,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:40:00'
   persistent: true
   timeout: 15m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/fetch_global_indexes.py --years 16 >> %h/gold-eval/global-index-fetch.log 2>&1 || true; .venv/bin/python live/fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse >> %h/gold-eval/global-index-fetch.log 2>&1 || true"
   note: 'card OPS-2426 (global-index-macro-bars-ingest-regime-le-dbcdb1)
     — daily bars for us_spx/us_dji/us_ixic/us_rut/us_vix/dxy/us10y
     into the lab data dir (date,close, append-only dedupe, ~16y).
@@ -10359,7 +10377,18 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     datacenter IPs as of 2026-12-14 — script solves PoW, falls back),
     Yahoo chart API fallback. Yahoo edge 429s non-plain UAs — script
     uses "User-Agent: Mozilla/5.0" for Yahoo only. Research/advisory
-    data only; no live trading logic consumes these files yet.'
+    data only; no live trading logic consumes these files yet.
+    Tail step (card gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27 /
+    OPS-2707): fetch_global_indexes_wave2.py --only bovespa,msci_em,ftse
+    refreshes the three wave-2 predictor CSVs the set-timing-overlay
+    ledger consumes — they previously refreshed only monthly inside
+    set-timing-overlay-paper (2nd-of-month), which is why msci_em/
+    ftse/bovespa ended 12-11/12-14 even on tony-dell. merge_yahoo is
+    append-only dedupe (~1 recent-window Yahoo call per series); the
+    rest of the wave-2 panel stays frozen at the 2026-12-14 OPS-2427
+    ingest — study artifact, no live consumer. Gitignored files —
+    freshness reaches analysts via the chaba-data-sync tier mirror,
+    not git.'
 - id: set-timing-overlay-paper
   name: SET sector-mom12 + global-timing overlay paper ledger — monthly mark-only refresh
   host: tony_dell

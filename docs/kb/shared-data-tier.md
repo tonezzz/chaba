@@ -61,6 +61,23 @@ is minutes; first population was ~420M/host.
 `$DATA_DIR/status.json` on each host records `finished_at`, per-leg rc,
 `dest_bytes` — check it before trusting freshness.
 
+### Tracked vs gitignored inside the gold-lab leg (added 2026-12-24, OPS-2707)
+
+`gold-thb-usd-causality/data/` is covered by the root `.gitignore`
+`data/` rule, so almost everything in it is gitignored and reaches
+satellites ONLY through this tier. A small set of files was committed
+before/around the ignore (`usd_thb.csv`, `xau_usd*.csv`, `usd_eur.csv`,
+`predictions.csv`, `scored_window.json`, `set_constituents_pit.csv`,
+`trended_*.csv|json`, `set_index_reviews/rosters.jsonl`, `SEAM.md`) —
+those are tracked, so plain git checkouts see them too. Until
+2026-12-24 they were only committed by hand/dispatch merges and went
+stale everywhere else; they now commit daily via
+`scripts/gold-thb-usd-data-commit.sh` (ExecStart[1] of
+`gold-thb-usd-lab`, ~06:45 +07, CHABA_ROLE_COMMIT_OK exec escape +
+git-safe-push). **Canonical-freshness host for the whole dir remains
+tony-dell exec `~/CascadeProjects/chaba`** — when a session needs
+better than ≤24h, pull live from there rather than any git checkout.
+
 ## Consumer rules (dispatch sessions)
 
 1. **Read-only.** Never write into `$DATA_DIR` — the nightly `--delete`
