@@ -1,7 +1,7 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
 column: doing
-updated: 2026-12-24 15:53
+updated: 2026-12-24 15:55
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
 priority: high
@@ -38,15 +38,6 @@ spec: 'Goal: stop the devin-lane burn by default. Evidence: runner-agent logs on
   lanes keep flowing; the brake lifts automatically when the limit clears.'
 ref: KNB-2301
 comms:
-- at: 2026-12-13 14:01
-  from: chaba
-  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
-- at: 2026-12-13 14:01
-  from: chaba
-  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
-    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
 - at: 2026-12-13 14:01
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -843,6 +834,16 @@ comms:
 - at: 2026-12-24 15:53
   from: tony-omen
   text: claimed
+- at: 2026-12-24 15:55
+  from: chaba
+  text: started devin-task-20261224-155518-goal-stop-the-devin-lane-burn- on tony-omen (dispatch executor=claude)
+- at: 2026-12-24 15:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): lane_envelope stage/lane mismatch (S3 envelope staged on an S2 free_lane card)
+    m; lane_envelope stage/lane mismatch (S3 envelope on an S2 free_lane card) makes ev; [devin-lane-adaptive-cap]
+    primer injected 8 lesson(s): The fleet devin rate-limi; [devin-lane-rate-limit-governance] routing edited: executor=claude
+    by tony: unbl; Queue-time lane_envelope staging is skipped entirely when action.executor is alr; "The opencode
+    staged-dispatch window is idc02-pinned at FOUR '
 action:
   type: dispatch
   status: running
@@ -853,8 +854,10 @@ action:
   attempts: 1
   runner: tony-omen
   repo: chaba
+  task_id: 20261224-155518-goal-stop-the-devin-lane-burn-
 claim:
   since: 2026-12-24 15:53
+  session: 20261224-155518-goal-stop-the-devin-lane-burn-
 review_kind: verify
 spec_verified: '2026-12-19'
 ansible: 'na: chaba runner/dispatch code change; no repeatable host configuration'
