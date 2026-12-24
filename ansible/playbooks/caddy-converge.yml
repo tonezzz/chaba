@@ -48,6 +48,8 @@
         container: caddy-edge
         image: docker.io/library/caddy:2
         caddy_path: /etc/caddy/Caddyfile
+        validate_mounts:
+          - /home/tony/.config/containers/caddy/data:/data:ro
       idc03:
         src: '{{ playbook_dir }}/../files/idc03/caddy/Caddyfile'
         dest: /home/tony/.config/caddy/Caddyfile
@@ -55,6 +57,8 @@
         container: caddy-edge
         image: docker.io/library/caddy:2
         caddy_path: /etc/caddy/Caddyfile
+        validate_mounts:
+          - /home/tony/.config/containers/caddy/data:/data:ro
       con01:
         src: '{{ playbook_dir }}/../files/con01/caddy/Caddyfile'
         dest: /home/tony/.config/caddy/Caddyfile
@@ -62,6 +66,9 @@
         container: caddy-edge
         image: docker.io/library/caddy:2
         caddy_path: /etc/caddy/Caddyfile
+        validate_mounts:
+          - /home/tony/.config/containers/caddy/data:/data:ro
+          - /home/tony/.config/caddy/certs:/etc/caddy/certs:ro
       tony-omen:
         # Canonical = the rendered tony-omen-web surface (ssot.routes.yml ->
         # render-routes.py -> ansible/files/tony-omen/web/Caddyfile). It
