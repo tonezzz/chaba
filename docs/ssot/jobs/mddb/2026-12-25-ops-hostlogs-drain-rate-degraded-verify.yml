@@ -1,0 +1,80 @@
+---
+title: "mddb-ops host-logs drain — mid-verify: healthy but rate degraded ~10x, re-bloat race (MEM-2967)"
+subtitle: >
+  2026-12-25 ~01:30-02:00 +07, spec-gap card
+  ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a (con01
+  dispatch). Read-only verify of the extended drain launched 2026-12-24
+  ~19:02 +07 — no deletes/compaction run by this session (dry-run counts
+  only). Drain is alive and still net-deleting, but the effective rate
+  collapsed from ~11 docs/s (19:12-21:16) to ~1-4 docs/s, pushing ETA to
+  ~1-2 days and putting the DB re-bloat race back in play.
+icon: database-search
+date: 2026-12-25
+card: ops-mddb-ops-hostlogs-backlog-delete-collaps-spec-gap-238a7a
+status: drain-alive-rate-degraded-eta-1-2d
+owner: devin
+
+summary: |
+  The approved compact-then-drain is still executing but no longer on
+  the optimistic trajectory. The nohup drain (prune-old-docs.py --only
+  host-logs --budget-seconds 0, PID 1785463, ~6h45m elapsed) survived
+  the routine 22:32 mddb-ops-daily-restart (per-call connections, so a
+  restart only costs the in-flight chunk) and is mid-delete-loop with
+  one ESTABLISHED conn to :11026. Delete-batch calls now take ~90-150s
+  each (conn churn measured) for 500 docs — ~3-5 docs/s gross ceiling,
+  net observed ~1-4 docs/s depending on window. Remaining expired
+  backlog ~250k -> ETA ~17-35h at current rate, i.e. late 2026-12-25 /
+  2026-12-26, NOT the ~05:00-06:00 +07 12-25 estimate from the 21:19
+  verify. Meanwhile mddb.db regrew 6.53GB -> 9.87GB in ~6.75h (~0.5GB/h
+  of delete churn + meta-index inflation) — at this rate it re-enters
+  the 20-30GB collapse zone around the same time the drain finishes.
+
+verified_state:
+  drain_process: "PID 1785463 alive 6h44m+, state S, one ESTABLISHED tcp conn to 100.102.134.91:11026; /tmp/hl_purge.log still 0 bytes (script prints only at sweep end — normal)"
+  expired_samples: "dry-run --only host-logs: 252,082/531,517 @~01:33 -> 251,848/531,490 @~01:44 -> 250,225/529,736 @~01:57 +07; net ~1.3-4 docs/s over the windows (bursty)"
+  rate_history: "net ~11 docs/s 19:12-21:16 -> ~4 docs/s 21:19-01:33 -> ~1.3-2 docs/s 01:33-01:57; per-call conn churn ~90-150s per 500-doc chunk"
+  server: "mddb-ops restarted 2026-12-24 22:32:19 +07 (6h daily-restart timer, OPS-3039), restarts=0 since, healthy 200, cpu ~84%, mem ~223MB (cap 2G); podman stats fine"
+  db_size: "mddb.db 6,532,018,176B post-compact -> 9,871,511,552B @~01:45 (+3.3GB / ~0.5GB/h); metaIndexCount 3.50M->2.68M still falling; host-logs documentCount 531,437"
+  host: "idc03 load ~9.7-10.7 on 4 cores, mem 8G/15G used, / 145G free (51%); mddb.db.precompact-1798112500 (28.6GB rollback) still retained in container data dir"
+  delete_path_probe: "POST /v1/delete-batch with 10 nonexistent keys -> 200 in ~0.6s (deleted=0/notFound=10) — per-call fixed cost is trivial; the ~120s/call is real per-doc commit+meta-index work (~0.25s/doc server-side)"
+  nightly_timer: "prune-old-docs.timer next 2026-12-25 09:32 +07, service --budget-seconds 0 under TimeoutStartSec=3h; yesterday's 09:33 run timed out on the pre-compact 28.6GB DB as expected; it will overlap the nohup drain if still running (idempotent, but doubles export+delete load)"
+
+analysis: |
+  Why slower: per-doc server cost (~0.25s) is bbolt write-tx +
+  meta-index maintenance on a DB whose metaIndexCount is still ~5x
+  doc count (suspected index leak — follow-up already named). The
+  12-06 verified 23 docs/s shape was on a healthy small DB; post-compact
+  we got ~11-33 docs/s for ~2h, then decay — consistent with freelist/
+  page fragmentation growing under sustained delete churn, not a new
+  fault. Nothing client-side in the approved plan fixes per-doc cost;
+  smaller chunks would not help (cost is per-doc, and 500-doc calls
+  still complete under the 300s client timeout).
+  Race to watch: drain ETA ~17-35h vs DB re-bloat ~0.5GB/h toward the
+  ~20-30GB collapse zone. If the DB approaches ~15-20GB with >100k
+  expired still queued, the right move is stop drain -> compact lane ->
+  relaunch drain (compact lane's drain-gate now covers prune-old-docs.py
+  per 2026-12-25-compact-drain-gate-prune-old-docs.yml — verify it is
+  live on idc03's checkout before relying on it).
+
+decision_tree_for_next_reader:
+  - "drain done (/tmp/hl_purge.log non-empty, expired ~0 modulo inflow): verify residue <~60k, then post-drain compact lane run + free mddb.db.precompact-1798112500 — closes the item"
+  - "drain dead (no PID, log has 'delete-batch failed'): relaunch identical nohup command; if DB >~15GB consider compact-first"
+  - "drain alive but expired still >150k and mddb.db >~15GB: pause — stop drain, run compact lane, relaunch; do NOT compact under a live drain (gate exists for this)"
+  - "drain alive, expired <150k, DB <~15GB: let it finish; nightly 09:32 timer overlaps safely"
+
+non_goals:
+  - "no deletes, compaction, or collection drops this session (read-only verify; drain already approved+running)"
+  - "did not touch the 28.6GB precompact rollback — separate soak decision"
+  - "did not restart/renice the drain or mddb-ops — 6h restart cadence is a declared experiment (OPS-3039)"
+
+verification:
+  - "ssh idc03 'pgrep -af \"prune-old-docs.py --only\"' -> PID 1785463"
+  - "curl http://100.102.134.91:11026/v1/stats -> host-logs documentCount=531437 metaIndexCount=2680690 databaseSize=9871511552 (statsAgeSeconds=178)"
+  - "ssh idc03 'cd ~/CascadeProjects/chaba && python3 scripts/ada/prune-old-docs.py --dry-run --only host-logs' -> expired 250225/529736 export 29s (read-only; safe alongside the drain)"
+  - "conn churn: ss -tnpo | grep 1785463 sampled 16x15s -> new local port every ~90-150s = one delete-batch call per interval"
+
+followups:
+  - "gen-2 spec-gap verify (auto-carded) should re-check ~2026-12-25 evening: if expired <~50k let nightly timer finish; if drain died relaunch per decision_tree"
+  - "post-drain: compact lane run (DB will be ~12-18GB of churn-bloat) then delete mddb.db.precompact-1798112500 after soak"
+  - "metaIndexCount ~5x doc count persists post-compact — fork/script fix option (parent request option 4) remains the root-cause lever if delete cost stays ~0.25s/doc"
+  - "retention math: host-logs inflow keeps ~88-100k/day; ssot.mddb-retention.yml notes may need the observed rate"
