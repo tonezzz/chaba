@@ -1,7 +1,7 @@
 id: colab-serve-lane-hands-off
 title: Hands-off revive for colab-serve lane (colab-gemma3 LiteLLM leg)
 column: done
-updated: 2026-12-24 15:33
+updated: 2026-12-24 16:32
 brief: colab-serve-worker.ipynb lane is down with no automated revive; build a colab-serve-connect equivalent of
   colab-t4-connect.mjs or fold into the same timer.
 priority: medium
@@ -131,6 +131,13 @@ comms:
     only LIMIT forwarding, not re-enable it. Fix shipped to master (7ae2f5122): sshd_forwarding_exceptions in the
     drop-in template -> ''Match User colabtun / AllowTcpForwarding remote'' + ''Match all'' reset; declared in ssot.sshd-hardening.yml
     + hosts.yml. Converged via ansible-playbook --limit'
+- at: 2026-12-24 16:32
+  from: devin
+  text: 'SERVE LANE PROVEN LIVE END-TO-END 2026-12-24 ~09:10Z, then correctly PREEMPTED by real batch demand. Full
+    chain verified with my own probes: colabtun auth accepted (stable embedded key SHA256:BKClSh...), session stayed
+    open, -R bound idc03 127.0.0.1:11434, ollama answered through upstream-fwd-11448 -> ollama-l7-proxy -> tunnel:
+    GET /api/tags = 200 listing qwen3:8b (from macbook AND idc03-local). THREE root causes fixed this session: (1)
+    COLAB_TUN_KEY secret never existed -> key rotated every run'
 spec_verified: '2026-12-23'
 review_kind: verify
 requests:
