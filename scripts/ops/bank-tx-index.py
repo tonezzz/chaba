@@ -26,9 +26,9 @@ PDF_DB = HOME / "bank-harvest" / "pdf-index.db"
 ALERT_DIR = HOME / "bank-alerts"
 OUT_DB = HOME / "bank-harvest" / "txns.db"
 
-#  DD-MM-YY [HH:MM] <thai desc> <amount> <balance> <channel> <details>
+#  DD-MM-YY or DD-MM-YYYY [HH:MM] <thai desc> <amount> <balance> <channel> <details>
 ROW_RE = re.compile(
-    r"^\s*(\d{2})-(\d{2})-(\d{2})\s+(?:(\d{1,2}):(\d{2})\s+)?"
+    r"^\s*(\d{2})-(\d{2})-(\d{2,4})\s+(?:(\d{1,2}):(\d{2})\s+)?"
     r"(.+?)\s{2,}([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+(\S.*?)\s{2,}(.*)$")
 ACCT_RE = re.compile(r"เลขที่บัญชีเงินฝาก\s+([\d-]+)")
 PERIOD_RE = re.compile(r"รอบระหว่างวันที่\s+(\d{2}/\d{2}/\d{4})\s*-\s*(\d{2}/\d{2}/\d{4})")
@@ -139,7 +139,8 @@ def parse_statements():
                     credit = amt
                 else:
                     debit = amt
-            posted = f"20{yy}-{mm}-{dd}"
+            posted = (f"{yy}-{mm}-{dd}" if len(yy) == 4
+                      else f"20{yy}-{mm}-{dd}")
             yield {
                 "bank": "kasikorn", "account": acct, "posted_date": posted,
                 "value_date": posted, "description": desc.strip(),
