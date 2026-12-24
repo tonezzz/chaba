@@ -19,7 +19,10 @@
 #     precedent: 62G -> 5.8G on 2026-12-04, ~35min, ~90% freelist).
 #     MEM-1868 pre-flight gates (skip-with-reason, never fail the play):
 #     /health 200, mddb-backup/prune-old-docs/device-telemetry-prune
-#     inactive, host-logs-drain.py not running, df avail >= 2x DB + 10GiB,
+#     inactive, host-logs-drain.py / prune-old-docs.py not running
+#     (manual drains — the extended host-logs drain IS a nohup'd
+#     prune-old-docs.py --only host-logs run),
+#     df avail >= 2x DB + 10GiB,
 #     /v1/stats baseline reachable. Post-checks: health 200, doc-count
 #     no-loss assert, /v1/add probe <10s on compact-probe (deleted after),
 #     df delta, and precompact rollback retention (keep newest 1 —
@@ -220,13 +223,25 @@
           changed_when: false
           tags: [compact]
 
-        - name: compact | Gate — host-logs-drain not running
-          # host-logs-drain.py is a nohup'd manual drain (not a unit).
-          # ps/awk avoids pgrep self-match; T/Z states don't count as
-          # running so a SIGSTOP'd drain does not block the lane.
+        - name: compact | Gate — host-logs drain not running
+          # Manual drains are nohup'd scripts, not units:
+          # host-logs-drain.py AND prune-old-docs.py (the current
+          # extended host-logs drain shape is
+          # `prune-old-docs.py --only host-logs --budget-seconds 0` —
+          # matching only host-logs-drain.py let a live drain sail
+          # through and die mid-delete-batch, orphaning server-side
+          # committers; card mddb-compact-lane-drain-gate-prune-old-docs-gap,
+          # found 2026-12-24 in ops-hostlogs-backlog-compact-drain).
+          # prune-old-docs sweeps every bank via env-routed bases, so ANY
+          # running instance blocks compaction of any target — not just
+          # --only host-logs. ps/awk avoids pgrep self-match; T/Z states
+          # don't count as running so a SIGSTOP'd drain does not block
+          # the lane.
           ansible.builtin.shell: >-
-            ps -eo pid=,stat=,args= | awk '$3 ~ /^python3/ &&
-            $0 ~ /host-logs-drain\.py/ && $2 !~ /[TZ]/ {print; f=1}
+            ps -eo pid=,stat=,args= | awk '$3 ~ /python/ &&
+            $2 !~ /[TZ]/ &&
+            ($0 ~ /host-logs-drain\.py/ || $0 ~ /prune-old-docs\.py/)
+            {print; f=1}
             END {exit !f}'
           register: mddb_ops_gate_drain
           failed_when: false
@@ -278,11 +293,11 @@
              ['inactive', 'failed'])
           tags: [compact]
 
-        - name: compact | Gate eval — host-logs-drain
+        - name: compact | Gate eval — host-logs drain
           ansible.builtin.set_fact:
             mddb_ops_gate_failures: >-
               {{ mddb_ops_gate_failures | default([]) +
-                 ['host-logs-drain running — ' ~ (mddb_ops_gate_drain.stdout | default('?') | trim)] }}
+                 ['host-logs drain running — ' ~ (mddb_ops_gate_drain.stdout | default('?') | trim)] }}
           when: mddb_ops_gate_drain.rc | default(1) == 0
           tags: [compact]
 

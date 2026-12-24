@@ -1,0 +1,52 @@
+---
+title: "mddb compact lane — drain gate widened to cover prune-old-docs.py (card mddb-compact-lane-drain-gate-prune-old-docs-gap)"
+subtitle: >
+  2026-12-25, mn01 dispatch. The compact lane's "host-logs drain not
+  running" pre-flight gate grepped ps args only for host-logs-drain.py.
+  The current extended host-logs drain shape is a nohup'd
+  `python3 scripts/ada/prune-old-docs.py --only host-logs
+  --budget-seconds 0`, which sailed through the gate — compact could
+  stop mddb-ops mid-delete-batch, killing the drain and orphaning
+  server-side committers (deletes are idempotent so nothing corrupts,
+  but the drain dies mid-flight). Found during
+  ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (evidence:
+  docs/ssot/jobs/mddb/2026-12-24-ops-hostlogs-backlog-compact-drain.yml).
+icon: shield-check
+date: 2026-12-25
+card: mddb-compact-lane-drain-gate-prune-old-docs-gap
+status: fixed-in-playbook
+owner: devin
+
+summary: |
+  ansible/playbooks/mddb-ops-maintenance.yml compact gate now matches
+  BOTH manual drain scripts: host-logs-drain.py (unchanged) and
+  prune-old-docs.py with any args. Chose all-args over the spec's
+  "--only host-logs" minimum because prune-old-docs sweeps every bank
+  via env-routed bases (OPS_MDB/MDDB/CMS) — a `--only ada-ha-*` or
+  unfiltered run is just as hazardous to a compacting bank, and
+  prune-old-docs.service is already unit-gated so the ps match only
+  adds coverage for nohup'd/manual invocations. Also loosened the
+  interpreter match from `^python3` to `/python/` so
+  /usr/bin/python3-style argv[0] paths are caught.
+
+change:
+  file: ansible/playbooks/mddb-ops-maintenance.yml
+  gate_task: "compact | Gate — host-logs drain not running"
+  awk: >-
+    ps -eo pid=,stat=,args= | awk '$3 ~ /python/ && $2 !~ /[TZ]/ &&
+    ($0 ~ /host-logs-drain\.py/ || $0 ~ /prune-old-docs\.py/)
+    {print; f=1} END {exit !f}'
+  header: compact-lane gate list updated to name both scripts and
+    explain the extended-drain shape.
+
+verification:
+  - "awk match matrix (simulated ps rows): prune-old-docs.py --only host-logs MATCH, host-logs-drain.py delete MATCH, plain python3 script NO, T-state prune-old-docs NO, python3 -m http.server NO"
+  - "negative case: no drain rows -> awk exits 1 (gate passes)"
+  - "python3 yaml.safe_load on the playbook -> parses clean"
+  - "ansible-playbook not installed on mn01 — no --syntax-check; dispatch guard also requires --check for ansible runs. First real exercise is the next scheduled/manual compact run on idc03; a false-positive block shows up as a 'host-logs drain running' skip reason, which is the safe direction."
+
+notes:
+  - "playbook-only change; no units rendered, nothing to install — the compact lane is manual (--tags compact) so the fix is live on next merge to the served checkout that ansible-run.sh executes from."
+  - "converge lane untouched."
+
+followups: []
