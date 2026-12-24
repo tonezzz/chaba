@@ -99,3 +99,16 @@ sw_key_map:
   # host now resolves by identity — the explicit self-map keeps the
   # loader/template var contract defined.
   tony-macbook: tony-macbook
+
+# --- OPS-3150 ansible-first gate flip (card ansible-gate-strict-flip) ---
+# Fleet-wide KANBAN_ANSIBLE_GATE=strict for runner-agent.service. Written
+# as a runner-agent.service.d drop-in by playbooks/runner-lane.yml (the
+# declared drop-in mechanism); kanban-dispatch gets the same env via its
+# ssot.jobs.yml env block. Rollback: set back to 'warn' (or remove) and
+# re-run runner-lane.yml — claims revert to warn-mode logging.
+# NB: hosts with their own runner_lane_dropins in host_vars REPLACE this
+# dict (no hash merge) — con01/mn01/tony-omen carry the same
+# ansible-gate.conf key inside their host_vars entries.
+runner_lane_dropins:
+  ansible-gate.conf:
+    - KANBAN_ANSIBLE_GATE=strict

@@ -1,0 +1,107 @@
+title: KANBAN_ANSIBLE_GATE warn -> strict fleet flip (OPS-3150 runbook)
+date: 2026-12-24
+dispatch: 20261224-220655-context-ops-3150-ansible-first
+card: ansible-gate-strict-flip
+ref: OPS-3168
+
+problem: |
+  OPS-3150 shipped the ansible-first gate warn-default because ~200 live
+  cards predated the `ansible:` disposition field. Warn mode was live
+  (write-door warnings, claim-time warn notes, UNCLAIMABLE visibility,
+  board-invariants A1/A2). This job executes the flip runbook: deploy
+  card_schema.py, backfill dispositions, flip strict, verify hold+release.
+
+preflight_findings: |
+  - card_schema.py was ALREADY at the pinned sha256
+    (f1b81fa3…557d6) in ~/.local/bin on all 7 runner hosts
+    (tony-dell, tony-omen, idc02, idc03, con01, tony-macbook, mn01) —
+    verified by direct sha256 probe 2026-12-24 ~22:10 ICT; no
+    deploy-runner-tools run needed. dispatch_repos.py carrying
+    ansible_disposition_gap is present in both ~/.local/bin and each
+    host's ~/CascadeProjects/chaba exec checkout.
+  - Live offender count at flip time: 136 cards (7 queued = A1 class,
+    ~129 backlog/review = A2 debt) — lower than the ~203 estimate.
+  - ansible controller used: con01 worktree (ansible-core present,
+    vault password file present, direct ssh to all fleet hosts).
+    con01 cannot ssh to itself (publickey denied) — its drop-in was
+    written locally, byte-identical to the runner-lane.yml template.
+  - chaba-phone (Termux, no systemd) sits under all:!disabled:!macos —
+    a fleet-wide runner_lane_dropins default would have given it a
+    meaningless drop-in + failing unit restart. runner-lane.yml hosts
+    now excludes :!phones.
+
+change: |
+  Backfill (board-api /card-set {set:{ansible:...}}, from=devin):
+  - 7 queued offenders got REAL triage dispositions (na: with specific
+    reasons — all were repo-build/ops-data cards, none needed a
+    playbook path).
+  - 129 backlog/review offenders got the runbook's option-(b) stamp:
+    `na: predates OPS-3150 gate — triaged on next touch`.
+  - 3 late arrivals stamped individually (1 queued spec-gap remainder
+    + 2 done-action cards). Final live scan: 0 offenders (A1=A2=0).
+
+  Flip:
+  - kanban-dispatch (idc03): KANBAN_ANSIBLE_GATE='strict' added to the
+    job's env: in docs/ssot/infrastructure/ssot.jobs.yml; rendered via
+    scripts/render-jobs.py --host idc03 -> systemd/generated/idc03/
+    kanban-dispatch.service (+Environment line). Installed live on
+    idc03 ~/.config/systemd/user/ + `systemctl --user daemon-reload`;
+    timer fires every 2min, no restart needed (oneshot).
+  - runner-agent (fleet): runner_lane_dropins declared —
+    group_vars/all/main.yml `ansible-gate.conf: [KANBAN_ANSIBLE_GATE=strict]`
+    plus the same key inside the runner_lane_dropins dicts of
+    host_vars/{con01,mn01,tony-omen}/vars.yml (host_vars REPLACES the
+    group dict — no hash merge — so the 3 overriding hosts needed the
+    key duplicated). Applied via
+    scripts/ansible-run.sh playbooks/runner-lane.yml --limit
+    idc02,idc03,tony-dell,tony-macbook,mn01,tony-omen (con01 local).
+    Handler restarted runner-agent.service on all 6 remote hosts.
+  - runner-lane.yml hosts pattern: all:!disabled:!macos ->
+    all:!disabled:!macos:!phones (Termux exclusion, see above).
+
+verify: |
+  - All 7 hosts: `systemctl --user show runner-agent.service -p
+    Environment` contains KANBAN_ANSIBLE_GATE=strict; kanban-dispatch
+    unit on idc03 shows the same.
+  - Test card test-ansible-gate-strict-verify (OPS-3245, infra spec,
+    no ansible:): queued 22:27 -> held. Defer notes landed from
+    idc02/idc03/con01/tony-macbook/tony-dell runners
+    ("<host> defers: ansible-first gate: …" — strict verb, not warn
+    "notes"). /queue showed eligible:[] + unreported verdicts while
+    violating.
+  - After /card-set ansible:"na: gate verification test card":
+    /queue verdicts flipped to eligible [con01, tony-macbook] with
+    remaining blocks only capacity (host overloaded) — no ansible
+    reason anywhere; zero new ansible-gate defers post-stamp.
+  - Test card retired via /action do=retire (archived, not done).
+  - board-invariants A1: next run 2026-12-25 00:37 — the violating
+    window (22:27-22:30) closed before it fired; predicate is the same
+    agap the defer notes exercised, and the live scan shows 0 offenders
+    so A1/A2 report empty on next run.
+  - Idempotency: runner-lane.yml --check --diff re-run post-apply ->
+    changed=0 on all reachable hosts.
+
+rollback: |
+  KANBAN_ANSIBLE_GATE=warn (or remove) — runner-lane.yml re-run for
+  runner-agent; ssot.jobs.yml env revert + render-jobs + jobs-units-
+  converge for kanban-dispatch. No code change needed (gate reads env
+  at process start; kanban-dispatch picks it up next 2-min fire,
+  runner-agent next timer pass after restart).
+
+known_gaps: |
+  - kk-mac (macOS, launchd) is STAGED-not-fleet and ssh-disabled —
+    runner-cap.yml's macOS branch would need the same env in its plist
+    if it ever joins the claim fleet. Not covered today.
+  - kanban-dispatch was load-gated (>0.7) on every pass during verify,
+    so its own defer-note path did not fire live — runner-agent defer
+    notes carried the proof. The code path is identical
+    (dr.ansible_disposition_gap + ANSIBLE_GATE==strict -> _defer_note).
+  - Mass `na:` stamps are honest-but-lazy per the runbook's option (b);
+    cards citing infra that genuinely need ansible will re-triage at
+    next touch/dispatch (the field says so). A2 trending-down is
+    satisfied trivially (0 now); real per-card playbook dispositions
+    accrue as cards are touched.
+  - Until this branch merges, idc03's installed kanban-dispatch.service
+    carries the strict env while master's committed manifest does not —
+    jobs-render-drift may flag unit drift on its next run; resolves on
+    merge (installed file is byte-identical to this branch's render).
