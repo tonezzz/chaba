@@ -1,0 +1,116 @@
+id: 2026-12-24-chaba-phone-persona-verify-r3
+title: "chaba-phone persona row/lock/switch — on-device verification round 3 (spec-gap-spec-gap remainder)"
+card: chaba-phone-persona-icon-menu-spec-gap-spec-gap
+parent_cards: chaba-phone-persona-icon-menu (OPS-3126), chaba-phone-persona-icon-menu-spec-gap, chaba-phone-persona-icon-menu-spec-gap-spec-gap (OPS-3182)
+date: 2026-12-24
+dispatch: 20261224-232029-remainder-of-chaba-phone-perso
+status: blocked-on-device — phone in transport outage all session; backend/transport/code state re-verified; guest-lane reachability gap found
+
+device_state: |
+  Phone chaba-phone (HONOR NAA-LX2, Android 15 / MagicOS 9), tailnet
+  100.92.65.6. phone-watchdog on idc03 (v3.12, mode=guard):
+  - adb endpoint DEAD since ~20:10 (ep=none; TLS port rotated again,
+    watchdog port-scan finds nothing)
+  - ssh (Termux) FAIL since 21:26 (~2h at last check 23:32)
+  - tailnet ping OK — tailscaled alive, host likely dozed with
+    Termux/adbd killed; outage_active=true, alerted twice (20:33,
+    21:56)
+  - app heartbeat last ~19:52: version 0.9.70+77bd33f vc70,
+    persona=ada_dev, ws_state=down, battery 100%
+  - "locked" field reads "no" but is stale (no adb to probe)
+  - Phone WAS alive at 21:23: ws-control connect owner=chaba-phone
+    device_id=dev-e8503d5420cd from 100.92.65.6 + a live voice session
+    caller=dev-tony on ada-ha-ada (:8006) with real audio + tool calls
+    (kanban list, devin_read) — normal ada_dev-lane use, NOT the
+    persona check (no session on chaba/kaewta lanes followed).
+
+installed_build: |
+  vc70/0.9.70+77bd33f — commit lives on fix/app-update-survival and
+  verify/20261224-store-forward-on-appupdate (store-forward channel),
+  NOT on main or merge/* heads. Persona stack confirmed present at
+  that commit: Personas.kt, IdentityGate.kt, ChabaHome.kt (PersonaRow),
+  PersonaBus references in MainActivity/VoiceScreen/Modules.
+  Lane map @77bd33f (multipath wsUrls, LAN caddy first where present):
+    ADA_DEV  "Ada Dev"  wss idc03 /apps/ha/ada-ha/ws      key ADA_API_KEY_DEV  claimants{tony}
+    CHABA    "Chaba"    LAN 192.168.2.67 ada-tony -> tailnet -> public edge  key ADA_API_KEY_CHABA  claimants{tony,kk}
+    KAELWTA  "Kaewta"   LAN ada-kk -> tailnet            key ADA_API_KEY_KK    claimants{tony,kk}
+    GUEST    "Guest"    wss idc03 /apps/ha/ada-guest/ws ONLY (no LAN/public fallback)  key ADA_API_KEY_GUEST  claimants{}
+    ADA_LAB  "Triage"   wss idc03 /apps/ha/ada-ha/ws      key ADA_API_KEY_LAB  claimants{tony}
+  vc70 was installed before the guest key was minted (~20:35) so
+  ADA_API_KEY_GUEST is almost certainly NOT baked -> Guest renders
+  "soon"; even if baked, see guest_reachability_gap below.
+
+no_tony_check_evidence: |
+  Backend journals swept for caller=chaba-phone / phone device_id on
+  all lane units since 16:40: ONLY the two r2 probe sessions
+  (ada-ha-tony 2483a6649b @16:42:21, ada-kk 1076276707 @16:42:28 —
+  session ids match the probe record exactly). Zero voice sessions
+  from the phone on ANY lane after that. Tony answered the board
+  request at 16:47 ("Tony does the 90s check now") but no WS session
+  evidences it — he used the phone normally on ada_dev at 21:23
+  instead. Persisted pref still persona=ada_dev (heartbeat 19:52).
+
+guest_reachability_gap: |
+  NEW FINDING this run — the guest lane cannot be reached from the
+  phone; THREE separate gaps verified live:
+  - ada-guest.service IS live on idc03 127.0.0.1:8011 (mode
+    chaba-guest, healthy; provisioned by ada-guest-lane-provision card).
+    Direct WS probe: ws://127.0.0.1:8011/ws returns
+    {"type":"ready","session":"023038a902"} — backend ready.
+  - BUT the minted guest-phone key is DEVICE-BOUND to
+    smoke-guest-1: same key + device_id=dev-e8503d5420cd (the phone's
+    real id) or chaba-phone -> HTTP 403. A phone-bound guest key must
+    be minted before Guest can auth on-device.
+  - tailscale serve on idc03 has NO /apps/ha/ada-guest mount —
+    serve status lists ada-ha/ada-kk/ada-tony/ada-michael only;
+    https://idc03.../apps/ha/ada-guest/api/health = 404.
+  - The operator step (`tailscale serve --bg --set-path=/apps/ha/ada-guest
+    http://127.0.0.1:8011`) was requested on the provision card at
+    21:12, got a non-answer, card closed 21:25 — mount never applied.
+    Re-attempted from this dispatch: BLOCKED by dispatch-guard
+    ("only the operator changes the network").
+  - GUEST wsUrls has tailnet-only candidate — unlike CHABA/KAELWTA it
+    has no LAN (192.168.2.67 caddy) or public-edge fallback, so the
+    missing mount is a hard single point of failure.
+  - vc70 predates the key mint (~20:35) so ADA_API_KEY_GUEST is almost
+    certainly NOT baked -> Guest renders "soon" regardless.
+  - ssot.routes.yml already declares the mount, so check-serve-config
+    drift should flag it. Follow-up card filed:
+    ada-guest-lane-phone-reachability.
+
+spec_item_assessment: |
+  Uncovered item: "on-device verification of the row/lock/switch
+  behavior". Evidence already on record:
+  - gen-1 (2026-12-23-chaba-phone-persona-verify.yml, vc17 verify
+    build, real device): row render + lock badges + Guest soon,
+    lock REFUSAL live on Kaewta/Chaba/Ada-Dev taps (biometric cancel
+    -> "can't claim ... staying on X"), persisted persona=kaewta ->
+    service restart -> WS session 020b0daff5 on ada-kk with KK-scoped
+    tools (google-kk returned, kanban refused), pref persistence.
+    => row, lock, and switch->routing behaviors ALL exercised
+    on-device.
+  - gen-2 r2 (2026-12-24-chaba-phone-persona-verify-r2.yml): all 4
+    configured lanes accept baked creds + WS ready; speaker-match
+    live; gate/switchPersona code re-audited at e4c8743.
+  - this run r3: shipping build vc70 carries the full persona stack;
+    no phone sessions since probes; phone in outage.
+  Residual that NO unattended dispatch can ever perform: a SUCCESSFUL
+  gated claim (enrolled fingerprint + enrolled tony/kk voice) leading
+  to mid-session switchPersona WS reconnect. BiometricPrompt is
+  mandatory while prints are enrolled; voice match needs a real
+  enrolled voice. Tracked as follow-up card (human 90s runbook) —
+  NOT re-declared as a spec-gap item (would auto-card forever).
+
+human_runbook_for_tony: |
+  Unchanged from r2 (~90s, phone in hand, when it recovers):
+  1. Unlock chaba-phone, open Chaba App.
+  2. Tap a persona icon (e.g. Chaba) -> chat screen -> tap big mic ->
+     wait "link: live" (~10s).
+  3. Back to home, tap Kaewta -> fingerprint -> "SPEAK NOW 3s" ->
+     say a sentence -> expect "verified <you> — switched to Kaewta",
+     badge "Kaewta · KK", new WS session on ada-kk
+     (journalctl --user -u ada-kk on idc03).
+  4. End call; persona pref persists.
+  Failure modes: biometric cancel -> refused (correct); voice
+  no-match -> stays (correct); cold /api/speakers/match on ada-tony
+  can exceed the app's 20s timeout on first hit.
