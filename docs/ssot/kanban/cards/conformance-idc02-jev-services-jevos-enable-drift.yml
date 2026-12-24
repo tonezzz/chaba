@@ -1,7 +1,7 @@
 id: conformance-idc02-jev-services-jevos-enable-drift
 title: 'idc02-jev-services.yml: drop jevos.service from jev_unit_enable (retired warm standby)'
-column: backlog
-updated: 2026-12-19 20:01
+column: done
+updated: 2026-12-24 15:47
 brief: Conformance sweep found ansible/playbooks/idc02-jev-services.yml still enables jevos.service on gated apply,
   but ssot.audit.hosts.yml declares idc02 jevos.service expected_state:inactive — retired to warm standby 2026-12-06
   (OPS-1827). A converge apply would silently re-arm the declared rollback. Fix is a one-line removal mirroring
@@ -25,6 +25,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
+  status: done
 ref: OPS-1711
 comms:
 - at: 2026-12-18 21:40
@@ -35,4 +36,12 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-24 15:47
+  from: devin
+  text: 'DONE (2026-12-23): verified jevos.service disabled+inactive on idc02 (systemctl --user), removed from jev_unit_enable
+    in idc02-jev-services.yml with rollback-copy comment matching open-jev precedent. Playbook NOT applied — converge
+    runs on its normal schedule; next converge-check will see enable-list match reality. Commit 142d0efa pushed.'
+- at: 2026-12-24 15:47
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-19'
