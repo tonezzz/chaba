@@ -1888,6 +1888,137 @@ def merge_strict(repo: Path, sha: str, base_ref: str,
         _ACTIVE_MWTS.discard(mwt)
 
 
+# ------------------------------------------- dispatch-outcome archive
+#
+# Card repo-root-hygiene-archive-1-850-dispatch-f4e282 (OPS-3165):
+# sessions drop dispatch-outcome-<tid>.md at the repo root as a
+# completion marker, and nothing used to retire them — the root listing
+# hit GitHub's 1,000-file truncation. Aged root docs move to
+# docs/dispatch-outcomes/<YYYY-MM>/ from a throwaway worktree pushed
+# HEAD:<base>, the same shape as merge_strict. In-flight tids stay at
+# root: consumers only read outcome docs for live sessions, and
+# _outcome_doc_text already falls back to a recursive tid match for
+# archived ones. Age comes from the filename timestamp (the tid date);
+# names whose date is missing or future-dated (runner clock bugs, e.g.
+# the dispatch-outcome-2569* series) fall back to last-commit time.
+OUTCOME_ARCHIVE_DIR = "docs/dispatch-outcomes"
+OUTCOME_ARCHIVE_DAYS = float(os.environ.get(
+    "MERGE_SWEEP_OUTCOME_ARCHIVE_DAYS", "7")) * 86400
+
+
+def _outcome_doc_ts(repo: Path, ref: str, name: str) -> float | None:
+    """Epoch timestamp for a root outcome doc — filename YYYYMMDD when
+    it parses to a sane (non-future) date, else last-commit time."""
+    m = re.match(r"dispatch-outcome-(\d{4})(\d{2})(\d{2})-", name)
+    if m:
+        try:
+            d = datetime(int(m[1]), int(m[2]), int(m[3]))
+            if d.date() <= datetime.now().date():
+                return d.replace(tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            pass
+    r = sh(["git", "-C", str(repo), "log", "-1", "--format=%ct",
+            ref, "--", name], timeout=30)
+    try:
+        return float((r.stdout or "").strip())
+    except ValueError:
+        return None
+
+
+def archive_outcome_docs(dry: bool) -> int:
+    """Move root dispatch-outcome-*.md docs older than
+    OUTCOME_ARCHIVE_DAYS into docs/dispatch-outcomes/<YYYY-MM>/ and
+    push HEAD:<base>. Returns the number moved (0 on skip/failure —
+    archival must never break the sweep)."""
+    repo = CHABA_REPO
+    r = sh(["git", "-C", str(repo), "symbolic-ref", "--short",
+            "refs/remotes/origin/HEAD"], timeout=15)
+    base = (r.stdout or "").strip().split("/")[-1] or "master"
+    base_ref = f"origin/{base}"
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    names = [n for n in (sh(
+        ["git", "-C", str(repo), "ls-tree", "--name-only", base_ref],
+        timeout=60).stdout or "").split()
+        if re.match(r"dispatch-outcome-.*\.md$", n)]
+    now = time.time()
+    stale = []
+    for n in names:
+        ts = _outcome_doc_ts(repo, base_ref, n)
+        if ts is not None and now - ts > OUTCOME_ARCHIVE_DAYS:
+            stale.append((n, ts))
+    if not stale:
+        return 0
+    if dry:
+        for n, _ts in stale:
+            print(f"  [dry] would archive {n}")
+        return len(stale)
+    mwt = Path(tempfile.mkdtemp(prefix=MWT_PREFIX))
+    _ACTIVE_MWTS.add(mwt)
+    try:
+        r = sh(["git", "-C", str(repo), "worktree", "add", "--detach",
+                str(mwt), base_ref], timeout=60)
+        if r.returncode != 0:
+            print(f"merge-sweep: outcome-archive worktree add failed: "
+                  f"{r.stderr.strip()[:200]}")
+            return 0
+        moved = 0
+        for n, ts in stale:
+            ym = datetime.fromtimestamp(ts, tz=timezone.utc) \
+                .strftime("%Y-%m")
+            dest = Path(mwt) / OUTCOME_ARCHIVE_DIR / ym / n
+            if dest.exists():
+                continue
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            mv = sh(["git", "-C", str(mwt), "mv", "--", n,
+                     str(dest.relative_to(mwt))], timeout=30)
+            if mv.returncode == 0:
+                moved += 1
+        if not moved:
+            return 0
+        c = sh(["git", "-C", str(mwt), "-c", "user.name=merge-sweep",
+                "-c", "user.email=merge-sweep@chaba.local",
+                "commit", "--no-verify", "-qm",
+                f"merge-sweep: archive {moved} dispatch-outcome doc(s)"
+                f" -> {OUTCOME_ARCHIVE_DIR}/"], timeout=60)
+        if c.returncode != 0:
+            print(f"merge-sweep: outcome-archive commit failed: "
+                  f"{(c.stderr or c.stdout).strip()[:200]}")
+            return 0
+        for attempt in (1, 2):
+            if attempt == 2:
+                # remote moved between fetch and push — rebase the single
+                # archive commit onto the fresh tip and retry once
+                rb = sh(["git", "-C", str(mwt), "rebase", base_ref],
+                        timeout=60)
+                if rb.returncode != 0:
+                    sh(["git", "-C", str(mwt), "rebase", "--abort"],
+                       timeout=30)
+                    print("merge-sweep: outcome-archive rebase failed: "
+                          f"{(rb.stderr or rb.stdout).strip()[:200]}")
+                    return 0
+            push = sh(["git", "-C", str(mwt), "push", "-q", "origin",
+                       f"HEAD:{base}"], timeout=90)
+            if push.returncode == 0:
+                print(f"merge-sweep: archived {moved} dispatch-outcome "
+                      f"doc(s) -> {OUTCOME_ARCHIVE_DIR}/")
+                return moved
+            if attempt == 2:
+                print(f"merge-sweep: outcome-archive push failed: "
+                      f"{(push.stderr or push.stdout).strip()[:200]}")
+                return 0
+            sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+               timeout=60)
+        return 0
+    finally:
+        sh(["git", "-C", str(repo), "worktree", "remove", "--force",
+            str(mwt)], timeout=30)
+        if mwt.exists():
+            _rmtree(mwt)
+        sh(["git", "-C", str(repo), "worktree", "prune"], timeout=30)
+        _ACTIVE_MWTS.discard(mwt)
+
+
 # ------------------------------------------------------------- sweep
 def gc_runner_worktree(card: dict, runner: str, probe: dict,
                        head: str, tid: str, dry: bool) -> bool:
@@ -3882,6 +4013,13 @@ def main(cards=None) -> int:
         changed |= sweep_stranded_branches(cards, active, dry, by_id)
     except Exception as e:
         print(f"merge-sweep: stranded-branch scan error "
+              f"{type(e).__name__}: {e}")
+    # dispatch-outcome archive (OPS-3165): retire aged root outcome
+    # docs so the repo root stays browsable — independent of card state.
+    try:
+        archive_outcome_docs(dry)
+    except Exception as e:
+        print(f"merge-sweep: outcome-archive error "
               f"{type(e).__name__}: {e}")
     zombies = sweep_zombies(host_units, by_tid, dry)
     changed |= bool(zombies)

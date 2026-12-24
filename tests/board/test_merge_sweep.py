@@ -133,6 +133,7 @@ class Case(unittest.TestCase):
             "API": ms.API, "RENDER": ms.RENDER,
             "ZOMBIE_AGE_S": ms.ZOMBIE_AGE_S,
             "ZOMBIE_IDLE_S": ms.ZOMBIE_IDLE_S,
+            "CHABA_REPO": ms.CHABA_REPO,
         }
         ms.CARD_DIR = self.cards
         ms.SERVED = {"chaba": str(self.served)}
@@ -1951,6 +1952,26 @@ class Case(unittest.TestCase):
                                 "idle_s": 60}]}       # …but still alive
         n = ms.sweep_zombies(host_units, {TID: card}, dry=False)
         self.assertEqual(n, 0)
+
+    def test_outcome_archive_moves_only_aged_root_docs(self):
+        # OPS-3165: aged root dispatch-outcome-*.md move to
+        # docs/dispatch-outcomes/<YYYY-MM>/; recent ones stay at root.
+        ms.CHABA_REPO = self.served
+        old = "dispatch-outcome-20200101-000000-ancient.md"
+        recent = (f"dispatch-outcome-{time.strftime('%Y%m%d')}"
+                  "-000000-fresh.md")
+        commit(self.served, old, "# old\n", "old outcome")
+        commit(self.served, recent, "# fresh\n", "fresh outcome")
+        r = git(self.served, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        n = ms.archive_outcome_docs(dry=False)
+        self.assertEqual(n, 1)
+        self.assertTrue(self.remote_has(
+            "master", f"docs/dispatch-outcomes/2020-01/{old}"))
+        self.assertFalse(self.remote_has("master", old))
+        self.assertTrue(self.remote_has("master", recent))
+        # second pass is a no-op — nothing left to archive
+        self.assertEqual(ms.archive_outcome_docs(dry=False), 0)
 
 
 class TmpSweepCase(unittest.TestCase):
